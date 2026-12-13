@@ -24,6 +24,19 @@ the patch in Changes. Use the line’s comment marker to open its thread.
 **Comment and attach** adds feedback to the next message. Remove it in
 the composer to send the message without that comment.
 
+To follow one file with **Chat workspace** on, choose **More → Jump to a turn…
+→ Files**. Expand a path for the requests and replies in order. Station reads
+one checkpoint list per execution session in the loaded turns. A missing
+checkpoint leaves a gap. A file can change between checkpoints for reasons
+outside the chat.
+
+With **Parallel worktree changes** also on, choose **View patch** for the
+whole turn. **Mark reviewed** remembers this patch revision on this device
+for this person, Station and chat. A different revision shows **Changed since
+review**. **Undo review** clears the mark. Neither action approves work,
+changes a file or sends a message. Turning off **Chat workspace** hides these
+views and leaves saved marks in place.
+
 **Undo turn changes…** previews restoring the turn’s baseline. Station offers
 that preview when the files still match the turn’s settled checkpoint. It
 checks again when you confirm and keeps the replaced tree under a recovery

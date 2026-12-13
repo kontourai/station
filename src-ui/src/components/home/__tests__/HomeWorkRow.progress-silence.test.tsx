@@ -125,7 +125,7 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
         },
       },
     });
-    expect(visibleStatus()).toBe('Running');
+    expect(visibleStatus()).toBe('Working');
   });
 
   test.each([
@@ -186,7 +186,7 @@ describe('HomeWorkRow status line from the server projections (station#4054)', (
     );
     renderSession({ turnProgress: { lastProgressEventAt: LAST_PROGRESS_AT } });
 
-    expect(visibleStatus()).toBe('Running');
+    expect(visibleStatus()).toBe('Working');
     expect(screen.queryByText(/no progress/i)).toBeNull();
   });
 

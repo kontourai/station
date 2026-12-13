@@ -78,7 +78,7 @@ describe('ProjectTaskSharingControl', () => {
       await screen.findByText('Not shared with Project viewers'),
     ).toBeTruthy();
     expect(
-      screen.getByText(/existing and future human room messages/),
+      screen.getByText(/all past and future messages from people/),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
     await waitFor(() => expect(share).toHaveBeenCalledOnce());

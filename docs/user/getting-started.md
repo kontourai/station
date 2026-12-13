@@ -605,8 +605,9 @@ and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first. **Model**
-  opens the **Agent & model** picker, which shows models for that Agent’s engine in **Favorites**, **Recent**,
+  effort you chose, such as **Opus · High**. Choose an Agent first, then select
+  the displayed model to open **Agent & model**. The picker shows that Agent’s
+  models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
   stay saved and the picker counts them below the list.
   **Effort** shows the levels the selected model reports. **Speed** appears
@@ -640,8 +641,8 @@ show what **Start** will use:
   without a project** to **Home folder** (a sandboxed Codex chat still gets
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
-- **⋯** holds **Use a visual skill** while the **Visual skills** Feature
-  Preview is on, and **Copy link to this draft** while
+- **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
+  installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
@@ -742,7 +743,7 @@ on, Overview lists the Project's Tasks under what each needs next:
 
 | Group | Contains |
 | --- | --- |
-| **Waiting on you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
+| **Needs you** | The run needs input or approval, failed, or the Task is marked blocked or asks a question |
 | **Ready for review** | A pull request or result to review. A ready pull request nobody armed to merge says **Not queued** |
 | **Working** | The run is moving |
 | **Landing** | Every open pull request has auto-merge on or is in the merge queue, or is approved and waiting on checks |
@@ -754,7 +755,7 @@ its pull request with its checks. Select the row to open the Task, or the pull
 request to open it. A Task that was resolved for being idle has a **⋯** menu
 with **Reopen**, which puts it back in its group and restarts the 7 days. A dot
 on the Project in the sidebar and in the Room header means something is
-Waiting on you. Not-started Tasks stay on the **Tasks** board.
+Needs you. Not-started Tasks stay on the **Tasks** board.
 
 Project settings → **Overview and notifications** sets how long an Idle Task
 waits before it resolves (or **Never**), and when this Project notifies you:
@@ -873,6 +874,17 @@ In the chat header, **More** offers **Jump to a turn…** and **New chat from he
 once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
+
+In **Jump to a turn…**, choose **First new message** to return to the
+first new prompt or reply since you last had this chat in focus. Station
+remembers up to 12 recent chats in this window. Reloading clears those
+positions. If the last visit falls outside the loaded history, choose
+**Load earlier** when available. A question or request opens its review sheet.
+
+**Replies** pairs answers with their prompts. Choose either to jump there.
+**Files** groups [observed changes](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md) by path, including
+renames. Each view uses the loaded turns. You can keep reading while new
+messages arrive.
 
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
@@ -1220,7 +1232,7 @@ not settle a conversation automatically, unless the
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
-monitoring chats and armed check-backs, which show **Waiting**; **Needs attention** takes priority whenever input is owed.
+monitoring chats and armed check-backs, which show **Waiting**; **Needs you** takes priority whenever input is owed.
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
@@ -1286,10 +1298,6 @@ initials. A row for work on another Station shows
 neither, since its project belongs to that Station.
 
 ### Prepare a visual skill
-
-Visual skills are a Feature Preview: turn on **Visual skills** in
-**Settings → Advanced → Feature previews** first. Off, the start composer and
-the agent list offer none, even if one is installed.
 
 Choose **⋯** then **Use a visual skill** in the start composer to browse
 installed visual skills, including when only one Agent is ready. A card describes its purpose, example and owning plugin. Choose
@@ -1512,8 +1520,7 @@ discard it**. In a short chat dock, look for **Discard…** by the composer
 controls if the transcript has too little room. The unconfirmed message does
 not hold back later messages.
 
-The chat status says **Needs input** for questions and **Needs approval** for
-tool permissions. Approval takes priority when both wait. Background work keeps
+The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
 words such as **2m 1s**.
 
@@ -1680,9 +1687,8 @@ Home, and the Tasks board card and Project task row of a Task it runs, show
 **Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
 Session's latest turn, refreshed every few seconds while the Session is
 running or needs you, or while the Task is in progress or blocked.
-**Stopped** follows the count when the turn was stopped or the Session failed
-or was canceled with steps open, and **Waiting** when the Session needs input
-or an approval. There is no bar without a plan, for a plan from an earlier
+**Canceled** or **Failed** follows the count when a turn ends with steps open.
+**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
 turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
 Station, or on done and canceled Tasks. The count is agent-reported: it never
 marks a Task done or satisfies a gate.

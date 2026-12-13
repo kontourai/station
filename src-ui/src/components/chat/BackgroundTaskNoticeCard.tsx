@@ -33,7 +33,7 @@ const NOTICE_STATUS: Record<
     tone: 'danger',
   },
   cancelled: {
-    text: 'Task stopped',
+    text: 'Task canceled',
     glyph: STATUS_GLYPH_BY_STATE.Stopped.glyph,
     tone: 'muted',
   },

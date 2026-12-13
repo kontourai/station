@@ -1028,7 +1028,9 @@ test.describe('Settings scope and provenance', () => {
       ).toBeVisible();
       await page.keyboard.press('Escape');
 
-      await page.getByRole('button', { name: /Search or jump to/ }).click();
+      await page
+        .getByRole('button', { name: /Search or run a command/ })
+        .click();
       const palette = page.getByRole('dialog', { name: 'Command palette' });
       await palette.getByRole('combobox').fill('your knowledge');
       const target = palette.getByRole('option', {
@@ -1092,7 +1094,9 @@ test.describe('Settings discovery and preferences', () => {
       await expect(target).toBeVisible();
       await search.clear();
 
-      await page.getByRole('button', { name: /Search or jump to/ }).click();
+      await page
+        .getByRole('button', { name: /Search or run a command/ })
+        .click();
       const palette = page.getByRole('dialog', { name: 'Command palette' });
       await palette.getByRole('combobox').fill(destination.title);
       await palette
@@ -1337,5 +1341,125 @@ test.describe('Settings discovery and preferences', () => {
       page.getByRole('button', { name: 'Remove Alpha from favorites' }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show Beta' })).toBeVisible();
+  });
+});
+async function withNavigationHistory(
+  page: import('@playwright/test').Page,
+  request: import('@playwright/test').APIRequestContext,
+  journey: () => Promise<void>,
+) {
+  await page.goto('/settings?view=feature-previews');
+  const preview = page.getByRole('switch', { name: 'Enable Back and Forward' });
+  await expect(preview).not.toBeChecked();
+  await expect(
+    page.getByRole('group', { name: 'Station navigation history' }),
+  ).toHaveCount(0);
+  try {
+    await preview.click();
+    await expect(preview).toBeChecked();
+    await journey();
+  } finally {
+    const operator = createAuthenticatedE2ERequest(request);
+    const saved = await operator.put(
+      `${resolveE2EApiBase()}/api/feature-previews/navigation-history`,
+      { data: { enabled: false } },
+    );
+    expect(saved.ok()).toBe(true);
+  }
+}
+
+test.describe('Back and Forward on desktop', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+
+  test('the preview connects the keyboard and toolbar to the same history', async ({
+    page,
+    request,
+  }, testInfo) => {
+    await withNavigationHistory(page, request, async () => {
+      const history = page.getByRole('group', {
+        name: 'Station navigation history',
+      });
+      const back = history.getByRole('button', { name: 'Go back in Station' });
+      const forward = history.getByRole('button', {
+        name: 'Go forward in Station',
+      });
+      await expect(back).toBeDisabled();
+      const sidebar = page.getByRole('navigation', {
+        name: 'Primary navigation',
+      });
+      await sidebar.getByRole('button', { name: 'Home', exact: true }).click();
+      await sidebar
+        .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
+        .click();
+      await expect(
+        page.getByRole('heading', { name: 'Customize', level: 1 }),
+      ).toBeVisible();
+      await expect(forward).toBeDisabled();
+      const mac = await page.evaluate(() =>
+        navigator.platform.toUpperCase().includes('MAC'),
+      );
+      await page.keyboard.press(mac ? 'Meta+[' : 'Alt+ArrowLeft');
+      await expect(page).toHaveURL((url) => url.pathname === '/');
+      await expect(forward).toBeEnabled();
+      await forward.focus();
+      await expect(forward).toBeFocused();
+      await testInfo.attach('Desktop Back and Forward', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await forward.press('Enter');
+      await expect(page).toHaveURL((url) => url.pathname === '/customize');
+
+      await openHeaderSettings(page);
+      await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      const prompt = page.locator('#systemPrompt');
+      await prompt.fill('Keep this unsaved edit');
+      const guard = page.getByRole('dialog', { name: 'Unsaved Changes' });
+      await back.click();
+      await expect(guard).toBeVisible();
+      await guard.getByRole('button', { name: 'Cancel' }).click();
+      await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      await expect(prompt).toHaveValue('Keep this unsaved edit');
+      await back.click();
+      await guard.getByRole('button', { name: 'Discard' }).click();
+      await expect(page).toHaveURL((url) => url.pathname === '/customize');
+    });
+  });
+});
+
+test.describe('Back and Forward on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'light',
+  });
+
+  test('browser history works on a phone without adding Station controls', async ({
+    page,
+    request,
+  }) => {
+    await withNavigationHistory(page, request, async () => {
+      const history = page.getByRole('group', {
+        name: 'Station navigation history',
+      });
+      const menu = page.getByRole('button', {
+        name: 'Toggle menu',
+        exact: true,
+      });
+      const drawer = page.getByRole('navigation', {
+        name: 'Mobile navigation',
+      });
+      await menu.tap();
+      await expect(drawer).toBeVisible();
+      await expect(history).toHaveCount(0);
+      await drawer.getByRole('button', { name: 'Home', exact: true }).tap();
+      await expect(page).toHaveURL((url) => url.pathname === '/');
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      await page.goForward();
+      await expect(page).toHaveURL((url) => url.pathname === '/');
+      await expect(history).toHaveCount(0);
+    });
   });
 });

@@ -628,7 +628,7 @@ test.each([1440, 390])(
             ['picker-success', /Added · Asks first/],
             [
               'picker-failure',
-              'Couldn’t confirm which agents got it. Check Used by, then try again.',
+              'Couldn’t confirm which agents got it. Check the server’s Used by list, then try again.',
             ],
           ] as const) {
             await scene(name, detail);

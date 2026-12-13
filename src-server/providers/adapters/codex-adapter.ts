@@ -860,6 +860,10 @@ function requireValidGroup(
   }
 }
 
+function isCodexAccountLimit(limitId: unknown): boolean {
+  return limitId === undefined || limitId === 'codex';
+}
+
 /** Projects only values explicitly supplied by Codex; it never fills a missing window. */
 /**
  * Projects the Codex app-server protocol only. The snake_case transcript
@@ -914,6 +918,9 @@ export function projectCodexQuotaUpdate(
     return [
       {
         id,
+        ...(isCodexAccountLimit(limits.limitId)
+          ? { scope: 'account' as const }
+          : {}),
         usedPercent: validUsedPercent,
         observedAt,
         ...(label ? { label } : {}),
@@ -1528,12 +1535,12 @@ export class CodexAdapter implements ProviderAdapterShape {
   }
 
   private mergeQuotaNotification(
-    record: CodexSessionRecord,
+    session: CodexSessionRecord,
     payload: unknown,
   ): void {
-    const connectionId = record.quotaConnectionId;
-    const accountScope = record.quotaAccountScope;
-    const cacheKey = record.quotaCacheKey;
+    const connectionId = session.quotaConnectionId;
+    const accountScope = session.quotaAccountScope;
+    const cacheKey = session.quotaCacheKey;
     if (!connectionId || !accountScope || !cacheKey) {
       this.options.logger?.warn?.('Codex quota notification dropped', {
         provider: 'codex',
@@ -1541,6 +1548,10 @@ export class CodexAdapter implements ProviderAdapterShape {
       });
       return;
     }
+
+    const envelope = record(payload);
+    const limits = record(envelope?.rateLimits) ?? envelope;
+    if (!isCodexAccountLimit(limits?.limitId)) return;
 
     const observedAt = this.now().toISOString();
     try {

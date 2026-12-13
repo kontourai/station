@@ -1,0 +1,47 @@
+{
+  "revision": "21cb7434057b0e9b044f32d63af1a6623dd4c3cd",
+
+  "notes": [
+    {"path":"README.md","note":"Compared the gallery's example to the actual invitation and guest reply journey at eb0440a51d. Separated personal pairing, Project-wide roles, browser reply permission and unavailable guest agent execution.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced account-bound review, host CLI confirmation, read-only initial access and participation in Devices. Checked reply recovery against GuestTaskReply and the guest run at eb0440a51d. Browser passkey approval remains a separate route.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the lab endpoint with production pairing decisions. Security and accounts passed separately. The combined lab still reports incomplete coverage. Browser evidence is recorded separately.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/AccountEntryView.tsx","scripts/lib/local-collaboration-endpoint.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked Continue in DevicePairingPanel and account-consent handling in runtime-routes, including where number entry occurs. Exercised the unconfigured consent-origin CLI choice in Chromium. No new passkey execution claim.","inputs":["docs/guides/operator-passkeys.md"]},
+
+    {"path":"docs/plans/README.md","note":"Regenerated the plan index and checked the multiplayer validation link and heading against the new plan.","inputs":["docs/plans/README.md"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked publication, operator review, host approval, read-only and writable states, unsent draft, bookmark refusal and separate membership removal against the isolated guest journey. Kept the personal-room avatar fixture and historical captures distinct.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/live-station-task.ts","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"Verified the fresh-worktree Connect declarations, Playwright install, E2E typecheck and fixture guard. Added an observable positive precondition and recovery check for access-loss tests.","inputs":["tests/AGENTS.md"]},
+
+    {"path":"tests/CLAUDE.md","note":"Confirmed the Claude entry imports the test guidance directly and has no competing setup or fixture rules.","inputs":["tests/AGENTS.md"]},
+
+    {"path":"README.md","note":"Checked the README, getting-started link and integration contract against the updated operator instructions. Browser approval and granting replies are separate. Provider interfaces and solo installation remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the README, getting-started link and integration contract against the updated operator instructions. Browser approval and granting replies are separate. Provider interfaces and solo installation remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the README, getting-started link and integration contract against the updated operator instructions. Browser approval and granting replies are separate. Provider interfaces and solo installation remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the local speech guide's virtual-application pilot reference. The new approval check affects a security fixture, leaving the transport size limit unchanged.","inputs":["docs/guides/local-collaboration-lab.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the guest header title precedence and mobile layout against the cited account and machine guides and remote access threat model. No changes to account continuation, membership checks, device grants or native handling.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the guest header title precedence and mobile layout against the cited account and machine guides and remote access threat model. No changes to account continuation, membership checks, device grants or native handling.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the guest header title precedence and mobile layout against the cited account and machine guides and remote access threat model. No changes to account continuation, membership checks, device grants or native handling.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the guest header title precedence and mobile layout against the cited account and machine guides and remote access threat model. No changes to account continuation, membership checks, device grants or native handling.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the added isolated host approval helper and its guest-only call site. The personal Project setup, saved Task capture, Starter Work and walkthrough fixtures still use the original creation and launcher paths. No historical captures were regenerated.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the added isolated host approval helper and its guest-only call site. The personal Project setup, saved Task capture, Starter Work and walkthrough fixtures still use the original creation and launcher paths. No historical captures were regenerated.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the added isolated host approval helper and its guest-only call site. The personal Project setup, saved Task capture, Starter Work and walkthrough fixtures still use the original creation and launcher paths. No historical captures were regenerated.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the added isolated host approval helper and its guest-only call site. The personal Project setup, saved Task capture, Starter Work and walkthrough fixtures still use the original creation and launcher paths. No historical captures were regenerated.","inputs":["tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the added isolated host approval helper and its guest-only call site. The personal Project setup, saved Task capture, Starter Work and walkthrough fixtures still use the original creation and launcher paths. No historical captures were regenerated.","inputs":["tests/helpers/live-station-task.ts"]}
+  ]
+}

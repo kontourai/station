@@ -13,10 +13,7 @@ import {
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
-import {
-  AGENT_MODEL_LABEL,
-  useAgentModelLabel,
-} from '../../hooks/useAgentModelLabel';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
@@ -496,20 +493,22 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
-  const agentName = agent.status === 'ready' ? agent.agent?.name : undefined;
+  const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const agentName = readyAgent?.agent?.name;
   const agentModel =
-    agent.status === 'ready' && agent.modelLabel !== MODEL_NOT_REPORTED
-      ? agent.modelLabel
-      : undefined;
+    readyAgent?.modelLabel === MODEL_NOT_REPORTED
+      ? undefined
+      : readyAgent?.modelLabel;
   const agentIdentity = useAgentModelLabel({
     agent: agentName,
     model: agentModel,
-    effort: agent.status === 'ready' ? agent.effortLabel : undefined,
+    effort: readyAgent?.effortLabel,
     fallback: 'Choose agent',
   });
   const agentText = onOpenModel
     ? (agentName ?? 'Choose agent')
     : agentIdentity.label;
+  const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -548,20 +547,18 @@ export function StartComposer({
       )}
     </>
   );
-  const modelControl = onOpenModel && agent.status === 'ready' && (
+  const modelControl = onOpenModel && readyAgent && (
     <ComposerChoice
       className="start-composer__chip start-composer__chip--model"
       aria-haspopup="dialog"
       aria-label={
-        agentName || agentModel
-          ? agentIdentity.accessibleName
-          : `${AGENT_MODEL_LABEL}: Not reported`
+        agentIdentity.accessibleName +
+        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
       }
-      aria-description={agent.modelNote}
-      title={agent.modelNote}
-      disabled={!agent.agent}
+      title={readyAgent.modelNote}
+      disabled={!readyAgent.agent}
       onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption="Model"
+      caption={null}
       valueClassName="chat-input__model-name"
       value={agentIdentity.modelAndEffort || 'Not reported'}
     />
@@ -789,21 +786,15 @@ export function StartComposer({
                       : undefined
                   }
                   label={agentIdentity.label}
-                  effort={
-                    agent.status === 'ready' ? agent.effortLabel : undefined
-                  }
+                  effort={readyAgent?.effortLabel}
                   icon={
-                    agent.status === 'ready' && agent.agent ? (
-                      <AgentIcon agent={agent.agent} size="small" />
+                    readyAgent?.agent ? (
+                      <AgentIcon agent={readyAgent.agent} size="small" />
                     ) : null
                   }
-                  engineId={
-                    agent.status === 'ready'
-                      ? parseEngineId(
-                          (agent.executionAgent ?? agent.agent)?.engineId,
-                        )
-                      : undefined
-                  }
+                  engineId={parseEngineId(
+                    (readyAgent?.executionAgent ?? readyAgent?.agent)?.engineId,
+                  )}
                 >
                   {agent.status === 'loading' ? (
                     <span
@@ -817,15 +808,11 @@ export function StartComposer({
                     <ComposerChoice
                       className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
                       aria-haspopup="dialog"
-                      aria-label={`Agent: ${agentIdentity.label}${agent.needsSetup ? ', needs setup' : ''}${!onOpenModel && agent.status === 'ready' && agent.modelNote ? `. ${agent.modelNote}` : ''}`}
-                      title={
-                        !onOpenModel && agent.status === 'ready'
-                          ? agent.modelNote
-                          : undefined
-                      }
+                      aria-label={`Agent: ${agentIdentity.label}${agent.needsSetup ? ', needs setup' : ''}${agentNote ? `. ${agentNote}` : ''}`}
+                      title={agentNote}
                       onClick={(event) => onOpenAgents(event.currentTarget)}
                       changedForConversation={Boolean(
-                        agent.status === 'ready' && agent.executionAgentId,
+                        readyAgent?.executionAgentId,
                       )}
                       caption="Agent"
                       value={agentText}

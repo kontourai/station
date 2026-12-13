@@ -273,6 +273,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
       'alertdialog',
       '<section role={\'alertdialog\'} aria-label="Discard draft" />',
     ],
+    ['dialog', '<section {...(inHost ? {} : { role: "dialog" as const })} />'],
   ])('rejects a literal %s when its file ceiling is zero', (role, markup) => {
     const dir = scratchRepo({
       script: SCRIPT,

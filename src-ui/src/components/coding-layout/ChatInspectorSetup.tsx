@@ -32,7 +32,7 @@ export function ChatInspectorSetup({
         <dd>
           <LockGlyph /> {label ?? 'Not reported'}
           {accountAudience && <p>Same for every {accountAudience} chat.</p>}
-          <p>Change in Customize → Engines.</p>
+          <p>To change the account, open Customize and select Engines.</p>
         </dd>
       </div>
     </dl>

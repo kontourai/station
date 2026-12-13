@@ -1,0 +1,29 @@
+{
+  "revision": "b6fecead96f09d5d585c3be7517aa2fd9c598667",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked Task answer publication against the authorized proposal lookup, subscriber update, blocked presence and the room publication regression. Updated the Task room design. This changes no admission, accepted reply, channel scope, document editing, performance or walkthrough evidence. Provider and device outcomes remain unverified.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]}
+  ]
+}

@@ -890,7 +890,10 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
@@ -918,6 +921,7 @@ import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStationStorageProbe } from '../../services/infra/station-storage.js';
 import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
@@ -4182,6 +4186,12 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
+        stationStorage: workloadOperator
+          ? createStationStorageProbe(
+              context.configLoader.getProjectHomeDir(),
+              context.featurePreviews.stationFleet,
+            )
+          : undefined,
         workload: {
           ...(workloadOperator ? { operator: workloadOperator } : {}),
           resolveCallerSession: (request) =>
@@ -5130,6 +5140,11 @@ export function configureRuntimeRoutes(
   // principal as the chat that produced the answer. An OS-alias fallback here
   // rejects new principal-owned Sessions and can select legacy-owned history.
   context.app.use('/agents/*', bindConversationReadAuthority);
+  // Tool review also checks Project membership on each save. Give it the
+  // same verified person as the Tool Library, including on the bare POST.
+  context.app.post('/agents', primeRoomRequestPrincipal);
+  context.app.put('/agents/:slug', primeRoomRequestPrincipal);
+  context.app.post('/agents/:slug/tools', primeRoomRequestPrincipal);
   context.app.use('/api/conversations', bindConversationReadAuthority);
   context.app.use('/api/conversations/*', bindConversationReadAuthority);
   context.app.use('/api/search', bindConversationReadAuthority);
@@ -8551,6 +8566,74 @@ export function configureRuntimeRoutes(
       context.logger.warn('peer delegation recovery storage is unavailable');
     }
   })();
+
+  const peerDelegationEvents = context.orchestrationEventStore;
+  if (
+    peerDelegationRecoveryPreview &&
+    peerDelegationRecovery &&
+    peerDelegationEvents
+  ) {
+    context.app.get('/api/tasks/:taskId/remote-delegations', (c) => {
+      c.header('Cache-Control', 'private, no-store');
+      const enabled = peerDelegationRecoveryPreview.select({
+        enabled: () => true,
+        disabled: () => false,
+      });
+      if (!enabled)
+        return c.json(
+          new FeaturePreviewDisabledError(
+            'peer-delegation-recovery',
+            'Remote delegation recovery',
+          ).refusal,
+          404,
+        );
+      const request = c.req.raw;
+      const taskId = c.req.param('taskId');
+      const notFound = () =>
+        c.json({ success: false, error: 'Task not found' }, 404);
+      try {
+        if (
+          !isOperatorInPersonNotAgent(request) ||
+          !canonicalTaskSourceMayRead(request, taskId)
+        )
+          return notFound();
+        const task = context.taskGraphService.readTaskView(taskId);
+        if (!task) return notFound();
+        if (!task.sessionId)
+          return c.json({ success: true, data: { attempts: [], more: false } });
+        const authority = conversationReadAuthorityForRequest(request);
+        const conversationId =
+          peerDelegationEvents.conversationForSession(task.sessionId)
+            ?.conversationId ?? task.sessionId;
+        if (
+          !context.orchestrationService.canUserReadConversation(
+            conversationId,
+            authority,
+          )
+        )
+          return notFound();
+        const data = peerDelegationRecovery.store.list(
+          authority.userId,
+          conversationId,
+        );
+        const runnerNames = new Map(
+          peerCredentialStore
+            .list()
+            .map(({ environmentId, label }) => [environmentId, label]),
+        );
+        for (const attempt of data.attempts) {
+          const name = runnerNames.get(attempt.environmentId);
+          if (name) attempt.runnerName = name;
+        }
+        return c.json({ success: true, data });
+      } catch {
+        return c.json(
+          { success: false, error: 'Remote delegations could not be read.' },
+          503,
+        );
+      }
+    });
+  }
 
   // #3568: the same constraint, for the same reason: placement runs outside
   // any request. Optional: without it `/chat` refuses a busy send as before
@@ -13049,6 +13132,10 @@ export function configureRuntimeRoutes(
         peerCredentialStore,
         hostname(),
         context.configLoader.getProjectHomeDir(),
+        undefined,
+        async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
       ),
       peerReadiness,
     ),
@@ -16899,7 +16986,7 @@ export function configureDevicePairingPublicRoutes(
       );
     }
   });
-  // Station's own launcher for the framework-served API docs (#934). Serves
+  // Station's launcher for the authenticated API docs (#934). Serves
   // static HTML and no credential; the single-use capability arrives in the
   // fragment, which never reaches this server. Direct loopback only: the sole
   // caller is the local tray opening the local browser, so there is no reason

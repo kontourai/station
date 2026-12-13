@@ -688,6 +688,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `ui` | object | no | UI configuration including quick prompts |
 | `skills` | string[] | no | Skill IDs available to this agent |
 | `execution` | object | no | Runtime, provider, and optional model dispatch policy |
+| `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. Shared requests remain unavailable. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
 | `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |

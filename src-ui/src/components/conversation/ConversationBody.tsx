@@ -121,7 +121,6 @@ import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
-import { DelegationGrantPostureBadge } from '../../views/settings/DelegationGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -143,10 +142,7 @@ import { hasActiveToolCall } from '../chat/tool-call-labels';
 import { markTranscriptPhase } from '../chat/transcriptLayoutTrace';
 import type { ComposerActionsMenuProps } from '../chat-dock/ComposerActionsMenu';
 import { CoordinatorToolsNotice } from '../chat-dock/CoordinatorToolsNotice';
-import {
-  CONTINUE_INTERRUPTED_TURN_PREVIEW_ID,
-  continuableInterruptedBoundary,
-} from '../chat-dock/interruptedTurnContinue';
+import { continuableInterruptedBoundary } from '../chat-dock/interruptedTurnContinue';
 import {
   type RetryAttachment,
   resolveRetryAttachments,
@@ -181,6 +177,7 @@ import {
   conversationLoadingStepText,
 } from './ConversationLoadingStage';
 import { ConversationStopControl } from './ConversationStopControl';
+import { DelegationGrantPostureBadge } from './DelegationGrantPostureBadge';
 import {
   RecordConversationBody,
   type RecordConversationBodyProps,
@@ -1588,9 +1585,6 @@ function LiveConversationBody({
   // device) names the same turn and the server admits it once. It leaves the
   // composer alone. The local set only covers the tap before the send's own
   // row renders.
-  const continueInterruptedEnabled = visibilityFlags.has(
-    CONTINUE_INTERRUPTED_TURN_PREVIEW_ID,
-  );
   const sendComposedRef = useRef(chatInput.sendComposedMessage);
   sendComposedRef.current = chatInput.sendComposedMessage;
   const continuingInterruptedRef = useRef(new Set<string>());
@@ -1616,7 +1610,6 @@ function LiveConversationBody({
   // keeps showing the last one it read, whose latest row may be stale.
   const continueInterruptedAction = useCallback(
     (msg: ChatMessage) => {
-      if (!continueInterruptedEnabled) return undefined;
       const boundaryId = continuableInterruptedBoundary(
         renderedSession.messages,
         msg,
@@ -1648,7 +1641,6 @@ function LiveConversationBody({
         : undefined;
     },
     [
-      continueInterruptedEnabled,
       turnInFlight,
       renderedSession.messages,
       activeSession,

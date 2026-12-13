@@ -1936,6 +1936,39 @@ async function openLocalOperatorChannel(
   return { requestOperatorJson, resolved, apiBase };
 }
 
+/** Service controls ignore saved and ambient remote targets. Fail closed when the home has no live listener. */
+export function localServiceTarget(projectHome: string) {
+  const origin = readActiveLocalStation({
+    path: activeLocalStationPath(projectHome),
+  });
+  if (!origin || !isLoopbackApiBase(origin))
+    throw new Error(
+      'No running local Station found in this home. Check station service status.',
+    );
+  return `--api-base=${origin}`;
+}
+
+export async function serviceOperator(projectHome: string) {
+  const { requestOperatorJson } = await openLocalOperatorChannel(
+    parseCoreArgs([localServiceTarget(projectHome)]),
+    'service',
+    { projectHome },
+  );
+  return requestOperatorJson;
+}
+
+export async function pendingServiceRequests(projectHome: string) {
+  const request = await serviceOperator(projectHome);
+  return parsePairingRequestList(await request('/api/pairing/requests'))
+    .filter(
+      (item) => item.status === 'pending' && !item.requestId.startsWith('-'),
+    )
+    .map((item) => ({
+      value: item.requestId,
+      label: `${accessRequestLabel(item)} · ${terminalSafeText(item.scope ?? 'Device access')}`,
+    }));
+}
+
 /**
  * `station environment operator passkeys …` (#3257, S2b): the host half of
  * operator passkey enrollment. Same trust as the access verbs: it runs only
@@ -2450,7 +2483,7 @@ async function runLocalAccessCommand(
     write(
       `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
     );
-    const read = dependencies.readNumber ?? readNumberFromTerminal;
+    const read = dependencies.readNumber ?? readTerminalAnswer;
     for (;;) {
       const entry = await read(
         `Type the number ${accessRequestLabel(selected)} shows (Enter to cancel): `,
@@ -2617,7 +2650,7 @@ async function runLocalAccessCommand(
   return true;
 }
 
-async function readNumberFromTerminal(question: string): Promise<string> {
+export async function readTerminalAnswer(question: string): Promise<string> {
   const terminal = createInterface({
     input: process.stdin,
     output: process.stdout,

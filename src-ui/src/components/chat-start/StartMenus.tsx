@@ -2,10 +2,8 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { type RefObject, useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
-import {
-  type ExecutionStation,
-  useExecutionStationCatalog,
-} from '../../hooks/useExecutionStationCatalog';
+import { type ExecutionStation } from '../../hooks/useExecutionStationCatalog';
+import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
   type EffectiveModelSource,
@@ -602,7 +600,7 @@ function StationScopedModelPicker(
 ) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const environmentId = props.choice?.environmentId ?? 'current';
-  const catalog = useExecutionStationCatalog(
+  const catalog = useStationModelCatalog(
     props.profile,
     environmentId,
     props.projectSelected,

@@ -1,0 +1,17 @@
+{
+  "revision": "c8c1734cf73e7a752518feacb7c6d3f2f8666f42",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the passive reconnect label uses the canonical control radius, with its placement and behavior preserved.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}

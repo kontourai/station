@@ -981,7 +981,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
   // This fixture opens an approval request on turn 9997 and that turn then
   // completes unanswered (`buildLongSessionTurns` ends every turn with
   // `turn.completed`). Since #2316 (PR #2375) the projection retires such a
-  // card: the call it gated can no longer run, so it reads "Cancelled"
+  // card: the call it gated can no longer run, so it reads "Canceled"
   // rather than offering an answer nobody can act on
   // (`approvalRetiredBy` / `retireApprovalCard` in
   // `packages/shared/src/runtime-event-projection.ts`). What this asserts is
@@ -993,7 +993,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
     name: 'Edit approved.txt',
   });
   await expect(approvalWork).toBeVisible();
-  await expect(approvalWork).toContainText('Cancelled');
+  await expect(approvalWork).toContainText('Canceled');
   await expect(
     transcript.getByRole('img', { name: 'Needs approval' }),
   ).toHaveCount(0);
@@ -2298,11 +2298,11 @@ test('switches between mobile tasks and restores the exact active chat context',
   await expect(
     menu
       .getByRole('button', { name: /^Station Chat.*Default/i })
-      .filter({ hasText: 'Running' }),
+      .filter({ hasText: 'Working' }),
   ).toBeVisible();
   const reviewRow = menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Waiting on you' });
+    .filter({ hasText: 'Needs you' });
   await expect(reviewRow).toBeVisible();
   const reviewBox = await reviewRow.boundingBox();
   expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
@@ -2343,14 +2343,14 @@ test('switches between mobile tasks and restores the exact active chat context',
   await switcher.click();
   await menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Running' })
+    .filter({ hasText: 'Working' })
     .click();
   expect(new URL(page.url()).searchParams.get('chat')).toBe('conv-running');
 
   await switcher.click();
   await menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Waiting on you' })
+    .filter({ hasText: 'Needs you' })
     .click();
   await expect(textarea).toHaveValue('return to this draft');
   await expect(
@@ -2393,7 +2393,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   await switcher.click();
   await menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Waiting on you' })
+    .filter({ hasText: 'Needs you' })
     .click();
   expect(new URL(page.url()).searchParams.get('chat')).toBe('conv-review');
   expect(new URL(page.url()).searchParams.get('dock')).toBe('open');
@@ -2404,7 +2404,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   await expect(
     menu
       .getByRole('button', { name: /^Station Chat.*Default/i })
-      .filter({ hasText: 'Waiting on you' }),
+      .filter({ hasText: 'Needs you' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Actions for Chats' }).click();
   await page
@@ -2428,7 +2428,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   await page
     .getByRole('region', { name: 'Chats', exact: true })
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Running' })
+    .filter({ hasText: 'Working' })
     .click();
   expect(new URL(page.url()).searchParams.get('chat')).toBe('conv-running');
   await switcher.click();
@@ -2444,7 +2444,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   await page
     .getByRole('region', { name: 'Chats', exact: true })
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Waiting on you' })
+    .filter({ hasText: 'Needs you' })
     .click();
   await expect(textarea).toHaveValue('return to this draft');
 
@@ -3114,7 +3114,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await expect.poll(() => renderedDisplacement('inbox')).toBeLessThan(-1);
     await inbox
       .getByRole('button', { name: /^Station Chat.*Default/i })
-      .filter({ hasText: 'Running' })
+      .filter({ hasText: 'Working' })
       .click();
     await expect(inbox).toBeHidden();
     await expect(composer).toHaveValue('Keep this draft');
@@ -3193,7 +3193,7 @@ test('Escape dismisses the mobile task switcher without leaving the chat', async
   await switcher.click();
   await menu
     .getByRole('button', { name: /^Station Chat.*Default/i })
-    .filter({ hasText: 'Waiting on you' })
+    .filter({ hasText: 'Needs you' })
     .click();
   await expect(menu).toBeHidden();
   expect(new URL(page.url()).searchParams.get('chat')).toBe('conv-review');
@@ -6195,8 +6195,8 @@ for (const history of [
       });
       await expect(earlier).toBeAttached();
       if (olderPage) {
-        await selectChat('Waiting on you', 'conv-review', 'Review');
-        await selectChat('Running', 'conv-running', 'Running');
+        await selectChat('Needs you', 'conv-review', 'Review');
+        await selectChat('Working', 'conv-running', 'Running');
         await expect(
           page.getByTestId('virtualized-transcript-spacer'),
         ).toBeAttached();
@@ -6233,8 +6233,8 @@ for (const history of [
         await expect(
           page.getByTestId('virtualized-transcript-spacer'),
         ).toHaveCount(0);
-        await selectChat('Waiting on you', 'conv-review', 'Review');
-        await selectChat('Running', 'conv-running', 'Running');
+        await selectChat('Needs you', 'conv-review', 'Review');
+        await selectChat('Working', 'conv-running', 'Running');
         await expectSameReadingOffset();
       }
       return;
@@ -6267,7 +6267,7 @@ for (const history of [
           .getByText('Reply completed during reopen', { exact: true }),
       ).toBeAttached();
     }
-    await chooseChat('Waiting on you', 'conv-review');
+    await chooseChat('Needs you', 'conv-review');
     await expect(lastAnswer('Review')).toBeVisible();
     await expect
       .poll(async () => (await position()).distance)
@@ -6300,7 +6300,7 @@ for (const history of [
           !url.searchParams.has('cursor')
         );
       });
-      await chatRow('Running').hover();
+      await chatRow('Working').hover();
       const response = await prefetched;
       expect(response.ok()).toBe(true);
       expect(await response.finished()).toBeNull();
@@ -6317,16 +6317,16 @@ for (const history of [
         const failed = page.waitForResponse((reply) =>
           cursorRead.test(reply.url()),
         );
-        await chooseChat('Running', 'conv-running');
+        await chooseChat('Working', 'conv-running');
         expect((await failed).status()).toBe(503);
         await expect(lastAnswer('Running')).toBeVisible();
         await transcript.click();
         await expect
           .poll(async () => (await position()).distance)
           .toBeLessThanOrEqual(32);
-        await selectChat('Waiting on you', 'conv-review', 'Review');
+        await selectChat('Needs you', 'conv-review', 'Review');
         await openChatSwitcher();
-        await chooseChat('Running', 'conv-running');
+        await chooseChat('Working', 'conv-running');
       } else if (leaveDuringRead) {
         let release!: () => void;
         const released = new Promise<void>((resolve) => {
@@ -6344,7 +6344,7 @@ for (const history of [
           const pending = page.waitForRequest((request) =>
             cursorRead.test(request.url()),
           );
-          await chooseChat('Running', 'conv-running');
+          await chooseChat('Working', 'conv-running');
           const outgoing = await pending;
           const canceled = page.waitForEvent('requestfailed', {
             predicate: (request) => request === outgoing,
@@ -6370,7 +6370,7 @@ for (const history of [
             await openChatSwitcher();
             await expect(transcript).toBeHidden();
           } else {
-            await selectChat('Waiting on you', 'conv-review', 'Review');
+            await selectChat('Needs you', 'conv-review', 'Review');
             expect(new URL(page.url()).searchParams.get('chat')).toBe(
               'conv-review',
             );
@@ -6386,7 +6386,7 @@ for (const history of [
           await page.getByRole('menuitem', { name: 'Back to chat' }).click();
         } else {
           if (!pendingMessageLink) await openChatSwitcher();
-          await chooseChat('Running', 'conv-running');
+          await chooseChat('Working', 'conv-running');
         }
       } else if (interrupted) {
         let markHeld!: () => void;
@@ -6407,7 +6407,7 @@ for (const history of [
           { times: 1 },
         );
         try {
-          await chooseChat('Running', 'conv-running');
+          await chooseChat('Working', 'conv-running');
           await held;
           await emitMockOrchestrationEvent(page, 'orchestration:event', {
             event: completionTurn[0],
@@ -6429,10 +6429,10 @@ for (const history of [
           release();
         }
       } else {
-        await chooseChat('Running', 'conv-running');
+        await chooseChat('Working', 'conv-running');
       }
     } else {
-      await selectChat('Running', 'conv-running', 'Running');
+      await selectChat('Working', 'conv-running', 'Running');
     }
     await expect
       .poll(
@@ -6485,7 +6485,7 @@ for (const history of [
       await expect(
         page.getByRole('region', { name: 'Chats', exact: true }),
       ).toBeVisible();
-      await chooseChat('Running', 'conv-running');
+      await chooseChat('Working', 'conv-running');
       await expect
         .poll(async () => {
           const returned = await position(8);
@@ -6518,9 +6518,9 @@ for (const history of [
           return linkedPosition.stable && linkedPosition.row !== saved.row;
         })
         .toBe(true);
-      await selectChat('Waiting on you', 'conv-review', 'Review');
+      await selectChat('Needs you', 'conv-review', 'Review');
       await openChatSwitcher();
-      await chooseChat('Running', 'conv-running');
+      await chooseChat('Working', 'conv-running');
       await expect(linked).toBeInViewport();
       await summaryLink.click();
       await openChatSwitcher();
@@ -6547,7 +6547,7 @@ for (const history of [
         page.getByRole('region', { name: 'Chats', exact: true }),
       ).toBeVisible();
       expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
-      await chooseChat('Running', 'conv-running');
+      await chooseChat('Working', 'conv-running');
       const expectLinkedPosition = async () => {
         await expect(linked).toBeInViewport();
         await expect
@@ -6568,7 +6568,7 @@ for (const history of [
       await summaryLink.click();
       await expect(page).toHaveURL(/chat=conv-running.*#station-message=/);
       await expectLinkedPosition();
-      await selectChat('Waiting on you', 'conv-review', 'Review');
+      await selectChat('Needs you', 'conv-review', 'Review');
       expect(reviewPosition).toBeDefined();
       await expect
         .poll(async () => {
@@ -6584,7 +6584,7 @@ for (const history of [
         })
         .toEqual({ row: reviewPosition?.row, aligned: true });
       expect(new URL(page.url()).hash).toBe('');
-      await selectChat('Running', 'conv-running', 'Running');
+      await selectChat('Working', 'conv-running', 'Running');
       await expectLinkedPosition();
     }
     await page.getByRole('button', { name: 'Scroll to bottom' }).click();
@@ -6597,8 +6597,8 @@ for (const history of [
       .poll(async () => (await position()).distance)
       .toBeLessThanOrEqual(32);
     const readsBeforePinnedOpen = olderReads.length;
-    await selectChat('Waiting on you', 'conv-review', 'Review');
-    await selectChat('Running', 'conv-running', 'Running');
+    await selectChat('Needs you', 'conv-review', 'Review');
+    await selectChat('Working', 'conv-running', 'Running');
     await expect(lastAnswer('Running')).toBeVisible();
     await expect
       .poll(async () => (await position()).distance)
@@ -6649,7 +6649,7 @@ test('profiles switching between authoritative conversations', async ({
     'conversation-switch',
     { conversations: 2, caughtUpMarkers: 1, keepaliveFrames: 1 },
     async () => {
-      for (const state of ['Waiting on you', 'Running', 'Waiting on you']) {
+      for (const state of ['Needs you', 'Working', 'Needs you']) {
         await switcher.click();
         await menu
           .getByRole('button', { name: /^Station Chat.*Default/i })
@@ -6658,16 +6658,16 @@ test('profiles switching between authoritative conversations', async ({
         await expect(menu).toBeHidden();
         await expect
           .poll(() => new URL(page.url()).searchParams.get('chat'))
-          .toBe(state === 'Running' ? 'conv-running' : 'conv-review');
+          .toBe(state === 'Working' ? 'conv-running' : 'conv-review');
         await expect(
           page.getByRole('log', { name: 'Conversation transcript' }),
         ).toContainText(
-          state === 'Running'
+          state === 'Working'
             ? 'Working through the current task.'
             : 'Review needed before continuing.',
         );
         await expect(recoveryStatus).toHaveCount(0);
-        if (state === 'Waiting on you') {
+        if (state === 'Needs you') {
           await expect(textarea).toBeEnabled();
           await closeRunSetup(page);
           await textarea.fill('profile draft');

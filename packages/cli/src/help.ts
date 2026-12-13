@@ -325,6 +325,8 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Install and manage Station as a user service',
     actions: ['install', 'start', 'status', 'stop', 'uninstall', 'run'],
     detail: [
+      'In a terminal, run station service with no action to manage the local server, connect devices or check for updates.',
+      '',
       'run is the foreground supervisor: it runs the server and UI in the',
       'current process and never returns. It is what the installed systemd',
       'unit, launchd plist, and container image invoke, and it is the way to',
@@ -378,10 +380,11 @@ const VERBS: Record<string, VerbSpec> = {
     group: 'Stations',
     summary: 'Open an authorized browser session for a running local Station',
     usage: [
-      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--print]',
+      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]',
     ],
     detail: [
       'Uses the selected local Station home and one-time browser authorization. Never starts or stops a backend.',
+      '--manage opens the Station page for pairing, access and server updates.',
       '--dev-ui-port signs in through an already running IPv4 loopback dev UI after validating its proxy target and exact allowed origin.',
       '--print prints the one-time sign-in link instead of launching a browser, for a browser this command cannot open (a simulator, another profile).',
       'Each link is single use, and a new one replaces any earlier unspent link, including the one `station start` printed.',

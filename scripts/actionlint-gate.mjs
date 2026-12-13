@@ -391,10 +391,10 @@ const CI_ROUTER_PR_TARGET_TYPES = [
   'auto_merge_enabled',
 ];
 const UI_FIRST_PAINT_JOB_SHA256 =
-  '828503f3bcd1bc57411b2c1e23e8b5b27c7421c8342235f3a150614dd313b6c3';
+  'fe25f97c90baa89d614a7030dd75b32fd452707af694ee0fc05f2e6ec214970d';
 const FIRST_PAINT_AA_WORKFLOW = '.github/workflows/first-paint-aa.yml';
 const FIRST_PAINT_AA_SHA256 =
-  '7ba82682ed1ee20de814bc7759cb504185e82e008be20f5289a9533ac2ac1336';
+  '4db96fe3e11eb8a52b7e4b606ed51845105b08e94ddb01910f5cd040e118f70e';
 
 function matchesPolicyDigest(document, digest) {
   return (
@@ -524,11 +524,11 @@ const SECURITY_ANALYSIS_CONCURRENCY_GROUP =
 export const CHECKOUT_ACTION =
   'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
 export const SETUP_NODE_ACTION =
-  'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1';
+  'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce';
 export const CODEQL_INIT_ACTION =
-  'github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066';
+  'github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934';
 export const CODEQL_ANALYZE_ACTION =
-  'github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066';
+  'github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934';
 export const DEPENDENCY_REVIEW_ACTION =
   'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec';
 export const WINDOWS_PR_EVIDENCE_UPLOAD_ACTION =
@@ -555,7 +555,7 @@ const WINDOWS_PR_EVIDENCE_PATHS =
  * written down is not. Landing a bump is now one deliberate edit here.
  */
 export const PNPM_SETUP_ACTION =
-  'pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e';
+  'pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1';
 // Reviewed fixed source: npm signature plus pinned SHA512, no dependency install or cache.
 export const VERIFIED_PNPM_SETUP_ACTION =
   'kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f';
@@ -830,7 +830,7 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
   // trusted-base topology separately owns its credential admission.
   'actions/create-github-app-token': (step) =>
     step.uses ===
-    'actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510'
+    'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
       ? []
       : [UNREVIEWED_CACHE_ACTION_MESSAGE],
   'actions/upload-artifact': noCacheFindings,
@@ -1811,7 +1811,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '176ac964b2aae028f8c7e4e07f3a43479318674e7407ab11bae79a2c8887b46e'
+      '8fb235c814429248e17a4403ee8dcb6cef5fd439ad8a85c55a6d6b7a3372bc25'
   );
 }
 
@@ -2888,7 +2888,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    '94ee62ca3fabd4d8b5b9e784de24e5e9a342e37dd1d1eb70ac0244869328d323'
+    '1c6c94dfe464450c34c9af833fd0fa936e310dceaf6929b1bc031ff7bf6786b1'
   );
 }
 
@@ -3086,7 +3086,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    'fc7adea30a4fccfe32411c99373f4a5ab58d8e0ed2a034daf25e0688a2fadfe2'
+    '5f217fa1dfad09824148edcc8a62f7698c14743eb55228584f0f47efd5405c95'
   )
     findings.push({
       file,
@@ -3404,7 +3404,7 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  '88ba26d14115720f6aba0ca75c57f053591f68e69084971659d89e28a34e80ad';
+  '23802055cc44d9d7f3a16499bfeb9a6a7ba52823a59c071d36c36a66b93c372a';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === FIRST_PAINT_AA_WORKFLOW) {
     return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
@@ -3424,7 +3424,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '19ed3be46fd6a2be35e807415bc91a1b938c6586f777363369b7389466d8f473'
+      'b65634fe2416defe16bcc55204b5919afb8a20196b438e0971a8ee6d1c6f004f'
       ? []
       : [
           {
@@ -3440,7 +3440,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '47bddcf6fb7e31956dd3f83a3c2d0aacad9696c37c66fb102191f6d18f02a9e0'
+      '0015fb13d8585349eb2a55c9d37533927d88c1188574954ae83945cf137fb047'
       ? []
       : [
           {

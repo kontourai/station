@@ -1,0 +1,13 @@
+{
+  "revision": "dcb79b6c39fdb80d06ed238afcd424ef1eb31bdb",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new toolbar inventory entry against the live Chromium desktop and 390px phone journeys. The wide toolbar uses shared icon button geometry and keeps visible keyboard focus. At phone width the toolbar group is absent and browser history remains available.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the new toolbar inventory entry against the live Chromium desktop and 390px phone journeys. The wide toolbar uses shared icon button geometry and keeps visible keyboard focus. At phone width the toolbar group is absent and browser history remains available.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the new toolbar inventory entry against the live Chromium desktop and 390px phone journeys. The wide toolbar uses shared icon button geometry and keeps visible keyboard focus. At phone width the toolbar group is absent and browser history remains available.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the new toolbar inventory entry against the live Chromium desktop and 390px phone journeys. The wide toolbar uses shared icon button geometry and keeps visible keyboard focus. At phone width the toolbar group is absent and browser history remains available.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

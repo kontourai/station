@@ -1175,6 +1175,23 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+## Task remote delegations
+
+`GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
+for the Task's lead conversation on a personal Station. The read requires
+the Remote delegation recovery preview, the current Station operator in
+person, and access to the Task and conversation. The response is private
+and uncached.
+
+Each attempt identifies the original runner and attempt ID and records
+`unknown`, `refused` or `accepted` evidence. An accepted entry includes the
+runner's Task and turn IDs and the bounded delivery text if the original
+turn's result is retained. For a prepared attempt with matching Git evidence,
+`evidence.workspaceRevision` contains `resourceId`, `scheme: 'git-commit'`,
+`value` (the full object ID), and `checkedAt`. `more` indicates older attempts
+were omitted.
+The read queries the coordinator's records and sends no request to the runner.
+
 ## A Task's worktree
 
 `GET /api/tasks/:taskId` answers the opened Task. When its Project isolates
@@ -2453,6 +2470,19 @@ previous tool settings when it changes tools. If another write changes them
 first, the server refuses the stale update with HTTP `409`. Granting access to
 current and future tools requires confirmation for the reviewed server
 instance.
+
+When replacing `execution`, the current Agent editor sends the saved
+`execution.sharedTurns` as `editorSave.expectedSharedTurns`. An empty
+`editorSave` on that write means the editor saw no policy. The server checks
+the policy and, when present, its engine, provider and model selection under
+the Agent file lock. A mismatch returns HTTP `409` with `persisted: false`.
+Reload the Agent before editing again. Older hosts can reject the new
+intent with HTTP `400`. Retrying without it loses the comparison.
+
+Direct clients that omit `editorSave` retain the existing replacement
+semantics. A client that sends a partial `execution` object can remove
+fields it omits. This check protects against stale editor saves. The host
+still decides who may update an Agent.
 
 **Response**:
 ```jsonc
@@ -7773,6 +7803,12 @@ its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
 
+With **Station Fleet** enabled, the personal Station operator can also receive
+`data.resources.storage` with `totalBytes` and `availableBytes` on the volume
+containing the Station home. Available space excludes blocks reserved from the
+Station process. A slow or failed probe omits the field. The response includes
+no directory name or per-Project quota.
+
 `data.workloads` reports workload enforcement state, configured budgets, active
 scopes, recent outcomes and available slice measurements. A recent outcome's
 `result` is `oom-kill-in-scope` when the kernel killed any process in the
@@ -8299,8 +8335,12 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   `turn-settled|idle`, `timeoutMs` is 1–50,000 (default 30,000), and
   `afterEventCursor` is allowed only with `turn-settled`. Its answer is
   `{sessionId, settled, timedOut, alreadyIdle?, state, openTurnId?,
-  settledTurn?, interruptedTurn?, eventCursor, superseded?,
-  currentSessionId?}`. `interruptedTurn` (`{turnId, sequence}`) names a turn a
+  settledTurn?, interruptedTurn?, waitingOnPerson?, eventCursor, superseded?,
+  currentSessionId?}`. `waitingOnPerson` (`{count, requests: [{requestId,
+  type?, title?}]}`, newest three, titles bounded) is present only while
+  `state` is `running` and the Session has unresolved approval or input
+  requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
+  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
   restart-recovery abort closed, when that is the newest way a turn ended after
   the cursor. With no cursor (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,

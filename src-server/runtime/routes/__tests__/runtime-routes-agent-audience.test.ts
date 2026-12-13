@@ -808,6 +808,57 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(slugs((await asTool('b-agent', '/agents')).body)).toEqual([]);
   });
 
+  test('Agent tool review uses the signed-in person on create, edit and attach', async () => {
+    const { base, configLoader } = await setup('admin');
+    for (const id of ['reports', 'notes']) {
+      await configLoader.saveIntegration(id, {
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'node',
+        enabled: true,
+      });
+    }
+    const write = (body: unknown, method = 'POST') => ({
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const create = write({
+      slug: 'review-helper',
+      name: 'Review helper',
+      prompt: 'Help review changes.',
+      tools: { mcpServers: ['reports'] },
+    });
+    // A Project admin has no Station-wide Agent editing rights.
+    expect((await asAccount(base, '/agents', create)).status).toBe(403);
+    const saved = await asOperator(base, '/agents', create);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(saved.body.data.tools.askBeforeUse).toContain('mcp/reports/*');
+    const path = '/agents/review-helper';
+    const edited = await asOperator(
+      base,
+      path,
+      write(
+        {
+          tools: { mcpServers: ['notes'] },
+        },
+        'PUT',
+      ),
+    );
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(edited.body.data.tools.askBeforeUse).toContain('mcp/notes/*');
+    const attached = await asOperator(
+      base,
+      `${path}/tools`,
+      write({ toolId: 'reports' }),
+    );
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200);
+    expect(
+      (await configLoader.loadAgent('review-helper'))?.tools?.mcpServers,
+    ).toEqual(['notes', 'reports']);
+  });
+
   test('the operator’s own requests are unchanged: every Agent, through the Agent routes', async () => {
     const { base } = await setup();
     const listed = await asOperator(base, '/agents');

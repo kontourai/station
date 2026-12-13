@@ -20,7 +20,6 @@ import {
 } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
@@ -493,6 +492,10 @@ const loadDelegationLauncher = () =>
 const loadAgentsSheet = () =>
   import('../status/ChatAgentsSheet').then((module) => ({
     default: module.ChatAgentsSheet,
+  }));
+const loadRunningWork = () =>
+  import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
+    default: module.AgentsWorkspacePane,
   }));
 
 /**
@@ -2628,7 +2631,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
-  const taskQuestionsEnabled = previewFlags.has('inbox-task-questions');
   const turnIntoTask =
     hostConversation &&
     activeSession &&
@@ -5092,11 +5094,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         accountScope: hostConversation
           ? (requestAuthority ?? undefined)
           : undefined,
-        connectionId: ['claude', 'codex', 'muse'].includes(
-          inspectorEngine ?? '',
-        )
-          ? chatEngineConnection?.id
-          : undefined,
+        connectionId: chatEngineConnection?.id,
         agent: activeChatAgent?.name ?? activeSession?.agentName,
         engine: chatEngineConnection?.name ?? inspectorEngine,
         provider: inspectorEngine,
@@ -6000,7 +5998,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   const desktopInboxPanelProps = {
     items: taskItems,
-    taskQuestionsEnabled,
     authority: requestAuthority,
     agents,
     gitLocationByThreadId,
@@ -6730,7 +6727,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             backInHeader: !isMobile,
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
-                            taskQuestionsEnabled,
                             status: chatWorkspace ? workspaceStatus : undefined,
                             onOpenSearchPalette:
                               chatWorkspace && isMobile
@@ -7439,9 +7435,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   runningWork:
                                     activeSessionId &&
                                     backgroundTasksRunningCount > 0 ? (
-                                      <AgentsWorkspacePane
-                                        station={conversationConnection}
-                                        runningFor={activeSessionId}
+                                      <LazyBoundary
+                                        load={loadRunningWork}
+                                        surface={{
+                                          id: 'running-work',
+                                          label: 'running work',
+                                        }}
+                                        pending={null}
+                                        componentProps={{
+                                          station: conversationConnection,
+                                          runningFor: activeSessionId,
+                                        }}
                                       />
                                     ) : undefined,
                                 },

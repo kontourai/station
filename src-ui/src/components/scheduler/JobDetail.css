@@ -56,8 +56,8 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.schedule__log-status--ok {
-  color: var(--k-positive);
+.schedule__log-status--idle {
+  color: var(--k-text-muted);
 }
 .schedule__log-status--fail {
   color: var(--k-negative);

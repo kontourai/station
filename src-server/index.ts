@@ -62,6 +62,7 @@ import {
   parkUnderSupervisor,
   type SupervisorLink,
 } from './runtime/bootstrap/supervisor-link.js';
+import { API_DOCS_PATH } from './runtime/routes/api-docs-launch.js';
 import { installManagedApprovalCeiling } from './security/managed-approval-ceiling.js';
 import { installManagedCapabilityLimits } from './security/managed-capability-limits.js';
 import { installManagedEngineLimits } from './security/managed-engine-limits.js';
@@ -442,7 +443,9 @@ async function main() {
     console.log('  STATION STARTED');
     console.log('═══════════════════════════════════════════════════');
     console.log(`  ✓ HTTP Server:  http://${displayHost}:${port}`);
-    console.log(`  ✓ Swagger UI:   http://${displayHost}:${port}/ui`);
+    console.log(
+      `  ✓ API docs:     http://${displayHost}:${port}${API_DOCS_PATH}`,
+    );
     console.log('');
     const loadedAgents = runtime.listAgents();
     console.log('  Loaded agents:', loadedAgents.join(', '));

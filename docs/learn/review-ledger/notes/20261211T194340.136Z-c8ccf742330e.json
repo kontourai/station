@@ -1,0 +1,13 @@
+{
+  "revision": "6c2b319ce6ea71aae7d88f55dca2213b2cf66592",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the Gallery channel navigation scenarios. The project button and its tooltip expose Needs you: 1, and the unrelated project has no Needs you count. The seven focused captures passed with the Task tab assertions intact. The cited motion, test harness, shared navigation and telemetry behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Gallery channel navigation scenarios. The project button and its tooltip expose Needs you: 1, and the unrelated project has no Needs you count. The seven focused captures passed with the Task tab assertions intact. The cited motion, test harness, shared navigation and telemetry behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery channel navigation scenarios. The project button and its tooltip expose Needs you: 1, and the unrelated project has no Needs you count. The seven focused captures passed with the Task tab assertions intact. The cited motion, test harness, shared navigation and telemetry behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Gallery channel navigation scenarios. The project button and its tooltip expose Needs you: 1, and the unrelated project has no Needs you count. The seven focused captures passed with the Task tab assertions intact. The cited motion, test harness, shared navigation and telemetry behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

@@ -17,6 +17,7 @@ import {
 } from '../components/dialog-history';
 import { hasChatMessageHash } from '../lib/chat-message-link';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { localManagementDestination } from '../lib/local-management-destination';
 import { noteLocationCommitted } from '../lib/page-presses';
 import {
   type DockMode,
@@ -28,7 +29,17 @@ import {
   parseOpenFilePreviewIntent,
   serializeOpenFilePreviewIntent,
 } from '../workspace-panes/openFilePreviewIntent';
-import { MAIN_PAGE_HISTORY_KEY } from './main-page-history';
+import {
+  MAIN_PAGE_HISTORY_KEY,
+  mainPageOf,
+  stampMainPage,
+} from './main-page-history';
+import {
+  bindStationHistory,
+  markStationHistoryPage,
+  observeStationHistoryPop,
+  pushStationHistoryEntry,
+} from './station-history-bridge';
 import {
   clearSurfaceDeepLinkParams,
   parseSurfaceDeepLink,
@@ -36,6 +47,8 @@ import {
 
 /** An exact temporary return location, owned and restored by this navigator. */
 export type NavigationLocation = Readonly<{ pathname: string; search: string }>;
+
+export type ActiveChatHistory = 'visit' | 'replace' | 'replace-empty';
 
 function canonicalSearch(search: string): string {
   const params = new URLSearchParams(search);
@@ -576,6 +589,7 @@ class NavigationStore {
 
   private handlePopState = (event: PopStateEvent) => {
     this.departedHistoryIndex = this.historyIndex;
+    const browserDelta = observeStationHistoryPop(event);
     const targetIndex = historyIndex(event.state);
     if (targetIndex !== undefined && targetIndex !== this.historyIndex)
       this.navigationGeneration = {};
@@ -681,8 +695,9 @@ class NavigationStore {
         targetIndex !== undefined &&
         !isSameMountedSettingsTraversal
       ) {
-        const delta = targetIndex - this.historyIndex;
-        if (delta !== 0) {
+        const indexDelta = targetIndex - this.historyIndex;
+        if (indexDelta !== 0) {
+          const delta = browserDelta || indexDelta;
           this.pendingPop = {
             delta,
             destination: resolveViewFromPath(
@@ -1210,9 +1225,12 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    if (options?.replace)
+    if (options?.replace) {
       window.history.replaceState(nextHistoryState, '', url.toString());
-    else window.history.pushState(nextHistoryState, '', url.toString());
+      if (!nextHistoryState[DIALOG_HISTORY_KEY]) markStationHistoryPage();
+    } else {
+      pushStationHistoryEntry(nextHistoryState, url.toString());
+    }
     // The moment a link's URL is committed, before any route renders it: a
     // press after this is the person using the arriving page.
     noteLocationCommitted();
@@ -1351,19 +1369,28 @@ class NavigationStore {
     const leavingConnectionId = this.stationLocationOwner;
     if (leavingConnectionId === connectionId) return;
     this.stationLocationOwner = connectionId;
-    if (leavingConnectionId === null || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
+    if (leavingConnectionId === null) {
+      bindStationHistory(connectionId);
+      return;
+    }
     const enteringId = connectionId;
     const memory = readStationLocations();
-    memory[leavingConnectionId] = {
-      pathname: window.location.pathname,
-      search: window.location.search,
-      lastProject: this.lastProject,
-      lastProjectLayout: this.lastProjectLayout,
-      dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
-      savedAt: Date.now(),
-    };
+    // A host launcher opened this tab directly on a local page. It never
+    // showed that page on the previously selected Station.
+    const management = localManagementDestination();
+    if (!management) {
+      memory[leavingConnectionId] = {
+        pathname: window.location.pathname,
+        search: window.location.search,
+        lastProject: this.lastProject,
+        lastProjectLayout: this.lastProjectLayout,
+        dockProject: deviceSettingsStore.get('chatDockProjectSlug'),
+        savedAt: Date.now(),
+      };
+      writeStationLocations(memory);
+    }
     const entering = memory[enteringId];
-    writeStationLocations(memory);
     this.lastProject = entering?.lastProject ?? null;
     this.lastProjectLayout = entering?.lastProjectLayout ?? null;
     try {
@@ -1380,7 +1407,8 @@ class NavigationStore {
     else deviceSettingsStore.reset('chatDockProjectSlug');
     // A path, not an absolute URL: the place belongs to this document, so it
     // never carries an origin that could differ from the document's own.
-    const place = `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
+    const place =
+      management ?? `${entering?.pathname ?? '/'}${entering?.search ?? ''}`;
     const state = withoutDialogStamps(window.history.state ?? {});
     state[NAVIGATION_INDEX_KEY] = this.historyIndex;
     delete state[TRANSCRIPT_CHAT_LINK_KEY];
@@ -1388,6 +1416,7 @@ class NavigationStore {
     delete state[MAIN_PAGE_HISTORY_KEY];
     delete state[DIALOG_HISTORY_KEY];
     window.history.replaceState(state, '', place);
+    bindStationHistory(connectionId);
     noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();
@@ -1477,11 +1506,20 @@ class NavigationStore {
       this.updateParams(clearSurfaceDeepLinkParams());
   }
 
-  setActiveChat(id: string | null) {
-    this.updateParams({
+  setActiveChat(id: string | null, intent?: ActiveChatHistory) {
+    const params = {
       ...(isTranscriptChatLinkEntry() && clearSurfaceDeepLinkParams()),
       chat: id,
-    });
+    };
+    if (intent === 'visit' && id !== this.state.activeChat) {
+      const path = window.location.pathname;
+      const mainPage =
+        path === '/' ? mainPageOf(window.history.state) : undefined;
+      this.navigate(path, params);
+      if (mainPage) stampMainPage(mainPage);
+    } else {
+      this.updateParams(params);
+    }
   }
 
   setActiveTab(tabId: string | null) {

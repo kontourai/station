@@ -1,3 +1,28 @@
+.agent-page__shared-policy {
+  padding-block-start: var(--k-space-3);
+}
+
+.agent-page__shared-models {
+  margin: var(--k-space-2) 0 0;
+  padding: var(--k-space-2) var(--k-space-3);
+  list-style: none;
+  overflow-wrap: anywhere;
+  max-block-size: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface);
+}
+
+.agent-page__shared-models li {
+  padding-block: var(--k-space-2);
+  white-space: pre-wrap;
+}
+
+.agent-page__shared-models li + li {
+  border-block-start: 1px solid var(--st-line);
+}
+
 .agent-page__panel:focus,
 .agent-page__panel [tabindex="-1"]:focus,
 .agent-page__mobile-actions:focus,

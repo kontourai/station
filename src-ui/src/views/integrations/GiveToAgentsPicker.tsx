@@ -138,8 +138,8 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
       ) : (
         <div className="content-stack">
           <p>
-            Agents ask before using this server in ordinary chats. Existing
-            Autopilot consent can still apply during an Autopilot run.
+            Agents ask before using this server in ordinary chats. Consent you
+            gave for Autopilot can still apply during an Autopilot run.
           </p>
           {candidates.length === 0 && (
             <p>Create an agent in Customize to give it this server.</p>
@@ -197,7 +197,7 @@ function Picker({ source, onClose }: Parameters<typeof GiveToAgentsPicker>[0]) {
             apply.error instanceof StationHttpError &&
             apply.error.status === 404
               ? 'Update Station to give a server to agents here'
-              : 'Couldn’t confirm which agents got it. Check Used by, then try again.'
+              : 'Couldn’t confirm which agents got it. Check the server’s Used by list, then try again.'
           }
         />
       )}

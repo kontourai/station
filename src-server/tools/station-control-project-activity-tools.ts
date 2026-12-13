@@ -27,12 +27,13 @@ import { api, jsonToolResult } from './station-control-shared.js';
 
 const ACTIVITY_API = '/api/orchestration/session-activity';
 
-const cursor = z
-  .string()
-  .min(1)
-  .max(1024)
-  .optional()
-  .describe('The nextCursor the previous page returned');
+const cursor = (maximum = 1024) =>
+  z
+    .string()
+    .min(1)
+    .max(maximum)
+    .optional()
+    .describe('The nextCursor the previous page returned');
 
 const listProjectActivityInputSchema = z
   .object({
@@ -45,7 +46,7 @@ const listProjectActivityInputSchema = z
       .describe(
         `Sessions per page, 1 to ${PROJECT_ACTIVITY_MAX_LIMIT} (default ${PROJECT_ACTIVITY_DEFAULT_LIMIT})`,
       ),
-    cursor,
+    cursor: cursor(),
   })
   .strict();
 
@@ -67,7 +68,7 @@ const getSessionDigestInputSchema = z
       .describe(
         `Turns per page, 1 to ${SESSION_DIGEST_MAX_TURNS} (default ${SESSION_DIGEST_DEFAULT_TURNS}); a page also ends early at ${SESSION_DIGEST_PAGE_MAX_BYTES} bytes`,
       ),
-    cursor,
+    cursor: cursor(),
   })
   .strict();
 
@@ -90,18 +91,13 @@ const GET_SESSION_DIGEST_DESCRIPTION = [
 export function registerProjectActivityTools(
   registry: StationControlToolRegistry,
 ) {
-  registry.toolWithSchema(
-    'list_project_activity',
-    LIST_PROJECT_ACTIVITY_DESCRIPTION,
-    listProjectActivityInputSchema,
-    async (input) => {
-      const query = new URLSearchParams();
-      if (input.limit !== undefined) query.set('limit', String(input.limit));
-      if (input.cursor !== undefined) query.set('cursor', input.cursor);
-      const search = query.size > 0 ? `?${query.toString()}` : '';
-      return jsonToolResult(await api(`${ACTIVITY_API}${search}`));
-    },
-  );
+  registerProjectActivityListTool(registry, async (input) => {
+    const query = new URLSearchParams();
+    if (input.limit !== undefined) query.set('limit', String(input.limit));
+    if (input.cursor !== undefined) query.set('cursor', input.cursor);
+    const search = query.size > 0 ? `?${query.toString()}` : '';
+    return api(`${ACTIVITY_API}${search}`);
+  });
 
   registry.toolWithSchema(
     'get_session_digest',
@@ -119,5 +115,22 @@ export function registerProjectActivityTools(
         ),
       );
     },
+  );
+}
+
+export function registerProjectActivityListTool(
+  registry: Pick<StationControlToolRegistry, 'toolWithSchema'>,
+  read: (
+    input: z.infer<typeof listProjectActivityInputSchema>,
+  ) => Promise<unknown>,
+  cursorLimit = 1024,
+) {
+  registry.toolWithSchema(
+    'list_project_activity',
+    LIST_PROJECT_ACTIVITY_DESCRIPTION,
+    listProjectActivityInputSchema.extend({
+      cursor: cursor(cursorLimit),
+    }),
+    async (input) => jsonToolResult(await read(input)),
   );
 }

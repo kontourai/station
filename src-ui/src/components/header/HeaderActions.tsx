@@ -10,7 +10,6 @@ import {
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import {
@@ -23,18 +22,19 @@ import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { hasRealSavedConnection } from '../../lib/saved-connections';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { Count } from '../Count';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
@@ -124,51 +124,26 @@ function ConnectionNameHint({
   label: string;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 12, top: 0 });
-  useLayoutEffect(() => {
-    const box = anchor.getBoundingClientRect();
-    const width = ref.current?.getBoundingClientRect().width ?? 0;
-    setPosition({
-      left: Math.max(
-        12,
-        Math.min(
-          window.innerWidth - width - 12,
-          box.left + box.width / 2 - width / 2,
-        ),
-      ),
-      top: box.bottom + 8,
-    });
-  }, [anchor]);
   useEffect(() => {
-    const dismissOutside = (event: PointerEvent) => {
-      if (!anchor.contains(event.target as Node)) onClose();
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
     window.addEventListener('scroll', onClose, true);
     window.addEventListener('resize', onClose);
     return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
       window.removeEventListener('scroll', onClose, true);
       window.removeEventListener('resize', onClose);
     };
-  }, [anchor, onClose]);
-  return createPortal(
-    <div
-      ref={ref}
+  }, [onClose]);
+  return (
+    <AnchoredMenu
+      anchor={anchor}
+      placement="center"
+      layer="--layer-popover"
       id={id}
       role="tooltip"
       className="tooltip app-toolbar__conn-tooltip"
-      style={position}
+      onClose={onClose}
     >
       {label}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 
@@ -178,11 +153,10 @@ function ConnectionNameHint({
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
 function HelpMenuPending() {
-  return createPortal(
-    <div className="menu-surface app-toolbar__help-menu">
+  return (
+    <HelpMenuSurface>
       <SkeletonBlock count={1} label="Loading help" />
-    </div>,
-    document.body,
+    </HelpMenuSurface>
   );
 }
 

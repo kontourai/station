@@ -547,6 +547,20 @@ be replayed to observe its own receipt without another send.
 Use `parseCliSessionGroupSyncInput` to validate a local sync plan before
 sending it.
 
+## Task remote delegations
+
+`useTaskRemoteDelegationsQuery(taskId, taskCreatedAt, scope)` reads the
+coordinator's retained attempts for the Task's lead. Pass the captured
+Station request scope. The query refreshes every 15 seconds while mounted
+and keys data by Station, authority and Task incarnation. A 404 returns
+`null`. An available Task with no records returns an empty attempts list.
+An accepted attempt can include `evidence.workspaceRevision` when the runner
+verified the requested Git commit. The field identifies the resource, commit
+and check time. `lookupDelegationAttempt` on the executing receiver can also
+return `workspaceRevision` directly on an accepted prepared claim.
+See [the recovery preview](../guides/delegation-attempt-claims.md#see-remote-work-on-the-task)
+for the fields and limits.
+
 ## Integration capability status and Task write-back
 
 The SDK root exports `fetchIntegrationStatus(apiBase, options?)` and
@@ -2245,7 +2259,9 @@ response, or partition an arbitrary caller-supplied key. Follow each operation's
 scope contract rather than assuming every SDK query is interchangeable.
 
 The outbound peer inventory (`usePeerCredentialsQuery`) uses the configured
-Station. A refused HTTP response carries its status in `StationHttpError`.
+Station by default. Pass `{ requestScope }` to bind the read and its cache to
+the selected Station and current authority. `fetchPeerCredentials` accepts
+the same scope and an optional abort signal. A refused HTTP response carries its status in `StationHttpError`.
 For remote callers, this inventory requires the `access:manage` grant.
 
 ### Remote session history
@@ -5845,7 +5861,10 @@ accept optional `resources` on `ResourcePostureVM`. The resource snapshot uses
 the `HostResourceSnapshot` contract from
 `@kontourai/station-contracts/system-status`. Consumers of older servers must
 keep omitted memory/process values unknown. CPU and resource sample timestamps
-are independent.
+are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
+in its options to isolate readings by authority on the same Station.
+The Fleet preview shows drive space only when the host includes `storage`
+for that caller. A missing reading conveys no capacity or placement decision.
 
 ### Plugin publisher counts
 
@@ -7562,6 +7581,9 @@ UUID plus `apiBase`, expected `environmentId`, and optional `label`. Reuse the
 same UUID and exact intent after a lost acknowledgement; do not create another
 request automatically. GET reads local status. Completion explicitly checks
 approval and may install the separately granted peer credential on the server.
+Enrollment only adds destinations. A self-connection or a previously saved
+destination returns a `failed` receipt. The sender checks for an existing
+entry again when it saves. An explicit operator upsert remains separate.
 Cancellation affects local pending enrollment, not receiver revocation.
 
 The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) exports
@@ -8099,6 +8121,10 @@ preview. The shared data shape lives in
 
 ## Engine account allowance
 
+Engine account usage windows may report `scope: 'account'` when the provider
+identifies a whole-account allowance. An omitted scope makes no account-wide
+claim. The SDK requests this field with `fields=window-scope` so older clients
+can keep reading the unextended account usage response.
 The engine accounts query exposes the provider allowance notice and receipt
 state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses

@@ -11,7 +11,10 @@ import {
   configureDevicePairingPublicRoutes,
   isRuntimeRequestPrincipalCurrent,
 } from '../../src-server/runtime/routes/runtime-routes.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../src-server/security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  runtimeRequestPrincipalMayAccessHttpRoute,
+} from '../../src-server/security/runtime-request-security.js';
 import { EventBus } from '../../src-server/services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../../src-server/services/ssh/environment-security-service.js';
 import { createLogger } from '../../src-server/utils/logger.js';
@@ -49,6 +52,13 @@ export async function startLocalSecurityEndpoint(home: string, marker: string) {
       security.verifyOperatorCredential(credential),
     isApprovalCurrent: (request) =>
       isRuntimeRequestPrincipalCurrent(request, security),
+    // A mismatch can deny this request. Use the same per-request decision
+    // as the full host before accepting the operator's matching number.
+    mayDenyPairingRequest: (request, requestId) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+      }),
     // Operator pairing management fails closed when this is absent, so the
     // lab has to supply it for the same reason the runtime does: without it
     // `DELETE /api/pairing/devices/:id` answers 401 and the revocation leg

@@ -180,8 +180,8 @@ function readBaseBaseline(ref) {
   );
 }
 
-function gitRenames(ref) {
-  if (!ref) return new Map();
+function gitPathChanges(ref) {
+  if (!ref) return { renames: new Map(), added: new Set() };
   const fields = execFileSyncBounded(
     'git',
     [
@@ -189,7 +189,7 @@ function gitRenames(ref) {
       '--name-status',
       '-z',
       '--find-renames',
-      '--diff-filter=R',
+      '--diff-filter=AR',
       ref,
       '--',
       'src-ui/src',
@@ -198,10 +198,14 @@ function gitRenames(ref) {
     GIT_OPTIONS,
   ).split('\0');
   const renames = new Map();
-  for (let index = 0; index < fields.length - 1; index += 3) {
-    renames.set(fields[index + 1], fields[index + 2]);
+  const added = new Set();
+  for (let index = 0; index < fields.length - 1; ) {
+    const status = fields[index++];
+    const path = fields[index++];
+    if (status === 'A') added.add(path);
+    else renames.set(path, fields[index++]);
   }
-  return renames;
+  return { renames, added };
 }
 
 function functionIdentity(key) {
@@ -219,13 +223,21 @@ function groupByIdentity(keys) {
   return groups;
 }
 
-function reconcileCeilings(category, recorded, measured, targets, renames) {
+function reconcileCeilings(
+  category,
+  recorded,
+  measured,
+  targets,
+  renames,
+  moves,
+) {
   const ceilings = new Map(Object.entries(recorded));
   const missing = [];
   function transfer(from, to) {
-    if (!targets.has(to) || ceilings.has(to)) return;
+    if (!targets.has(to) || ceilings.has(to)) return false;
     ceilings.set(to, ceilings.get(from));
     ceilings.delete(from);
+    return true;
   }
   for (const key of Object.keys(recorded)) {
     if (measured.has(key)) continue;
@@ -240,26 +252,75 @@ function reconcileCeilings(category, recorded, measured, targets, renames) {
     }
   }
   if (category === 'functions' && missing.length) {
-    const newKeys = [...measured.keys()].filter((key) => !ceilings.has(key));
+    const newKeys = [...measured]
+      .filter(([key, lines]) => lines > LIMITS.functions && !ceilings.has(key))
+      .map(([key]) => key);
     const candidates = groupByIdentity(newKeys);
     for (const [identity, keys] of groupByIdentity(missing)) {
       const destinations = candidates.get(identity);
-      if (keys.length === 1 && destinations?.length === 1)
-        transfer(keys[0], destinations[0]);
+      if (keys.length !== 1 || destinations?.length !== 1) continue;
+      const [from] = keys;
+      const [to] = destinations;
+      if (transfer(from, to)) moves.set(to, from);
     }
   }
   return ceilings;
+}
+
+function reconcileSnapshot(recorded, measured, targets, renames, added) {
+  const moves = new Map();
+  const functions = reconcileCeilings(
+    'functions',
+    recorded.functions,
+    measured.functions,
+    targets.functions,
+    renames,
+    moves,
+  );
+  const files = reconcileCeilings(
+    'files',
+    recorded.files,
+    measured.files,
+    targets.files,
+    renames,
+  );
+  // A new file may inherit its largest moved function's ceiling. Taking the
+  // maximum keeps nested functions from granting the same lines twice.
+  const grants = new Map();
+  for (const [key, from] of moves) {
+    const path = functionFile(key);
+    if (!added.has(path) || Object.hasOwn(recorded.files, path)) continue;
+    const limit = functions.get(key);
+    if (limit > (grants.get(path)?.limit ?? LIMITS.files))
+      grants.set(path, { limit, source: functionFile(from) });
+  }
+  // Transferring a ceiling must not let the original file refill those lines.
+  for (const [path, { limit, source }] of grants) {
+    files.set(path, limit);
+    const original = renames.get(source) ?? source;
+    const remaining = (files.get(original) ?? LIMITS.files) - limit;
+    if (remaining > LIMITS.files) files.set(original, remaining);
+    else files.delete(original);
+  }
+  return { files, functions };
 }
 
 function overages(entries, ceilings, threshold, label = '') {
   const results = [];
   const size = label ? 'proposed ceiling' : 'current';
   for (const [key, lines] of entries) {
+    const recorded = ceilings.has(key);
     const limit = ceilings.get(key) ?? threshold;
     if (lines > limit) {
       const cut = lines - limit;
+      let remedy = `cut ${cut} ${cut === 1 ? 'line' : 'lines'}`;
+      if (label) {
+        remedy = recorded
+          ? `lower the ceiling in ${BASELINE} to ${limit} or less`
+          : `remove the ceiling from ${BASELINE}`;
+      }
       results.push(
-        `  ${label}${key} — recorded limit ${limit} lines, ${size} ${lines} lines, cut ${cut} ${cut === 1 ? 'line' : 'lines'}`,
+        `  ${label}${key} — ${recorded ? 'recorded' : 'default'} limit ${limit} lines, ${size} ${lines} lines, ${remedy}`,
       );
     }
   }
@@ -271,13 +332,27 @@ function main(args) {
   if (args.length && !update)
     throw new Error('Usage: node scripts/source-size-ratchet.mjs [--update]');
   const baseline = readBaseline(readFileSync(BASELINE, 'utf8'));
-  const { enforced } = baseline;
   const ref = mergeBaseWith('origin/main');
   const base = readBaseBaseline(ref);
-  const baseRenames = gitRenames(ref);
+  const mainRef = resolveRef('origin/main');
+  if (
+    mainRef &&
+    mainRef !== ref &&
+    !base?.enforced &&
+    readBaseBaseline(mainRef)?.enforced
+  )
+    throw new Error(
+      ref
+        ? 'Merge origin/main to apply its enforced source size baseline.'
+        : 'Fetch enough history to resolve the merge base with origin/main before checking its enforced source size baseline.',
+    );
+  const enforced = baseline.enforced || Boolean(base?.enforced);
   const head = resolveRef('HEAD');
+  const { renames: baseRenames, added } = gitPathChanges(ref ?? head);
   const renames =
-    head === ref ? baseRenames : new Map([...baseRenames, ...gitRenames(head)]);
+    !ref || head === ref
+      ? baseRenames
+      : new Map([...baseRenames, ...gitPathChanges(head).renames]);
   const functionFiles = new Set(
     [
       ...Object.keys(baseline.functions),
@@ -290,38 +365,51 @@ function main(args) {
   }
   const current = scan(functionFiles);
   const violations = [];
-  const ordered = { enforced };
-  for (const [category, threshold] of Object.entries(LIMITS)) {
-    const measured = current[category];
-    const entries = new Map(
-      [...measured].filter(([, lines]) => lines > threshold),
+  if (base?.enforced && !baseline.enforced)
+    violations.push(
+      `  Baseline enforced — keep "enforced": true in ${BASELINE}`,
     );
-    const recorded = baseline[category];
-    if (base?.enforced) {
-      const previous = new Map(Object.entries(recorded));
-      const baseCeilings = reconcileCeilings(
-        category,
-        base[category],
-        measured,
-        previous,
-        baseRenames,
-      );
+  const ordered = { enforced };
+  const entries = Object.fromEntries(
+    Object.entries(LIMITS).map(([category, threshold]) => [
+      category,
+      new Map([...current[category]].filter(([, lines]) => lines > threshold)),
+    ]),
+  );
+  const ceilings = reconcileSnapshot(
+    baseline,
+    current,
+    entries,
+    renames,
+    added,
+  );
+  const proposed = Object.fromEntries(
+    Object.keys(LIMITS).map((category) => [
+      category,
+      new Map(Object.entries(baseline[category])),
+    ]),
+  );
+  const baseCeilings = base?.enforced
+    ? reconcileSnapshot(base, current, proposed, baseRenames, added)
+    : null;
+  for (const [category, threshold] of Object.entries(LIMITS)) {
+    if (baseCeilings) {
       violations.push(
-        ...overages(previous, baseCeilings, threshold, 'Baseline '),
+        ...overages(
+          proposed[category],
+          baseCeilings[category],
+          threshold,
+          'Baseline ',
+        ),
       );
     }
-    const keys = [...entries.keys()].sort();
+    const keys = [...entries[category].keys()].sort();
     ordered[category] = Object.fromEntries(
-      keys.map((key) => [key, entries.get(key)]),
+      keys.map((key) => [key, entries[category].get(key)]),
     );
-    const ceilings = reconcileCeilings(
-      category,
-      recorded,
-      measured,
-      entries,
-      renames,
+    violations.push(
+      ...overages(entries[category], ceilings[category], threshold),
     );
-    violations.push(...overages(entries, ceilings, threshold));
   }
   const mode = enforced ? 'ENFORCED' : 'ADVISORY';
   if (violations.length) {

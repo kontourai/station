@@ -1,0 +1,7 @@
+{
+  "revision": "78407a7357625b14a457a639ddea3491be81184c",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed rule 5 against the shared copy extractor, the case matcher and the CSS declaration and inline ratchets. The one exempt CSS rule is the live-list label using the --st-label token. The gate scans source literals and does not constrain user-provided copy or theme values.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs","scripts/ui-css-slop.mjs"]}
+  ]
+}

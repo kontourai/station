@@ -31,7 +31,6 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
@@ -71,7 +70,6 @@ import {
   withProjectRunLocations,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
-import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
@@ -244,9 +242,6 @@ export function HomeStartComposer({
     });
     return () => cancelAnimationFrame(frame);
   }, [projectSlug, dockHoldsComposer]);
-  const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
-    VISUAL_SKILLS_PREVIEW_ID,
-  );
   const draftStore = useMemo(() => {
     if (!projectSlug) return homeDraftStore;
     const key = JSON.stringify([namespace, projectSlug]);
@@ -976,16 +971,12 @@ export function HomeStartComposer({
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
         overflowActions={[
-          ...(visualSkillsEnabled
-            ? [
-                {
-                  key: 'skills',
-                  label: 'Use a visual skill',
-                  haspopup: 'dialog' as const,
-                  onSelect: () => handOff({ kind: 'skills' }),
-                },
-              ]
-            : []),
+          {
+            key: 'skills',
+            label: 'Use a visual skill',
+            haspopup: 'dialog' as const,
+            onSelect: () => handOff({ kind: 'skills' }),
+          },
           ...promptLinkActions,
         ]}
         canStart={canStart}

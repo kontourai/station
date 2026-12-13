@@ -4136,7 +4136,7 @@ function projectOverviewScreens(): Screen[] {
             }
             const overview = page.locator('.project-overview');
             for (const label of [
-              'Waiting on you',
+              'Needs you',
               'Ready for review',
               'Working',
               'Landing',
@@ -4798,7 +4798,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5409,7 +5409,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',
@@ -5666,7 +5666,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(/, Needs you: 1$/);
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 const badge = sidebar.locator(needsYouBadge);
                 await expect(badge).toBeVisible();
                 await expect(badge).toHaveText('1');
@@ -5687,7 +5687,7 @@ function channelNavigationScreens(): Screen[] {
                   name: /^Onboarding revamp/,
                 });
                 await expect(project).toHaveAccessibleName(
-                  'Onboarding revamp Needs you: 1',
+                  /Onboarding revamp.*Needs you: 1/,
                 );
                 const badge = project.locator(needsYouBadge);
                 await expect(badge).toBeVisible();
@@ -8234,6 +8234,37 @@ function shareAnswerPairingScreens(): Screen[] {
 }
 
 const SCREENS: Screen[] = [
+  ...[DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map(
+      (theme): Screen => ({
+        name: `station-overview-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`,
+        title: 'Station overview',
+        path: '/station',
+        viewport,
+        captureTheme: theme,
+        afterGoto: async (page) => {
+          const controls = page.getByRole('group', { name: 'Server controls' });
+          await expect(
+            controls.getByRole('button', { name: 'Connect a device' }),
+          ).toBeVisible();
+          await expect(
+            controls.getByRole('button', { name: 'Server updates' }),
+          ).toBeVisible();
+        },
+        afterAudit: async (page) => {
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', { name: 'Updates' });
+          await expect(
+            panel.getByRole('button', { name: 'Check for server updates' }),
+          ).toBeVisible();
+          await panel.getByRole('button', { name: 'Close Updates' }).click();
+          await expect(panel).toBeHidden();
+        },
+      }),
+    ),
+  ),
   ...pairingReviewScreens(),
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),
@@ -9676,7 +9707,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();

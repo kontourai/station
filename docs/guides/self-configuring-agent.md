@@ -320,8 +320,12 @@ anything in the request, and only when that Project has a working directory
 and the Session's owner holds `execute` there. The new Session runs in the
 Project's working directory with the Project's normal workspace mode (a new
 worktree, when the Project isolates Sessions in worktrees), not in the folder
-or worktree the calling Session runs in, and its start records the Project. A
-follow-up or input reply continues its conversation instead. To run somewhere
+or worktree the calling Session runs in, and its start records the Project.
+When another agent is writing in that shared folder, the Project's
+parallel-writer policy places the new Session as it places a delegated writer:
+its own worktree by default, a warning, or a refusal
+([parallel writers](../design/isolated-agent-runs.md#parallel-station-writers)).
+A follow-up or input reply continues its conversation instead. To run somewhere
 else, name it: `projectPath` alone names a plain folder, which opts out of the
 default and is scoped by the Project that contains it, if any. A caller in the global space, one whose Project
 Station cannot confirm, one whose Project has no working directory, and one
@@ -634,6 +638,10 @@ Session by its `sessionId`, without creating a task.
 - `wait_session` watches exactly the Session it is given. When a newer Session
   now serves that Session's conversation the answer carries `superseded: true`
   and `currentSessionId`, so the caller can wait on the current one.
+- A running Session blocked on an unanswered approval or question carries
+  `waitingOnPerson` in each wait answer, with the requests' type and title.
+  Waiting again does not help; the calling agent should tell the person what
+  is waiting for them.
 - A delivered message is another agent's, and says so. The receiving engine is
   not given the bare text: Station puts a fixed one-line header in front of it
   ("a message from another agent Session", the sender's title, Agent and id,

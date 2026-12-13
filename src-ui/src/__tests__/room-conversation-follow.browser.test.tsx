@@ -1,5 +1,7 @@
+import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // The production RoomConversation in Chromium, inside a fixed-height chat
@@ -48,22 +50,10 @@ const readerRow = (page: Page) =>
     return node
       ? {
           id: node.dataset.chatMessageKey,
-          offset: node.getBoundingClientRect().top - top,
+          offset: Math.round(node.getBoundingClientRect().top - top),
         }
       : null;
   });
-async function expectReaderAt(
-  page: Page,
-  anchor: NonNullable<Awaited<ReturnType<typeof readerRow>>>,
-) {
-  const current = await readerRow(page);
-  expect(current?.id).toBe(anchor.id);
-  // Browser scroll positions can snap to the nearest CSS pixel.
-  expect(
-    Math.abs((current?.offset ?? Infinity) - anchor.offset),
-  ).toBeLessThanOrEqual(1);
-}
-
 /** The rows that carry a New marker, by message id. */
 const unreadMarkers = (page: Page) =>
   scroller(page).evaluate((element) =>
@@ -101,6 +91,14 @@ test.each([
       fixture(initial),
     );
     try {
+      // The room's line height and spacing come from the shell. Browser
+      // defaults give fractional rows that scrollTop rounds on a prepend.
+      const shell = await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      await shell.evaluate((style) => document.head.prepend(style));
       await scroller(page).waitFor();
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
 
@@ -116,12 +114,12 @@ test.each([
       await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(400);
       await settle(page);
       const before = await readerRow(page);
-      if (!before) throw new Error('No visible message after scrolling');
+      expect(before).not.toBeNull();
 
       // New messages arrive: the reader does not move; the count shows.
       await call(page, 'append', 3);
       await settle(page);
-      await expectReaderAt(page, before);
+      expect(await readerRow(page)).toEqual(before);
       await page
         .getByRole('button', { name: '3 new messages', exact: true })
         .waitFor();
@@ -130,7 +128,7 @@ test.each([
       await call(page, 'prepend', 30);
       await settle(page);
       await settle(page);
-      await expectReaderAt(page, before);
+      expect(await readerRow(page)).toEqual(before);
 
       // Momentum: a scroll long after the last input still moves the
       // reader's place, so the next arrival keeps them where they ended up.
@@ -140,13 +138,11 @@ test.each([
       });
       await settle(page);
       const drifted = await readerRow(page);
-      if (!drifted)
-        throw new Error('No visible message after the second scroll');
-      expect(drifted.id).not.toBe(before.id);
+      expect(drifted).not.toEqual(before);
       await call(page, 'append', 1);
       await settle(page);
       await settle(page);
-      await expectReaderAt(page, drifted);
+      expect(await readerRow(page)).toEqual(drifted);
 
       // Jump to latest returns to the end and clears the count.
       await page

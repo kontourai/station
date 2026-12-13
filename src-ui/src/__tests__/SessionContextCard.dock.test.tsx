@@ -16,7 +16,6 @@
  * The browser screenshots in the PR carry those.
  */
 
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import { WORKTREE_DISCARD_REFUSAL_DETAIL } from '@kontourai/station-contracts/workspace-isolation';
 import { ChatHttpError, StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -770,17 +769,16 @@ describe('session context card visibility follows the dock body width', () => {
 
 describe('the Activity row speaks the status ladder', () => {
   test.each([
-    ['Running', 'Running'],
-    ['Needs attention', 'Waiting on you'],
+    ['Running', 'Working'],
+    ['Needs attention', 'Needs you'],
     ['Failed', 'Failed'],
-    ['Completed', 'Done'],
+    ['Completed', 'Idle'],
   ] as const)('%s reads %s', async (lifecycleLabel, word) => {
     fixture.inbox = [inboxRow({ lifecycleLabel })];
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     const status = card()!.querySelector('.session-context-card__status');
     expect(status?.textContent).toBe(word);
-    expect(Object.values(SESSION_STATUS_WORDS)).toContain(word);
   });
 
   test('the folded chip carries the same ladder word', async () => {
@@ -788,7 +786,7 @@ describe('the Activity row speaks the status ladder', () => {
     fixture.inbox = [inboxRow({ lifecycleLabel: 'Needs attention' })];
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
-    expect(chip()!.textContent).toBe('Waiting on you');
+    expect(chip()!.textContent).toBe('Needs you');
   });
 
   test('with no inbox row yet the card names no state', async () => {
@@ -1882,7 +1880,7 @@ describe('on a phone', () => {
     const actions = await screen.findByRole('button', { name: 'Chat actions' });
     fireEvent.click(actions);
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'This chat — Running' }),
+      await screen.findByRole('menuitem', { name: 'This chat — Working' }),
     );
     return actions;
   }

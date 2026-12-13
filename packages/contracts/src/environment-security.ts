@@ -95,15 +95,12 @@ export const PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH =
   '/.well-known/station/v1/pairing/mint-ui-bootstrap' as const;
 
 /**
- * A Station-owned launcher page for the framework-served API docs (#934).
+ * Launcher for Station's authenticated API docs (#934).
  *
- * The tray's "Open API docs" opens the system browser, which has no credential
- * and cannot set an `Authorization` header on a top-level navigation, so `/ui`
- * and `/doc` answer 401. This page is the only thing on that path that Station
- * controls: it redeems a single-use bootstrap capability carried in its own URL
- * fragment for the ordinary HttpOnly device-session cookie, then navigates to
- * the docs. Swagger UI's own HTML is served before any script of ours could
- * run, which is why the redemption needs a page of its own.
+ * The tray opens a system browser that may have no Station session. A top-level
+ * navigation cannot supply an Authorization header. This public page redeems
+ * a single-use capability from its URL fragment for the ordinary HttpOnly
+ * device-session cookie before navigating to the protected docs.
  *
  * It carries no credential itself and its redirect target is fixed, never
  * taken from the request.
