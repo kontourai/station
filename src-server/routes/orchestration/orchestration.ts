@@ -9234,20 +9234,23 @@ export function createOrchestrationRoutes(
       )
         ? SCOPED_THREAD_COMMAND_FIELD[command.type]
         : undefined;
-      const commandTargets = [
-        ...new Set(
-          [
-            scopedField
-              ? (command as Record<string, unknown>)[scopedField]
-              : undefined,
-            (command as { threadId?: unknown }).threadId,
-          ].filter(
-            (id): id is string =>
-              typeof id === 'string' &&
-              orchestrationService.canUserReadSession(id, readAuthority),
-          ),
-        ),
-      ];
+      // With no hold composed nothing is held, and no Session is read.
+      const commandTargets = deps.automationChatHold
+        ? [
+            ...new Set(
+              [
+                scopedField
+                  ? (command as Record<string, unknown>)[scopedField]
+                  : undefined,
+                (command as { threadId?: unknown }).threadId,
+              ].filter(
+                (id): id is string =>
+                  typeof id === 'string' &&
+                  orchestrationService.canUserReadSession(id, readAuthority),
+              ),
+            ),
+          ]
+        : [];
       if (
         commandTargets.some((id) =>
           automationChatHeldFromRequest(deps.automationChatHold, c.req.raw, id),
