@@ -129,7 +129,8 @@ search Settings for **password** and open **Accounts and sign-in**.
 1. Select **Show setup** to enable the **Project sharing setting** preview.
    This reveals the controls. Your Station stays private.
 2. Turn on **Project sharing with local accounts** and choose an HTTPS address
-   your guests can reach. A localhost address works only on this computer.
+   your guests can reach. Skip addresses marked **Only people on this computer**
+   when inviting someone on another device.
 3. Select **Review change**, then **Open review**. Confirm the restart on
    the separate page. Wait for **On**. If saving stays unconfirmed, select
    **Check again** to check whether Station saved the change.
