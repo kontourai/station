@@ -665,9 +665,7 @@ describe('an Automation proposal waits for the person (#4830)', () => {
             },
           ],
         };
-        mount(
-          <AgentScheduleNotes conversationId={CONVERSATION} />,
-        );
+        mount(<AgentScheduleNotes conversationId={CONVERSATION} />);
         const note = await screen.findByRole('note');
         expect(note.textContent).toBe(OUTSIDE);
         expect(note.className).toBe('agent-schedule-card__untrusted');

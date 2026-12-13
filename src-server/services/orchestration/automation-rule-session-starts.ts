@@ -84,7 +84,12 @@ export function readAutomationRuleSessionStart(
       'SELECT session_id, task_id, rule_id, intent_id FROM automation_rule_session_starts WHERE session_id = ?',
     )
     .get(sessionId) as
-    | { session_id: string; task_id: string; rule_id: string; intent_id: string }
+    | {
+        session_id: string;
+        task_id: string;
+        rule_id: string;
+        intent_id: string;
+      }
     | undefined;
   return row
     ? {
@@ -101,7 +106,9 @@ export function readAutomationRuleSessionStartsSince(
   db: StartsDatabase,
 ): string | undefined {
   const row = db
-    .prepare('SELECT since FROM automation_rule_session_starts_since WHERE id = 1')
+    .prepare(
+      'SELECT since FROM automation_rule_session_starts_since WHERE id = 1',
+    )
     .get() as { since: string } | undefined;
   return row?.since;
 }

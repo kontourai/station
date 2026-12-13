@@ -220,13 +220,33 @@ const operator = {
 /** Station Control callers, by the conversation their Agent works in. */
 const CALLERS = {
   /** A bound operator Agent in another conversation: its scope admits any chat. */
-  other: { sessionId: PERSON, conversationId: PERSON, assurance: 'bound', principal: operator },
+  other: {
+    sessionId: PERSON,
+    conversationId: PERSON,
+    assurance: 'bound',
+    principal: operator,
+  },
   /** The held chat's own Agent. */
-  own: { sessionId: RULE, conversationId: RULE, assurance: 'bound', principal: operator },
+  own: {
+    sessionId: RULE,
+    conversationId: RULE,
+    assurance: 'bound',
+    principal: operator,
+  },
   /** The held chat's own Agent, from its continuation Session. */
-  next: { sessionId: RULE_NEXT, conversationId: RULE, assurance: 'bound', principal: operator },
+  next: {
+    sessionId: RULE_NEXT,
+    conversationId: RULE,
+    assurance: 'bound',
+    principal: operator,
+  },
   /** The Agent of the chat the held chat delegated to. */
-  delegate: { sessionId: HELPER, conversationId: HELPER, assurance: 'bound', principal: operator },
+  delegate: {
+    sessionId: HELPER,
+    conversationId: HELPER,
+    assurance: 'bound',
+    principal: operator,
+  },
   /**
    * Another chat's Agent, run by a member who owns none of these chats: the
    * Station Control scope rule and Station's owner checks refuse it.
@@ -297,7 +317,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
         metadata:
           threadId === HELPER
             ? {
-                delegation: { parentSessionId: RULE, parentConversationId: RULE },
+                delegation: {
+                  parentSessionId: RULE,
+                  parentConversationId: RULE,
+                },
                 stationDelegationProvenance: 'caller-derived',
               }
             : {},
@@ -380,9 +403,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       servingCaller.getStore() !== 'stranger';
     const readTask = (id: string) => {
       if (options.taskStoreUnreadable) throw new Error('Task store unreadable');
-      return id === 'rule-task'
-        ? { id, createdBy: 'automation-rule' }
-        : null;
+      return id === 'rule-task' ? { id, createdBy: 'automation-rule' } : null;
     };
     const context = deepStub({
       deploymentAuthentication: undefined,
@@ -424,7 +445,8 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
           mayRead(authority),
         canUserReadConversation: (_id: string, authority: unknown) =>
           mayRead(authority),
-        currentConversationSessionId: (id: string) => sessionsOf(id).at(-1) ?? id,
+        currentConversationSessionId: (id: string) =>
+          sessionsOf(id).at(-1) ?? id,
         sessionQueries: deepStub({
           readAssistantTurn,
           // `turn-1` has an answer (an assessment target reads it); any
@@ -459,7 +481,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
             : null,
         readConversationCarriedHistory: async (id: string) =>
           sessionsOf(id).length > 0
-            ? { agentSlug: 'station', messages: sessionsOf(id).map(chatMessage) }
+            ? {
+                agentSlug: 'station',
+                messages: sessionsOf(id).map(chatMessage),
+              }
             : null,
         // Every chat carries the searched word in its title.
         listSessionReadModel: async () =>
@@ -791,7 +816,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     },
   );
 
-  test("a request a paired Station forwarded is not admitted as a person to a held chat", async () => {
+  test('a request a paired Station forwarded is not admitted as a person to a held chat', async () => {
     const { request } = await compose(true);
     await expectHeld(
       await request(`/api/conversations/${RULE}/read`, undefined, 'peer'),
@@ -964,9 +989,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       [HELPER, 'own'],
       [RULE, 'delegate'],
     ] as const)
-      expect((await send(sessionId, caller)).status, `${sessionId} ${caller}`).toBe(
-        ordinary,
-      );
+      expect(
+        (await send(sessionId, caller)).status,
+        `${sessionId} ${caller}`,
+      ).toBe(ordinary);
 
     // send_message continuing a conversation: the same, both ways.
     const continueChat = (conversationId: string, caller?: CallerName) =>
@@ -1048,7 +1074,9 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const assessed = (await assess(QUIET, 'other')).status;
     expect(assessed).not.toBe(403);
     for (const caller of ['own', undefined] as const)
-      expect((await assess(RULE, caller)).status, String(caller)).toBe(assessed);
+      expect((await assess(RULE, caller)).status, String(caller)).toBe(
+        assessed,
+      );
   });
 
   test('a held chat is not continued on another Station, through the composed handoff route', async () => {

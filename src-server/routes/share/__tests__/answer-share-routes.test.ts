@@ -116,7 +116,7 @@ describe('createAnswerShareRoutes', () => {
     );
   });
 
-  it('refuses to share an answer from a held chat, after the hosted check and the caller\'s read (#5869)', async () => {
+  it("refuses to share an answer from a held chat, after the hosted check and the caller's read (#5869)", async () => {
     // The service's own order: read the answer, then ask `admit`, then mint.
     const stored: string[] = [];
     const mint = vi.fn(

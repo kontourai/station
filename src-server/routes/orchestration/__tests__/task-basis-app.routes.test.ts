@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_CODE } from '@kontourai/station-contracts/automation';
 import {
   encodeTaskToolResultReference,
   encodeTaskTurnReference,
@@ -7,7 +8,6 @@ import {
   sessionReadAuthorityFromRequest,
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
-import { AUTOMATION_CHAT_HELD_CODE } from '@kontourai/station-contracts/automation';
 import { describe, expect, test, vi } from 'vitest';
 import {
   BASIS_INTEROP_SESSION_ID,
@@ -16,8 +16,8 @@ import {
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority';
 import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold';
 import { createTaskBasisAppReadModule } from '../../../services/projects/task-basis-app-read-module';
-import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy';
 import type { TaskGraphService } from '../../../services/projects/task-graph-service';
+import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy';
 import { createTaskRoutes } from '../tasks';
 
 function fixture(hosted = false, keptOnly = false, ruleStarted = false) {

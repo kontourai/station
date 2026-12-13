@@ -74,7 +74,8 @@ export function sideChatMenuRow(input: {
 }): { offered: false } | { offered: true; disabledReason?: string } {
   if (!input.previewOn || !input.canFork || input.relation !== 'none')
     return { offered: false };
-  if (input.heldReason) return { offered: true, disabledReason: input.heldReason };
+  if (input.heldReason)
+    return { offered: true, disabledReason: input.heldReason };
   return !input.conversationId || !input.hasFinishedReply
     ? { offered: true, disabledReason: SIDE_CHAT_NEEDS_REPLY }
     : { offered: true };

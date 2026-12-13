@@ -2733,7 +2733,7 @@ export function createOrchestrationRoutes(
      */
     automationChatHold?: Pick<
       AutomationChatHoldReader,
-      'forSession'
+      | 'forSession'
       | 'forConversation'
       | 'heldFrom'
       | 'peerStationRequest'
@@ -3562,7 +3562,10 @@ export function createOrchestrationRoutes(
         heldCallerSendsOutside(
           c,
           resolvedTarget.environment.kind !== 'current',
-          foregroundStartsSession(deps.stationControlDispatchScope, conversation)
+          foregroundStartsSession(
+            deps.stationControlDispatchScope,
+            conversation,
+          )
             ? []
             : [conversation.conversationId, conversation.inputReplyThreadId],
         )
@@ -5312,11 +5315,15 @@ export function createOrchestrationRoutes(
       // #5869: a held chat's Agent delegates on this Station only; the new
       // chat is its delegate and is held with it.
       if (
-        heldCallerSendsOutside(c, namesAnotherStation(body.target.environment), [
-          'sessionId' in body && typeof body.sessionId === 'string'
-            ? body.sessionId
-            : undefined,
-        ])
+        heldCallerSendsOutside(
+          c,
+          namesAnotherStation(body.target.environment),
+          [
+            'sessionId' in body && typeof body.sessionId === 'string'
+              ? body.sessionId
+              : undefined,
+          ],
+        )
       )
         return automationChatHeldSendRefusal(c);
       const { principal, userId, ownerAttribution, fullAccessGrant } =

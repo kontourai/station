@@ -33,8 +33,8 @@ import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCa
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
 import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
-import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { AutomationChatHeldContext } from '../../automationNewItems';
+import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';

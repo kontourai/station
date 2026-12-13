@@ -298,6 +298,14 @@ import {
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
 import {
+  AUTOMATION_RULE_SESSION_STARTS_SCHEMA,
+  type AutomationRuleSessionStart,
+  clearAutomationRuleSessionStart,
+  readAutomationRuleSessionStart,
+  readAutomationRuleSessionStartsSince,
+  recordAutomationRuleSessionStart,
+} from './automation-rule-session-starts.js';
+import {
   backfillCascadeStopIntents,
   CANCELLATION_FENCE_SCHEMA,
   type CascadeSessionFacts,
@@ -432,14 +440,6 @@ import {
   type ProjectTaskRoomLinkAuthority,
   type ProjectTaskRoomWriteAdmissionPort,
 } from './project-task-room-history.js';
-import {
-  AUTOMATION_RULE_SESSION_STARTS_SCHEMA,
-  type AutomationRuleSessionStart,
-  clearAutomationRuleSessionStart,
-  readAutomationRuleSessionStart,
-  readAutomationRuleSessionStartsSince,
-  recordAutomationRuleSessionStart,
-} from './automation-rule-session-starts.js';
 import {
   bindProjectTaskRoomExecution,
   initializeProjectTaskRoomSourceSeals,

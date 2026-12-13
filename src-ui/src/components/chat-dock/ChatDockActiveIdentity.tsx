@@ -10,8 +10,8 @@ import {
   chatEngineIdentity,
   type EngineDescriptor,
 } from '../../utils/engine';
-import { engineChipLabel } from '../badges/EngineChip';
 import { AutomationChatChip } from '../AutomationChatMarker';
+import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { useChildChatTrail } from './ChildChatNavigationContext';

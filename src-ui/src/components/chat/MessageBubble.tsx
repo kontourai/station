@@ -45,7 +45,6 @@ import { UserIcon } from '../icons/UserIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
-import type { WithheldTurnActions } from './TurnActionsMenu';
 import {
   IncomingAgentCause,
   IncomingAgentHeader,
@@ -87,6 +86,7 @@ import { useSessionRewindAction } from './SessionRewind';
 import { TaskProposalCard } from './TaskProposalCard';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
+import type { WithheldTurnActions } from './TurnActionsMenu';
 import './chat.css';
 import '../control-surfaces.css';
 import { StatusChip } from '../StatusChip';
