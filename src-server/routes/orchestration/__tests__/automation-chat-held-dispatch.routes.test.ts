@@ -376,6 +376,10 @@ describe('dispatch routes for a held automation chat (#5869)', () => {
       'unreadable lineage',
     );
     // A person in the app is never asked about the hold.
-    await expectAnswered(await request(`/delegations/${HELPER}`, 'person'), 200, 'person');
+    await expectAnswered(
+      await request(`/delegations/${HELPER}`, 'person'),
+      200,
+      'person',
+    );
   });
 });
