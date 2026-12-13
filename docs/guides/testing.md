@@ -2149,6 +2149,22 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
+The collapsed dock has a separate check for partially covered controls.
+When a scroll area ends above the dock, Gallery checks whether the entire
+control fits and enough scroll remains to reveal it. This applies at any
+width. Fixed and sticky controls still count as covered if the dock blocks
+them. The browser tests check both a row that scrolls clear and a last row
+whose centre still hits the dock.
+
+At widths up to 600px, Gallery also records editable fields below 16px
+in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
+with the screen, control and computed size. These measurements are advisory.
+They cover text inputs, time inputs, textareas and single selects, including
+controls below the fold. Disabled, read-only and unrendered fields are skipped.
+Open disclosures in a focused test and check the longest selected value fits
+beside the caret. A tall enough control can still clip its text or cause
+Safari to zoom on focus. See the [notification settings test](../../src-ui/src/__tests__/notification-settings.browser.test.tsx).
+
 Overlap findings may include version 1 diagnostics copied from the same audit
 evaluation: painted boxes, control centres, intersection dimensions and centre,
 and hit-presence booleans. The first 16 admitted overlap occurrences can retain

@@ -1244,7 +1244,10 @@ function TaskDerivedBadge({
 }) {
   if (!presentation) return null;
   return (
-    <StatusChip tone={TASK_TONE[presentation.tone].badge}>
+    <StatusChip
+      tone={TASK_TONE[presentation.tone].badge}
+      workStatus={presentation.word}
+    >
       {presentation.detail
         ? `${presentation.word} · ${presentation.detail}`
         : presentation.word}

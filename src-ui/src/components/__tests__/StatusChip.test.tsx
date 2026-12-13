@@ -26,6 +26,15 @@ describe('StatusChip', () => {
     },
   );
 
+  test('shows the static work mark in place of the tone dot', () => {
+    render(<StatusChip workStatus="Working">Working</StatusChip>);
+    const chip = screen.getByText('Working');
+    const mark = chip.querySelector('[data-kind="working"]');
+    expect(mark?.getAttribute('data-animate')).toBe('false');
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    expect(chip.querySelector('.status-pill__dot')).toBeNull();
+  });
+
   test('running swaps the dot for a ring and a className joins the chip', () => {
     render(
       <StatusChip tone="active" running className="row__state">

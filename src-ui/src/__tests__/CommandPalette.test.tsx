@@ -2524,6 +2524,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
     expect(chord?.className).toBe('command-palette__key');
+    await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
     for (const keycap of keycaps) {
@@ -2535,7 +2536,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('the footer names Move, Open, Open beside and ">" for actions only', async () => {
     await renderCommandPalette();
     open();
-    const footer = screen.getByRole('list', { name: 'Palette keys' });
+    const footer = await screen.findByRole('list', { name: 'Palette keys' });
     expect(footer.textContent).toContain('↑↓ Move');
     expect(footer.textContent).toContain('Enter Open');
     expect(footer.textContent).toMatch(/(⌘|Ctrl\+)Enter Open beside/);

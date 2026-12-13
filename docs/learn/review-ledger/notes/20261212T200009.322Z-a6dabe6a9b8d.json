@@ -1,0 +1,7 @@
+{
+  "revision": "658f253dea76c11972edec1b171b0e14ce888cf7",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Verified desktop and phone search recovery preserve the query when changing Project scope. The initial load and refresh messages retain Retry and the split view still keeps the reader open.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

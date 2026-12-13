@@ -1,0 +1,17 @@
+{
+  "revision": "6376db84f92b0493ad80f01808e9e37b94f43627",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the narrow drawer and hit-area rules. The coarse Project row keeps its 44px controls. Chat workspace now keeps each action in a flex slot on desktop too. The Board menu, gesture and dialog owners are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The review describes its October revision and its four geometry cases. The additional Chat workspace case uses the same mounted rows and includes New chat. Existing name clearance, touch size and centre hit checks remain in place. Historical counts stay as recorded.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarReorder.coarseGeometry.test.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The shorter UI instructions keep the kit tokens and Comfortable and Compact semantics. The phone field checks exercise the existing text scale. No theme selection, storage or scale contract changed.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that SDK data hooks, route and local guards, PageFrame, PageSection, PageRow, and kit control ownership still agree with the UI scope. The new task and preview checks add verification steps only.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Condensed the UI scope within the instruction budget. The guide now calls for a real task, preview readback and defaults, hit testing, field sizes and regression evidence. The instruction gate passed for all seven routed scopes.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"The one-line import still routes Claude to the same UI instructions. The instruction gate resolves all scopes within budget.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}
