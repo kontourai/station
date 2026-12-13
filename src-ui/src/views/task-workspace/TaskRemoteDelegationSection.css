@@ -23,7 +23,7 @@
 }
 
 .task-workspace__remote-delegations .status-summary__title {
-  margin-inline-end: auto;
+  flex-grow: 1;
 }
 
 .task-workspace__remote-delegations .content-stack {
