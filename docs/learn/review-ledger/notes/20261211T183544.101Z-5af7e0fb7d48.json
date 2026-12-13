@@ -1,0 +1,11 @@
+{
+  "revision": "d1e920953a66a652a558878aca2075a489f5479f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The toolbar selector was line-wrapped by the formatter. The workspace and location geometry is identical.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The toolbar selector was line-wrapped by the formatter. The workspace and location geometry is identical.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The toolbar selector was line-wrapped by the formatter. The workspace and location geometry is identical.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

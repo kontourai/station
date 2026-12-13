@@ -203,6 +203,48 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       await page.close();
     }
   });
+  test('a short desktop dock keeps the Station visible while the setup list scrolls', async () => {
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      await page.setContent(`<!doctype html><style>${css}</style>
+        <div class="new-chat-modal" style="height:380px;width:508px">
+          <div class="chat-start__body new-chat-draft__body">
+            <section class="chat-start__setup">
+              <div class="chat-start__recent-heading"><h4>Connect an engine or model to start chatting</h4></div>
+              <ul class="chat-start__setup-agents">
+                ${['Claude Code', 'Codex', 'Muse'].map((name) => `<li class="chat-start__setup-agent"><strong>${name}</strong><details><summary>Details</summary></details></li>`).join('')}
+              </ul>
+              <div class="chat-start__setup-actions"><button>Set up an engine</button></div>
+            </section>
+          </div>
+          <form class="start-composer start-composer--draft">
+            <div class="start-composer__destination"><h2>What would you like to do?</h2></div>
+            <div class="start-composer__box">
+              <textarea class="start-composer__input"></textarea>
+              <div class="start-composer__actions"><button class="start-composer__start">Start</button></div>
+            </div>
+            <div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div>
+          </form>
+        </div>`);
+      const dock = page.locator('.new-chat-modal');
+      const location = page.locator('.start-composer__location');
+      const action = page.getByRole('button', { name: 'Set up an engine' });
+      const bounds = (element: typeof dock) =>
+        element.evaluate((node) => node.getBoundingClientRect().bottom);
+      const bottom = await bounds(location);
+      expect(bottom).toBeLessThanOrEqual(await bounds(dock));
+      const body = page.locator('.new-chat-draft__body');
+      expect(await bounds(action)).toBeGreaterThan(await bounds(body));
+      await action.scrollIntoViewIfNeeded();
+      expect(await bounds(action)).toBeLessThanOrEqual(await bounds(body));
+      expect(await bounds(location)).toBe(bottom);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("the new-chat setup banner is not cut: its body keeps its content's height, the composer gives way", async () => {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },

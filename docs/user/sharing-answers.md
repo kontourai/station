@@ -9,42 +9,44 @@ can read that answer, without signing in, until it expires or you revoke it.
    **Answer details**. On a phone, open the answer's **⋯** and choose
    **Provenance**.
 2. In the **Provenance** dialog, choose **Share answer**.
-3. Station copies the link and says it expires in 7 days. If the browser does
-   not allow copying, the link stays on screen so you can copy it yourself.
-   Station keeps no second copy of the link, so copy it before you close the
-   dialog.
+3. Station creates a link that expires in 7 days. **Copy link** copies the
+   same link while the details stay expanded. If the browser blocks copying,
+   copy it yourself before collapsing the details or closing the dialog.
 
-**Share answer** appears only for answers that carry provenance. You cannot
-share from the desktop or phone app, or from an address that is not an
-ordinary `http` or `https` address; open Station in a browser at a reachable
-address first. A browser that is not paired yet is offered pairing first, and
-pairing gives that browser full access to your Station.
+Before sharing, open Station at an address the reader can reach. A local
+address points back to the reader’s computer. Anyone who has the link and
+can reach your Station can still read the answer. Revoke old links when you
+replace them.
+
+**Share answer** appears on answers with provenance in a browser using
+`http` or `https`. To share from the desktop or phone app, open Station in
+a browser first. Pair only your own trusted browser. Pairing gives it full
+access to your Station. The reader just needs the link.
 
 ## What the reader sees
 
 The link opens a page that shows the answer's text as plain paragraphs and a
-summary of how it was produced, such as which engine and tools were used.
+summary of how it was produced. Under **How this answer was made**, select
+the engine name to see the available details.
 
 - Only the answer's text is shared, up to 40 paragraphs of 20,000 characters
   each; the page says how many paragraphs were left out.
 - Tool inputs and results, attachments and the rest of the conversation are
   not shared. Tools appear only by name.
-- The page also shows the share's label and the conversation and turn
-  identifiers.
+- The page shows the label if you set one. The link also gives the reader
+  the conversation and turn identifiers.
 
-The page reads the answer from your Station each time it is opened, so the
-reader needs to reach the same address you used when you created the link. If
-the answer has changed, the conversation is deleted, or you no longer have
-access to it, the page says the answer is no longer available. A Station that
-runs on your own computer is reachable only by people who can reach that
-computer.
+Station checks the answer each time someone opens the link. If the answer
+has changed, the conversation is deleted, or you lose access to it, the page
+says the answer is no longer available.
 
 ## Revoke a link
 
-Open **Settings → Privacy & sharing → Shared answers**. Each link shows its
-label (or "Answer from turn …"), whether it is live, revoked or expired, and
-when it was created and expires. Choose **Revoke**, then **Confirm**. The link
-stops working immediately and its page says it was revoked.
+Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
+link ID to the one shown when you copied it. Expand **Turn** to check the
+full turn identifier.
+Choose **Revoke**, then **Confirm**. Reopening the link now shows **Revoked**
+and hides the answer. People who already opened it may still have a copy.
 
 Revoked and expired links stay in the list. You cannot copy a link again,
 rename it, or extend it from Settings.

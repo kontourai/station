@@ -21,14 +21,9 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import {
-  ErrorState,
-  FilteredEmpty,
-  HeldReadNote,
-  SkeletonList,
-} from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
-import { InboxEmpty } from './InboxEmpty';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -406,11 +401,7 @@ function MobileInboxPanelImpl({
               <SkeletonList count={3} />
             </div>
           ) : !hasVisibleItems && query.trim() ? (
-            <FilteredEmpty
-              query={query}
-              noun="work"
-              onClear={() => setQuery('')}
-            />
+            <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
           ) : !hasVisibleItems ? (
             <InboxEmpty
               filtered={

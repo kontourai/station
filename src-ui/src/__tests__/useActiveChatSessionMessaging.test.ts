@@ -10,13 +10,18 @@ import {
   ForegroundMessageQueuedError,
   getJson,
 } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { createElement, useState } from 'react';
 import {
@@ -216,6 +221,8 @@ const sessionCache = new QueryClient({
 // expectedEngine precondition against.
 let cachedAgentCatalog: unknown;
 const queryClientMock = {
+  getQueryState: sessionCache.getQueryState.bind(sessionCache),
+  invalidateQueries: sessionCache.invalidateQueries.bind(sessionCache),
   getQueryData: (key: unknown[]) =>
     JSON.stringify(key) === JSON.stringify(['agents'])
       ? cachedAgentCatalog
@@ -2174,6 +2181,139 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
     expect(onAdmission.mock.calls).toEqual([['not-invoked'], ['accepted']]);
   });
+
+  it.each(['current', 'historical'] as const)(
+    'refreshes a %s execution Session’s patch review after inbox placement',
+    async (reviewedSession) => {
+      const executionSessionId = 'current-execution-after-handoff';
+      const conversationId = 'original-conversation';
+      const historicalSessionId = 'prior-execution-before-handoff';
+      const clientTurnId = 'queued-patch-comment';
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'patch-review-owner',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationSessionStarted: true,
+        conversationId,
+        currentSessionId: executionSessionId,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            sessionId: historicalSessionId,
+          },
+        ],
+      });
+      const unrelatedKeys = [
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+          'reviewed-turn',
+          false,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          'other-session',
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          'other-authority',
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          'http://other-station.test',
+          scope.authorityKey,
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'conversation-transcript',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+        ],
+      ];
+      for (const key of unrelatedKeys) sessionCache.setQueryData(key, {});
+      let sentWith: string | undefined;
+      const readReview = vi.fn(async () => ({ sentWith }));
+      const review = renderHook(() =>
+        useQuery(
+          {
+            queryKey: [
+              'turn-checkpoint-diff',
+              scope.apiBase,
+              scope.authorityKey,
+              reviewedSession === 'current'
+                ? executionSessionId
+                : historicalSessionId,
+              'reviewed-turn',
+              true,
+            ],
+            queryFn: readReview,
+            staleTime: Infinity,
+          },
+          sessionCache,
+        ),
+      );
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: undefined }),
+      );
+      const message = 'Please review.\n\nPatch comment fixture';
+      queueExecutionMessageMock.mockImplementationOnce(async () => {
+        sentWith = clientTurnId;
+        return {
+          outcome: 'queued',
+          conversationId,
+          clientTurnId,
+          entry: {
+            conversationId,
+            clientTurnId,
+            message,
+            kind: 'follow-up',
+            state: 'queued',
+          },
+        };
+      });
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'codex',
+            conversationId,
+            message,
+            undefined,
+            undefined,
+            clientTurnId,
+            { queueOnBusy: true },
+          ),
+        ).toBe(true);
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: clientTurnId }),
+      );
+      for (const key of unrelatedKeys) {
+        expect(sessionCache.getQueryState(key)?.isInvalidated).toBe(false);
+      }
+    },
+  );
 
   it('reports busy form follow-up inbox admission', async () => {
     activeChatsStore.updateChat(sessionId, { status: 'sending' });

@@ -1,0 +1,7 @@
+{
+  "revision": "91e09e2c80a475ade2fc8d15654c9755ccba005f",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked transcript child outcome presentation at the delegated card and legacy notice. Work words use the shared glyph, completed results retain their success check, and unconfirmed outcomes retain their dashed or caution marks. The existing transcript placement, disclosures and actions still own where these results appear.","inputs":["docs/design/placement.md","src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx","src-ui/src/components/chat/SubagentTranscriptCard.css"]}
+  ]
+}
