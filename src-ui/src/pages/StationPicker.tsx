@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { MonitorGlyph } from '../components/icons/Glyph';
+import { ErrorState } from '../components/state';
 import { captureStationConnectionAuthority } from '../connections/station-connection-authority';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
@@ -147,7 +148,7 @@ export function StationPicker({ section }: { section: 'usage' | 'access' }) {
     >
       <summary>Your Stations ({connections.length})</summary>
       <p>Switching changes the active Station throughout the app.</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorState variant="compact" title={error} />}
       {open && (
         <ul>
           {others.map((connection) => (

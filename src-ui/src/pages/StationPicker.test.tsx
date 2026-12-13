@@ -122,6 +122,6 @@ test('a failed switch preserves the current page and shows recovery', async () =
   const button = await show('access');
   await screen.findByText('Member');
   fireEvent.click(button);
-  await screen.findByRole('alert');
+  await screen.findByText(/Could not switch to Studio/);
   expect(state.navigate).not.toHaveBeenCalled();
 });
