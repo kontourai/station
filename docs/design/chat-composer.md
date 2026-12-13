@@ -84,9 +84,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. The exits belong to a load that failed: the recovery
-notice (Retry and Start new chat, which carries the draft) and the
-history-failure notice (Retry). While the open read is pending, the composer
+no **Start new chat**. If the check fails, **Resync** checks the chat again.
+The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
+carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
@@ -440,6 +440,9 @@ support.
 With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
 panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
 for changes within this chat and shows thinking effort on the selected model.
+On phones, the sheet counts chat-ready Agents for the named engine, points out
+favorites on other engines and names the next message as the first to use the
+updated settings.
 To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
@@ -745,7 +748,7 @@ and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
 A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
-With the Swipe actions preview enabled, mobile rows follow the finger on a left
+With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
 Swiping only reveals; Snooze still opens its duration picker. With Inbox row
 actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
@@ -930,15 +933,16 @@ chooses which approvals to include. **For this session** also offers
 the selection belongs to a single session. New approvals appear unchecked
 with a **New** label. Decisions in progress are excluded from bulk actions.
 Questions and requests with separately loaded content keep individual controls.
+On phones, expand a question by its title and choose **Send** to answer it individually.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
 continuation observation shows Status unavailable and withholds the cached
 working clock; the remote turn may still be running. Already loaded transcript
 content stays visible through a failed refresh. A failed continuation check owns
-one compact, neutral notice with Retry and Start new chat actions. It omits the
-chat title and supersedes historical failure and agent-availability banners at
-the composer; the transcript still retains actual provider failures. Outside
+one compact notice. It leaves the retry to Resync when present and omits the
+chat title. It replaces historical failure and agent availability banners at
+the composer. The transcript retains actual provider failures. Outside
 that recovery state, an unavailable engine links to its engine settings rather
 than suggesting a model change. A successful empty history read
 replaces that retained content, and switching conversations clears it. Its Resync action
@@ -1051,7 +1055,7 @@ keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
-Reconnecting. The **Chat workspace** preview shows **Running** with the active
+Reconnecting. The **Chat workspace** preview shows **Working** with the active
 tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
@@ -1112,8 +1116,8 @@ row labelled **Continued after restart** (`stationRestartContinuation`), and
 like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
-and approval requests stay still. The streaming row's "Running <tool>" line
-use the same running rule as the tool rows, so a call waiting on approval
+and approval requests stay still. The streaming row's "Working · <tool>" line
+uses the same running rule as the tool rows, so a call waiting on approval
 never reads as running in one place and not another. A queued steer's
 "Waiting for tools to finish" reads the server's record of the open turn's
 running calls, the same fact the status pill reads, so the two agree after a
@@ -1869,12 +1873,13 @@ simple per-device preference rather than claiming to detect an attached keyboard
   blocked only by the attachments, that line carries **Remove attachments**,
   so the fix stays reachable in a short dock where the chat error may be out
   of view. The composer reserves room for a two-line draft; in a short dock
-  the failure banner and the transcript yield first (down to zero; in a dock
-  too short even for their padding the banner steps aside, the transcript
-  gives up its padding and the composer repeats the latest send-failure notice
-  as one line: a refused or failed send or steer, a dropped queued message or a
-  blocked send; slash-command output and status notices are not repeated, and
-  a later accepted send clears it). A queued retry keeps its notice in the
+  expanded failure details and the transcript can scroll in the space left
+  above it. The collapsed **Details** control keeps its height while it and
+  the composer fit, even if the transcript must give up its padding. In a
+  smaller dock the failure banner steps aside and the composer repeats the
+  latest send-failure notice as one line. This covers refused, failed or
+  blocked sends, failed steering and dropped queued messages. A later accepted
+  send clears the notice. A queued retry keeps its notice in the
   transcript. If the plain layout cannot leave 44px of transcript content
   height for its action, the controls row offers the same labelled **Discard**
   as a 44px target without adding another row or hiding transcript scrolling.

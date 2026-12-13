@@ -134,7 +134,11 @@
 
     "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx",
 
-    "src-ui/src/views/account/__tests__/guest-account-authority.test.ts"
+    "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
+
+    "patches/better-auth-1.7.15.patch",
+
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts"
   ],
 
   "checks": [
