@@ -312,6 +312,8 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
         await seed(page);
         const tag = `${view.label}-${scheme}`;
         let heldPhoneSheet = '';
+        const heldMenuRows: Partial<Record<'answer' | 'message', string[]>> =
+          {};
         for (const chat of [HELD, ORDINARY]) {
           const kind = chat.held ? 'held' : 'ordinary';
           await openChat(page, chat);
@@ -358,44 +360,76 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
           }
           await shot(page, testInfo, `${tag}-${kind}-chat-menu`);
           await page.keyboard.press('Escape');
-          // The answer's menu: Fork from here and Regenerate.
-          const answerMenu = page
-            .getByRole('button', { name: 'More answer actions' })
-            .filter({ visible: true })
-            .last();
-          if (await answerMenu.count()) {
+          // The answer's and the message's menus: the held chat lists the
+          // same rows as the ordinary chat, the refused ones disabled under
+          // one reason line that each of them points to.
+          for (const [menuName, label] of [
+            ['answer', 'More answer actions'],
+            ['message', 'More message actions'],
+          ] as const) {
+            const trigger = page
+              .getByRole('button', { name: label })
+              .filter({ visible: true })
+              .last();
+            if (!(await trigger.count())) continue;
             await page
               .locator('.message-row')
-              .filter({ hasText: 'the fix is one line' })
+              .filter({
+                hasText:
+                  menuName === 'answer'
+                    ? 'the fix is one line'
+                    : 'Summarise what you found',
+              })
               .last()
               .hover();
-            await answerMenu.click();
-            await shot(page, testInfo, `${tag}-${kind}-answer-menu`);
+            await trigger.click();
+            const popup = page
+              .getByRole('menu')
+              .filter({ visible: true })
+              .last();
+            await expect(popup).toBeVisible();
+            const rows = popup.getByRole('menuitem');
             if (chat.held) {
-              // The reason is in the row itself, reachable without hovering.
-              const row = page
-                .locator('.turn-footer__withheld-item')
-                .filter({ visible: true })
-                .first();
-              await expect(row).toContainText(AUTOMATION_CHAT_HELD_REASON);
-              // Regenerate shows disabled too, though the chat has no resend.
-              await expect(
-                page
-                  .locator('.turn-footer__withheld-item')
-                  .filter({ visible: true, hasText: 'Regenerate' }),
-              ).toContainText(AUTOMATION_CHAT_HELD_REASON);
-              await row.focus();
-              await expect(row).toBeFocused();
+              const reason = popup.locator('.turn-footer__withheld-reason');
+              await expect(reason).toHaveCount(1);
+              await expect(reason).toHaveText(AUTOMATION_CHAT_HELD_REASON);
+              const reasonId = await reason.getAttribute('id');
+              const withheld = popup.locator('.turn-footer__withheld-item');
+              expect(await withheld.count()).toBeGreaterThan(0);
+              for (const row of await withheld.all()) {
+                await expect(row).toHaveAttribute(
+                  'aria-describedby',
+                  reasonId!,
+                );
+                await expect(row).toHaveAttribute('aria-disabled', 'true');
+                await expect(row).not.toContainText(
+                  AUTOMATION_CHAT_HELD_REASON,
+                );
+              }
+              if (menuName === 'answer')
+                await expect(
+                  withheld.filter({ hasText: 'Regenerate' }),
+                ).toHaveCount(1);
+              await withheld.first().focus();
+              await expect(withheld.first()).toBeFocused();
+              heldMenuRows[menuName] = (await rows.allInnerTexts()).map((r) =>
+                r.trim(),
+              );
+            } else {
+              await expect(popup).not.toContainText(
+                AUTOMATION_CHAT_HELD_REASON,
+              );
+              // An action a lazily loaded row offers (Add to Task) appears
+              // once its code loads; then both chats list the same rows.
+              const expected = heldMenuRows[menuName] ?? [];
+              await expect(rows).toHaveCount(expected.length, {
+                timeout: 10_000,
+              });
+              expect((await rows.allInnerTexts()).map((r) => r.trim())).toEqual(
+                expected,
+              );
             }
-            await page.keyboard.press('Escape');
-          }
-          const messageMenu = page
-            .getByRole('button', { name: 'More message actions' })
-            .filter({ visible: true })
-            .last();
-          if (await messageMenu.count()) {
-            await messageMenu.click();
-            await shot(page, testInfo, `${tag}-${kind}-message-menu`);
+            await shot(page, testInfo, `${tag}-${kind}-${menuName}-menu`);
             await page.keyboard.press('Escape');
           }
           // On a phone, an answer's actions are in its details sheet.
@@ -410,7 +444,9 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
               .last();
             await expect(sheet).toBeVisible();
             if (chat.held)
-              await expect(sheet).toContainText(AUTOMATION_CHAT_HELD_REASON);
+              await expect(
+                sheet.locator('.turn-footer__withheld-reason'),
+              ).toHaveText(AUTOMATION_CHAT_HELD_REASON);
             else
               await expect(sheet).not.toContainText(
                 AUTOMATION_CHAT_HELD_REASON,
