@@ -831,7 +831,9 @@ describe('Device pane entry', () => {
     await screen.findByText('The device helper is ready.');
     await click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('list', { name: 'Device sharing' });
-    expect(screen.getByText(/use devices locally without sharing/)).toBeTruthy();
+    expect(
+      screen.getByText(/use devices locally without sharing/),
+    ).toBeTruthy();
     await click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('switch', {
       name: 'Allow agents to control devices',
