@@ -1584,17 +1584,6 @@ export function createTaskRoutes(
           503,
         );
       }
-      // #5869: what a held chat's answer used and made is its content;
-      // decided after the caller's own read, and the occurrence is revoked.
-      if (heldFromRequest(request, [sessionId])) {
-        options.sessionInventoryAppRead.revoke({
-          scope: parsed.scope,
-          routeFamily: 'task',
-          callerBinding,
-          occurrenceId,
-        });
-        return automationChatHeldReadRefusal(c);
-      }
       return c.json({
         success: true,
         data: outcome.data,

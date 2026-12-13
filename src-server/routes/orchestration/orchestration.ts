@@ -8427,17 +8427,6 @@ export function createOrchestrationRoutes(
         });
         return sessionInventoryUnavailable(c, 503);
       }
-      // #5869: what a held chat's answer used and made is its content;
-      // decided after the caller's own read, and the occurrence is revoked.
-      if (heldSessionRead(c)) {
-        deps.sessionInventoryAppRead.revoke({
-          scope: parsed.scope,
-          routeFamily: 'orchestration',
-          callerBinding,
-          occurrenceId,
-        });
-        return automationChatHeldReadRefusal(c);
-      }
       return c.json({
         success: true,
         data: outcome.data,

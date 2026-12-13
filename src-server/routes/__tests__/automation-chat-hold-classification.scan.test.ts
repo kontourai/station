@@ -287,7 +287,9 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   remove_answer_assessment: asks(ORCHESTRATION),
   get_basis: asks(ORCHESTRATION),
   get_task_basis: asks(TASKS),
-  get_session_inventory: asks(ORCHESTRATION),
+  get_session_inventory: exempt(
+    'names only (attachment and tool names, output items, child Session ids), which the design lists as not held',
+  ),
 
   // Pull requests and the caller's own Task.
   read_pull_request_guide: exempt(NO_CHAT),
