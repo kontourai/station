@@ -1553,7 +1553,7 @@ function ChatInputAreaContent({
       target instanceof Element &&
       event.currentTarget.contains(target) &&
       target.closest(
-        '.chat-input__send-btn, .chat-input__send-mode, .chat-input__clear, .chat-input__blocked-action, .composer-attachments button, .composer-run-control',
+        '.chat-input__send-btn, .chat-input__send-mode, .chat-input__clear, .chat-input__blocked-action, .composer-attachments button, .agent-model-trigger',
       )
     )
       event.preventDefault();

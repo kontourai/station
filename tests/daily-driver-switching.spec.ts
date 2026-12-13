@@ -1180,8 +1180,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       picker.getByRole('button', { name: 'Claude Sonnet 4', exact: true }),
     ).toHaveAttribute('aria-current', 'true');
     await expect(
-      picker.getByRole('button', { name: 'GPT-5 Codex', exact: true }),
-    ).toHaveCount(0);
+      picker.getByRole('button', { name: 'Claude Runtime', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await chooseCodex();
     await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect(handoffs).toHaveLength(0);
