@@ -1595,6 +1595,13 @@ export interface ConfigureRuntimeRoutesContext {
    */
   taskFollowUps?: TaskFollowUpStoreHolder;
   /**
+   * #5869: filled with the hold read here, so the brief a dispatched
+   * Session receives withholds a held chat's last turn from it.
+   */
+  automationChatHoldForBrief?: {
+    current?: (targetSessionId: string, viewerSessionId: string) => boolean;
+  };
+  /**
    * #4771: the runtime's one worktree output settlement service, read per
    * request (the runtime composes it after routes are configured in some
    * boots). Absent or returning nothing: the routes answer unavailable.
@@ -3940,7 +3947,17 @@ export function configureRuntimeRoutes(
     workItemObserver,
     ...(context.taskFollowUps ? { followUps: context.taskFollowUps } : {}),
     logger: context.logger,
+    // #5869: a held chat's last turn is not in another Session's brief.
+    ...(automationChatHold
+      ? {
+          heldFrom: (target: string, viewer: string) =>
+            automationChatHold.heldFrom(target, { sessionId: viewer }),
+        }
+      : {}),
   });
+  if (automationChatHold && context.automationChatHoldForBrief)
+    context.automationChatHoldForBrief.current = (target, viewer) =>
+      automationChatHold.heldFrom(target, { sessionId: viewer });
   context.orchestrationService.bindMandatoryTaskContextVerifier(
     (sessionId, digest) =>
       taskBriefSource.assertMandatoryContextCurrent(sessionId, digest),
@@ -15215,6 +15232,7 @@ export function configureRuntimeRoutes(
       sessionConversationReader: context.orchestrationService,
       authorityFor: conversationReadAuthorityForRequest,
       scope: stationControlDispatchScope,
+      ...(automationChatHold ? { automationChatHold } : {}),
       logger: context.logger,
     }),
   );

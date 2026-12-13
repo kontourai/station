@@ -1402,6 +1402,14 @@ export class StationRuntime {
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
   /** #4508: Task follow-ups; the scheduler's poller writes, briefs read. */
+  /**
+   * #5869: whether a Session is a held automation chat kept from another
+   * Session's Agent. The routes compose the hold after the dispatcher, so
+   * they fill this in; until then no line of a dispatch brief is withheld.
+   */
+  private readonly automationChatHoldForBrief: {
+    current?: (targetSessionId: string, viewerSessionId: string) => boolean;
+  } = {};
   private readonly taskFollowUps = new TaskFollowUpStoreHolder(() =>
     taskFollowUpStorePath(this.configLoader.getProjectHomeDir()),
   );
@@ -5452,6 +5460,9 @@ export class StationRuntime {
                   workItemObserver: this.workItemObserver,
                   followUps: this.taskFollowUps,
                   logger: this.logger,
+                  heldFrom: (target, viewer) =>
+                    this.automationChatHoldForBrief.current?.(target, viewer) ??
+                    false,
                 }),
                 // #4005: an engine-started Task Session runs as the Task's
                 // Agent, resolved through the foreground `/chat` resolver so
@@ -6183,6 +6194,7 @@ export class StationRuntime {
       taskDispatcher: this.taskDispatcher,
       workItemObserver: this.workItemObserver,
       taskFollowUps: this.taskFollowUps,
+      automationChatHoldForBrief: this.automationChatHoldForBrief,
       worktreeOutputSettlements: () => this.worktreeOutputSettlements,
       worktreeProvisioning: this.worktreeProvisioning,
       ptyAdapter: this.ptyAdapter,

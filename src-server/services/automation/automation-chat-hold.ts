@@ -168,16 +168,32 @@ export function createAutomationChatHold(
       }
       return found;
     } catch {
-      return { conversationId: conversationOf(id), taskId: '' };
+      // The store just failed; asking it again for the conversation could
+      // throw out of the route. The id itself stands for its conversation.
+      return { conversationId: id, taskId: '' };
     }
   };
   const answer = (id: string, extra?: string): HeldAnswer | undefined => {
     const held = anchor(id, extra);
     return held ? { held: true, taskId: held.taskId } : undefined;
   };
-  const callerAnchor = (caller: AutomationChatHoldCaller) =>
-    anchor(caller.sessionId) ??
-    (caller.conversationId ? anchor(caller.conversationId) : undefined);
+  /**
+   * The caller's own anchor, once per request: a route that asks about many
+   * targets (a search) reuses it. Keyed by the caller object the request's
+   * authority carries, so it lives no longer than the request.
+   */
+  const callerAnchors = new WeakMap<
+    AutomationChatHoldCaller,
+    { conversationId: string; taskId: string } | undefined
+  >();
+  const callerAnchor = (caller: AutomationChatHoldCaller) => {
+    if (callerAnchors.has(caller)) return callerAnchors.get(caller);
+    const found =
+      anchor(caller.sessionId) ??
+      (caller.conversationId ? anchor(caller.conversationId) : undefined);
+    callerAnchors.set(caller, found);
+    return found;
+  };
   return {
     forConversation: (conversationId) => answer(conversationId),
     forSession: (sessionId) => answer(sessionId, sessionId),

@@ -1024,6 +1024,14 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       waiterKey: caller.sessionId,
       capacityMessage:
         'This session already has the most waits Station allows at once. Let one finish, then wait again.',
+      // #5869: another chat's Agent does not wait on a held chat (the wait
+      // answers its open requests' titles); its own and its delegates' do.
+      ...(deps.automationChatHold
+        ? {
+            heldFromWaiter: (sessionId: string) =>
+              deps.automationChatHold!.heldFrom(sessionId, caller),
+          }
+        : {}),
     });
   });
 
@@ -1125,6 +1133,11 @@ async function answerWait(
     capacityMessage: string;
     /** A further scope rule; a Session it refuses reads as absent. */
     admits?: (sessionId: string) => boolean;
+    /**
+     * #5869: whether the Session is a held chat kept from this waiter. Asked
+     * once the owner's read admitted it; a held one is refused, typed.
+     */
+    heldFromWaiter?: (sessionId: string) => boolean;
     reportInterrupted?: boolean;
   },
 ): Promise<Response> {
@@ -1152,6 +1165,8 @@ async function answerWait(
     (input.admits !== undefined && !input.admits(sessionId))
   )
     return notFound(c);
+  if (input.heldFromWaiter?.(sessionId))
+    return automationChatHeldReadRefusal(c);
   const result = await input.waiter.wait({
     callerSessionId: input.waiterKey,
     threadId: sessionId,

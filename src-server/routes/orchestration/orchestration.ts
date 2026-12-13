@@ -316,6 +316,7 @@ import {
   PeerDelegationAttemptDuplicateError,
   PeerDelegationAttemptIndeterminateError,
 } from '../../tools/station-control-delegation.js';
+import { SCOPED_THREAD_COMMAND_FIELD } from '../../tools/station-control-policy.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   automationChatHeldFromRequest,
@@ -2868,6 +2869,28 @@ export function createOrchestrationRoutes(
       readAuthorityFor(c),
     );
   /**
+   * #5869: whether any of these conversations is held from this request,
+   * asked only for one this caller can read: a caller who cannot (a paired
+   * Station probing ids included) gets the route's own answer.
+   */
+  const heldAfterOwnRead = async (
+    c: Context,
+    ids: readonly (string | undefined)[],
+  ) => {
+    for (const id of ids) {
+      if (
+        id === undefined ||
+        !automationChatHeldFromRequest(deps.automationChatHold, c.req.raw, id)
+      )
+        continue;
+      if (
+        await orchestrationService.hasReadableSession(id, readAuthorityFor(c))
+      )
+        return true;
+    }
+    return false;
+  };
+  /**
    * #5869: whether this request is a held chat's own Agent sending work to
    * another Station, or into an existing chat outside its chat and delegates.
    */
@@ -3519,15 +3542,10 @@ export function createOrchestrationRoutes(
       // #5869: another chat's Agent sends a held chat no work, once its scope
       // admitted the follow-up; its own Agent and a person still may.
       if (
-        [conversation.conversationId, conversation.inputReplyThreadId].some(
-          (id) =>
-            id !== undefined &&
-            automationChatHeldFromRequest(
-              deps.automationChatHold,
-              c.req.raw,
-              id,
-            ),
-        )
+        await heldAfterOwnRead(c, [
+          conversation.conversationId,
+          conversation.inputReplyThreadId,
+        ])
       )
         return automationChatHeldReadRefusal(c);
       const projectDefault =
@@ -4750,13 +4768,7 @@ export function createOrchestrationRoutes(
     )
       return c.json({ success: false, error: 'Conversation not found' }, 404);
     // #5869: as on `/chat/:id/continue`.
-    if (
-      automationChatHeldFromRequest(
-        deps.automationChatHold,
-        c.req.raw,
-        conversationId,
-      )
-    )
+    if (await heldAfterOwnRead(c, [conversationId]))
       return automationChatHeldReadRefusal(c);
     if (heldCallerSendsOutside(c, false, [conversationId]))
       return automationChatHeldSendRefusal(c);
@@ -5096,13 +5108,7 @@ export function createOrchestrationRoutes(
         if (scopeRefused) return scopeRefused;
         // #5869: as on `/chat`, another chat's Agent continues no held chat,
         // and a held chat's Agent continues no chat outside its own.
-        if (
-          automationChatHeldFromRequest(
-            deps.automationChatHold,
-            c.req.raw,
-            conversationId,
-          )
-        )
+        if (await heldAfterOwnRead(c, [conversationId]))
           return automationChatHeldReadRefusal(c);
         if (
           heldCallerSendsOutside(c, namesAnotherStation(environment), [
@@ -6668,6 +6674,18 @@ export function createOrchestrationRoutes(
       });
       if (settlementAttemptId && !attemptCallerCurrent())
         return refusesSettlement();
+      // #5869: a held chat's delegated task is not shown to another chat's
+      // Agent. Decided once the caller's own observe call succeeded, and
+      // before the read is recorded as the parent's.
+      if (
+        parsed.data.environmentId === undefined &&
+        automationChatHeldFromRequest(
+          deps.automationChatHold,
+          c.req.raw,
+          taskId,
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       // #3158: the parent read its own child at rest; that result is not
       // delivered to it again. Background observations do not consume it.
       if (!parsed.data.includeSettlement)
@@ -6749,6 +6767,16 @@ export function createOrchestrationRoutes(
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
+      // #5869: as the task read above, once the caller's own read succeeded.
+      if (
+        parsed.data.environmentId === undefined &&
+        automationChatHeldFromRequest(
+          deps.automationChatHold,
+          c.req.raw,
+          param(c, 'taskId'),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       return c.json({ success: true, data });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
@@ -6809,13 +6837,7 @@ export function createOrchestrationRoutes(
         );
         if (scopeRefused) return scopeRefused;
         // #5869: a delegated task is a chat; as on `/chat/:id/continue`.
-        if (
-          automationChatHeldFromRequest(
-            deps.automationChatHold,
-            c.req.raw,
-            param(c, 'taskId'),
-          )
-        )
+        if (await heldAfterOwnRead(c, [param(c, 'taskId')]))
           return automationChatHeldReadRefusal(c);
         if (
           heldCallerSendsOutside(
@@ -7082,13 +7104,7 @@ export function createOrchestrationRoutes(
         );
         if (scopeRefused) return scopeRefused;
         // #5869: answering a delegated task's request sends it work.
-        if (
-          automationChatHeldFromRequest(
-            deps.automationChatHold,
-            c.req.raw,
-            param(c, 'taskId'),
-          )
-        )
+        if (await heldAfterOwnRead(c, [param(c, 'taskId')]))
           return automationChatHeldReadRefusal(c);
         if (
           heldCallerSendsOutside(
@@ -7176,6 +7192,19 @@ export function createOrchestrationRoutes(
         }),
       );
       if (scopeRefused) return scopeRefused;
+      // #5869: another chat's Agent stops no held chat's turn, and a held
+      // chat's Agent stops none outside its chat and delegates.
+      if (await heldAfterOwnRead(c, [param(c, 'taskId')]))
+        return automationChatHeldReadRefusal(c);
+      if (
+        heldCallerSendsOutside(
+          c,
+          (getBody(c) as { environmentId?: unknown }).environmentId !==
+            undefined,
+          [param(c, 'taskId')],
+        )
+      )
+        return automationChatHeldSendRefusal(c);
       try {
         const { principal, userId, ownerAttribution } = resolveDispatchActor(
           deps,
@@ -9139,6 +9168,39 @@ export function createOrchestrationRoutes(
         getTenantRequestContext(c.req.raw),
         deps.hostedTenantRegistry,
       );
+      // #5869: a command that acts on a Session (a steer, an adoption, an
+      // interrupt, a stop, a discard or an approval) is refused to another
+      // chat's Agent acting on a held chat, and to a held chat's Agent acting
+      // outside its chat and delegates. Asked only about a Session this
+      // caller can read, so the refusal tells it nothing more.
+      const scopedField = Object.hasOwn(
+        SCOPED_THREAD_COMMAND_FIELD,
+        command.type,
+      )
+        ? SCOPED_THREAD_COMMAND_FIELD[command.type]
+        : undefined;
+      const commandTargets = [
+        ...new Set(
+          [
+            scopedField
+              ? (command as Record<string, unknown>)[scopedField]
+              : undefined,
+            (command as { threadId?: unknown }).threadId,
+          ].filter(
+            (id): id is string =>
+              typeof id === 'string' &&
+              orchestrationService.canUserReadSession(id, readAuthority),
+          ),
+        ),
+      ];
+      if (
+        commandTargets.some((id) =>
+          automationChatHeldFromRequest(deps.automationChatHold, c.req.raw, id),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
+      if (heldCallerSendsOutside(c, false, commandTargets))
+        return automationChatHeldSendRefusal(c);
       if (
         command.type === 'steerChildWork' &&
         (deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||

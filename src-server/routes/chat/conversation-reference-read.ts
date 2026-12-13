@@ -823,17 +823,6 @@ export function createConversationReferenceReadRoutes(
       return refuse(c, admission.refusal, admission.scope);
     if (admission.refusal) return refuse(c, admission.refusal);
     const { access, targetExists } = admission;
-    // An Agent request with no caller identity cannot show a held chat is
-    // its own (one with a caller was decided in the admission).
-    if (
-      access !== 'own' &&
-      automationChatHeldFromRequest(
-        deps.automationChatHold,
-        c.req.raw,
-        conversationId,
-      )
-    )
-      return refuse(c, AUTOMATION_CHAT_HELD_CODE);
 
     // Decided only after admission, so a forged cursor or a probe for a
     // message id tells a caller nothing about a conversation it may not read.
@@ -882,6 +871,19 @@ export function createConversationReferenceReadRoutes(
         if (access !== 'own' && !(access === 'scope' && targetExists))
           return refuse(c, 'conversation_not_found');
       }
+      // #5869: an Agent request with no caller identity, or one a paired
+      // Station forwarded, cannot show a held chat is its own (one with a
+      // caller was decided in the admission). Asked only once this read
+      // found the conversation, so it tells such a caller nothing more.
+      if (
+        access !== 'own' &&
+        automationChatHeldFromRequest(
+          deps.automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return refuse(c, AUTOMATION_CHAT_HELD_CODE);
       const messages = read.messages;
       let page: {
         messages: ReadConversationMessage[];
