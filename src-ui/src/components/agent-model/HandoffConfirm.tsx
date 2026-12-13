@@ -48,25 +48,33 @@ export function HandoffConfirm({
       {(state.feedback || state.preconditionReason) && (
         <p role="status">{state.feedback ?? state.preconditionReason}</p>
       )}
-      <Button variant="ghost" disabled={state.closeLocked} onClick={onDetails}>
-        Details
-      </Button>
-      <Button variant="ghost" disabled={state.closeLocked} onClick={onCancel}>
-        Cancel
-      </Button>
-      <Button
-        variant="primary"
-        disabled={state.primaryDisabled}
-        onClick={() => void state.runHandoff()}
-      >
-        {state.state === 'pending'
-          ? 'Switching…'
-          : state.state === 'indeterminate'
-            ? 'Retry safely'
-            : run.onStage
-              ? 'Use on send'
-              : 'Switch'}
-      </Button>
+      <p>
+        <Button
+          variant="ghost"
+          disabled={state.closeLocked}
+          onClick={onDetails}
+        >
+          Details
+        </Button>
+      </p>
+      <div className="action-row">
+        <Button variant="ghost" disabled={state.closeLocked} onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          disabled={state.primaryDisabled}
+          onClick={() => void state.runHandoff()}
+        >
+          {state.state === 'pending'
+            ? 'Switching…'
+            : state.state === 'indeterminate'
+              ? 'Retry safely'
+              : run.onStage
+                ? 'Use on send'
+                : 'Switch'}
+        </Button>
+      </div>
     </>
   );
 }

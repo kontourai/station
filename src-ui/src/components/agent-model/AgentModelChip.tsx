@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { BrandIcon } from '../icons/BrandIcon';
 import { AgentGlyph, EngineGlyph, WarningGlyph } from '../icons/Glyph';
 import './AgentModelPicker.css';
@@ -29,6 +30,7 @@ export function AgentModelChip({
   disabled?: boolean;
   onOpen: () => void;
 }) {
+  const isMobile = useIsMobile();
   return (
     <button
       type="button"
@@ -60,7 +62,7 @@ export function AgentModelChip({
         )}
       </span>
       <span className="agent-model-trigger__model">{model}</span>
-      {effort && <span className="agent-model-trigger__effort">{effort}</span>}
+      {effort && !isMobile && <span>{effort}</span>}
     </button>
   );
 }

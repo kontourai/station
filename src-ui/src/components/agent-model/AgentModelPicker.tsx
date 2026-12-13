@@ -128,6 +128,17 @@ export function AgentModelPicker({
   const [showHidden, setShowHidden] = useState(false);
   const [optionsPage, setOptionsPage] = useState(false);
   const optionId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setCompact(entry.contentRect.width < 560);
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
   const searchRef = useRef<HTMLInputElement>(null);
   const approvalFocusRef = useRef<HTMLButtonElement>(null);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -328,7 +339,11 @@ export function AgentModelPicker({
   return (
     <ResponsiveDialogSurface
       layer="popover"
-      panelAttributes={{ 'data-agent-model-picker': '' }}
+      panelRef={panelRef}
+      panelAttributes={{
+        'data-agent-model-picker': '',
+        'data-compact': compact ? '' : undefined,
+      }}
       ariaLabel={AGENT_MODEL_LABEL}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget ?? anchorRef.current}
@@ -414,8 +429,7 @@ export function AgentModelPicker({
             <a href="/agents/new">New agent</a>
           </details>
         </nav>
-        <div
-          role="group"
+        <section
           aria-label="Models"
           className="agent-model-picker__models"
           onKeyDown={(event) => {
@@ -478,13 +492,16 @@ export function AgentModelPicker({
               {favoriteRows.length ? (
                 renderAcrossAgents(favoriteRows)
               ) : (
-                <Empty variant="compact" label="No favorites yet" />
+                <Empty variant="compact" label="Favorite models appear here" />
               )}
               <strong>Recent models</strong>
               {recentRows.length ? (
                 renderAcrossAgents(recentRows)
               ) : (
-                <Empty variant="compact" label="No recent models" />
+                <Empty
+                  variant="compact"
+                  label="Recently used models appear here"
+                />
               )}
             </>
           ) : visible.length === 0 ? (
@@ -526,7 +543,7 @@ export function AgentModelPicker({
               {showHidden ? 'Hide hidden models' : `Show ${hiddenCount} hidden`}
             </Button>
           )}
-        </div>
+        </section>
         {hasOptions && (
           <aside
             className="agent-model-picker__options"
