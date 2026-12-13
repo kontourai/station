@@ -1162,11 +1162,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     });
     await expect(modelTrigger).toBeFocused();
 
-    const confirm = page.getByRole('dialog', { name: 'Switch agent' });
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Switch agent…' }).click();
-    await expect(confirm).toContainText('approvals given in this chat');
-    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
+    await (await openMenuItem('Switch agent…')).click();
+    await expect(picker).toBeVisible();
+    await picker.press('Escape');
 
     const chooseCodex = async () => {
       await picker
