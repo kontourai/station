@@ -2270,8 +2270,8 @@ request cannot count for the next. That the two `*-conversation-resync`
 screens declare `afterAudit` is seen only by reading the spec, like any
 screen's own assertion.
 
-Detected surfaces (`tests/helpers/gallery-app-error-state.ts`): the
-`LazyBoundary` row (`.lazy-boundary__error`), the extension-registry
+The Gallery detects `LazyBoundary` errors in the default layout, sidebar
+rows, and collapsed rail controls. It also detects the extension-registry
 notification (a `toast-card` carrying `EXTENSIONS_UNAVAILABLE_LABEL`), the
 route boundary's chunk failure (an `.error-state` titled with the catalog's
 `route.chunk.title` or `route.chunk.offlineTitle`), and a route still suspended
