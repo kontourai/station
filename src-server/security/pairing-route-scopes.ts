@@ -5135,9 +5135,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/orchestration/sessions' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId/goal' },
-    // #5869: whether an automation rule started this Session's Task and
-    // whether the chat is held in place, read with Session read authority.
-    // Two booleans about a Session the caller can already read.
+    // #5869: whether the chat is held (an automation rule started it, or a
+    // held chat's Agent delegated to it), read with Session read authority.
+    // One boolean about a Session the caller can already read.
     {
       method: 'GET',
       path: '/api/orchestration/sessions/:threadId/automation-hold',

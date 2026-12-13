@@ -208,7 +208,11 @@ a person's ordinary Task chat keeps working; only such an older rule chat
 loses its hold while the ledger is down. If Station cannot read its own
 records of the conversation at all, it answers "held": copies and other
 chats' Agents are refused, and a person still works in the chat. The hold
-reads no Task record, so deleting the Task does not lift it.
+reads no Task record, so deleting the Task does not lift it. If Station
+stops between writing the record and starting the Agent, the record stays,
+and the Task's next dispatch reuses that Session id, so even a person's
+later Start of that Task opens a held chat; the dock shows the chip and
+its reason, and that is the side this fails toward.
 
 What is held, whatever the preview state and whatever the client:
 
@@ -219,16 +223,22 @@ What is held, whatever the preview state and whatever the client:
   any Task but the rule's own), a share link, and Continue on another
   Station answer 403 `automation_chat_held`, after the caller's read.
 - Another chat's Agent cannot read its transcript, events, digest, turn
-  basis, Task basis or search hits, or send it work. Each of those routes
-  asks once the caller's ordinary read is admitted, so a caller who could
-  not read the chat gets the route's own answer. Searches leave the held
-  chat's rows out. An Agent request with no caller identity, and a request
-  a paired Station forwarded, cannot show the chat is their own, so they
-  are refused too.
-- Its own Agent cannot send work into, or start, a conversation other than
-  its own and its delegates, on this Station or another: those sends answer
-  403 `automation_chat_held`. A new chat it starts here is its delegate and
-  is held with it, and its delegates' results still reach it.
+  basis, Task basis, search hits, delegated task or that task's events,
+  cannot wait on it, and cannot send it work or a thread command (a steer,
+  an adoption, an interrupt, a stop, an approval). Each of those routes
+  asks once the caller's own read is admitted, so a caller who could not
+  read the chat gets the route's own answer. Searches leave the held chat's
+  rows out. In another Session's Task brief, the held chat keeps its line
+  and state and loses its last request and outcome. An Agent request with no
+  caller identity, and a request a paired Station forwarded, cannot show the
+  chat is their own, so they are refused too, once the read found it.
+- Its own Agent cannot send work into, start, interrupt or rename a
+  conversation other than its own and its delegates, on this Station or
+  another: those answer 403 `automation_chat_held`. A new chat it starts
+  here is its delegate and is held with it, and its delegates' results
+  still reach it. A rule's Session acts for no one, so its Agent cannot
+  create a scheduled job; a job it proposes exists only once a person
+  approves it.
 
 What is not held:
 

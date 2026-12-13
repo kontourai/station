@@ -1203,14 +1203,23 @@ state:
   - `POST /api/orchestration/session-control/send`;
   - `POST /api/orchestration/chat` naming the chat's `conversationId`;
   - `POST /api/orchestration/chat/:conversationId/continue`;
-  - `POST /api/orchestration/delegations/:taskId/continue` and
-    `POST /api/orchestration/delegations/:taskId/respond`.
+  - `GET /api/orchestration/delegations/:taskId` and its `events`, for a
+    held chat's delegated task;
+  - `POST /api/orchestration/delegations/:taskId/continue`, `respond` and
+    `interrupt`;
+  - `POST /api/orchestration/conversations/:conversationId/memory-continuation`;
+  - `GET /api/orchestration/session-control/:sessionId/wait`;
+  - `POST /api/orchestration/commands` acting on the chat (a steer, an
+    adoption, an interrupt, a stop, a discard, an approval).
 - In that caller's searches, `GET /api/conversations/work/search` and
   `POST /api/search` leave the chat's rows out, so no snippet of it is
-  returned.
-- The held chat's own Agent sending work into, or starting, a conversation
+  returned. In another Session's `GET /api/orchestration/station-control/task-brief`,
+  the held chat's line keeps its state and loses its last request and
+  outcome.
+- The held chat's own Agent sending work into, starting, interrupting or
+  renaming (`POST /api/conversations/:id/agent-title`) a conversation
   other than its own and its delegates, here or on another Station, through
-  the same send routes. These answer 403 `automation_chat_held` with
+  the same routes. These answer 403 `automation_chat_held` with
   `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
   delegate and is held with it.
 

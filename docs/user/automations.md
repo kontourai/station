@@ -540,12 +540,16 @@ These hold whether or not the preview is on:
 
 - Fork, edit and resend, side chat, **New Task from this**, **Add to Task**
   and **Save to Project** show as unavailable, with the reason. **Share**
-  and **New chat from this message** are not offered. Station refuses each
-  of them if asked directly.
+  and **New chat from this message** are not offered. Station itself
+  refuses a fork, an edit and resend, a side chat, a new Task, Add to Task
+  and a share link if asked directly; **New chat from this message** and
+  **Save to Project** are held back only in the app.
 - Another chat's Agent can't read the chat, its basis or its digest, find
-  its messages in a search, or send it work.
-- The chat's own Agent can't send work into another chat, except chats it
-  started itself. Those chats are held with it.
+  its messages in a search, wait on it, or send it work. In another
+  session's Task brief, the chat shows with its state but without its last
+  request.
+- The chat's own Agent can't send work into, interrupt or rename another
+  chat, except chats it started itself. Those chats are held with it.
 - The chat can't be continued on another Station.
 
 You can still open, read and keep working in the chat yourself. It stays
@@ -560,7 +564,9 @@ chat, and a whole-home transfer.
 The chat shows **Automation chat** in its header, its Details and on its
 approval prompts, including the phone's approval sheet. The same note shows
 where one of its approvals is answered away from the chat: the inbox row,
-the attention card, the notification list and the request details.
+the attention card, the notification list and the request details. An
+approval from a chat it started itself shows no note there, though the chat
+is held.
 
 This applies to every chat an automation rule started, whoever the rule lets
 start it.
