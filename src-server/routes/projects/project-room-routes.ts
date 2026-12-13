@@ -10,7 +10,10 @@ import {
   parseProjectRoomNoteInput,
   parseProjectRoomReactionInput,
 } from '@kontourai/station-contracts/project-room';
-import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
+import {
+  PROJECT_ROOM_COORDINATOR_LIMITS,
+  PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
+} from '@kontourai/station-contracts/project-room-coordinator';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
@@ -80,7 +83,10 @@ export interface ProjectRoomAgentRoutes {
 export interface ProjectRoomCoordinatorRoutes {
   /** The `project-room-coordinator` preview, read per request. */
   enabled(): boolean;
-  service: Pick<ProjectRoomCoordinator, 'view' | 'start' | 'sweep'>;
+  service: Pick<
+    ProjectRoomCoordinator,
+    'view' | 'start' | 'sweep' | 'proposeAnswer'
+  >;
   /** The Project's `#general` room, or undefined before it is opened. */
   roomId(scope: ProjectRoomAgentAuthority['scope']): string | undefined;
   /** Post as the coordinator under the request's current authority. */
@@ -135,6 +141,8 @@ export function createProjectRoomRoutes(
         return c.json({ error: { code: 'project_room_access_changed' } }, 403);
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);
+      if (error instanceof CoordinatorRefusal && error.code === 'conflict')
+        return c.json({ error: { code: 'project_room_conflict' } }, 409);
       if (error instanceof CoordinatorRefusal)
         return c.json({ error: { code: 'project_room_not_found' } }, 404);
       // No such Project on this Station: not an outage (#4855).
@@ -307,6 +315,51 @@ export function createProjectRoomRoutes(
             undefined,
           ),
         ),
+      );
+      app.post('/:slug/room/coordinator/proposals', (c) =>
+        perform(c, async () => {
+          const { requestId, messageId, title, prompt, ...guard } = guards
+            .extend({
+              requestId: z.string().uuid(),
+              messageId: z.string().uuid(),
+              title: z
+                .string()
+                .trim()
+                .min(1)
+                .max(PROJECT_ROOM_COORDINATOR_LIMITS.titleChars)
+                .regex(/^[^\r\n]+$/),
+              prompt: z
+                .string()
+                .trim()
+                .min(1)
+                .max(PROJECT_ROOM_COORDINATOR_LIMITS.promptChars),
+            })
+            .strict()
+            .parse(await body(c));
+          return runAgent(
+            c,
+            'execute',
+            guard,
+            (authority) => {
+              const roomId = general(authority);
+              const answer = agents.module.publishedAnswer(
+                authority,
+                requestId,
+                messageId,
+              );
+              if (answer.roomId !== roomId)
+                throw new ProjectRoomRefusal('conflict');
+              authority.assertCurrent();
+              return coordinator.service.proposeAnswer(
+                authority.scope,
+                roomId,
+                { requestId, messageId, title, prompt },
+                answer.actor,
+              );
+            },
+            undefined,
+          );
+        }),
       );
       app.post('/:slug/room/coordinator/proposals/:proposalId/start', (c) =>
         perform(c, async () => {

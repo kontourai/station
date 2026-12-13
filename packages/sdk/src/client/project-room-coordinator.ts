@@ -1,4 +1,5 @@
 import type {
+  ProjectRoomAnswerProposalInput,
   ProjectRoomCoordinatorSettings,
   ProjectRoomCoordinatorView,
   ProjectRoomStatusSweep,
@@ -60,6 +61,39 @@ export async function getProjectRoomCoordinator(
     'Coordinator unavailable.',
   );
   return checkedView(view, slug);
+}
+
+/** Save a reviewed proposal under its answer. Starting it is a separate request. */
+export async function proposeProjectRoomAnswer(
+  scope: ApiRequestScope,
+  slug: string,
+  guard: ProjectRoomGuards,
+  input: ProjectRoomAnswerProposalInput,
+): Promise<ProjectRoomCoordinatorView> {
+  const view = checkedView(
+    await read<ProjectRoomCoordinatorView>(
+      await mutateJson(
+        `${base(scope, slug)}/proposals`,
+        'POST',
+        { requestScope: scope },
+        { ...input, ...guard },
+      ),
+      'Could not confirm this proposal.',
+    ),
+    slug,
+  );
+  const card = view.proposals.find(
+    (candidate) => candidate.messageId === input.messageId,
+  );
+  const [row] = card?.tasks ?? [];
+  if (
+    card?.tasks.length !== 1 ||
+    row?.title !== input.title.trim() ||
+    row.prompt !== input.prompt.trim()
+  ) {
+    throw new ProjectRoomProtocolError('Could not confirm this proposal.');
+  }
+  return view;
 }
 
 /** Start: some rows of a card, or every proposed row (Start all). */

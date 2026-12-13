@@ -54,6 +54,16 @@
   font-size: var(--k-text-sm);
 }
 
+.room-coordinator-card__prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.room-coordinator-card__note summary {
+  cursor: pointer;
+  min-height: var(--touch-target-min, auto);
+}
+
 .room-coordinator-card__side {
   display: flex;
   flex-wrap: wrap;

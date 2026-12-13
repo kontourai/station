@@ -18,6 +18,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { RoomAnswerProposal } from './RoomAnswerProposal';
 import './ProjectRoomCoordinator.css';
 import { StatusChip } from '../../components/StatusChip';
 
@@ -86,6 +87,10 @@ function CoordinatorTaskRow({
           {task.agentLabel} · {placementLabel(task)}
           {task.mayOpenPullRequest ? ' · May open a pull request' : ''}
         </span>
+        <details className="room-coordinator-card__note">
+          <summary>First message</summary>
+          <div className="room-coordinator-card__prompt">{task.prompt}</div>
+        </details>
         {task.refusal && (
           <span className="room-coordinator-card__note">{task.refusal}</span>
         )}
@@ -196,17 +201,44 @@ function CoordinatorTaskCard({
 export function RoomCoordinatorCard({
   messageId,
   ports,
+  answer,
+  answerText,
+  agentName,
 }: {
   messageId: string;
+  answer?: { requestId: string };
+  answerText?: string;
+  agentName?: string;
   ports: RoomCoordinatorPorts;
 }) {
   const query = useProjectRoomCoordinator(ports.requestScope, ports.slug, true);
   const proposal = query.data?.proposals.find(
     (candidate) => candidate.messageId === messageId,
   );
-  return proposal ? (
-    <CoordinatorTaskCard proposal={proposal} ports={ports} />
-  ) : null;
+  return (
+    <>
+      {proposal && <CoordinatorTaskCard proposal={proposal} ports={ports} />}
+      {ports.canStart && answerText && agentName && (
+        <RoomAnswerProposal
+          key={JSON.stringify([
+            ports.requestScope.apiBase,
+            ports.requestScope.authorityKey,
+            ports.guards,
+            messageId,
+          ])}
+          ports={ports}
+          requestId={
+            !proposal && !query.isError && query.data?.answerProposals === true
+              ? answer?.requestId
+              : undefined
+          }
+          messageId={messageId}
+          text={answerText}
+          agentName={agentName}
+        />
+      )}
+    </>
+  );
 }
 
 /**

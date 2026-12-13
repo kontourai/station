@@ -132,6 +132,7 @@ describe('the #general coordinator leaves', () => {
     };
     const coordinator = {
       view: vi.fn(() => view),
+      proposeAnswer: vi.fn(() => view),
       start: vi.fn(async () => view),
       sweep: vi.fn(async (input: { post(text: string): string }) => ({
         messageId: input.post('**Status:** nothing open.'),
@@ -140,7 +141,12 @@ describe('the #general coordinator leaves', () => {
     };
     const posted: string[] = [];
     const routes = createProjectRoomRoutes(service, {
-      module: {} as never,
+      module: {
+        publishedAnswer: () => ({
+          roomId,
+          actor: { id: 'builder', displayName: 'Builder', kind: 'agent' },
+        }),
+      } as never,
       withAuthority: async (_request, _slug, action, guard, operation) => {
         if (action === 'execute' && guard?.expectedRoomId !== roomId)
           throw new Error('guard not passed');
@@ -219,6 +225,46 @@ describe('the #general coordinator leaves', () => {
     }
   });
 
+  const input = {
+    requestId: 'aaaaaaaa-0000-4000-8000-000000000000',
+    messageId: 'bbbbbbbb-0000-4000-8000-000000000000',
+    title: 'Fix login',
+    prompt: 'Reproduce and fix the redirect.',
+  };
+  const proposals = '/project/room/coordinator/proposals';
+
+  it('accepts reviewed text with room guards and derives the Agent from the answer', async () => {
+    const h = harness();
+    try {
+      for (const invalid of [
+        { title: '  ' },
+        { title: 'a\nb' },
+        { prompt: 'x'.repeat(4001) },
+        { agentId: 'other' },
+        { start: true },
+        { requestId: 'other' },
+      ]) {
+        expect(
+          (await h.post(proposals, { ...h.guards, ...input, ...invalid }))
+            .status,
+        ).toBe(400);
+      }
+      expect(h.coordinator.proposeAnswer).not.toHaveBeenCalled();
+      expect((await h.post(proposals, { ...h.guards, ...input })).status).toBe(
+        200,
+      );
+      expect(h.coordinator.proposeAnswer).toHaveBeenCalledWith(
+        h.scope,
+        h.roomId,
+        input,
+        { id: 'builder', displayName: 'Builder', kind: 'agent' },
+      );
+      expect(h.coordinator.start).not.toHaveBeenCalled();
+    } finally {
+      h.runtime.close();
+    }
+  });
+
   it('posts the status sweep to the room', async () => {
     const h = harness();
     try {
@@ -246,6 +292,7 @@ describe('the #general coordinator leaves', () => {
           '/project/room/coordinator/proposals/card-1/start',
           h.guards,
         ),
+        await h.post(proposals, { ...h.guards, ...input }),
         await h.post('/project/room/coordinator/sweep', h.guards),
       ]) {
         expect(response.status).toBe(404);
@@ -256,6 +303,7 @@ describe('the #general coordinator leaves', () => {
       }
       expect(h.coordinator.start).not.toHaveBeenCalled();
       expect(h.coordinator.sweep).not.toHaveBeenCalled();
+      expect(h.coordinator.proposeAnswer).not.toHaveBeenCalled();
     } finally {
       h.runtime.close();
     }

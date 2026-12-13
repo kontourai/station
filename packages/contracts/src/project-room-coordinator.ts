@@ -299,6 +299,8 @@ export interface ProjectRoomCoordinatorProposal {
 
 /** What `GET /api/projects/:slug/room/coordinator` answers. */
 export interface ProjectRoomCoordinatorView {
+  /** Older coordinators omit this and cannot accept reviewed answer proposals. */
+  answerProposals?: true;
   projectSlug: string;
   settings: ProjectRoomCoordinatorSettings;
   /** Coordinator Tasks holding a slot now. */
@@ -307,6 +309,14 @@ export interface ProjectRoomCoordinatorView {
   waiting: number;
   /** Newest first, at most `viewProposals`. */
   proposals: ProjectRoomCoordinatorProposal[];
+}
+
+/** A person reviewed this title and first message for one published answer. */
+export interface ProjectRoomAnswerProposalInput {
+  requestId: string;
+  messageId: string;
+  title: string;
+  prompt: string;
 }
 
 /** `POST …/proposals/:proposalId/start`: some rows, or every proposed row. */

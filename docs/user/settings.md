@@ -211,6 +211,18 @@ reply ends with a line saying where your message went:
 - **Sent to Task**: a follow-up about work a coordinator Task is already
   doing goes to that Task's chat, and the reply links the Task.
 
+To act on a recent answer to your own request, choose **Propose Task**
+under the answer in `#general`. Enter a title, edit **First message** to
+keep only what the Agent needs, then choose **Save proposal**. The card
+stays with that answer. Expand **First message** to check the saved text.
+Choose **Start** separately, even if **Start without asking** is on.
+The Agent that answered gets the Task. Mentioning a pull request in this
+proposal gives it no extra permission.
+
+This action needs a host that supports answer proposals, a live request
+record and permission to run Agents. Each answer can have one card. If a
+save is uncertain, check the card or try the same text again.
+
 When a Task is marked Done, the coordinator posts one linked status message
 in `#general`, including after a Station restart. An initial turn that succeeds
 leaves the Task open until it is marked Done. A cancellation or first-turn
@@ -226,8 +238,8 @@ conversation never needs compacting.
 Project settings → **Coordinator** sets the limits. Station enforces them;
 they are not instructions to the model:
 
-- **Start without asking**: start proposed Tasks at once instead of showing
-  the card first. Off by default.
+- **Start without asking** applies to Tasks the coordinator proposes.
+  Those Tasks start immediately when this setting is on. Off by default.
 - **Tasks at once**: how many coordinator Tasks work at the same time, 1–10
   (default 2). The rest show **Waiting for a slot** and start as one finishes.
 - **Pull requests**: **Only when you ask** (default) lets a Task use Station-guarded

@@ -1734,6 +1734,15 @@ answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
   waiting, and the newest 20 cards, each with its message id and rows.
   Card refusals give a recovery step. Detailed Task diagnostics stay in the
   private coordinator journal.
+- `POST …/room/coordinator/proposals` (execute) takes the room guards and
+  `{ requestId, messageId, title, prompt }` when the view advertises
+  `answerProposals: true`. Only the person who asked can propose from their
+  published answer. Station derives the Agent from that answer. The trimmed
+  title is one line of 1–120 characters and the trimmed prompt is 1–4,000.
+  This returns the updated view. The card always waits for Start. Retrying
+  the same input returns the existing card while it remains in the view.
+  A conflicting or older card outside the view returns 409. No private
+  transcript or attachments are copied.
 - `POST …/room/coordinator/proposals/:proposalId/start` (execute), body the
   room guards plus optional `rowIds` (absent is **Start all**), moves the
   card's proposed rows to waiting as the caller, starts as many as the
