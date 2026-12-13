@@ -51,6 +51,7 @@ import {
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { useAutomationChatHeld } from '../automationNewItems';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -2858,6 +2859,9 @@ function ChatMessageListComponent({
     resend: MessageResendSource | null;
   };
   const previousPresentation = useRef(new Map<string, RowPresentation>());
+  // #5869: a held chat has no resend handler, yet its menus list Regenerate
+  // and Edit and resend disabled with the reason, so the source is still read.
+  const automationChatHeld = useAutomationChatHeld();
   const rowPresentation = useMemo(() => {
     const next = new Map<string, RowPresentation>();
     const seenTurns = new Set<string>();
@@ -2883,14 +2887,16 @@ function ChatMessageListComponent({
         message.role === 'user'
           ? precedingForkSource(messages, row.index)
           : undefined;
-      // Computed only where a handler can use it: the walk is per row.
-      const resend = !onResendFromMessage
-        ? null
-        : message.role === 'user'
-          ? messageResendSource(messages, row.index)
-          : message.role === 'assistant'
-            ? regenerateSource(messages, row.index)
-            : null;
+      // Computed only where a handler can use it, or a held chat lists the
+      // action disabled: the walk is per row.
+      const resend =
+        !onResendFromMessage && !automationChatHeld
+          ? null
+          : message.role === 'user'
+            ? messageResendSource(messages, row.index)
+            : message.role === 'assistant'
+              ? regenerateSource(messages, row.index)
+              : null;
       const previous = previousPresentation.current.get(row.id);
       next.set(row.id, {
         turn: isShallowEqual(previous?.turn, turn) ? previous?.turn : turn,
@@ -2910,6 +2916,7 @@ function ChatMessageListComponent({
     transcriptRows,
     messages,
     onResendFromMessage,
+    automationChatHeld,
     activeSession.currentSessionId,
     activeSession.id,
   ]);

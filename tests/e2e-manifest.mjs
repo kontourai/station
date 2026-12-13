@@ -468,6 +468,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // #5869: retains the held automation chat captures.
+    'tests/automation-chat-held-visual.spec.ts',
     'tests/station-connection-chat.spec.ts',
     'tests/station-conversation-handoff.spec.ts',
     // Creates real Projects, channels and read markers on the instance.
@@ -1267,6 +1269,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       '#4794/#4795 on a real Station: server read markers drive sidebar bold and clear for a second client; keyboard Up/Down/Enter; phone channel list pushes a full-screen channel, send, thread page, Back restores the list scroll; no horizontal scroll at 390 and 360.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/automation-chat-held-visual.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      '#5869: a held automation chat shows its chip in the dock headers and lists refused actions disabled with one reason, at 1440 and 390, light and dark, and a later Session and a delegate carry the hold.',
     exceptions: [],
   },
   {
