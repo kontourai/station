@@ -9557,6 +9557,11 @@ const SCREENS: Screen[] = [
             await expect(
               draft.getByRole('textbox', { name: 'What would you like done?' }),
             ).toBeVisible();
+            // The actions can be visible even when the short dock clips
+            // the setup card's bottom edge.
+            await expect(
+              draft.getByRole('region', { name: 'Set up an engine' }),
+            ).toBeInViewport({ ratio: 1 });
             const setup = draft.getByTestId('run-setup-trigger');
             const markBox = (await setup
               .locator('.composer-choice__icon')

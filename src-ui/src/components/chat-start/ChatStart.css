@@ -170,7 +170,8 @@
   .chat-start__setup:has(> .chat-start__setup-agents:empty) {
   flex-flow: row wrap;
   align-items: center;
-  padding-block: var(--k-space-2);
+  /* Keep the one-row setup card inside the short dock's 44px body. */
+  padding-block: clamp(var(--k-space-1), calc(10cqh - 2rem), var(--k-space-2));
 }
 .new-chat-draft__body .chat-start__setup-agents:empty {
   display: none;
