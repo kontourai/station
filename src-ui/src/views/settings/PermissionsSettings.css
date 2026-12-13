@@ -26,6 +26,8 @@
   display: flex;
   flex-direction: column-reverse;
   justify-content: flex-end;
+  gap: var(--k-space-1);
+  padding-block-end: var(--k-space-1);
   border-block-end: var(--k-border-thin) solid var(--k-line);
 }
 

@@ -52,6 +52,10 @@
   font-weight: 600;
 }
 
+.settings-overview__stations .button {
+  white-space: nowrap;
+}
+
 .settings-overview__stations summary {
   cursor: pointer;
   color: var(--k-action);
