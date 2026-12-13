@@ -113,19 +113,35 @@ test('rejects stale, incomplete and incomparable evidence', () => {
   expect(() => weightReport(wrong, baseline, revision)).toThrow(/five idle/);
 });
 
-test('release and branch automation upload only the summary from a read-only job', () => {
-  const workflow = load(
-    readFileSync(
-      join(__dirname, '../../.github/workflows/station-weight.yml'),
-      'utf8',
-    ),
-  ) as {
-    permissions: unknown;
-    on: Record<string, unknown>;
-    jobs: {
-      measure: { steps: Array<{ uses?: string; with?: { path?: string } }> };
+const workflow = load(
+  readFileSync(
+    join(__dirname, '../../.github/workflows/station-weight.yml'),
+    'utf8',
+  ),
+) as {
+  permissions: unknown;
+  on: Record<string, unknown>;
+  jobs: {
+    measure: {
+      steps: Array<{
+        uses?: string;
+        with?: { path?: string; 'node-version-file'?: string | boolean };
+      }>;
     };
   };
+};
+
+test('only setup-node selects the Node runtime for the isolated launcher', () => {
+  const { steps } = workflow.jobs.measure;
+  const versionFile = (action: string) =>
+    steps.find((step) => step.uses?.startsWith(`${action}@`))?.with?.[
+      'node-version-file'
+    ];
+  expect(versionFile('actions/setup-node')).toBe('.nvmrc');
+  expect(versionFile('pnpm/setup')).toBe(false);
+});
+
+test('release and branch automation upload only the summary from a read-only job', () => {
   expect(workflow.permissions).toEqual({ contents: 'read' });
   expect(Object.keys(workflow.on)).toEqual(
     expect.arrayContaining(['workflow_call', 'push', 'workflow_dispatch']),

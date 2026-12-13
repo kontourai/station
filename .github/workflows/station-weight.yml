@@ -47,7 +47,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: { install: false }
+        # A second Node from .nvmrc would shadow setup-node. The isolated
+        # Station launcher needs npx in the same directory as process.execPath.
+        with:
+          install: false
+          node-version-file: false
+      - name: Verify npx is available to the isolated launcher
+        run: |
+          node_bin=$(node -p 'require("node:path").dirname(process.execPath)')
+          "$node_bin/npx" --version
       - run: npm run dependencies:ci
       - name: Measure five idle sessions and three paired requests
         run: npm run perf:station-weight -- --report-only --sessions=5 --multi-turn --out="$RUNNER_TEMP/weight"

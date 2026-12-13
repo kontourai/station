@@ -37,7 +37,9 @@ Keep raw output private because it can contain prompts and local paths.
 These are stubbed engine requests measured in bytes. A desktop benchmark
 with live agents is needed for typing latency, token counts and an ADEMark score.
 
-To reproduce from a clean checkout, choose an empty output directory.
+To reproduce from a clean checkout, use the Node version in `.nvmrc` with
+`npx` alongside `node`. The isolated launcher drops other tool directories
+from your shell's `PATH`. Choose an empty output directory.
 
 ```sh
 out=".kontourai/weight/$(git rev-parse HEAD)"
