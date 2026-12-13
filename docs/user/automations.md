@@ -545,7 +545,8 @@ These hold whether or not the preview is on:
   and a share link if asked directly; **New chat from this message** and
   **Save to Project** are held back only in the app.
 - Another chat's Agent can't read the chat, its basis or its digest, find
-  its messages in a search, wait on it, or send it work. In another
+  its messages in a search, wait on it, or send it work. An outside Agent
+  connected to Station doesn't find it in search or in active work. In another
   session's Task brief, the chat shows with its state but without its last
   request.
 - The chat's own Agent can't send work into, interrupt or rename another

@@ -1211,6 +1211,9 @@ state:
   - `GET /api/orchestration/session-control/:sessionId/wait`;
   - `POST /api/orchestration/commands` acting on the chat (a steer, an
     adoption, an interrupt, a stop, a discard, an approval).
+- An outside Agent's `search_conversations`, `list_active_work` and
+  `list_project_activity` leave the held chat out, the same as a chat outside
+  its grant.
 - In that caller's searches, `GET /api/conversations/work/search` and
   `POST /api/search` leave the chat's rows out, so no snippet of it is
   returned. In another Session's `GET /api/orchestration/station-control/task-brief`,

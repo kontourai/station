@@ -232,6 +232,10 @@ What is held, whatever the preview state and whatever the client:
   and state and loses its last request and outcome. An Agent request with no
   caller identity, and a request a paired Station forwarded, cannot show the
   chat is their own, so they are refused too, once the read found it.
+- An outside Agent (an MCP client on a person's grant) is not the held
+  chat's own Agent: `search_conversations`, `list_active_work` and
+  `list_project_activity` leave the held chat out, as they leave out a chat
+  outside the grant.
 - Its own Agent cannot send work into, start, interrupt or rename a
   conversation other than its own and its delegates, on this Station or
   another: those answer 403 `automation_chat_held`. A new chat it starts

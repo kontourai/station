@@ -228,7 +228,7 @@ export function admitsOutsideGitHubAuthors(
  * its transcript, events, digest, turn or Task basis, search hits, delegated
  * task or that task's events, cannot wait on it, and cannot send it work or
  * a thread command; another Session's Task brief shows its line without its
- * last request. Its own Agent cannot send work into, start, interrupt or
+ * last request; an outside Agent does not find it. Its own Agent cannot send work into, start, interrupt or
  * rename another chat. Fork, side chat, edit and resend, New Task, Add to
  * Task, share and Continue on another Station are refused. Chat titles in
  * lists, the session inventory, and what its own Agent writes to its Task,
