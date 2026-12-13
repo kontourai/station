@@ -73,6 +73,7 @@ function stateProblems(value: unknown): string[] {
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
+  readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -144,11 +145,11 @@ export class FeaturePreviewRegistry {
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
-    this.rememberConsumer({
+    this.pullRequestWorkspace = this.bind({
       id: 'pull-request-workspace',
       label: 'Pull request workspace',
       description:
-        'Group and search pull requests in Coding and review them in dedicated tabs.',
+        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
     this.rememberConsumer({
       id: 'apps-library',

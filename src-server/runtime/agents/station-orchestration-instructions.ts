@@ -176,6 +176,7 @@ function delegatedChildSection(canDelegate: boolean): Section {
 }
 
 function sessionsSection(
+  delegated: boolean,
   has: (...n: string[]) => boolean,
 ): Section | undefined {
   const lines: string[] = [];
@@ -187,7 +188,9 @@ function sessionsSection(
   }
   if (has('watch_pull_request_status')) {
     lines.push(
-      'Use `watch_pull_request_status` for merge, closure, merge-queue removal, or required-check updates on a linked pull request in this Project.',
+      delegated
+        ? 'Report the PR URL, head, checks and reviews to the parent. The parent owns the wait.'
+        : 'When asked to monitor a linked Project PR or blocked on its checks or reviews, finish pushes, then call `watch_pull_request_status` with until checks, review, ready or merged. Inspect the baseline. Handle settled immediately. If armed and waiting, end your turn. Station wakes you across pushes. Do not poll or sleep. Recheck before acting. A wake grants no merge authority.',
     );
   }
   if (has('cancel_coordination_subscription')) {
@@ -211,7 +214,7 @@ function sessionsSection(
   }
   if (has('claim_work', 'release_claim')) {
     activity.push(
-      'Say what you are on with `claim_work` and `release_claim` when done.',
+      'For an issue you take on, use `claim_work` with workItemRef owner/repo#number. Skip references. Call `release_claim` when done.',
     );
   }
   if (activity.length > 0) lines.push(activity.join(' '));
@@ -236,7 +239,7 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
   }
   if (has('declare_pull_request')) {
     lines.push(
-      'After you open a pull request, record it with `declare_pull_request`.',
+      'After you open a pull request, record it with `declare_pull_request`. Declare every layer you own. Skip references and review-only PRs. A declaration needs a link before status watching.',
     );
   }
   if (has('notify_user')) {
@@ -353,7 +356,7 @@ export function composeStationInstructions(
       lines.push('Read `list_agents` after setup; use its actual Agent id.');
     push({ id: 'engine-setup', text: bulleted('## Engine setup', lines) });
   }
-  push(sessionsSection(has));
+  push(sessionsSection(c.delegated, has));
   push(repliesSection(has));
   if (c.browser) sections.push(browserSection());
   if (c.devices) push(devicesSection(has));

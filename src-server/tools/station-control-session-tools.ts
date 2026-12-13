@@ -18,6 +18,10 @@
  * Loaded by the stdio station-control child too, so it imports nothing from
  * Station's services: it speaks REST (`api`).
  */
+import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+} from '@kontourai/station-contracts/pull-request-watch';
 import { z } from 'zod';
 
 import { CHAT_INPUT_MAX_CHARS } from '../../src-shared/chat-input-limits.js';
@@ -182,7 +186,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'watch_pull_request_status',
-    'Wake this Session when a linked pull request in its Project merges, closes, leaves the merge queue, or changes required-check status. Requires the Pull request agent feedback preview. The subscription sends status updates.',
+    'Watch a linked Project PR with agent feedback preview enabled. Choose until checks settle, a review arrives, ready for review handoff, or merged. notifyOn selects additional changes. Read the baseline, then end your turn while waiting. Cancel by subscription id. No permission to merge or fix.',
     z
       .object({
         sessionId,
@@ -191,6 +195,11 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
           .regex(/^[1-9]\d*$/)
           .max(32)
           .describe('Pull request number linked to the source Session.'),
+        until: z.enum(PR_WAIT_GOALS).optional(),
+        notifyOn: z
+          .array(z.enum(PR_WAIT_EVENTS))
+          .max(PR_WAIT_EVENTS.length)
+          .optional(),
       })
       .strict(),
     async (input) =>
