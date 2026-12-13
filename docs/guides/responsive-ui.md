@@ -693,8 +693,8 @@ Android device.
 
 ### Chat list swipe actions
 
-The Swipe actions device preview enables a left swipe on touch inbox rows
-in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
+The Chat workspace Feature Preview enables a left swipe in the phone Chats list.
+The Swipe actions device preview enables it on touch rows in the desktop dock panel. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the
 rail. Vertical movement stays available to the scroll container, and the swipe’s

@@ -1127,10 +1127,13 @@ rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host; its success does not establish repository permissions. Discord
+on the host. Its success does not establish repository permissions. GitHub
+reports `unsupported` for automatic issue status updates and closure on
+Task changes, regardless of sign-in. Discord
 reports gateway state, and webhooks report configuration and active start
-grants; neither proves delivery. Slack is not implemented, and Linear and Jira
-are waiting on tracker support. Probe diagnostics do not expose credentials.
+grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
+`unsupported` for reads, writes, status changes and closing issues until Station
+can connect a person's account to the Project. Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`

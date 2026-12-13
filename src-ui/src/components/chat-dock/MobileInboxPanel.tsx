@@ -4,13 +4,13 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
-import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -139,7 +139,7 @@ function MobileInboxPanelImpl({
   const searchRef = useRef<HTMLInputElement>(null);
   const { inboxSections } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const swipeActions = useSheetGesturesPreview();
+  const { enabled: swipeActions } = useChatWorkspacePreview();
   useRowFocusPreservation(panelRef, '.chat-dock-inbox__item');
   const returnFocusRef = useRef<HTMLElement[]>([]);
 

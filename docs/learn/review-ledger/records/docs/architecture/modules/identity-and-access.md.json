@@ -14,7 +14,11 @@
 
     "src-server/services/ssh/environment-security-service.ts",
 
-    "src-server/services/ssh/device-pairing-service.ts"
+    "src-server/services/ssh/device-pairing-service.ts",
+
+    "patches/better-auth-1.7.15.patch",
+
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts"
   ],
 
   "checks": []

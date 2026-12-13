@@ -145,10 +145,6 @@ import {
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
 import { latestSideChatSource } from '../chat-dock/sideChat';
-import {
-  TerminalRunNotes,
-  terminalRunRefreshKey,
-} from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
@@ -209,6 +205,7 @@ function EmptyTranscriptStatus({
 }
 
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
+const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
 const loadChatMessageList = () =>
   import('../chat/ChatMessageList').then(({ ChatMessageList }) => ({
@@ -2945,12 +2942,16 @@ function LiveConversationBody({
       {activeSession.conversationId &&
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
-        <TerminalRunNotes
-          conversationId={activeSession.conversationId}
-          refreshKey={terminalRunRefreshKey(
-            activeSession.conversationActivity?.openTurn?.turnId,
-            activeSession.streamingMessage?.contentParts,
-          )}
+        <LazyBoundary
+          key={activeSession.conversationId}
+          load={loadTerminalRunNotes}
+          surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
+          componentProps={{
+            conversationId: activeSession.conversationId,
+            openTurnId: activeSession.conversationActivity?.openTurn?.turnId,
+            parts: activeSession.streamingMessage?.contentParts,
+          }}
+          pending={null}
         />
       ) : null}
       {agent?.available === false &&
@@ -3512,42 +3513,9 @@ function LiveConversationBody({
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
             modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentControl={
-              chatWorkspace && (
-                <fieldset className="chat-model-popover__agents">
-                  <legend className="sr-only">Agent</legend>
-                  {modelAgentChoices?.agents.length ? (
-                    modelAgentChoices.agents.map((candidate) => (
-                      <Button
-                        key={candidate.slug}
-                        variant="secondary"
-                        aria-pressed={
-                          candidate.slug ===
-                          (stagedSelection?.agent.slug ??
-                            activeSession.agentSlug)
-                        }
-                        onClick={() => {
-                          if (
-                            candidate.slug ===
-                            (stagedSelection?.agent.slug ??
-                              activeSession.agentSlug)
-                          )
-                            return;
-                          modelAgentChoices.onSelect(candidate);
-                        }}
-                      >
-                        {candidate.name}
-                      </Button>
-                    ))
-                  ) : (
-                    <span>
-                      {agent?.name ??
-                        activeSession.agentName ??
-                        activeSession.agentSlug}
-                    </span>
-                  )}
-                </fieldset>
-              )
+            modelAgentChoices={modelAgentChoices}
+            modelAgentSlug={
+              stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
             onModelOpenEngines={() => navigate('/customize/engines')}
             currentExecutionAgentId={
