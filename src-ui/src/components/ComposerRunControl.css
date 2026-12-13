@@ -8,7 +8,7 @@
   gap: var(--k-space-1);
 }
 .composer-run-panel {
-  background: var(--k-panel);
+  background: var(--st-overlay);
   color: var(--k-text);
 }
 .composer-run-panel__choices {

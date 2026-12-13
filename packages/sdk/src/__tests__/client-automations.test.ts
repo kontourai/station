@@ -2,6 +2,7 @@ import type { AutomationDeliveryPage } from '@kontourai/station-contracts/automa
 import { afterEach, expect, test, vi } from 'vitest';
 import { StationHttpError } from '../client/api-error-message';
 import {
+  answerAutomationStep,
   enableAutomationRule,
   listAutomationDeliveries,
   retryAutomationEpisode,
@@ -175,4 +176,59 @@ test('retry-episode sends the rule and episode as one encoded target (#4513)', a
     'http://station.test/automations/episodes/rule-1%3A42.2/retry',
   );
   expect(fetcher.mock.calls[0]?.[1]?.method).toBe('POST');
+});
+
+test('answer-step posts the choice and the wait it answers, and returns what it did (#5869)', async () => {
+  const runId = 'a'.repeat(64);
+  const waitId = 'b'.repeat(32);
+  const result = {
+    runId,
+    waitId,
+    stepIndex: 0,
+    choiceId: 'yes',
+    next: 'continue',
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(Response.json({ success: true, data: result }));
+  vi.stubGlobal('fetch', fetcher);
+  expect(
+    await answerAutomationStep('http://station.test', {
+      runId,
+      waitId,
+      choiceId: 'yes',
+    }),
+  ).toEqual(result);
+  expect(String(fetcher.mock.calls[0]?.[0])).toBe(
+    `http://station.test/automations/runs/${runId}/answer`,
+  );
+  expect(fetcher.mock.calls[0]?.[1]?.method).toBe('POST');
+  // The wait id travels in the body: the server refuses an answer without it.
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+    waitId,
+    choiceId: 'yes',
+  });
+});
+
+test('answer-step surfaces the server’s refusal instead of a result (#5869)', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        {
+          success: false,
+          error: 'That run is not waiting for an answer.',
+          code: 'not-waiting',
+        },
+        { status: 409 },
+      ),
+    ),
+  );
+  await expect(
+    answerAutomationStep('http://station.test', {
+      runId: 'a'.repeat(64),
+      waitId: 'b'.repeat(32),
+      choiceId: 'yes',
+    }),
+  ).rejects.toThrow('That run is not waiting for an answer.');
 });

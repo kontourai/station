@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md changed only in the check-a-typed-address paragraph; device/SSH/fleet relationship claims are unaffected.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

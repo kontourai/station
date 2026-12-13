@@ -5,10 +5,31 @@ import {
   telemetry,
   useBoardAvailabilityQuery,
 } from '@kontourai/station-sdk';
+import type { ComponentType } from 'react';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  BoardGlyph,
+  ChecklistGlyph,
+  CodeGlyph,
+  SearchGlyph,
+} from '../icons/Glyph';
+import { LayoutIcon } from '../icons/LayoutIcon';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../state';
+import { Tag } from '../Tag';
 import './ProjectLayoutCatalog.css';
+
+/**
+ * The built-in layouts draw from the shell's icon set, not the emoji their
+ * definitions carry. A layout a plugin brings keeps its own icon.
+ */
+const BUILTIN_LAYOUT_GLYPHS: Record<string, ComponentType> = {
+  coding: CodeGlyph,
+  tasks: ChecklistGlyph,
+  'session-board': BoardGlyph,
+  review: SearchGlyph,
+};
 
 export function mergeAvailableProjectLayouts(
   available: LayoutCatalogItem[],
@@ -24,12 +45,18 @@ export function mergeAvailableProjectLayouts(
   return [...merged.values()];
 }
 
-function sourceLabel(item: LayoutCatalogItem): string {
-  if (item.source === 'builtin') {
-    return 'Built in';
-  }
-
-  return item.plugin ? `Plugin: ${item.plugin}` : item.sourceIdentity.id;
+function LayoutMark({ item }: { item: LayoutCatalogItem }) {
+  const Glyph =
+    item.source === 'builtin' ? BUILTIN_LAYOUT_GLYPHS[item.type] : undefined;
+  return (
+    <span className="project-layout-catalog__icon" aria-hidden="true">
+      {Glyph ? (
+        <Glyph />
+      ) : (
+        <LayoutIcon layout={{ name: item.name, icon: item.icon }} size={28} />
+      )}
+    </span>
+  );
 }
 
 function tabCountLabel(tabCount: number): string {
@@ -82,30 +109,19 @@ function CatalogList({
             disabled={isPending}
             onClick={() => onSelect(item)}
           >
-            {item.icon && (
-              <span className="project-layout-catalog__icon" aria-hidden="true">
-                {item.icon}
-              </span>
-            )}
+            <LayoutMark item={item} />
             <span className="project-layout-catalog__info">
               <strong>{item.name}</strong>
               {item.description && <small>{item.description}</small>}
             </span>
             <span className="project-layout-catalog__metadata">
-              <span className="project-layout-catalog__badge">
-                {sourceLabel(item)}
-              </span>
-              <span className="project-layout-catalog__badge">{item.type}</span>
+              {/* Built in is the default and says nothing; only a plugin's
+                  layout is worth marking. */}
+              {item.source !== 'builtin' && <Tag>Plugin</Tag>}
               {item.tabCount !== undefined && (
-                <span className="project-layout-catalog__badge">
-                  {tabCountLabel(item.tabCount)}
-                </span>
+                <Tag>{tabCountLabel(item.tabCount)}</Tag>
               )}
-              {isApplied && (
-                <span className="project-layout-catalog__badge project-layout-catalog__badge--added">
-                  Added
-                </span>
-              )}
+              {isApplied && <StatusChip tone="positive">Added</StatusChip>}
             </span>
           </button>
         );
@@ -252,8 +268,8 @@ export function ProjectLayoutCatalog({
         /* empty-state action: layouts are installed in Registry */
         <Empty
           variant="compact"
-          label="Install a layout to continue"
-          description="Installed layouts will appear here when this distribution makes them available."
+          label="Nothing to add yet"
+          description="Installed layouts show up here."
         />
       )}
 

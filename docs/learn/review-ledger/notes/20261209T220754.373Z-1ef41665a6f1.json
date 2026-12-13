@@ -1,0 +1,7 @@
+{
+  "revision": "9cd1ec8551c1bda9b578a9a070690a5fbfc22d24",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked New Project at 320 and 390 pixels with the keyboard viewport fixture. Real focus admits the name input after startup. Source memory, clipping and action reachability checks retain their original geometry and values.","inputs":["tests/project-forms.spec.ts"]}
+  ]
+}

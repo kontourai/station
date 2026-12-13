@@ -477,6 +477,8 @@ export class TaskReviewModule {
             newerOutputWithSamePath: outputs.some(
               (other, otherIndex) =>
                 other.id !== output.id &&
+                other.source.kind === 'workspace-file' &&
+                output.source.kind === 'workspace-file' &&
                 other.source.relativePath === output.source.relativePath &&
                 (other.createdAt > output.createdAt ||
                   (other.createdAt === output.createdAt && otherIndex > index)),

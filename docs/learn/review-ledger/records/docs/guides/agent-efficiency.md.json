@@ -74,7 +74,11 @@
 
     "src-server/services/automation/__tests__/repair-publisher.test.ts",
 
-    "src-server/providers/adapters/codex-tool-families.ts"
+    "src-server/providers/adapters/codex-tool-families.ts",
+
+    "src-server/runtime/frameworks/station-agent-prompt.ts",
+
+    "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx"
   ],
 
   "checks": [

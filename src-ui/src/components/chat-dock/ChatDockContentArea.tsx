@@ -1,8 +1,9 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { type ComponentProps, memo } from 'react';
+import { type ComponentProps, type ContextType, memo } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
+import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -36,6 +37,7 @@ const loadSkillExperiencePanel = () =>
 
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
+  onOpenTurnPatch?: ContextType<typeof ChatTurnPatchContext>;
   /**
    * #5592: with no chat open the desktop dock shows its New chat draft
    * instead of an empty card. With no Agents the card remains and says so.
@@ -44,6 +46,9 @@ interface ChatDockContentAreaProps {
   transcriptSnapshotRef?: ComponentProps<
     typeof ChatDockBody
   >['transcriptSnapshotRef'];
+  onLatestForkSource?: ComponentProps<
+    typeof ChatDockBody
+  >['onLatestForkSource'];
   connection?: import('../../connections/station-connection').StationConnection;
   workingDirectory?: string | null;
   /**
@@ -63,7 +68,6 @@ interface ChatDockContentAreaProps {
   projectScope?: { slug: string; name: string } | null;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel: boolean;
   /** Whether the composer shows the context meter for this chat. */
   showContextMeter?: boolean;
   showReasoning: boolean;
@@ -73,6 +77,7 @@ interface ChatDockContentAreaProps {
   modelProviderLabel?: string;
   modelProviders: ComponentProps<typeof ChatDockBody>['modelProviders'];
   agentDefaultModelId: string | null;
+  newChatDefaultModel?: string;
   agentApprovalModeDefault?: unknown;
   /** This Station's `AppConfig.defaultApprovalMode` (#2144 slice 6). */
   stationApprovalModeDefault?: unknown;
@@ -87,9 +92,10 @@ interface ChatDockContentAreaProps {
   >['onExecutionModelSelect'];
   modelsLoading?: ComponentProps<typeof ChatDockBody>['modelsLoading'];
   onComposerEnabledChange?: (element: HTMLTextAreaElement | null) => void;
-  sendQueuedForUploads?: boolean;
+  sendQueuedForUploads?: boolean | 'start';
   chatInput: ComponentProps<typeof ChatDockBody>['chatInput'];
   secondaryActions?: ComposerActionsMenuProps;
+  modelAgentChoices?: ComponentProps<typeof ChatDockBody>['modelAgentChoices'];
   onOpenAgentHandoff?: ComponentProps<
     typeof ChatDockBody
   >['onOpenAgentHandoff'];
@@ -97,19 +103,17 @@ interface ChatDockContentAreaProps {
     typeof ChatDockBody
   >['agentHandoffTriggerRef'];
   isHistoryOpen: boolean;
+  /** The Side chats preview is on; History lists side chats under their chat. */
+  sideChatsEnabled?: boolean;
   onCloseHistory: () => void;
   onToggleStatsPanel: (show: boolean) => void;
   onTitleUpdate: (sessionId: string, title: string) => void;
   onDeleteSession: (sessionId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onOpenImportedSession?: (threadId: string) => void;
-  onOpenConversation: (
-    conversationId: string,
-    agentSlug: string,
-    projectSlug?: string,
-    projectName?: string,
-    model?: string,
-  ) => void;
+  onOpenConversation: ComponentProps<
+    Awaited<ReturnType<typeof loadConversationHistory>>['default']
+  >['onOpenConversation'];
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a new chat from the empty state (#800). */
@@ -126,7 +130,9 @@ interface ChatDockContentAreaProps {
 
 function ChatDockContentAreaImpl({
   activeSession,
+  onOpenTurnPatch = null,
   transcriptSnapshotRef,
+  onLatestForkSource,
   connection,
   workingDirectory,
   activeOrchestrationSession,
@@ -139,7 +145,6 @@ function ChatDockContentAreaImpl({
   projectScope,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   showReasoning,
   showToolDetails,
@@ -148,6 +153,7 @@ function ChatDockContentAreaImpl({
   modelProviderLabel,
   modelProviders,
   agentDefaultModelId,
+  newChatDefaultModel,
   agentApprovalModeDefault,
   stationApprovalModeDefault,
   toolPolicyDelivery,
@@ -161,8 +167,10 @@ function ChatDockContentAreaImpl({
   sendQueuedForUploads,
   secondaryActions,
   onOpenAgentHandoff,
+  modelAgentChoices,
   agentHandoffTriggerRef,
   isHistoryOpen,
+  sideChatsEnabled = false,
   onCloseHistory,
   onToggleStatsPanel,
   onTitleUpdate,
@@ -186,7 +194,7 @@ function ChatDockContentAreaImpl({
         pending={<SkeletonList label="Opening saved chat" />}
       />
     );
-  return (
+  const content = (
     <div className="chat-dock__content-area">
       {isHistoryOpen && (
         <>
@@ -245,6 +253,7 @@ function ChatDockContentAreaImpl({
               agents,
               projects,
               projectScope,
+              sideChats: sideChatsEnabled,
               onTitleUpdate,
               onDelete: onDeleteSession,
               onSelect: onFocusSession,
@@ -279,13 +288,13 @@ function ChatDockContentAreaImpl({
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}
               transcriptSnapshotRef={transcriptSnapshotRef}
+              onLatestForkSource={onLatestForkSource}
               workingDirectory={workingDirectory}
               activeOrchestrationSession={activeOrchestrationSession}
               activeOrchestrationSessionRead={activeOrchestrationSessionRead}
               onRetryOrchestrationSessions={onRetryOrchestrationSessions}
               chatFontSize={chatFontSize}
               dockHeight={dockHeight}
-              showStatsPanel={showStatsPanel}
               showContextMeter={showContextMeter}
               showReasoning={showReasoning}
               showToolDetails={showToolDetails}
@@ -294,6 +303,7 @@ function ChatDockContentAreaImpl({
               modelProviderLabel={modelProviderLabel}
               modelProviders={modelProviders}
               agentDefaultModelId={agentDefaultModelId ?? undefined}
+              newChatDefaultModel={newChatDefaultModel}
               agentApprovalModeDefault={agentApprovalModeDefault}
               stationApprovalModeDefault={stationApprovalModeDefault}
               toolPolicyDelivery={toolPolicyDelivery}
@@ -307,6 +317,7 @@ function ChatDockContentAreaImpl({
               sendQueuedForUploads={sendQueuedForUploads}
               secondaryActions={secondaryActions}
               onOpenAgentHandoff={onOpenAgentHandoff}
+              modelAgentChoices={modelAgentChoices}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
               setShowStatsPanel={onToggleStatsPanel}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
@@ -333,6 +344,11 @@ function ChatDockContentAreaImpl({
         </div>
       </div>
     </div>
+  );
+  return (
+    <ChatTurnPatchContext.Provider value={onOpenTurnPatch}>
+      {content}
+    </ChatTurnPatchContext.Provider>
   );
 }
 

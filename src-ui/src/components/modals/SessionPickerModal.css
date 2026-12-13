@@ -1,0 +1,9 @@
+.session-picker__message-count {
+  margin-top: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+
+.auto-select-modal__item--selected .session-picker__message-count {
+  color: inherit;
+}

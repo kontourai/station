@@ -1,0 +1,9 @@
+{
+  "revision": "e334001440c7901581e209869d68b1bcfde6fb2e",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"One mapping added: step_engine_unsupported maps to input_unsupported and is not retryable (#5869, a turn of an automation that runs in steps, refused before it reaches an engine that may not run one). docs/reference/contracts.md lists every diagnostic code with its kind and retry eligibility: the row is added there in this change and matches the constant and the pinned wire test. docs/reference/sdk.md cites this file for how a client reads an unknown failure kind; it names no individual code, and no kind was added, so nothing on that page changes.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"One mapping added: step_engine_unsupported maps to input_unsupported and is not retryable (#5869, a turn of an automation that runs in steps, refused before it reaches an engine that may not run one). docs/reference/contracts.md lists every diagnostic code with its kind and retry eligibility: the row is added there in this change and matches the constant and the pinned wire test. docs/reference/sdk.md cites this file for how a client reads an unknown failure kind; it names no individual code, and no kind was added, so nothing on that page changes.","inputs":["packages/contracts/src/provider-failure.ts"]}
+  ]
+}

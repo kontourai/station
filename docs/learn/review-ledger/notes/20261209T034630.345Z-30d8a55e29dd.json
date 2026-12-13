@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Saved Station addresses: added that the scanner and pairing-code field take any code a Station shows (host QR app link for either app, raw payload, browser link) and say when a code expired, is damaged or needs a newer app; traced ConnectStationDialog acceptCode and QRScanner via readPairingCode. Remaining section claims (camera API gating, browser identification, peer enrollment) unaffected by this change.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

@@ -6,7 +6,14 @@ import {
   useNotificationActionMutation,
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 /** How long a dismissed row stays undoable before it commits. */
@@ -55,6 +62,7 @@ import {
 } from './snooze';
 import './NotificationHistory.css';
 import { createPortal } from 'react-dom';
+import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
@@ -208,8 +216,7 @@ export function NotificationHistory({
   const isMarkedDone = (item: AttentionItem) =>
     markingDone.has(attentionDoneKey(item.id));
   const attentionItems = pendingItems.slice(0, SECTION_ROW_LIMIT);
-  const markedDoneTotal = pendingItems.filter(isMarkedDone).length;
-  const pendingTotal = (attention?.pendingCount ?? 0) - markedDoneTotal;
+  const pendingTotal = useAttentionPendingTotal(attention);
   const pendingVisible =
     attentionItems.length - attentionItems.filter(isMarkedDone).length;
   const attentionCount = attentionCountLabel({
@@ -277,7 +284,8 @@ export function NotificationHistory({
       notification?.source === 'scheduler' &&
       actionId === 'view-scheduler' &&
       (notification.category === 'job-failure' ||
-        notification.category === 'external-monitor');
+        notification.category === 'external-monitor' ||
+        notification.category === 'scheduler-unhealthy');
     const ownLink =
       (ownApproval || schedulerAction) && typeof metadata?.link === 'string'
         ? metadata.link
@@ -527,7 +535,7 @@ export function NotificationHistory({
           ) : listsError ? (
             <ErrorState
               variant="compact"
-              title="Unable to load notifications"
+              title="Couldn't load notifications"
               description={describeReadFailure(listsError)}
               action={
                 <Button
@@ -622,7 +630,9 @@ function useClickOutside(
   dropdownRef: RefObject<HTMLDivElement | null>,
   onClose: () => void,
 ) {
-  useEffect(() => {
+  // A lazy reveal can paint before passive effects run. Arm dismissal
+  // before that paint so the first outside press is handled.
+  useLayoutEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (

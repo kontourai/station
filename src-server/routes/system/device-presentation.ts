@@ -54,11 +54,19 @@ export function resolveDevicePresentation(
   request: Request,
   savedStationName?: string,
 ): DevicePresentation {
-  const hostName = resolveHostName();
-  const saved = savedStationName?.trim();
   return {
     deviceClass: isBoundRuntimeLocalOperator(request) ? 'host' : 'paired',
-    hostName,
-    stationName: saved ? saved : hostName,
+    hostName: resolveHostName(),
+    stationName: resolveStationName(savedStationName),
   };
+}
+
+/**
+ * The name this Station goes by, with no request in hand: the one
+ * {@link resolveDevicePresentation} serves, so a device told it right after it
+ * connects and a device that reads status later never see two names.
+ */
+export function resolveStationName(savedStationName?: string): string {
+  const saved = savedStationName?.trim();
+  return saved ? saved : resolveHostName();
 }

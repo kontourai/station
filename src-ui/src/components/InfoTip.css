@@ -57,15 +57,6 @@
   animation: info-tip-in var(--motion-fast) var(--ease-out);
 }
 
-.info-tip__content--above {
-  transform: translateY(-100%);
-  transform-origin: bottom center;
-}
-
-.info-tip__content--below {
-  transform-origin: top center;
-}
-
 @keyframes info-tip-in {
   from {
     opacity: 0;

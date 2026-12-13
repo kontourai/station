@@ -1,4 +1,3 @@
-import { RequiredSlotRecoveryScope } from './requiredSlotRecovery';
 import {
   WorkspacePaneHostTree,
   type WorkspacePaneHostTreeProps,
@@ -10,10 +9,9 @@ export type WorkspacePaneHostProps = WorkspacePaneHostTreeProps;
 
 export function WorkspacePaneHost(props: WorkspacePaneHostProps) {
   return (
-    <RequiredSlotRecoveryScope
+    <WorkspacePaneHostTree
       key={`${workspacePaneHostScopeKey(props.document.scope)}:${props.document.id}`}
-    >
-      <WorkspacePaneHostTree {...props} />
-    </RequiredSlotRecoveryScope>
+      {...props}
+    />
   );
 }

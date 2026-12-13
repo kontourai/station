@@ -41,3 +41,42 @@ const SIDES: readonly DiffCommentSide[] = ['deletions', 'additions'];
 export function isDiffCommentSide(value: unknown): value is DiffCommentSide {
   return typeof value === 'string' && SIDES.includes(value as DiffCommentSide);
 }
+
+export interface TurnPatchCommentAnchor {
+  filePath: string;
+  side: DiffCommentSide;
+  lineNumber: number;
+}
+
+export interface TurnPatchComment extends TurnPatchCommentAnchor {
+  id: string;
+  turnId: string;
+  revision: string;
+  body: string;
+  authorId: string;
+  createdAt: string;
+  sentWith?: string;
+}
+
+export interface TurnPatchReview {
+  patch: string;
+  revision: string;
+  comments: TurnPatchComment[];
+}
+
+export function turnPatchCommentContext(
+  comment: Pick<
+    TurnPatchComment,
+    'id' | 'filePath' | 'side' | 'lineNumber' | 'body'
+  >,
+): string {
+  const escapeMarkdown = (value: string) =>
+    value.replace(/[\\`*_{}[\]()<>!#|]/g, '\\$&');
+  const location = escapeMarkdown(JSON.stringify(comment.filePath));
+  const side = comment.side === 'additions' ? 'after' : 'before';
+  const body = comment.body
+    .split('\n')
+    .map((line) => `> ${escapeMarkdown(line)}`)
+    .join('\n');
+  return `Patch comment ${comment.id} on ${location}, ${side} line ${comment.lineNumber}\n\n${body}`;
+}

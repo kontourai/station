@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Check-a-typed-address section: the probe now has a 5-second deadline for the whole read (overall timer that destroys the request), loopback/unspecified addresses (127/8, localhost, 0.0.0.0, ::, ::1, IPv4-mapped) are refused by one shared rule on panel and route, and an answer for an edited address is dropped. Verified against tailscale-serve-exposure.ts, pairing-endpoint-check-route.ts and DevicePairingPanel.tsx.","inputs":["docs/guides/connections.md"]}
+  ]
+}

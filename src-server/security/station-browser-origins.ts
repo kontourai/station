@@ -46,6 +46,41 @@ export function resolveStationBrowserOrigins(input: {
 }
 
 /**
+ * The origins the Station page lists as fixed: this Station's own addresses
+ * (its loopback origins and the specific host it is bound to) and the ones its
+ * start-up configuration names. A person can see them but not remove them
+ * there; the packaged shells' origins are not addresses a person types, so
+ * they are not listed.
+ */
+export function describeFixedStationOrigins(input: {
+  port: number;
+  host?: string;
+  allowedOriginsEnv?: string;
+}): { own: string[]; startup: string[] } {
+  const all = resolveStationBrowserOrigins(input);
+  const shells = new Set<string>(STATION_NATIVE_SHELL_ORIGINS);
+  const fromStartup = new Set(
+    (input.allowedOriginsEnv ?? process.env.ALLOWED_ORIGINS ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+  const bare = resolveStationBrowserOrigins({
+    port: input.port,
+    host: input.host,
+    allowedOriginsEnv: '',
+  });
+  const own = bare.filter((origin) => !shells.has(origin));
+  return {
+    own,
+    startup: all.filter(
+      (origin) =>
+        fromStartup.has(origin) && !own.includes(origin) && !shells.has(origin),
+    ),
+  };
+}
+
+/**
  * The one answer to "is this browser Origin this Station's own?": an exact
  * configured origin ({@link resolveStationBrowserOrigins}), else the HTTPS
  * origin the local Tailscale daemon publishes for this Station's own
@@ -60,21 +95,59 @@ export function resolveStationBrowserOrigins(input: {
 export interface StationOriginPolicy {
   /** Exact configured origins, in configured order. */
   readonly configured: readonly string[];
+  /**
+   * Whether this origin is one of Station's own: the credentialed HTTP API,
+   * the credential-free WebSocket listeners and every cookie-backed route read
+   * this. An address the operator added never passes it.
+   */
   admits(origin: string): Promise<boolean>;
+  /**
+   * {@link admits}, or an address the operator added. Only two things read
+   * this: the pairing requests that carry no credential (the code request, the
+   * bearer exchange and the address check), and the HTTP gate for a request
+   * that carries the device's own `Authorization` bearer and no cookie. An
+   * added address is never credentialed: no cookie, no credentialed CORS, no
+   * account session, and no WebSocket.
+   */
+  admitsForPairing(origin: string): Promise<boolean>;
+  /**
+   * Whether this origin is an address the operator added and nothing more: on
+   * the added list, and not one of Station's own. It is the one question the
+   * bearer-only boundary asks, of an `Origin` header, of the address a request
+   * with no `Origin` was sent to, and of a voice upgrade.
+   */
+  isAddedOnly(origin: string): Promise<boolean>;
 }
 
 export function createStationOriginPolicy(input: {
   configured: readonly string[];
+  /**
+   * Origins the operator added from the Station page, bearer-only. Read
+   * on every check, so an addition or removal applies at once. It never
+   * widens {@link StationOriginPolicy.admits}.
+   */
+  pairingOnly?: () => readonly string[];
   isOwnedOrigin?: (origin: string) => Promise<boolean>;
 }): StationOriginPolicy {
   const configured = Object.freeze([...new Set(input.configured)]);
   const exact = new Set(configured);
+  const admits = async (origin: string): Promise<boolean> => {
+    if (exact.has(origin)) return true;
+    if (!input.isOwnedOrigin) return false;
+    return (await input.isOwnedOrigin(origin).catch(() => false)) === true;
+  };
   return {
     configured,
-    async admits(origin) {
-      if (exact.has(origin)) return true;
-      if (!input.isOwnedOrigin) return false;
-      return (await input.isOwnedOrigin(origin).catch(() => false)) === true;
+    admits,
+    async admitsForPairing(origin) {
+      if (input.pairingOnly?.().includes(origin)) return true;
+      return admits(origin);
+    },
+    async isAddedOnly(origin) {
+      // The list is read first: it is a memory lookup, and the owned-origin
+      // check behind `admits` may ask the Tailscale daemon.
+      if (!input.pairingOnly?.().includes(origin)) return false;
+      return !(await admits(origin));
     },
   };
 }
@@ -87,14 +160,33 @@ export function createStationOriginPolicy(input: {
 export function stationOriginPolicy(input: {
   port: number;
   host?: string;
+  /** The operator's added addresses, admitted for pairing requests alone. */
+  pairingOnly?: () => readonly string[];
 }): StationOriginPolicy {
   return createStationOriginPolicy({
     configured: resolveStationBrowserOrigins({
       port: input.port,
       host: input.host,
     }),
+    pairingOnly: input.pairingOnly,
     isOwnedOrigin: publicIngressOriginResolver(input.port).isOwnedOrigin,
   });
+}
+
+const addedAddressRequests = new WeakSet<Request>();
+
+/**
+ * Records that this request came from a page on an address the operator only
+ * added, so a read the page makes about what it can use (the voice socket's
+ * port) can say plainly that the socket is closed to it instead of leaving the
+ * page to meet a refused upgrade it cannot read.
+ */
+export function markAddedAddressRequest(request: Request): void {
+  addedAddressRequests.add(request);
+}
+
+export function isAddedAddressRequest(request: Request): boolean {
+  return addedAddressRequests.has(request);
 }
 
 const WEBSOCKET_ORIGIN_FORBIDDEN = {
@@ -110,18 +202,16 @@ const WEBSOCKET_ORIGIN_FORBIDDEN = {
  * Browsers let any page open a cross-origin WebSocket to a loopback port, and
  * a loopback peer is admitted without a credential, so an upgrade that carries
  * an `Origin` header (or `Sec-WebSocket-Origin`, which protocol-version-8
- * clients send) on that path must name one of Station's own UI origins. An
- * upgrade with neither header comes from a non-browser client (the CLI, the
- * native shell's Rust bridge, a local script); that caller is already a local
- * process with the operator's privileges, so it keeps today's loopback
- * admission. Peers that must present a credential are left to the
- * credential handshake: the origin check adds nothing there.
+ * clients send) must name one of Station's own UI origins, for a peer of any
+ * class. That is positive admission: a page on an address the operator added,
+ * or added and later removed, is not one of them, and a valid credential does
+ * not stand in for it. An upgrade with neither header comes from a non-browser
+ * client (the CLI, the native shell's Rust bridge, a local script); it keeps
+ * its path, which is today's loopback admission or the credential handshake.
  */
 export function createCredentialFreeOriginVerifier(options: {
-  /** Absent refuses every browser-shaped upgrade on the credential-free path. */
+  /** Absent refuses every browser-shaped upgrade. */
   origins?: Pick<StationOriginPolicy, 'admits'>;
-  /** True when non-loopback peers must authenticate before admission. */
-  credentialRequired: boolean;
   classifyPeer?: (address: string | undefined) => RuntimePeerClass;
   onRejected?: (peerClass: RuntimePeerClass) => void;
 }): VerifyClientCallbackAsync<IncomingMessage> {
@@ -140,28 +230,28 @@ export function createCredentialFreeOriginVerifier(options: {
     const address = req.socket.remoteAddress;
     const peerClass =
       options.classifyPeer?.(address) ?? classifyRuntimePeer(address).peerClass;
-    if (options.credentialRequired && peerClass !== 'loopback') {
-      callback(true);
-      return;
-    }
-    // The same policy, and so the same exact match, as the HTTP origin gate.
     const policy = options.origins;
+    const refuse = () => {
+      options.onRejected?.(peerClass);
+      callback(
+        false,
+        WEBSOCKET_ORIGIN_FORBIDDEN.status,
+        WEBSOCKET_ORIGIN_FORBIDDEN.reason,
+      );
+    };
+    // A browser upgrade is admitted only when the origin is positively one of
+    // Station's own, for a peer of either class: a page on an address the
+    // operator added (or added and later removed) is not one, and a valid
+    // credential does not stand in for it. The same policy, and so the same
+    // exact match, as the HTTP origin gate.
     void (async () =>
       policy !== undefined &&
       (
         await Promise.all(presented.map((origin) => policy.admits(origin)))
       ).every(Boolean))().then(
       (admitted) => {
-        if (admitted) {
-          callback(true);
-          return;
-        }
-        options.onRejected?.(peerClass);
-        callback(
-          false,
-          WEBSOCKET_ORIGIN_FORBIDDEN.status,
-          WEBSOCKET_ORIGIN_FORBIDDEN.reason,
-        );
+        if (admitted) callback(true);
+        else refuse();
       },
       () =>
         callback(

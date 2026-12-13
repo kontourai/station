@@ -1,4 +1,7 @@
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  PAIRING_LABELS,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { hasCameraApi } from '../core/cameraSupport';
 import { connectionFailureCopy } from '../core/environmentProfiles';
 import type { ConnectionFailureReason, SavedConnection } from '../core/types';
@@ -25,6 +28,8 @@ export interface ConnectionManagerActiveHealth {
 
 export function getConnectionManagerTitle(
   panel: ConnectionManagerPanel,
+  /** False once a scan attempt found no camera on a device that has the API. */
+  cameraFound = true,
 ): string {
   switch (panel) {
     case 'list':
@@ -35,13 +40,15 @@ export function getConnectionManagerTitle(
       return 'Request Access';
     case 'pair-device':
       // Without a camera API this panel opens on code entry, so name that.
-      return hasCameraApi() ? 'Scan a pairing code' : 'Enter a pairing code';
+      return hasCameraApi() && cameraFound
+        ? PAIRING_LABELS.scanQrCode
+        : PAIRING_LABELS.enterPairingCode;
     case 'pair-code':
-      return 'Enter a pairing code';
+      return PAIRING_LABELS.enterPairingCode;
     case 'pair-host':
-      return 'Connect a phone or computer';
+      return PAIRING_LABELS.connectDevice;
     case 'devices':
-      return 'Paired Devices';
+      return PAIRING_LABELS.devicesWithAccess;
     case 'discover':
       return 'Nearby Stations';
   }
@@ -72,7 +79,7 @@ export function getConnectionStatus({
  * - Rejected / missing credentials → yes.
  * - `not-required` (access is managed outside this row) → **no**. This legacy
  *   state never means a direct loopback address grants protected API authority.
- *   Durable pairing remains available from Paired devices / Request access;
+ *   Durable pairing remains available from Devices with access / Request access;
  *   show friction only when the connection reports that access is required.
  * - `saved` / `device-session` without error → no.
  */
@@ -151,13 +158,17 @@ export interface ConnectionCardMeta {
 export function connectionCardMeta(
   connection: SavedConnection,
   isPendingConnection: boolean,
+  matchNumber?: string,
 ): ConnectionCardMeta | null {
   // Host-injected connections narrate their own lifecycle in place of the
   // URL (`injectedConnectionStateLabel`) and never carry a pairing/access
   // story — the store's mutations no-op on them.
   if (connection.injected) return null;
   if (isPendingConnection) {
-    return { line: pairingStateCopy('waiting-for-approval').title };
+    const copy = pairingStateCopy('waiting-for-approval', undefined, {
+      matchNumber,
+    });
+    return { line: copy.shortMessage ?? copy.title };
   }
   if (connection.lastError?.reason === 'identity-mismatch') {
     return {
@@ -167,8 +178,8 @@ export function connectionCardMeta(
         connection.url,
       ).summary,
       action: 'request-access',
-      actionLabel: 'Pair again',
-      actionAriaLabel: `Pair ${connectionDisplayLabel(connection)} again`,
+      actionLabel: 'Connect again',
+      actionAriaLabel: `Connect ${connectionDisplayLabel(connection)} again`,
     };
   }
   if (connection.lastError?.reason === 'authentication-failed') {

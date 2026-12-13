@@ -270,14 +270,8 @@ export function findPluginConsentRefusedError(
  */
 export function derivePluginConsentBasis(
   stagedDir: string,
-  manifest: Pick<
-    PluginManifest,
-    | 'permissions'
-    | 'providers'
-    | 'serverModule'
-    | 'operationalEventSubscriptions'
-    | 'dependencies'
-  > &
+  manifest: Parameters<typeof requiredPermissionsForManifest>[0] &
+    Pick<PluginManifest, 'dependencies'> &
     Partial<Pick<PluginManifest, UndisclosableContributionField>>,
 ): PluginConsentBasis | null {
   const contentDigest = computePluginContentDigest(

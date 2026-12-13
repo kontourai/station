@@ -226,6 +226,51 @@ describe('claude-adapter-events', () => {
     );
   });
 
+  test("a resumed init naming the agent's `cd` folder keeps the Session's launch folder", () => {
+    const publish = vi.fn();
+    const record = {
+      session: {
+        provider: 'claude' as const,
+        threadId: 'station-session',
+        status: 'ready' as const,
+        cwd: '/workspace/project',
+        resumeCursor: 'native-session',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      lastSessionState: 'idle' as const,
+    };
+
+    mapClaudeSdkMessage({
+      provider: 'claude',
+      record,
+      publish,
+      message: {
+        type: 'system',
+        subtype: 'init',
+        tools: [],
+        session_id: 'native-session',
+        // The engine's shell stayed where the agent's `cd` left it.
+        cwd: '/workspace/project/src-desktop',
+        model: 'claude-opus-5-5',
+        uuid: 'init-2',
+      } as any,
+    });
+
+    expect(record.session).toMatchObject({
+      cwd: '/workspace/project',
+      model: 'claude-opus-5-5',
+      status: 'ready',
+    });
+    expect(publish).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'session.configured',
+        threadId: 'station-session',
+        cwd: '/workspace/project',
+      }),
+    );
+  });
+
   test('maps session state changes into canonical lifecycle events', () => {
     const publish = vi.fn();
     const record = {

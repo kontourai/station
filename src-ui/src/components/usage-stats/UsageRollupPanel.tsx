@@ -10,11 +10,13 @@ import {
 } from '@kontourai/station-sdk/usage-rollup-query';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './UsageRollupPanel.css';
 import { StatusChip } from '../StatusChip';
+import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 
 type Days = 7 | 14 | 30;
 type GroupBy = NonNullable<UsageRollupQuery['groupBy']>;
@@ -51,6 +53,7 @@ function snapshotLabel(value: {
 /** Table-first read surface; coverage is displayed before any numeric claim. */
 export function UsageRollupPanel() {
   const scope = useHostRequestAuthorityScope();
+  const showEstimates = useShowEstimatedCosts();
   const [days, setDays] = useState<Days>(14);
   const [groupBy, setGroupBy] = useState<GroupBy>('provider');
   const scopeKey = JSON.stringify([scope?.apiBase, scope?.authorityKey]);
@@ -125,6 +128,7 @@ export function UsageRollupPanel() {
         </button>
       </div>
       <div className="usage-rollup__controls">
+        <EstimatedCostsSetting />
         <fieldset>
           <legend>Window</legend>
           {([7, 14, 30] as const).map((value) => (
@@ -166,7 +170,7 @@ export function UsageRollupPanel() {
       ) : error ? (
         <ErrorState
           variant="compact"
-          title="Usage rollup could not be loaded"
+          title="Couldn't load the usage rollup"
           action={
             <Button size="sm" onClick={() => void refetch()}>
               Retry
@@ -200,7 +204,7 @@ export function UsageRollupPanel() {
                   <th>Cache read</th>
                   <th>Cache write</th>
                   <th>Reported cost</th>
-                  <th>Estimate</th>
+                  {showEstimates && <th>Estimate</th>}
                 </tr>
               </thead>
               <tbody>
@@ -217,15 +221,17 @@ export function UsageRollupPanel() {
                     <td>{tokens(row.cacheReadTokens)}</td>
                     <td>{tokens(row.cacheWriteTokens)}</td>
                     <td>{cost(row.reportedCost, row.reportedCostBuckets)}</td>
-                    <td>
-                      {row.estimatedCost
-                        ? `${row.estimatedCost.amount.toFixed(4)} ${row.estimatedCost.currency} (${snapshotLabel(row.estimatedCost)})`
-                        : row.estimatedCostBuckets?.length
-                          ? `Mixed estimate currencies or snapshots: ${row.estimatedCostBuckets.map((bucket) => `${bucket.amount.toFixed(4)} ${bucket.currency} (${snapshotLabel(bucket)})`).join(', ')}`
-                          : row.pricingStatus === 'unpriced'
-                            ? 'Not priced'
-                            : 'Partially priced'}
-                    </td>
+                    {showEstimates && (
+                      <td>
+                        {row.estimatedCost
+                          ? `${formatCost(row.estimatedCost, 'estimated', showEstimates)} (${snapshotLabel(row.estimatedCost)})`
+                          : row.estimatedCostBuckets?.length
+                            ? `Mixed estimate currencies or snapshots: ${row.estimatedCostBuckets.map((bucket) => `${formatCost(bucket, 'estimated', showEstimates)} (${snapshotLabel(bucket)})`).join(', ')}`
+                            : row.pricingStatus === 'unpriced'
+                              ? 'Not priced'
+                              : 'Partially priced'}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -370,11 +376,15 @@ export function UsageRollupPanel() {
               {tokens(receipt.inputTokens)} input ·{' '}
               {receipt.observedAt ?? 'ingestion time unknown'} ·{' '}
               {receipt.pricing?.status ?? 'unpriced'}
-              {' · Published-rate retail: '}
-              {receipt.retailEquivalent?.state === 'available' ||
-              receipt.retailEquivalent?.state === 'stale'
-                ? `${receipt.retailEquivalent.amount.toFixed(6)} ${receipt.retailEquivalent.currency} (${receipt.retailEquivalent.state}; ${receipt.retailEquivalent.basis.routeId}; tariff ${receipt.retailEquivalent.basis.tariffId}; ${receipt.retailEquivalent.basis.sourceUrl})`
-                : 'Unavailable'}
+              {showEstimates && (
+                <>
+                  {' · Published-rate retail: '}
+                  {receipt.retailEquivalent?.state === 'available' ||
+                  receipt.retailEquivalent?.state === 'stale'
+                    ? `${receipt.retailEquivalent.amount.toFixed(6)} ${receipt.retailEquivalent.currency} est. (${receipt.retailEquivalent.state}; ${receipt.retailEquivalent.basis.routeId}; tariff ${receipt.retailEquivalent.basis.tariffId}; ${receipt.retailEquivalent.basis.sourceUrl})`
+                    : 'Unavailable'}
+                </>
+              )}
               {' · Account charge: Not reported'}
               {receipt.conversationId ? (
                 <>

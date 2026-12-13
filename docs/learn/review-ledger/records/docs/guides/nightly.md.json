@@ -164,7 +164,9 @@
 
     "src-ui/src/components/updates/usePostUpdateChangelog.ts",
 
-    "scripts/nightly-qualification-decide.mjs"
+    "scripts/nightly-qualification-decide.mjs",
+
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx"
   ],
 
   "checks": [

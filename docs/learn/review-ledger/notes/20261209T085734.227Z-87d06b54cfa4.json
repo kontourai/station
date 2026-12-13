@@ -1,0 +1,7 @@
+{
+  "revision": "a26c4b3c6ba151f5b084babfb2728a0184bb43b1",
+
+  "notes": [
+    {"path":"packages/connect/README.md","note":"Checked the remedy and page re-ask sentences against connectionCandidates.ts, ConnectionManagerDiscoverPanel and ConnectionManagerModalContent (page presentation re-asks on window focus or visibilitychange).","inputs":["packages/connect/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]}
+  ]
+}

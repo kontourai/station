@@ -170,6 +170,35 @@ describe('translateChatError', () => {
     expect(result.hint).not.toMatch(/Provider settings/i);
   });
 
+  it('explains the missing HEAD commit and keeps Details and Send again', () => {
+    const result = translateChatError({
+      status: 409,
+      code: 'worktree_unavailable',
+      message:
+        'worktree_unavailable: Station could not resolve worktree base HEAD to a Git commit.',
+    });
+    expect(result).toMatchObject({
+      body: 'Station couldn’t set up a separate folder for this chat.',
+      hint: 'Make a commit on the current branch, then send again.',
+      disclosureRaw: true,
+    });
+    expect(result.retryable).not.toBe(false);
+  });
+
+  it('keeps Details and Send again for dirty worktree refusals', () => {
+    const message =
+      'worktree_unavailable: Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).';
+    const input = { status: 409, message };
+    const result = translateChatError({
+      ...input,
+      code: 'worktree_unavailable',
+    });
+    expect(result).toEqual(translateChatError(input));
+    expect(result.disclosureRaw && message).toContain('draft.txt');
+    expect(result.retryable).not.toBe(false);
+    expect(result.hint).not.toMatch(/make a commit/i);
+  });
+
   it('classifies a 401 status as a bad-credentials failure', () => {
     const result = translateChatError({
       status: 401,

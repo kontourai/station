@@ -8,18 +8,12 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
-import { discoverDelegationOptions } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import type { AgentData } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   peerPlacementRefusals,
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
-import {
-  profileCompatibilityReason,
-  type SelectableModel,
-} from '../utils/modelCapabilities';
 import {
   peerStationLabel,
   selectablePeerStations,
@@ -106,6 +100,7 @@ export function useExecutionStations({
   const environments = useSshEnvironmentsQuery({ enabled });
   const peers = usePeerCredentialsQuery({
     enabled,
+    requestScope: scope ?? undefined,
     ...(watchReadiness
       ? {
           refetchOnMount: 'always' as const,
@@ -203,95 +198,6 @@ export function useExecutionStations({
         peers.refetch(),
         authority.refetch(),
       ]),
-  };
-}
-
-export function useExecutionStationCatalog(
-  profile: AgentData,
-  environmentId: string,
-  projectSelected = false,
-) {
-  const scope = useHostRequestAuthorityScope();
-  const { enabled, stations, nameFor, stationsUnavailable, retryStations } =
-    useExecutionStations({ projectSelected });
-  const query = useQuery({
-    queryKey: [
-      'execution-station-catalog',
-      scope?.authorityKey,
-      scope?.apiBase,
-      environmentId,
-    ],
-    enabled: enabled && environmentId !== 'current',
-    staleTime: 0,
-    refetchOnMount: 'always',
-    retry: false,
-    queryFn: () => {
-      if (!scope?.isCurrent())
-        throw new Error(
-          'Reconnect to this Station before reading engine choices.',
-        );
-      return discoverDelegationOptions(
-        scope.apiBase,
-        { environmentId },
-        { requestScope: scope },
-      );
-    },
-  });
-  const catalog =
-    enabled && query.isSuccess && !query.isFetching ? query.data : undefined;
-  const sameEnvironment = catalog?.environment.id === environmentId;
-  const counterpart = sameEnvironment
-    ? catalog.targets.find(
-        (entry) =>
-          entry.id === profile.slug &&
-          profile.definitionFingerprint &&
-          entry.definitionFingerprint === profile.definitionFingerprint,
-      )
-    : undefined;
-  const stationName = nameFor(environmentId) ?? 'Selected Station';
-  const models: SelectableModel[] = counterpart
-    ? catalog!.targets.flatMap((binding) => {
-        if (!binding.executionDefault) return [];
-        const incompatibility =
-          profileCompatibilityReason(
-            counterpart.profileCapabilities,
-            binding.unsupportedProfileCapabilities,
-          ) ??
-          (binding.engineId === 'station' && counterpart.engineId !== 'station'
-            ? 'This Station engine cannot apply an external Agent profile as an override.'
-            : undefined);
-        return binding.models.map((model) => ({
-          ...model,
-          executionAgentId: binding.id,
-          providerId: binding.engineConnectionId ?? binding.id,
-          engineId: binding.engineId,
-          engineName: binding.engineName,
-          stationName,
-          environmentId,
-          expectedDefinitionFingerprint: profile.definitionFingerprint,
-          available:
-            counterpart.ready &&
-            binding.executionReady === true &&
-            !incompatibility,
-          unavailableReason:
-            incompatibility ??
-            (!counterpart.ready
-              ? counterpart.unavailableReason
-              : binding.executionReady
-                ? undefined
-                : (binding.unavailableReason ?? 'Engine is not ready.')),
-        }));
-      })
-    : [];
-  return {
-    stations,
-    models,
-    loading: environmentId !== 'current' && query.isFetching,
-    error: query.error,
-    unmatched: environmentId !== 'current' && sameEnvironment && !counterpart,
-    stationName,
-    stationsUnavailable,
-    retryStations,
   };
 }
 

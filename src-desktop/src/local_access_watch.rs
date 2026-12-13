@@ -155,7 +155,11 @@ pub(crate) fn refresh(app: AppHandle, target: Option<Target>) {
             let target = target.clone();
             std::thread::spawn(move || {
                 let mut notification = notify_rust::Notification::new();
-                notification.summary("A browser is requesting Station access").body("Click to review this request. You can also use Pending access requests in the Station tray.").action("default", "Review").timeout(300000);
+                notification
+                    .summary("A device is asking to connect")
+                    .body("Review it in Station › Devices with access. You’ll type the number it shows.")
+                    .action("default", "Review")
+                    .timeout(300000);
                 #[cfg(target_os = "macos")]
                 let _ = notify_rust::set_application(&handle.config().identifier);
                 #[cfg(target_os = "windows")]
@@ -164,7 +168,7 @@ pub(crate) fn refresh(app: AppHandle, target: Option<Target>) {
                     shown.wait_for_action(|action| {
                         // macOS reports the action label; other backends use its ID.
                         if action == "default" || action == "Review" {
-                            review(handle, target, id);
+                            review_in_app(&handle, &target, &id);
                         }
                     });
                 }
@@ -192,24 +196,100 @@ pub(crate) fn review_next(app: &AppHandle) {
         review(app.clone(), target, request.request_id.clone());
     }
 }
-fn decision(result: MessageDialogResult) -> Option<&'static str> {
+#[derive(Debug, PartialEq, Eq)]
+enum AccessReviewDecision {
+    Review,
+    Deny,
+}
+
+fn decision(result: MessageDialogResult) -> Option<AccessReviewDecision> {
     match result {
-        MessageDialogResult::Custom(label) if label == "Approve" => Some("approve"),
-        MessageDialogResult::Custom(label) if label == "Deny" => Some("deny"),
+        MessageDialogResult::Custom(label) if label == "Review" => {
+            Some(AccessReviewDecision::Review)
+        }
+        MessageDialogResult::Custom(label) if label == "Deny" => Some(AccessReviewDecision::Deny),
         _ => None,
     }
 }
+fn current_target(app: &AppHandle, target: &Target) -> bool {
+    app.state::<LocalAccessWatch>()
+        .state
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .target
+        .as_ref()
+        == Some(target)
+}
+
+fn handled_request(app: &AppHandle) {
+    app.dialog()
+        .message("This access request has expired or was already handled.")
+        .title("Station access")
+        .blocking_show();
+}
+
+fn review_link(
+    current: Option<&Target>,
+    target: &Target,
+    id: &str,
+    pending: &[Request],
+) -> Option<crate::notification_feed::NotificationOpen> {
+    if current != Some(target)
+        || !pending
+            .iter()
+            .any(|request| request.request_id == id && request.expires_at > now_ms())
+    {
+        return None;
+    }
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("request", id)
+        .finish();
+    let link = crate::notification_feed::in_app_link(Some(&format!("/station/devices?{query}")))?;
+    Some(crate::notification_feed::NotificationOpen {
+        link,
+        origin: target.origin.clone(),
+    })
+}
+
+fn review_in_app(app: &AppHandle, target: &Target, id: &str) {
+    if !current_target(app, target) {
+        handled_request(app);
+        return;
+    }
+    let pending = request(target, "list", None)
+        .and_then(pending_requests)
+        .unwrap_or_default();
+    let saved = crate::read_station_profile_contents(app)
+        .and_then(|contents| crate::parse_station_profile_store(&contents))
+        .is_ok_and(|store| {
+            store.profiles.iter().any(|profile| {
+                crate::exact_origin(&profile.endpoint).ok().as_deref()
+                    == Some(target.origin.as_str())
+            })
+        });
+    let link = {
+        let watch = app.state::<LocalAccessWatch>();
+        let state = watch.state.lock().unwrap_or_else(|e| e.into_inner());
+        review_link(state.target.as_ref(), target, id, &pending)
+    };
+    let Some(link) = link else {
+        handled_request(app);
+        return;
+    };
+    if !saved {
+        app.dialog()
+            .message("Open this Station in the Station app to review it.")
+            .title("Station access")
+            .blocking_show();
+        return;
+    }
+    crate::notification_feed::open_from_click(app, Some(link));
+}
+
 fn review(app: AppHandle, target: Target, id: String) {
     std::thread::spawn(move || {
-        if app
-            .state::<LocalAccessWatch>()
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .target
-            .as_ref()
-            != Some(&target)
-        {
+        if !current_target(&app, &target) {
+            handled_request(&app);
             return;
         }
         let current = request(&target, "list", None)
@@ -217,44 +297,38 @@ fn review(app: AppHandle, target: Target, id: String) {
             .ok()
             .and_then(|items| items.into_iter().find(|r| r.request_id == id));
         let Some(current) = current else {
-            app.dialog()
-                .message("This access request has expired or was already handled.")
-                .title("Station access")
-                .blocking_show();
+            handled_request(&app);
             return;
         };
         let result = app
             .dialog()
             .message(format!(
-                "Allow “{}” to use this Station?\n\nStation: {}\nRequest: {}",
+                "“{}” is asking to connect to this Station.\n\nStation: {}\nRequest: {}",
                 current.device_name, target.origin, current.request_id
             ))
             .title("Review Station access")
             .buttons(MessageDialogButtons::YesNoCancelCustom(
-                "Approve".into(),
+                "Review".into(),
                 "Deny".into(),
                 "Not now".into(),
             ))
             .blocking_show_with_result();
-        if let Some(action) = decision(result) {
-            if app
-                .state::<LocalAccessWatch>()
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .target
-                .as_ref()
-                != Some(&target)
-            {
-                return;
+        match decision(result) {
+            Some(AccessReviewDecision::Review) => review_in_app(&app, &target, &id),
+            Some(AccessReviewDecision::Deny) => {
+                if !current_target(&app, &target) {
+                    handled_request(&app);
+                    return;
+                }
+                if let Err(error) = request(&target, "deny", Some(&id)) {
+                    app.dialog()
+                        .message(error)
+                        .title("Could not update access")
+                        .blocking_show();
+                }
+                refresh(app.clone(), Some(target));
             }
-            if let Err(error) = request(&target, action, Some(&id)) {
-                app.dialog()
-                    .message(error)
-                    .title("Could not update access")
-                    .blocking_show();
-            }
-            refresh(app.clone(), Some(target));
+            None => {}
         }
     });
 }
@@ -262,7 +336,7 @@ fn review(app: AppHandle, target: Target, id: String) {
 mod tests {
     use super::*;
     #[test]
-    fn closing_or_cancelling_never_grants_or_denies() {
+    fn no_tray_choice_approves() {
         assert_eq!(decision(MessageDialogResult::Cancel), None);
         assert_eq!(
             decision(MessageDialogResult::Custom("Not now".into())),
@@ -270,12 +344,55 @@ mod tests {
         );
         assert_eq!(
             decision(MessageDialogResult::Custom("Approve".into())),
-            Some("approve")
+            None
         );
         assert_eq!(
             decision(MessageDialogResult::Custom("Deny".into())),
-            Some("deny")
+            Some(AccessReviewDecision::Deny)
         );
+        assert_eq!(
+            decision(MessageDialogResult::Custom("Review".into())),
+            Some(AccessReviewDecision::Review)
+        );
+    }
+
+    fn review_target(port: u16) -> Target {
+        Target {
+            origin: format!("http://127.0.0.1:{port}"),
+            home: PathBuf::new(),
+        }
+    }
+
+    fn pending_fixture(status: &str, expires_at: u64) -> Vec<Request> {
+        pending_requests(serde_json::json!({"requests": [{
+            "requestId": "request-id",
+            "deviceName": "Phone",
+            "status": status,
+            "expiresAt": expires_at,
+        }]}))
+        .unwrap()
+    }
+
+    #[test]
+    fn review_hands_the_in_app_path_for_that_request() {
+        let target = review_target(4101);
+        let pending = pending_fixture("pending", now_ms() + 60_000);
+        let link = review_link(Some(&target), &target, "request-id", &pending).unwrap();
+        assert_eq!(link.link, "/station/devices?request=request-id");
+        assert_eq!(link.origin, target.origin);
+    }
+
+    #[test]
+    fn a_stale_request_or_a_switched_target_never_yields_a_review_link() {
+        let target = review_target(4101);
+        let switched = review_target(4102);
+        let pending = pending_fixture("pending", now_ms() + 60_000);
+        let mut expired = pending.clone();
+        expired[0].expires_at = now_ms();
+        let decided = pending_fixture("confirmed", now_ms() + 60_000);
+        assert!(review_link(Some(&switched), &target, "request-id", &pending).is_none());
+        assert!(review_link(Some(&target), &target, "request-id", &expired).is_none());
+        assert!(review_link(Some(&target), &target, "request-id", &decided).is_none());
     }
 }
 

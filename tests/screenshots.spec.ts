@@ -7,15 +7,25 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
+  type DevicePairingAccessRequestResponse,
+  type DevicePairingRequest,
+  type PeerEnrollment,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-workspace';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
+import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
@@ -73,6 +83,7 @@ import {
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
+import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
 import {
   GALLERY_DESIGN_ROOM_ID,
@@ -203,18 +214,19 @@ function fulfillGalleryStationHandshake(
   route: Route,
   boundedHistory = false,
   extraCapabilities: PublicStationHandshake['capabilities'] = {},
+  environmentId = GALLERY_ENVIRONMENT_ID,
 ): Promise<void> {
-  const capabilities = {
-    ...(boundedHistory ? { sessionEventWindow: true } : {}),
-    ...extraCapabilities,
-  };
   return route.fulfill({
     json: {
       schemaVersion: 1,
-      environmentId: GALLERY_ENVIRONMENT_ID,
+      environmentId,
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
-      ...(Object.keys(capabilities).length > 0 ? { capabilities } : {}),
+      capabilities: {
+        accessRequestMatchNumberV1: true,
+        ...(boundedHistory ? { sessionEventWindow: true } : {}),
+        ...extraCapabilities,
+      },
       compatibility: {
         serverVersion: '0.0.0-screenshot-gallery',
         protocolVersion: 1,
@@ -377,7 +389,7 @@ function fulfillGalleryConnectionsFixture(route: Route): Promise<void> {
           id: 'lancedb-builtin',
           kind: 'model',
           type: 'lancedb',
-          name: 'Station Built-In',
+          name: 'Station built-in',
           enabled: true,
           capabilities: ['vectordb'],
           // Existing Knowledge fixtures use this obviously fictional path;
@@ -397,18 +409,21 @@ function fulfillGalleryConnectionsFixture(route: Route): Promise<void> {
  * accessible status before capturing so broken connection chrome cannot
  * become a baseline.
  */
-async function assertGalleryConnectionChrome(page: Page): Promise<void> {
+async function assertGalleryConnectionChrome(
+  page: Page,
+  accessibleName = `${GALLERY_CONNECTION_NAME}, Station menu`,
+): Promise<void> {
   const chip = page.getByTestId('app-toolbar-connection');
   await expect(chip).toHaveClass(/app-toolbar__conn--connected/, {
     timeout: 10_000,
   });
   await expect(chip).toHaveClass(/app-toolbar__conn--compact/);
   // The accessible name contains the visible saved name (WCAG 2.5.3).
-  const visible = GALLERY_CONNECTION_NAME;
-  const named = `${visible}, Station menu`;
-  await expect(chip).toHaveAttribute('aria-label', named);
-  await expect(chip).toHaveAttribute('title', named);
-  await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(visible);
+  await expect(chip).toHaveAttribute('aria-label', accessibleName);
+  await expect(chip).toHaveAttribute('title', accessibleName);
+  await expect(chip.locator('.app-toolbar__conn-label')).toHaveText(
+    GALLERY_CONNECTION_NAME,
+  );
   // A connected Station shows no state word: the dot, the name, a chevron.
   await expect(chip.locator('.app-toolbar__conn-state')).toHaveCount(0);
   // The gallery is a browser E2E instance, never a supervised desktop
@@ -682,9 +697,13 @@ async function assertReducedMotion(
 /**
  * The Customize list (`views/customize/CustomizeNav.tsx`, via
  * `useConnectionSectionSignals`) renders a live count on its items, including
- * Tools (`useIntegrationsQuery`, `GET /integrations`), the Knowledge dot
- * (`useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`), and Skills
- * (`useSkillsQuery`, `GET /api/system/skills`). Before this list replaced the
+ * Tools (`useIntegrationsQuery`, `GET /integrations`) and Skills
+ * (`useSkillsQuery`, `GET /api/system/skills`). The list no longer reads the
+ * knowledge status: only the pages that draw it do (the Customize landing's
+ * Knowledge card, the Providers page's search-model use, and the Knowledge
+ * page itself; `useGlobalKnowledgeStatusQuery`, `GET /api/knowledge/status`),
+ * so a screen waits for that response only when it is one of them. Waiting for
+ * a request a screen never makes pays the whole 15s on every run. Before this list replaced the
  * Connections section rail, the same race was measured on Computers
  * (`GET /api/environments/ssh`), which the list no longer counts. None of the three is mocked (unlike
  * Models/Engines/sessions/action-operations above): each settles to a real,
@@ -704,7 +723,10 @@ async function assertReducedMotion(
  * tests/agents-editor-roundtrip.spec.ts): arming it after `page.goto` could
  * miss a response that completes before the listener attaches.
  */
-function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
+function armConnectionsHubBadgeSettle(
+  page: Page,
+  { knowledgeStatus }: { knowledgeStatus: boolean },
+): () => Promise<void> {
   // A silent timeout here would be worse than no guard at all: it would
   // still pay the full 15s wait on every one of the five hub screens, but
   // give zero signal that the guard has stopped doing anything (e.g. after
@@ -726,20 +748,23 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
       );
       return undefined;
     });
-  const knowledgeStatusSettled = page
-    .waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname.endsWith('/api/knowledge/status'),
-      { timeout: 15_000 },
-    )
-    .catch(() => {
-      console.warn(
-        '[screenshots.spec] armConnectionsHubBadgeSettle: no */api/knowledge/status ' +
-          'response observed within 15s — the badge-settle guard did not fire ' +
-          '(endpoint renamed/moved?). Proceeding without it.',
-      );
-      return undefined;
-    });
+  const knowledgeStatusSettled = knowledgeStatus
+    ? page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === 'GET' &&
+            new URL(response.url()).pathname.endsWith('/api/knowledge/status'),
+          { timeout: 15_000 },
+        )
+        .catch(() => {
+          console.warn(
+            '[screenshots.spec] armConnectionsHubBadgeSettle: no GET */api/knowledge/status ' +
+              'response observed within 15s — the badge-settle guard did not fire ' +
+              '(endpoint renamed/moved?). Proceeding without it.',
+          );
+          return undefined;
+        })
+    : Promise.resolve(undefined);
   // The Customize list also counts Skills, which nothing above waits for.
   const skillsSettled = page
     .waitForResponse(
@@ -780,14 +805,13 @@ function armConnectionsHubBadgeSettle(page: Page): () => Promise<void> {
  * then-unarmed Computers count). Returns a fresh `{ beforeGoto, afterGoto }`
  * pair per call so each screen gets its own independent arm/await slot.
  */
-function connectionsHubBadgeSettleHooks(): Pick<
-  Screen,
-  'beforeGoto' | 'afterGoto'
-> {
+function connectionsHubBadgeSettleHooks(reads: {
+  knowledgeStatus: boolean;
+}): Pick<Screen, 'beforeGoto' | 'afterGoto'> {
   let settle: () => Promise<void> = async () => {};
   return {
     beforeGoto: (page) => {
-      settle = armConnectionsHubBadgeSettle(page);
+      settle = armConnectionsHubBadgeSettle(page, reads);
       return Promise.resolve();
     },
     afterGoto: () => settle(),
@@ -869,6 +893,7 @@ function fulfillScheduleJobsEmptyFixture(route: Route): Promise<void> {
    reinstating the cross-screen route leak this fixes (#573). */
 async function seedScheduleScreenshotApi(
   page: Page,
+  fulfillJobs = fulfillScheduleJobsEmptyFixture,
 ): Promise<() => Promise<void>> {
   const cleanups = [
     await withRoute(
@@ -884,7 +909,7 @@ async function seedScheduleScreenshotApi(
     ),
     await withRoute(page, '**/scheduler/status', fulfillScheduleStatusFixture),
     await withRoute(page, '**/scheduler/stats', fulfillScheduleStatsFixture),
-    await withRoute(page, '**/scheduler/jobs', fulfillScheduleJobsEmptyFixture),
+    await withRoute(page, '**/scheduler/jobs', fulfillJobs),
   ];
   return async () => {
     for (const cleanup of cleanups.reverse()) await cleanup();
@@ -915,9 +940,18 @@ function fulfillScheduleGalleryJobFixture(route: Route): Promise<void> {
 
 function fulfillAgentsEmptyFixture(route: Route): Promise<void> {
   return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ success: true, data: [] }),
+    json: {
+      success: true,
+      data: [
+        {
+          slug: 'station',
+          name: 'Station Assistant',
+          available: false,
+          unavailableReason:
+            'No enabled LLM provider connection is configured.',
+        },
+      ],
+    },
   });
 }
 
@@ -1158,6 +1192,17 @@ async function cleanupNotRunnableAgentApi(page: Page): Promise<void> {
     `**/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/tools`,
     fulfillNotRunnableAgentTools,
   );
+}
+
+async function editGalleryAgentName(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Rename agent', exact: true }).click();
+  const name = page.getByRole('textbox', { name: 'Agent name', exact: true });
+  await name.fill('Customer Support Agent');
+  await name.press('Enter');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toHaveCount(1);
+  await expect(save).toBeEnabled();
+  return save;
 }
 
 /**
@@ -2060,6 +2105,8 @@ interface Screen {
   viewport: { width: number; height: number };
   /** Capture with the operating-system reduced-motion preference enabled. */
   reducedMotion?: boolean;
+  /** The connection button's accessible name when a screen changes its status. */
+  connectionAccessibleName?: string;
   /** Apply after interactions, which may reapply the saved appearance. */
   captureTheme?: 'dark' | 'light';
   /** Optional selector to await before shooting (beyond the splash gate). */
@@ -4089,7 +4136,7 @@ function projectOverviewScreens(): Screen[] {
             }
             const overview = page.locator('.project-overview');
             for (const label of [
-              'Waiting on you',
+              'Needs you',
               'Ready for review',
               'Working',
               'Landing',
@@ -4751,7 +4798,7 @@ function roomConversationScreens(): Screen[] {
                 conversation.getByText('Couldn’t finish'),
               ).toBeVisible();
               await expect(
-                conversation.getByText('Stopped', { exact: true }),
+                conversation.getByText('Canceled', { exact: true }),
               ).toBeVisible();
             }
             if (scene === 'keyboard') {
@@ -5362,7 +5409,7 @@ function roomCoordinatorScreens(): Screen[] {
             name: 'Suggested Tasks, 3',
           });
           await expect(card).toBeVisible();
-          await expect(card.getByText('Done')).toBeVisible();
+          await expect(card.getByText('Idle')).toBeVisible();
           await expect(
             card.getByRole('button', {
               name: 'Start Document the redirect flag',
@@ -5616,9 +5663,7 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5635,15 +5680,13 @@ function channelNavigationScreens(): Screen[] {
                 const project = sidebar.getByRole('button', {
                   name: /^Onboarding revamp/,
                 });
-                await expect(project).toHaveAccessibleName(
-                  /Needs attention: 1/,
-                );
+                await expect(project).toHaveAccessibleName(/Needs you: 1/);
                 await expect(
-                  project.locator('[title="Needs attention: 1"]'),
+                  project.locator('[title="Needs you: 1"]'),
                 ).toBeVisible();
                 await expect(
                   sidebar.getByRole('button', { name: /^Kontour site/ }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
@@ -6470,6 +6513,32 @@ function agentsSheetScreens(): Screen[] {
               localStorage.setItem(key, JSON.stringify(envelope));
               // Opens on This chat whatever an earlier screen chose.
               localStorage.removeItem('station.agents-pane.scope');
+              // The fixture execution exists in the HTTP reads below.
+              // Hold its stream open so the live Station's empty snapshot
+              // cannot clear the seeded transcript as the desktop pane opens.
+              const fetchPage = window.fetch.bind(window);
+              window.fetch = async (input, init) => {
+                const url =
+                  input instanceof Request ? input.url : String(input);
+                if (
+                  new URL(url, location.href).pathname !==
+                  '/api/orchestration/events'
+                ) {
+                  return fetchPage(input, init);
+                }
+                return new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      init?.signal?.addEventListener(
+                        'abort',
+                        () => controller.close(),
+                        { once: true },
+                      );
+                    },
+                  }),
+                  { headers: { 'Content-Type': 'text/event-stream' } },
+                );
+              };
             },
             { theme, parent },
           );
@@ -6534,7 +6603,13 @@ function agentsSheetScreens(): Screen[] {
           const pill = dock.getByRole('button', {
             name: '3 agents running — open Agents',
           });
-          await expect(pill).toBeVisible({ timeout: 20000 });
+          const reply = dock
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(
+              'Slices 1.3 and 1.7 are running. I will review them as they finish.',
+            );
+          await expect(reply).toBeVisible({ timeout: 20_000 });
+          await expect(pill).toBeVisible({ timeout: 20_000 });
           await pill.click();
           // One list wherever the chat is read: the phone sheet hosts the
           // same pane the desktop dock shows beside the chat.
@@ -6572,6 +6647,9 @@ function agentsSheetScreens(): Screen[] {
             ),
             'the Agents list fits its width',
           ).toBe(false);
+          if (viewport.width >= 600) {
+            await expect(reply).toBeVisible({ timeout: 20_000 });
+          }
           await page.mouse.move(0, 0);
         },
         cleanup: async () => {
@@ -7032,7 +7110,1158 @@ function externalHistoryScreens(): Screen[] {
   );
 }
 
+function pairingReviewScreens(): Screen[] {
+  const requestId = 'gallery-access-request';
+  const attentionPath = '**/api/attention';
+  const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
+  const deviceName = 'Phone · Safari';
+  const states = [
+    'station-devices-pending',
+    'access-request-review',
+    'access-request-review-typed',
+    'access-request-review-invalid',
+    'access-request-review-mismatch',
+    'access-request-review-passkey',
+    'access-request-review-decided',
+    'access-request-review-multiple',
+    'access-request-review-invalid-address',
+    'access-request-review-operator-required',
+    'access-request-link-decided',
+  ] as const;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      states.map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const passkey =
+          state === 'access-request-review-passkey' ||
+          state === 'access-request-review-invalid-address';
+        const timestamp = new Date().toISOString();
+        const request: DevicePairingAttentionItem = {
+          id: `device-pairing:${requestId}`,
+          kind: 'device-pairing',
+          source: { requestId },
+          deviceName,
+          title: 'A device is asking to connect',
+          body: `${deviceName} is waiting for approval on this Station.`,
+          requestedScope:
+            'orchestration:read orchestration:operate terminal:operate',
+          viewerCanDecide: true,
+          viewerCanApprove: true,
+          viewerCanDeny: true,
+          numberEntry: passkey ? 'passkey-page' : 'here',
+          openHref: '/station/devices',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        let cleanup: (() => Promise<void>) | undefined;
+        return {
+          name: `${state}-${theme}-${device}`,
+          title: `${state.replaceAll('-', ' ')} (${theme}, ${device})`,
+          path:
+            state === 'access-request-link-decided'
+              ? '/station/devices?request=gallery-ended'
+              : '/station/devices',
+          viewport,
+          captureTheme: theme,
+          beforeGoto: async (page) => {
+            const items =
+              state === 'access-request-link-decided'
+                ? []
+                : state === 'access-request-review-multiple'
+                  ? [
+                      request,
+                      {
+                        ...request,
+                        id: 'device-pairing:gallery-access-other',
+                        source: { requestId: 'gallery-access-other' },
+                        deviceName: 'Kitchen tablet',
+                        body: 'Kitchen tablet is waiting for approval on this Station.',
+                      },
+                    ]
+                  : [request];
+            const attention = (route: Route) =>
+              route.fulfill({
+                json: {
+                  success: true,
+                  data: { items, pendingCount: items.length },
+                },
+              });
+            const decide = async (route: Route) => {
+              if (state === 'access-request-review-invalid-address') {
+                expect(route.request().postDataJSON()).toEqual({});
+                return route.fulfill({
+                  status: 202,
+                  json: {
+                    status: 'step_up_required',
+                    transaction: {
+                      id: 'gallery-consent',
+                      reviewUrl:
+                        'https://unrelated.gallery.test/consent/gallery-consent',
+                      expiresAt: Date.now() + 300_000,
+                    },
+                  },
+                });
+              }
+              expect(route.request().postDataJSON()).toEqual({
+                matchNumber: '482914',
+              });
+              const refusals = {
+                'access-request-review-decided': [409, 'request_decided'],
+                'access-request-review-operator-required': [
+                  403,
+                  'approval_requires_operator',
+                ],
+              } as const;
+              const [status, error] =
+                state in refusals
+                  ? refusals[state as keyof typeof refusals]
+                  : [409, 'match_number_mismatch'];
+              return route.fulfill({ status, json: { error } });
+            };
+            await page.route(attentionPath, attention);
+            await page.route(decisionPath, decide);
+            cleanup = async () => {
+              await page.unroute(attentionPath, attention);
+              await page.unroute(decisionPath, decide);
+            };
+          },
+          afterGoto: async (page) => {
+            if (state === 'access-request-link-decided') {
+              await expect(
+                page.getByText(/That request has already been decided/),
+              ).toBeVisible();
+              return;
+            }
+            const row = page
+              .getByRole('list', {
+                name: 'Devices asking for access',
+              })
+              .getByRole('listitem')
+              .filter({ hasText: deviceName });
+            await expect(
+              row.getByText('You’ll type the number its screen shows.'),
+            ).toBeVisible();
+            if (state === 'station-devices-pending') return;
+            await row.getByRole('button', { name: 'Review' }).click();
+            const dialog = page.getByRole('dialog', {
+              name: `${deviceName} is asking to connect`,
+            });
+            if (passkey) {
+              await expect(
+                dialog.getByText(/Next, type the number/),
+              ).toBeVisible();
+              const continueReview = dialog.getByRole('button', {
+                name: 'Continue',
+              });
+              await expect(continueReview).toBeVisible();
+              if (state === 'access-request-review-invalid-address') {
+                await continueReview.click();
+                await expect(dialog.getByRole('alert')).toContainText(
+                  'invalid confirmation address',
+                );
+              }
+              return;
+            }
+            const entry = dialog.getByRole('textbox', {
+              name: 'Number shown on the device',
+            });
+            await expect(entry).toBeFocused();
+            if (state === 'access-request-review-typed')
+              await entry.fill('482913');
+            if (state === 'access-request-review-invalid') {
+              await entry.fill('4829');
+              await dialog.getByRole('button', { name: 'Approve' }).click();
+              await expect(entry).toBeFocused();
+              await expect(dialog.getByRole('alert')).toHaveText(
+                'Type all six digits.',
+              );
+            }
+            if (state === 'access-request-review-multiple')
+              await expect(
+                dialog.getByText(/2 devices are asking right now/),
+              ).toBeVisible();
+            if (
+              state === 'access-request-review-mismatch' ||
+              state === 'access-request-review-decided' ||
+              state === 'access-request-review-operator-required'
+            ) {
+              await entry.fill('482914');
+              await dialog.getByRole('button', { name: 'Approve' }).click();
+              if (state === 'access-request-review-decided') {
+                await expect(
+                  dialog.getByRole('heading', { name: /already been decided/ }),
+                ).toBeFocused();
+              } else if (state === 'access-request-review-mismatch') {
+                await expect(dialog.getByRole('alert')).toContainText(
+                  'Number didn’t match',
+                );
+                await expect(dialog.getByRole('alert')).toContainText(
+                  'It will show a new number.',
+                );
+                await expect(dialog).toBeFocused();
+              } else {
+                await expect(dialog.getByRole('alert')).toContainText(
+                  'It asks for the number the device shows.',
+                );
+              }
+            }
+          },
+          cleanup: async () => cleanup?.(),
+        };
+      }),
+    ),
+  );
+}
+
+async function galleryPairingFixture(
+  page: Page,
+  caseId: string,
+  options: {
+    endpoint?: string;
+    profileId?: string;
+    clearActiveChats?: boolean;
+  } = {},
+) {
+  const base = process.env.PW_BASE_URL ?? test.info().project.use.baseURL;
+  const resetUrl = new URL(`/__gallery__/reset-pairing/${caseId}`, base);
+  const routes: (() => Promise<void>)[] = [];
+  const register = async (
+    url: string,
+    handler: (route: Route) => Promise<void> | void,
+  ) => {
+    routes.push(await withRoute(page, url, handler));
+  };
+  await register(resetUrl.href, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  );
+  const reset = async () => {
+    // A live reconciler can write a journal hold while its storage is cleared.
+    await page.goto(resetUrl.href);
+    await page.evaluate(async ({ endpoint, profileId, clearActiveChats }) => {
+      for (const target of [location.origin, ...(endpoint ? [endpoint] : [])]) {
+        localStorage.removeItem(
+          `station-pairing-pending-exchange:v1:${target}:direct`,
+        );
+        localStorage.removeItem(
+          `station-pairing-exchange-journal:v1:${target}:direct`,
+        );
+      }
+      await new Promise<void>((resolve, reject) => {
+        const remove = indexedDB.deleteDatabase(
+          'station-pairing-exchange-journal',
+        );
+        remove.onsuccess = () => resolve();
+        remove.onerror = () => reject(remove.error);
+      });
+      if (profileId) {
+        const key = 'station-connect-connections';
+        const profiles: { id: string }[] = JSON.parse(
+          localStorage.getItem(key) ?? '[]',
+        );
+        localStorage.setItem(
+          key,
+          JSON.stringify(profiles.filter(({ id }) => id !== profileId)),
+        );
+      }
+      if (clearActiveChats) sessionStorage.removeItem('activeChats');
+    }, options);
+  };
+  const cleanup = async () => {
+    try {
+      try {
+        if (!page.isClosed()) await reset();
+      } finally {
+        for (const unroute of routes.reverse()) {
+          if (page.isClosed()) break;
+          await unroute();
+        }
+      }
+    } catch (error) {
+      if (!page.isClosed()) throw error;
+    }
+  };
+  return { origin: resetUrl.origin, register, reset, cleanup };
+}
+
+function pairingRequesterScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (
+        [
+          'waiting',
+          'mismatch',
+          'update-required',
+          'station-update-required',
+          'legacy-pending',
+          'chrome-mismatch',
+        ] as const
+      ).map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const chromeMismatch = state === 'chrome-mismatch';
+        const mismatch = state === 'mismatch' || chromeMismatch;
+        const pendingStation = {
+          endpoint: 'https://waiting.gallery.test',
+          id: 'gallery-waiting-station',
+          label: 'Waiting Station',
+          environmentId: '00000000-0000-4000-8000-000000000532',
+        };
+        const refusal =
+          state === 'update-required' || state === 'station-update-required';
+        let cleanup: (() => Promise<void>) | undefined;
+        const requestId = `gallery-request-${state}-${theme}-${device}`;
+        const request = {
+          requestId,
+          offerId: 'gallery-offer',
+          proof: 'gallery-request-proof',
+        };
+        return {
+          name: `connect-request-${state}-${theme}-${device}`,
+          title: `Request access, ${state} (${theme}, ${device})`,
+          path: '/',
+          viewport,
+          captureTheme: theme,
+          connectionAccessibleName:
+            state !== 'waiting'
+              ? undefined
+              : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+          beforeGoto: async (page) => {
+            const {
+              origin,
+              register,
+              reset,
+              cleanup: release,
+            } = await galleryPairingFixture(page, requestId, {
+              endpoint: pendingStation.endpoint,
+              profileId: pendingStation.id,
+            });
+            cleanup = release;
+            await reset();
+            const exchangeMatch = new URL(
+              PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+              chromeMismatch ? pendingStation.endpoint : origin,
+            ).href;
+            const handshakePath = new URL(PUBLIC_STATION_HANDSHAKE_PATH, origin)
+              .href;
+            const oldStation = (route: Route) =>
+              fulfillGalleryStationHandshake(route, false, {
+                accessRequestMatchNumberV1: false,
+              });
+            const requested = (route: Route) =>
+              state === 'station-update-required'
+                ? rejectUnexpectedFixtureRequest(route)
+                : state === 'update-required'
+                  ? route.fulfill({
+                      status: 400,
+                      json: { error: 'update_required' },
+                    })
+                  : route.fulfill({
+                      status: 202,
+                      json: {
+                        ...request,
+                        environmentId: GALLERY_ENVIRONMENT_ID,
+                        matchNumber: '482913',
+                        expiresAt: Date.now() + 300_000,
+                        deviceName: 'Phone · Safari',
+                      } satisfies DevicePairingAccessRequestResponse,
+                    });
+            const exchange = (route: Route) => {
+              const headers = chromeMismatch
+                ? {
+                    'Access-Control-Allow-Origin': origin,
+                    'Access-Control-Allow-Credentials': 'true',
+                    'Access-Control-Allow-Headers':
+                      'content-type, x-station-client-protocol',
+                    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                  }
+                : undefined;
+              if (chromeMismatch && route.request().method() === 'OPTIONS')
+                return route.fulfill({ status: 204, headers });
+              expect(route.request().method()).toBe('POST');
+              expect(route.request().postDataJSON()).toMatchObject(request);
+              return mismatch
+                ? route.fulfill({
+                    status: 403,
+                    headers,
+                    json: { error: 'request_denied', reason: 'match_mismatch' },
+                  })
+                : route.fulfill({
+                    status: 409,
+                    json: { error: 'request_not_confirmed' },
+                  });
+            };
+            if (state === 'station-update-required')
+              await register(handshakePath, oldStation);
+            await register(
+              new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, origin).href,
+              requested,
+            );
+            await register(exchangeMatch, exchange);
+          },
+          afterGoto: async (page) => {
+            if (state === 'legacy-pending' || chromeMismatch) {
+              const denied = chromeMismatch
+                ? page.waitForResponse(
+                    (response) =>
+                      response.url() ===
+                        `${pendingStation.endpoint}${PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH}` &&
+                      response.request().method() === 'POST' &&
+                      response.status() === 403,
+                  )
+                : null;
+              const seed = page.evaluate(
+                ({
+                  request,
+                  environmentId,
+                  targetConnectionId,
+                  targetConnectionLabel,
+                  legacy,
+                  pendingStation,
+                }) => {
+                  const endpoint = pendingStation?.endpoint ?? location.origin;
+                  if (pendingStation) {
+                    const key = 'station-connect-connections';
+                    const profiles = JSON.parse(
+                      localStorage.getItem(key) ?? '[]',
+                    );
+                    const newValue = JSON.stringify([
+                      ...profiles,
+                      {
+                        profileVersion: 4,
+                        id: pendingStation.id,
+                        name: pendingStation.label,
+                        url: endpoint,
+                        environmentId: pendingStation.environmentId,
+                        credentialState: 'required',
+                      },
+                    ]);
+                    localStorage.setItem(key, newValue);
+                    window.dispatchEvent(
+                      new StorageEvent('storage', { key, newValue }),
+                    );
+                  }
+                  const requestedAt = Date.now();
+                  localStorage.setItem(
+                    `station-pairing-pending-exchange:v1:${endpoint}:direct`,
+                    JSON.stringify({
+                      ...request,
+                      endpoint,
+                      expiresAt: requestedAt + 300_000,
+                      requestedAt,
+                      requestKind: 'direct',
+                      expectedEnvironmentId: environmentId,
+                      targetConnectionId,
+                      targetConnectionLabel,
+                      deviceName: 'Phone · Safari',
+                      browserSession: true,
+                      ...(legacy ? {} : { matchNumber: '482913' }),
+                    }),
+                  );
+                  window.dispatchEvent(
+                    new Event('station-connect:pending-exchange-change'),
+                  );
+                },
+                {
+                  request,
+                  environmentId: chromeMismatch
+                    ? pendingStation.environmentId
+                    : GALLERY_ENVIRONMENT_ID,
+                  targetConnectionId: chromeMismatch
+                    ? pendingStation.id
+                    : GALLERY_CONNECTION_ID,
+                  targetConnectionLabel: chromeMismatch
+                    ? pendingStation.label
+                    : GALLERY_CONNECTION_NAME,
+                  pendingStation: chromeMismatch ? pendingStation : undefined,
+                  legacy: state === 'legacy-pending',
+                },
+              );
+              await Promise.all([denied, seed]);
+              if (chromeMismatch) {
+                const status = page.getByRole('status').filter({
+                  has: page.getByRole('button', { name: 'Review Station' }),
+                });
+                await expect(
+                  status.getByText(
+                    `${pendingStation.label} turned this device down because the number typed there didn’t match. Ask for access again if that was you.`,
+                    { exact: true },
+                  ),
+                ).toBeVisible();
+                return;
+              }
+            }
+            await page.evaluate(
+              (event) =>
+                window.dispatchEvent(
+                  new CustomEvent(event, {
+                    detail: { mode: 'request-access' },
+                  }),
+                ),
+              OPEN_CONNECTIONS_MODAL_EVENT,
+            );
+            const dialog = page.getByRole('dialog', {
+              name: 'Request Access',
+              exact: true,
+            });
+            if (state === 'legacy-pending') {
+              await expect(
+                dialog.getByText(/sent before this device could show a number/),
+              ).toBeVisible();
+              return;
+            }
+            await dialog
+              .getByRole('textbox', { name: 'Name this device', exact: true })
+              .fill('Phone · Safari');
+            await dialog
+              .getByRole('button', { name: 'Request access', exact: true })
+              .click();
+            if (refusal) {
+              await expect(
+                dialog.getByText(
+                  state === 'update-required'
+                    ? 'This Station now asks whoever approves to type a number your device shows. Update Station on this device, then ask again.'
+                    : 'The Station needs an update before it can take this request. Update it, then try again.',
+                  { exact: true },
+                ),
+              ).toBeVisible();
+            } else if (mismatch) {
+              await expect(dialog.getByRole('alert')).toContainText(
+                'Number didn’t match',
+              );
+              await expect(dialog.getByRole('alert')).toContainText(
+                'Ask again to get a new number.',
+              );
+              await expect(
+                dialog.getByRole('button', { name: 'Ask again' }),
+              ).toBeVisible();
+            } else {
+              await expect(
+                dialog.getByText('482 913', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                dialog.getByText('Where to approve it'),
+              ).toBeVisible();
+            }
+          },
+          afterAudit:
+            state !== 'waiting'
+              ? undefined
+              : async (page) => {
+                  await page
+                    .getByRole('dialog', {
+                      name: 'Request Access',
+                      exact: true,
+                    })
+                    .getByRole('button', { name: 'Stop waiting' })
+                    .click();
+                  await assertGalleryConnectionChrome(page);
+                },
+          cleanup: async () => {
+            const release = cleanup;
+            cleanup = undefined;
+            await release?.();
+          },
+        };
+      }),
+    ),
+  );
+}
+
+function pairingManagerScreens(): Screen[] {
+  const targetId = 'gallery-account-review';
+  const requestsPath = '**/api/pairing/requests';
+  const attentionPath = '**/api/attention';
+  const decisionPath = `**/api/pairing/requests/${targetId}/confirm`;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (
+        [
+          'inline',
+          'account',
+          'mismatch',
+          'decided',
+          'old-approver',
+          'authentication-required',
+        ] as const
+      ).map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const account = state === 'account';
+        const name = account ? 'Selected browser' : 'Phone · Safari';
+        let cleanup: (() => Promise<void>) | undefined;
+        return {
+          name: `connections-manager-${state}-${theme}-${device}`,
+          title: `Connections manager, ${state} (${theme}, ${device})`,
+          path: account
+            ? `/station/devices?request=${targetId}`
+            : '/station/devices',
+          viewport,
+          captureTheme: theme,
+          beforeGoto: async (page) => {
+            const row: DevicePairingRequest = {
+              requestId: targetId,
+              offerId: 'gallery-pairing-offer',
+              deviceName: name,
+              scope: 'orchestration:read',
+              kind: 'device',
+              source: 'same-origin',
+              createdAt: Date.now(),
+              expiresAt: Date.now() + 300_000,
+              status: 'pending',
+              ...(account
+                ? {
+                    requireAccountBinding: true,
+                    numberEntry: 'passkey-page',
+                    accountCandidate: {
+                      issuer: 'https://accounts.gallery.test',
+                      subject: 'sample-operator',
+                      displayName: 'Sample account',
+                    },
+                  }
+                : { numberEntry: 'here' }),
+            };
+            const other = {
+              ...row,
+              requestId: 'other-gallery-request',
+              deviceName: 'Other browser',
+            };
+            const attentionItem = (
+              entry: DevicePairingRequest,
+            ): DevicePairingAttentionItem => ({
+              id: `device-pairing:${entry.requestId}`,
+              kind: 'device-pairing',
+              source: { requestId: entry.requestId },
+              title: 'A device is asking to connect',
+              body: 'A browser is waiting for approval.',
+              deviceName: entry.deviceName,
+              requestedScope: entry.scope,
+              requiresAccountBinding: true,
+              numberEntry: 'passkey-page',
+              viewerCanDecide: true,
+              viewerCanApprove: true,
+              viewerCanDeny: true,
+              openHref: '/station/devices',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            });
+            let decided = false;
+            const requests = (route: Route) =>
+              route.fulfill({
+                json: {
+                  requests: decided ? [] : account ? [other, row] : [row],
+                },
+              });
+            const attention = (route: Route) =>
+              route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    items: [attentionItem(other), attentionItem(row)],
+                    pendingCount: 2,
+                  },
+                },
+              });
+            const decide = (route: Route) => {
+              expect(route.request().postDataJSON()).toEqual({
+                matchNumber: '482914',
+              });
+              decided = state === 'mismatch' || state === 'decided';
+              return route.fulfill({
+                status:
+                  state === 'old-approver'
+                    ? 400
+                    : state === 'authentication-required'
+                      ? 401
+                      : 409,
+                json: {
+                  error:
+                    state === 'old-approver'
+                      ? 'match_number_required'
+                      : state === 'authentication-required'
+                        ? 'authentication_required'
+                        : state === 'mismatch'
+                          ? 'match_number_mismatch'
+                          : 'request_decided',
+                },
+              });
+            };
+            await page.route(requestsPath, requests);
+            await page.route(decisionPath, decide);
+            if (account) await page.route(attentionPath, attention);
+            cleanup = async () => {
+              await page.unroute(requestsPath, requests);
+              await page.unroute(decisionPath, decide);
+              if (account) await page.unroute(attentionPath, attention);
+            };
+          },
+          afterGoto: async (page) => {
+            if (!account) {
+              await page.evaluate(
+                (event) =>
+                  window.dispatchEvent(
+                    new CustomEvent(event, { detail: { mode: 'pair-host' } }),
+                  ),
+                OPEN_CONNECTIONS_MODAL_EVENT,
+              );
+            }
+            const dialog = page.getByRole(
+              'dialog',
+              account ? { name: 'Review access request' } : {},
+            );
+            const requests = dialog.getByRole('region', {
+              name: 'Device access requests',
+            });
+            await expect(
+              requests.getByText(name, { exact: true }),
+            ).toBeVisible();
+            if (account) {
+              await expect(
+                requests.getByText('Other browser', { exact: true }),
+              ).toHaveCount(0);
+              await expect(
+                requests.getByText(/Next, type the number/),
+              ).toBeVisible();
+              await requests
+                .getByRole('radio', {
+                  name: /Use Sample account’s Project access/,
+                })
+                .check();
+              await expect(
+                requests.getByRole('button', { name: 'Continue' }),
+              ).toBeEnabled();
+              return;
+            }
+            const field = requests.getByRole('textbox', {
+              name: 'Number shown on the device',
+            });
+            await expect(field).toBeVisible();
+            if (state === 'inline') return;
+            await field.fill('482914');
+            await requests.getByRole('button', { name: 'Approve' }).click();
+            const alert = dialog.getByRole('alert').filter({
+              hasText:
+                state === 'mismatch'
+                  ? 'Number didn’t match'
+                  : state === 'decided'
+                    ? 'That request has already been decided'
+                    : state === 'authentication-required'
+                      ? 'Reconnect it, then try again.'
+                      : 'Update Station on this device, then approve again.',
+            });
+            await expect(alert).toBeInViewport({ ratio: 1 });
+          },
+          cleanup: async () => cleanup?.(),
+        };
+      }),
+    ),
+  );
+}
+
+function peerRequestScreens(): Screen[] {
+  const destination = 'https://peer.gallery.test';
+  const destinationId = '11111111-1111-4111-8111-111111111112';
+  const enrollmentPath = '**/api/environments/peers/enrollments**';
+  const handshakePath = `${destination}${PUBLIC_STATION_HANDSHAKE_PATH}`;
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['waiting', 'collapsed', 'mismatch'] as const).map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        let cleanup: (() => Promise<void>) | undefined;
+        const enrollments = new Map<string, PeerEnrollment>();
+        const started: string[] = [];
+        return {
+          name: `connect-station-peer-${state}-${theme}-${device}`,
+          title: `Connect a Station, peer approval ${state} (${theme}, ${device})`,
+          path: '/',
+          viewport,
+          captureTheme: theme,
+          beforeGoto: async (page) => {
+            started.length = 0;
+            enrollments.clear();
+            const handshake = (route: Route) =>
+              fulfillGalleryStationHandshake(route, false, {}, destinationId);
+            const request = (route: Route) => {
+              const pathname = new URL(route.request().url()).pathname;
+              const method = route.request().method();
+              if (method === 'POST' && pathname.endsWith('/enrollments')) {
+                const { id } = route.request().postDataJSON() as {
+                  id: string;
+                };
+                expect(route.request().postDataJSON()).toMatchObject({
+                  apiBase: destination,
+                  environmentId: destinationId,
+                });
+                started.push(id);
+                const mismatch = state === 'mismatch' && started.length === 1;
+                const enrollment: PeerEnrollment = {
+                  id,
+                  apiBase: destination,
+                  environmentId: destinationId,
+                  label: 'Peer Station',
+                  status: mismatch ? 'mismatch' : 'pending',
+                  expiresAt: Date.now() + 300_000,
+                  ...(!mismatch && {
+                    matchNumber: state === 'mismatch' ? '007120' : '482913',
+                  }),
+                };
+                enrollments.set(id, enrollment);
+                return route.fulfill({
+                  json: { success: true, data: enrollment },
+                });
+              }
+              if (method !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              const enrollment = enrollments.get(
+                pathname.split('/').at(-1) ?? '',
+              );
+              return enrollment
+                ? route.fulfill({ json: { success: true, data: enrollment } })
+                : route.fulfill({
+                    status: 404,
+                    json: { error: 'not_found' },
+                  });
+            };
+            await page.route(handshakePath, handshake);
+            await page.route(enrollmentPath, request);
+            cleanup = async () => {
+              await page.evaluate(
+                ({ destination, destinationId }) => {
+                  for (const key of Object.keys(sessionStorage)) {
+                    if (
+                      key.startsWith('station-peer-enrollment:') &&
+                      key.endsWith(`:${destination}:${destinationId}`)
+                    )
+                      sessionStorage.removeItem(key);
+                  }
+                },
+                { destination, destinationId },
+              );
+              await page.unroute(handshakePath, handshake);
+              await page.unroute(enrollmentPath, request);
+            };
+          },
+          afterGoto: async (page) => {
+            await page.evaluate(
+              ({ event, destination }) =>
+                window.dispatchEvent(
+                  new CustomEvent(event, {
+                    detail: {
+                      mode: 'connect-station',
+                      peerOnly: true,
+                      address: destination,
+                      name: 'Peer Station',
+                    },
+                  }),
+                ),
+              { event: OPEN_CONNECTIONS_MODAL_EVENT, destination },
+            );
+            const dialog = page.getByRole('dialog', {
+              name: 'Connect a Station',
+            });
+            await dialog
+              .getByRole('button', { name: 'Request selected access' })
+              .click();
+            if (state === 'mismatch') {
+              const alert = dialog.getByRole('alert');
+              await expect(alert).toContainText('Number didn’t match');
+              await expect(alert).toContainText(
+                'Ask again to get a new number.',
+              );
+              const peer = dialog.getByRole('region', { name: 'Peer access' });
+              await expect(peer.getByText(/Approval expires/)).toHaveCount(0);
+              await expect(
+                peer.getByRole('group', { name: 'Peer request actions' }),
+              ).toHaveCount(0);
+              const askAgain = peer.getByRole('button', { name: 'Ask again' });
+              await expect(askAgain).toBeVisible();
+              if (device === 'desktop') {
+                const retry = await askAgain.boundingBox();
+                const deviceAction = await dialog
+                  .getByRole('button', {
+                    name: 'Request access for this device',
+                  })
+                  .boundingBox();
+                expect(retry).not.toBeNull();
+                expect(deviceAction).not.toBeNull();
+                expect(retry!.width).toBeLessThan(deviceAction!.width);
+                expect(retry!.x).toBeCloseTo(deviceAction!.x, 0);
+              }
+              return;
+            }
+            await expect(
+              dialog.getByText('482 913', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              dialog.getByText('Where to approve it', { exact: true }),
+            ).toBeVisible();
+            if (state === 'collapsed') {
+              await dialog
+                .getByRole('button', { name: 'Done', exact: true })
+                .click();
+              await expect(
+                page.getByText('Waiting for approval · 482 913', {
+                  exact: true,
+                }),
+              ).toBeVisible();
+            }
+          },
+          afterAudit:
+            state === 'mismatch'
+              ? async (page) => {
+                  const peer = page.getByRole('region', {
+                    name: 'Peer access',
+                  });
+                  await peer.getByRole('button', { name: 'Ask again' }).click();
+                  await expect(
+                    peer.getByText('007 120', { exact: true }),
+                  ).toBeVisible();
+                  expect(started).toHaveLength(2);
+                  expect(started[1]).not.toBe(started[0]);
+                }
+              : undefined,
+          cleanup: async () => cleanup?.(),
+        };
+      }),
+    ),
+  );
+}
+
+function shareAnswerPairingScreens(): Screen[] {
+  const id = 'gallery-share-answer';
+  const title = 'Review a draft answer';
+  const reply = 'The draft is ready to share with the review team.';
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const device = viewport === MOBILE ? 'mobile' : 'desktop';
+      const caseId = `${theme}-${device}`;
+      const sessionId = `${id}-${caseId}`;
+      const request = {
+        offerId: `gallery-share-offer-${caseId}`,
+        requestId: `gallery-share-request-${caseId}`,
+        proof: `gallery-share-proof-${caseId}`,
+      };
+      let cleanup: (() => Promise<void>) | undefined;
+      let exchanges = 0;
+      return {
+        name: `share-answer-pairing-${caseId}`,
+        title: `Share Answer, pairing requested (${theme}, ${device})`,
+        path: `/?dock=open&chat=${sessionId}`,
+        viewport,
+        captureTheme: theme,
+        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+        beforeGoto: async (page) => {
+          const {
+            origin,
+            register,
+            reset,
+            cleanup: release,
+          } = await galleryPairingFixture(page, sessionId, {
+            clearActiveChats: true,
+          });
+          cleanup = release;
+          exchanges = 0;
+          await reset();
+          await page.addInitScript((id) => {
+            if (new URLSearchParams(location.search).get('chat') !== id) return;
+            const fetchPage = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              const url = input instanceof Request ? input.url : String(input);
+              if (
+                new URL(url, location.href).pathname !==
+                '/api/orchestration/events'
+              )
+                return fetchPage(input, init);
+              return new Response(
+                new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    init?.signal?.addEventListener(
+                      'abort',
+                      () => controller.close(),
+                      { once: true },
+                    );
+                  },
+                }),
+                { headers: { 'Content-Type': 'text/event-stream' } },
+              );
+            };
+          }, sessionId);
+          await seedActiveChatSession(page, {
+            conversationId: sessionId,
+            agentSlug: 'demo-agent',
+            title,
+            urlScoped: true,
+          });
+          await mockRuntimeConversation(page, {
+            id: sessionId,
+            agentSlug: 'demo-agent',
+            title,
+            provider: 'claude',
+            model: 'test-model',
+            canContinue: true,
+            turns: () =>
+              buildLongSessionTurns({
+                threadId: sessionId,
+                provider: 'claude',
+                turnCount: 1,
+                promptText: () => 'Prepare a short update for the review team.',
+                replyText: () => reply,
+              }),
+          });
+          await register(
+            new URL(PUBLIC_STATION_HANDSHAKE_PATH, origin).href,
+            (route) => fulfillGalleryStationHandshake(route, true),
+          );
+          await register(
+            '**/api/orchestration/sessions/read-model',
+            orchestrationSessionFixture({ threadId: sessionId }),
+          );
+          await register('**/api/shares', (route) => {
+            if (route.request().method() !== 'POST')
+              return rejectUnexpectedFixtureRequest(route);
+            expect(route.request().postDataJSON()).toMatchObject({
+              sessionId,
+              turnId: 'turn-0',
+            });
+            return route.fulfill({
+              status: 401,
+              headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+              json: { error: { code: 'auth_required' } },
+            });
+          });
+          await register(
+            new URL(PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH, origin).href,
+            (route) => {
+              if (route.request().method() !== 'POST')
+                return rejectUnexpectedFixtureRequest(route);
+              expect(route.request().postDataJSON()).toMatchObject({
+                deviceName: 'This browser',
+                showsMatchNumber: true,
+              });
+              return route.fulfill({
+                status: 202,
+                json: {
+                  ...request,
+                  environmentId: GALLERY_ENVIRONMENT_ID,
+                  matchNumber: '482913',
+                  expiresAt: Date.now() + 300_000,
+                  deviceName: 'This browser',
+                } satisfies DevicePairingAccessRequestResponse,
+              });
+            },
+          );
+          await register(
+            new URL(PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH, origin).href,
+            (route) => {
+              if (route.request().method() !== 'POST')
+                return rejectUnexpectedFixtureRequest(route);
+              expect(route.request().postDataJSON()).toMatchObject(request);
+              exchanges += 1;
+              return route.fulfill({
+                status: 409,
+                json: { error: 'request_not_confirmed' },
+              });
+            },
+          );
+        },
+        afterGoto: async (page) => {
+          await expect(page.getByText(reply, { exact: true })).toBeVisible();
+          if (device === 'desktop') {
+            await page
+              .getByRole('button', { name: 'More answer actions' })
+              .press('Enter');
+            await page
+              .getByRole('menuitem', { name: 'Answer details' })
+              .click();
+          } else {
+            await page
+              .getByRole('button', { name: 'Answer details and actions' })
+              .click();
+            await page.getByRole('button', { name: 'Provenance' }).click();
+          }
+          const dialog = page.getByRole('dialog', { name: 'Provenance' });
+          await dialog
+            .getByRole('button', { name: 'Share answer (turn turn-0)' })
+            .click();
+          await dialog
+            .getByRole('button', { name: 'Request pairing for this browser' })
+            .click();
+          const status = dialog
+            .getByRole('status')
+            .filter({ hasText: 'Requested.' });
+          await expect(status).toHaveText(
+            'Requested. Approve this browser in Devices with access, then share again.',
+          );
+          await expect.poll(() => exchanges).toBeGreaterThan(0);
+          const number = dialog.getByText('482 913', { exact: true });
+          await expect(number).toBeVisible();
+          await expect(
+            dialog.getByText('Whoever approves types this number.'),
+          ).toBeVisible();
+          const devices = dialog.getByRole('button', {
+            name: 'Open Devices with access',
+          });
+          await expect(devices).toBeVisible();
+          await expect(dialog.locator('.share-answer__pairing')).toHaveCSS(
+            'flex-direction',
+            'column',
+          );
+          const statusBox = await status.boundingBox();
+          const numberBox = await number.boundingBox();
+          const devicesBox = await devices.boundingBox();
+          expect(numberBox?.y).toBeGreaterThan(
+            statusBox!.y + statusBox!.height,
+          );
+          expect(devicesBox?.y).toBeGreaterThan(
+            numberBox!.y + numberBox!.height,
+          );
+          await expect(devices).toBeInViewport();
+          await expect(status).toBeInViewport({ ratio: 1 });
+        },
+        cleanup: async () => {
+          const release = cleanup;
+          cleanup = undefined;
+          await release?.();
+        },
+      };
+    }),
+  );
+}
+
 const SCREENS: Screen[] = [
+  ...[DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map(
+      (theme): Screen => ({
+        name: `station-overview-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`,
+        title: 'Station overview',
+        path: '/station',
+        viewport,
+        captureTheme: theme,
+        afterGoto: async (page) => {
+          const controls = page.getByRole('group', { name: 'Server controls' });
+          await expect(
+            controls.getByRole('button', { name: 'Connect a device' }),
+          ).toBeVisible();
+          await expect(
+            controls.getByRole('button', { name: 'Server updates' }),
+          ).toBeVisible();
+        },
+        afterAudit: async (page) => {
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', { name: 'Updates' });
+          await expect(
+            panel.getByRole('button', { name: 'Check for server updates' }),
+          ).toBeVisible();
+          await panel.getByRole('button', { name: 'Close Updates' }).click();
+          await expect(panel).toBeHidden();
+        },
+      }),
+    ),
+  ),
+  ...pairingReviewScreens(),
+  ...pairingRequesterScreens(),
+  ...pairingManagerScreens(),
+  ...peerRequestScreens(),
+  ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
@@ -7139,6 +8368,11 @@ const SCREENS: Screen[] = [
             },
           },
         };
+        const cleanupAddressCheck = await withRoute(
+          page,
+          `${receiverOrigin}/.well-known/station/v1/pairing/address-status`,
+          (route) => route.fulfill({ json: { accepts: true } }),
+        );
         const cleanup = await withRoute(
           page,
           `${receiverOrigin}/.well-known/station/v1`,
@@ -7155,8 +8389,17 @@ const SCREENS: Screen[] = [
             .getByRole('button', { name: 'Connect a Station', exact: true })
             .click();
           await dialog
-            .getByRole('textbox', { name: 'Station address', exact: true })
+            .getByRole('button', { name: 'Pairing code', exact: true })
+            .click();
+          await dialog
+            .getByRole('textbox', {
+              name: 'Station address for a short code',
+              exact: true,
+            })
             .fill(receiverOrigin);
+          await dialog
+            .getByRole('textbox', { name: 'Pairing code', exact: true })
+            .fill('ABCDEF');
           await dialog
             .getByRole('button', { name: 'Continue', exact: true })
             .click();
@@ -7184,8 +8427,8 @@ const SCREENS: Screen[] = [
           const consent = dialog.getByRole('checkbox', {
             name: 'Allow an unencrypted connection',
           });
-          const requestAccess = dialog.getByRole('button', {
-            name: 'Request access',
+          const connect = dialog.getByRole('button', {
+            name: 'Connect',
             exact: true,
           });
           // The consent and its disabled button end the dialog body, so the
@@ -7198,10 +8441,11 @@ const SCREENS: Screen[] = [
             .evaluate((body) => body.scrollTo({ top: body.scrollHeight }));
           await expect(consent).not.toBeChecked();
           await expect(consent).toBeInViewport({ ratio: 1 });
-          await expect(requestAccess).toBeDisabled();
-          await expect(requestAccess).toBeInViewport({ ratio: 1 });
+          await expect(connect).toBeDisabled();
+          await expect(connect).toBeInViewport({ ratio: 1 });
         } finally {
           await cleanup();
+          await cleanupAddressCheck();
         }
       },
     },
@@ -7291,35 +8535,35 @@ const SCREENS: Screen[] = [
     title: 'Customize',
     path: '/customize',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'connections-models',
     title: 'Customize — Providers',
     path: '/customize/providers',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'connections-agent-apps',
     title: 'Customize — Engines',
     path: '/customize/engines',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: false }),
   },
   {
     name: 'connections-tools',
     title: 'Customize — Tools',
     path: '/customize/tools',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: false }),
   },
   {
     name: 'connections-knowledge',
     title: 'Customize — Knowledge',
     path: '/customize/knowledge',
     viewport: DESKTOP,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
 
   // #2065 retired the `review` capture with the global `/review-queue` page it
@@ -7349,6 +8593,43 @@ const SCREENS: Screen[] = [
         cleanup = await seedScheduleScreenshotApi(page);
       },
       afterGoto: () => cleanup(),
+    } satisfies Screen;
+  })(),
+  (() => {
+    const { schedule } = createSampleWorkspaceSeed().firstRun;
+    const job = {
+      name: schedule.id,
+      displayName: `${schedule.title} (${schedule.sampleLabel.toLowerCase()})`,
+      provider: 'built-in',
+      prompt: schedule.description,
+      schedule: schedule.schedule,
+      enabled: schedule.enabled,
+      isSample: schedule.isSample,
+      sampleLabel: schedule.sampleLabel,
+    } satisfies SchedulerJob &
+      Pick<typeof schedule, 'isSample' | 'sampleLabel'>;
+    let cleanup: () => Promise<void>;
+    return {
+      name: 'sample-workspace-automation',
+      title: 'Sample workspace — Automation',
+      path: '/automations',
+      viewport: DESKTOP,
+      beforeGoto: async (page) => {
+        cleanup = await seedScheduleScreenshotApi(page, (route) =>
+          route.fulfill({ json: { success: true, data: [job] } }),
+        );
+      },
+      afterGoto: async (page) => {
+        try {
+          const row = page.getByTestId(`job-row-${job.name}`);
+          await expect(
+            row.getByRole('link', { name: job.displayName }),
+          ).toBeVisible();
+          await expect(row.getByText('Paused', { exact: true })).toBeVisible();
+        } finally {
+          await cleanup();
+        }
+      },
     } satisfies Screen;
   })(),
   {
@@ -7544,12 +8825,7 @@ const SCREENS: Screen[] = [
     viewport: MOBILE,
   },
   {
-    // archive#4521 item 4: on a touch/narrow surface DetailHeader's own
-    // sticky footer (`.detail-header__mobile-footer`, `position: fixed`) is
-    // the editor's ONE save affordance now — proves it, and only it, is
-    // present: the header row's own copy no longer mounts here (gated on
-    // `useIsMobile()`), which is what put two Save controls on screen at
-    // once before this fix.
+    // S1 only shows Save after an edit. On a phone the footer owns it.
     name: 'mobile-agent-editor-save-footer',
     title: 'Mobile — Agent editor save footer',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -7558,9 +8834,15 @@ const SCREENS: Screen[] = [
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
+        const save = await editGalleryAgentName(page);
+        const footer = page.locator('.agent-page__mobile-actions');
         await expect(
-          page.locator('.agent-editor__save-btn').filter({ visible: true }),
-        ).toHaveCount(1);
+          footer.getByRole('button', { name: 'Save', exact: true }),
+        ).toBeVisible();
+        await expect(
+          footer.getByRole('button', { name: 'Discard', exact: true }),
+        ).toBeVisible();
+        await expect(save).toBeInViewport();
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -7569,21 +8851,23 @@ const SCREENS: Screen[] = [
   {
     name: 'mobile-agent-editor-project-control',
     title: 'Mobile — Project control above the save footer',
-    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
+    path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}/permissions`,
     viewport: MOBILE,
     beforeGoto: seedNotRunnableAgentApi,
     waitFor: '.detail-header__mobile-footer',
     afterGoto: async (page) => {
       try {
-        await page.mouse.move(200, 600);
-        await page.mouse.wheel(0, 350);
-        const project = page.locator('#ae-project');
+        await editGalleryAgentName(page);
+        const project = page.getByRole('combobox', {
+          name: 'Belongs to project',
+        });
+        await expect(project).toHaveValue('');
         await project.click({ trial: true });
         await expect
           .poll(async () => {
             const control = await project.boundingBox();
             const footer = await page
-              .locator('.detail-header__mobile-footer')
+              .locator('.agent-page__mobile-actions')
               .boundingBox();
             return (
               !!control &&
@@ -7629,14 +8913,18 @@ const SCREENS: Screen[] = [
       },
       afterGoto: async (page) => {
         try {
-          // Stability guard: the mocked, empty `/api/agents` response can still
-          // land a beat after the generic post-navigation settle, leaving a
-          // loading skeleton on screen instead of the converged `Empty` tile.
-          // Assert the actual empty-state copy is visible immediately before the
-          // shot rather than trusting the fixed settle delay.
-          await expect(page.getByText('No agents yet')).toBeVisible({
-            timeout: 10_000,
-          });
+          const authored = page.getByRole('region', { name: 'Your agents' });
+          await expect(
+            authored.getByText('No agents of your own yet'),
+          ).toBeVisible();
+          await expect(
+            authored.getByRole('button', { name: 'New agent' }),
+          ).toBeEnabled();
+          await expect(
+            page
+              .getByRole('region', { name: 'Ready-made' })
+              .getByRole('link', { name: /Station Assistant/ }),
+          ).toBeVisible();
         } finally {
           await cleanup();
         }
@@ -7659,7 +8947,9 @@ const SCREENS: Screen[] = [
         });
         const input = page.locator('.command-palette__input');
         await input.waitFor({ timeout: 10_000 });
-        await input.fill('zzzznonexistentcommandzzzz');
+        // A typed query always ends with the "Ask Station about …" row, so
+        // only the Actions filter (`>`) can reach the true empty state.
+        await input.fill('>zzzznonexistentcommandzzzz');
         await page
           .getByText('No matching commands')
           .waitFor({ timeout: 10_000 });
@@ -7936,11 +9226,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // archive#4521 item 3: the "Agent actions" (Duplicate/Delete) popover,
-    // opened from its real "More actions" trigger in the agent editor's
-    // sticky header — proves it renders anchored beneath the trigger, not
-    // floating mid-screen (the orphaned-popover regression: `anchorRef`
-    // with no overlay/panel classes to spend that measurement).
+    // Capture the desktop action menu anchored to the Agent page header.
     name: 'overlay-agent-actions-menu',
     title: 'Overlay — Agent actions menu',
     path: `/agents/${GALLERY_NOT_RUNNABLE_AGENT_SLUG}`,
@@ -7949,15 +9235,34 @@ const SCREENS: Screen[] = [
     waitFor: '.agent-inline-editor',
     afterGoto: async (page) => {
       try {
-        const trigger = page.getByRole('button', { name: 'More actions' });
-        await trigger.waitFor({ timeout: 10_000 });
+        const trigger = page.getByRole('button', {
+          name: 'More actions',
+          exact: true,
+        });
         await trigger.click();
+        const menu = page.getByRole('menu', {
+          name: 'More actions',
+          exact: true,
+        });
         await expect(
-          page.getByRole('dialog', { name: 'Agent actions' }),
-        ).toBeVisible({ timeout: 10_000 });
-        await expect(
-          page.getByRole('menuitem', { name: 'Duplicate' }),
+          menu.getByRole('menuitem', { name: 'Duplicate', exact: true }),
         ).toBeVisible();
+        await expect(
+          menu.getByRole('menuitem', { name: 'Delete', exact: true }),
+        ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const anchor = await trigger.boundingBox();
+            const panel = await menu.boundingBox();
+            return (
+              !!anchor &&
+              !!panel &&
+              Math.abs(panel.x + panel.width - anchor.x - anchor.width) <= 2 &&
+              panel.y >= anchor.y + anchor.height &&
+              panel.y - anchor.y - anchor.height <= 16
+            );
+          })
+          .toBe(true);
       } finally {
         await cleanupNotRunnableAgentApi(page);
       }
@@ -8034,7 +9339,7 @@ const SCREENS: Screen[] = [
           });
           await expect(details).toBeVisible({ timeout: 15_000 });
           await expect(
-            details.getByRole('button', { name: 'Pair again' }),
+            details.getByRole('button', { name: 'Connect again' }),
           ).toBeVisible();
           await expect(
             details.getByRole('button', { name: 'Remove connection' }),
@@ -8394,7 +9699,7 @@ const SCREENS: Screen[] = [
               page
                 .getByTestId('inbox-row')
                 .getByRole('button', {
-                  name: /^Toolbar layout.*Waiting on you.*No project.*unsent draft$/,
+                  name: /^Toolbar layout.*Needs you.*No project.*unsent draft$/,
                 })
                 .first(),
             ).toBeAttached();
@@ -8490,7 +9795,7 @@ const SCREENS: Screen[] = [
   ...[390, 412].map(
     (width): Screen => ({
       name: `run-setup-full-access-${width}`,
-      title: 'Run setup — full access',
+      title: 'Composer settings — full access',
       path: '/?dock=open',
       viewport: { width, height: 915 },
       ...withGalleryProjectsList(
@@ -8576,7 +9881,7 @@ const SCREENS: Screen[] = [
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               }),
             ).toBeHidden();
@@ -8593,7 +9898,7 @@ const SCREENS: Screen[] = [
       (viewport): Screen => ({
         captureTheme: theme,
         name: `run-setup-${theme}-${viewport.width}`,
-        title: `Run setup — ${theme}, ${viewport.width}px`,
+        title: `Composer settings — ${theme}, ${viewport.width}px`,
         path: '/?dock=open',
         viewport,
         ...withGalleryProjectsList(
@@ -8610,15 +9915,19 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
           },
+          true,
         ),
       }),
     ),
@@ -8645,25 +9954,28 @@ const SCREENS: Screen[] = [
             expect(bounds!.width).toBeLessThan(viewport.width);
             await trigger.click();
             await expect(
-              page.getByRole('dialog', { name: 'Agent & model' }),
+              page.getByRole('dialog', { name: 'Run settings', exact: true }),
             ).toBeVisible();
             await expect(
               page.getByRole('button', { name: /^Agent:/ }),
             ).toBeVisible();
             await expect(
-              page.getByRole('button', { name: /^Model:/ }),
+              page.getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              }),
             ).toBeVisible();
             await page
               .getByRole('dialog', {
-                name: 'Agent & model',
+                name: 'Run settings',
                 exact: true,
               })
-              .getByRole('button', { name: /^Model:/ })
+              .getByRole('button', {
+                name: 'Agent & model: Station, Gallery model',
+                exact: true,
+              })
               .click();
-            const picker = page.getByRole('dialog', {
-              name: /^(Model|Engine & model)$/,
-              exact: true,
-            });
+            const picker = modelPicker(page);
             await expect(picker).toBeVisible();
             await picker.evaluate(async (panel) => {
               await Promise.allSettled(
@@ -8908,7 +10220,7 @@ const SCREENS: Screen[] = [
     title: 'Mobile — Customize',
     path: '/customize',
     viewport: MOBILE,
-    ...connectionsHubBadgeSettleHooks(),
+    ...connectionsHubBadgeSettleHooks({ knowledgeStatus: true }),
   },
   {
     name: 'mobile-agent-editor',
@@ -9733,7 +11045,11 @@ test('build gallery — capture key screens', async ({ page }) => {
               assertConnectionChrome:
                 screen.name === 'overlay-connection-banner'
                   ? null
-                  : () => assertGalleryConnectionChrome(page),
+                  : () =>
+                      assertGalleryConnectionChrome(
+                        page,
+                        screen.connectionAccessibleName,
+                      ),
               hideVolatileChrome: () => hideVolatileChrome(page),
               screenshot: async () => {
                 if (screenFault(screen, 'fail-step', attempt))

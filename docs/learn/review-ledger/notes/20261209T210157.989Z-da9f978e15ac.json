@@ -1,0 +1,13 @@
+{
+  "revision": "f37b2cb339429af96534102e879f4bf9fa3e754d",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the queued reader when an inventory refresh removes the last job before its scheduled callback. The refresh starts no folder read and the worker can measure a later request.","inputs":["src-server/services/projects/project-worktree-sizes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the regression for an emptied queue. The earlier implementation threw from the scheduled callback; the repaired reader performs no removed work and handles another queue.","inputs":["src-server/services/projects/__tests__/project-worktree-sizes.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the measured row description against the guide's shared-storage caveat and the accessible row wording.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the updated kept-worktree accessible wording assertion in the separate settings panel and checked the knowledge fixtures it shares.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

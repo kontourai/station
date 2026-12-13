@@ -1,0 +1,17 @@
+{
+  "revision": "cab3f7f2f6f6b1e15c0ea1ff884ee66ad3d83995",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"#6116 review: navigation restore, last project/layout on launch, setLayout/setProject seams and guard ownership still hold. New enterStation replaces the current entry on a Station switch without re-running guards; the Station page switch already runs guardConnectionChange first, so 'switching respects unsaved-work decisions' stays true. Last project/layout are now remembered per saved Station.","inputs":["src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

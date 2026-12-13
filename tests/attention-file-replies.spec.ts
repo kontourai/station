@@ -7,6 +7,7 @@ import { expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let script = '';
@@ -41,9 +42,13 @@ test.beforeAll(async () => {
     jsx: 'automatic',
     write: false,
     platform: 'browser',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
     loader: { '.css': 'empty' },
     plugins: [
+      workspaceConnectSource,
       {
         name: 'model-observation',
         setup(builder) {
@@ -63,7 +68,7 @@ test.beforeAll(async () => {
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/attention/AttentionCard.css";@import "./src-ui/src/components/attention/NeedsInputReply.css";@import "./src-ui/src/components/chat/chat.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/attention/AttentionCard.css";@import "./src-ui/src/components/attention/NeedsInputReply.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";@import "./src-ui/src/components/ActionOverflowMenu.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -245,7 +250,7 @@ test('file-only answers retain upload failure and retry one immutable send witho
   ).toBeEnabled();
   await first.getByRole('button', { name: 'Send answer', exact: true }).click();
   await expect(first.getByRole('alert')).toContainText(
-    'Retry sends the same answer',
+    "Retrying won't send it twice.",
   );
   await first
     .getByRole('button', { name: 'Retry same answer', exact: true })

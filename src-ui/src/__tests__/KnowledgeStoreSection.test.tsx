@@ -403,15 +403,13 @@ describe('KnowledgeStoreSection', () => {
   });
 
   // archive#settings-revamp 1.
-  describe('unsaved-guard wiring for the "Open Knowledge infrastructure" cross-link', () => {
+  describe('unsaved-guard wiring for the "Open Knowledge" cross-link', () => {
     test('navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
       expect(window.location.pathname).toBe('/customize/knowledge');
@@ -428,9 +426,7 @@ describe('KnowledgeStoreSection', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(window.location.pathname).toBe('/guard-origin');
       expect(screen.getByText('Unsaved Changes')).toBeTruthy();

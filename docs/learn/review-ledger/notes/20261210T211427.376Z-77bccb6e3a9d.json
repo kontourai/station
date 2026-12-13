@@ -1,0 +1,35 @@
+{
+  "revision": "6024e806f8736d1c27181d59fd2f9237fd7280eb",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed slices e and f against the required-slot host, kernel boot checks, the capture listener and built-in render boundary. Two failed trusted Retry activations lead to a replacement document. A successful commit or Close ends the sequence. The browser fixtures exercise module refusal, override fallback and render escalation. Bundled extraction and independent security review remain open.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx","src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx","src-ui/src/app-shell/ShellBootBoundary.tsx","tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the required default and override paths through Home, Chat and the shell. The built-in boundary validates trusted recovery activation and tracks its own failures. Plugin diagnostics and script-generated activations carry no authority. The new document blocks bundle admission. The guide retains legacy grant read-through and links the Chromium coverage. This is a source and fixture review of the changed sections.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/ShellBootBoundary.tsx","src-ui/src/workspace-panes/RequiredSlotHost.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx","tests/shell-safe-mode.spec.ts","src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Home and Chat required-slot host wiring and the shell admission call path. The recovery provider adds attempt state to the shell boundary. Existing module ownership and links still describe the plugin and workspace-pane paths.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/ShellBootBoundary.tsx","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/RequiredSlotHost.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"README.md","note":"Checked the Plugin section and reading links. The plugin guide still owns installation, inspection and recovery. Automatic required-render recovery adds a case under that same entry point.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Home start, draft and recovery references against the changed plugin guide and shell path. Successful Home rendering keeps the same start and draft contracts. A failed required renderer has the documented recovery route in the plugin guide.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the changed Home rendering and pane frame paths against the guide's controller identity, peer pairing and admission receipt claims. The recovery state lives in the browser and carries no transfer authority.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the renderer and pane frame changes against the workspace export, restore and registration paths. The changed boundary tracks a mounted default renderer without altering the package or project import contracts.","inputs":["docs/guides/workspace-packages.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the UI ownership notes against the Home host and workspace pane frame diff. The recovery boundary follows the existing shell and workspace-pane directories.","inputs":["docs/guides/repository-layout.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the UI-only recovery and frame changes against the private-runner label and job-routing contract. Runner partition claims still apply.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked that the ordinary pane frame still contains Work Board renderer failures. Only the built-in Home fallback is inside the required-render boundary. Its recovery runs in a clean document after escalation.","inputs":["docs/guides/work-board-security.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the pane failure controls and plugin guide against the desktop readiness and delivery sections. The shared failure card can bind kernel recovery controls. Native packaging and delivery contracts remain as documented. No packaged build was exercised in this review.","inputs":["docs/guides/desktop-build.md","src-ui/src/workspace-panes/WorkspacePaneFailure.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the Home and frame edits against the delegated dispatch attempt contract. A render retry remounts UI and carries no new dispatch or retry authorization.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the built-in Home host and fallback changes against the documented start composer and receipt paths. Home still supplies the same model and navigation to the composer after a successful render.","inputs":["docs/guides/starter-work.md","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the Home and pane boundary changes against the product-law observation guidance. A synthetic recovery click is a negative control. The success path uses browser activation and observes the rendered shell and bundle traffic.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/views/HomeView.tsx","src-ui/src/workspace-panes/WorkspacePaneFrame.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin guide link and workspace experience row. Installed extensions still use the same install, permission, revocation and removal paths. Kernel recovery adds a documented browser-code control.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]}
+  ]
+}

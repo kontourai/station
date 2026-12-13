@@ -1,3 +1,4 @@
+import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   isLiveTaskRecord,
   TASK_MEMORY_LIMITS,
@@ -25,6 +26,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
   kind: TaskRecordKind;
@@ -48,7 +50,17 @@ const TIER_LABELS = { standing: 'Standing', on_topic: 'On topic' } as const;
  * and keyed decisions, open questions and dead ends. People edit the summary
  * and answer questions here under the same rules agents' tools follow.
  */
-export function TaskMemoryPanel({ taskId }: { taskId: string }) {
+export function TaskMemoryPanel({
+  taskId,
+  automationSteps,
+}: {
+  taskId: string;
+  /**
+   * A stepped automation's place on this Task. Its own open question is
+   * answered with its choices, never with free text.
+   */
+  automationSteps?: AutomationTaskStepsProjection;
+}) {
   const memory = useTaskMemoryQuery(taskId);
   const titleId = useId();
   const records = memory.data?.records ?? [];
@@ -87,6 +99,7 @@ export function TaskMemoryPanel({ taskId }: { taskId: string }) {
               <TaskRecordList
                 key={section.kind}
                 taskId={taskId}
+                automationSteps={automationSteps}
                 supportsAnswerVersionCheck={
                   memory.data?.supportsAnswerVersionCheck === true
                 }
@@ -311,12 +324,14 @@ function TaskSummaryBlock({
 
 function TaskRecordList({
   taskId,
+  automationSteps,
   supportsAnswerVersionCheck,
   title,
   empty,
   records,
 }: {
   taskId: string;
+  automationSteps?: AutomationTaskStepsProjection;
   supportsAnswerVersionCheck: boolean;
   title: string;
   empty: string;
@@ -338,7 +353,17 @@ function TaskRecordList({
               key={`${record.kind}:${record.key}`}
               record={record}
             >
-              {record.state === 'open' && (
+              {record.state !== 'open' ? null : record.automation ? (
+                // A question an automation run wrote (the server marks it;
+                // the key says nothing) takes one of its choices, never free
+                // text. The buttons show only on the question of the wait
+                // that is open now.
+                automationSteps &&
+                automationSteps.question?.waitId === record.automation.waitId &&
+                automationSteps.runId === record.automation.runId ? (
+                  <AutomationStepChoices steps={automationSteps} />
+                ) : null
+              ) : (
                 <AnswerForm
                   taskId={taskId}
                   record={record}

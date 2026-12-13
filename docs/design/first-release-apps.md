@@ -52,7 +52,7 @@ On a phone: The drawer, and a bottom sheet for the row menu.
 
 1. **Four installed apps, each with its own icon.** _(layout; slice 1.5)_
 2. **Release desk carries a count: something in it needs you. The same item is in Home's "Waiting on you".** An app-raised attention item needs new server data. _(new screen state, server work; not in the first release)_
-3. **The row menu: Open, Open beside chat, Add to a project as a view…, Move up, Move down, About, Turn off, Remove….** Open beside chat exists (dock regions). Reordering is new, because boards cannot be reordered today. _(layout, new screen state, server work; slice 5.10)_
+3. **The row menu: Open, Open beside chat, Add to a project as a view…, Move up, Move down, About, Turn off, Remove….** Open beside chat exists (dock regions). Reordering is new, because boards cannot be reordered today. Amended while building (#5463): behind the Plugin apps preview the menu is Open, Open beside chat, Add to a project as a view…, Move up, Move down, Rename, About and Remove…. Turn off is left out: an app turned off returns only from Library's "Off" list (`apps-11`, slice 5.11), which is not built, and the only plugin switch today is the operator's safe mode, so the item would hide an app with no way back. Rename stays, because a person's own Boards share the menu. Add to a project as a view… uses the existing project route and appears only for an installed app that brings a layout; a person's own Board keeps Move to project…. About opens the app in Library. The order is stored per person by `POST /api/me/layouts/reorder` (the `personalAppOrder` capability), and a new app goes last. Open beside chat uses the right region, or on a phone the one region there is. _(layout, new screen state, server work; slice 5.10)_
 4. **Discover is the last row.** It matches the quiet sidebar. _(layout; slice 1.5)_
 
 ### `apps-03` Discover
@@ -71,17 +71,17 @@ On a phone: The same list in one column.
 On a phone: The same page in one column.
 
 1. **"What it puts in your sidebar": one Apps row, plus its 4 real tab names.** This is from the real Enterprise manifest and layout. _(layout; slice 5.9)_
-2. **What it brings: an agent, 4 prompts (the distinct prompts its actions send), the Meeting notes collection, and sample data providers.** Its tab actions and package actions name the same four prompt files, so they are counted once each. _(layout; slice 5.9)_
+2. **What it brings: an agent, 4 prompts (the distinct prompts its actions send), the Meeting notes collection, and sample data providers.** Its tab actions and package actions name the same four prompt files, so they are counted once each. Amended while building (#5462): a plugin layout's tab action runs only as the package action it names, so it adds no prompt of its own; an action with no prompt to send is not counted. Enterprise still brings 4. _(layout; slice 5.9)_
 3. **Permission tiers, each with its plain meaning.** The tiers are the real ones. _(copy; slice 5.9)_
 4. **"Its screen runs inside Station's window, as you."** In-process code has no isolation today. _(copy; slice 5.9)_
-5. **"What it uses from Station": the app's SDK hooks named in plain words (send to chat, its agent, current project, toasts).** _(copy; slice 5.9)_
+5. **"What it uses from Station": the capabilities the app declares, named in plain words (send to chat, run agents, open the chat beside it).** Amended while building (#5462): Station cannot see which SDK hooks an app's code calls, only what its manifest declares, so hooks that need no declaration, such as the current project or toasts, are not listed. _(copy; slice 5.9)_
 6. **Where it can open: sidebar, project view, beside chat.** _(layout; slice 5.9)_
 
 ### `apps-05` Install review
 
 On a phone: A bottom sheet.
 
-1. **"Where it goes": the sidebar (only you) and, optionally, a project as a view.** The sidebar placement is new, because there is no UI path today. The clone and personal-layout API exist. _(new screen state; slice 5.9)_
+1. **"Where it goes": the sidebar (only you) and, optionally, a project as a view.** The sidebar placement is new, because there is no UI path today. Amended while building (#5462): the clone API copies a personal layout and cannot read a plugin's layout, so a new route, `POST /api/me/layouts/from-plugin-layout`, adds it to your apps once, behind the Plugin apps preview and the `pluginLayoutApps` capability. A layout that needs a repository is offered only as a project view. _(new screen state; slice 5.9)_
 2. **Per-component checkboxes.** These exist today. _(layout; slice 5.9)_
 3. **Permissions, with extension code off on this device until allowed.** This exists today. _(layout; slice 5.9)_
 
@@ -89,10 +89,10 @@ On a phone: A bottom sheet.
 
 On a phone: A list only. The running chat collapses into a bottom bar with Details, ⋯ and Open.
 
-1. **The app bar: its identity plus the app's own tabs.** These are the layout tabs. _(layout; slice 5.10)_
+1. **The app bar: its identity plus the app's own tabs.** These are the layout tabs. Amended while building (#5463): the name and icon lead the bar on an installed app's own screen; a person's own Board keeps its bar as it was. On a phone the identity is hidden: four tabs need the width, and the drawer row already names the app. _(layout; slice 5.10)_
 2. **A list and detail of pull requests with checks and the Task behind each.** Pull request data in plugin UI goes through an agent's GitHub tool or a server route. There is no pull request hook or component in the SDK yet. This needs a backend check. _(backend check first; not in the first release)_
 3. **"Send to release agent" uses the app's own agent.** The SDK hooks for this exist. _(layout; not in the first release)_
-4. **The chat opens in the right region, beside the app, labelled "Sent from Release desk".** The pane header carries the chat title, Details and ⋯, and Details opens inside the pane with Setup, Usage and Work. The SDK cannot embed chat inside an app, so the app hands off to Station's chat region. The "Sent from" label is new UI only. _(new screen state; slice 5.10)_
+4. **The chat opens in the right region, beside the app, labelled "Sent from Release desk".** The pane header carries the chat title, Details and ⋯, and Details opens inside the pane with Setup, Usage and Work. The SDK cannot embed chat inside an app, so the app hands off to Station's chat region. The "Sent from" label is new UI only. Amended while building (#5463): a chat the app starts through the SDK's chat launch carries the app's name, and the chat header (and the phone's) reads "Sent from Enterprise". The chat opens where Station's chat launch puts it, the dock, not the right region; placing it beside the app needs the launch to take a region, which it does not. _(new screen state; slice 5.10)_
 5. **"Move to Done" uses the task mutations.** They are listed in the SDK reference and were not traced. _(backend check first; not in the first release)_
 
 ### `apps-07` An app open: Enterprise
@@ -100,8 +100,8 @@ On a phone: A list only. The running chat collapses into a bottom bar with Detai
 On a phone: A list, then a detail with "‹ Accounts".
 
 1. **Its 4 real tabs, with the CRM tab open.** _(layout; slice 5.10)_
-2. **Its real prompt actions ("Review log activity", "Generate report") as buttons.** _(layout; slice 5.10)_
-3. **"Ask Enterprise assistant…" sends to chat.** The app's source uses this hook three times. _(layout; slice 5.10)_
+2. **Its real prompt actions ("Review log activity", "Generate report") as buttons.** Not built (#5463): a Board has no project, and prompt actions run through the project's host-action route, so the app's screen in the sidebar declares that it cannot launch them. Running them from a projectless app needs a launcher of its own. _(layout; slice 5.10)_
+3. **"Ask Enterprise assistant…" sends to chat.** The app's source uses this hook three times. Checked while building (#5463): the hook opens a chat with the Enterprise assistant, labelled "Sent from Enterprise". _(layout; slice 5.10)_
 4. **The content is drawn from its real CRM screens (accounts, opportunities, tasks, segment, territory), with sample data.** _(copy; slice 5.10)_
 
 ### `apps-08` An app open: Research notes
@@ -141,9 +141,9 @@ On a phone: The same lists in one column.
 
 On a phone: The same transcript with a bottom sheet for the review.
 
-1. **Plain steps: "Looked through apps you can add · 7 found" and "Checked Enterprise 1.0.0".** The two tools behind these steps exist. _(layout; slice 5.9)_
-2. **The proposal card: goes to, brings, allows.** This card exists today. _(layout; slice 5.9)_
-3. **"Review and add…" opens the same Apps install review, naming the chat that asked.** The person completes the install there. _(layout; slice 5.9)_
+1. **Plain steps: "Looked through apps you can add · 7 found" and "Checked Enterprise 1.0.0".** The two tools behind these steps exist. Amended while building (#5462): there is no tool that lists the apps you can add (tracked in #4285), and a step's words come only from the call's arguments, never its result, so the steps read "Listed your apps", "Checked an app" and "Proposed adding an app", with no count or version. _(layout; slice 5.9)_
+2. **The proposal card: goes to, brings, allows.** This card exists today. Amended while building (#5462): the card is the Needs attention row, and a proposal records only its source. Where it goes, what it brings and what it allows are read from the package in the review the card opens. _(layout; slice 5.9)_
+3. **"Review and add…" opens the same Apps install review, naming the chat that asked.** The person completes the install there. The chat is named by its title only when Station's runtime reported it; a chat the agent named itself stays as written. _(layout; slice 5.9)_
 
 ## Feature calls
 

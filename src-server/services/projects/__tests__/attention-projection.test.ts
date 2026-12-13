@@ -2703,7 +2703,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
       {
         id: 'device-pairing:pair-req-1',
         kind: 'device-pairing',
-        title: 'A device is asking to pair',
+        title: 'A device is asking to connect',
         body: 'Test Phone is waiting for approval on this Station.',
         createdAt: new Date(requestNow - 1_000).toISOString(),
         updatedAt: new Date(requestNow - 1_000).toISOString(),
@@ -2732,7 +2732,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
       {
         id: 'device-pairing:pair-req-1',
         kind: 'device-pairing',
-        title: 'A device is asking to pair',
+        title: 'A device is asking to connect',
         body: 'A device is waiting for approval on this Station.',
         createdAt: new Date(requestNow - 1_000).toISOString(),
         updatedAt: new Date(requestNow - 1_000).toISOString(),

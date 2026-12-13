@@ -1,0 +1,11 @@
+{
+  "revision": "03b5a05ad9f4033469584d8fb0a78eb52323ece9",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the merged preview table. Chats and Side chats retain their entry points and ordinary access checks. The upstream Verification evidence text describes the Task Overview section, its review ID action, and the Flow delivery route-back. Both sets of preview claims match their owners.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked both guides that cite Settings. Their links still take readers to the Feature previews section, and their statements about preview gating and tool authority still apply to Chats, Side chats, and Task verification evidence.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked both guides that cite Settings. Their links still take readers to the Feature previews section, and their statements about preview gating and tool authority still apply to Chats, Side chats, and Task verification evidence.","inputs":["docs/user/settings.md"]}
+  ]
+}

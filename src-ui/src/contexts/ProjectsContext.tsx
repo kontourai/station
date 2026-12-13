@@ -144,6 +144,7 @@ export function useScopedProjectChatDefaultsQuery(
     isFetching: boolean;
     /** No answer and no error yet (a disabled read stays pending). */
     isPending: boolean;
+    refetch: ReturnType<typeof useProjectChatDefaultsQuery>['refetch'];
   };
 }
 
@@ -332,6 +333,7 @@ export interface ProjectMetadata {
    */
   runsAt?: ProjectRunsAt;
   actions?: readonly ProjectMemberAction[];
+  agents?: AgentId[];
 }
 
 export interface ProjectConfig extends ProjectMetadata {
@@ -355,7 +357,6 @@ export interface ProjectConfig extends ProjectMetadata {
   defaultEmbeddingModel?: string;
   similarityThreshold?: number;
   topK?: number;
-  agents?: AgentId[];
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
   overviewAutoResolveDays?: number;
   pullRequestWatch?: ProjectPullRequestWatchSettings;
@@ -402,6 +403,19 @@ export function useProjects(): {
       !isPlaceholderData &&
       data !== undefined,
   };
+}
+
+/**
+ * The Project list's own read outcome, for the one surface that has to tell a
+ * failed list from an empty one (the sidebar). `useProjects().projects` is
+ * `[]` for a failed list as much as for an empty one; this carries the
+ * failure, when the held rows arrived, and the way to ask again. Same query as
+ * `useProjects`, so it adds no request.
+ */
+export function useProjectsRead() {
+  const { data, error, errorUpdatedAt, dataUpdatedAt, fetchStatus, refetch } =
+    useScopedProjectsQuery();
+  return { data, error, errorUpdatedAt, dataUpdatedAt, fetchStatus, refetch };
 }
 
 export function useProject(

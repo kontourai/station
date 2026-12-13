@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the automation contract pointers: the guide links the contracts reference and names no poll stream member or refusal reason that changed.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

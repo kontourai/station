@@ -12,6 +12,7 @@ import {
   displayLines,
   displayText as sharedDisplayText,
 } from '@kontourai/station-shared/display-text';
+import { isEmptyMcpElicitationSchema } from '@kontourai/station-shared/tool-request-preview';
 import type { ProviderSession } from '../adapter-shape.js';
 import {
   addWorkspaceImageFile,
@@ -366,7 +367,9 @@ export function mapServerRequestToEvent(
           ? `Allow ${serverName} to run "${toolTitle}"`
           : `Allow ${serverName} MCP request`,
         description: extractString(payload.message) ?? undefined,
-        payload,
+        payload: isEmptyMcpElicitationSchema(payload.requestedSchema)
+          ? payload
+          : { ...payload, approvalOnceUnavailable: true },
       };
     }
     default:
@@ -429,7 +432,7 @@ export function resolveApprovalOutcome(
     case 'mcpServer/elicitation/request':
       if (
         (decision === 'accept' || decision === 'acceptForSession') &&
-        !isEmptyElicitationSchema(payload.requestedSchema)
+        !isEmptyMcpElicitationSchema(payload.requestedSchema)
       ) {
         return { decision: 'decline', result: { action: 'decline' } };
       }
@@ -447,20 +450,6 @@ export function resolveApprovalOutcome(
     default:
       throw new Error(`Unsupported Codex approval request method: ${method}`);
   }
-}
-
-function isEmptyElicitationSchema(schema: unknown): boolean {
-  if (!isRecord(schema) || schema.type !== 'object') return false;
-  if (!isRecord(schema.properties) || Object.keys(schema.properties).length) {
-    return false;
-  }
-  if (
-    schema.required !== undefined &&
-    (!Array.isArray(schema.required) || schema.required.length)
-  ) {
-    return false;
-  }
-  return schema.minProperties === undefined || schema.minProperties === 0;
 }
 
 /**

@@ -10,9 +10,8 @@ import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClient
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { STATION_PATH } from '../station/station-sections';
+import { STATION_PATH, stationSectionPath } from '../station/station-sections';
 import { SettingsToggle } from './feature-toggle';
-import { LanDiscoveryControl } from './LanDiscoveryControl';
 import { OwnAccessTokensPanel } from './OwnAccessTokensPanel';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
@@ -60,7 +59,23 @@ export function PairingSection() {
           </InlineLink>
         }
       />
-      {canInviteDevice && !managedRefusal && <LanDiscoveryControl />}
+      {/* Moved to the Station page, beside the devices it lets find this one. */}
+      {canInviteDevice && !managedRefusal && (
+        <PageRow
+          id="lan-discovery"
+          data-catalog-id="lan-discovery"
+          label="Let nearby devices find this Station"
+          description="On the Station page, under Devices with access."
+          control={
+            <InlineLink
+              to={stationSectionPath('devices')}
+              className="tap-target"
+            >
+              Open Devices with access
+            </InlineLink>
+          }
+        />
+      )}
       {isMobile && (
         <div {...settingsRow('open-last-station')} tabIndex={-1}>
           <SettingsToggle
@@ -99,7 +114,8 @@ export function PairingSection() {
         />
       ) : canInviteDevice ? null : (
         <p className="settings__section-note">
-          Scan a pairing code to connect this phone to another Station.
+          Scan a QR code or enter a pairing code to connect this phone to
+          another Station.
         </p>
       )}
       {/* #3557: a person's own tokens, beside the device they act from. It

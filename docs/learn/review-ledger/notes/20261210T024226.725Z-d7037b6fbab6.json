@@ -1,0 +1,9 @@
+{
+  "revision": "249e2a651df8c4a6cf4d38802d3a268033a84b20",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked Claude background task notice import against source mapping and the isolated HTTP replay. The replay returned a marker, a promptless provider start, and the reply's tool and text on its own turn ID.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the usage boundary and persisted ancestry. The live import returned one token-usage event for each closed turn, and the new explanation covers notice-triggered turns alongside person prompts.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

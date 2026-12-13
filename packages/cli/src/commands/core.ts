@@ -1354,6 +1354,12 @@ export async function runCoreCommand(
     return;
   }
 
+  if (command === 'milestones') {
+    const { runMilestonesCommand } = await import('./milestones.js');
+    await runMilestonesCommand(apiBase, parsed);
+    return;
+  }
+
   if (command === 'board' || command === 'boards') {
     const { runBoardCommand } = await import('./board.js');
     await runBoardCommand(command, apiBase, parsed);

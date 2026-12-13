@@ -72,15 +72,15 @@ function shortDeviceId(deviceId: string): string {
 
 /**
  * The Station UI path to a device's full-access grant, as the UI labels it:
- * the Station name at the top right opens the connection manager, whose
- * "Paired devices" list has "Change access" per device. It needs the
- * operator's own session (the Station desktop app on its host); a paired
- * browser cannot list devices, so the host command comes first. Fixed text:
- * no step names the device.
+ * Station › Devices with access, whose list has "Change access" per device
+ * (the path the client names in `devicePairing.ts`). It needs the operator's
+ * own session (the Station desktop app on its host); a paired browser cannot
+ * list devices, so the host command comes first. Fixed text: no step names the
+ * device.
  */
 const FULL_ACCESS_GRANT_UI_STEPS: readonly string[] = [
   "Open the Station desktop app on the Station's host.",
-  'Select the Station name (top right), then Paired devices.',
+  'Open Station › Devices with access.',
   'Select the device by its name, then Change access.',
   'Turn on Skip approval prompts, then Apply.',
 ];
@@ -229,7 +229,7 @@ function messageFor(
     `Full access was not applied. Only this Station's operator can allow full access, for ${who}.` +
     (grant.cli
       ? ` On the Station's host, the operator can run: ${grant.cli}`
-      : ' The operator can allow it in the Station desktop app on its host, under Paired devices.')
+      : ' The operator can allow it in the Station desktop app on its host, under Station › Devices with access.')
   );
 }
 

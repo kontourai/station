@@ -16,8 +16,11 @@ import {
   useCustomizeGroups,
 } from '../../views/customize/useCustomizeGroups';
 import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { ArrowDownGlyph, ArrowUpGlyph } from '../icons/Glyph';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { announcePin } from './pinAnnouncer';
 import { QuietRow } from './QuietRow';
 import './ProjectSidebarBoards.css';
@@ -47,7 +50,7 @@ function buttonBefore(container: HTMLElement): HTMLElement | null {
 
 /**
  * One pinned row: the item's own link with its own attention dot, and its
- * menu. The menu is the shared floating `RowMenu`, so it covers the rows
+ * menu. The menu is the shared floating `AnchoredMenuActions`, so it covers the rows
  * below it instead of pushing them: Move up and Move down act on those rows,
  * and they must stay where they are while the menu is open. The rail draws
  * neither the `⋯` nor the menu.
@@ -73,7 +76,7 @@ function PinnedRow({
   isMobile: boolean;
   open: boolean;
   rowRef: RefObject<HTMLDivElement | null>;
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   /** Why the menu's items cannot run, when pins cannot be changed. */
   menuNote?: string;
   onSelect: () => void;
@@ -103,7 +106,7 @@ function PinnedRow({
           onContextMenu={onContextMenu}
         />
         {!collapsed && (
-          <RowMenu
+          <AnchoredMenuActions
             items={menuItems}
             note={menuNote}
             label={`${entry.label} actions`}
@@ -193,7 +196,7 @@ export default function PinnedRows({
   const menuFor = (
     entry: CustomizeNavEntry,
     index: number,
-  ): readonly RowMenuItem[] => [
+  ): readonly AnchoredMenuAction[] => [
     {
       id: 'unpin',
       label: 'Unpin from sidebar',

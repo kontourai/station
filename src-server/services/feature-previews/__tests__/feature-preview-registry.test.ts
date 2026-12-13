@@ -80,14 +80,18 @@ describe('FeaturePreviewRegistry', () => {
 
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
+      expect.objectContaining({ id: 'several-model-start', enabled: false }),
+      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({
+        id: 'station-fleet-dashboard',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'navigation-history', enabled: false }),
+      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
+      expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
@@ -95,25 +99,34 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
+      expect.objectContaining({
+        id: 'engine-launch-settings',
+        label: 'Engine program and environment',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
+      expect.objectContaining({ id: 'several-model-start', enabled: false }),
+      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({
+        id: 'station-fleet-dashboard',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'navigation-history', enabled: false }),
+      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
+      expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
@@ -121,13 +134,18 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
+      expect.objectContaining({
+        id: 'engine-launch-settings',
+        label: 'Engine program and environment',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -183,14 +201,18 @@ describe('FeaturePreviewRegistry', () => {
 
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({
-        id: 'continue-interrupted-turn',
-        enabled: false,
-      }),
+      expect.objectContaining({ id: 'several-model-start', enabled: false }),
+      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'inbox-task-questions', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({
+        id: 'station-fleet-dashboard',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'navigation-history', enabled: false }),
+      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
+      expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
@@ -198,13 +220,18 @@ describe('FeaturePreviewRegistry', () => {
         id: 'inline-browser-activity',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'visual-skills', enabled: false }),
       expect.objectContaining({
         id: 'integration-content-trust',
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
+      expect.objectContaining({
+        id: 'engine-launch-settings',
+        label: 'Engine program and environment',
+        enabled: false,
+      }),
+      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

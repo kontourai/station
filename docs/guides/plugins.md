@@ -17,11 +17,10 @@ availability. Moving the remaining built-in experiences into plugin packages
 is an [accepted direction](../design/shell-plugins-distributions.md), not a
 completed migration.
 
-Plugin-contributed Knowledge Kit store roots are not currently supported. The proposed read-only
-root and reader boundary, including lifecycle and filesystem-safety requirements, is documented in
-[Plugin-contributed Knowledge stores](../design/plugin-knowledge-store-contributions.md). That
-proposal is awaiting owner/architecture ratification and is not a manifest field that plugins can
-use yet.
+Plugins can declare Project Knowledge namespaces. The kernel owns Knowledge
+Kit store roots and adapter registration. The
+[store projection proposal](../design/plugin-knowledge-store-contributions.md)
+requires a zero-write reader, opaque binding, and generation fencing.
 
 For the shortest path from scaffold to install, start with [Build Your First Plugin](./build-your-first-plugin.md) and use this document as the full reference.
 Distribution owners can control whether a plugin layout is shown, enabled, or
@@ -62,7 +61,7 @@ Before any of that, the UI reads `GET /api/plugins` up to three times, with
 8, 16 and 24 second deadlines and a 1 second pause between reads, when a read
 times out, fails in transit or gets a 5xx. Plugin layout tabs show a loading
 state meanwhile. Against a Station that accepts the connection and then hangs,
-that is about 50 seconds before a tab reports **Extensions could not load**,
+that is about 50 seconds before a tab reports **Couldn't load extensions**,
 with a **Retry** button; a Station that is down refuses at once, and the three
 reads finish in about 2 seconds. A refused read (4xx) is not retried. After
 that, while the connection stays healthy, completed health probes (every 10
@@ -70,7 +69,7 @@ seconds, for a probed Station and for the desktop app's own managed Station
 alike) re-read an inventory that failed for one of those passing reasons. The
 re-read runs on the 1st, 3rd, 7th and 15th probe after the failure and every
 8th after that; probes during a re-read do not count. It runs in the
-background: the tab keeps showing **Extensions could not load** and **Retry**
+background: the tab keeps showing **Couldn't load extensions** and **Retry**
 until a re-read succeeds, then shows the plugin. Pressing **Retry** during a
 background re-read shows the loading state at once and reads again after the
 running re-read ends, like any other reload.
@@ -213,40 +212,60 @@ Both actual [Home](../../src-ui/src/views/HomeView.tsx) and
 [Inbox/Chat](../../src-ui/src/components/chat-dock/ChatDock.tsx) callers use
 [RequiredSlotHost](../../src-ui/src/workspace-panes/RequiredSlotHost.tsx).
 A failing override renders the default without a recovery signal. The pure
-resolver returns `safeMode: true` when the default is unavailable. Home’s
-production caller reports selection refusal with an explanation and Close Home,
-using the same continuation-or-Settings target as pane recovery. Chat mounts its
-built-in directly; neither caller currently computes a module-load failure.
-Default render errors instead reach
-[WorkspacePaneFrame](../../src-ui/src/workspace-panes/WorkspacePaneFrame.tsx),
-which retains Retry, failure details and the pane's Close/Minimize actions.
-Home's Close returns to its continuation, or Settings when none is available.
-The [renderer diagnostic channel](../../src-ui/src/workspace-panes/requiredSlotRecovery.tsx)
-reports `{ slot, defaultFiller, reason }` for selection refusal and after
-three default boundary catches in the same pane occurrence, including render,
-layout-effect, passive-effect and update failures. Chat’s Close clears the
-conversation and remounts empty Chat; if that remount crashes it counts too.
-Home’s Close navigates away. The third catch emits once per slot and occurrence.
-Healthy renders, elapsed time, and conversation changes do not reset the count.
-Removing an occurrence from the host document, or switching the host to another
-document, prunes its history. A standalone frame retains history until that
-frame unmounts. Chat placements without a pane frame report no repeated-render
-diagnostic.
-Even after that diagnostic, the frame keeps its recovery actions.
+resolver returns `safeMode: true` when the default is unavailable. The
+[shell boot check](../../src-ui/src/app-shell/ShellBootBoundary.tsx) imports
+the actual Home and Inbox/Chat modules and checks Home's built-in renderer
+selection before the plugin registry opens. A failed import or unavailable
+default opens Safe mode. Home is the working layout when a project has no
+usable layout. An empty project list is a valid Home state. The
+[shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
+keeps **Retry**, failure details and available pane actions when a built-in
+surface fails. When two explicit retries of the same failure sequence fail,
+the shell reloads a clean document at `/safe-mode`. A successful render
+clears the sequence. **Close** ends the sequence. Home returns to its
+continuation or Settings, and Chat can clear the failed conversation. Other
+panes and Home overrides keep their own recovery.
 
-There is no `station:required-slot-safe-mode` window event. Module-local
-subscribers reduce accidental forgery/suppression through DOM events, but
-in-page plugins share the renderer realm: **these diagnostics are not recovery
-authority**. Slice f must obtain its signal through a kernel-owned channel,
-never this callback or a window event. Kernel recovery UI, explicit safe-mode
-entry and authoritative retry accounting remain slice f work. The server's
-installation response cannot attest browser load/render health.
+In-page plugins share the renderer realm. The shell checks failure state
+inside the built-in boundary and counts browser-trusted activation of its
+Retry button. The required boundaries register during boot, before plugin
+admission. Window events, renderer diagnostics and scripted clicks cannot
+start, advance or reset the sequence. The clean recovery document is the
+isolation boundary.
 
 Boundary and read-through migration proof lives in
 [`required-slots.test.ts`](../../src-server/routes/plugins/__tests__/required-slots.test.ts).
-Component tests cover fallback, recovery signaling and the actual Home and
-Chat caller wiring. These tests do not qualify bundled-plugin extraction,
-independent security review or hosted release behavior.
+Component tests cover the Home and Chat caller wiring. The
+[Chromium journeys](../../tests/shell-safe-mode.spec.ts) cover the legacy
+Home grant, the live override and recovery with zero plugin bundle requests.
+Bundled Home and Inbox/Chat extraction remains tracked in #3010 and #3011.
+
+### Safe mode
+
+Open `/safe-mode` on the Station's web origin, choose **Enter Safe mode**
+under **Settings → System**, or start the Station with
+`station start --safe-mode`. In the desktop app, use **Settings → System**
+for the app window. Opening the web URL opens recovery in the browser.
+A direct server launch can set
+`STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
+operator leaves Safe mode or the server starts without it.
+
+If the initial recovery check fails, choose **Retry** to check again.
+
+The recovery screen uses normal sign-in and Station access checks. The
+operator can see installed packages and choose **Disable browser code**
+for a broken plugin. The choice applies to all windows on their next
+registry load. Station keeps the plugin installed with its data and grants,
+and records the setting under `config/disabled-plugin-bundles/` in the
+Station home. Use the same screen to enable its browser code again. Choose
+**Leave Safe mode** to open a fresh shell and recheck the required surfaces.
+
+Safe mode makes no installed or draft plugin bundle requests. Installed
+browser assets are also refused by the server when startup Safe mode is in
+effect or when that plugin's browser code is disabled. Both recovery choices
+also withhold that plugin's [operational contributions preview](#operational-source-declarations).
+Existing server-side integrations keep their lifecycle and permissions. Plugin installation
+reserves the `safe-mode` identity.
 
 ## Directory Structure
 
@@ -314,6 +333,63 @@ The portable fields sit at the root; everything Station reads sits under
 ```
 
 An Agent Plugins manifest refuses the legacy `layout` and `layouts` fields.
+
+### Let a pane be an app of its own
+
+A pane needs no new field to be an app in a person's sidebar. Station reads
+it from the pane you already declare
+(`isWorkspacePaneAppScreen` in `@kontourai/station-contracts/workspace-pane`):
+
+- its renderer is a `plugin-component` that the plugin attributes to itself
+  (`provenance.pluginId`);
+- `placement.supportedRegions` includes `primary` or `standalone`;
+- at least one mode needs no host context. A `contextRequirement` that names
+  `project`, `task`, `session`, `run`, `workspace` or `source` needs one;
+  `requiredProviders` and `requiredAgents` do not.
+
+The scaffold above declares `"contextRequirement": { "project": true }`, so
+that pane opens only inside a project. To also make it an app, add a mode
+without that requirement, for example `{ "id": "app" }`, and make the
+component work with no project: it renders on the person's own Board, where
+the SDK supplies no project.
+
+With the **Plugin apps** Feature Preview on (`pane-apps`), **Apps › Library**
+shows **Add to my apps** beside each eligible pane under **What it adds**.
+Choosing it creates the person's own Board with one tab that renders the pane
+(`POST /api/me/layouts/from-plugin-pane`, gated on the `pluginPaneApps`
+capability). The Board takes the pane's name, icon and description, appears
+under **Apps** in the sidebar and opens at `/boards/<slug>`. Adding the same
+pane again opens the Board it already made. A pane whose every mode needs a
+project is refused, and a plugin the person cannot see answers as not
+installed. The person can rename or delete the Board like any other.
+
+Apps › Discover reads the same rule: a plugin's **Opens as** facet says
+**Screen** for a pane exactly when Library would offer **Add to my apps** for
+it. Any other pane placed in `primary` or `standalone` opens inside a project.
+
+A plugin layout is an app the same way. With the preview on, its row under
+**What it adds** also shows **Add to my apps**
+(`POST /api/me/layouts/from-plugin-layout`, gated on the `pluginLayoutApps`
+capability), and the install review asks **Where it goes**: your sidebar,
+checked by default, and optionally a project as a view. The Board keeps the
+layout's tabs and agents. A layout that needs a repository is offered only as a
+project view.
+
+An installed app's detail in **Apps › Library** reads the same facts Apps ›
+Discover shows, from your manifest and layouts (`GET /api/plugins` row `app`):
+its tab names, what it brings (agents, the distinct prompts its actions send,
+knowledge, required tool servers), the `capabilities` it declares in plain
+words, where its screen runs and where it can open. Station lists only what the
+manifest declares; it cannot see which SDK hooks your code calls.
+
+With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+**Open beside chat**, **Add to a project as a view…** for a plugin that brings
+a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
+**Apps › Library**) and **Remove…**, which removes the person's Board and
+leaves the plugin installed. The app's screen names the app before its tabs,
+and a chat its code opens with `useSendToChat` or `useLaunchChat` is labelled
+**Sent from** the app. That screen has no project, so it shows no layout
+prompt actions.
 
 ### Legacy root manifest
 
@@ -389,6 +465,9 @@ Common fields:
 | `workspacePaneHost` | WorkspacePaneHostContributionV1 | no | Inert package-level action and Agent-selection declarations; the server owns admission and authorization |
 | `providers` | array | no | Server-side provider modules to load |
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
+| `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
+| `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -419,6 +498,7 @@ the namespace it believes it owns. Install refuses these names outright:
 ```
 check-updates   command-effects   fetch   home-role   host-approvals
 install         preview           reload            validate    visibility
+operational-contributions
 ```
 
 The [reserved-identity list](../../src-server/services/plugins/reserved-plugin-identities.ts)
@@ -676,8 +756,15 @@ appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
 that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add**, then
+contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
 select the installed layout and open it from the project's layout cards.
+
+A plugin whose screen is a pane rather than a layout reaches you the same two
+ways. If the pane needs no project, choose **Add to my apps** beside it in
+**Apps › Library** (with the **Plugin apps** preview on) to put it in your
+sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
+A pane that accepts a project is added to that project: open the project,
+expand **Open workspace** and choose **Add pane**.
 
 Removing a plugin from Discover or Library asks first, with the same question
 in both places; once confirmed it removes the installed contribution and
@@ -686,6 +773,16 @@ preserved so a reinstall restores the same project choice; until then, opening
 one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
+
+With the **Plugin apps** preview on, the same question also names your apps
+that **Add to my apps** made from the plugin's panes. The ones you have not
+changed are removed from your sidebar once the plugin is. One you renamed or
+gave more tabs is yours: it stays, shows the unavailable state, and the
+question says so. Only your own apps are affected; another person's stay until
+they delete them. A copy of an app, or a Board you built yourself, is never
+removed this way. If the apps cannot be removed, Station says so and they stay
+in your sidebar. Reinstall the plugin and choose **Add to my apps** again to
+get an app back.
 
 If installed files remain but `plugin.json` is missing or rejected, Apps › Library
 keeps the folder visible with a **Rejected** badge, the validation reason, and
@@ -1160,6 +1257,35 @@ This imperative API requires the clean persisted Agent ID. Unlike
 `useSendToChat`, it does not accept a plugin-qualified reference. Failed
 operations throw; it does not return the outer `success`/`response` envelope.
 
+#### Calling your plugin's own MCP server
+
+A server declared in the plugin's `mcp.json` is registered under a derived
+name, not the key you gave it: `agent-plugin-` followed by the first 24 hex
+characters of the SHA-256 of `<plugin name>\0<server key>`
+([`toolId`](../../src-server/services/plugins/agent-plugin-loader.ts)). Its
+tools are named `<that id>_<tool>`. Use the full names wherever a server or
+tool is named:
+
+- the Agent's `tools.mcpServers` and `tools.autoApprove`;
+- the tool name passed to `callTool`.
+
+Renaming the plugin or the server key changes all of them, so compute the id
+in a test rather than copying it by hand.
+
+Station replaces the text of any tool result marked `isError` with the generic
+"MCP tool call failed" before it reaches a caller: `callTool` rejects with that
+message, and Agents receive the same text
+([`requireToolServerResult`](../../src-server/services/plugins/tool-server-oauth.ts)).
+A server's error text can carry secrets, so it is never passed on. When a
+person or an Agent should read the reason (bad input, a page that refused a
+read), return it as an ordinary result, for example
+`{ "refused": true, "message": "…" }`, and let the pane turn that into an
+error.
+
+[kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
+plugin with an Agent, a bundled MCP server called from both the Agent and its
+pane, scheduler jobs and Station browser use, with tests for each part.
+
 ### Server-Side Fetch Proxy
 
 `useServerFetch()` is exported but is not a working production proxy in the
@@ -1313,8 +1439,8 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 | Tier | Behavior | Permissions |
 |------|----------|-------------|
 | `passive` | Auto-granted on install, no prompt | `navigation.dock` |
-| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat` |
-| `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload` |
+| `active` | Requires user consent | `network.fetch`, `agents.invoke`, `tools.invoke`, `ui.confirm`, `layout.primaryChat`, `standing-agents.templates.register` |
+| `trusted` | Requires approval on a separate Station host page | `providers.register`, `system.config`, `plugin.server`, `events.subscribe`, `events.read-payload`, `chat.channels.register`, `automations.triggers.register` |
 
 ### Declaring Permissions
 
@@ -1471,6 +1597,17 @@ An install carries the approval a preview produced (station#4288). `POST
 is staged, so preview first — it is the only thing that reports the
 `contentDigest` the install has to name.
 
+A contributed Agent whose `agent.json` names no `execution.agentConnectionId`
+runs on Station's own engine. With the `plugin-agent-engine-choice` Feature
+Preview on, the install instead records an engine for it as the person's
+choice: the one Station's default Agent uses, or one picked in the preview
+(`agentEngines`; see [install](../reference/api.md#install-plugin)). Authors
+need not, and cannot portably, name a connection id. A registry install
+(Apps › Discover, `POST /api/registry/plugins/install`) shows the same
+**Engine** row and takes the same `agentEngines`, behind the
+`pluginRegistryAgentEngines` capability; see
+[registry install](../reference/api.md#install-plugin-from-registry).
+
 Echo the preview's `grantRevision` for the parent and each dependency approval,
 as the [CLI installer](../../packages/cli/src/commands/install.ts) does. These
 are opaque revisions, not values the client invents: they bind the decision to
@@ -1554,6 +1691,12 @@ DELETE /api/plugins/:name
 # Check for updates across all plugins
 GET /api/plugins/check-updates
 ```
+
+Update has no review step. With the `plugin-agent-engine-choice` Feature
+Preview on, an Agent that the new version adds and that names no engine gets
+the engine Station's default Agent uses, recorded as at install. Agents that
+were already installed keep what they run on, and a recorded engine choice is
+never replaced. Change an Agent's engine under **Agents**.
 
 Apps › Library shows when an update check was unavailable or incomplete and offers
 a retry. A partial check keeps any updates it found. The view confirms that
@@ -1976,6 +2119,60 @@ Promise remains a live fence: Station will not invoke it again, replace its
 server module, or report subscription shutdown complete until that Promise
 settles. Retention gaps remain host-visible and are never silently acknowledged
 by plugin code.
+
+### Operational source declarations
+
+An Agent Plugins 1.0 package declares these fields under
+`extensions["io.kontourai.station"]`. A legacy manifest puts them at the root.
+
+```json
+{
+  "chatChannels": [{ "id": "matrix", "version": 1 }],
+  "automationTriggers": [{ "id": "review-requested", "version": 1 }],
+  "agents": [{ "slug": "reviewer", "source": "./reviewer.json" }],
+  "standingAgentTemplates": [
+    { "id": "review-kit", "version": 1, "title": "Review kit", "agentId": "reviewer" }
+  ]
+}
+```
+
+Each array accepts up to 16 entries with distinct local ids. Use 1–64
+lowercase ASCII letters, digits, periods, or hyphens, with an alphanumeric
+first and last character and no repeated periods or hyphens. The numeric
+version is `1`. Extra keys, including module paths, URL or credential fields,
+target ids and execution actions, invalidate the declaration. A template's
+title is single-line and at most 120 UTF-16 units. Its `agentId` must match
+exactly one Agent declared by the same plugin. Catalog discovery also requires
+that Agent to be installed and loadable. An invalid declaration fails validation
+in a legacy manifest. For Agent Plugins 1.0, Station disables the invalid
+Station extension and can still load independently valid portable content.
+
+Nonempty lists add `chat.channels.register` (trusted),
+`automations.triggers.register` (trusted), or
+`standing-agents.templates.register` (active) to the consent review. Station
+binds grants to the reviewed bytes.
+
+Enable **Plugin operational contributions** under **Settings → Advanced →
+Feature previews**. The Station operator can then read
+`GET /api/plugins/operational-contributions`. The response contains
+`automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
+on each entry. Use the pair of `pluginId` and local `id` as its identity.
+Discovery reads manifest data only. The operator still configures rules,
+triggers, execution targets, and Standing Agent enrollment through their
+kernel-owned surfaces.
+
+Custom transport delivery requires an embedding host that supplies
+`chatChannelAdapters` to `StationRuntime`. Each adapter uses version 1,
+ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
+exposes channel binding, identity linking, and kill switches through host
+composition only. Operator UI and routes for those controls are still pending.
+Station checks the installed declaration, grant, channel binding, and kill
+switch before delivery. Turning off the preview, starting in safe mode,
+disabling the plugin in recovery, withdrawing consent, or removing the plugin
+blocks new sends and catalog discovery for that plugin. The host can still
+revoke existing identity links for configured adapters. A send already handed
+to the transport can finish and record its result.
+See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
 ## Agent Config (agent.json)
 

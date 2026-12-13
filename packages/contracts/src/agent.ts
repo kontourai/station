@@ -83,6 +83,8 @@ export type AgentSource = 'local' | 'acp';
 
 export interface AgentTools {
   mcpServers: string[];
+  /** Server-assigned identity of each reviewed tool server attachment. */
+  mcpServerInstances?: Record<string, string>;
   /** Add to harness MCPs, or replace its configured list. Absent preserves legacy behavior. */
   mcpMode?: 'add' | 'replace';
   /** MCP loading preference; supported by Claude native tool search. */

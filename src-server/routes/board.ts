@@ -1,8 +1,17 @@
-import type { BoardWidgetSize } from '@kontourai/station-contracts/board';
 import {
   BOARD_WIDGET_SIZES,
+  type Board,
+  type BoardWidgetSize,
   isBoardReference,
+  isMcpAppPreviewReference,
+  MCP_APP_PREVIEW_WIDGET_PREFIX,
+  type McpAppPreviewReference,
+  type RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
+import {
+  HTML_REPLY_PUBLICATION_ID_PREFIX,
+  type HtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
 import {
   type UIBlock,
   UIBlockProvenanceRefusedError,
@@ -19,7 +28,9 @@ import {
   BoardUnavailableError,
   BoardWidgetNameConflictError,
   BoardWidgetNotFoundError,
+  mcpAppPreviewWidgetName,
 } from '../services/board/board-store.js';
+import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
 import { getBody, validate } from './schemas/schemas.js';
 
 /**
@@ -57,6 +68,20 @@ import { getBody, validate } from './schemas/schemas.js';
 export interface BoardRouteAuthorization {
   canReadSession: (sessionId: string, request: Request) => boolean;
   taskExists: (projectId: string, taskId: string) => boolean;
+  resolveHtmlReplyPin?: (
+    page: HtmlReplyReference,
+    board: BoardReferenceInput,
+    request: Request,
+  ) => { publicationToolCallId?: string } | undefined;
+  readMcpAppPreview?: (
+    source: McpAppPreviewReference,
+    request: Request,
+  ) => RecordedMcpAppPreview | undefined;
+  authorizeMcpAppPreviewPin?: (
+    source: McpAppPreviewReference,
+    board: BoardReferenceInput,
+    request: Request,
+  ) => string | undefined;
   /**
    * #2377 slice B: whether this request may read (`view`) or change
    * (`edit`) the board of a Task in `projectId`. A station-control agent
@@ -196,17 +221,42 @@ const sizeSchema = z.enum(
   BOARD_WIDGET_SIZES as unknown as [BoardWidgetSize, ...BoardWidgetSize[]],
 );
 
-const pinSchema = z
-  .object({
-    reference: referenceSchema,
-    name: boundedTextSchema(512),
-    tabId: boundedTextSchema(160).optional(),
-    tabTitle: boundedTextSchema(512).optional(),
-    size: sizeSchema.optional(),
-    after: boundedTextSchema(512).optional(),
-    block: blockInputSchema,
-  })
-  .strict();
+const pinSchema = z.union([
+  z
+    .object({
+      reference: referenceSchema,
+      name: boundedTextSchema(512).refine(
+        (name) =>
+          !name.startsWith(HTML_REPLY_PUBLICATION_ID_PREFIX) &&
+          !name.startsWith(MCP_APP_PREVIEW_WIDGET_PREFIX),
+        'The widget name uses a reserved visual reply prefix.',
+      ),
+      tabId: boundedTextSchema(160).optional(),
+      tabTitle: boundedTextSchema(512).optional(),
+      size: sizeSchema.optional(),
+      after: boundedTextSchema(512).optional(),
+      block: blockInputSchema,
+    })
+    .strict(),
+  z
+    .object({
+      reference: referenceSchema,
+      htmlReply: z
+        .object({
+          version: z.literal(1),
+          sessionId: z.string().min(1).max(512),
+          pageId: z.string().uuid(),
+        })
+        .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      reference: referenceSchema,
+      mcpAppPreview: z.custom<McpAppPreviewReference>(isMcpAppPreviewReference),
+    })
+    .strict(),
+]);
 const unpinSchema = z
   .object({ reference: referenceSchema, name: boundedTextSchema(512) })
   .strict();
@@ -333,6 +383,27 @@ export function createBoardRoutes(
     );
   }
 
+  function visibleBoard(board: Board, request: Request): Board {
+    const decisions = new Map<string, boolean>();
+    const widgets = board.widgets.filter(({ mcpAppPreview }) => {
+      if (!mcpAppPreview) return true;
+      const id = mcpAppPreview.sessionId;
+      if (!decisions.has(id))
+        decisions.set(id, authz.canReadSession(id, request));
+      return decisions.get(id);
+    });
+    if (widgets.length === board.widgets.length) return board;
+    const positions = new Map<string, number>();
+    return {
+      ...board,
+      widgets: widgets.map((widget) => {
+        const position = positions.get(widget.tabId) ?? 0;
+        positions.set(widget.tabId, position + 1);
+        return { ...widget, position };
+      }),
+    };
+  }
+
   /**
    * Fix round B2: resolve + authorize BEFORE any store I/O. Returns the
    * refused response, or `null` when the caller may proceed — mirroring
@@ -396,7 +467,31 @@ export function createBoardRoutes(
     if (invalid) return invalid;
     const denied = authorizeReference(c, reference);
     if (denied) return denied;
-    return json(c, await respond(() => store.read(reference)));
+    c.header('Cache-Control', 'no-store');
+    return json(
+      c,
+      await respond(async () =>
+        visibleBoard(await store.read(reference), c.req.raw),
+      ),
+    );
+  });
+
+  app.get('/mcp-app-preview', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const source = {
+      version: 1,
+      sessionId: c.req.query('sessionId'),
+      eventId: c.req.query('eventId'),
+    };
+    if (!isMcpAppPreviewReference(source))
+      return c.json(
+        { success: false, error: 'Invalid MCP App preview reference.' },
+        400,
+      );
+    const preview = authz.readMcpAppPreview?.(source, c.req.raw);
+    return preview
+      ? c.json({ success: true, data: preview })
+      : c.json({ success: false, error: 'MCP App preview not found.' }, 404);
   });
 
   app.post('/pin', validate(pinSchema), async (c) => {
@@ -405,6 +500,87 @@ export function createBoardRoutes(
     if (invalid) return invalid;
     const denied = authorizeReference(c, body.reference);
     if (denied) return denied;
+    if ('mcpAppPreview' in body) {
+      const source = body.mcpAppPreview;
+      const authorize = () => {
+        const toolCallId = authz.authorizeMcpAppPreviewPin?.(
+          source,
+          body.reference,
+          c.req.raw,
+        );
+        if (!toolCallId)
+          throw new BoardWidgetNotFoundError('MCP App preview not found.');
+        return toolCallId;
+      };
+      try {
+        const toolCallId = authorize();
+        const { board } = await store.pin(body.reference, {
+          name: mcpAppPreviewWidgetName(source),
+          size: 'full',
+          mcpAppPreview: source,
+          authorize,
+          block: acceptUIBlockProvenance(
+            {
+              type: 'card',
+              title: 'MCP App preview',
+              body: 'Saved from a conversation.',
+              fields: [{ label: 'Completion', value: source.eventId }],
+            },
+            [{ kind: 'toolCallId', toolCallId }],
+            undefined,
+            'board_pin',
+          ),
+        });
+        return c.json({ success: true, data: visibleBoard(board, c.req.raw) });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        return json(c, { ok: false, failure: routeError(error) });
+      }
+    }
+    if ('htmlReply' in body) {
+      const page = body.htmlReply;
+      const toolCallId = `${HTML_REPLY_PUBLICATION_ID_PREFIX}${page.pageId}`;
+      const authorize = () => {
+        const source = authz.resolveHtmlReplyPin?.(
+          page,
+          body.reference,
+          c.req.raw,
+        );
+        if (!source)
+          throw new BoardWidgetNotFoundError('Visual reply not found.');
+        return source;
+      };
+      try {
+        const { publicationToolCallId } = authorize();
+        const { board } = await store.pin(body.reference, {
+          name: toolCallId,
+          size: 'full',
+          htmlReply: page,
+          authorize,
+          block: acceptUIBlockProvenance(
+            {
+              type: 'card',
+              title: 'Visual reply',
+              body: 'Saved from a conversation.',
+              ...(publicationToolCallId
+                ? { fields: [{ label: 'Page', value: page.pageId }] }
+                : {}),
+            },
+            publicationToolCallId
+              ? [{ kind: 'toolCallId', toolCallId: publicationToolCallId }]
+              : undefined,
+            undefined,
+            'board_pin',
+          ),
+        });
+        return c.json({ success: true, data: visibleBoard(board, c.req.raw) });
+      } catch (error) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
+        return json(c, { ok: false, failure: routeError(error) });
+      }
+    }
     return json(
       c,
       await respond(async () => {
@@ -433,7 +609,7 @@ export function createBoardRoutes(
           size: body.size,
           after: body.after,
         });
-        return board;
+        return visibleBoard(board, c.req.raw);
       }),
     );
   });
@@ -444,7 +620,12 @@ export function createBoardRoutes(
     if (invalid) return invalid;
     const denied = authorizeReference(c, body.reference);
     if (denied) return denied;
-    return json(c, await respond(() => store.unpin(body.reference, body.name)));
+    return json(
+      c,
+      await respond(async () =>
+        visibleBoard(await store.unpin(body.reference, body.name), c.req.raw),
+      ),
+    );
   });
 
   app.post('/move', validate(moveSchema), async (c) => {
@@ -455,11 +636,14 @@ export function createBoardRoutes(
     if (denied) return denied;
     return json(
       c,
-      await respond(() =>
-        store.move(body.reference, body.name, {
-          tabId: body.tabId,
-          after: body.after,
-        }),
+      await respond(async () =>
+        visibleBoard(
+          await store.move(body.reference, body.name, {
+            tabId: body.tabId,
+            after: body.after,
+          }),
+          c.req.raw,
+        ),
       ),
     );
   });

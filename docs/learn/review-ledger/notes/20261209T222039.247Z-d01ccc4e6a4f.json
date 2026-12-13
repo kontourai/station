@@ -1,0 +1,7 @@
+{
+  "revision": "d14e249be53174751e80d21890b9c7cfe3d713e4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the sizes-route count walks only a linked checkout under the tracked temporary Git fixture. The test-path guard now classifies that walk; the guard and the testing guidance otherwise behave as described.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

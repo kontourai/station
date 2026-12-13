@@ -54,6 +54,7 @@ interface Recorded {
   path: string;
   internal: boolean;
   body?: unknown;
+  query?: string;
 }
 const recorded: Recorded[] = [];
 let server: ReturnType<typeof serve>;
@@ -66,6 +67,7 @@ beforeAll(async () => {
       method: c.req.method,
       path: c.req.path,
       internal: c.req.header(INTERNAL_API_TOKEN_HEADER) !== undefined,
+      ...(c.req.query('inspect') ? { query: new URL(c.req.url).search } : {}),
       ...(c.req.path.endsWith('/assessment') && c.req.method !== 'GET'
         ? { body: await c.req.json() }
         : {}),
@@ -469,6 +471,85 @@ function policyServerIds(name: string): readonly PolicyServerId[] {
 }
 
 describe('the authority table routes are the routes the tools call', () => {
+  test('Board dry-run returns the authoring surface and actionable errors without a Board write', async () => {
+    const options = claudeInProcessStationControlOptions(() => resolveRecord);
+    const instance = options.createInProcessStationControl('board-inspection');
+    const { transport, request } = memoryTransport();
+    await instance.connect(transport);
+    try {
+      await request(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      const candidate = {
+        version: 1,
+        name: 'Daily',
+        description: '',
+        sections: [
+          {
+            id: 'work',
+            kind: 'tasks',
+            title: 'Work',
+            width: 'half',
+            limit: 31,
+          },
+        ],
+      };
+      const inspect = (id: number, args: Record<string, unknown>) =>
+        request(id, 'tools/call', {
+          name: 'get_personal_board',
+          arguments: args,
+        });
+      const callsBeforeDryRun = recorded.length;
+      const invalid = await inspect(2, { candidate });
+      expect(JSON.parse(invalid.result.content[0].text)).toMatchObject({
+        success: true,
+        data: {
+          surface: {
+            sectionKinds: {
+              tasks: 'tasks',
+              recentWork: 'recent-work',
+              links: 'links',
+            },
+            widths: ['half', 'full'],
+            itemsPerSection: { min: 1, max: 30 },
+            link: {
+              protocols: ['https:', 'http:'],
+              stationPath: { forbiddenPrefix: '//' },
+            },
+          },
+          candidate: {
+            valid: false,
+            issues: [
+              {
+                path: ['sections', 0, 'limit'],
+                message: expect.stringContaining('30'),
+              },
+            ],
+          },
+        },
+      });
+      candidate.sections[0].limit = 30;
+      const valid = await inspect(3, { candidate });
+      expect(JSON.parse(valid.result.content[0].text)).toMatchObject({
+        data: { candidate: { valid: true, issues: [] } },
+      });
+      expect(recorded).toHaveLength(callsBeforeDryRun);
+      await inspect(4, { slug: 'daily', expectedRevision: HEX64 });
+      expect(recorded.slice(callsBeforeDryRun)).toEqual([
+        {
+          method: 'GET',
+          path: '/api/me/boards/daily',
+          internal: true,
+          query: `?inspect=surface&revision=${HEX64}`,
+        },
+      ]);
+    } finally {
+      await instance.close();
+    }
+  });
+
   test('conversation inbox filters use person work state and preserve partial coverage', async () => {
     const options = claudeInProcessStationControlOptions(() => resolveRecord);
     const instance = options.createInProcessStationControl('inbox-filter');

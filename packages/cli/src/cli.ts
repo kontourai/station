@@ -421,6 +421,7 @@ const CORE_COMMANDS = [
   'agents',
   'sessions',
   'activity',
+  'milestones',
   'approvals',
   'security',
   'operate',
@@ -445,6 +446,7 @@ const SURFACE_COMMANDS = [
   'notifications',
   'monitoring',
   'schedule',
+  'setup-bundle',
   'automation',
   'runs',
   'review',
@@ -1086,6 +1088,7 @@ function buildProgram(
       });
     }
     await start({
+      safeMode: args.includes('--safe-mode'),
       serverPort: lifecycleArgs.serverPort,
       uiPort: lifecycleArgs.uiPort,
       consentPort: lifecycleArgs.consentPort,
@@ -1632,7 +1635,10 @@ export async function runCli(
   const [command, ...args] = argv;
   const recoveryObservation = command === 'home' && args[0] === 'recovery-plan';
   const interactive =
-    dependencies.isInteractive ?? Boolean(process.stdin.isTTY);
+    dependencies.isInteractive ??
+    Boolean(
+      process.stdin.isTTY && (command !== 'service' || process.stdout.isTTY),
+    );
 
   if (runPassiveCli(argv)) return;
 
@@ -1674,7 +1680,9 @@ export async function runCli(
   // published bundle they refuse by name (see `./distribution.ts`) rather than
   // half-running against whatever directory the user is standing in. `--help`
   // for those verbs is answered above.
-  assertCommandAvailable(command!, args);
+  // The packaged host menu admits only its individually checked actions.
+  if (!(command === 'service' && !args.length && interactive))
+    assertCommandAvailable(command!, args);
 
   // Every Station request gets a deadline from here on, so a listening-but-
   // silent server fails loudly instead of hanging with no output.

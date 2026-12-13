@@ -4,8 +4,10 @@ import {
 } from '@kontourai/station-contracts/project-checkout-freshness';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageCallout } from '../../components/PageCallout';
 import { ErrorState } from '../../components/state';
+import { WarningNote } from '../../components/state/WarningNote';
 import { useScopedProjectCheckoutFreshnessQuery } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -23,9 +25,11 @@ type Stale = Extract<ProjectCheckoutFreshness, { status: 'stale' }>;
 export function ProjectCheckoutStaleCallout({
   freshness,
   now = Date.now(),
+  onHide,
 }: {
   freshness: Stale;
   now?: number;
+  onHide?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const fetchedAt = freshness.upstreamFetchedAt
@@ -51,13 +55,11 @@ export function ProjectCheckoutStaleCallout({
       data-testid="project-checkout-stale"
       title={title}
       action={
-        <Button
-          onClick={() => {
-            void copyToClipboard(freshness.updateCommand).then(setCopied);
-          }}
-        >
-          {copied ? 'Copied' : 'Copy command'}
-        </Button>
+        onHide && (
+          <Button variant="ghost" tone="link" onClick={onHide}>
+            Hide until it changes
+          </Button>
+        )
       }
     >
       <p>
@@ -70,6 +72,15 @@ export function ProjectCheckoutStaleCallout({
       <pre className="project-checkout-stale__command">
         <code>{freshness.updateCommand}</code>
       </pre>
+      <Button
+        variant="ghost"
+        tone="link"
+        onClick={() => {
+          void copyToClipboard(freshness.updateCommand).then(setCopied);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy command'}
+      </Button>
       {freshness.ahead > 0 && freshness.behind > 0 && (
         <p>
           {`It also has ${plural(freshness.ahead, 'local commit')}, so this pull will refuse until they are merged.`}
@@ -92,11 +103,47 @@ export function ProjectCheckoutStaleCallout({
  * or when there is nothing to compare (no git checkout, a detached HEAD, no
  * upstream).
  */
-export function ProjectCheckoutFreshnessNotice({ slug }: { slug: string }) {
+export function ProjectCheckoutFreshnessNotice({
+  slug,
+  projectName,
+}: {
+  slug: string;
+  projectName: string;
+}) {
   const enabled = useSurfaceVisibilityFlags().has(
     PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
   );
   const query = useScopedProjectCheckoutFreshnessQuery(slug, { enabled });
+  const freshness = enabled ? query.data : undefined;
+  const unchecked =
+    freshness?.status === 'unknown' &&
+    (freshness.reason === 'config-refused' ||
+      freshness.reason === 'unreadable');
+  const { hidden, onHide } = useWarningVisibility(
+    `checkout-freshness:${slug}`,
+    freshness?.status === 'stale'
+      ? {
+          label: `Stale checkout for ${projectName}`,
+          fingerprint: JSON.stringify([
+            freshness.branch,
+            freshness.upstream,
+            freshness.behind,
+            freshness.ahead,
+            freshness.behindSince,
+            freshness.upstreamCommit,
+            [...freshness.staleBecause].sort(),
+            freshness.updateCommand,
+          ]),
+        }
+      : freshness?.status === 'unknown' && unchecked
+        ? {
+            label: `Checkout freshness unavailable for ${projectName}`,
+            fingerprint: freshness.reason,
+          }
+        : freshness
+          ? null
+          : undefined,
+  );
   if (!enabled) return null;
   if (query.error && !query.data) {
     return (
@@ -120,17 +167,16 @@ export function ProjectCheckoutFreshnessNotice({ slug }: { slug: string }) {
     (query.data.reason === 'config-refused' ||
       query.data.reason === 'unreadable')
   ) {
-    return (
-      <p
-        className="project-checkout-stale__unchecked"
-        data-testid="project-checkout-unchecked"
-      >
-        {query.data.reason === 'config-refused'
-          ? 'Station did not compare this checkout with its upstream: its git config sets options Station refuses.'
-          : 'Station could not compare this checkout with its upstream.'}
-      </p>
+    return hidden ? null : (
+      <div data-testid="project-checkout-unchecked">
+        <WarningNote onHide={onHide}>
+          {query.data.reason === 'config-refused'
+            ? 'Station did not compare this checkout with its upstream: its git config sets options Station refuses.'
+            : 'Station could not compare this checkout with its upstream.'}
+        </WarningNote>
+      </div>
     );
   }
-  if (query.data?.status !== 'stale') return null;
-  return <ProjectCheckoutStaleCallout freshness={query.data} />;
+  if (hidden || query.data?.status !== 'stale') return null;
+  return <ProjectCheckoutStaleCallout freshness={query.data} onHide={onHide} />;
 }

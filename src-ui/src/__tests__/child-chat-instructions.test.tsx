@@ -342,7 +342,7 @@ test('a failed read of instructions offers Retry beside the composer', async () 
   const panel = await screen.findByRole('region', {
     name: 'Subagent instructions',
   });
-  expect(within(panel).getByText('Could not load instructions')).toBeTruthy();
+  expect(within(panel).getByText("Couldn't load instructions")).toBeTruthy();
   fireEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
   expect(state.refetch).toHaveBeenCalledOnce();
 });

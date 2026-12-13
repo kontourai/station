@@ -1,0 +1,9 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"#6048 slice 6: api.md gained the endpoint-check paragraph and owned-origin wording; pages citing it for other API families are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6048 slice 6: api.md gained the endpoint-check paragraph and owned-origin wording; pages citing it for other API families are unaffected.","inputs":["docs/reference/api.md"]}
+  ]
+}

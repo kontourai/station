@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed the verification section and the cli-mcp:parity sentence. Both still hold; the new docs:engines:check runs in docs:truth:gate only, not in ci:fast.","inputs":["docs/guides/development.md","package.json#/scripts","scripts/docs-truth-gate-aggregate.mjs"]}
+  ]
+}

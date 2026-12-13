@@ -1,0 +1,231 @@
+{
+  "revision": "ed73b3536a0dd057e76f2ce5cce4fa65e9abdfd4",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the preview Task Overview path, original runner and attempt evidence, exact-turn result retention, unavailable workspace check and the absence of a continuation action. The focused transport proof simulates the peer HTTP boundary.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/peer-delegation-recovery.ts","packages/sdk/src/query-domains/taskRemoteDelegations.ts","src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx","src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the 20-entry local projection through the real runtime route, original Task and turn identifiers, preview off behavior, no-store response and operator authorization.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new SDK root hook uses the captured request scope, separates Task incarnations and treats HTTP 404 as unavailable.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Task Overview entry point against the existing default-off preview and confirmed the read does not change recovery or result-delivery behavior.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the new Task remote-delegations GET description. It adds a personal preview read of coordinator history under operator and conversation authority. Existing terminal and integration routes and examples are untouched.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new Task remote-delegations GET description. It adds a personal preview read of coordinator history under operator and conversation authority. Existing terminal and integration routes and examples are untouched.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new authority-scoped Task recovery hook and its 404 and empty results. Existing integration exports and usage are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the new authority-scoped Task recovery hook and its 404 and empty results. Existing integration exports and usage are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Confirmed that the existing Remote delegation recovery preview also gates the Task history read and that the background work of retained attempts stays enabled when the switch is off.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed that the existing Remote delegation recovery preview also gates the Task history read and that the background work of retained attempts stays enabled when the switch is off.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The added TaskRemoteDelegations types describe a standalone read, so existing TaskGraph, lifecycle, navigation and Station Docs record shapes keep their current meaning.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/architecture.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The SDK root adds the remote-delegation history query. Existing APIs and exports cited by this record have the same behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the isolated personal-host Task remote-delegations GET. It checks the existing preview, operator standing, Task read tier and lead conversation scope before reading local evidence. It performs no peer request or write. Existing route wiring, auth paths, and their captures are unaffected.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the new Task remote-delegations leaf under the existing Task read tier. Its handler separately requires the operator in person and lead access. Existing route scope entries and defaults are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the new bounded projection against sender reservation, exact acceptance ownership and saved settlement. Unresolved and legacy evidence remain distinct from a proven clean refusal. Recovery query and no-replay behavior remain as documented.","inputs":["src-server/services/orchestration/peer-delegation-recovery.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only new scoped attempt text wrapping changed. Task sharing, document and terminal views, including existing captures with the preview off, retain their current presentation.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the preview-gated Remote delegations section on Task Overview. Existing Task tabs, transport, binding, collaborative document and default-off capture paths retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

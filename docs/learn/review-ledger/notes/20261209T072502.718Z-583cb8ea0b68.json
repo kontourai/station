@@ -1,0 +1,7 @@
+{
+  "revision": "b86070b47d0d1928fc50aedae746512c2c5cf8cb",
+
+  "notes": [
+    {"path":"docs/reference/deploy-ledger.md","note":"Checked the recent main-branch release entries locally against the JSON, schema and generated Markdown. The Markdown exactly matches the current projection. This review does not verify published artifacts or deployment coverage.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}

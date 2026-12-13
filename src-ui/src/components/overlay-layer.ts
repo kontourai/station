@@ -48,10 +48,11 @@ function highestAncestorLayer(element: HTMLElement | null): number {
  *
  * Read from COMPUTED style, not from a list of known surfaces: a surface
  * written later, or one that takes a higher layer, is covered without this
- * knowing its name.
+ * knowing its name. A `null` trigger (a surface with no anchor) is judged by
+ * its overlay chain alone.
  */
 export function hostLayerOf(
-  trigger: HTMLElement,
+  trigger: HTMLElement | null,
   overlay: OverlayLayer | null,
 ): number {
   let highest = highestAncestorLayer(trigger);
@@ -59,4 +60,12 @@ export function hostLayerOf(
     highest = Math.max(highest, highestAncestorLayer(layer.element()));
   }
   return highest;
+}
+
+/** A root layer token's numeric value; `NaN` when no stylesheet declares it. */
+export function layerToken(name: `--layer-${string}`): number {
+  return Number.parseInt(
+    getComputedStyle(document.documentElement).getPropertyValue(name),
+    10,
+  );
 }

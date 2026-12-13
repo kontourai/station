@@ -7,9 +7,7 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  *
  * `/customize/providers/new` is the subject because it is the route the phone
  * first-run journey lands on with nothing between the reader and the catalogue
- * of provider rows — but the fix is in the shell (`.content-view` reserves
- * `--dock-bottom-clearance`), so this spec is about the shell's contract and
- * this route is its witness.
+ * of provider rows. The route outlet and the dock share the shell's layout.
  *
  * WHY THE SAFE-AREA INSET IS SET BY HAND. The defect is that the shell
  * reserved `var(--dock-slot-size)` while the dock's rendered bar is
@@ -41,6 +39,7 @@ async function openProviderPickerOnAPhone(page: Page) {
   await expect(page.locator(CATALOGUE_ROW).first()).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.locator('.station-startup')).toBeHidden();
   // The premise: a device inset the product actually reads. Without it the
   // measurements below prove nothing.
   await expect
@@ -267,10 +266,10 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
         getComputedStyle(view).paddingBottom || '0',
       );
       return {
-        reserved,
         contentEndsAt: rect.bottom - reserved,
         dockTop: dock.getBoundingClientRect().top,
-        dockHeight: dock.getBoundingClientRect().height,
+        dockBottom: dock.getBoundingClientRect().bottom,
+        viewportBottom: window.innerHeight,
         documentScrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       };
@@ -278,11 +277,9 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
 
     expect(shell, 'the shell must render its route outlet').not.toBeNull();
     const found = shell as NonNullable<typeof shell>;
-    // The reservation is what the dock actually occupies, not what
-    // `--dock-slot-size` alone says: on this device those differ by the
-    // 34px inset, and that difference was the defect.
-    expect(found.reserved, JSON.stringify(found)).toBeGreaterThanOrEqual(
-      found.dockHeight,
+    expect(found.dockBottom).toBeCloseTo(found.viewportBottom, 0);
+    expect(found.dockBottom - found.dockTop).toBeGreaterThan(
+      PHONE_SAFE_AREA_BOTTOM_PX,
     );
     expect(found.contentEndsAt, JSON.stringify(found)).toBeLessThanOrEqual(
       found.dockTop + 1,

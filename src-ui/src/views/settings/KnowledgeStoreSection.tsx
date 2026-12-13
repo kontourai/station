@@ -161,7 +161,7 @@ export function KnowledgeStoreSection({
   return (
     <SettingsSection
       icon={<BrainGlyph />}
-      title="My knowledge store"
+      title="Your knowledge"
       id="section-knowledge"
     >
       <MemoryReview />
@@ -180,7 +180,7 @@ export function KnowledgeStoreSection({
             className="button button--link"
             onClick={() => navigate('/customize/knowledge')}
           >
-            Open Knowledge infrastructure
+            Open Knowledge
           </button>
         </p>
         {rootsQuery.isLoading ? (

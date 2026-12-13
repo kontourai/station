@@ -1,0 +1,23 @@
+{
+  "revision": "b727da93b46310e5cd3813ac0f3ab9ba59f261dd",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"The Project settings images retain their original before and after layout. The new publication check wraps the Task-only path. I verified the general form and its resulting link still use the same Project settings flow.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The Project settings images retain their original before and after layout. The new publication check wraps the Task-only path. I verified the general form and its resulting link still use the same Project settings flow.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The Project settings images retain their original before and after layout. The new publication check wraps the Task-only path. I verified the general form and its resulting link still use the same Project settings flow.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The Project settings images retain their original before and after layout. The new publication check wraps the Task-only path. I verified the general form and its resulting link still use the same Project settings flow.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The Project settings images retain their original before and after layout. The new publication check wraps the Task-only path. I verified the general form and its resulting link still use the same Project settings flow.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the historical Project invitation images. The field styling still applies to the original select and email fields. The new Task-only radio grid has its own layout and was inspected separately at both widths.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the historical Project invitation images. The field styling still applies to the original select and email fields. The new Task-only radio grid has its own layout and was inspected separately at both widths.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the historical Project invitation images. The field styling still applies to the original select and email fields. The new Task-only radio grid has its own layout and was inspected separately at both widths.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the historical Project invitation images. The field styling still applies to the original select and email fields. The new Task-only radio grid has its own layout and was inspected separately at both widths.","inputs":["src-ui/src/components/people/people.css"]}
+  ]
+}

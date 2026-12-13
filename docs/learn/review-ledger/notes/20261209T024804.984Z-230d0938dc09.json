@@ -1,0 +1,63 @@
+{
+  "revision": "d189e7290419daa9303b2abd30610968c67b1059",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the public SDK authoring statement and plugin-guide links against the operational declaration additions. The existing build, install and recovery journeys retain their contracts. The new fields add no live capability.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked ChatAppCore dispatch against registry admission, stored binding, kill switch and receipt settlement. Existing plugin loader and grant owner pointers still describe the caller boundaries. Source evidence only for external delivery.","inputs":["docs/architecture/module-map.md","src-server/services/plugins/plugin-manifest-loader.ts","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Traced both manifest formats into host normalization and the new trusted entries in the digest-bound consent basis. Executable artifact selection, server grants and portable Skills/MCP admission keep their existing owners.","inputs":["docs/contexts/extension-ecosystem/CONTEXT.md","packages/contracts/src/plugin.ts","src-server/services/plugins/plugin-install-consent.ts","src-server/services/plugins/plugin-manifest-loader.ts"]},
+
+    {"path":"docs/design/README.md","note":"Regenerated the index and checked the new extensibility audit link and status. The index records navigation.","inputs":["docs/design/README.md"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked the dated record against the two new derived trusted requests. Current consent still binds the staged digest and has a broader contribution boundary than permission derivation. Preserved the historical contribution table.","inputs":["docs/design/plugin-authority-model.md","src-server/services/plugins/plugin-install-consent.ts","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked permission derivation, grant rebinding and legacy dependency refusal. The new fields have no runtime component to activate or retire. Existing generation, grant and rollback custody still applies.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-permissions.ts","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked PluginManifest.knowledge and the root route ownership. The new declarations cover channels and triggers. The proposed read-only Knowledge root contribution remains unratified.","inputs":["docs/design/plugin-knowledge-store-contributions.md","packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Compared the shell plan's trust/grant boundary against installed digest consent and the two new inert source types. These declarations supply no renderer, distribution, special role, or server execution grant. The plan's dated status is preserved.","inputs":["docs/design/shell-plugins-distributions.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the contracts-reference change against the glossary's plugin, kernel and Automation terms. Canonical adapter ids are an additive wire vocabulary and do not rename a product surface.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the example's portable pane, navigation.dock and serverModule consent path against validation and derivation. Its manifest requests neither operational declaration, so its requested permission set and steps remain accurate.","inputs":["docs/guides/build-your-first-plugin.md","src-server/services/plugins/plugin-manifest-loader.ts","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the authoring links, SDK import guidance and integration evidence table. Existing deployable workspace/tool paths still apply. New operational fields are inert metadata.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked both source fields against the schema, legacy and normalized loaders, trusted consent derivation and dependency boundary. Documented entry limits, validation failure and the difference between declaring and activating.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-permissions.ts","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the two Station namespace fields against the schema, generated AJV validator and semantic host normalization. Invalid contributions disable the Station extension while independently valid portable components remain eligible.","inputs":["docs/reference/agent-plugins.md","packages/contracts/src/agent-plugin.ts","packages/shared/src/agent-plugin-validators.generated.mjs","schemas/agent-plugins/io.kontourai.station-1.0.schema.json","src-server/services/plugins/plugin-manifest-loader.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the preview/installation consent shape and no-operator-decision path. Nonempty source fields add required permission names via the existing digest and trusted prompt path. No API request or response shape changed.","inputs":["docs/reference/api.md","src-server/services/plugins/plugin-install-consent.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked canonical adapter syntax and all chat record parsers, built-in ID compatibility, Discord import and unchanged Task approval attribution. Registry admission and bounded provider ids are now documented separately.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/chat-app.test.ts","packages/contracts/src/chat-app.ts","packages/contracts/src/plugin.ts","packages/contracts/src/task-approval.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked package exports and first-party consumers of coding-file-mentions-query and developer-runtime. Root mentions and opt-in workspace-pane remain usable. The audit inventories existing exports without changing package resolution.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the referenced manifest and shared preview/install description. The new host-normalized declaration fields do not change the shared writer, bundle externals or portable component behavior.","inputs":["docs/reference/shared.md","packages/contracts/src/plugin.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the additive Station extension schema and types. The Skill experience field, path constraint, source binding and reader behavior keep their existing contracts.","inputs":["docs/reference/skill-experiences.md","packages/contracts/src/agent-plugin.ts","schemas/agent-plugins/io.kontourai.station-1.0.schema.json"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the plugin authoring permission list against PERMISSION_TIERS, including both trusted operational declaration requests. Regenerated and validated the shipped Corpus bundle.","inputs":["docs/reference/station-docs.md","packages/contracts/src/agent-plugin.ts","packages/contracts/src/plugin.ts","src-server/services/plugins/plugin-permissions.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the plugin-served Skills and Apps Library setup links against the author guide. The new fields do not change Skill loading, ownership or the user setup journey.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked its documented plugin.server approval against grant derivation. Its package has no operational declarations and still requests the same trusted server permission.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked the example's providers-only manifest against permission derivation. The new source grants are independent of providers.register and do not change the branding approval.","inputs":["examples/custom-branding/README.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"examples/demo-layout/README.md","note":"Checked the demo's pane/Agent install and consented agents.invoke journey. It declares neither new source and still uses the same permission and contribution checks.","inputs":["examples/demo-layout/README.md","src-server/services/plugins/plugin-install-consent.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the example's server-module approval claim against the revised permission owner. Its plugin.server gate and install/runtime roles are unchanged.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Checked the no-preview registry install refusal against the consent basis. The new trusted permission requests also require consent. Existing example entries and flow guidance remain accurate.","inputs":["examples/registry/README.md","src-server/services/plugins/plugin-install-consent.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the provider-only manifest's server-side grant ownership against the added permission derivation. Its provider grants and lifecycle prerequisites are unaffected.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked the request-scoped trusted module approval and package layout path. The example uses plugin.server and no operational declaration and keeps its current install flow.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-permissions.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the updated contracts reference. Adapter syntax and record parsing stay pure in contracts. Transport registration and execution stay in the server.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the revised SDK reference against package exports and app query consumers. Stable authoring entry points and the prohibition on app-internal plugin imports still apply.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

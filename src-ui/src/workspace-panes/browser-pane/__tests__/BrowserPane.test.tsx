@@ -1073,7 +1073,7 @@ describe('BrowserPane address bar', () => {
     fireEvent.change(address, { target: { value: 'localhost:9' } });
     fireEvent.submit(address.closest('form')!);
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'The page could not load (net::ERR_CONNECTION_REFUSED).',
+      "Couldn't load the page (net::ERR_CONNECTION_REFUSED).",
     );
     expect(address.value).toBe('http://localhost:9/');
   });

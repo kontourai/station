@@ -11,6 +11,7 @@ export function ModelRuntimeOptionFields({
   runtimeOptions,
   disabled,
   effortPresentation = 'select',
+  agentEngineScoped = false,
   onRuntimeOptionChange,
 }: {
   /** Unique per mount — two pickers on one page must not share input ids. */
@@ -22,6 +23,7 @@ export function ModelRuntimeOptionFields({
   disabled?: boolean;
   /** The picker exposes choices; compact editors retain their native select. */
   effortPresentation?: 'select' | 'choices';
+  agentEngineScoped?: boolean;
   onRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -64,6 +66,13 @@ export function ModelRuntimeOptionFields({
   const effortDescription = capabilities?.effortLabels?.[selectedEffort];
   const showEffortDescription =
     effortDescription && effortDescription.length > 48;
+  const showSpeed = serviceTiers.length > (agentEngineScoped ? 1 : 0);
+  const effortChoices = agentEngineScoped
+    ? effortOptions
+    : ['', ...effortOptions];
+  const speedChoices = agentEngineScoped
+    ? serviceTiers
+    : [{ id: '', name: 'Model default' }, ...serviceTiers];
   return (
     <>
       {effortOptions.length > 0 && effortPresentation === 'choices' && (
@@ -74,8 +83,8 @@ export function ModelRuntimeOptionFields({
             showEffortDescription ? `${effortGroup}-description` : undefined
           }
         >
-          <legend>Thinking effort</legend>
-          {['', ...effortOptions].map((option) => (
+          <legend>{agentEngineScoped ? 'Effort' : 'Thinking effort'}</legend>
+          {effortChoices.map((option) => (
             <label key={option}>
               <input
                 type="radio"
@@ -91,6 +100,14 @@ export function ModelRuntimeOptionFields({
               </span>
             </label>
           ))}
+          {agentEngineScoped && selectedEffort && (
+            <button
+              type="button"
+              onClick={() => onRuntimeOptionChange('effort', undefined)}
+            >
+              Use default effort
+            </button>
+          )}
           {showEffortDescription && (
             <p
               id={`${effortGroup}-description`}
@@ -139,7 +156,7 @@ export function ModelRuntimeOptionFields({
           />
         </div>
       )}
-      {serviceTiers.length > 0 && effortPresentation === 'choices' && (
+      {showSpeed && effortPresentation === 'choices' && (
         <fieldset
           className={`${className} model-runtime-choices model-runtime-speed-choices`}
           disabled={disabled}
@@ -148,13 +165,16 @@ export function ModelRuntimeOptionFields({
           }
         >
           <legend>Speed</legend>
-          {[{ id: '', name: 'Model default' }, ...serviceTiers].map((tier) => (
+          {speedChoices.map((tier) => (
             <label key={tier.id}>
               <input
                 type="radio"
                 name={tierGroup}
                 value={tier.id}
-                checked={(selectedTier?.id ?? '') === tier.id}
+                checked={
+                  (selectedTier?.id ??
+                    (agentEngineScoped ? defaultTier?.id : '')) === tier.id
+                }
                 onChange={() =>
                   onRuntimeOptionChange('serviceTier', tier.id || null)
                 }
@@ -162,6 +182,14 @@ export function ModelRuntimeOptionFields({
               <span>{tier.name}</span>
             </label>
           ))}
+          {agentEngineScoped && selectedTier && (
+            <button
+              type="button"
+              onClick={() => onRuntimeOptionChange('serviceTier', null)}
+            >
+              Use default speed
+            </button>
+          )}
           {tierDescription && (
             <p
               id={`${tierGroup}-description`}

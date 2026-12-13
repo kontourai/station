@@ -1,0 +1,13 @@
+{
+  "revision": "710a2f417ec675c9986aa86b2b4d6a881559b358",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the updated settlement route and the Project list. Locked, refused and incomplete Git removals return removal-failed. A pending discard stays in the Project list.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the shared confirmation after the latest merge. It names a folder left behind, asks people to keep folders they still use, and blocks Discard while the folder remains.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked both entry points against the current shared confirmation and the listed retry steps. The folder path shown in Project settings comes from the chat's saved worktree.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the updated unfinished-discard assertion. The test asks for the same words shown in the shared confirmation.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

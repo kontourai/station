@@ -86,9 +86,6 @@ vi.mock('../scheduler/SchedulerJobDialogHost', () => ({
 vi.mock('../remote-session/RemoteSessionReaderHost', () => ({
   RemoteSessionReaderHost: () => null,
 }));
-vi.mock('../notifications/HomeRecoveryBannerSource', () => ({
-  HomeRecoveryBannerSource: () => null,
-}));
 vi.mock('../AgentActivityRefresher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../AgentActivityRefresher')>()),
   AgentActivityRefresher: () => null,

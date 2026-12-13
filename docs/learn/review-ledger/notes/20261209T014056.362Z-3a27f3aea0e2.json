@@ -1,0 +1,9 @@
+{
+  "revision": "8a1a3602656d6247a9fc3cf90d6eb3ca9cca92e4",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the dated 390px baseline image against its caption: it shows the earlier New chat modal with a No project choice and Start below the controls. The restored dock Project affects an untouched draft after navigation. This historical image depicts the initial Project-free layout.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the dated 390px redesign image against its caption: it shows the inline composer with Without a project above the draft and a separate location control. The restored dock Project affects an untouched draft after navigation. This historical image depicts the initial Project-free layout.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

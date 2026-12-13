@@ -1,0 +1,7 @@
+{
+  "revision": "13849a0ab0a4aaffc6c1ae20ba5c83f2db331a82",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"PR 6058 review round: the threat-model change is confined to its Nearby discovery section (tailnet name shared on any Wi-Fi, withdrawal only on answered Tailscale lookups); the automation trust boundary this design links to is unchanged.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]}
+  ]
+}

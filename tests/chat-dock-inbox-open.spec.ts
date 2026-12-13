@@ -199,6 +199,11 @@ for (const viewport of [
     if (viewport.width === 390)
       await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await expect(inbox).toBeVisible();
+    const refreshToolbar =
+      viewport.width === 390
+        ? page.getByTestId('chat-dock-mobile-header')
+        : inbox;
+    const updated = refreshToolbar.getByTitle('Updated', { exact: true });
     await inbox
       .getByRole('button', {
         name: 'Show more earlier chats and tasks',
@@ -247,11 +252,10 @@ for (const viewport of [
           clickObservation.evaluate((observation) => observation.clickedAt),
         );
         await refresh.click();
-        await freshReads;
+        await Promise.all([freshReads, expect(updated).toBeVisible()]);
         await expect(
           inbox.getByText(freshTitle, { exact: true }),
         ).toBeVisible();
-        await expect(inbox.getByText('Updated', { exact: true })).toBeVisible();
         await expect(trigger).toBeFocused();
         expect(
           Math.abs(
@@ -291,6 +295,7 @@ for (const [mode, width, theme, decision] of [
   test(`an Inbox row uses the exact approval inspection when ${mode} (${width}, ${theme})`, async ({
     page,
   }, testInfo) => {
+    await page.clock.setFixedTime(Date.parse(UPDATED_AT) + 5 * 60_000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.emulateMedia({ colorScheme: theme });
     await mockChatShell(page);
@@ -366,9 +371,7 @@ for (const [mode, width, theme, decision] of [
       width === 390
         ? page.getByRole('region', { name: 'Chats', exact: true })
         : page.getByRole('complementary', { name: 'Chats', exact: true });
-    const row = inbox
-      .getByTestId('inbox-row')
-      .filter({ hasText: 'Needs approval' });
+    const row = inbox.getByTestId('inbox-row').filter({ hasText: 'Needs you' });
     await expect(row).toBeVisible();
     await (await inspected).finished();
     await page.locator('.station-startup').first().waitFor({ state: 'hidden' });
@@ -379,7 +382,10 @@ for (const [mode, width, theme, decision] of [
       ).toHaveCount(0);
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
-        .getByRole('button', { name: 'Station session, default', exact: true })
+        .getByRole('button', {
+          name: 'Station session Default Station Needs you 5m ago',
+          exact: true,
+        })
         .click();
       await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
       expect(attempted).toBe(0);
@@ -430,7 +436,10 @@ for (const [mode, width, theme, decision] of [
       });
       await row.hover();
       await trigger.click();
-      const menu = row.getByRole('menu');
+      const menu = page.getByRole('menu', {
+        name: 'Actions for Station session',
+        exact: true,
+      });
       await expect(
         menu.getByRole('menuitem', { name: /^In 1 hour/ }),
       ).toBeVisible();

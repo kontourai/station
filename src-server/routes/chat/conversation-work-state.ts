@@ -14,11 +14,16 @@ const hiding = z.object({ hidden: z.boolean() }).strict();
  * Preview-only personal inbox resolution; every write rechecks conversation
  * admission. A third-party Session is not settled but hidden, by its thread
  * id, behind the same person key and Session read check.
+ *
+ * One optional addition behind its own preview: `autoSettled` (#5105),
+ * absent unless `deps.autoSettled` is given and says so at the moment of the
+ * request. Without it every route here answers as it does on a Station that
+ * does not have it.
  */
 export function createConversationWorkStateRoutes(deps: {
   store: Pick<
     ConversationWorkStateStore,
-    'read' | 'set' | 'readHidden' | 'setHidden'
+    'read' | 'set' | 'readHidden' | 'setHidden' | 'readAutoSettled'
   >;
   preview: FeaturePreviewSelector;
   authorityFor(request: Request): SessionReadAuthority;
@@ -29,6 +34,11 @@ export function createConversationWorkStateRoutes(deps: {
   ): Promise<boolean>;
   canReadSession(sessionId: string, authority: SessionReadAuthority): boolean;
   current(request: Request): boolean;
+  /**
+   * #5105: whether the read names the chats settled because their pull
+   * requests merged: both of its previews on, on a self-hosted Station.
+   */
+  autoSettled?(): boolean;
 }) {
   const app = new Hono();
   const guard: MiddlewareHandler = async (c, next) => {
@@ -77,6 +87,9 @@ export function createConversationWorkStateRoutes(deps: {
       data: {
         settled: deps.store.read(key),
         hidden: deps.store.readHidden(key),
+        ...(deps.autoSettled?.()
+          ? { autoSettled: deps.store.readAutoSettled(key) }
+          : {}),
       },
     });
   });

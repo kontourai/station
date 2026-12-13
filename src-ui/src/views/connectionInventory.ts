@@ -1,3 +1,4 @@
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import type {
   ConnectionConfig,
   ModelConnectionConfig,
@@ -6,26 +7,49 @@ import type {
 export function getKnowledgeInventory(connections: ConnectionConfig[]): {
   vectorDb: ModelConnectionConfig | null;
   embeddingProvider: ModelConnectionConfig | null;
+  /**
+   * The first connection that is turned on and can make embeddings but cannot
+   * be used as saved, so the page can name what stops search instead of
+   * reading as if none was ever chosen. Null whenever a ready connection
+   * exists, as the server's lookup would pick that one.
+   */
+  blockedEmbedding: ModelConnectionConfig | null;
 } {
   const modelConnections = connections.filter(
     (connection): connection is ModelConnectionConfig =>
       connection.kind === 'model',
   );
+  const embeddingProvider =
+    modelConnections.find(
+      (connection) =>
+        connection.enabled &&
+        connection.capabilities.includes('embedding') &&
+        isConnectionUsable(connection),
+    ) ?? null;
   return {
     vectorDb:
       modelConnections.find(
         (connection) =>
-          connection.enabled && connection.capabilities.includes('vectordb'),
+          connection.enabled &&
+          connection.capabilities.includes('vectordb') &&
+          isConnectionUsable(connection),
       ) ??
       modelConnections.find((connection) =>
         connection.capabilities.includes('vectordb'),
       ) ??
       null,
-    embeddingProvider:
-      modelConnections.find(
-        (connection) =>
-          connection.enabled && connection.capabilities.includes('embedding'),
-      ) ?? null,
+    // A record that cannot be used is not the search model, whatever the
+    // server answered: the page would otherwise name a connection the index
+    // never uses.
+    embeddingProvider,
+    blockedEmbedding: embeddingProvider
+      ? null
+      : (modelConnections.find(
+          (connection) =>
+            connection.enabled &&
+            connection.capabilities.includes('embedding') &&
+            !isConnectionUsable(connection),
+        ) ?? null),
   };
 }
 

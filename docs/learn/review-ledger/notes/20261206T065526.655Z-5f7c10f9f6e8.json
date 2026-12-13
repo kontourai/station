@@ -1,0 +1,61 @@
+{
+  "revision": "516d28bdf470ecd648b162c41d4f1a83fa6fd794",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the claims against the changed task-workspace CSS (the review composer and the task output confirmation now use the overlay surface). The page names components and ownership, not fills, borders or shadows. No change needed.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/review/TaskReviewLayout.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against SessionModelPicker.css: the model picker panel now takes the overlay surface, line, radius and shadow, which the page does not describe (it covers behaviour: search, favourites, recent, collections). The chip is one 28px line with the caption in its accessible name, as the page already says. No change needed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/session/SessionModelPicker.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Checked against the changed CSS: this round added no transition or animation, only static surface, caret and font rules. The page's limit (transform, opacity, box-shadow, background-color for state feedback) still holds. No change needed.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked against NotificationContainer.tsx: a desktop shows two cards and a phone one; the rest wait behind one overflow row, {n} more · View all, with Dismiss all in that row at every threshold (this round removed the three-toast threshold). The page already says the row carries Dismiss all. No change needed.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the claims against the changed index.css: the page's chevrons, tab strips and segmented choice are the dock regions' own controls, not the select caret or the page tabs changed here. No change needed.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Cites index.css only through shared styles. The page's claims are about replay and effect sites, with no presentation claim. No change needed.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Cites index.css through shared styles. The page describes tiers, captions and the shared callout, none of which changed. No claim about the select caret or tab fills. No change needed.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked against ProjectSidebarRow.tsx: the project row's disclosure is now an arrow icon in the faint ink instead of a text character. The page describes the row menu (a pushpin and chevrons) and ownership, not the disclosure's glyph. No change needed.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Cites TaskWorkspaceView.css, restyled for the overlay surface. The page describes connection ownership and one reconnect toast; no presentation claim. No change needed.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Edited this round: the callout-action finding is counted as `:primary` and `:extra` keys, so a baselined callout that gains a control fails. Checked against scripts/component-style-hygiene.mjs, its baseline and the unit test that injects a control into the baselined automation callout.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/connections.md","note":"This lane's edit to this page was reverted (delivery owns it); the exact replacement text is in the aw-v2 report for the orchestrator. The page still says the Customize banner offers Open Engines and Add a provider; the code now offers one link, Open Engines. Left for integration, so the page is stale on that sentence until delivery applies the text.","inputs":["docs/guides/connections.md","src-ui/src/index.css","src-ui/src/views/page-layout.css","src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Cites index.css and page-layout.css (tabs draw an underline; the select has one caret). The page does not describe tab looks or selects. No change needed.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked against ProjectSidebar.css and index.css: the project row disclosure is an icon, the 44px touch box is kept, and a transient toast still dismisses with a sideways swipe. The page names no caret or font that changed. No change needed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Cites shared CSS and TaskWorkspaceView.css (the task output confirmation takes the overlay surface). The page describes starter work, with no presentation claim. No change needed.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked against scripts/test-impact-manifest.mjs and scripts/vitest-resource-manifest.mjs: the overlay surface scan is now in REPO_SCAN_SUITES and the Chromium process-heavy list, the same lists the page already says own scheduling. The page's claims about Chromium install and the manifests are unchanged. No change needed.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"Edited this round: every select shows one caret (a native select as an inline SVG, the kit Select with borders in the faint ink, a choice trigger as an icon), the two accepted limits under a colour theme and a scoped light preview, forced colours handing the native select back to the system in both schemes. Checked against index.css, page-layout.css, control-recipes.css and the Chromium test, including the forced-colours assertions.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Cites component-style-hygiene.mjs, whose callout-action finding now has :primary and :extra keys. The page's lint row says a callout offers one link action and never a filled primary or a second control, which still holds. No change needed.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The page states its captures were taken before the visual refresh and keeps their evidence limits. This lane changes styling only, so the steps and words are unchanged. No change needed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Cites responsive-action-surfaces.txt, index.css and tokens.css by the shared pattern list. The page has no claim about presentation. No change needed.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the select claim: Field and Select own the chevron and the select keeps native keyboard and mobile behaviour. The kit Select's chevron now follows the shared caret recipe (faint ink, about 10 by 5) and a bare select draws the same caret; the page's rule not to add a bare select with separate caret rules still holds. No change needed.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites index.css and page-layout.css. The page describes smoke runs, with no presentation claim. No change needed.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Cites shared CSS and TaskWorkspaceView.css. The acceptance steps describe collaboration behaviour, which is unchanged. No change needed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A dated review record. Its disclosure measurements (44x44px) describe the sidebar at that time and the touch box is kept; this round changed the glyph from text to an icon. The record is historical and its claims stand as dated. No change needed.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"This lane's edit to this page was reverted (delivery owns it); the exact replacement text is in the aw-v2 report for the orchestrator. The page's toast sentence (extra messages wait behind View all) is out of date against the code (two cards on a desktop, one on a phone, one overflow row with View all and Dismiss all). Left for integration, so that sentence is stale until delivery applies the text.","inputs":["docs/user/getting-started.md","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/index.css","src-ui/src/views/ScheduleView.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/settings.md","note":"Cites ProjectSourcesSection.tsx, whose Add repository control is now button-sized and secondary on the Overview. The page lists settings and where they live, not the look of a control. No change needed.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/ProjectSourcesSection.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Cites index.css and page-layout.css. The README describes a knowledge library example, with no presentation claim. No change needed.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"scripts/AGENTS.md","note":"Cites vitest-resource-manifest.mjs, which gained one Chromium suite in the process-heavy list. The file's rules (deterministic, fail-closed gates; do not widen an allowlist to pass) are unchanged, and the new entry follows them. No change needed.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Cites index.css only through shared styles. The page covers desktop icon generation, with no UI claim. No change needed.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]}
+  ]
+}

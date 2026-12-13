@@ -85,6 +85,28 @@ describe('session exit finalization', () => {
     expect(d.warn).not.toHaveBeenCalled();
   });
 
+  // #5990: a later Session's start record carries the conversation's
+  // worktree, named for the conversation's first Session. Its exit is not a
+  // decision about that worktree, and is not a fault to report either.
+  test("a later Session's exit leaves the conversation's worktree alone, without a warning", async () => {
+    const d = deps();
+    const later = 'claude-2-later-session';
+    d.readExitDetail.mockResolvedValue({
+      ...detail,
+      events: detail.events.map((event) => ({
+        ...(event as object),
+        sessionId: later,
+      })),
+    });
+    await finalizeSessionExit(
+      { sessionId: later, provider: 'claude', reason: 'stopped' },
+      d,
+    );
+    expect(d.publishAgentFinished).toHaveBeenCalledOnce();
+    expect(d.finalizeWorktree).not.toHaveBeenCalled();
+    expect(d.warn).not.toHaveBeenCalled();
+  });
+
   test('a failed read on an ordinary exit is still reported', async () => {
     const d = deps();
     d.readExitDetail.mockRejectedValue(new Error('read failed'));

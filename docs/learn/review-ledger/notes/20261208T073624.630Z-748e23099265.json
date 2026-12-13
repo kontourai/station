@@ -1,0 +1,123 @@
+{
+  "revision": "b7cab13e932ed4a042ac4e3d851c5ece12df7e89",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the connections command reference delta. It documents the program field on the existing connections output and changes no command names or entry points.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["packages/contracts/src/tool.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the connections command reference delta. It documents the program field on the existing connections output and changes no command names or entry points.","inputs":["docs/reference/cli.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths. Checked the connection-write route delta for saved settings before adoption. Lookup uses the built-in engine catalog and keeps the existing route and service ownership.","inputs":["src-server/routes/connections/connections.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/muse-serve-schema.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the threat model delta. It describes command authority for native engine launch edits; the documented automation boundary does not depend on these settings.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the connections command reference delta. It documents the program field on the existing connections output and changes no command names or entry points.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the engine page, launch and policy deltas against the onboarding design. The program override is an engine choice after adoption. Credential namespace and account-home selection continue through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/engine-proxy-routing.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx","src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the app-config route diff against this document. It validates agentConnections launch changes within the existing mutation queue; other config surfaces use the same update paths.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the Codex launch changes against the session record and transport. Selected program resolution enters process creation before the existing replay and restore paths.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the app-config route diff against this document. It validates agentConnections launch changes within the existing mutation queue; other config surfaces use the same update paths.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the connection API reference change against this document. The existing endpoint gains optional launch metadata and write-time choices, with no new route or terminal operation.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the tool contract diff. The added optional program and prerequisite metadata belong to engine connection views, using the existing contracts package boundary.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/connection-env.ts","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked capability qualification now resolves the same Codex program used by launch. The version threshold, tool families and per-engine behavior described here are unchanged.","inputs":["src-server/providers/adapters/codex-tool-families.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced Program and Environment from the engine page through both connection writes, configuration persistence and readiness. Checked managed pin precedence, attention for failed overrides, write-only values, re-entry for routing changes and the Claude/Codex boundary. This is a source review of the changed paths.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/connection-env.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/provider-settings/providerCatalog.tsx","src-server/services/connections/connection-service-helpers.ts","packages/contracts/src/tool.ts","src-ui/src/views/connections-hub/connection-health.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/auth/cli-auth.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Copilot SDK adapter composition still uses the existing preview predicate. The shared Program setting ships as part of the engine page and introduces no preview registry entry.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the connections command reference delta. It documents the program field on the existing connections output and changes no command names or entry points.","inputs":["docs/reference/api.md","docs/reference/cli.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the app-config route diff against this document. It validates agentConnections launch changes within the existing mutation queue; other config surfaces use the same update paths.","inputs":["docs/guides/connections.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/connection-env.ts","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the engine page diff. Program goes under Advanced and Environment under Runs through; both use the existing connection save and navigation paths.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-ui/src/views/AgentConnectionView.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the agent connection and app config PUT handlers through command authority and secret restoration. Checked the OpenAPI path and prerequisite fields and names-only projection in both write responses. Checked the engine PUT authority guard also reads a configured native program before engine adoption. The save continues to treat retained names through the registered connection read.","inputs":["docs/reference/api.md","packages/contracts/src/connection.ts","packages/contracts/src/tool.ts","src-server/routes/connections/connections.ts","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked that the CLI uses the existing connection GET and PUT routes. Their responses now carry binaryPath and retain the existing names-only envConfigured projection.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/config.md","note":"Traced agentConnections config normalization, managed-path refusal, environment restoration and projection on the app config route. The surrounding configuration activation contract remains covered by its existing callers.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the contracts diff against the package inventory and connection model. Program selection adds optional view fields and managed Copilot SDK support while retaining the existing package boundaries.","inputs":["src-server/providers/adapters/muse-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","packages/contracts/src/tool.ts","src-server/providers/adapters/muse-serve-schema.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Checked the OpenAPI diff for the existing connection and prerequisite objects. The added program path and source metadata use the existing endpoint inventory.","inputs":["src-server/openapi/spec.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the AgentConnectionView fields and prerequisite metadata against the contracts consumed by the SDK. The configured program and variable names are projected through the existing connection view.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the tool contract diff. The added optional program and prerequisite metadata belong to engine connection views, using the existing contracts package boundary.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked command-choice authority on both engine write routes and the saved-value comparison against the current config. Routing removal, routing changes and program changes require fresh values when the caller wants to retain the environment.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the runtime composition diff against this document. It adds saved program lookup closures to Muse and Copilot SDK; the documented service, policy and identity wiring uses the same registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the selected Claude program branch and call sites. Automatic version comparison and the documented assistant, tool and session behavior still run through the existing paths.","inputs":["src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-transport.ts","src-server/providers/adapters/codex-adapter.ts","src-server/services/connections/connection-env.ts","src-ui/src/views/provider-settings/providerCatalog.tsx"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the connections command reference delta. It documents the program field on the existing connections output and changes no command names or entry points.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the engine connection field changes against the existing reference links. The selected program and environment use the same configuration and launch entry points.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Historical model settings capture. The changed AgentConnectionView is the engine page and the capture continues to illustrate the model page from its recorded revision.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Historical Models and Engines navigation capture. Reviewed the engine-page diff that adds Program and Environment. The recording illustrates navigation at its captured revision; the current engine controls are documented in the Connections guide.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

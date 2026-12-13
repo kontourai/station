@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the Task worktree API update. The worktree or branch retention reason does not change terminal cwd, lifecycle, or command behavior.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

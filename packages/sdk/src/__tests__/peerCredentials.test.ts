@@ -1,4 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  StationRequestAuthorityError,
+  setClientCredentialResolver,
+} from '../client/http';
 
 vi.mock('../api', () => ({
   _getApiBase: vi.fn().mockResolvedValue('http://example.test'),
@@ -15,6 +20,30 @@ function mockJsonResponse(payload: unknown, ok = true) {
 }
 
 describe('Peer credentials SDK domain (station#settings-revamp slice 5)', () => {
+  afterEach(() => {
+    setClientCredentialResolver(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses a different person at the same Station before reading', async () => {
+    const requestScope = {
+      apiBase: 'https://station.test',
+      authorityKey: 'alice',
+    };
+    setClientCredentialResolver(() => ({
+      origin: requestScope.apiBase,
+      requestAuthority: {
+        ...requestScope,
+        authorityKey: 'bob',
+        isCurrent: () => true,
+      },
+    }));
+    await expect(fetchPeerCredentials({ requestScope })).rejects.toBeInstanceOf(
+      StationRequestAuthorityError,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal('fetch', vi.fn());
@@ -64,11 +93,20 @@ describe('Peer credentials SDK domain (station#settings-revamp slice 5)', () => 
     );
   });
 
-  it('surfaces a generic failure when the response is not ok and carries no error message (e.g. a 403 from a non-operator caller)', async () => {
-    mockJsonResponse({ success: false }, false);
+  it.each(['json', 'text'])(
+    'keeps the status of a %s access refusal without an envelope message',
+    async (format) => {
+      const response =
+        format === 'json'
+          ? Response.json({ success: false }, { status: 403 })
+          : new Response('Forbidden', { status: 403 });
+      vi.mocked(fetch).mockResolvedValue(response);
 
-    await expect(fetchPeerCredentials()).rejects.toThrow(
-      'Peer credentials request failed',
-    );
-  });
+      await expect(fetchPeerCredentials()).rejects.toMatchObject({
+        name: 'StationHttpError',
+        status: 403,
+        message: 'Peer credentials request failed',
+      });
+    },
+  );
 });

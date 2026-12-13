@@ -106,7 +106,7 @@
   flex: 1;
   min-width: 2px;
 
-  background: var(--k-action);
+  background: var(--st-accent);
   border-radius: 3px 3px 0 0;
 }
 .engine-account-overview__chart > span[data-unreported] {
@@ -128,9 +128,9 @@
   border: 0;
 }
 .engine-account-card__period [aria-pressed="true"] {
-  border-color: var(--k-action);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  border-color: var(--st-accent);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .engine-account-overview fieldset {
@@ -200,7 +200,7 @@
   color: var(--k-text-muted);
 }
 .engine-account-overview [aria-pressed="true"] {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
 }
 
 .engine-account-overview__history-chart {
@@ -209,7 +209,7 @@
   display: block;
 }
 .engine-account-overview__history-chart rect {
-  fill: var(--k-action);
+  fill: var(--st-accent);
 }
 .engine-account-overview__history-chart rect[data-unreported] {
   fill: var(--k-line-strong);

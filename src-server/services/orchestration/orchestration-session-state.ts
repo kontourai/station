@@ -1,3 +1,4 @@
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type { OwnedSessionActivity } from '@kontourai/station-contracts/orchestration';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { SESSION_RECOVERY_FAILED_CODE } from '@kontourai/station-contracts/provider-failure';
@@ -1414,7 +1415,11 @@ export function extractPeerPendingRequestObservation(
     const observedAt =
       typeof record.observedAt === 'string' ? record.observedAt : '';
     if (!id || !observedAt) return undefined;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      record.allowedDecisions,
+    );
     return {
+      ...(allowedDecisions ? { allowedDecisions } : {}),
       id,
       ...(typeof record.type === 'string' && PEER_REQUEST_TYPES.has(record.type)
         ? {
@@ -1436,6 +1441,9 @@ export function extractPeerPendingRequestObservation(
         : {}),
       ...(typeof record.callerCanRespond === 'boolean'
         ? { callerCanRespond: record.callerCanRespond }
+        : {}),
+      ...(record.approvalOnceUnavailable === true
+        ? { approvalOnceUnavailable: true as const }
         : {}),
       observedAt,
     };
@@ -1947,6 +1955,8 @@ export interface RecoveredSessionStartOptions {
   assertAdapterReady: (
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being restarted, for an adapter that reads it. */
+    threadId?: string,
   ) => Promise<void>;
   /** Binds the started session to the adapter now holding its engine. */
   trackStartedSession: (
@@ -2139,7 +2149,7 @@ export async function startRecoveredOrchestrationSession(options: {
         ? recoveredMetadata.connectionId
         : undefined;
     await raceWithSignal(
-      deps.assertAdapterReady(adapter, recoveredConnectionId),
+      deps.assertAdapterReady(adapter, recoveredConnectionId, session.threadId),
       deps.signal,
     );
     if (deps.applyApprovalPosture) {

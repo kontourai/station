@@ -1,0 +1,11 @@
+{
+  "revision": "bf79ef168246047c8d9e49cd6817fdacce165b07",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the transcript flag request against the mounted host authority. It now carries the same API base and scope as the recorded occurrence read and the pin request.","inputs":["src-ui/src/components/chat/TranscriptMCPApp.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the transcript flag request against the mounted host authority. It now carries the same API base and scope as the recorded occurrence read and the pin request.","inputs":["src-ui/src/components/chat/TranscriptMCPApp.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the scoped feature flag, resource and recorded preview fixtures. They return HTTP JSON responses through the host-bound client while the iframe bridge receives only the recorded data.","inputs":["src-ui/src/__tests__/MCPToolUIFrame.test.tsx"]}
+  ]
+}

@@ -18,9 +18,13 @@ const order: string[] = [];
 const checkAsync = vi.fn();
 const saveAsync = vi.fn();
 const testAsync = vi.fn();
+const routeMutate = vi.fn();
 const refetchModels = vi.fn();
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
-const state: { signedIn: string[] } = { signedIn: [] };
+const state: { signedIn: string[]; engines: unknown[] } = {
+  signedIn: [],
+  engines: [],
+};
 
 vi.mock('@kontourai/station-sdk', async () => {
   // The real error class, so a refusal in these tests is the object the SDK
@@ -36,7 +40,7 @@ vi.mock('@kontourai/station-sdk', async () => {
     }
   }
   return {
-    useEngineConnectionsQuery: () => ({ data: [] }),
+    useEngineConnectionsQuery: () => ({ data: state.engines }),
     useAwsProfilesQuery: () => ({
       data: { profiles: ['work', 'sandbox'], available: true },
       isLoading: false,
@@ -58,6 +62,16 @@ vi.mock('@kontourai/station-sdk', async () => {
       reset: vi.fn(),
     }),
     useModelConnectionsQuery: () => ({ refetch: refetchModels }),
+    useCheckProviderFormatsMutation: () => ({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    }),
+    useSaveAgentConnectionMutation: () => ({
+      mutate: routeMutate,
+      isPending: false,
+    }),
+    usePluginVisibilityQuery: () => ({ isSuccess: true }),
+    ProviderFormatsUnsupportedError: class extends Error {},
     ConnectionCheckUnsupportedError: class extends Error {},
     ConnectionModelSelectionError,
     StationHttpError,
@@ -146,6 +160,7 @@ beforeEach(() => {
   saveAsync.mockReset();
   testAsync.mockReset();
   state.signedIn = [];
+  state.engines = [];
   window.history.replaceState({}, '', '/customize/providers/new');
   checkAsync.mockImplementation(async () => {
     order.push('check');
@@ -279,7 +294,7 @@ describe('Add provider: check first, save after', () => {
     choose('Z.AI Coding Plan');
   }
   const pasteKey = () =>
-    fireEvent.change(screen.getByLabelText(/^(Plan|API) key$/), {
+    fireEvent.change(screen.getByLabelText(/^(Plan key|API key|Key)$/), {
       target: { value: KEY },
     });
   const press = () =>
@@ -559,7 +574,7 @@ describe('Add provider: check first, save after', () => {
     expect(address.classList.contains('control--invalid')).toBe(true);
     expect(
       screen
-        .getByLabelText(/^(Plan|API) key$/)
+        .getByLabelText(/^(Plan key|API key|Key)$/)
         .classList.contains('control--invalid'),
     ).toBe(false);
     // The key was emptied and the button that had focus is disabled: focus
@@ -578,7 +593,7 @@ describe('Add provider: check first, save after', () => {
     expect(document.body.textContent).not.toContain('If Proxy or gateway');
   });
 
-  test('a proxy is saved with its marker, and the key is required', async () => {
+  test('a proxy is saved with its marker, and its key may be left out', async () => {
     renderPage();
     choose('Proxy or gateway');
     const button = screen.getByRole('button', {
@@ -589,15 +604,18 @@ describe('Add provider: check first, save after', () => {
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://localhost:8317/v1' },
     });
-    expect(screen.getByText('Paste the key first.')).toBeTruthy();
-    pasteKey();
+    // A local server may want no key: nothing here waits for one.
+    expect(button.disabled).toBe(false);
+    expect(screen.queryByText('Paste the key first.')).toBeNull();
     press();
 
     await waitFor(() => expect(saveAsync).toHaveBeenCalled());
-    expect(saveAsync.mock.calls[0][0].connection.config).toMatchObject({
+    const config = saveAsync.mock.calls[0][0].connection.config;
+    expect(config).toMatchObject({
       baseUrl: 'http://localhost:8317/v1',
       isProxy: true,
     });
+    expect(config).not.toHaveProperty('apiKey');
     expect(order[0]).toBe('check');
   });
 
@@ -932,7 +950,7 @@ describe('Add provider: a save that did not answer', () => {
       fireEvent.change(screen.getByLabelText('Address'), {
         target: { value: ADDRESS },
       });
-      fireEvent.change(screen.getByLabelText('API key'), {
+      fireEvent.change(screen.getByLabelText(/^Key$/), {
         target: { value: key },
       });
       fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
@@ -1269,5 +1287,329 @@ describe('Add provider: Amazon Bedrock keeps its three ways in', () => {
       apiKey: KEY,
     });
     expect(document.body.textContent).not.toContain(KEY);
+  });
+});
+
+describe('Add provider: custom endpoint (customize-10)', () => {
+  const KEY_LABEL = 'Key';
+  const open = (way = 'Proxy or gateway') => {
+    renderPage();
+    // The custom endpoint is its own exit, below the catalogue.
+    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+  };
+  const press = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+
+  test('1: an empty address is refused where it is typed, and the button waits with the reason beside it', () => {
+    open();
+    const address = screen.getByLabelText('Address');
+    const button = screen.getByRole('button', {
+      name: 'Check and add',
+    }) as HTMLButtonElement;
+
+    // Before the person has been in the field nothing shouts at them.
+    expect(screen.queryByText(/Add the server's address/)).toBeNull();
+    fireEvent.focus(address);
+    fireEvent.blur(address);
+
+    const refusal = screen.getByText(
+      "Add the server's address. It starts with http:// or https://.",
+    );
+    expect(address.getAttribute('aria-describedby')).toBe(refusal.id);
+    expect(address.classList.contains('control--invalid')).toBe(true);
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('Enter the address first.')).toBeTruthy();
+
+    fireEvent.change(address, { target: { value: 'http://localhost:8317' } });
+    expect(screen.queryByText(/Add the server's address/)).toBeNull();
+    expect(screen.queryByText('Enter the address first.')).toBeNull();
+    expect(button.disabled).toBe(false);
+  });
+
+  test('1: an empty address is never sent to be checked', () => {
+    open('Custom endpoint');
+    fireEvent.submit(
+      screen.getByLabelText('Address').closest('form') as Element,
+    );
+
+    expect(checkAsync).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Add the server's address\. It starts with http/),
+    ).toBeTruthy();
+  });
+
+  test('2: the format sits behind Advanced and defaults to detecting it', async () => {
+    open();
+    expect(screen.queryByText('What the server speaks')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+
+    const group = screen.getByRole('group', { name: 'What the server speaks' });
+    const detect = within(group).getByRole('radio', {
+      name: /Detect when I check/,
+    }) as HTMLInputElement;
+    expect(detect.checked).toBe(true);
+    expect(
+      within(group).getByText(
+        'Station asks the server which formats it answers.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(group).getByText(
+        "Works for Station's own engine and, with Responses support, Codex.",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(group).getByText('Needed to route Claude Code through it.'),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:8317' },
+    });
+    press();
+    await waitFor(() => expect(checkAsync).toHaveBeenCalled());
+    expect(checkAsync.mock.calls[0][0].connection.config.apiFormat).toBe(
+      'detect',
+    );
+  });
+
+  test('2: a format the person names is the one that is checked and saved', async () => {
+    open('Custom endpoint');
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Anthropic format/ }));
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:8317' },
+    });
+    press();
+
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    expect(checkAsync.mock.calls[0][0].connection.config.apiFormat).toBe(
+      'anthropic',
+    );
+    expect(saveAsync.mock.calls[0][0].connection.config.apiFormat).toBe(
+      'anthropic',
+    );
+  });
+
+  test('2: a service preset never asks which format it speaks', () => {
+    renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(screen.queryByText('What the server speaks')).toBeNull();
+    expect(checkAsync).not.toHaveBeenCalled();
+  });
+
+  test('3: the keyless-proxy rule is said before the check, beside the key field', () => {
+    open();
+    const key = screen.getByLabelText(KEY_LABEL);
+    expect(
+      screen.getByText(
+        /Engines can only be routed through a proxy that has a key\./,
+      ).id,
+    ).toBe(
+      key
+        .getAttribute('aria-describedby')
+        ?.split(' ')
+        .find((id) => id) ?? '',
+    );
+  });
+
+  test('D5: the key field is named Key, and what is optional about it is its hint', () => {
+    open();
+    const key = screen.getByLabelText('Key');
+    const hint = screen.getByText(
+      'Only if the server needs one. Engines can only be routed through a proxy that has a key.',
+    );
+    // The hint sits in the key's own field, under it.
+    expect(hint.closest('.field')?.contains(key)).toBe(true);
+    expect(screen.queryByLabelText(/if the server needs one/i)).toBeNull();
+  });
+
+  test('D6: the format group is titled like a field, with the kit label class', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    const legend = screen.getByText('What the server speaks');
+    expect(legend.tagName).toBe('LEGEND');
+    expect(legend.classList.contains('field__label')).toBe(true);
+  });
+
+  test('4: every example value starts with "e.g."', () => {
+    open();
+    expect(screen.getByLabelText('Name').getAttribute('placeholder')).toBe(
+      'e.g. CLIProxy',
+    );
+    expect(screen.getByLabelText('Address').getAttribute('placeholder')).toBe(
+      'e.g. http://localhost:8317',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(
+      screen.getByLabelText('Default model').getAttribute('placeholder'),
+    ).toBe('e.g. glm-5.3');
+  });
+
+  test('the second step is named for both fields it asks', () => {
+    open();
+    expect(screen.getByLabelText('2. Address and key')).toBeTruthy();
+  });
+
+  test('the name is asked first, and an empty one falls back to what the way is called', async () => {
+    open('Custom endpoint');
+    const fields = screen
+      .getAllByRole('textbox')
+      .map((field) => field.getAttribute('placeholder'));
+    expect(fields.slice(0, 2)).toEqual([
+      'e.g. Team gateway',
+      'e.g. http://localhost:8317',
+    ]);
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:8317' },
+    });
+    press();
+    await waitFor(() => expect(saveAsync).toHaveBeenCalled());
+    expect(saveAsync.mock.calls[0][0].connection.name).toBe('Custom endpoint');
+  });
+});
+
+describe('Add provider: what the format check found, once saved', () => {
+  const engine = (type: string, name: string) => ({
+    id: type,
+    kind: 'agent',
+    type,
+    name,
+    enabled: true,
+    config: {},
+  });
+  /** Adds an address by the way named, as the check (and the Station) answered it. */
+  async function addAddress(
+    way: 'Proxy or gateway' | 'Custom endpoint',
+    formats?: Record<string, string>,
+    saved: Record<string, unknown> = {},
+  ) {
+    state.engines = [engine('claude', 'Claude Code'), engine('codex', 'Codex')];
+    checkAsync.mockResolvedValue({
+      status: 'passed',
+      checkedAt: 'now',
+      models: [
+        { id: 'claude-sonnet-4-5', name: 'claude-sonnet-4-5' },
+        { id: 'gpt-5', name: 'gpt-5' },
+      ],
+      testMessage: 'not-sent',
+      ...(formats ? { formats } : {}),
+    });
+    saveAsync.mockResolvedValue(
+      savedRecord({
+        name: 'CLIProxy',
+        config: {
+          baseUrl: 'http://localhost:8317',
+          apiKeyConfigured: true,
+          ...saved,
+        },
+      }),
+    );
+    renderPage();
+    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    fireEvent.change(screen.getByLabelText('Address'), {
+      target: { value: 'http://localhost:8317' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    await screen.findByRole('heading', { name: /Connected./ });
+  }
+  const rowOf = (name: string) =>
+    screen.getByText(name).closest('.page-row') as HTMLElement;
+  const all = {
+    'openai-chat': 'answers',
+    'openai-responses': 'unknown',
+  };
+
+  test('a custom endpoint that answers Anthropic format offers Claude Code its route, as the proxy page does', async () => {
+    // A custom endpoint is saved without the proxy marker: it is the format the
+    // check found, not the marker, that says what can use it.
+    await addAddress(
+      'Custom endpoint',
+      { ...all, 'anthropic-messages': 'answers' },
+      { apiFormat: 'detect' },
+    );
+    const row = rowOf('Claude Code');
+    expect(within(row).getByText('Answers')).toBeTruthy();
+    expect(within(row).queryByText('Not offered')).toBeNull();
+    expect(
+      within(row).getByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeTruthy();
+  });
+
+  test('the same step lists Codex too, with the format it needs', async () => {
+    await addAddress(
+      'Custom endpoint',
+      {
+        'openai-chat': 'answers',
+        'openai-responses': 'answers',
+        'anthropic-messages': 'does-not-answer',
+      },
+      { apiFormat: 'detect' },
+    );
+    const codex = rowOf('Codex');
+    expect(within(codex).getByText('Answers')).toBeTruthy();
+    expect(codex.textContent).toContain('Needs OpenAI Responses format');
+    expect(
+      within(codex).getByRole('button', { name: 'Route Codex here' }),
+    ).toBeTruthy();
+    const claude = rowOf('Claude Code');
+    expect(within(claude).getByText("Doesn't answer")).toBeTruthy();
+    expect(claude.textContent).toContain(
+      "Station doesn't translate between formats.",
+    );
+    expect(within(claude).queryByRole('button')).toBeNull();
+    expect(within(rowOf('OpenCode')).getByText('Not offered')).toBeTruthy();
+  });
+
+  test('a proxy gets the same rows', async () => {
+    await addAddress(
+      'Proxy or gateway',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+    );
+    expect(
+      within(rowOf('Claude Code')).getByRole('button', {
+        name: 'Route Claude Code here',
+      }),
+    ).toBeTruthy();
+  });
+
+  test('a check that could not tell claims neither', async () => {
+    await addAddress(
+      'Custom endpoint',
+      { ...all, 'anthropic-messages': 'unknown' },
+      { apiFormat: 'detect' },
+    );
+    const row = rowOf('Claude Code');
+    expect(within(row).getByText("Couldn't confirm")).toBeTruthy();
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(row.textContent).not.toContain('does not answer');
+  });
+
+  test('an address with no key is never offered a route, whatever it answers', async () => {
+    await addAddress(
+      'Custom endpoint',
+      { ...all, 'anthropic-messages': 'answers' },
+      { apiFormat: 'detect', apiKeyConfigured: false },
+    );
+    const row = rowOf('Claude Code');
+    expect(within(row).queryByRole('button')).toBeNull();
+  });
+
+  test('a service preset keeps its two plain rows', async () => {
+    state.engines = [engine('claude', 'Claude Code')];
+    renderPage();
+    choose('Z.AI Coding Plan');
+    fireEvent.change(screen.getByLabelText(/^(Plan key|API key|Key)$/), {
+      target: { value: KEY },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
+    await screen.findByRole('heading', { name: /Connected./ });
+    const claude = rowOf('Claude Code');
+    expect(within(claude).getByText('Not offered')).toBeTruthy();
+    expect(claude.textContent).toContain(
+      "Claude Code needs a provider that answers in Anthropic's format, through a proxy.",
+    );
+    expect(screen.queryByText('Codex')).toBeNull();
   });
 });

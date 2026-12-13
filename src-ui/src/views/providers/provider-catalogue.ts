@@ -19,6 +19,11 @@ export type CatalogueSetup =
       proxy?: boolean;
       /** The address is the person's own, so it is asked for up front. */
       askAddress?: boolean;
+      /**
+       * The key is asked for but not required: a local server may not want one.
+       * Only these ways also ask which API format the server speaks.
+       */
+      keyOptional?: boolean;
       keyUrl?: string;
       keyWhere?: string;
       /** Said beside a refusal, when this service has a common mistake. */
@@ -281,22 +286,24 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
           needs: 'key',
           proxy: true,
           askAddress: true,
+          keyOptional: true,
         },
       },
     ],
   },
 ];
 
-/** Something else: any OpenAI-compatible address, with whatever key it wants. */
+/** Something else: any address that speaks OpenAI or Anthropic format, with whatever key it wants. */
 export const CUSTOM_ENDPOINT: CatalogueWay = {
   id: 'custom',
   name: 'Custom endpoint',
-  desc: 'Any OpenAI-compatible address',
+  desc: 'Any server that speaks OpenAI or Anthropic format · an address',
   setup: {
     kind: 'connection',
     type: 'openai-compat',
     needs: 'key',
     askAddress: true,
+    keyOptional: true,
   },
 };
 

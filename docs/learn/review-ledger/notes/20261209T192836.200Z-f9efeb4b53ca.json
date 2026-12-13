@@ -1,0 +1,13 @@
+{
+  "revision": "6a7d23acc940e49f31058e6619aafb69a737e553",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked that the deadline response is the worktree list's new retry sentence. Unrelated list failures keep their existing 503 response. The sizes route continues to use exact Project and Session admission and a typed preview refusal.","inputs":["src-server/routes/projects/project-worktree-routes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the three-way lead-back result and how the kept list treats unreadable registrations. Existing verified-path callers still skip prunable Git records. The kept list checks those records only to distinguish an unreadable folder, and it still excludes prunable records from verified output.","inputs":["src-server/services/projects/verified-worktrees.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the real Git and chat runtime fixture supplies the disabled sizes selector and reader the Project worktree route now expects. Existing provision, reply, restart and discard scenarios still reach the same runtime entry points.","inputs":["src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the Windows argument echo fixture against the generated removal command. It uses verbatim arguments for cmd and checks the process result before comparing arguments. The real repository cases still cover preview refusal, deadlines and unreadable registrations.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]}
+  ]
+}

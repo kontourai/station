@@ -265,6 +265,8 @@ export function NeedsInputReply({
           onClearInput={() => setText('')}
           selectAttachmentFiles={composer.selectFiles}
           attachmentError={composer.error}
+          refusedAttachments={composer.refusedAttachments}
+          onDismissRefusedAttachment={composer.dismissRefusedAttachment}
           onAttachUnavailable={composer.setError}
           attachmentStages={stages}
           sendBlockedReason={composer.sendBlockedReason}

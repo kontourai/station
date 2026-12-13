@@ -5,7 +5,6 @@ import React, { lazy } from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
-import { CustomAppearanceBridge } from './components/CustomAppearanceBridge';
 import { LazyBoundary } from './components/LazyBoundary';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
@@ -97,7 +96,7 @@ import {
   bindColorThemeToSettings,
   renderWhenColorThemeSettled,
 } from './lib/color-theme-apply';
-import { applyCachedCustomAppearance } from './lib/custom-appearance/controller';
+import { shouldLoadCustomAppearanceBeforeRender } from './lib/custom-appearance/cache';
 import {
   deviceSettingsStore,
   resolveBootAccentColor,
@@ -117,6 +116,11 @@ import {
 } from './platform/PlatformProfileContext';
 import { PlatformSessionGate } from './platform/PlatformSessionGate';
 import './providers/context/index';
+
+const loadCustomAppearanceBridge = () =>
+  import('./components/CustomAppearanceBridge').then((module) => ({
+    default: module.CustomAppearanceBridge,
+  }));
 
 // Connection onboarding is mounted after the provider shell has booted. Keep
 // its recovery/pairing machinery out of the first-paint graph; the gate itself
@@ -159,13 +163,41 @@ const SharedAnswerView = lazy(() =>
   })),
 );
 
-// Registry discovery is non-blocking and its client bundle is only needed
-// after the shell has mounted. Keeping just its bootstrap lazy preserves the
-// shell's single mount while keeping registry diagnostics off first paint.
+// The recovery boundary mounts this bootstrap under the authority query
+// client only after plugin admission. Keep its client bundle off first paint.
 const loadPluginRegistryBootstrap = () =>
   import('./components/registry/PluginRegistryGate').then((module) => ({
     default: module.PluginRegistryBootstrap,
   }));
+
+const loadShellBootBoundary = () =>
+  import('./app-shell/ShellBootBoundary').then((module) => ({
+    default: module.ShellBootBoundary,
+  }));
+
+function ShellRecovery({ children }: { children: React.ReactNode }) {
+  return (
+    <LazyBoundary
+      load={loadShellBootBoundary}
+      componentProps={{
+        children,
+        pluginBootstrap: (
+          <DeferredCapabilityBoundary
+            id="extension-registry"
+            failurePresentation="notification"
+            load={loadPluginRegistryBootstrap}
+            copy={{
+              failureTitle: EXTENSIONS_UNAVAILABLE_LABEL,
+              failure:
+                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
+            }}
+          />
+        ),
+      }}
+      pending={<SkeletonBlock label="Loading Station" />}
+    />
+  );
+}
 
 /**
  * A share holder is not this Station's operator, so their page is mounted
@@ -310,7 +342,13 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 // this browser last applied, so a reload does not flash Station's look first.
 // CustomAppearanceBridge replaces it with the server's answer. Skipped in a
 // tab opened with ?appearance=safe. See lib/custom-appearance/controller.ts.
-applyCachedCustomAppearance();
+// A query can request safe mode even when this device has no cached appearance.
+const cachedCustomAppearanceReady = shouldLoadCustomAppearanceBeforeRender()
+  ? import('./lib/custom-appearance/controller').then(
+      (module) => module.applyCachedCustomAppearance(),
+      () => {},
+    )
+  : null;
 
 function renderApp(): void {
   if (
@@ -412,59 +450,53 @@ function renderApp(): void {
                                     <ManagedPolicyProvider>
                                       <SyntaxHighlighterProvider>
                                         <AuthProvider>
-                                          {/* extension-registry stays in the protected
-                            query/auth boundary: PluginRegistryBootstrap
-                            invalidates ['layouts'] on the authority client
-                            and must never run against the observation
-                            bootstrap client. Navigation/toast read from
-                            the stable providers above. */}
-                                          <PermissionManager>
-                                            <ConversationsProvider>
-                                              <ActiveChatsProvider>
-                                                <VoiceProviderContext>
-                                                  <MessageContextContext>
-                                                    <AnalyticsProvider>
-                                                      <PreviewProvider>
-                                                        <LocaleProvider
-                                                          developmentLocale={
-                                                            developmentLocale
-                                                          }
-                                                        >
-                                                          <RegionModelProvider>
-                                                            <PaneRelationsProvider>
-                                                              <BrandingThemeBridge />
-                                                              <CustomAppearanceBridge />
-                                                              <WorkClaimsProvider>
-                                                                <ConversationWorkStateProvider>
-                                                                  <InboxDismissUndo>
-                                                                    <UndoableActionShortcut>
-                                                                      <App />
-                                                                    </UndoableActionShortcut>
-                                                                  </InboxDismissUndo>
-                                                                </ConversationWorkStateProvider>
-                                                              </WorkClaimsProvider>
-                                                            </PaneRelationsProvider>
-                                                          </RegionModelProvider>
-                                                          <LazyNotificationContainer />
-                                                        </LocaleProvider>
-                                                      </PreviewProvider>
-                                                    </AnalyticsProvider>
-                                                  </MessageContextContext>
-                                                </VoiceProviderContext>
-                                              </ActiveChatsProvider>
-                                            </ConversationsProvider>
-                                          </PermissionManager>
-                                          <DeferredCapabilityBoundary
-                                            id="extension-registry"
-                                            failurePresentation="notification"
-                                            load={loadPluginRegistryBootstrap}
-                                            copy={{
-                                              failureTitle:
-                                                EXTENSIONS_UNAVAILABLE_LABEL,
-                                              failure:
-                                                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
-                                            }}
-                                          />
+                                          <ShellRecovery>
+                                            <PermissionManager>
+                                              <ConversationsProvider>
+                                                <ActiveChatsProvider>
+                                                  <VoiceProviderContext>
+                                                    <MessageContextContext>
+                                                      <AnalyticsProvider>
+                                                        <PreviewProvider>
+                                                          <LocaleProvider
+                                                            developmentLocale={
+                                                              developmentLocale
+                                                            }
+                                                          >
+                                                            <RegionModelProvider>
+                                                              <PaneRelationsProvider>
+                                                                <BrandingThemeBridge />
+                                                                <LazyBoundary
+                                                                  load={
+                                                                    loadCustomAppearanceBridge
+                                                                  }
+                                                                  componentProps={{}}
+                                                                  pending={null}
+                                                                  unavailable={() =>
+                                                                    null
+                                                                  }
+                                                                />
+                                                                <WorkClaimsProvider>
+                                                                  <ConversationWorkStateProvider>
+                                                                    <InboxDismissUndo>
+                                                                      <UndoableActionShortcut>
+                                                                        <App />
+                                                                      </UndoableActionShortcut>
+                                                                    </InboxDismissUndo>
+                                                                  </ConversationWorkStateProvider>
+                                                                </WorkClaimsProvider>
+                                                              </PaneRelationsProvider>
+                                                            </RegionModelProvider>
+                                                            <LazyNotificationContainer />
+                                                          </LocaleProvider>
+                                                        </PreviewProvider>
+                                                      </AnalyticsProvider>
+                                                    </MessageContextContext>
+                                                  </VoiceProviderContext>
+                                                </ActiveChatsProvider>
+                                              </ConversationsProvider>
+                                            </PermissionManager>
+                                          </ShellRecovery>
                                         </AuthProvider>
                                       </SyntaxHighlighterProvider>
                                     </ManagedPolicyProvider>
@@ -495,7 +527,8 @@ function renderApp(): void {
 // synchronously, as before. boot.ts awaits `rendered`, so a deferred render
 // that throws reaches the same "could not finish loading" recovery as a
 // failed module load (see renderWhenColorThemeSettled for what counts).
-export const rendered: Promise<void> = renderWhenColorThemeSettled(
-  document,
-  renderApp,
-);
+export const rendered: Promise<void> = cachedCustomAppearanceReady
+  ? cachedCustomAppearanceReady.then(() =>
+      renderWhenColorThemeSettled(document, renderApp),
+    )
+  : renderWhenColorThemeSettled(document, renderApp);

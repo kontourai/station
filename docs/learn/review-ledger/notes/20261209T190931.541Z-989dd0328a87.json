@@ -1,0 +1,7 @@
+{
+  "revision": "43eba0b8b1d835d5ed93f499dcde3f5a6fbbbcb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that ConversationBody still owns the shared reply composer. The host-scoped worktree facts use the existing combiner and the composer uses its existing notice and disabled state.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

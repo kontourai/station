@@ -44,6 +44,7 @@ import {
   projectAutomationSource,
   requestedRuleMode,
 } from './automation-store.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 import { materializeRepairCredential } from './repair-credentials.mjs';
 import {
   publishRepair,
@@ -206,8 +207,8 @@ export class IsolatedRepairController {
         ...rule,
         action: intent.action,
       }) ||
-      source.repository !== fields.repository ||
-      fields['run.head_repository'] !== source.repository ||
+      !sameGitHubRepository(fields.repository, source.repository) ||
+      fields['run.head_repository'] !== fields.repository ||
       !['push', 'schedule', 'workflow_dispatch'].includes(
         fields['run.event'],
       ) ||
@@ -323,7 +324,9 @@ export class IsolatedRepairController {
       }
       if (!this.options.enabled()) return;
       const ledger = this.options.ledger();
-      for (const intent of ledger.listActionIntents()) {
+      for (const intent of ledger.listActionIntents({
+        actionKind: 'isolated-repair',
+      })) {
         if (
           !repairIntent(intent) ||
           intent.state !== 'pending' ||

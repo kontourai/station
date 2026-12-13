@@ -1,0 +1,11 @@
+{
+  "revision": "d0813c08391d9992dd2f47b3369289c37f074fc7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the inspection request wording against the person-only route and unsettled-record guard. The example and state definitions are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference link after the Session worktree inspection text was split. Terminal requests and authority remain as documented.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the cited API reference after splitting the Session worktree inspection description. The response contract and authority guidance are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

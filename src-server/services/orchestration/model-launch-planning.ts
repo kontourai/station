@@ -2,6 +2,7 @@ import {
   MODEL_LAUNCH_PLAN_METADATA_KEY,
   MODEL_LAUNCH_REQUESTED_OVERRIDE_METADATA_KEY,
   MODEL_OVERRIDE_UNSUPPORTED_CODE,
+  type ModelLaunchCapabilities,
   type ModelLaunchPlan,
   modelLaunchTelemetryAttributes,
   resolveModelLaunchPlan,
@@ -326,6 +327,8 @@ export class ModelLaunchPlanning {
     input: ProviderSessionStartInput,
     lifecycle: 'start' | 'resume',
     retainedModelId?: string,
+    /** #5869: what the adapter declares, when a caller has resolved it. */
+    capabilities?: ModelLaunchCapabilities,
   ): ProviderSessionStartInput {
     const normalizedInput = normalizeOmittedModelId(input);
     const acceptedRetainedModelId =
@@ -338,6 +341,7 @@ export class ModelLaunchPlanning {
       normalizedInput.modelId,
       lifecycle,
       acceptedRetainedModelId,
+      capabilities,
     );
     const resumedModelId =
       normalizedInput.modelId === undefined && lifecycle === 'resume'
@@ -370,10 +374,17 @@ export class ModelLaunchPlanning {
     modelId: string | undefined,
     lifecycle: 'start' | 'resume' | 'turn',
     retainedModelId?: string,
+    /**
+     * #5869: the adapter's declaration with the model connection a Session
+     * is bound to, for an adapter that answers from a saved provider.
+     * Absent: exactly what the adapter declares.
+     */
+    capabilities: ModelLaunchCapabilities | undefined = adapter.metadata
+      .modelLaunch,
   ): ModelLaunchPlan {
     const requestedOverride =
       typeof modelId === 'string' && modelId.trim() !== '';
-    const plan = resolveModelLaunchPlan(adapter.metadata.modelLaunch, {
+    const plan = resolveModelLaunchPlan(capabilities, {
       lifecycle,
       requestedModelId: modelId,
       retainedModelId,

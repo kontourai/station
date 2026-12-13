@@ -22,6 +22,10 @@ import {
   type TaskOutputCreateInput,
   type TaskOutputRecord,
 } from '@kontourai/station-contracts';
+import {
+  type HtmlReplyReference,
+  isHtmlReplyReference,
+} from '@kontourai/station-contracts/html-reply';
 import type { ProjectTaskRoomOutputFeedback } from '@kontourai/station-contracts/project-task-room';
 import {
   type TaskRecord,
@@ -414,6 +418,66 @@ export class TaskOutputModule {
     },
     createdClientOrigin?: ClientOrigin,
   ): Promise<{ outcome: 'kept' | 'already-kept'; output: TaskOutputRecord }> {
+    const normalized = normalizeCreateInput(input);
+    return this.keepSnapshot(
+      taskId,
+      input,
+      { kind: 'workspace-file', relativePath: normalized.relativePath },
+      normalized,
+      () =>
+        readWorkspaceSnapshot(
+          resolve(expandTilde(input.sourceWorkspace)),
+          normalized.relativePath,
+          this.limits.maxBytes,
+          this.input.sourceSnapshotPort ?? { noFollow: fsConstants.O_NOFOLLOW },
+        ).bytes,
+      createdClientOrigin,
+    );
+  }
+
+  keepHtmlReply(
+    taskId: string,
+    reference: HtmlReplyReference,
+    html: string,
+    isAuthorized: () => boolean,
+    createdClientOrigin?: ClientOrigin,
+  ) {
+    const bytes = Buffer.from(html);
+    const input = {
+      operationId: `html-reply:${reference.pageId}`,
+      relativePath: 'visual-reply.html',
+      title: 'Visual reply',
+      declaredMediaType: 'text/html',
+    };
+    return this.keepSnapshot(
+      taskId,
+      {
+        digest: digest(bytes),
+        length: bytes.length,
+        fingerprintContext: JSON.stringify(reference),
+        isAuthorized,
+      },
+      { kind: 'html-reply', reference },
+      input,
+      () => bytes,
+      createdClientOrigin,
+    );
+  }
+
+  private async keepSnapshot(
+    taskId: string,
+    input: {
+      digest: string;
+      length: number;
+      fingerprintContext: string;
+      declaredBy?: TaskOutputDeclarationSource;
+      isAuthorized?: () => boolean;
+    },
+    source: TaskOutputRecord['source'],
+    normalized: TaskOutputCreateInput,
+    readBytes: () => Buffer,
+    createdClientOrigin?: ClientOrigin,
+  ): Promise<{ outcome: 'kept' | 'already-kept'; output: TaskOutputRecord }> {
     this.assertPersonal();
     const identity = this.captureTask(taskId);
     return this.withLock(() => {
@@ -422,7 +486,6 @@ export class TaskOutputModule {
         throw new TaskOutputNotFoundError('Task output not found');
       if (input.isAuthorized?.() === false)
         throw new TaskOutputNotFoundError('Task output not found');
-      const normalized = normalizeCreateInput(input);
       if (
         !SHA256_HEX.test(input.digest) ||
         input.length < 0 ||
@@ -499,19 +562,11 @@ export class TaskOutputModule {
       )
         throw new TaskOutputUnavailableError('Task output limit reached');
       this.assertReservedDeletionIdentityCapacity(store, 1);
-      const snapshot = readWorkspaceSnapshot(
-        resolve(expandTilde(input.sourceWorkspace)),
-        normalized.relativePath,
-        this.limits.maxBytes,
-        this.input.sourceSnapshotPort ?? { noFollow: fsConstants.O_NOFOLLOW },
-      );
+      const bytes = readBytes();
       // This is deliberately after descriptor-safe open/read/revalidation and
       // before publication.  A stale declaration can therefore never retain
       // replacement bytes under old provenance.
-      if (
-        snapshot.bytes.length !== input.length ||
-        digest(snapshot.bytes) !== input.digest
-      )
+      if (bytes.length !== input.length || digest(bytes) !== input.digest)
         throw new TaskOutputNotFoundError('Task output not found');
       // The descriptor read can take arbitrarily long. Re-evaluate the one
       // route-owned current witness after it, and again immediately before
@@ -526,14 +581,14 @@ export class TaskOutputModule {
           output.materialization.contentAvailable,
       );
       if (
-        verifiedBytes + (alreadyVerified ? 0 : snapshot.bytes.length) >
+        verifiedBytes + (alreadyVerified ? 0 : bytes.length) >
         this.limits.maxHomeBytes
       )
         throw new TaskOutputUnavailableError('Task output storage is full');
       if (input.isAuthorized?.() === false)
         throw new TaskOutputNotFoundError('Task output not found');
       this.assertTaskIdentity(identity);
-      this.publishSnapshot(input.digest, snapshot.bytes);
+      this.publishSnapshot(input.digest, bytes);
       const output: StoredOutput = {
         schemaVersion: 1,
         id: randomUUID(),
@@ -541,17 +596,14 @@ export class TaskOutputModule {
         projectId: identity.projectId,
         taskCreatedAt: identity.createdAt,
         title: normalized.title,
-        source: {
-          kind: 'workspace-file',
-          relativePath: normalized.relativePath,
-        },
+        source,
         materialization: {
           kind: 'snapshot',
           fileName: basename(normalized.relativePath),
           mediaType:
             normalized.declaredMediaType ??
             mediaTypeFor(normalized.relativePath),
-          byteLength: snapshot.bytes.length,
+          byteLength: bytes.length,
           digest: digestRef,
           contentAvailable: true,
         },
@@ -1356,7 +1408,12 @@ function isStoredOutput(value: unknown): value is StoredOutput {
     isCanonicalText(output.projectId, PROJECT_ID_MAX_LENGTH) &&
     isCanonicalText(output.title, TITLE_MAX_LENGTH) &&
     isSource(output.source) &&
-    isMaterialization(output.materialization, output.source.relativePath) &&
+    isMaterialization(
+      output.materialization,
+      output.source.kind === 'workspace-file'
+        ? output.source.relativePath
+        : 'visual-reply.html',
+    ) &&
     isCanonicalIso(output.createdAt) &&
     isOperationId(output.operationId) &&
     SHA256_HEX.test(output.fingerprint) &&
@@ -1371,6 +1428,11 @@ function isStoredOutput(value: unknown): value is StoredOutput {
 }
 
 function isSource(value: unknown): value is StoredOutput['source'] {
+  if (
+    isExactRecord(value, ['kind', 'reference']) &&
+    value.kind === 'html-reply'
+  )
+    return isHtmlReplyReference(value.reference);
   return (
     isExactRecord(value, ['kind', 'relativePath']) &&
     value.kind === 'workspace-file' &&

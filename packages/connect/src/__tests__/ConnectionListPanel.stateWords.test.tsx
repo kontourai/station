@@ -203,7 +203,7 @@ describe('a saved Station row on the Station page', () => {
       mirror.querySelector('.station-connect-row__meta--warning'),
     ).not.toBeNull();
     expect(
-      within(mirror).getByRole('button', { name: 'Pair Mirror again' }),
+      within(mirror).getByRole('button', { name: 'Connect Mirror again' }),
     ).toBeTruthy();
   });
 

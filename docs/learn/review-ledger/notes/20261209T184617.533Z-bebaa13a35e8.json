@@ -1,0 +1,9 @@
+{
+  "revision": "7f8d8fe2b31c22ba8c3bc008585a9195ef7ae7dc",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked device request admission and the tailnet endpoint against the real runtime composition. The fixture declares that the requester displays the matching number, as current clients do, and still asserts that the request uses the daemon-published origin for this Station. The operator approval authority and consent binding are unchanged.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the request-number and operator-review instructions against the runtime request gate and passkey consent tests. The corrected tailnet fixture now reaches the same request admission path as a current requester. The separate consent origin, passkey checks and mismatch behavior are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]}
+  ]
+}

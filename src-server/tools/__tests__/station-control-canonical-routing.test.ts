@@ -139,6 +139,15 @@ describe('Station Control canonical cross-Environment execution routing', () => 
     const receipt = await executeExecutionTargetMessage(
       {
         message: 'Probe the host',
+        clientObservation: {
+          capturedAt: '2026-12-08T00:00:00Z',
+          omittedCount: 0,
+          visibleTasks: [],
+          openApprovals: { count: 0, ids: [] },
+          activeRuns: [],
+          visibleBoards: [],
+          route: { path: '/' },
+        },
         target: {
           environment: { kind: 'saved', id: REMOTE_ENVIRONMENT },
           agent: agentId('codex'),
@@ -152,10 +161,12 @@ describe('Station Control canonical cross-Environment execution routing', () => 
     const remote = fetchMock.mock.calls.find(
       ([url]) => String(url) === `${REMOTE_API}/api/orchestration/chat`,
     );
-    expect(JSON.parse(String(remote?.[1]?.body))).toMatchObject({
+    const body = JSON.parse(String(remote?.[1]?.body));
+    expect(body).toMatchObject({
       message: 'Probe the host',
       target: { environment: { kind: 'current' }, agent: 'codex' },
     });
+    expect(body).not.toHaveProperty('clientObservation');
     expect(
       fetchMock.mock.calls.some(([url]) =>
         String(url).endsWith('/api/orchestration/commands'),

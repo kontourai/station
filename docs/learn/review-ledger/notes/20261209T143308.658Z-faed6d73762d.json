@@ -1,0 +1,7 @@
+{
+  "revision": "909f8b7be03210c152421f623ae10ce96ffa6912",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the worktree section after merging main. The Project worktree package export calls the scoped Project endpoint and unwraps the response with the documented kept checkouts, Discard authority, other linked checkouts, and inventory flags. The merged plugin installation and Safe mode sections are preserved.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Task and Chat worktree guide against Task Details and the shared read projection. The new reason explains a branch that cleanup kept for another checkout.","inputs":["docs/user/getting-started.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

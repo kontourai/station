@@ -83,6 +83,7 @@ export const MOBILE_DOCK_COLLAPSE_FLING_VELOCITY = 0.65;
 
 /** Minimum draggable body height (used to clamp the live drag). */
 export const DOCK_MIN_HEIGHT = 200;
+export const CHAT_WORKSPACE_DOCK_MIN_HEIGHT = 340;
 
 export interface SnapMetrics {
   viewportHeight: number;

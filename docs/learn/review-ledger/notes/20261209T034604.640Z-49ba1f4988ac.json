@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed the device-pairing claims against #6048 slice 1. checkPairingAddress moved to core/pairingAddressCheck.ts (loaded with the pairing panel); a failed address-status read now falls back to the public handshake (200 Station handshake => unchecked, else unreachable; blocked never softened; one 6 s deadline). QRScanner, the panel paste and the Connect Station dialog code field use readPairingCode (raw payload, any-channel station-<channel>://pair link, #station-pairing browser link with its own origin) and name expired/damaged/newer-app/non-Station codes. Updated the in-app scanner sentence (default QR now scans in-app) and the QRScanner section. Traced through DevicePairingPanel reviewPayload/beginManual and ConnectStationDialog acceptCode; focused tests and live checks against an isolated instance and an older Nightly. Unchanged claims re-read: offer lifetime, HTTPS/loopback decoder rule, browser link fragment handling.","inputs":["docs/reference/connect.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/core/pairingDeepLink.ts","packages/connect/src/index.ts","packages/connect/src/react/DevicePairingPanel.tsx","packages/connect/src/react/QRScanner.tsx","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx","packages/connect/src/core/pairingAddressCheck.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"nextDueAt comment now says it comes from the last look and the source's current interval and a changed interval applies at once.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts"]}
+  ]
+}

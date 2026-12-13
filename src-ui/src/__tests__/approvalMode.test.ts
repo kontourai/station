@@ -80,7 +80,7 @@ describe('full-access copy does not overstate what a start without a grant gets'
       (option) => option.value === 'never',
     );
     expect(never?.description).toBe(
-      'No approval prompts where the engine allows it. A start without full-access permission gets a narrower mode.',
+      'Skips routine approval prompts. Engine and policy limits still apply.',
     );
   });
 
@@ -147,7 +147,7 @@ describe('approvalModeDescription', () => {
 
   test('auto falls back to generic copy for an unrecognized/absent runtime', () => {
     expect(approvalModeDescription('auto', undefined)).toBe(
-      'Runs some actions automatically; the exact boundary depends on the engine.',
+      'Allows some actions automatically. Each engine sets the boundary.',
     );
   });
 
@@ -174,7 +174,7 @@ describe('approvalModeDescription', () => {
   test('ask falls back to generic copy that still claims no floor', () => {
     for (const engineId of [undefined, 'acp']) {
       expect(approvalModeDescription('ask', engineId)).toBe(
-        'Asks before actions the engine does not already allow on its own.',
+        'Asks before actions outside the engine’s own rules.',
       );
     }
   });

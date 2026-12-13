@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/pages/README.md","note":"Checked the admission rule against public-docs.json and corpus.json: user/engines.md is named individually, in the same section and position in both, as this page requires.","inputs":["docs/pages/README.md","corpus.json","docs/pages/public-docs.json"]}
+  ]
+}

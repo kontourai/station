@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"ConnectionListPanel label source and cookie-device hint wording changed; no claim in this guide depends on them.","inputs":["docs/guides/self-configuring-agent.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]}
+  ]
+}

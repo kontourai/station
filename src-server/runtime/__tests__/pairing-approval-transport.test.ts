@@ -15,7 +15,10 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   uiRequestHandler,
 } from '../../../packages/cli/src/commands/lifecycle.js';
-import { isRuntimeRequestPrincipalCurrent } from '../../security/runtime-request-security.js';
+import {
+  isRuntimeRequestPrincipalCurrent,
+  runtimeRequestPrincipalMayAccessHttpRoute,
+} from '../../security/runtime-request-security.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
@@ -82,6 +85,11 @@ function createPairingApp(allowedOrigins: string[]) {
   const authorizeCredential = (candidate: string) =>
     candidate === OPERATOR_CREDENTIAL;
   const resolveGrantedScope = () => DEFAULT_GRANT_PAIRING_SCOPE;
+  const decisionSecurity = {
+    authorizeCredential,
+    resolveGrantedScope,
+    verifyOperatorCredential: authorizeCredential,
+  };
   configureDevicePairingPublicRoutes(app as never, pairing, {
     // Read per request, so a proxy origin can be admitted once its port is
     // known — the same shape as a deployment configuring its UI origin.
@@ -93,6 +101,8 @@ function createPairingApp(allowedOrigins: string[]) {
     eventBus: { emit: vi.fn() } as unknown as EventBus,
     security: {
       verifyCredential: authorizeCredential,
+      resolveCredentialAuthority: (credential) =>
+        authorizeCredential(credential) ? 'operator-credential' : undefined,
       resolveGrantedScope,
       allowedOrigins,
     },
@@ -100,15 +110,14 @@ function createPairingApp(allowedOrigins: string[]) {
   configureDevicePairingHostRoutes(app as never, pairing, {
     verifyOperatorCredential: authorizeCredential,
     isApprovalCurrent: (request) =>
-      isRuntimeRequestPrincipalCurrent(request, {
-        authorizeCredential,
-        resolveGrantedScope,
+      isRuntimeRequestPrincipalCurrent(request, decisionSecurity),
+    mayDenyPairingRequest: (request, requestId) =>
+      runtimeRequestPrincipalMayAccessHttpRoute(request, decisionSecurity, {
+        method: 'DELETE',
+        path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
       }),
     isRequestPrincipalCurrent: (request) =>
-      isRuntimeRequestPrincipalCurrent(request, {
-        authorizeCredential,
-        resolveGrantedScope,
-      }),
+      isRuntimeRequestPrincipalCurrent(request, decisionSecurity),
   });
   return app;
 }
@@ -221,7 +230,7 @@ async function accessRequest(
         Origin: `http://${host}:${port}`,
         ...headers,
       },
-      body: JSON.stringify({ deviceName }),
+      body: JSON.stringify({ deviceName, showsMatchNumber: true }),
     },
   );
 }
@@ -230,13 +239,18 @@ const confirm = (
   host: string,
   port: number,
   requestId: string,
+  matchNumber: string,
   authenticated = false,
 ) =>
   fetch(`http://${host}:${port}/api/pairing/requests/${requestId}/confirm`, {
     method: 'POST',
-    headers: authenticated
-      ? { Authorization: `Bearer ${OPERATOR_CREDENTIAL}` }
-      : undefined,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authenticated
+        ? { Authorization: `Bearer ${OPERATOR_CREDENTIAL}` }
+        : {}),
+    },
+    body: JSON.stringify({ matchNumber }),
   });
 
 afterEach(async () => {
@@ -255,13 +269,16 @@ describe('pairing approval over a real transport (station#1490)', () => {
 
     const access = await accessRequest(own as string, port, 'Self dial');
     expect(access.status).toBe(202);
-    const { requestId } = (await access.json()) as { requestId: string };
+    const { requestId, matchNumber } = (await access.json()) as {
+      requestId: string;
+      matchNumber: string;
+    };
 
     // archive#2090: archive#2051 deliberately moved the credential floor ahead of
     // the peer classification guard. Loopback is not operator authority, so
     // this caller cannot approve the request regardless of which host address
     // the kernel reported for the access request.
-    const approval = await confirm(LOOPBACK, port, requestId);
+    const approval = await confirm(LOOPBACK, port, requestId, matchNumber);
     expect(approval.status).toBe(401);
     expect(await approval.json()).toEqual({
       error: { code: 'authentication_required' },
@@ -269,7 +286,9 @@ describe('pairing approval over a real transport (station#1490)', () => {
 
     // Authentication failure must not consume the request. A verified
     // operator can still make the explicit approval decision afterward.
-    expect((await confirm(LOOPBACK, port, requestId, true)).status).toBe(200);
+    expect(
+      (await confirm(LOOPBACK, port, requestId, matchNumber, true)).status,
+    ).toBe(200);
   });
 
   test('a proxied loopback request requires a verified operator to approve', async () => {
@@ -281,15 +300,20 @@ describe('pairing approval over a real transport (station#1490)', () => {
 
     const access = await accessRequest(LOOPBACK, uiPort, 'Proxied browser');
     expect(access.status).toBe(202);
-    const { requestId } = (await access.json()) as { requestId: string };
+    const { requestId, matchNumber } = (await access.json()) as {
+      requestId: string;
+      matchNumber: string;
+    };
 
     // The proxy opens its own loopback connection upstream, so without its
     // attestation this request is indistinguishable from a phone's. With it,
     // the upstream judges the address the proxy actually saw.
-    expect((await confirm(LOOPBACK, apiPort, requestId)).status).toBe(401);
-    expect((await confirm(LOOPBACK, apiPort, requestId, true)).status).toBe(
-      200,
-    );
+    expect(
+      (await confirm(LOOPBACK, apiPort, requestId, matchNumber)).status,
+    ).toBe(401);
+    expect(
+      (await confirm(LOOPBACK, apiPort, requestId, matchNumber, true)).status,
+    ).toBe(200);
   });
 
   test('a proxied host-address request requires a verified operator to approve', async () => {
@@ -305,14 +329,19 @@ describe('pairing approval over a real transport (station#1490)', () => {
       'Proxied self dial',
     );
     expect(access.status).toBe(202);
-    const { requestId } = (await access.json()) as { requestId: string };
+    const { requestId, matchNumber } = (await access.json()) as {
+      requestId: string;
+      matchNumber: string;
+    };
 
     // The attested path must not become a way back in: the proxy reports a
     // non-loopback address here, and it is still one this host holds.
-    expect((await confirm(LOOPBACK, apiPort, requestId)).status).toBe(401);
-    expect((await confirm(LOOPBACK, apiPort, requestId, true)).status).toBe(
-      200,
-    );
+    expect(
+      (await confirm(LOOPBACK, apiPort, requestId, matchNumber)).status,
+    ).toBe(401);
+    expect(
+      (await confirm(LOOPBACK, apiPort, requestId, matchNumber, true)).status,
+    ).toBe(200);
   });
 
   test('the proxy forwards no peer at all when it cannot read one, rather than the client claim', async () => {

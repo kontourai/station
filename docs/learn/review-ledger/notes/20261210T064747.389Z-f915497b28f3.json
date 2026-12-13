@@ -1,0 +1,7 @@
+{
+  "revision": "e2cd75692960579a2224a0a25467b66d01514a0f",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Traced the inspector running-work section through AgentsWorkspacePane to the shared DelegatedWorkCard, and the transcript through its spawn adapter to the same card. Reviewed the collapsed Open chat control, scoped child navigation, and preserved global Agents rows. Focused fixtures cover the transcript and inspector. This review does not qualify the integrated gallery.","inputs":["docs/design/placement.md","src-ui/src/__tests__/ChatMessageList.subagentCards.test.tsx","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/components/chat/SubagentTranscriptCard.css","src-ui/src/components/chat/SubagentTranscriptCard.tsx","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]}
+  ]
+}

@@ -18,6 +18,7 @@ import { createCodingRoutes } from '../coding.js';
 // (#2363); `coding-git-security.routes.test.ts` covers those refusals.
 let repo: string;
 const app = createCodingRoutes({} as unknown as FileTreeService, {
+  memberCaller: async () => undefined,
   resolveProjectFolder: (slug) => (slug === 'acme' ? repo : undefined),
   visibility: {
     resolvePrincipal: () => ({

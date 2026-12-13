@@ -1,0 +1,7 @@
+{
+  "revision": "c8ba55f9ee6e053a5a1980b0464ae433dbba9d39",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The attach route accepts optional mcpLoading, applied only when the Agent has no preference; api.md documents it; agent-smoke-confidence does not describe this body.","inputs":["src-server/routes/agents/agent-tools.ts"]}
+  ]
+}

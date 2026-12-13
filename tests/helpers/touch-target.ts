@@ -1,3 +1,8 @@
+/** Lower bound for a browser-measured dimension in CSS pixels. */
+export function minimumMeasuredSize(pixels: number): number {
+  return pixels - 0.01;
+}
+
 /**
  * Minimum touch-target size, in CSS pixels, for mobile assertions.
  *
@@ -52,4 +57,4 @@
  * and `BannerHost.dialog-stacking` with `43.99999237060547` during a large
  * related-set run on a loaded host (#2086).
  */
-export const MIN_TOUCH_TARGET_PX = 43.99;
+export const MIN_TOUCH_TARGET_PX = minimumMeasuredSize(44);

@@ -1183,6 +1183,8 @@ const FILE_PREVIEW_SURFACE_ID = /^file-preview:[0-9a-f]{32}$/;
  * the server's `randomUUID()` writes into a Layout's and a Project's `id`.
  */
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const VISUAL_REPLY_SURFACE_ID = new RegExp(`^visual-reply:${UUID}$`);
+const MCP_APP_PREVIEW_SURFACE_ID = new RegExp(`^mcp-app-preview:${UUID}$`);
 const BOARD_SURFACE_ID = new RegExp(`^board:${UUID}$`);
 const PROJECT_LAYOUT_SURFACE_ID = new RegExp(`^layout:${UUID}/${UUID}$`);
 
@@ -1190,6 +1192,24 @@ const PROJECT_LAYOUT_SURFACE_ID = new RegExp(`^layout:${UUID}/${UUID}$`);
 const PLUGIN_PANE_SURFACE_ID = /^plugin-pane:[0-9a-f]{32}$/;
 
 export const INSTANCE_SURFACE_PREFIXES: readonly InstanceSurfacePrefix[] = [
+  {
+    prefix: 'visual-reply:',
+    matches: (id) => VISUAL_REPLY_SURFACE_ID.test(id),
+    descriptorId: 'pane:builtin:workspace-visual-reply',
+    title: 'Visual reply',
+    icon: 'files',
+    regions: DOCK_REGION_IDS,
+    defaultRegion: 'right',
+  },
+  {
+    prefix: 'mcp-app-preview:',
+    matches: (id) => MCP_APP_PREVIEW_SURFACE_ID.test(id),
+    descriptorId: 'pane:builtin:workspace-visual-reply',
+    title: 'MCP App preview',
+    icon: 'files',
+    regions: DOCK_REGION_IDS,
+    defaultRegion: 'right',
+  },
   {
     prefix: 'pr:',
     matches: (id) => PULL_REQUEST_SURFACE_ID.test(id),

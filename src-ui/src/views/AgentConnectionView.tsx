@@ -4,6 +4,8 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import {
   appHomeActive,
+  engineProgramCommand,
+  hasConfigurableEngineProgram,
   sanitizeConnectionConfigHome,
 } from '@kontourai/station-contracts/connection';
 import type {
@@ -54,6 +56,7 @@ import { NativeEngineInstall } from '../components/engine-install/NativeEngineIn
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
 import { hostLabel } from '../components/host-action/host-action-copy';
+import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
 import { RefreshGlyph } from '../components/icons/Glyph';
 import {
@@ -83,6 +86,7 @@ import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import type { AgentSummary, NavigationView } from '../types';
 import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
@@ -103,7 +107,14 @@ import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
+import { EngineProgramPathField } from './engines/EngineProgramPathField';
 import { EngineRunsThrough } from './engines/EngineRunsThrough';
+import { ENGINE_LAUNCH_SETTINGS_PREVIEW_ID } from './engines/engine-launch-settings-preview';
+import {
+  isProxyEngine,
+  proxyFormatRefusalWords,
+  routeConfig,
+} from './engines/engine-proxy-format';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -358,9 +369,11 @@ export function AgentConnectionView({
 
   async function saveField(
     section: 'models' | 'advanced' | 'provider',
-    patch: Partial<Pick<ConnectionConfig, 'name' | 'config'>>,
+    patch: Partial<Pick<ConnectionConfig, 'name' | 'config'>> & {
+      proxyId?: string;
+    },
   ) {
-    if (!form || controlsDisabled || pageCommitPending.current) return;
+    if (!form || controlsDisabled || pageCommitPending.current) return false;
     pageCommitPending.current = true;
     const { id } = form;
     setCommit(null);
@@ -382,23 +395,29 @@ export function AgentConnectionView({
             },
         );
       } else {
+        const config = engineSettingsForSave(form.config);
         const saved = await save.mutateAsync({
           connection: {
             ...form,
             name: patch.name ?? form.name,
-            config: { ...engineSettingsForSave(form.config), ...patch.config },
+            config:
+              patch.proxyId === undefined
+                ? { ...config, ...patch.config }
+                : routeConfig(config, patch.proxyId),
           },
           isNew: false,
         });
         queryClient.setQueryData(['connections', id], saved);
       }
       setCommit({ id, section });
+      return true;
     } catch (error) {
       if ((error as { code?: string }).code === 'use_engine_route') {
         setRouteRefusedId(id);
       } else {
         setCommit({ id, section, error });
       }
+      return false;
     } finally {
       pageCommitPending.current = false;
     }
@@ -406,13 +425,20 @@ export function AgentConnectionView({
 
   function commitFeedback(section: 'models' | 'advanced' | 'provider') {
     if (!activeCommit || activeCommit.section !== section) return null;
-    return activeCommit.error ? (
+    if (!activeCommit.error) {
+      return (
+        <p className="editor-help" role="status">
+          Saved
+        </p>
+      );
+    }
+    const formatRefusal =
+      section === 'provider' && form && isProxyEngine(form.type)
+        ? proxyFormatRefusalWords(activeCommit.error, form.type, form.name)
+        : undefined;
+    return (
       <p className="editor-error" role="alert">
-        {describeStationFailure(activeCommit.error).body}
-      </p>
-    ) : (
-      <p className="editor-help" role="status">
-        Saved
+        {formatRefusal ?? describeStationFailure(activeCommit.error).body}
       </p>
     );
   }
@@ -551,7 +577,27 @@ export function AgentConnectionView({
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  // The Program field and Environment editor are a Feature Preview. Off, the
+  // page is what it was before them: no field, no editor, and a missing
+  // program still shows the install steps. The routes they save through keep
+  // their own authority checks either way.
+  const launchSettingsOn = useSurfaceVisibilityFlags().has(
+    ENGINE_LAUNCH_SETTINGS_PREVIEW_ID,
+  );
+  const programCommand =
+    launchSettingsOn && form && hasConfigurableEngineProgram(form.type)
+      ? engineProgramCommand(form.type)
+      : null;
+  const programMissing = health?.label === 'Program not found';
+  const programNotFound = programCommand !== null && programMissing;
+  const [advancedChoice, setAdvancedChoice] = useState<{
+    id: string;
+    open: boolean;
+  } | null>(null);
+  const advancedOpen =
+    advancedChoice?.id === form?.id
+      ? advancedChoice?.open === true
+      : programNotFound;
   const advancedId = useId();
   // Claude Code, Codex and Muse have accounts of their own to show, unless the
   // engine goes through a saved provider's key instead.
@@ -768,6 +814,17 @@ export function AgentConnectionView({
                     devicePresentation={devicePresentation}
                   />
                 )}
+              {/* A saved program that cannot run is still reported with the preview
+                  off, but the field to change it is the preview's. */}
+              {programMissing && !launchSettingsOn && (
+                <p className="editor-help" role="note">
+                  To change the program, turn on{' '}
+                  <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
+                    Engine program and environment
+                  </InlineLink>{' '}
+                  in Feature previews.
+                </p>
+              )}
               <PublicRegistryUpdateNotice entry={registryEntry} />
               {(form.type === 'claude' || form.type === 'codex') && (
                 <EngineRunsThrough
@@ -776,7 +833,11 @@ export function AgentConnectionView({
                   engineName={form.name}
                   engine={form.type}
                   saving={controlsDisabled}
-                  onChange={(config) => void saveField('provider', { config })}
+                  onChange={(proxyId) =>
+                    void saveField('provider', { proxyId })
+                  }
+                  onConfigChange={(config) => saveField('provider', { config })}
+                  showEnvironment={launchSettingsOn}
                   feedback={commitFeedback('provider')}
                 />
               )}
@@ -809,7 +870,8 @@ export function AgentConnectionView({
               )}
               {/* Install sits under Sign-in: while the program is missing it holds the page's fix. Once installed it folds to "What the installer printed". */}
               {(form.type === 'claude' || form.type === 'codex') &&
-              !form.config.proxyConnectionId ? (
+              !form.config.proxyConnectionId &&
+              !programNotFound ? (
                 <NativeEngineInstall
                   pageLevel
                   engineId={connectionEngineId(form) ?? form.type}
@@ -852,7 +914,9 @@ export function AgentConnectionView({
               <div className="page-disclosure">
                 <DisclosureToggle
                   expanded={advancedOpen}
-                  onToggle={() => setAdvancedOpen((value) => !value)}
+                  onToggle={() =>
+                    setAdvancedChoice({ id: form.id, open: !advancedOpen })
+                  }
                   controls={advancedId}
                 >
                   Advanced
@@ -891,6 +955,30 @@ export function AgentConnectionView({
                         }}
                       />
                     </div>
+                    {programCommand && (
+                      <EngineProgramPathField
+                        key={`${form.id}:${form.config.binaryPath ?? ''}`}
+                        binaryPath={form.config.binaryPath}
+                        program={form.prerequisites?.find(
+                          (item) => item.id === `${programCommand}-cli`,
+                        )}
+                        managed={Boolean(
+                          // An unlocked pin only fills what the person left
+                          // unset, so the field stays theirs.
+                          selectedManagedState?.pin?.locked === true &&
+                            selectedManagedState.pin.fields.includes(
+                              'binaryPath',
+                            ),
+                        )}
+                        hasSavedEnvironment={Boolean(
+                          form.config.envConfigured?.length,
+                        )}
+                        disabled={controlsDisabled}
+                        onSave={(config) =>
+                          void saveField('advanced', { config })
+                        }
+                      />
+                    )}
                     {form.type === 'claude' && (
                       <ClaudeSkillsMaterializationField
                         selectedSkillIds={

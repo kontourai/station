@@ -9,11 +9,12 @@ import {
 import { StationUiError } from './StationUiError';
 import { isStationTransportFailure } from './stationTransportFailure';
 
-/** Shared with `describeReadFailure` so a read and a request say the same thing. */
 export const STATION_FAILURE_UNREADABLE =
   'Station sent a response this app could not read.';
 export const STATION_FAILURE_UNREACHABLE =
   'Could not reach Station. Check the connection, then try again.';
+
+export const READ_FAILURE_FALLBACK = 'Try again in a moment.';
 
 const TERMINAL_RECOVERY_COPY = new Map([
   [
@@ -194,7 +195,7 @@ export function describeStationFailure(
       : translated.title === 'Error'
         ? {
             title: 'Request failed',
-            body: 'Try again in a moment.',
+            body: READ_FAILURE_FALLBACK,
             disclosureRaw: true,
             unexplained: true,
           }
@@ -270,4 +271,26 @@ export function describeEngineProbeFailure(
   // the version it read, so it is shown as is.
   if (lastError.code === 'engine-update-required') return lastError.message;
   return describeStationFailure(lastError).body;
+}
+
+/**
+ * What Station can say about a failed read, or `undefined` when it named no
+ * cause. A failed read says "Couldn't load {thing}" and offers Retry; a generic
+ * "try again" line under it only repeats the button, so a surface that can
+ * leave the line out passes this as its description.
+ */
+export function describeReadFailureDetail(
+  error: unknown,
+  connection?: StationConnection,
+): string | undefined {
+  const failure = describeStationFailure(error, connection);
+  return failure.unexplained ? undefined : failure.body;
+}
+
+/** Shared safe read copy; raw errors belong behind Details. */
+export function describeReadFailure(
+  error: unknown,
+  connection?: StationConnection,
+): string {
+  return describeStationFailure(error, connection).body;
 }

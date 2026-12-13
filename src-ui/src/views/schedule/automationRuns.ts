@@ -4,14 +4,13 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { runLinkLogId } from '../../components/scheduler/runLink';
+import { occurrenceOf, runLinkLogId } from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
 /** Runs the page's strip and log show. */
 const AUTOMATION_PAGE_RUNS = 16;
 
 /** The next runs the page lists. */
-const NEXT_RUNS_SHOWN = 5;
 
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
 type PageRunOutcome = SchedulerRunOutcome | 'running';
@@ -44,16 +43,6 @@ function idsOf(run: RunSummary): string[] {
     ...(typeof legacy === 'string' ? [legacy] : []),
     ...(run.outputRef?.artifactId ? [run.outputRef.artifactId] : []),
   ];
-}
-
-/** A run's occurrence: its row id without the attempt suffix. */
-function occurrenceOf(run: RunSummary): string {
-  const logId =
-    typeof run.metadata?.legacyLogId === 'string'
-      ? run.metadata.legacyLogId
-      : run.runId;
-  const suffix = `-${run.attempt}`;
-  return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
 }
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
@@ -215,33 +204,6 @@ export function automationLimits(job: SchedulerJob): string[] {
 }
 
 /**
- * The next runs of an enabled automation, soonest first. A repeating rule's
- * runs follow its interval from the next one; a rule in cron form is
- * previewed by the server (`preview`), and an empty preview is no runs.
- */
-export function nextRunTimes(
-  job: SchedulerJob,
-  preview: readonly string[] | undefined,
-  now: number,
-): number[] {
-  if (!job.enabled) return [];
-  const schedule = job.schedule;
-  if (schedule?.kind === 'cron' || (!schedule && job.cron))
-    return (preview ?? [])
-      .map((iso) => Date.parse(iso))
-      .filter((time) => Number.isFinite(time) && time >= now)
-      .slice(0, NEXT_RUNS_SHOWN);
-  const next = Date.parse(job.nextRun ?? '');
-  if (!Number.isFinite(next)) return [];
-  if (schedule?.kind === 'every')
-    return Array.from(
-      { length: NEXT_RUNS_SHOWN },
-      (_, index) => next + index * schedule.everyMs,
-    );
-  return [next];
-}
-
-/**
  * The destination a run's row links to, and what to call it. A run in a chat
  * links to that chat; a run that started a Task links to the Task, which only
  * its recorded output names. A run that failed records its error as its
@@ -280,11 +242,4 @@ export function taskIdFromRunOutput(content: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** "2 min", or seconds for a run under a minute. */
-export function durationText(secs: number | undefined): string {
-  if (secs === undefined || !Number.isFinite(secs)) return '—';
-  if (secs < 60) return `${Math.max(0, Math.round(secs))} sec`;
-  return `${Math.round(secs / 60)} min`;
 }

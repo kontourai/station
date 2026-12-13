@@ -1,0 +1,7 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"tests/fixtures/plugin-pane-sdk-context/README.md","note":"Checked the fixture setup, pane SDK context and routing documentation against the current panel picker. The test still exercises the documented SDK operations.","inputs":["tests/plugin-pane-sdk-context.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "3b288ee16b55be037624307ed0743ec2879f5117",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The only agent-configuration.md change is the #5997 mcpServers note on a listed built-in station-browser; the citing inventory does not rely on it.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

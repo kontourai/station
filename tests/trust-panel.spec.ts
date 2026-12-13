@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Seed Flow as not-configured, then open the code layout's Trust pane tab.
@@ -103,6 +104,7 @@ const NOT_CONFIGURED_READINESS = {
 test.describe('Surface trust panel in the coding layout', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
+    await seedDeveloperPreview(page, 'experimentalTrustEnabled');
     await seedFlowNotConfigured(page);
     await page.route('**/api/projects/dev/readiness*', (route) =>
       route.fulfill({

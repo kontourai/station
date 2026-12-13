@@ -42,8 +42,10 @@ updates the notice to request attention. Decisions shown in Station details take
 over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
-A fresh phone without a real saved Station instead shows the QR-first welcome
-before the protected workspace mounts. Its connection manager and pending
+A fresh phone without a real saved Station instead shows the welcome before
+the protected workspace mounts: the phone Camera app steps for the computer's
+QR code first, then an inline pairing-code card, then Station's own scanner,
+nearby Stations and the sample (#6048). Its connection manager and pending
 pairing owner retain their stable recovery lifetime. Once a saved Station exists,
 including an offline one, the normal Station control and details own recovery.
 Selected-Station changes fence live toast callbacks through the scoped provider;
@@ -64,7 +66,7 @@ that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.
 
-New chat opens the start composer (Run setup, Project and Start) as a draft
+New chat opens the start composer (Agent & model, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
 Agent picked in the menu cannot). Under each Agent's **Details** it shows the
 server's reason, server-supplied prerequisites and links
@@ -111,7 +113,17 @@ In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choo
 the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
 The saved model connection owns the address and key; the engine stores only its connection
 reference. Choosing a route explicitly replaces custom connection environment/config-home
-overrides. Station never edits the user's global CLI configuration. A managed policy that
+overrides. Station does no translation between request formats, so a proxy is offered
+only when it answers the engine's own (Claude Code: Anthropic Messages; Codex: OpenAI
+Responses): the server asks (`POST /api/connections/:id/formats`, the operator's own
+check) and keeps the answer with the provider, the engine's **Provider** list reads the
+stored answers (it asks nothing on its own) and shows the proxies that answer apart from a
+disabled group with a reason for each that does not (a service preset reads "only through a
+proxy address"), and every write that routes an engine (the connection route,
+`PUT /config/app`, `station config set`, Station Control's `update_config`) meets the same
+prerequisites in the config writer (an enabled provider with a valid address and a key),
+asks again, and refuses before writing. A route that arrives any other way is asked once
+before the engine's first launch, and `station config set --offline` refuses to set one. Station never edits the user's global CLI configuration. A managed policy that
 locks the engine's environment (#4520) makes the route and those overrides inert.
 
 Choose the route to save it and discover its models. Choose a **Default model** in
@@ -504,7 +516,11 @@ type with prefilled config.
   verified step), not a pane beside the list: pick a service's way in, add its
   key, address or region, and the key is checked before anything is saved
   (`POST /api/connections/check`, the operator's alone). The catalogue's presets keep
-  the same prefilled base URL and name.
+  the same prefilled base URL and name. A proxy or custom endpoint asks for its name
+  and address first, takes a key that may be left out, and keeps "What the server
+  speaks" (detect when checked, OpenAI format or Anthropic format, saved as
+  `apiFormat`) behind Advanced; detecting asks the server's three format routes one
+  empty request each.
 - Target shape: a descriptor-driven catalog — `{ id, name, resolvesTo, prefill, fields,
   detection?, docsUrl }` — contributable by plugins the same way the ACP connection registry
   is, so new routers/providers are data, not adapters.

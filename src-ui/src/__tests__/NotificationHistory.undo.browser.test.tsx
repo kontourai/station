@@ -288,3 +288,72 @@ for (const [label, width, height] of [
     }, 60_000);
   }
 }
+
+for (const theme of ['light', 'dark']) {
+  test(`phone ${theme}: the bell sheet is modal, so Tab wraps from its last control to its first and Shift+Tab from its first to its last`, async () => {
+    const { page, browser, errors } = await scrollBrowserFixture(fixture, [
+      sdk,
+      apiBase,
+    ]);
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+        (window as unknown as { mount: () => void }).mount();
+      }, theme);
+      await page.getByText(FIRST).waitFor();
+      const sheet = page.locator('.notification-history--sheet');
+      await sheet.waitFor();
+      // Let the surface take focus and register its trap.
+      await page.waitForTimeout(400);
+
+      const stops = await sheet.evaluate((panel) =>
+        [
+          ...panel.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), [href], input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+          ),
+        ]
+          .filter((el) => el.getClientRects().length > 0)
+          .map((el, index) => {
+            el.setAttribute('data-stop', String(index));
+            return el.textContent?.trim() || el.getAttribute('aria-label');
+          }),
+      );
+      expect(stops.length).toBeGreaterThan(2);
+      const last = stops.length - 1;
+      const where = () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          return {
+            inside: Boolean(el?.closest('.notification-history--sheet')),
+            stop: el?.getAttribute('data-stop') ?? null,
+          };
+        });
+
+      // Last control: Tab lands on the first, and focus never leaves the sheet.
+      await page.locator(`[data-stop="${last}"]`).focus();
+      await page.keyboard.press('Tab');
+      expect(await where()).toEqual({ inside: true, stop: '0' });
+
+      // First control: Shift+Tab lands on the last.
+      await page.keyboard.press('Shift+Tab');
+      expect(await where()).toEqual({ inside: true, stop: String(last) });
+
+      // And a full lap in each direction never leaves it.
+      for (let press = 0; press < stops.length + 2; press += 1) {
+        await page.keyboard.press('Tab');
+        expect((await where()).inside).toBe(true);
+      }
+      for (let press = 0; press < stops.length + 2; press += 1) {
+        await page.keyboard.press('Shift+Tab');
+        expect((await where()).inside).toBe(true);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
+}

@@ -1,0 +1,11 @@
+.chat-empty-state {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+
+.chat-empty-state__hint {
+  display: block;
+  margin-block-start: var(--st-space-label);
+}

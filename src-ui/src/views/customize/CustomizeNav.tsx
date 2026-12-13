@@ -1,3 +1,4 @@
+import { NavRow } from '../../components/NavRow';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { CustomizeItemLink } from './CustomizeItemLink';
 import { OVERVIEW_GLYPH } from './customize-glyphs';
@@ -18,20 +19,18 @@ export function CustomizeNav({ activeId }: { activeId: string | null }) {
       <p className="customize-nav__title" aria-hidden="true">
         Customize
       </p>
-      <a
+      <NavRow
         href="/customize"
-        className="customize-nav__item"
-        aria-current={activeId === 'customize' ? 'page' : undefined}
+        icon={OVERVIEW_GLYPH}
+        label="Overview"
+        current={activeId === 'customize'}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
             return;
           event.preventDefault();
           navigate('/customize');
         }}
-      >
-        {OVERVIEW_GLYPH}
-        <span className="customize-item__label">Overview</span>
-      </a>
+      />
       {groups.map((group) => (
         <section
           key={group.id}
@@ -51,7 +50,6 @@ export function CustomizeNav({ activeId }: { activeId: string | null }) {
                   item={item}
                   current={item.id === activeId}
                   pinned={isPinned(item.id)}
-                  className="customize-nav__item"
                 />
               </li>
             ))}

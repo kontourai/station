@@ -1,6 +1,25 @@
-import type { StationProfileCredentialRef } from '@kontourai/station-contracts';
+import type {
+  DevicePairingExchangeAccess,
+  StationProfileCredentialRef,
+} from '@kontourai/station-contracts';
 import type { SavedConnection, StationHandshakeIdentity } from '../core/types';
 import type { PairingResult } from './DevicePairingPanel';
+
+/** What a device learned about itself when a pairing succeeded. */
+export interface PairedDeviceSummary {
+  /** The name the Station recorded this device under. */
+  deviceName: string;
+  /** The scope the Station granted, as the wire carries it. */
+  scope: string;
+  /** The Station address the device now reaches it at. */
+  endpoint: string;
+  /**
+   * What the Station resolved for the issued credential: the scope the device
+   * may use now (the grant, capped by its person's group) and whether it holds
+   * owner-device standing. Absent when the Station did not say.
+   */
+  access?: DevicePairingExchangeAccess;
+}
 
 /**
  * The host-owned primitives every successful device-pairing exchange commits
@@ -33,7 +52,7 @@ export interface PairingCompletionDeps {
    * Optional success side-effect after the connection is active (station#1954
    * mobile haptics). Connect stays free of platform imports.
    */
-  onPairingSucceeded?: () => void;
+  onPairingSucceeded?: (paired: PairedDeviceSummary) => void;
 }
 
 export interface PairingCompletionTarget {
@@ -144,6 +163,11 @@ export async function completeVerifiedPairing(
   if (target.activate !== false) await deps.setActiveConnection(connectionId);
   // Optional host hook (station#1954): mobile shells fire a success haptic
   // without connect needing a platform dependency.
-  deps.onPairingSucceeded?.();
+  deps.onPairingSucceeded?.({
+    deviceName: result.device.name,
+    scope: result.device.scope,
+    endpoint: result.endpoint,
+    ...(result.access ? { access: result.access } : {}),
+  });
   return connectionId;
 }

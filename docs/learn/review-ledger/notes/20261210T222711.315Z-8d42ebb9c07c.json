@@ -1,0 +1,7 @@
+{
+  "revision": "86f16215015891da3411ae997610143278885969",
+
+  "notes": [
+    {"path":"docs/user/sharing-answers.md","note":"Reviewed the answer menu entry and dialog handoff. The trigger closes its open menu, while selecting an answer action can still open its own dialog and return focus to that trigger. The sharing entry and scope are unchanged.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

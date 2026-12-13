@@ -1,12 +1,15 @@
 import {
+  appendFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { KnowledgeDocumentMeta } from '@kontourai/station-contracts/knowledge';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   KnowledgeStoreConflictError,
@@ -17,6 +20,7 @@ import {
   listKnowledgeDocuments,
   scanKnowledgeDirectories,
 } from '../knowledge-filesystem.js';
+import type { ScanReadHooks } from '../knowledge-scan-reader.js';
 import { applyKnowledgeScanPatterns } from '../knowledge-scan-utils.js';
 import {
   mutateKnowledgeDocuments,
@@ -296,15 +300,18 @@ describe('knowledge-filesystem helpers', () => {
       } as any,
       getNamespaceConfig: () => undefined,
       uploadDocument,
+      listDocuments: async () => [],
+      updateDocument: async () => ({}),
     });
 
-    expect(result).toEqual({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
     expect(uploadDocument).toHaveBeenCalledWith(
       'test',
-      'src/keep.ts',
+      join('src', 'keep.ts'),
       'export const keep = true;\n',
       'directory-scan',
       'code',
+      expect.stringMatching(/^[a-f0-9]{64}$/),
     );
   });
 
@@ -312,8 +319,11 @@ describe('knowledge-filesystem helpers', () => {
   async function scanWorkspace(
     workingDirectory: string,
     includePatterns?: string[],
+    readHooks?: ScanReadHooks,
+    held: KnowledgeDocumentMeta[] = [],
   ) {
     const uploaded: string[] = [];
+    const updated: Array<{ docId: string; content: string }> = [];
     const result = await scanKnowledgeDirectories({
       projectSlug: 'test',
       namespace: 'code',
@@ -327,12 +337,23 @@ describe('knowledge-filesystem helpers', () => {
         }),
       } as any,
       getNamespaceConfig: () => undefined,
-      uploadDocument: async (_projectSlug, filename) => {
-        uploaded.push(filename);
+      uploadDocument: async (_projectSlug, filename, content) => {
+        uploaded.push(`${filename}\u0000${content}`);
         return {};
       },
+      listDocuments: async () => held,
+      updateDocument: async (_projectSlug, docId, change) => {
+        updated.push({ docId, content: change.content });
+        return {};
+      },
+      readHooks,
     });
-    return { result, uploaded: uploaded.sort() };
+    return {
+      result,
+      uploaded: uploaded.map((entry) => entry.split('\u0000')[0]!).sort(),
+      uploadedContent: uploaded.map((entry) => entry.split('\u0000')[1]!),
+      updated,
+    };
   }
 
   test('scanKnowledgeDirectories applies the file cap after the include patterns, not before', async () => {
@@ -354,7 +375,11 @@ describe('knowledge-filesystem helpers', () => {
       '*-keep.md',
     ]);
 
-    expect(result).toEqual({ indexed: 150, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({
+      indexed: 150,
+      alreadyIndexed: 0,
+      skipped: 0,
+    });
     expect(uploaded).toEqual(included);
   });
 
@@ -374,7 +399,150 @@ describe('knowledge-filesystem helpers', () => {
 
     const { result, uploaded } = await scanWorkspace(workingDirectory);
 
-    expect(result).toEqual({ indexed: 1, alreadyIndexed: 0, skipped: 0 });
+    expect(result).toMatchObject({
+      indexed: 1,
+      alreadyIndexed: 0,
+      skipped: 0,
+    });
     expect(uploaded).toEqual(['inside.md']);
+  });
+
+  test('a file swapped for a link to an outside file after the walk is never read', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    const outside = join(dir, 'outside');
+    mkdirSync(workingDirectory, { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, 'secret.md'), '# the outside secret\n');
+    writeFileSync(join(workingDirectory, 'inside.md'), '# inside\n');
+    writeFileSync(join(workingDirectory, 'swapped.md'), '# swapped\n');
+
+    const { result, uploaded, uploadedContent } = await scanWorkspace(
+      workingDirectory,
+      undefined,
+      {
+        beforeOpen: (path) => {
+          if (!path.endsWith('swapped.md')) return;
+          unlinkSync(path);
+          symlinkSync(join(outside, 'secret.md'), path);
+        },
+      },
+    );
+
+    expect(uploaded).toEqual(['inside.md']);
+    expect(uploadedContent.join('')).not.toContain('outside secret');
+    expect(result.skipped).toBe(1);
+  });
+
+  test('a file replaced by a different file after the walk is not read as the one the walk saw', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(
+      join(workingDirectory, 'note.md'),
+      '# the file the walk saw\n',
+    );
+
+    const { result, uploaded } = await scanWorkspace(
+      workingDirectory,
+      undefined,
+      {
+        beforeOpen: (path) => {
+          // An ordinary file, not a link: only its identity gives it away.
+          unlinkSync(path);
+          writeFileSync(path, '# some other file entirely\n');
+        },
+      },
+    );
+
+    expect(uploaded).toEqual([]);
+    expect(result.skipped).toBe(1);
+  });
+
+  test('a file edited before it opens is picked up on the next scan', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(join(workingDirectory, 'note.md'), '# original\n');
+
+    const first = await scanWorkspace(workingDirectory, undefined, {
+      beforeOpen: (path) => appendFileSync(path, 'New paragraph\n'),
+    });
+    expect(first.uploaded).toEqual([]);
+    expect(first.result.skipped).toBe(1);
+
+    const next = await scanWorkspace(workingDirectory);
+    expect(next.uploaded).toEqual(['note.md']);
+    expect(next.uploadedContent).toEqual(['# original\nNew paragraph\n']);
+  });
+
+  test('a file that grows past the cap after its size was checked is cut off and not indexed', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(join(workingDirectory, 'small.md'), '# small\n');
+
+    const { result, uploaded } = await scanWorkspace(
+      workingDirectory,
+      undefined,
+      {
+        beforeRead: (path) => {
+          // 500,000 characters at three bytes each is the most the scan reads.
+          appendFileSync(path, 'x'.repeat(1_600_000));
+        },
+      },
+    );
+
+    expect(uploaded).toEqual([]);
+    expect(result.skipped).toBe(1);
+  });
+
+  test('a rescan never overwrites a document somebody uploaded at the same path', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(join(workingDirectory, 'notes.md'), '# the checkout file\n');
+    const uploaded: KnowledgeDocumentMeta = {
+      id: 'upload-1',
+      filename: 'notes.md',
+      namespace: 'code',
+      path: 'notes.md',
+      source: 'upload',
+      chunkCount: 1,
+      contentHash: 'a'.repeat(64),
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const { result, updated } = await scanWorkspace(
+      workingDirectory,
+      undefined,
+      undefined,
+      [uploaded],
+    );
+
+    expect(updated).toEqual([]);
+    expect(result).toMatchObject({ updated: 0, alreadyIndexed: 1 });
+  });
+
+  test('a rescan refreshes a document an earlier scan wrote, once its bytes change', async () => {
+    const workingDirectory = join(dir, 'workspace');
+    mkdirSync(workingDirectory, { recursive: true });
+    writeFileSync(join(workingDirectory, 'notes.md'), '# changed\n');
+    const scanned: KnowledgeDocumentMeta = {
+      id: 'scan-1',
+      filename: 'notes.md',
+      namespace: 'code',
+      path: 'notes.md',
+      source: 'directory-scan',
+      chunkCount: 1,
+      contentHash: 'a'.repeat(64),
+      sourceHash: 'b'.repeat(64),
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const { result, updated } = await scanWorkspace(
+      workingDirectory,
+      undefined,
+      undefined,
+      [scanned],
+    );
+
+    expect(updated).toEqual([{ docId: 'scan-1', content: '# changed\n' }]);
+    expect(result).toMatchObject({ updated: 1, alreadyIndexed: 0 });
   });
 });

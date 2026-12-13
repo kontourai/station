@@ -19,6 +19,32 @@ import {
   scrollClipRect,
 } from '../components/PathAutocomplete';
 
+test('includeFiles offers host files and selects one without a trailing separator', () => {
+  browseMock.mockReturnValue({
+    data: {
+      path: '/tools',
+      entries: [
+        { name: 'claude', isDirectory: false },
+        { name: 'codex', isDirectory: true },
+      ],
+    },
+  });
+  const changed = vi.fn();
+  const selected = vi.fn();
+  render(
+    <PathAutocomplete
+      value="/tools/"
+      onChange={changed}
+      onFileSelect={selected}
+      includeFiles
+    />,
+  );
+  expect(screen.getByRole('button', { name: /codex/ })).toBeTruthy();
+  fireEvent.pointerDown(screen.getByRole('button', { name: /claude/ }));
+  expect(changed).toHaveBeenCalledExactlyOnceWith('/tools/claude');
+  expect(selected).toHaveBeenCalledExactlyOnceWith('/tools/claude');
+});
+
 function ControlledPathAutocomplete({ initial }: { initial: string }) {
   const [value, setValue] = useState(initial);
   return <PathAutocomplete value={value} onChange={setValue} browsable />;

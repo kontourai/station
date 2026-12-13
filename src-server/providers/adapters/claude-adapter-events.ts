@@ -603,7 +603,12 @@ export function mapClaudeSdkMessage({
     record.session.resumeCursor = sourceCursor
       ? { ...sourceCursor, claudeSessionId: message.session_id }
       : message.session_id;
-    record.session.cwd = message.cwd;
+    // The init message's `cwd` is the engine process's working directory,
+    // which follows the agent's own `cd` between turns: a resumed query
+    // reports wherever the shell last stopped. The session's folder is the
+    // one Station launched it in, so a report never rebinds it; it fills in
+    // only a session that started without one.
+    record.session.cwd ??= message.cwd;
     record.session.model = message.model;
     record.stationBrowserVerified = stationBrowserVerifiedByInit(
       message.mcp_servers,
@@ -638,7 +643,7 @@ export function mapClaudeSdkMessage({
       method: 'session.configured',
       sessionId: record.session.threadId,
       model: message.model,
-      cwd: message.cwd,
+      cwd: record.session.cwd,
       metadata: {
         ...deliveryProbeInventory(record, message.tools),
         ...(record.attemptedResumeCursor === message.session_id

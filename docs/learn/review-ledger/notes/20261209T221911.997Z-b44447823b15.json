@@ -1,0 +1,9 @@
+{
+  "revision": "fa426940ebf51852dbafbe7b0ed596a9edfd8f78",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the host test classification and script policy against the one-shot real timing subprocess. The new assignment uses the existing bounded process pool; resource definitions and runner behavior are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the host test classification and script policy against the one-shot real timing subprocess. The new assignment uses the existing bounded process pool; resource definitions and runner behavior are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

@@ -1,5 +1,5 @@
 import { pluginLifecycleTargetName } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
@@ -96,6 +96,7 @@ export function PluginManagementView() {
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  const removeReturnFocus = useRef<HTMLElement | null>(null);
   const checkStatus = updateCheck.isError
     ? 'unavailable'
     : updateCheck.data?.status;
@@ -124,7 +125,7 @@ export function PluginManagementView() {
         loading={isLoading}
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
-        listErrorTitle="Unable to load plugins"
+        listErrorTitle="Couldn't load plugins"
         selectedId={selectedPlugin}
         onSelect={selectPlugin}
         onDeselect={deselectPlugin}
@@ -206,7 +207,10 @@ export function PluginManagementView() {
                 queryKey: ['plugin-updates'],
               })
             }
-            onRemove={setRemoveConfirm}
+            onRemove={(name, trigger) => {
+              removeReturnFocus.current = trigger ?? null;
+              setRemoveConfirm(name);
+            }}
             onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
             onToggleProvider={toggleProvider}
@@ -299,6 +303,7 @@ export function PluginManagementView() {
         installMessage={installMessage}
         message={message}
         removeConfirm={removeConfirm}
+        removeReturnFocus={removeReturnFocus.current}
         removalRetainsData={plugins.some(
           (plugin) =>
             plugin.name === removeConfirm &&
@@ -325,11 +330,20 @@ export function PluginManagementView() {
         onCloseFolderPicker={() => setShowFolderPicker(false)}
         onClosePreview={closePreview}
         onToggleSkip={togglePreviewSkip}
-        onConfirmInstall={(dataPolicy) =>
-          install(Array.from(previewSkips), dataPolicy)
+        onConfirmInstall={(dataPolicy, agentEngines, placement) =>
+          install(Array.from(previewSkips), dataPolicy, {
+            agentEngines,
+            placement,
+          })
         }
-        onCancelRemove={cancelRemove}
-        onConfirmRemove={remove}
+        onCancelRemove={() => {
+          removeReturnFocus.current = null;
+          cancelRemove();
+        }}
+        onConfirmRemove={(name, appSlugs) => {
+          removeReturnFocus.current = null;
+          remove(name, appSlugs);
+        }}
         onCloseLayoutAssignment={() => setLayoutAssignment(null)}
         onToggleProject={toggleProjectSelection}
         onCreateProject={createProjectForLayout}

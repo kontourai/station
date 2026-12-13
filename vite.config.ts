@@ -345,6 +345,8 @@ export default defineConfig(({ command, mode }) => {
                 'src-ui/src/components/chat-dock/ChatDock.tsx',
                 'src-ui/src/components/chat/ChatMessageList.tsx',
                 'src-ui/src/components/chat/ChatInputArea.tsx',
+                'src-ui/src/lib/custom-appearance/controller.ts',
+                'src-ui/src/lib/compatibility.ts',
               ].map((module) => path.resolve(__dirname, module)),
             }),
           ]),

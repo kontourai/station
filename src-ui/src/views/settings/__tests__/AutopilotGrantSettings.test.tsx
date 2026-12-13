@@ -84,11 +84,16 @@ test('renders active autopilot grants in Settings and chat posture control with 
   );
 
   expect(await screen.findByText(/Chat tree · conv-root/)).toBeTruthy();
-  expect(
-    await screen.findByText(/Autopilot · This chat & spawned work/),
-  ).toBeTruthy();
+  // The composer shows a compact chip, not a strip and a Stop button.
+  const chip = await screen.findByRole('button', {
+    name: /^Autopilot on, (60m|1h) left$/,
+  });
+  expect(screen.queryByRole('menuitem', { name: 'Stop autopilot' })).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Stop autopilot' }));
+  fireEvent.click(chip);
+  expect(chip.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('This chat & spawned work')).toBeTruthy();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Stop autopilot' }));
   await waitFor(() => {
     expect(authenticatedFetch).toHaveBeenCalledWith(
       'http://station.test/config/autopilot-grants/grant-1',
@@ -97,7 +102,7 @@ test('renders active autopilot grants in Settings and chat posture control with 
   });
 });
 
-test('requires two-step confirmation before arming chat-tree autopilot and hides button when managedBlocked', async () => {
+test('the reply Autopilot menu offers bounded chat-tree grants and respects a managed block', async () => {
   vi.mocked(getJson).mockResolvedValueOnce(
     Response.json({
       success: true,
@@ -120,21 +125,36 @@ test('requires two-step confirmation before arming chat-tree autopilot and hides
     </QueryClientProvider>,
   );
 
-  const armButton = await screen.findByRole('button', {
-    name: 'Autopilot chat tree',
-  });
-  fireEvent.click(armButton);
+  fireEvent.click(await screen.findByRole('button', { name: 'Autopilot off' }));
   expect(authenticatedFetch).not.toHaveBeenCalled();
+  expect(
+    screen.getByText(/Full access for a while, then back to your mode/),
+  ).toBeTruthy();
+  expect(screen.getByText(/This chat and the work it starts/)).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('menuitem')
+      .map((item) => item.getAttribute('aria-label')),
+  ).toEqual([
+    'Turn on autopilot for 1 hour',
+    'Turn on autopilot for 4 hours',
+    'Turn on autopilot for 6 hours',
+    'Turn on autopilot for 24 hours',
+  ]);
 
-  const confirmButton = screen.getByRole('button', {
-    name: 'Confirm 6h autopilot',
-  });
-  fireEvent.click(confirmButton);
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Turn on autopilot for 24 hours' }),
+  );
   await waitFor(() => {
     expect(authenticatedFetch).toHaveBeenCalledWith(
       'http://station.test/config/autopilot-grants',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+  const [, init] = vi.mocked(authenticatedFetch).mock.calls[0]!;
+  expect(JSON.parse(String(init?.body))).toEqual({
+    scope: { kind: 'conversation-tree', rootConversationId: 'conv-1' },
+    expiry: { kind: 'duration', seconds: 86_400 },
   });
 
   unmount();
@@ -159,7 +179,5 @@ test('requires two-step confirmation before arming chat-tree autopilot and hides
   await waitFor(() => {
     expect(getJson).toHaveBeenCalledTimes(1);
   });
-  expect(
-    screen.queryByRole('button', { name: 'Autopilot chat tree' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Autopilot/ })).toBeNull();
 });

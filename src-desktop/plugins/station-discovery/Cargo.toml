@@ -12,6 +12,10 @@ tauri-plugin = { version = "=2.7.1", features = ["build"] }
 [dependencies]
 tauri = { version = "=2.12.1" }
 
-[target.'cfg(target_os = "windows")'.dependencies]
+# Windows and macOS desktop share one bounded mdns-sd browser (desktop.rs).
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
 mdns-sd = { version = "=0.22.0", default-features = false }
+# The macOS Local Network probe: the same versions mdns-sd already resolves.
+if-addrs = { version = "=0.15.0", features = ["link-local"] }
+socket2 = "=0.6.5"
 serde = { version = "1", features = ["derive"] }

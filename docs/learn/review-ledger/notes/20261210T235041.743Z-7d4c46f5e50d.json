@@ -1,0 +1,13 @@
+{
+  "revision": "6cf172fcc94a6a28c1f7eed28e89ad3c4662db14",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Project and Personal Board layout routes and SDKAdapter. The workspace conversion gives SDKAdapter the stored plugin name so installed legacy layouts receive viewer-scoped work reads. Existing route admission, ownership, and layout tabs still come from their respective records and checks.","inputs":["src-ui/src/views/layout-workspace-shape.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Project and Personal Board layout routes and SDKAdapter. The workspace conversion gives SDKAdapter the stored plugin name so installed legacy layouts receive viewer-scoped work reads. Existing route admission, ownership, and layout tabs still come from their respective records and checks.","inputs":["src-ui/src/views/layout-workspace-shape.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the local and optional source refusal paths. An authentication failure clears the projection. A scope refusal from the Task or remote endpoint clears that source's rows and preserves the authorized local projection.","inputs":["src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the local and optional source refusal paths. An authentication failure clears the projection. A scope refusal from the Task or remote endpoint clears that source's rows and preserves the authorized local projection.","inputs":["src-ui/src/views/home/usePluginWorkLanes.ts"]}
+  ]
+}

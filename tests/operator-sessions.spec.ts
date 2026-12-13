@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { test } from './helpers/fixture-audit';
@@ -33,6 +33,24 @@ test('paired browser signs in and changes access only after consent-origin passk
     mkdirSync(directory, { recursive: true });
     copyFileSync(testInfo.outputPath(name), join(directory, name));
   };
+
+  async function captureConsentState(page: Page, state: string) {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('main')).toBeVisible();
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        const name = `consent-match-number-${state}-${width}-${colorScheme}.png`;
+        await page.screenshot({ path: testInfo.outputPath(name) });
+        retainCapture(name);
+      }
+    }
+  }
 
   try {
     execFileSyncBounded(
@@ -144,16 +162,16 @@ test('paired browser signs in and changes access only after consent-origin passk
             offerId: offer.offerId,
             proof: offer.challenge,
             deviceName: name,
+            showsMatchNumber: true,
           },
         },
       );
       expect(requested.status()).toBe(202);
       const pending = await requested.json();
-      await host(
-        'POST',
-        `/api/pairing/requests/${pending.requestId}/confirm`,
-        {},
-      );
+      expect(pending.matchNumber).toMatch(/^[0-9]{6}$/);
+      await host('POST', `/api/pairing/requests/${pending.requestId}/confirm`, {
+        matchNumber: pending.matchNumber,
+      });
       const exchanged = await context.request.post(
         `${appOrigin}/.well-known/station/v1/pairing/exchange`,
         {
@@ -267,7 +285,7 @@ test('paired browser signs in and changes access only after consent-origin passk
       { timeout: 30_000 },
     );
     await expect(
-      page.getByRole('button', { name: 'Revoke Second browser', exact: true }),
+      page.getByRole('button', { name: 'Remove Second browser', exact: true }),
     ).toBeEnabled();
     await page
       .getByRole('heading', { name: 'Paired devices', exact: true })
@@ -289,6 +307,7 @@ test('paired browser signs in and changes access only after consent-origin passk
           offerId: pairingOffer.offerId,
           proof: pairingOffer.challenge,
           deviceName: 'New browser',
+          showsMatchNumber: true,
         },
       },
     );
@@ -298,7 +317,7 @@ test('paired browser signs in and changes access only after consent-origin passk
     await pairingPage.goto(`${appOrigin}/pairing-fixture`);
     await expect(pairingPage.getByText(/New browser asks for/)).toBeVisible();
     await pairingPage
-      .getByRole('button', { name: 'Approve', exact: true })
+      .getByRole('button', { name: 'Continue', exact: true })
       .click();
     const pairingReview = pairingPage.getByRole('link', {
       name: 'Review and confirm with passkey',
@@ -306,7 +325,10 @@ test('paired browser signs in and changes access only after consent-origin passk
     await expect(pairingReview).toBeVisible();
     for (const width of [390, 1440]) {
       for (const theme of ['light', 'dark']) {
-        await pairingPage.setViewportSize({ width, height: 900 });
+        await pairingPage.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
         await pairingPage.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
           theme,
@@ -352,7 +374,7 @@ test('paired browser signs in and changes access only after consent-origin passk
       });
     await pairingConsent.goto(reviewUrl!);
     await expect(
-      pairingConsent.getByText(/Approve pairing for “New browser”/),
+      pairingConsent.getByText(/Approve access for “New browser”/),
     ).toBeVisible();
     const beforePairing = await host('GET', '/api/pairing/requests');
     expect(
@@ -361,10 +383,55 @@ test('paired browser signs in and changes access only after consent-origin passk
           entry.requestId === pendingPairing.requestId,
       ).status,
     ).toBe('pending');
-    await pairingConsent
-      .getByRole('button', { name: 'Confirm with passkey' })
-      .click();
+    const numberField = pairingConsent.getByRole('textbox', {
+      name: 'Number shown on the device',
+    });
+    await expect(numberField).toHaveValue('');
+    await expect(pairingConsent.locator('main')).not.toContainText(
+      pendingPairing.matchNumber,
+    );
+    const confirmPairing = pairingConsent.getByRole('button', {
+      name: 'Approve',
+      exact: true,
+    });
+    await expect(numberField).toHaveAccessibleDescription(
+      'Type the six digits “New browser” shows. A different number turns the request down.',
+    );
+    await captureConsentState(pairingConsent, 'empty');
+    await numberField.fill('4829');
+    await confirmPairing.click();
+    await expect(pairingConsent.getByRole('alert')).toContainText(
+      'Type all six digits',
+    );
+    await captureConsentState(pairingConsent, 'incomplete');
+    await numberField.fill('482 913');
+    await expect(numberField).toHaveValue('482913');
+    const cells = pairingConsent.locator('.match-cell');
+    await expect(cells).toHaveText(['4', '8', '2', '9', '1', '3']);
+    const boxes = await cells.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+    for (const box of boxes) {
+      expect(box.y).toBe(boxes[0]!.y);
+      expect(box.width).toBe(40);
+      expect(box.height).toBe(48);
+    }
+    expect(boxes[1]!.x - boxes[0]!.x).toBe(44);
+    expect(boxes[3]!.x - boxes[2]!.x).toBe(52);
+    await captureConsentState(pairingConsent, 'typed');
+    await numberField.fill('4829137');
+    await expect(numberField).toHaveValue('');
+    await confirmPairing.click();
+    await expect(pairingConsent.getByRole('alert')).toHaveText(
+      'That’s more than six digits.',
+    );
+    await numberField.fill(pendingPairing.matchNumber);
+    await confirmPairing.click();
     await expect(pairingConsent.getByRole('status')).toContainText('Applied.');
+    await captureConsentState(pairingConsent, 'approved');
     const afterPairing = await host('GET', '/api/pairing/requests');
     expect(
       afterPairing.requests.find(
@@ -375,6 +442,91 @@ test('paired browser signs in and changes access only after consent-origin passk
     await expect(
       pairingPage.getByText('Approval is pending passkey confirmation.'),
     ).toHaveCount(0);
+    for (const state of [
+      'mismatch',
+      'cancelled',
+      'decided',
+      'session-ended',
+    ] as const) {
+      const offer = await host('POST', '/api/pairing/offers', {
+        endpoint: appOrigin,
+        scope: 'orchestration:read',
+      });
+      const requester = await first.context.request.post(
+        `${appOrigin}/.well-known/station/v1/pairing/request`,
+        {
+          headers: { Origin: appOrigin },
+          data: {
+            offerId: offer.offerId,
+            proof: offer.challenge,
+            deviceName: 'Sample browser',
+            showsMatchNumber: true,
+          },
+        },
+      );
+      expect(requester.status()).toBe(202);
+      const pending = await requester.json();
+      const requestPath = `/api/pairing/requests/${pending.requestId}`;
+      const staged = await first.context.request.post(
+        `${appOrigin}${requestPath}/confirm`,
+        { headers: { Origin: appOrigin }, data: {} },
+      );
+      expect(staged.status()).toBe(202);
+      const { transaction } = await staged.json();
+      await pairingConsent.goto(transaction.reviewUrl);
+      await expect(numberField).toHaveValue('');
+      if (state === 'cancelled') {
+        await pairingConsent.getByRole('button', { name: 'Cancel' }).click();
+        await expect(pairingConsent.getByRole('status')).toContainText(
+          'Cancelled. Nothing changed. The request is still waiting in Station.',
+        );
+        const inventory = await host('GET', '/api/pairing/requests');
+        expect(inventory.requests).toContainEqual(
+          expect.objectContaining({
+            requestId: pending.requestId,
+            status: 'pending',
+          }),
+        );
+        await host('DELETE', requestPath);
+      } else {
+        if (state === 'decided') await host('DELETE', requestPath);
+        if (state === 'session-ended') {
+          // The route harness covers the actual session change during the
+          // provider await. Supply that response here to capture its result.
+          await pairingConsent.route(
+            `${transaction.reviewUrl}/decide`,
+            (route) =>
+              route.fulfill({ status: 409, json: { error: 'session_ended' } }),
+            { times: 1 },
+          );
+        }
+        const typed =
+          state === 'mismatch'
+            ? pending.matchNumber === '482913'
+              ? '482914'
+              : '482913'
+            : pending.matchNumber;
+        await numberField.fill(typed);
+        await confirmPairing.click();
+        if (state === 'mismatch') {
+          const consequence = pairingConsent.getByRole('alert');
+          await expect(consequence.getByRole('heading')).toHaveText(
+            'Number didn’t match',
+          );
+          await expect(consequence).toContainText(
+            'The request from Sample browser was turned down. If it’s your device, ask for access again on it. It will show a new number.',
+          );
+        } else {
+          await expect(pairingConsent.getByRole('status')).toHaveText(
+            state === 'decided'
+              ? 'That request has already been decided or has expired. Nothing was changed.'
+              : 'Your operator session ended; sign in again. Nothing was applied.',
+          );
+        }
+        if (state === 'session-ended') await host('DELETE', requestPath);
+      }
+      await captureConsentState(pairingConsent, state);
+    }
     const advancedKeys = await pairingCdp.send('WebAuthn.getCredentials', {
       authenticatorId: pairingAuthenticator,
     });
@@ -493,7 +645,7 @@ test('paired browser signs in and changes access only after consent-origin passk
 
     // Cancel closes the server transaction and the initiating panel without WebAuthn.
     await page
-      .getByRole('button', { name: 'Revoke Second browser', exact: true })
+      .getByRole('button', { name: 'Remove Second browser', exact: true })
       .click();
     const cancelPopup = first.context.waitForEvent('page');
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();

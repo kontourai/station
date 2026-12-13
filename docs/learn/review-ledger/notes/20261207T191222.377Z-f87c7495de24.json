@@ -1,0 +1,11 @@
+{
+  "revision": "c4317e5f646e2525aa0d2534395c89adb85cfa95",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the phone welcome against the SDK ActionControl normalization. The supported ghost link tone renders the same sample action with the same label and click behavior.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the phone welcome against the SDK ActionControl normalization. The supported ghost link tone renders the same sample action with the same label and click behavior.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the phone welcome against the SDK ActionControl normalization. The supported ghost link tone renders the same sample action with the same label and click behavior.","inputs":["src-ui/src/components/MobileWelcomeBoundary.tsx"]}
+  ]
+}

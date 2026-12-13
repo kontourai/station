@@ -15,10 +15,11 @@
   width: 100% !important;
   max-height: 62dvh;
   flex-direction: column;
-  border: var(--k-border-thin) solid var(--k-line);
+  border: 1px solid var(--st-line);
   border-width: 1px 0 0;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
-  background: var(--k-panel-raised);
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
   padding-bottom: var(--safe-bottom, 0px);
   overflow: hidden;

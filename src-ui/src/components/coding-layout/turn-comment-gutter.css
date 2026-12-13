@@ -1,0 +1,11 @@
+[data-column-number]:has(+ [data-gutter-buffer="annotation"])::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--k-space-2);
+  inline-size: var(--k-space-1);
+  block-size: var(--k-space-1);
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-50%);
+}

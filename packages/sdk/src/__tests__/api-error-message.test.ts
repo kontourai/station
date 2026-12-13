@@ -136,6 +136,29 @@ describe('readEnvelopeFailure / envelopeError', () => {
     expect(refused.code).toBe('project-not-prepared');
   });
 
+  test('keeps the envelope data a refusal sent beside its sentence', () => {
+    const data = { takenSlug: 'audit-alpha', suggestedSlug: 'audit-alpha-2' };
+    const refused = envelopeError(
+      response(409),
+      { success: false, error: 'A project called "Audit Alpha" exists.', data },
+      'fallback',
+    );
+    expect(refused.data).toEqual(data);
+    // A fetcher that withholds the server's words withholds its data too.
+    expect(
+      envelopeError(
+        response(409),
+        { success: false, error: 'Server words', data },
+        'fallback',
+        { message: 'Fixed words' },
+      ).data,
+    ).toBeUndefined();
+    expect(
+      envelopeError(response(409), { success: false, error: 'No data' }, 'x')
+        .data,
+    ).toBeUndefined();
+  });
+
   test('preserves engine-neutral refusal metadata and computes retry eligibility', () => {
     const refused = envelopeError(
       response(400),

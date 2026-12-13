@@ -3,37 +3,18 @@ import {
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useState } from 'react';
-import { compare, valid } from 'semver';
 import {
   coreUpdateScopeFromContext,
   useConnectedServerUpdateContext,
 } from '../hooks/useConnectedServerUpdateContext';
+import type { NativeUpdateFeed } from '../lib/nativeUpdateFeed';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { describeStationFailure } from '../utils/stationFailure';
+import { useWarningVisibility } from './notifications/hidden-warnings';
 import {
   clearUpdateNotice,
   publishUpdateNotice,
 } from './updates/updatesEvents';
-
-interface NativeUpdateFeed {
-  channel: string;
-  version: string;
-  releaseUrl: string;
-}
-
-function immutableVersion(value: unknown, label: string) {
-  if (typeof value !== 'string' || valid(value) === null) {
-    throw new Error(`invalid immutable ${label} version`);
-  }
-  return value;
-}
-
-function compareVersions(left: string, right: string) {
-  return compare(
-    immutableVersion(left, 'installed'),
-    immutableVersion(right, 'latest'),
-  );
-}
 
 /**
  * The launch banner's source wording, derived from a source checkout's own
@@ -48,42 +29,6 @@ function sourceComparisonMessage(status: CoreUpdateStatus): string | null {
   if (typeof behind !== 'number' || behind <= 0) return null;
   if ((status.ahead ?? 0) > 0) return null;
   return `Server checkout is ${behind} commit${behind === 1 ? '' : 's'} behind its configured upstream.`;
-}
-
-function normalizedOrigin(value: string) {
-  const url = new URL(value);
-  if (
-    url.protocol !== 'https:' ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash
-  ) {
-    throw new Error('invalid update provider origin');
-  }
-  return url.origin;
-}
-
-function validateNativeUpdateFeed(
-  value: unknown,
-  _providerOrigin: string,
-  channel = 'stable',
-): NativeUpdateFeed {
-  if (!value || typeof value !== 'object')
-    throw new Error('invalid update feed');
-  const {
-    version,
-    releaseUrl,
-    channel: actualChannel,
-  } = value as Record<string, unknown>;
-  if (actualChannel !== channel)
-    throw new Error('update feed channel mismatch');
-  immutableVersion(version, 'latest');
-  if (typeof releaseUrl !== 'string')
-    throw new Error('invalid update release URL');
-  const parsed = new URL(releaseUrl);
-  if (parsed.protocol !== 'https:')
-    throw new Error('update release URL must use HTTPS');
-  return { channel, version: version as string, releaseUrl };
 }
 
 export function CoreUpdateLaunchCheck({
@@ -107,7 +52,7 @@ export function CoreUpdateLaunchCheck({
     identityEnabled: isDesktop,
   });
   const [failure, setFailure] = useState<string | null>(null);
-  const [latest, setLatest] = useState<NativeUpdateFeed | null>(null);
+  const [latest, setLatest] = useState<NativeUpdateFeed | null>();
   const [attempt, setAttempt] = useState(0);
   const scopeKey = coreUpdateScopeFromContext(context);
   const { data: desktopStatus, error: desktopError } = useCoreUpdateStatusQuery(
@@ -148,37 +93,20 @@ export function CoreUpdateLaunchCheck({
     // without an update channel, which is correct for a dev/debug build.
     // Reporting that state as build identity is archive#2211; it is not an alert.
     if (!feedUrl || !providerOrigin || !installedVersion) return;
-    let feed: URL;
-    let trustedOrigin: string;
-    try {
-      feed = new URL(feedUrl);
-      trustedOrigin = normalizedOrigin(providerOrigin);
-      immutableVersion(installedVersion, 'installed');
-    } catch (error) {
-      setFailure(describeStationFailure(error).body);
-      return;
-    }
-    if (feed.protocol !== 'https:' || feed.origin !== trustedOrigin) {
-      setFailure('Native app update feed has untrusted provenance.');
-      return;
-    }
     const controller = new AbortController();
-    void fetch(feed, {
-      signal: controller.signal,
-      cache: 'no-store',
-      redirect: 'error',
-    })
-      .then(async (response) => {
-        if (!response.ok || new URL(response.url).origin !== trustedOrigin)
-          throw new Error('update provider response was not trusted');
-        const result = validateNativeUpdateFeed(
-          await response.json(),
-          trustedOrigin,
+    const { signal } = controller;
+    // Only mobile builds consume this feed and its version parser.
+    void import('../lib/nativeUpdateFeed')
+      .then(async ({ checkNativeUpdateFeed }) => {
+        if (signal.aborted) return;
+        const result = await checkNativeUpdateFeed({
+          feedUrl,
+          providerOrigin,
+          installedVersion,
           channel,
-        );
-        setLatest(
-          compareVersions(installedVersion, result.version) < 0 ? result : null,
-        );
+          signal,
+        });
+        if (!signal.aborted) setLatest(result);
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
@@ -203,12 +131,54 @@ export function CoreUpdateLaunchCheck({
     return () => clearUpdateNotice('launch-check-failed');
   }, [failure, retry]);
 
+  const sourceMessage =
+    desktopStatus && !desktopError
+      ? sourceComparisonMessage(desktopStatus)
+      : null;
+  const serverUpdate =
+    !isMobile &&
+    context.kind !== 'embedded-sidecar' &&
+    (sourceMessage ||
+      (!desktopError &&
+        desktopStatus?.releaseCheck === 'verified' &&
+        !!desktopStatus.currentVersion &&
+        !!desktopStatus.latestVersion &&
+        desktopStatus.updateAvailable));
+  const updateFact = latest
+    ? {
+        label: 'App update available',
+        fingerprint: JSON.stringify([latest.channel, latest.version]),
+      }
+    : serverUpdate
+      ? {
+          label: 'Server update available',
+          fingerprint: JSON.stringify([
+            desktopStatus?.channel,
+            desktopStatus?.currentVersion,
+            desktopStatus?.latestVersion,
+            desktopStatus?.currentHash,
+            desktopStatus?.remoteHash,
+            desktopStatus?.behind,
+          ]),
+        }
+      : isMobile
+        ? latest === null && !failure
+          ? null
+          : undefined
+        : desktopStatus &&
+            !desktopError &&
+            (desktopStatus.releaseCheck === 'verified' ||
+              desktopStatus.installKind === 'source-checkout')
+          ? null
+          : undefined;
+  const { hidden, onHide } = useWarningVisibility(
+    isMobile ? 'app-update' : 'server-update',
+    updateFact,
+  );
   useEffect(() => {
-    const sourceMessage =
-      desktopStatus && !desktopError
-        ? sourceComparisonMessage(desktopStatus)
-        : null;
-    if (latest) {
+    if (hidden) {
+      clearUpdateNotice('launch-update');
+    } else if (latest) {
       publishUpdateNotice({
         id: 'launch-update',
         target: 'desktop',
@@ -217,17 +187,9 @@ export function CoreUpdateLaunchCheck({
         releaseVersion: latest.version,
         actionLabel: 'Update app',
         updateAvailable: true,
+        onHide,
       });
-    } else if (
-      !isMobile &&
-      context.kind !== 'embedded-sidecar' &&
-      (sourceMessage ||
-        (!desktopError &&
-          desktopStatus?.releaseCheck === 'verified' &&
-          !!desktopStatus.currentVersion &&
-          !!desktopStatus.latestVersion &&
-          desktopStatus.updateAvailable))
-    ) {
+    } else if (serverUpdate) {
       publishUpdateNotice({
         id: 'launch-update',
         target: 'server',
@@ -236,12 +198,13 @@ export function CoreUpdateLaunchCheck({
         // The server section states this comparison itself, and the panel
         // that would show it is where an "open Updates" action leads.
         summaryOnly: true,
+        onHide,
       });
     } else {
       clearUpdateNotice('launch-update');
     }
     return () => clearUpdateNotice('launch-update');
-  }, [context.kind, desktopStatus, desktopError, isMobile, latest]);
+  }, [hidden, latest, onHide, serverUpdate, sourceMessage]);
 
   return null;
 }

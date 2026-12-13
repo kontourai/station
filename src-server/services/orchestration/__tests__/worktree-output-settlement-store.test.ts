@@ -180,6 +180,27 @@ describe('a database made by the first build of migration 029 (#4771)', () => {
     expect(store.read('session-a')?.owner).toEqual(owner);
   });
 
+  test('preserves old cleanup reasons and accepts new reasons after upgrade', async () => {
+    const path = join(makeTempDir('worktree-cleanup-old-'), 'orch.sqlite');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE worktree_cleanup_preservations (
+      session_id TEXT PRIMARY KEY,
+      reason TEXT NOT NULL CHECK (reason = 'submodules')
+    );
+    INSERT INTO worktree_cleanup_preservations VALUES ('old', 'submodules');`);
+    old.close();
+    const events = new EventStore(path);
+    closers.push(async () => {
+      await events.close();
+    });
+    const store = events.worktreeOutputSettlementStore();
+    expect(store.readCleanupPreservation('old')).toBe('submodules');
+    store.recordCleanupPreservation('config', 'unsafe-config');
+    store.recordCleanupPreservation('status', 'status-unavailable');
+    expect(store.readCleanupPreservation('config')).toBe('unsafe-config');
+    expect(store.readCleanupPreservation('status')).toBe('status-unavailable');
+  });
+
   test('a malformed stored owner is dropped, never judged', () => {
     const { path, store } = setup();
     const pending = record({

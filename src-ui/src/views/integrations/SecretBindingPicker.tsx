@@ -148,7 +148,7 @@ export function SecretBindingPicker({
       ) : error ? (
         <div role="alert">
           <p>
-            Linked secrets couldn’t be loaded: {userFacingErrorMessage(error)}
+            Couldn't load the linked secrets: {userFacingErrorMessage(error)}
           </p>
           <Button size="sm" onClick={() => void retryQueries()}>
             Retry loading
@@ -183,7 +183,15 @@ export function SecretBindingPicker({
                 .filter((binding) => !binding.revokedAt)
                 .map((binding) => (
                   <option key={binding.id} value={binding.id}>
-                    {binding.name} ({binding.availability.backend})
+                    {binding.name} (
+                    {
+                      {
+                        env: 'Environment',
+                        keychain: 'Keychain',
+                        op: '1Password',
+                      }[binding.availability.backend]
+                    }
+                    )
                   </option>
                 ))}
             </select>

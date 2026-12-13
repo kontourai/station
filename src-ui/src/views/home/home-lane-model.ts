@@ -1,3 +1,4 @@
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   compareTaskRecency,
   type HomeWorkItem,
@@ -78,9 +79,9 @@ export { isTerminalLifecycle };
  * the row's status line and its lane come from one call.
  */
 export const LIVE_LANE_LABELS: Record<LiveLaneId, string> = {
-  needsYou: 'Needs you',
-  running: 'Running',
-  idle: 'Idle',
+  needsYou: WORK_STATUS_WORDS.needsYou,
+  running: WORK_STATUS_WORDS.working,
+  idle: WORK_STATUS_WORDS.idle,
 };
 
 /**

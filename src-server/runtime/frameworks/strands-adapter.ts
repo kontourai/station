@@ -742,6 +742,7 @@ export class StrandsFramework {
       | 'toolNameReverseMapping'
       | 'logger'
       | 'serverPort'
+      | 'runtimeOwnedStation'
     >,
   ): Promise<ITool[]> {
     const loaded = await loadStrandsTools({
@@ -936,6 +937,8 @@ export class StrandsFramework {
           })
         : await createStrandsManagedModel({
             providerConnection: binding.providerConnection,
+            modelConnectionFailover:
+              config.dispatchEvidenceSource?.modelConnectionFailover,
             modelId: binding.modelId,
             spec,
             appConfig: config.appConfig,

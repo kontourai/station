@@ -172,6 +172,7 @@ export function TaskRoomEditorPane({
   const applyAuthoritativeDocumentRef = useRef(applyAuthoritativeDocument);
   applyAuthoritativeDocumentRef.current = applyAuthoritativeDocument;
   const dirty = text !== authoritativeText;
+  const savingGeneration = useRef<number | undefined>(undefined);
   const pendingNavigation = useRef<(() => void) | undefined>(undefined);
   const navigationIdentity = useRef(Symbol('brief-save-navigation'));
   const navigationOwner = useContext(UnsavedGuardOwnerContext);
@@ -525,10 +526,12 @@ export function TaskRoomEditorPane({
     setText((current) => (current === submittedText ? adopted.text : current));
   }
   async function save() {
+    const generation = operationGeneration.current;
     if (
       !writable ||
-      !dirty ||
+      text === authoritativeTextRef.current ||
       possibleEffect ||
+      savingGeneration.current === generation ||
       plan.isPending ||
       batch.isPending
     )
@@ -557,9 +560,9 @@ export function TaskRoomEditorPane({
     }
     const submittedText = text;
     const saveTaskId = taskId;
-    const generation = operationGeneration.current;
     const plannedDocumentGeneration = documentAuthorityGeneration.current;
     if (!isCurrentOperation(generation)) return;
+    savingGeneration.current = generation;
     setRejection(undefined);
     setSettlement(undefined);
     const selection = { anchor: text.length, focus: text.length };
@@ -631,6 +634,9 @@ export function TaskRoomEditorPane({
         setRejection('Station could not prepare this edit.');
       }
       /* A submitted exact receipt remains available for identical retry. */
+    } finally {
+      if (savingGeneration.current === generation)
+        savingGeneration.current = undefined;
     }
   }
   async function retry() {
@@ -736,7 +742,7 @@ export function TaskRoomEditorPane({
         : possibleEffect
           ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
           : document.isError
-            ? 'Couldn’t load the shared document. Resync to edit again.'
+            ? "Couldn't load the shared document. Resync to edit again."
             : document.data?.kind === 'gap'
               ? 'The shared document is stale. Resync before editing.'
               : document.data?.kind === 'unavailable'

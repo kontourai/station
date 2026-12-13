@@ -228,12 +228,18 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'chatDockAutoHide',
         'chatDockHeight',
         'chatDockWidth',
+        'chatInboxWidth',
+
         'diffStyle',
         'diffWrap',
         'inboxScope',
+        'inboxStatus',
         'inboxOpen',
         'inboxSections',
+        'chatRowDetails',
+        'chatDetailsCollapsed',
         'projectSidebarCollapsed',
+        'projectSidebarWidth',
         'deviceFoldBentView',
         'deviceFoldTurnToFit',
         'onboardingSetupDismissed',
@@ -243,6 +249,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // station#settings-revamp slice 4:
         'chatShowReasoning',
         'chatShowToolDetails',
+        'showEstimatedCosts',
+        'replySignature',
         'chatFontSize',
         'dockSlotPlacement',
         // station#1954:

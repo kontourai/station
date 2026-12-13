@@ -79,15 +79,68 @@ describe('PageCallout icon, fill and positive tone', () => {
     expect(main?.contains(action ?? null)).toBe(false);
   });
 
-  test('without an icon the structure every other caller has is unchanged', () => {
+  test('a caller that opts out with icon={null} keeps the plain structure', () => {
     render(
-      <PageCallout calloutId="plain" ariaLabel="Plain">
+      <PageCallout calloutId="plain" ariaLabel="Plain" icon={null}>
         Body
       </PageCallout>,
     );
     const callout = screen.getByLabelText('Plain');
     expect(callout.querySelector('.page-callout__main')).toBeNull();
     expect(callout.firstElementChild?.className).toBe('page-callout__text');
+  });
+
+  test.each([
+    ['info', 'M8 2.5a5.5 5.5'],
+    ['warning', 'M8 2 14 13H2L8 2Z'],
+    ['error', 'M8 2 14 13H2L8 2Z'],
+    ['blocked', 'M3.5 7h9v6.5h-9V7Z'],
+    ['positive', 'm3 8 3.2 3.2L13 4.5'],
+  ] as const)(
+    'a %s callout with no icon prop draws the tone glyph, decorative',
+    (tone, pathStart) => {
+      render(
+        <PageCallout
+          calloutId={`d-${tone}`}
+          ariaLabel={`d ${tone}`}
+          tone={tone}
+        >
+          Body
+        </PageCallout>,
+      );
+      const icon = screen
+        .getByLabelText(`d ${tone}`)
+        .querySelector('.page-callout__main > .page-callout__icon');
+      expect(icon, `no default icon for ${tone}`).toBeTruthy();
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('path')?.getAttribute('d')).toContain(
+        pathStart,
+      );
+    },
+  );
+
+  test('a caller icon replaces the default, and a busy callout draws none', () => {
+    const { rerender } = render(
+      <PageCallout
+        calloutId="own"
+        ariaLabel="Own"
+        tone="warning"
+        icon={<svg data-testid="mine" />}
+      >
+        Body
+      </PageCallout>,
+    );
+    const own = screen.getByLabelText('Own');
+    expect(own.querySelector('[data-testid="mine"]')).toBeTruthy();
+    expect(own.querySelector('path')).toBeNull();
+    rerender(
+      <PageCallout calloutId="own" ariaLabel="Own" tone="warning" busy>
+        Body
+      </PageCallout>,
+    );
+    expect(
+      screen.getByLabelText('Own').querySelector('.page-callout__icon'),
+    ).toBeNull();
   });
 
   test('filled and positive are modifiers on the callout', () => {
@@ -140,23 +193,33 @@ describe('the callout tone scale uses root tokens', () => {
     },
   );
 
-  test('callouts read the tone properties rather than their own colours', () => {
-    for (const tone of ['info', 'warning', 'error']) {
+  test('callouts read the tone roles, paint no border and write no tone colour of their own', () => {
+    // The tone is a soft fill from the role layer and its icon takes the
+    // tone's dot; no border carries it.
+    for (const tone of ['info', 'warning', 'danger', 'success']) {
       expect(
-        calloutCss.includes(`var(--tone-border-${tone})`),
-        `PageCallout.css does not resolve --tone-border-${tone}`,
+        calloutCss.includes(`var(--st-${tone}-soft)`),
+        `PageCallout.css does not read --st-${tone}-soft`,
+      ).toBe(true);
+      expect(
+        calloutCss.includes(`var(--st-${tone})`),
+        `PageCallout.css does not read --st-${tone} for the icon`,
       ).toBe(true);
     }
-    // The reverse direction: a tone border written as a literal in either
-    // file is a second scale, whatever it currently evaluates to.
-    for (const [name, css] of [['PageCallout.css', calloutCss]] as const) {
-      expect(
-        /border(-color)?:[^;]*color-mix\([^;]*--(warning-text|error-text|accent-primary)/.test(
-          css,
-        ),
-        `${name} still writes a tone border colour of its own`,
-      ).toBe(false);
-    }
+    expect(
+      /border(-color)?:\s*(?!0\b)[^;]*(--tone-border|--k-|color-mix)/.test(
+        calloutCss,
+      ),
+      'a callout paints a tone border',
+    ).toBe(false);
+    // A tone colour written as a literal or from a legacy status name is a
+    // second scale, whatever it currently evaluates to.
+    expect(
+      /#[0-9a-f]{3,8}\b|--(warning|error|success)-(text|bg|border)/i.test(
+        calloutCss,
+      ),
+      'PageCallout.css still writes a tone colour of its own',
+    ).toBe(false);
   });
 });
 

@@ -99,6 +99,145 @@ describe('AutomationStore', () => {
     expect(reread.rules).toEqual([rule]);
   });
 
+  test('new item rules round-trip alongside the existing workflow-run rule', async () => {
+    const { source } = await grantedSource();
+    const legacy = await store.createRule(ruleInput(source.id));
+    expect(new AutomationStore(home).read().rules).toEqual([legacy]);
+    const issue = await store.createRule(
+      ruleInput(source.id, {
+        name: 'Triage outside issues',
+        match: {
+          type: 'github.issue.opened',
+          where: { 'issue.author_association': ['MEMBER', 'CONTRIBUTOR'] },
+        },
+        episode: undefined,
+      }),
+    );
+    const pull = await store.createRule(
+      ruleInput(source.id, {
+        name: 'Triage pull requests',
+        match: {
+          type: 'github.pull_request.opened',
+          where: {
+            'pull_request.author_association': 'COLLABORATOR',
+            'pull_request.draft': 'false',
+          },
+        },
+        episode: undefined,
+        action: { ...DISPATCH, approvalMode: 'auto' },
+      }),
+    );
+    expect(new AutomationStore(home).read().rules).toEqual([
+      legacy,
+      issue,
+      pull,
+    ]);
+  });
+
+  test.each(['issue.title', 'issue.labels', 'issue.author.login'])(
+    'new issue rule refuses matching on %s',
+    async (field) => {
+      const { source } = await grantedSource();
+      await expect(
+        store.createRule(
+          ruleInput(source.id, {
+            match: {
+              type: 'github.issue.opened',
+              where: {
+                'issue.author_association': 'MEMBER',
+                [field]: 'example',
+              },
+            },
+            episode: undefined,
+          }),
+        ),
+      ).rejects.toMatchObject({
+        problems: [expect.stringContaining(`unknown field ${field}`)],
+      });
+    },
+  );
+
+  test.each(['github.issue.opened', 'github.pull_request.opened'] as const)(
+    '%s requires the author association even when a repository is specified',
+    async (type) => {
+      const { source } = await grantedSource();
+      await expect(
+        store.createRule(
+          ruleInput(source.id, {
+            match: { type, where: { repository: 'kontourai/station' } },
+            episode: undefined,
+          }),
+        ),
+      ).rejects.toMatchObject({
+        problems: [expect.stringContaining('author_association is required')],
+      });
+    },
+  );
+
+  test.each(['auto', 'connection-default'] as const)(
+    'outside authors are refused under %s approval',
+    async (approvalMode) => {
+      const { source } = await grantedSource();
+      await expect(
+        store.createRule(
+          ruleInput(source.id, {
+            match: {
+              type: 'github.issue.opened',
+              where: { 'issue.author_association': ['MEMBER', 'NONE'] },
+            },
+            episode: undefined,
+            action: { ...DISPATCH, approvalMode },
+          }),
+        ),
+      ).rejects.toMatchObject({
+        problems: [
+          expect.stringContaining(
+            'outside GitHub authors require approvalMode ask',
+          ),
+        ],
+      });
+    },
+  );
+
+  test('a new issue rule refuses an episode policy', async () => {
+    const { source } = await grantedSource();
+    await expect(
+      store.createRule(
+        ruleInput(source.id, {
+          match: {
+            type: 'github.issue.opened',
+            where: { 'issue.author_association': 'OWNER' },
+          },
+          episode: { keyFields: ['repository'], maxAttempts: 1 },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      problems: [expect.stringContaining('cannot have an episode policy')],
+    });
+  });
+
+  test('a new issue rule refuses an authorized webhook source', async () => {
+    const { source } = await store.createSource({
+      kind: 'github-webhook',
+      name: 'webhook',
+      repository: 'kontourai/station',
+      grants: [GRANT],
+    });
+    await expect(
+      store.createRule(
+        ruleInput(source.id, {
+          match: {
+            type: 'github.issue.opened',
+            where: { 'issue.author_association': 'OWNER' },
+          },
+          episode: undefined,
+        }),
+      ),
+    ).rejects.toMatchObject({
+      problems: [expect.stringContaining('require a github-poll source')],
+    });
+  });
+
   test('writes the file 0600 inside a 0700 security directory', async () => {
     await grantedSource();
     expect(statSync(store.path).mode & 0o777).toBe(0o600);

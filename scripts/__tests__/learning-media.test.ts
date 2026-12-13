@@ -208,7 +208,11 @@ it('the real builder publishes immutable media bytes and its strict entry detect
   write(localCapture.path, image);
   write(
     'docs/architecture/module-map.md',
-    '# Modules\n\n## Owner\nA module.\n',
+    '# Modules\n\n- [Fixture](modules/fixture.md)\n',
+  );
+  write(
+    'docs/architecture/modules/fixture.md',
+    '# Fixture\n\n## Owner\nA module.\n',
   );
   write(
     'docs/learn/atlas.json',

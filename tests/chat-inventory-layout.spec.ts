@@ -13,6 +13,10 @@ import {
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import {
+  openDesktopChatInventory,
+  phoneChatInventoryControls,
+} from './helpers/chat-inventory';
+import {
   closeFixtureServer,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
@@ -310,14 +314,19 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
       .click();
     await expect(dock.getByText(REPLY, { exact: true })).toBeVisible();
     await expect(basis).toBeFocused();
-    // The named header control opens the full reader without More or summary clicks.
     for (const width of [1600, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      const inventoryTrigger = dock.getByRole('button', {
-        name: 'Chat inventory',
-        exact: true,
-      });
-      await inventoryTrigger.click();
+      const phoneInventory = phoneChatInventoryControls(page);
+      const inventoryTrigger =
+        width === 390
+          ? phoneInventory.chatActions
+          : dock.getByRole('button', { name: /^More dock actions/ });
+      if (width === 390) {
+        await inventoryTrigger.click();
+        await phoneInventory.inventoryRow.click();
+      } else {
+        await openDesktopChatInventory(page);
+      }
       const reader = page.getByRole('dialog', {
         name: 'Chat inventory',
         exact: true,
@@ -325,7 +334,8 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
       await expect(reader).toBeVisible();
       await reader
         .getByRole('button', {
-          name: /^Authored message (View|Hide) details$/,
+          name: 'Authored message View details',
+          exact: true,
         })
         .click();
       await expect(
@@ -338,37 +348,52 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
         path: testInfo.outputPath(`inventory-details-${width}.png`),
       });
       await reader
+        .getByRole('button', {
+          name: 'Authored message Hide details',
+          exact: true,
+        })
+        .click();
+      await reader
         .getByRole('button', { name: 'Close Chat inventory', exact: true })
         .click();
       await expect(inventoryTrigger).toBeFocused();
     }
     await page.setViewportSize({ width: 1600, height: 900 });
-    await dock
-      .getByRole('button', { name: 'Chat inventory', exact: true })
-      .click();
+    await openDesktopChatInventory(page);
     const reopenedReader = page.getByRole('dialog', {
       name: 'Chat inventory',
       exact: true,
     });
     await reopenedReader
       .getByRole('button', {
-        name: /^Authored message (View|Hide) details$/,
+        name: 'Authored message View details',
+        exact: true,
       })
       .click();
+    const openedConversation = dock.getByRole('region', {
+      name: 'Conversation',
+      exact: true,
+    });
+    const openedTranscript =
+      openedConversation.getByTestId('session-transcript');
+    await expect(openedConversation).toHaveCount(0);
     await reopenedReader
       .getByRole('button', { name: 'Open session', exact: true })
       .click();
     await expect(reopenedReader).toBeHidden();
-    const activity = page.getByRole('region', {
-      name: 'Activity',
-      exact: true,
-    });
-    await expect(activity).toBeVisible();
+    await expect(openedConversation).toBeVisible();
     await expect(
-      activity.getByRole('heading', {
+      openedConversation.getByRole('heading', {
         name: 'Chat inventory layout.',
         exact: true,
       }),
+    ).toBeVisible();
+    await expect(openedTranscript).toBeVisible();
+    await expect(
+      openedTranscript.getByText('Chat inventory layout.', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      openedTranscript.getByText(REPLY, { exact: true }),
     ).toBeVisible();
     browserHealth.assertHealthy();
   });

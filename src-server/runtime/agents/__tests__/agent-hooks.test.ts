@@ -5,6 +5,10 @@ import { runWithAgentTurn } from '@kontourai/agent-runtime';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  ensureIntegrationInstanceId,
+  saveIntegrationConfig,
+} from '../../../domain/config-loader-storage.js';
 import { AgentPolicyService } from '../../../services/agents/agent-policy-service.js';
 import { makeUnattendedGrantResolver } from '../../../services/agents/unattended-grant-resolver.js';
 import {
@@ -56,6 +60,7 @@ vi.mock(
 );
 
 const { toolDenials } = await import('../../../telemetry/metrics.js');
+const makeToolHome = trackTempDirs();
 
 beforeEach(() => {
   vi.mocked(toolDenials.add).mockClear();
@@ -883,8 +888,16 @@ describe('createAgentHooks — fail-closed approval fallthrough (station#1834)',
   });
 
   test.each(['github_*', 'mcp/github/create_issue'])(
-    'allows %s with no approval channel',
+    'allows a reviewed %s rule with no approval channel',
     async (pattern) => {
+      const home = makeToolHome('station-hooks-reviewed-tool-');
+      await saveIntegrationConfig(home, 'github', {
+        id: 'github',
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'https://example.com/mcp',
+      });
+      const instance = await ensureIntegrationInstanceId(home, 'github');
       const generation = new MCPToolProvenanceGeneration();
       const mapping = new Map<string, MCPToolNameMappingEntry>();
       normalizeLoadedMCPTools(
@@ -903,9 +916,11 @@ describe('createAgentHooks — fail-closed approval fallthrough (station#1834)',
           prompt: '',
           tools: {
             autoApprove: [pattern],
+            mcpServerInstances: { github: instance },
             askBeforeUse: pattern.startsWith('mcp/') ? ['mcp/github/*'] : [],
           },
         },
+        configLoader: { getProjectHomeDir: () => home, loadAgent: vi.fn() },
         toolNameMapping: mapping,
       });
       const hooks = createAgentHooks(deps);

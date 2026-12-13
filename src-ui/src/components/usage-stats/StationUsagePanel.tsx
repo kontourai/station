@@ -6,6 +6,10 @@ import { StationHttpError } from '@kontourai/station-sdk';
 import { useStationUsageQuery } from '@kontourai/station-sdk/station-usage-query';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  formatUsdBreakdown,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
@@ -62,6 +66,7 @@ export function StationUsagePanel({
   initiallyExpanded?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const showEstimates = useShowEstimatedCosts();
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [group, setGroup] = useState<Group>('provider');
   const query = useStationUsageQuery(scope ?? undefined, {
@@ -129,10 +134,19 @@ export function StationUsagePanel({
                 <dt>Reported cost</dt>
                 <dd>{amount(overview.stats.lifetime.reportedCostUsd)}</dd>
               </div>
-              <div>
-                <dt>Estimate</dt>
-                <dd>{amount(overview.stats.lifetime.estimatedCostUsd)}</dd>
-              </div>
+              {showEstimates && (
+                <div>
+                  <dt>Estimate</dt>
+                  <dd>
+                    {formatUsdBreakdown(
+                      undefined,
+                      overview.stats.lifetime.estimatedCostUsd,
+                      showEstimates,
+                      4,
+                    ) ?? '—'}
+                  </dd>
+                </div>
+              )}
             </dl>
             <div className="usage-rollup__controls">
               <label className="station-usage__filter">
@@ -197,7 +211,7 @@ export function StationUsagePanel({
                       <th>Cache read</th>
                       <th>Cache write</th>
                       <th>Reported cost</th>
-                      <th>Estimate</th>
+                      {showEstimates && <th>Estimate</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -226,7 +240,16 @@ export function StationUsagePanel({
                             : '—'}
                         </td>
                         <td>{amount(row.reportedCostUsd)}</td>
-                        <td>{amount(row.estimatedCostUsd)}</td>
+                        {showEstimates && (
+                          <td>
+                            {formatUsdBreakdown(
+                              undefined,
+                              row.estimatedCostUsd,
+                              showEstimates,
+                              4,
+                            ) ?? '—'}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

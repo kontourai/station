@@ -98,7 +98,29 @@
 
     "package.json#/dependencies/better-auth",
 
-    "package.json#/dependencies/@better-auth~1passkey"
+    "package.json#/dependencies/@better-auth~1passkey",
+
+    "src-ui/src/views/account/GuestTaskReply.tsx",
+
+    "src-ui/src/components/people/InviteFlow.tsx",
+
+    "src-ui/src/components/people/projectRoles.ts",
+
+    "src-ui/src/views/station/DeviceName.tsx",
+
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "packages/connect/src/core/deviceAccessLevels.ts",
+
+    "src-ui/src/components/people/InvitationAccess.tsx",
+
+    "src-ui/src/components/people/InvitationScope.tsx",
+
+    "src-ui/src/views/project-settings/AccessPanelView.tsx",
+
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx",
+
+    "src-ui/src/components/people/ProjectRolePicker.tsx"
   ],
 
   "checks": [

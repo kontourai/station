@@ -93,6 +93,33 @@ describe('parseCliAuthState', () => {
 describe('buildCliRuntimePrerequisites', () => {
   const findInstalledTestBinary = (command: string) => `/test/bin/${command}`;
 
+  test.each([true, false])(
+    'reports an absolute program override on the original CLI prerequisite (found: %s)',
+    async (found) => {
+      const binaryPath = found
+        ? process.execPath
+        : `${process.execPath}.missing`;
+      const [program] = await buildCliRuntimePrerequisites({
+        command: 'codex',
+        binaryPath,
+        programSource: 'connection',
+        displayName: 'Codex',
+        versionArgs: ['--version'],
+        installStep: 'Install Codex.',
+        authStep: 'Log in.',
+        detectOnly: true,
+      });
+      expect(program).toMatchObject({
+        id: 'codex-cli',
+        status: found ? 'installed' : 'missing',
+        source: 'connection-override',
+        description: expect.stringContaining('program set for this engine'),
+        ...(found ? { found: true, programPath: binaryPath } : {}),
+      });
+      if (!found) expect(program.found).toBeUndefined();
+    },
+  );
+
   test('runs independent version and auth probes concurrently', async () => {
     const resolvers: Array<(result: CliCommandResult) => void> = [];
     const calls: string[][] = [];

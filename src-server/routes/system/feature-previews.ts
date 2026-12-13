@@ -34,6 +34,32 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  // UI-only previews that graduated together (#6294): an older client hides
+  // each control unless the preview reads as on.
+  {
+    id: 'continue-interrupted-turn',
+    label: 'Continue after restart',
+    description:
+      'Now part of Station, so it stays on. Continue appears on a turn a restart cut off.',
+    enabled: true,
+    transitional: true,
+  },
+  {
+    id: 'visual-skills',
+    label: 'Visual skills',
+    description:
+      'Now part of Station, so it stays on. Installed visual skills appear when you start a chat.',
+    enabled: true,
+    transitional: true,
+  },
+  {
+    id: 'inbox-task-questions',
+    label: 'Inbox Task questions',
+    description:
+      'Now part of Station, so it stays on. Inbox Task rows link to their open questions.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
@@ -42,11 +68,22 @@ export function createFeaturePreviewRoutes(
   logger: Logger,
 ) {
   const app = new Hono();
+  previews.bind({
+    id: 'hidden-warnings',
+    label: 'Hide warnings until they change',
+    description:
+      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
+  });
   const desktopNearby = previews.bind({
     id: 'desktop-nearby',
     label: 'Desktop Nearby discovery',
     description:
-      'Allow a connected Windows desktop to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
+  });
+  previews.bind({
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description: 'See which saved approval mode a new chat would start with.',
   });
 
   app.get('/desktop-nearby/admission', (c) => {
@@ -86,7 +123,11 @@ export function createFeaturePreviewRoutes(
         // Through the shared sanitized boundary rather than raw `.message`:
         // same text for this typed error, and the route-error-egress gate's
         // reviewed list stays reserved for cases that genuinely need it.
-        return c.json({ success: false, error: errorMessage(error) }, 404);
+        // Refused before anything was stored: a client may say so.
+        return c.json(
+          { success: false, error: errorMessage(error), persisted: false },
+          404,
+        );
       }
       logger.error('Failed to update feature preview', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);

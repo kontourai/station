@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 const NOW = new Date().toISOString();
@@ -234,7 +235,9 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     await dialog.getByLabel('Reason').fill('Ship blocked on a flaky check');
     await dialog.getByLabel('Authority').fill('release-manager@station');
-    await dialog.getByRole('button', { name: 'Accept exception' }).click();
+    await dialog
+      .getByRole('button', { name: 'Accept exception', exact: true })
+      .click();
 
     await expect
       .poll(() => exceptionBody)
@@ -250,6 +253,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     page,
   }) => {
     await seedOrchestrationRoutes(page);
+    await seedDeveloperPreview(page, 'experimentalFlowEnabled');
     await routeEmptyOrdinaryNotifications(page);
 
     const items = [

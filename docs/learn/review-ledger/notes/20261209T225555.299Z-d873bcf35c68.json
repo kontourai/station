@@ -1,0 +1,27 @@
+{
+  "revision": "75f76c3ec0fb7cb442525b3ca957d363855b540e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the current Chat inventory menu on desktop and phone and the compact inventory entry on the This chat card with the real Station browser journey.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified desktop keyboard focus returns through the chip when the card reappears. Closing the full reader returns focus to the menu opener on desktop and phone.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified the compact Chat inventory opens with the keyboard, closes by Escape or its Close button, and restores focus to the card as it returns. The full reader is in More dock actions or Chat actions. Open session opens the retained conversation.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "43eba0b8b1d835d5ed93f499dcde3f5a6fbbbcb8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the local discarded worktree record through the shared session query and existing reply composer notice and disabled controls. The host guard leaves paired Station routing and credentials with the conversation connection.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

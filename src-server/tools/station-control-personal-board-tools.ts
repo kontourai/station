@@ -1,9 +1,13 @@
+import { PERSONAL_BOARD_SURFACE } from '@kontourai/station-contracts/personal-board';
 import {
   getPersonalBoard,
   listPersonalLayouts,
   proposePersonalBoard,
 } from '@kontourai/station-sdk/client';
-import { personalBoardSlugSchema } from '@kontourai/station-sdk/personal-board';
+import {
+  inspectPersonalBoardDefinition,
+  personalBoardSlugSchema,
+} from '@kontourai/station-sdk/personal-board';
 import {
   fromJsonSchema,
   type JsonSchemaType,
@@ -22,7 +26,7 @@ import {
 export function registerPersonalBoardTools(server: StationControlToolRegistry) {
   server.tool(
     'list_personal_boards',
-    'List the current person’s saved Personal Boards. These are dashboards in the sidebar, separate from Task/session board faces.',
+    'List your saved Personal Boards.',
     {},
     async () =>
       jsonToolResult(
@@ -33,25 +37,63 @@ export function registerPersonalBoardTools(server: StationControlToolRegistry) {
   );
   server.tool(
     'get_personal_board',
-    'Read a Personal Board’s saved definition, pending proposal and revision. Read before proposing an edit; preserve sections the person did not ask to change.',
-    { slug: z.string().min(1) },
-    async ({ slug }) =>
-      jsonToolResult(
-        await toToolEnvelope(
-          getPersonalBoard(
-            resolveControlApiBase(),
-            slug,
-            controlRequestOptions(),
-          ),
-        ),
-      ),
+    'Read a Personal Board and its revision. Use inspectSurface for rules and issues, expectedRevision for staleness, or candidate to validate a draft.',
+    {
+      slug: z.string().min(1).optional(),
+      inspectSurface: z.boolean().optional(),
+      expectedRevision: z.string().length(64).optional(),
+      candidate: z.unknown().optional(),
+    },
+    async ({ slug, inspectSurface, expectedRevision, candidate }) => {
+      const dryRun =
+        candidate === undefined
+          ? undefined
+          : inspectPersonalBoardDefinition(candidate);
+      const candidateDiagnostics = dryRun && {
+        valid: dryRun.definition !== null,
+        issues: dryRun.issues,
+      };
+      if (!slug) {
+        if (expectedRevision !== undefined || (!inspectSurface && !dryRun))
+          return jsonToolResult({
+            success: false,
+            error:
+              'Supply a Board slug for a revision check or read, or request surface rules or candidate validation.',
+          });
+        return jsonToolResult({
+          success: true,
+          data: {
+            surface: PERSONAL_BOARD_SURFACE,
+            candidate: candidateDiagnostics,
+          },
+        });
+      }
+      const result = await toToolEnvelope(
+        getPersonalBoard(resolveControlApiBase(), slug, {
+          ...controlRequestOptions(),
+          inspectSurface:
+            inspectSurface || expectedRevision !== undefined || dryRun
+              ? true
+              : undefined,
+          expectedRevision,
+        }),
+      );
+      return jsonToolResult(
+        result.success && candidateDiagnostics
+          ? {
+              ...result,
+              data: { ...result.data, candidate: candidateDiagnostics },
+            }
+          : result,
+      );
+    },
   );
   const proposalInput = personalBoardProposalSchema.extend({
     slug: personalBoardSlugSchema,
   });
   server.toolWithSchema(
     'propose_personal_board',
-    'Propose a Personal Board dashboard or an edit. Use revision:null only for a new unique slug; edits require get_personal_board’s revision. Supports live tasks, attention, recent-work, projects, notes and links. Live sections read current authorized Station sources; do not put invented live data in notes. This saves a proposal, not a published dashboard. Return /boards/<slug> to the person and ask them to Preview and Apply in Station. Never claim it was applied.',
+    'Draft a Personal Board. Use revision:null for a new slug or the current revision for an edit. Preserve untouched sections. Use live sections for live data. Share /boards/<slug> and ask the owner to Preview and Apply.',
     fromJsonSchema(zodToJsonSchema(proposalInput) as JsonSchemaType),
     async (raw) => {
       const { slug, ...input } = proposalInput.parse(raw);

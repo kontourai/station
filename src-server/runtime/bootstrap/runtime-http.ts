@@ -11,6 +11,9 @@ import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin
 import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contracts/deployment-authentication';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -65,6 +68,7 @@ import {
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
+  browserVisibleHost,
   classifyAttestedProxyCaller,
   classifyMutationRoute,
   classifyRuntimeCallerPeerClass,
@@ -85,7 +89,10 @@ import {
   setBudgetPrincipal,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../../security/runtime-request-security.js';
-import { createStationOriginPolicy } from '../../security/station-browser-origins.js';
+import {
+  createStationOriginPolicy,
+  markAddedAddressRequest,
+} from '../../security/station-browser-origins.js';
 import {
   readVerifiedNativeVirtualApplicationRequest,
   transferVerifiedNativeVirtualApplicationRequest,
@@ -501,10 +508,14 @@ export function configureRuntimeRouteClassificationGate(
   >,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const admitsOrigin = runtimeOriginAdmission(security);
+  const { judge: judgeOrigin } = runtimeOriginAdmission(security);
   app.use('*', async (c, next) => {
     const origin = c.req.header('origin');
-    if (origin && !(await admitsOrigin(origin))) {
+    if (
+      origin &&
+      !isAddressStatusProbe(c) &&
+      (await judgeOrigin(c, origin)) === 'refused'
+    ) {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
@@ -901,14 +912,186 @@ async function admitNativeDeviceProofRequest(
   return c.res;
 }
 
-/** Both HTTP origin gates below read the one Station origin policy. */
+/** The method a request is for: its own, or the one a preflight asks about. */
+function requestedMethodOf(c: Context): string {
+  return (
+    c.req.method === 'OPTIONS'
+      ? (c.req.header('access-control-request-method') ?? '')
+      : c.req.method
+  ).toUpperCase();
+}
+
+/**
+ * The one request an unlisted page address may make: asking whether it is
+ * listed. The gates would refuse it with a 403 a browser hides from the page,
+ * so it passes them. {@link applyAddressStatusCors} is its one CORS owner,
+ * for every Origin, with no credentials, and the handler says only whether
+ * the asking address is accepted.
+ */
+function isAddressStatusProbe(c: Context): boolean {
+  return (
+    requestedMethodOf(c) === 'GET' &&
+    c.req.path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH
+  );
+}
+
+/**
+ * Lets the page that asked read the answer, and nothing else: its own Origin
+ * echoed (never `*`), no credentials, this one method. A configured origin
+ * gets exactly what an unlisted one does.
+ */
+function applyAddressStatusCors(c: Context, origin: string): void {
+  c.header('Access-Control-Allow-Origin', origin);
+  c.header('Vary', 'Origin');
+  if (c.req.method === 'OPTIONS') {
+    c.header('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    c.header('Access-Control-Max-Age', '600');
+  }
+}
+
+/**
+ * The two requests a page on an address the operator added may make besides
+ * the address check: asking to pair with a code, and trading an approved
+ * request for a credential. Neither reads a cookie. (The cookie-delivering
+ * exchange is refused by its handler for such a page.) For a preflight, the
+ * method it asks about is the one that counts.
+ */
+function isPairingOnlyRequest(c: Context): boolean {
+  return (
+    requestedMethodOf(c) === 'POST' &&
+    (c.req.path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH ||
+      c.req.path === PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH)
+  );
+}
+
+/**
+ * How a browser Origin is admitted. `configured` is one of Station's own
+ * origins, with credentialed CORS. The other two are an address the operator
+ * added, and they never see a cookie, a credentialed response or an account
+ * session:
+ *
+ * - `pairing-only`: the code request and the bearer exchange, which carry no
+ *   credential of their own, with credential-free CORS.
+ * - `bearer-only`: any other request, but only one that carries an
+ *   `Authorization` bearer and no `Cookie`. A bearer is never ambient: only
+ *   script that already holds the device's own token can send it, so a page
+ *   on an added address gains nothing it did not already have. Its CORS is
+ *   credential-free too.
+ *
+ * Both HTTP origin gates below share this one decision.
+ */
+type OriginVerdict = 'configured' | 'pairing-only' | 'bearer-only' | 'refused';
+
 function runtimeOriginAdmission(
   security: Pick<RuntimeHttpSecurityOptions, 'allowedOrigins' | 'originPolicy'>,
-): (origin: string) => Promise<boolean> {
+): {
+  judge: (c: Context, origin: string) => Promise<OriginVerdict>;
+  judgeOriginless: (c: Context) => Promise<OriginVerdict | 'none'>;
+} {
   const policy =
     security.originPolicy ??
     createStationOriginPolicy({ configured: security.allowedOrigins ?? [] });
-  return (origin) => policy.admits(origin);
+  /**
+   * A same-origin browser GET carries no `Origin`, so the page's own address
+   * has to come from where the request was sent. That is the `Host` the browser
+   * used: the one Station's own proxy attested, or the request's own `Host`
+   * when nothing sits in front. `x-forwarded-host` is never read; any direct
+   * caller can spell it. The scheme is not on the wire, so both are asked, and
+   * the address counts as added only when neither is one of Station's own: an
+   * address that is also configured keeps its ordinary credentials.
+   */
+  const reachedAtAddedAddress = async (c: Context): Promise<boolean> => {
+    const authority = browserVisibleHost({
+      environment: c.env,
+      header: (name) => c.req.header(name),
+    });
+    if (authority === undefined) return false;
+    const candidates = ['https', 'http'].flatMap((scheme) => {
+      try {
+        return [new URL(`${scheme}://${authority}`).origin];
+      } catch {
+        return [];
+      }
+    });
+    // The operator's list is asked first: for almost every request it is a
+    // memory lookup that ends here, and Station's own addresses are only
+    // looked at for one that is on it.
+    const isAddedOnly =
+      policy.isAddedOnly?.bind(policy) ??
+      (async (candidate: string) =>
+        !(await policy.admits(candidate)) &&
+        (await (policy.admitsForPairing ?? policy.admits)(candidate)));
+    const added = await Promise.all(candidates.map(isAddedOnly));
+    if (!added.some(Boolean)) return false;
+    const own = await Promise.all(
+      candidates.map((candidate) => policy.admits(candidate)),
+    );
+    return !own.some(Boolean);
+  };
+  const judge = async (c: Context, origin: string): Promise<OriginVerdict> => {
+    if (await policy.admits(origin)) return 'configured';
+    if (!(await (policy.admitsForPairing ?? policy.admits)(origin)))
+      return 'refused';
+    // The pairing requests read no cookie: account authentication is skipped
+    // for them, and a cookie exchange is refused for such a page by its handler.
+    if (isPairingOnlyRequest(c)) return 'pairing-only';
+    // Everything else is the device's own bearer or nothing. (A cookie is
+    // dropped before anything reads it; see `dropAmbientCookies`.)
+    // A preflight carries no Authorization; the request it asks about does.
+    return c.req.method === 'OPTIONS' ||
+      parseStrictBearer(c.req.header('authorization')) !== undefined
+      ? 'bearer-only'
+      : 'refused';
+  };
+  /**
+   * The same decision for a request that names no `Origin`, from the address it
+   * was sent to. Run once, before cookie admission, account admission and the
+   * voice-port answer, so a same-origin browser read on an added address is
+   * held to what a cross-origin one is: its own bearer, or nothing.
+   *
+   * - A configured address, or one that is not on the list: `none`, as before.
+   * - A bearer: `bearer-only`. The cookie beside it is dropped by the caller.
+   * - A cookie and no bearer, on a route that is not public: `refused`.
+   * - Neither: `bearer-only` too, so no ambient account credential is read for
+   *   it; the admission that follows answers it as unauthenticated.
+   */
+  const judgeOriginless = async (
+    c: Context,
+  ): Promise<OriginVerdict | 'none'> => {
+    if (!(await reachedAtAddedAddress(c))) return 'none';
+    if (parseStrictBearer(c.req.header('authorization')) !== undefined)
+      return 'bearer-only';
+    return c.req.raw.headers.has('cookie') &&
+      runtimeRouteCapability(c)?.capability !== 'public'
+      ? 'refused'
+      : 'bearer-only';
+  };
+  return { judge, judgeOriginless };
+}
+
+/**
+ * A page on an added address is never answered from a cookie. The cookie
+ * header is removed from the request before any later gate, session lookup or
+ * handler can read it, and a request whose header cannot be removed is
+ * refused, so the guarantee does not rest on every reader remembering it.
+ */
+function dropAmbientCookies(c: Context): boolean {
+  c.req.raw.headers.delete('cookie');
+  return !c.req.raw.headers.has('cookie');
+}
+
+/** The headers a page on an added address reads a pairing request's answer with: no credentials, and only what pairing sends. */
+function applyPairingOnlyCors(c: Context, origin: string): void {
+  c.header('Access-Control-Allow-Origin', origin);
+  c.header('Vary', 'Origin');
+  if (c.req.method === 'OPTIONS') {
+    c.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    c.header(
+      'Access-Control-Allow-Headers',
+      `Content-Type, ${CLIENT_PROTOCOL_HEADER}`,
+    );
+    c.header('Access-Control-Max-Age', '600');
+  }
 }
 
 /** Exact declared leaves own their Origin, preflight, bearer and budgets after the compiled refusal. */
@@ -925,7 +1108,8 @@ function configureRuntimeSecurity(
   security: RuntimeHttpSecurityOptions,
   routeLabeler: RuntimeRouteLabeler,
 ): void {
-  const admitsOrigin = runtimeOriginAdmission(security);
+  const { judge: judgeOrigin, judgeOriginless } =
+    runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
@@ -935,18 +1119,46 @@ function configureRuntimeSecurity(
   app.use('*', async (c, next) => {
     if (outsideProtocolOwnsAdmission(c)) return next();
     const origin = c.req.header('origin');
-    if (origin && !(await admitsOrigin(origin))) {
+    const addressProbe = isAddressStatusProbe(c);
+    const verdict: OriginVerdict | 'none' = addressProbe
+      ? 'none'
+      : origin
+        ? await judgeOrigin(c, origin)
+        : await judgeOriginless(c);
+    if (verdict === 'refused') {
       return c.json({ error: { code: 'origin_forbidden' } }, 403);
     }
 
-    if (origin) {
+    if (
+      (verdict === 'pairing-only' || verdict === 'bearer-only') &&
+      !dropAmbientCookies(c)
+    ) {
+      return c.json({ error: { code: 'origin_forbidden' } }, 403);
+    }
+    if (verdict === 'bearer-only') markAddedAddressRequest(c.req.raw);
+    // An address added for pairing reads its answer with credential-free
+    // headers, and a preflight for it is answered here, narrowed to pairing.
+    if (origin && verdict === 'pairing-only') {
+      applyPairingOnlyCors(c, origin);
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    }
+    // The address check answers every page with credential-free headers: the
+    // credentialed ones below would let any page read credentialed responses.
+    if (origin && addressProbe) {
+      applyAddressStatusCors(c, origin);
+      if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    }
+    if (origin && (verdict === 'configured' || verdict === 'bearer-only')) {
       c.header('Access-Control-Allow-Origin', origin);
       c.header(
         'Access-Control-Expose-Headers',
         `${ACCOUNT_AUTHENTICATION_FAILURE_HEADER}, Retry-After, ${STATION_ENVELOPE_HEADER}, X-Station-General-Stream, X-Station-Client-Turn-Id`,
       );
       c.header('Vary', 'Origin');
-      c.header('Access-Control-Allow-Credentials', 'true');
+      // An added address is answered without credentials: nothing it reads
+      // came from a cookie, and no cookie of this Station is offered to it.
+      if (verdict === 'configured')
+        c.header('Access-Control-Allow-Credentials', 'true');
     }
     if (c.req.method === 'OPTIONS') {
       if (!origin) {
@@ -1108,7 +1320,17 @@ function configureRuntimeSecurity(
         next,
       });
     }
-    if (security.deploymentAuthentication && !accountOperation) {
+    // The address check and the requests of a page on an added address never
+    // reach account authentication: no account credential is read, so none can
+    // answer them with an account-specific refusal or name an account on the
+    // pairing candidate. Configured origins keep account pairing as it was.
+    const ambientAccountAuthentication =
+      !addressProbe && verdict !== 'pairing-only' && verdict !== 'bearer-only';
+    if (
+      security.deploymentAuthentication &&
+      !accountOperation &&
+      ambientAccountAuthentication
+    ) {
       const hasAccount = security.deploymentAuthentication.hasCredential(
         c.req.raw,
       );
@@ -1321,7 +1543,16 @@ function configureRuntimeSecurity(
       });
       return c.json({ error: { code: 'authentication_required' } }, 401);
     }
-    const authorization = c.req.header('authorization');
+    const anthropicKey =
+      c.req.method === 'POST' && c.req.path === '/v1/messages'
+        ? c.req.header('x-api-key')
+        : undefined;
+    const bearer = c.req.header('authorization');
+    if (anthropicKey !== undefined && bearer !== undefined) {
+      return c.json({ error: { code: 'ambiguous_credential' } }, 400);
+    }
+    const authorization =
+      anthropicKey === undefined ? bearer : `Bearer ${anthropicKey}`;
     const bearerCredential = parseStrictBearer(authorization);
     const cookieCredential =
       authorization === undefined

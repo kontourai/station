@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Added the Devices with access item: counts from /api/client-presence/summary, opens ?station-connect=devices, unavailable when unreadable, checked in tray.rs.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/tray.rs"]}
+  ]
+}

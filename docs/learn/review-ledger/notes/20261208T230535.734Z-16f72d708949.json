@@ -1,0 +1,11 @@
+{
+  "revision": "ba36c0c3aa57b7cb0d54d5c17d7a096fe553a079",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the setup links against the two reference headings and confirmed each preview row still matches its registry binding, access requirements, and defaults. The public settings page links to the repository reference on GitHub.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the two preview setup links against the public settings admission policy and the guides that cite the settings page. The GitHub links keep setup discoverable, and the settings guidance still matches both preview switches.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the two preview setup links against the public settings admission policy and the guides that cite the settings page. The GitHub links keep setup discoverable, and the settings guidance still matches both preview switches.","inputs":["docs/user/settings.md"]}
+  ]
+}

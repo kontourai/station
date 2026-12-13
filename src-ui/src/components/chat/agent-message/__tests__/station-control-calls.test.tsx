@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -158,6 +159,7 @@ describe('a send waiting on a grant keeps its approval row', () => {
         toolCall={call({
           needsApproval: true,
           approvalId: 'approval-1',
+          allowedDecisions: approvalDecisions(),
           state: 'awaiting-approval',
         })}
         onApprove={() => undefined}

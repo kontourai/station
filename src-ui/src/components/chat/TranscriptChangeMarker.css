@@ -63,8 +63,8 @@
 }
 
 .transcript-change--engine .transcript-change__pill {
-  border-color: var(--k-action);
-  background: color-mix(in srgb, var(--k-action) 10%, var(--k-panel));
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 10%, var(--k-panel));
 }
 
 /* The two engine tiles on the switch pill. */

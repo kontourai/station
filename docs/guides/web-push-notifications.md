@@ -252,9 +252,9 @@ else a validated relative `metadata.link`, else `/notifications`. It also
 carries `openedNotification=<id>`, which the loaded page uses to mark that
 record read and then removes, and `station=<environmentId>`, the sending
 Station, so a page connected to another saved Station switches to it before
-opening; the root route with these parameters is not an error. The current composed payload does not carry the legacy service
-worker's approval-action fields, so those old action branches are not this
-channel's live payload path.
+opening; the root route with these parameters is not an error. The push carries the decision IDs published by the Station hosting the
+request. For approvals, a browser notification opens Station where the
+current choices are available.
 
 On a tap, the worker closes that notification, focuses a window and posts it
 the link (`station-notification-open`), so the running app opens it in place;
@@ -295,7 +295,7 @@ need their separate platform journeys.
    a promise that delivery must occur.
 5. Tap it and verify the emitted Session/work destination or `/notifications`
    fallback. Record navigation failure rather than treating it as impossible.
-6. Open the connection manager's **Paired devices** panel and revoke that device.
+6. Open the connection manager's **Devices with access** panel and remove that device.
    Trigger a new identifiable event afterward; distinguish it from older queued
    or in-flight pushes. Confirm the host no longer lists a subscription for the
    revoked device.

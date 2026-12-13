@@ -59,7 +59,7 @@ describe('LayoutSwitcher', () => {
     openMenu();
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load layouts')).toBeTruthy();
+    expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('layouts read failed')).toBeNull();
     expect(screen.queryByText('No layouts')).toBeNull();

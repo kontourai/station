@@ -19,3 +19,9 @@
 .action-row > :is(button, a) {
   position: relative;
 }
+
+/* A state chip beside the action that was used: the row's first item. */
+.action-row__status {
+  display: inline-flex;
+  align-items: center;
+}

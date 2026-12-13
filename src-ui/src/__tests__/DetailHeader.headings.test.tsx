@@ -60,11 +60,11 @@ function renderInSplitPaneDetail(detail: React.ReactNode) {
 
 describe('DetailHeader heading level', () => {
   test('is a page-level heading on its own (the page-layout skeleton)', () => {
-    render(<DetailHeader title="Knowledge infrastructure" />);
+    render(<DetailHeader title="Knowledge" />);
 
     expect(
       screen.getByRole('heading', {
-        name: 'Knowledge infrastructure',
+        name: 'Knowledge',
         level: 2,
       }),
     ).toBeTruthy();

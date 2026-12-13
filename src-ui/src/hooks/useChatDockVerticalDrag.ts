@@ -45,6 +45,7 @@ interface UseChatDockVerticalDragOptions {
   mode: 'desktop-free' | 'mobile-snap';
   toolbarHeight: number;
   collapsedHeight: number;
+  desktopMinHeight?: number;
   ignoreInteractiveTargets?: boolean;
   /**
    * Treat interactive descendants as part of one gesture surface. A stationary
@@ -69,6 +70,7 @@ export function useChatDockVerticalDrag({
   mode,
   toolbarHeight,
   collapsedHeight,
+  desktopMinHeight = DOCK_MIN_HEIGHT,
   ignoreInteractiveTargets = false,
   dragInteractiveTargets = false,
   onSnap,
@@ -230,7 +232,7 @@ export function useChatDockVerticalDrag({
           metrics(),
         );
         return mode === 'desktop-free'
-          ? Math.max(DOCK_MIN_HEIGHT, clamped)
+          ? Math.max(desktopMinHeight, clamped)
           : clamped;
       };
 
@@ -368,6 +370,7 @@ export function useChatDockVerticalDrag({
     [
       clearClickSuppression,
       collapsedHeight,
+      desktopMinHeight,
       dragInteractiveTargets,
       ignoreInteractiveTargets,
       mode,

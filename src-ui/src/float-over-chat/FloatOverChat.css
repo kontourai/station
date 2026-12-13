@@ -174,11 +174,11 @@
 }
 
 .float-over-chat__pill-status[data-tone="agent"] {
-  background: var(--warning-text, var(--k-action));
+  background: var(--warning-text, var(--st-accent));
 }
 
 .float-over-chat__pill-status[data-tone="you"] {
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .float-over-chat__handle {
@@ -401,7 +401,7 @@
   height: 100dvh;
   max-height: 100dvh;
   border-radius: 0;
-  background: var(--k-panel);
+  background: var(--st-overlay);
   color: var(--k-text);
   padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px)
     var(--safe-left, 0px);

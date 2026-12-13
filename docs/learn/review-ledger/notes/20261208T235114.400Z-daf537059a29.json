@@ -1,0 +1,29 @@
+{
+  "revision": "5ed8efd5de9c0fe868f72fe0719bb535dd8061ea",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the ConversationBody and useChatInput ownership delta. Refused selections travel as reply-composer display metadata alongside the existing attachment intake, with no change to the module boundaries or dispatch path.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the scoped reply intake through the shared strip and status area. The component regression verifies the refused selection never reaches the attachment owner. The fixture browser confirms the filename, Not attached state, refusal reason and dismissal.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the documented owners for chat and workspace composition. ConversationBody forwards refusal feedback to ChatInputArea within the existing reply adapter. Shell placement, focus ownership and Board docking use the same owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the shared reply adapter and captured Station scope through attachment intake. Refused selections are local display metadata and never enter the scoped upload or bound transport. No live peer or native qualification is claimed.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive action inventory and shared strip CSS. The refused-file Remove uses the existing chip action and had a 44 by 44 px hit box inside the 390 px viewport. Keyboard focus and dismissal worked in the fixture browser.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the inventory addition against the theme and density rules. The chip and status reuse the existing theme colors and touch target. Inspected the fixture at 390 px and 1440 px in light and dark.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the inventory change through the shared composer and scoped file intake. Refused metadata stays in browser presentation; API, persistence and transport ownership described here are unaffected.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared chip and status recipes, responsive action inventory and viewport behavior. The existing remove control is reused, with a 44 px phone hit target measured in the fixture browser.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Needs Input and child-instruction reply adapters plus useChatInput. The new local metadata never enters the SDK attachment staging, outgoing references or authority-scoped transport. The documented SDK signatures and capabilities still apply.","inputs":["docs/reference/sdk.md","src-ui/src/components/attention/NeedsInputReply.tsx","src-ui/src/components/chat/ChildWorkInstructionPanel.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the documented composer file roles against useChatInput. Only accepted attachments retain the client IDs used by staged reference and outgoing-index mapping. Rejected selection metadata stays outside the file-role inputs.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the attachment and subagent reply guidance against the shared reply composer. Attach, paste, preview, upload waiting and Retry use the existing accepted-file paths. The focused regression and fixture cover the removable refusal chip for a document.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the ConversationBody forwarding against the shared conversation owner, bound capabilities, and responsive guidance. Existing chip and status styling are reused; 390 px and 1440 px captures cover both themes.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

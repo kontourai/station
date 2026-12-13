@@ -419,7 +419,16 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({}),
   }),
   useProjectsQuery: () => ({
-    data: [],
+    data: project.worktreeBase
+      ? [
+          {
+            id: 'fixture-project',
+            slug: 'example',
+            name: 'Example',
+            workingDirectory: '/project',
+          },
+        ]
+      : [],
     isLoading: false,
     isFetching: false,
     isSuccess: true,
@@ -434,11 +443,25 @@ vi.mock('@kontourai/station-sdk', () => ({
     error: null,
     refetch: async () => ({}),
   }),
-  useProjectChatDefaultsQuery: () => ({
-    data: undefined,
-    isFetching: false,
-    isPending: false,
-  }),
+  useProjectChatDefaultsQuery: (slug: string) => {
+    useEngineVersion();
+    return {
+      data:
+        slug && project.worktreeBase
+          ? {
+              worktreeBase: project.worktreeBase,
+              model: { selection: 'fixed', lastUsed: [] },
+              approvalMode: {
+                selection: 'fixed',
+                resolved: { source: 'none' },
+              },
+            }
+          : undefined,
+      isFetching: false,
+      isPending: false,
+      refetch: async () => ({}),
+    };
+  },
   useModelPickerCatalogQuery: () => {
     useEngineVersion();
     return {
@@ -485,6 +508,7 @@ const { FirstRunStartProvider } = await import('../first-run-start');
 
 /** Home with nothing installed asks for an engine before anything is typed. */
 const nothingInstalled = { on: false };
+const project: { worktreeBase?: 'commit' | 'no-commits' } = {};
 
 function FirstRunHome() {
   const found = useFoundEngines();
@@ -493,6 +517,7 @@ function FirstRunHome() {
       <HomeStartComposer
         firstSession
         chooseEngineFirst={nothingInstalled.on}
+        projectSlug={project.worktreeBase ? 'example' : undefined}
         lede={found.lede}
       />
       <FoundEngines
@@ -615,6 +640,7 @@ beforeAll(() => {
 beforeEach(() => {
   resetEngineState();
   nothingInstalled.on = false;
+  project.worktreeBase = undefined;
   intents.length = 0;
   dockDecides.result = 'verified';
   dockDecides.recordedAtDecision = [];
@@ -1505,6 +1531,28 @@ describe('Every step is bound to the attempt and what was asked for', () => {
 
     expect(engine.state.recorded).toEqual([]);
     expect(engine.state.config?.newChatDefault).toBeUndefined();
+  });
+
+  test('Home keeps a sign-in message if the commit disappears before it resumes the start', async () => {
+    project.worktreeBase = 'commit';
+    let release = () => {};
+    engine.state.holdVerify = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sheet = await openSheet();
+    await pasteCode(sheet);
+    await waitFor(() => expect(engine.state.verifyReads).toBeGreaterThan(0), {
+      timeout: 10_000,
+    });
+
+    project.worktreeBase = 'no-commits';
+    act(() => engine.read());
+    await screen.findByText(/Make a first commit/);
+    await act(async () => release());
+
+    expect(intents).toHaveLength(0);
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    expect(newChatDefaultReservedForTests()).toBe(false);
   });
 
   test('leaving Home while its own read before the send is still on its way sends nothing and records nothing, now or on the next visit', async () => {

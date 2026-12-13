@@ -1,0 +1,103 @@
+{
+  "revision": "672d38df6e505e5b18cb544b9897150380182d09",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked ingress isolation and proxy routing against the runtime diff. The change is inside external tool authorization and leaves host, workspace and listener selection in place.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the Agent-to-adapter path and instance startup. Bootstrap still composes the existing evaluator; the new evidence comes from the Agent the resolver supplies.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the changed bootstrap, route, Tool Library and Claude source owners. The warm tests exercise source lifecycle in those owners and the Claude suite checks callback delivery.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Updated the contract for intercepted external calls and verified it through the Claude callback and warm resolver tests. Earlier SDK experiments remain dated.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/tools/tool-approval.ts","src-server/services/orchestration/session-agent-resolution.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the verified Agent binding and session owner in the Claude callback. Source identity comes from the resolved Agent and delivered configuration.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Checked the Tools picker delivery. A removed reviewed integration stays undelivered; a replacement requires review. Warm tests cover recovery after removal.","inputs":["docs/design/agent-engine-unification.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked source selection and call interception. The revised Tools footer is in the fixture and the real callback distinguishes native configuration from Station delivery.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked Claude adapter startup and runtime launch against the diff. The new condition evaluates an approval request and changes no profile environment or repair state.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the runtime lease and isolation composition. The new check runs within the selected execution scope with inputs from the resolved Agent.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked runtime-local MCP connection custody. Source review evidence is used in call authorization and does not affect creation or UI host provisioning.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked Device admission wiring. The external pre-tool condition takes no device-identity input and changes no enrollment or consent route.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked installation host composition. Approval uses the resolved installation identity, with installation and publication transitions still owned by the documented flow.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked principal and request resolution. Source-review evidence runs inside the existing policy chain and grants no principal.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked Project-source policy and current ownership at write time. Refused writes preserve the original record and the revised error uses display names.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked registry trust settings and runtime wiring. The existing installation identifier records separate source review and does not change registry author trust.","inputs":["docs/design/registry-trust-policy.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked dispatch, retry and shutdown composition. The new source condition runs at tool use and uses no task identity or retry input.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked Task Room admission and host composition. The external authorization change does not alter admission, mount selection or activity.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the vocabulary linked to the contract reference. The new optional evidence belongs to resolved Agent tool delivery and changes no canonical product term.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Updated Keep them and checked the source approval and Project Save paths. Real callback cases cover raw, native and catch-all settings. Warm cases cover review, removal and recovery.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/runtime/tools/tool-approval.ts","src-server/services/orchestration/session-agent-resolution.ts","src-server/services/plugins/tool-library-service.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked native engine configuration and MCP setup. Call-time source review uses the delivered identity and leaves account sign-in and repair on the current path.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked actor and Project checks in Tool Library authoring. They still precede mutation. The denied-source reason uses the authorized Project and source display names.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked deployment composition against the boot diff. Listener setup, instance selection and snapshot rules keep their current paths.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked local runtime and Claude profile ownership. The adapter still supplies the same startup configuration and now reads source metadata on approval.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked Discord relay and lifecycle examples against bootstrap. The bootstrap change is inside external pre-tool evaluation.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked runtime preview binding. The new check reads existing Agent tool rules with no additional preview selection.","inputs":["docs/guides/feature-previews.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client/server integration paths linked to the contracts reference. The optional review evidence is provider-side and adds no authenticated request field.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked Project Knowledge permissions and Tool Library source admission. The source ceiling stays in place and its refusal now names the Project and source.","inputs":["docs/guides/knowledge.md","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked runtime authorization composition against the passkey flow. The changed evaluator does not affect any passkey verification input.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked provider resolution and lifecycle registration. The new rule uses the already resolved Agent tool list and does not change either path.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked tool approval, Station Control and delegated calls. External wildcard decisions now check source consent within the existing pre-tool chain.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked first-run and provider readiness against the adapter change. It acts on a tool approval request after startup.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the linked Agent guide update. The Keep them condition leaves the supported identity fields and persistent definition ownership in place.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the proof boundaries against the provider contract and callback tests. Those tests cover Station's real callback with a mocked SDK, without adding a live execution claim.","inputs":["docs/reference/agent-smoke-confidence.md","packages/contracts/src/provider.ts","src-server/providers/__tests__/claude-adapter.test.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Agent writes, Tool Library refusals and provider delivery. Existing statuses and pre-persistence behavior remain. The optional review evidence is resolved at runtime.","inputs":["docs/reference/api.md","packages/contracts/src/provider.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked persisted source instance IDs and approval rules. Older fields still load, and legacy wildcard grants require consent on intercepted external MCP calls.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/tool-library-runtime.ts","src-server/runtime/tools/tool-approval.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Documented the optional resolved server evidence and checked its origin and use through normal resolver and Claude callback fixtures.","inputs":["docs/reference/contracts.md","packages/contracts/src/provider.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked runtime environment and approval timing against the change. The new condition uses existing Agent and SDK data and reads no environment variable.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked runtime dispatch and cursor inputs in the Task Room acceptance path. The source rule applies in external tool approval.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the provider contract and SDK boundary. The existing consumer request shapes stay the same and Station sets the optional evidence after source resolution.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the Claude source home and approval API claims. Startup origin and owner remain as documented. The existing approval route requests consent for a wildcard without source evidence.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked shared subpath ownership and tool-name matching. Original, qualified and runtime tool names retain their existing representation.","inputs":["docs/reference/shared.md","packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked Tools navigation and source delivery against the editor fixture and resolver. The footer uses the editor hint and the new review check leaves documentation installation in its current path.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked bootstrap and plugin reporting. The new tool authorization condition changes no telemetry producer, fields or schedule.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked Project authority in the Tool Library route. Existing Project and source authorization gates still precede mutation. The copy names the authorized source and Project.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/tool-library-runtime.ts","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked board proposal authorization against the Tool Library change. The Project Agent error text changes and the personal Board continues through its existing Station Control path.","inputs":["docs/user/personal-boards.md","src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked runtime settings and preview application. This approval change uses the Agent's authored rules without a new general setting.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the example's dated evidence against the bootstrap diff. The example extraction, review and dispatch paths are unchanged and the older provider observation retains its original scope.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example's setup against the Claude approval change. It applies to MCP wildcard decisions and leaves the example's delegated actions and exact choices on the same path.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked contract ownership and explicit subpath conventions. The optional field sits in the existing provider domain and clients keep using its current subpath.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

@@ -2,7 +2,6 @@
   "issue": "#2421",
   "note": "Raw mkdtemp/mkdtempSync calls per test file. May only fall; lower with node scripts/test-temp-dir-ratchet.mjs --update. New temp dirs use trackTempDirs() from src-server/__test-utils__/temp-dirs.ts.",
   "files": {
-    "packages/cli/src/__tests__/active-local-station.test.ts": 4,
     "packages/cli/src/__tests__/build-metadata.test.ts": 1,
     "packages/cli/src/__tests__/bundle.test.ts": 3,
     "packages/cli/src/__tests__/checkpoints-command.test.ts": 1,
@@ -50,6 +49,7 @@
     "packages/cli/src/__tests__/target-command.test.ts": 1,
     "packages/cli/src/__tests__/triage.test.ts": 3,
     "packages/sdk/src/__tests__/client-entry-portability.test.ts": 1,
+    "packages/shared/src/__tests__/active-local-station.test.ts": 1,
     "packages/shared/src/__tests__/cloud-move.test.ts": 1,
     "packages/shared/src/__tests__/durable-json-directory-fsync.test.ts": 1,
     "packages/shared/src/__tests__/durable-json-file.test.ts": 1,

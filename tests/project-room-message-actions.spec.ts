@@ -20,6 +20,7 @@ import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
   type LiveStation,
+  requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
   stopStation,
@@ -56,7 +57,11 @@ async function operatorJson(
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   const text = await response.text();
-  return { status: response.status, body: text ? JSON.parse(text) : {} };
+  return {
+    status: response.status,
+    body: text ? JSON.parse(text) : {},
+    retryAfter: response.headers.get('Retry-After'),
+  };
 }
 
 /** SDK client options that act as the operator of the isolated Station. */
@@ -402,7 +407,7 @@ test.describe
         await guest
           .getByRole('button', { name: 'Request access for this browser' })
           .click();
-        await guest.getByRole('button', { name: 'Request access' }).click();
+        const pairingRequest = await requestGuestBrowserAccess(guest);
         let requestId = '';
         const deadline = Date.now() + 15_000;
         while (!requestId && Date.now() < deadline) {
@@ -416,10 +421,16 @@ test.describe
             '';
           if (!requestId) await new Promise((done) => setTimeout(done, 100));
         }
-        expect(requestId).not.toBe('');
+        expect(requestId).toBe(pairingRequest.requestId);
         const confirmed = await operatorJson(
           `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-          { method: 'POST', body: { bindAccountIdentity: true } },
+          {
+            method: 'POST',
+            body: {
+              bindAccountIdentity: true,
+              matchNumber: pairingRequest.matchNumber,
+            },
+          },
         );
         expect(confirmed.status).toBe(200);
         await expect(
@@ -590,9 +601,7 @@ test.describe
       }
     });
     test('history notices at the 500-message limit: Load earlier by keyboard stops with a note, and incoming messages that unload older rows are announced (900px and 1440px)', async () => {
-      test.setTimeout(600_000);
-      // Seed one channel through the API: 520 messages, paced under the
-      // runtime's per-principal mutation budget (300 a minute).
+      test.setTimeout(840_000);
       const room = await operatorJson(`/api/projects/${SLUG}/room`);
       const projectId = room.body.data.scope.localProjectId as string;
       const actorId = room.body.data.actor.id as string;
@@ -606,33 +615,41 @@ test.describe
       });
       expect(created.status, JSON.stringify(created.body)).toBe(200);
       const channelId = created.body.data.channelId as string;
-      let windowStart = Date.now();
-      let inWindow = 0;
+      const messagePath = `/api/projects/${SLUG}/channels/${channelId}/messages`;
       const post = async (text: string) => {
-        if (inWindow === 200) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, Math.max(0, windowStart + 61_000 - Date.now())),
-          );
-          windowStart = Date.now();
-          inWindow = 0;
-        }
-        inWindow += 1;
-        const sent = await operatorJson(
-          `/api/projects/${SLUG}/channels/${channelId}/messages`,
-          {
-            method: 'POST',
-            body: {
-              expectedRoomId: channelId,
-              expectedProjectId: projectId,
-              expectedActorId: actorId,
-              intentId: randomUUID(),
-              text,
-            },
+        const request = {
+          method: 'POST',
+          body: {
+            expectedRoomId: channelId,
+            expectedProjectId: projectId,
+            expectedActorId: actorId,
+            intentId: randomUUID(),
+            text,
           },
-        );
+        };
+        let sent = await operatorJson(messagePath, request);
+        // Other operator requests can consume the same mutation budget.
+        if (sent.status === 429 && sent.body.error?.code === 'rate_limited') {
+          const seconds = Number(sent.retryAfter);
+          expect(Number.isSafeInteger(seconds) && seconds > 0).toBe(true);
+          await new Promise((resolve) => setTimeout(resolve, seconds * 1_000));
+          sent = await operatorJson(messagePath, request);
+        }
         expect(sent.status, JSON.stringify(sent.body)).toBe(200);
       };
-      for (let n = 1; n <= 520; n++) await post(`History ${n}`);
+      const postThrough = async (first: number, last: number) => {
+        for (let next = first; next <= last; ) {
+          // Keep the last message ordered while overlapping setup writes.
+          const burstSize = next === last ? 1 : Math.min(6, last - next);
+          await Promise.all(
+            Array.from({ length: burstSize }, (_, i) =>
+              post(`History ${next + i}`),
+            ),
+          );
+          next += burstSize;
+        }
+      };
+      await postThrough(1, 520);
 
       const openChannel = async (client: Client, width: number) => {
         await client.page.setViewportSize({ width, height: 900 });
@@ -710,15 +727,30 @@ test.describe
         await limit(client).scrollIntoViewIfNeeded();
         await readable(client, limit(client));
       }
-      // Real incoming messages move the tail far enough to unload the oldest
-      // rows these clients loaded; each says so, on its own, without focus.
-      for (let n = 521; n <= 550; n++) await post(`History ${n}`);
+      // Open just the newest window in each browser. Live delivery or a
+      // catch-up read can grow it to 500 rows before the retained reread
+      // starts. Move the tail past both 500-row spans and the original rows.
+      await openChannel(clientA, 1440);
+      await openChannel(clientB, 900);
       for (const client of [clientA, clientB]) {
-        await expect(client.room.getByText('History 550')).toBeVisible({
+        await expect(
+          client.room.getByRole('button', { name: 'Load earlier messages' }),
+        ).toBeVisible();
+      }
+      const latest = 520 + 500 + 500 + 1;
+      await postThrough(521, latest);
+      for (const client of [clientA, clientB]) {
+        await expect(
+          client.room.getByText(`History ${latest}`, { exact: true }),
+        ).toBeVisible({
           timeout: 30_000,
         });
         await expect(unloaded(client)).toHaveCount(1, { timeout: 30_000 });
-        await unloaded(client).scrollIntoViewIfNeeded();
+        const history = client.room.getByRole('region', {
+          name: 'Messages in #history-limit',
+          exact: true,
+        });
+        await history.press('Home');
         await readable(client, unloaded(client));
         await expect(
           client.room.getByRole('button', { name: 'Load earlier messages' }),

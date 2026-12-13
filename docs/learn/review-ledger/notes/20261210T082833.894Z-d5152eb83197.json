@@ -1,0 +1,181 @@
+{
+  "revision": "c121e7817c3d8ee74159be7668eb898fd722d2e1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Followed Home and New Chat through StartComposer and the existing start controller. ConversationBody scopes the model list to the execution Agent before the picker renders. The Project Room and operator setup diffs change labels, and the Home fixture changes the control name. Module ownership stays as described.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/views/project-page/ProjectRoom.tsx","src-ui/src/views/project-settings/ProjectOperatorSetup.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the Chat workspace preview from the reader’s Latest control through reply draft sizing. The Station notice takes a row above the reader. Checked that the same textarea and selection are reused when it shrinks or receives focus.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read the NewChatModal change. The scoped model picker keeps the draft’s Agent selection and existing unavailable-agent setup entry. The dated onboarding steps record how setup is reached.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the app audit stylesheet diff for animation rules. The shared dialog and menu appearance changes keep the existing motion primitives and reduced-motion owner. The recorded timing measurements remain dated.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The Chats split keeps the active chat bound through ChatDock and its existing inbox controller. The Station notice now sits above that content row and uses the same review action.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Chats beside reader mount, narrow takeover, and notice moved above the workspace row. The audit styles change visual chrome and leave the existing region placement and maximize owner in place.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"ProjectOperatorSetup renames the heading to Review and start setup. The trusted command and workspace fields still pass through the existing Project setup owner.","inputs":["docs/design/portable-project-identity.md","src-ui/src/views/project-settings/ProjectOperatorSetup.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Compared the shared stylesheet edits for toolkit appearances with the replay viewport, controls and scroll contract. The replay observations document the captured runs and their recorded environment.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the reply signature and overflow actions in MessageBubble against the distinction between presentation settings and conversation actions. The app audit touches shared visual tokens. The documented settings owners are unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"ConversationBody still controls the real reply while scoping the options shown in its picker. The containing shell route and pane registrations remain the owners in this record.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The HomeView fixture changes one test description from Run setup to Agent & model. It keeps the same default model input and same assertions. Plugin and built-in ownership are unaffected.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The model list in ConversationBody consumes the chosen execution Agent and the existing authority-bound catalog. The change leaves observation, request scope and dispatch on the conversation connection.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the picker’s execution-Agent filtering, foreign favorites and per-model capability options against the documented Agent and model connection bindings. Configuration writes and stored binding fields are unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared model picker scoping, the Project setup heading and shared menu/dialog paints with the connection guide. The source Agent’s catalog still uses the selected route, and provider setup and pairing keep their existing owners.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/views/project-settings/ProjectOperatorSetup.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The new narrow test uses the Chat workspace preview, a retained transcript and controlled VisualViewport shrink to check draft geometry and selection. Mobile fixture evidence is Chromium coverage.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The shared dialog and menu token changes affect presentation around Knowledge. The Knowledge Library route and canonical record read still use the same owners and the screenshots record their stated revisions.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/plugins.md","note":"The touched HomeView test description now uses Agent & model. Its fixture and assertions still exercise the same start surface and leave the plugin journeys separate.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The responsive surface comment now names composer settings. Checked the compact toolbar’s Chromium evidence and the recovery notice layout: the workspace can fill the width under the notice. The shared VisualViewport publisher still owns keyboard bounds.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The in-chat picker narrows to the selected execution Agent; the setup example’s model-connection prerequisite and authored configuration path remain the same.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The app audit stylesheet reuses visual tokens across overlays. The starter-work entry points, task receipts, and settled work navigation still depend on their existing owners.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the app audit’s dialog/menu/choice token changes and the responsive dialog comment with the theme guide. Token ownership and the themes consumed by overlays remain as documented.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the copy ratchet for the retired Run setup and engine labels alongside Agent & model and Chat settings. Case and accessibility naming remain part of the same gate.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the revised shell styling against the listed Task, connections and approval walkthroughs. Captures remain tied to their own dates and describe those journeys. The stylesheet changes current overlay and control chrome.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The ResponsiveDialogSurface delta describes the same child popover handoff under the current composer wording. The request and service contracts it surrounds are unchanged.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The comment in ResponsiveDialogSurface identifies composer settings as a child-popover caller. Focus return, portal behavior and the existing shared component remain the implementation boundary.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The app audit stylesheet changes shared control appearance and overlay tokens. The smoke fingerprint and execution evidence describe provider tests, with no new provider claim from the visual changes.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed ChatDock’s exact-turn patch request and source-session identity, plus the Project setup and Room wording changes. The reference retains each route’s own validation and authority rules.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/project-page/ProjectRoom.tsx","src-ui/src/views/project-settings/ProjectOperatorSetup.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock’s UI state joins the Chats split and Details inspector. Its Station notice changes position. Chat, device and provider configuration fields keep the documented owners.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"The ProjectRoom diff changes the copy for an already-active Agent request. The request does not start again, and the shared Project and Agent contract stays the same.","inputs":["docs/reference/contracts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The app audit styles adjust shared menus, overlays and control presentation. The acceptance record remains dated evidence for Project and Room authority and its specific viewports.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"The ProjectRoom guard still prevents a new explicit Agent request while a prior one is active. Its wording change does not require an SDK client change.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"The staged Agent dialog labels cancellation of a proposed change Keep this Agent. Execution override inputs and delivery confirmation still use the existing handoff path.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Chats split opens the same conversation as its inbox row. The Station notice moves above that surface. Project Room retains its current-request guard and its own scope.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked ChatDock and reply draft sizing against the Chats preview instructions, plus the child spec’s safe-mode fixture setup. The app audit restyles existing controls. The phone reader’s one-line draft behavior is documented in the owning composer guide.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx","tests/child-transcript-chat.spec.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The ChatDock notice moves outside the workspace row. Chats keeps its own navigation and the Personal Board integration continues to choose its destination through the existing host layout.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The reply signature and overflow action changes in MessageBubble still use the existing turn identity for Fork and file restore. Observed turn patches remain scoped to that turn.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the shared stylesheet diff for Knowledge’s wide and narrow readers. The captured graph and canonical detail remain examples at their documented revisions. Current control appearance can differ.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example’s authored model connection is still required. The reply picker change filters compatible choices for an already-selected Agent and does not change that configuration.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Compared the app audit edits to the shared UI stylesheet with the desktop asset route. The changed menus and dialog tokens are outside the generated desktop icon and tray assets.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-ui/AGENTS.md","note":"ConversationBody and ResponsiveDialogSurface retain their ownership boundaries while the scoped picker and new wording use their current owners. The copy gate continues to apply to visible labels.","inputs":["src-ui/AGENTS.md","scripts/ui-copy-style.mjs","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: A saved Task in the Project backlog. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The Plan tab displays the shared document after autosave and reload. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Inspect a model connection. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Inspect a request before answering it. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Open Inspect request, expand Request identity, then Close. No decision is made. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Browse Models and Engines without testing or invoking a provider. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Browse the repository-derived record graph and resolve canonical detail. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Browse the repository-derived record graph and resolve canonical detail at a narrow browser width. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the scoped picker and start trigger label against this historical before or after image. The comparison still documents the composer redesign at its recorded revision. The current Agent & model picker is covered separately.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the scoped picker and start trigger label against this historical before or after image. The comparison still documents the composer redesign at its recorded revision. The current Agent & model picker is covered separately.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the scoped picker and start trigger label against this historical before or after image. The comparison still documents the composer redesign at its recorded revision. The current Agent & model picker is covered separately.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the scoped picker and start trigger label against this historical before or after image. The comparison still documents the composer redesign at its recorded revision. The current Agent & model picker is covered separately.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The Workspace MCP personal source is attached to a Claude Code Agent. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: A paired browser offers operator sign-in without disclosing the device inventory. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The separate consent origin offers a passkey sign-in prompt. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: A signed-in paired browser lists both devices with disabled access-change controls. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: A different paired browser refuses the operator cookie copied from the signed-in browser. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: A paired browser offers operator sign-in without revealing the device inventory. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The signed-in browser lists both Devices and offers access-change actions without a credential paste field. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The separate consent origin shows the Device identity, before/after access, full-access warning and passkey confirmation. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: The paired-device panel reflects the completed access change after passkey confirmation and independent host CLI read-back. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: before, 390px, dark. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: before, 390px, light. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: before, 1440px, dark. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: before, 1440px, light. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: after, 390px, dark. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: after, 390px, light. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: after, 1440px, dark. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Session Goal component comparison: after, 1440px, light. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Captured component access-state comparison; source content closes on refusal. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Captured component access-state comparison; source content closes on refusal. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Captured component access-state comparison; source content closes on refusal. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Captured component access-state comparison; source content closes on refusal. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Controlled Project configuration fixture. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Controlled Task context fixture. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Controlled supervision fixture; an unknown wake is not resent. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Controlled usage fixture; no live billing qualification. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Historical Updates panel before shared summaries. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Compact server card and Release notes entry in Updates. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Historical Updates panel before shared summaries. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Compact server card and Release notes entry in Updates. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: An earlier release chosen in the Release notes version picker. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Installed server release notes in the what’s new dialog. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Before the fix: the tool result has no recorded text label. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","tests/child-transcript-chat.spec.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: After the fix: the reader labels the text unavailable. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","tests/child-transcript-chat.spec.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: Before the fix: the tool result has no recorded text label. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","tests/child-transcript-chat.spec.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the app audit changes to shared dialog surfaces, menu rows and status controls against the capture: After the fix: the reader labels the text unavailable. This is dated evidence from the recorded revision. The current control chrome can differ.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","tests/child-transcript-chat.spec.ts","src-ui/src/index.css"]}
+  ]
+}

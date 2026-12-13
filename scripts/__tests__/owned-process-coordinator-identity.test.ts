@@ -1,27 +1,37 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { ProcessIdentityDependencies } from '../../packages/shared/src/process-identity.mjs';
 
 // The shared identity module is replaced so the production default path of
 // executeOwnedCommand can be driven: an unavailable first probe, then exact.
 const ownProbe = vi.hoisted(() => ({
   results: [] as Array<{ state: string; identity?: unknown }>,
   calls: 0,
+  exec: undefined as ProcessIdentityDependencies['exec'],
 }));
 vi.mock('../../packages/shared/src/process-identity.mjs', async (load) => {
-  const actual = await load<Record<string, unknown>>();
+  const actual =
+    await load<
+      typeof import('../../packages/shared/src/process-identity.mjs')
+    >();
   return {
     ...actual,
     resolveOwnProcessIdentity: (
       pid: number,
-      dependencies: Record<string, unknown> = {},
+      dependencies: ProcessIdentityDependencies = {},
     ) => {
+      if (ownProbe.exec) {
+        return actual.resolveOwnProcessIdentity(pid, {
+          ...dependencies,
+          alive: () => 'alive',
+          exec: ownProbe.exec,
+          fileExists: () => false,
+          now: () => 0,
+          wait: () => {},
+        });
+      }
       if (dependencies.lookup)
-        return (
-          actual.resolveOwnProcessIdentity as (
-            pid: number,
-            deps: Record<string, unknown>,
-          ) => unknown
-        )(pid, dependencies);
+        return actual.resolveOwnProcessIdentity(pid, dependencies);
       ownProbe.calls += 1;
       return ownProbe.results.shift() ?? { state: 'unavailable' };
     },
@@ -35,6 +45,7 @@ const { executeOwnedCommand, resolveCoordinatorIdentity } = await import(
 afterEach(() => {
   ownProbe.results = [];
   ownProbe.calls = 0;
+  ownProbe.exec = undefined;
 });
 
 describe('owned command coordinator identity', () => {
@@ -89,6 +100,32 @@ describe('owned command coordinator identity', () => {
     const first = resolveCoordinatorIdentity(4103, once);
     expect(resolveCoordinatorIdentity(4103, once)).toBe(first);
     expect(calls).toBe(1);
+  });
+
+  test('refuses a Windows command and reports both attempts when the coordinator start time remains malformed', async () => {
+    ownProbe.exec = vi
+      .fn<NonNullable<ProcessIdentityDependencies['exec']>>()
+      .mockReturnValueOnce('2026-12-08T03:04:05.0000000+01:00')
+      .mockReturnValueOnce('2026-12-08T02:04:05Z');
+    const spawn = vi.fn();
+    const execution = executeOwnedCommand(
+      'check.exe',
+      [],
+      spawn,
+      'fixture',
+      { guardExecutable: 'guard.exe' },
+      { platform: 'win32' },
+    );
+    await expect(execution.completion).resolves.toMatchObject({
+      status: null,
+      error: expect.objectContaining({
+        message: expect.stringMatching(
+          /after 2 probe attempt.*2026-12-08T03:04:05\.0000000\+01:00.*2026-12-08T02:04:05Z/,
+        ),
+      }),
+    });
+    expect(ownProbe.exec).toHaveBeenCalledTimes(2);
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   test('executeOwnedCommand resolves its Windows coordinator through the own-process schedule by default', () => {

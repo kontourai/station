@@ -1,6 +1,10 @@
 import { lstatSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
+import {
+  observePluginTreeSync,
+  type PluginTreeObservation,
+} from '@kontourai/station-shared/plugin-tree-digest';
 import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
 import {
   computePluginContentDigest,
@@ -9,10 +13,7 @@ import {
 } from './plugin-content-integrity.js';
 import { resolveInstalledPluginRoot } from './plugin-incarnation.js';
 import { captureLocalPluginInstallation } from './plugin-installation-local.js';
-import {
-  parsePluginManifestDocument,
-  readPluginManifestFileSync,
-} from './plugin-manifest-loader.js';
+import { parsePluginManifestDocument } from './plugin-manifest-loader.js';
 import type { CapturedPluginPermissionArtifact } from './plugin-permissions.js';
 
 /** Runtime-only selection. Pending generations never become execution inputs. */
@@ -20,6 +21,7 @@ export interface PluginRuntimeArtifact
   extends CapturedPluginPermissionArtifact {
   readonly packageRoot: string;
   readonly manifest: PluginManifest;
+  isSelected(): boolean;
   isCurrentAsync(): Promise<boolean>;
 }
 
@@ -52,22 +54,23 @@ function runtimeArtifactCandidate(
   const manifestStat = lstatSync(manifestPath);
   if (!manifestStat.isFile() || manifestStat.isSymbolicLink())
     throw new Error('Plugin manifest must be a regular file.');
-  const manifest = readPluginManifestFileSync(manifestPath);
-  if (manifest.name !== pluginId) return null;
-  return { pluginsDir, pluginId, root, captured, manifest };
+  return { pluginsDir, pluginId, root, captured, manifestPath };
 }
 
 function bindRuntimeArtifact(
   candidate: NonNullable<ReturnType<typeof runtimeArtifactCandidate>>,
-  digest: string | null,
+  observed: PluginTreeObservation | null,
 ): PluginRuntimeArtifact | null {
-  const { pluginsDir, pluginId, root, captured, manifest } = candidate;
-  if (
-    !digest ||
-    manifest.name !== pluginId ||
-    (captured?.installation && captured.installation.contentDigest !== digest)
-  )
+  const { pluginsDir, pluginId, root, captured, manifestPath } = candidate;
+  if (observed?.manifestText === undefined) return null;
+  const { digest } = observed;
+  if (captured?.installation && captured.installation.contentDigest !== digest)
     return null;
+  const manifest = parsePluginManifestDocument(
+    observed.manifestText,
+    manifestPath,
+  );
+  if (manifest.name !== pluginId) return null;
   const selectionCurrent = () => {
     try {
       if (captured) return captured.isCurrent();
@@ -88,13 +91,15 @@ function bindRuntimeArtifact(
     packageRoot: root.packageRoot,
     manifest,
     digest,
+    isSelected: selectionCurrent,
     isCurrent() {
       return (
         selectionCurrent() &&
         computePluginContentDigest(
           dirname(root.packageRoot),
           basename(root.packageRoot),
-        ) === digest
+        ) === digest &&
+        selectionCurrent()
       );
     },
     async isCurrentAsync() {
@@ -117,14 +122,10 @@ export function capturePluginRuntimeArtifact(
 ): PluginRuntimeArtifact | null {
   const candidate = runtimeArtifactCandidate(pluginsDir, pluginId, journal);
   if (!candidate) return null;
-  const artifact = bindRuntimeArtifact(
+  return bindRuntimeArtifact(
     candidate,
-    computePluginContentDigest(
-      dirname(candidate.root.packageRoot),
-      basename(candidate.root.packageRoot),
-    ),
+    observePluginTreeSync(candidate.root.packageRoot),
   );
-  return artifact?.isCurrent() ? artifact : null;
 }
 
 /** HTTP callers recheck every byte without monopolizing the server event loop. */
@@ -139,15 +140,5 @@ export async function capturePluginRuntimeArtifactAsync(
     dirname(candidate.root.packageRoot),
     basename(candidate.root.packageRoot),
   );
-  if (!observed || observed.manifestText === undefined) return null;
-  return bindRuntimeArtifact(
-    {
-      ...candidate,
-      manifest: parsePluginManifestDocument(
-        observed.manifestText,
-        join(candidate.root.packageRoot, 'plugin.json'),
-      ),
-    },
-    observed.digest,
-  );
+  return bindRuntimeArtifact(candidate, observed);
 }

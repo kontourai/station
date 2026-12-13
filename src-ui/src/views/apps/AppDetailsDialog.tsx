@@ -14,11 +14,13 @@ import { describeStationFailure } from '../../utils/stationFailure';
 export function AppDetailsDialog({
   board,
   takenSlugs,
+  returnFocusTarget,
   onClose,
   onSaved,
 }: {
   board?: LayoutMetadata;
   takenSlugs: readonly string[];
+  returnFocusTarget: HTMLElement | null;
   onClose: () => void;
   onSaved: (slug: string, created: boolean) => void;
 }) {
@@ -60,6 +62,7 @@ export function AppDetailsDialog({
         onClose={close}
         dismissible={!pending}
         historyMode="none"
+        returnFocusTarget={returnFocusTarget}
         footer={
           <>
             <Button disabled={pending} onClick={close}>

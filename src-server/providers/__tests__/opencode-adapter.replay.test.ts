@@ -1197,47 +1197,67 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     expect(digests[0]).not.toBe(digests[1]);
   });
 
-  test('a subagent is reported as child work only', async () => {
-    const h = await setup({ scenario: 'subagent' });
-    await h.start();
-    const { turnId } = await h.adapter.sendTurn({
-      threadId: 'thread-1',
-      input: 'DO_TASK now',
-    });
-    await h.waitFor(completedFor(turnId));
-    const child = h.events.filter(
-      (event) => event.method === 'child-work.updated',
-    );
-    expect(
-      child.map((event) => (event.delta as { kind: string }).kind),
-    ).toEqual(['snapshot', 'settle']);
-    // The child's start is the session's whole running set.
-    expect(child[0]?.delta).toMatchObject({
-      producer: 'engine-subagent',
-      reporterThreadId: 'thread-1',
-    });
-    const running = (child[0]!.delta as { running: unknown[] }).running;
-    expect(running).toHaveLength(1);
-    expect(running[0]).toMatchObject({
-      producer: 'engine-subagent',
-      childId: 'ses_e28e4e140ffemsWOeVxszItzHu',
-      title: 'child probe',
-      kindLabel: 'general',
-      status: 'running',
-    });
-    expect(child[1]?.delta).toMatchObject({ status: 'completed' });
-    // The child's own reply is not this session's text.
-    expect(
-      h.events.some(
-        (event) =>
-          event.method === 'content.text-delta' &&
-          event.delta === 'child-ok from subagent',
-      ),
-    ).toBe(false);
-    expect(
-      h.events.filter((event) => event.method === 'turn.started'),
-    ).toHaveLength(1);
-  });
+  test.each(['stop', 'length'])(
+    'a subagent ending with %s settles its own child-work card',
+    async (finish) => {
+      const childId = 'ses_e28e4e140ffemsWOeVxszItzHu';
+      const h = await setup({
+        scenario: 'subagent',
+        rewrite: (record) =>
+          record.event?.type === 'session.step.ended' &&
+          record.event.data?.sessionID === childId
+            ? {
+                ...record,
+                event: {
+                  ...record.event,
+                  data: { ...record.event.data, finish, rawFinish: finish },
+                },
+              }
+            : record,
+      });
+      await h.start();
+      const { turnId } = await h.adapter.sendTurn({
+        threadId: 'thread-1',
+        input: 'DO_TASK now',
+      });
+      await h.waitFor(completedFor(turnId));
+      const child = h.events.filter(
+        (event) => event.method === 'child-work.updated',
+      );
+      expect(
+        child.map((event) => (event.delta as { kind: string }).kind),
+      ).toEqual(['snapshot', 'settle']);
+      // The child's start is the session's whole running set.
+      expect(child[0]?.delta).toMatchObject({
+        producer: 'engine-subagent',
+        reporterThreadId: 'thread-1',
+      });
+      const running = (child[0]!.delta as { running: unknown[] }).running;
+      expect(running).toHaveLength(1);
+      expect(running[0]).toMatchObject({
+        producer: 'engine-subagent',
+        childId: 'ses_e28e4e140ffemsWOeVxszItzHu',
+        title: 'child probe',
+        kindLabel: 'general',
+        status: 'running',
+      });
+      expect(child[1]?.delta).toMatchObject({ childId, status: 'completed' });
+      if (finish === 'length')
+        expect(child[1]?.delta).toHaveProperty('identity.cutOff', true);
+      else expect(child[1]?.delta).not.toHaveProperty('identity.cutOff');
+      // The child's own reply is not this session's text.
+      expect(
+        h.events.some(
+          (event) =>
+            event.method === 'content.text-delta' &&
+            event.delta === 'child-ok from subagent',
+        ),
+      ).toBe(false);
+      expect(
+        h.events.filter((event) => event.method === 'turn.started'),
+      ).toHaveLength(1);
+    },
+  );
 
   test('after a feed drop mid-turn the reply still equals what OpenCode kept', async () => {
     const h = await setup({ scenario: 'reconnect' });

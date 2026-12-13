@@ -8,14 +8,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
+import { AnchoredMenu } from '../components/AnchoredMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../hooks/useKeyboardShortcut';
-import { useMenuFocus } from '../hooks/useMenuFocus';
 import {
   type DockRegionId,
   type RegionId,
@@ -62,6 +62,20 @@ const COMPACT_SIDE_BAR_WIDTH = 400;
 
 const TOGGLE_EXEMPT =
   'a, button, [role="button"], [role="link"], [role="tab"], input, select, textarea, [data-dock-toggle-shield]';
+
+/**
+ * Whether a click on the bar began on a control the bar's own toggle must
+ * leave alone. Read from the event's dispatch path, not `target.closest`: a
+ * control's own handler can re-render it before the click bubbles here, and
+ * when that swaps the pressed glyph (Maximize becomes Restore size) the
+ * target is detached and `closest` finds no button. The bar then took the
+ * press as its own and collapsed the dock the control had just maximized.
+ */
+function startedOnToggleExemptControl(event: Event): boolean {
+  return event
+    .composedPath()
+    .some((node) => node instanceof Element && node.matches(TOGGLE_EXEMPT));
+}
 
 function RegionAddGlyph() {
   return (
@@ -141,16 +155,7 @@ function RegionTabMoveMenu({
   onMove: (region: RegionId) => void;
   onClose: () => void;
 }) {
-  const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
-  useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  const menuRef = useRef<HTMLDivElement>(null);
   // Anchored under its trigger (a tab, or the bar's Move button), then kept
   // inside the viewport. Sideways it is pulled back to the edge; vertically it
   // FLIPS ABOVE the trigger when there is no room below, never slides up over
@@ -173,68 +178,34 @@ function RegionTabMoveMenu({
     setPosition((current) =>
       current.x === left && current.y === top ? current : { x: left, y: top },
     );
-  }, [anchor, menuRef]);
-  // ONE dismissal for the events that mean "the gesture ended on the
-  // backdrop" (#1386): a touch that becomes a scroll ends in `pointercancel`
-  // and never clicks, so `click` alone left the menu open. `pointerdown` is
-  // swallowed so the menu keeps focus — the same contract as the toolbar's
-  // `ToolbarMenuSurface`, with one difference: from a tab this menu opens on
-  // `contextmenu`, which Chromium fires on the PRESS of a right-click, so
-  // that gesture's release lands on a backdrop that did not exist when it
-  // began. A release dismisses only after this backdrop saw the press. (The
-  // bar's Move button opens on `click`, whose release is already spent.)
-  const pressed = useRef(false);
-  const dismiss = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
-    onClose();
-  };
-  const dismissIfPressed = (event: { stopPropagation: () => void }) => {
-    if (!pressed.current) return;
-    dismiss(event);
-  };
-  return createPortal(
-    <>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="header-menu__dismiss-backdrop chat-dock__more-backdrop"
-        aria-label={`Close move menu for ${tab.title}`}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          pressed.current = true;
-        }}
-        onPointerUp={dismissIfPressed}
-        onPointerCancel={dismissIfPressed}
-        onClick={dismiss}
-      />
-      <div
-        ref={menuRef}
-        className="menu-surface dock-placement-menu region-tabs__move-menu"
-        role="menu"
-        aria-label={`Move ${tab.title}`}
-        tabIndex={-1}
-        style={{ position: 'fixed', left: position.x, top: position.y }}
-      >
-        {regions.map((region) => (
-          <button
-            key={region}
-            type="button"
-            role="menuitem"
-            className="menu-row"
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose();
-              onMove(region);
-            }}
-          >
-            <span className="menu-row__glyph" aria-hidden="true" />
-            Move to {regionLabel(region)}
-          </button>
-        ))}
-      </div>
-    </>,
-    document.body,
+  }, [anchor]);
+  return (
+    <AnchoredMenu
+      panelRef={menuRef}
+      className="menu-surface dock-placement-menu region-tabs__move-menu"
+      label={`Move ${tab.title}`}
+      style={{ left: position.x, top: position.y }}
+      backdropLabel={`Close move menu for ${tab.title}`}
+      backdropClassName="chat-dock__more-backdrop"
+      onClose={onClose}
+    >
+      {regions.map((region) => (
+        <button
+          key={region}
+          type="button"
+          role="menuitem"
+          className="menu-row"
+          onClick={(event) => {
+            event.stopPropagation();
+            onClose();
+            onMove(region);
+          }}
+        >
+          <span className="menu-row__glyph" aria-hidden="true" />
+          Move to {regionLabel(region)}
+        </button>
+      ))}
+    </AnchoredMenu>
   );
 }
 
@@ -298,7 +269,7 @@ function maximizeLabel(isDockMaximized: boolean): string {
  * The region's commands as overflow rows, for a pane that folds them into
  * its own menu (`RegionMenu`). The same gates as the bar's buttons: move and
  * add only on a fine pointer, move only where the shown pane has somewhere
- * to go, maximize only where the shell offers it.
+ * to go, and maximize where the shell offers it.
  */
 function useRegionMenuActions({
   chrome,
@@ -306,23 +277,21 @@ function useRegionMenuActions({
   selectedSurfaceId,
   onMoveTab,
   onAddPane,
+  previewChat,
 }: {
   chrome: DockShellChrome;
   tabs: readonly RegionChromeTab[];
   selectedSurfaceId: string | undefined;
   onMoveTab?: (surfaceId: string, region: RegionId) => void;
   onAddPane?: (trigger: HTMLButtonElement) => void;
+  previewChat: boolean;
 }): OverflowAction[] {
-  const registeredMaximizeShortcut = useShortcutDisplay('dock.maximize');
-  const maximizeShortcut = chrome.ownsMaximizeShortcut
-    ? registeredMaximizeShortcut
-    : '';
+  const shortcut = useShortcutDisplay('dock.maximize');
   const selectedTab = tabs.find((tab) => tab.surfaceId === selectedSurfaceId);
   const targets =
     selectedTab && onMoveTab && !chrome.isMobile
       ? regionMoveTargets(chrome, selectedTab.surfaceId)
       : [];
-  const { toggleDockMaximize, isDockMaximized } = chrome;
   const rows: OverflowAction[] = [
     ...targets.map((region) => ({
       key: `region-move-${region}`,
@@ -341,17 +310,15 @@ function useRegionMenuActions({
           },
         ]
       : []),
-    ...(chrome.canMaximize
-      ? [
-          {
-            key: 'region-maximize',
-            label: isDockMaximized ? 'Restore size' : 'Maximize',
-            ...(maximizeShortcut ? { shortcut: maximizeShortcut } : {}),
-            onSelect: () => toggleDockMaximize(),
-          },
-        ]
-      : []),
   ];
+  if (chrome.canMaximize && !previewChat) {
+    rows.push({
+      key: 'region-maximize',
+      label: chrome.isDockMaximized ? 'Restore size' : 'Maximize',
+      ...(chrome.ownsMaximizeShortcut && shortcut ? { shortcut } : {}),
+      onSelect: chrome.toggleDockMaximize,
+    });
+  }
   return rows.map((row, index) =>
     index === 0 ? { ...row, separatorBefore: true } : row,
   );
@@ -387,6 +354,10 @@ export function RegionChromeSlotsProvider({
     selectedSurfaceId,
     onMoveTab,
     onAddPane,
+    previewChat:
+      useChatWorkspacePreview().enabled &&
+      !chrome.isMobile &&
+      selectedSurfaceId === 'chat',
   });
   // Rows are rebuilt each render; the context changes only when what they
   // say does, so a pane reading it does not re-render on every drag frame.
@@ -758,6 +729,11 @@ export function RegionChromeBar({
   const applyDockSnap = chrome.applyDockSnap;
   const toggleDockMaximize = chrome.toggleDockMaximize;
   const mobileChat = chrome.isMobile && selectedSurfaceId === 'chat';
+  const previewChat =
+    useChatWorkspacePreview().enabled &&
+    !chrome.isMobile &&
+    selectedSurfaceId === 'chat';
+  const previewOwnsActions = previewChat && regionActionsAbsorbed;
   const addLabel = `Add pane to ${regionLabel(chrome.effectiveDockSlotPlacement)}`;
   const moveTargets = (surfaceId: string): RegionId[] =>
     regionMoveTargets(chrome, surfaceId);
@@ -809,17 +785,19 @@ export function RegionChromeBar({
     const revealForChatAction = (event: MouseEvent) => {
       if (
         event.target instanceof Element &&
-        event.target.closest('.chat-dock__pane-toolbar button')
+        event.target.closest('.chat-dock__pane-toolbar button') &&
+        (!previewChat ||
+          Boolean(
+            event.target.closest(
+              '[data-reveal-chat], .chat-workspace-header__more',
+            ),
+          ))
       ) {
         applyDockSnap('half');
       }
     };
     const onClick = (event: MouseEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(TOGGLE_EXEMPT)
-      )
-        return;
+      if (startedOnToggleExemptControl(event)) return;
       applyDockSnap(isDockOpen ? 'collapsed' : 'half');
     };
     if (!isDockOpen && selectedSurfaceId === 'chat')
@@ -829,7 +807,7 @@ export function RegionChromeBar({
       bar.removeEventListener('click', revealForChatAction, true);
       bar.removeEventListener('click', onClick);
     };
-  }, [applyDockSnap, isDockOpen, mobileChat, selectedSurfaceId]);
+  }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
 
   if (mobileChat) return null;
 
@@ -859,6 +837,7 @@ export function RegionChromeBar({
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
+      data-preview-chat={previewChat || undefined}
     >
       <div className="chat-dock__title">
         <span className="chat-dock__pane-toolbar" ref={startSlotRef} />
@@ -962,41 +941,43 @@ export function RegionChromeBar({
             <RegionExtentGlyph expanded={isDockMaximized} />
           </button>
         ) : null}
-        <button
-          type="button"
-          className="chat-dock__icon-btn"
-          // `chrome.setRegionOpen`, not a snap expression written here:
-          // since #2155 the toolbar's toggle for this region presses the SAME
-          // derivation, so "hidden from the toolbar" and "hidden from the
-          // chevron" cannot mean two different things. It reopens to the
-          // shell's own snap (`chrome.dockSnap`): Chat's region seeds it from
-          // the persisted `station.chatDock.snap` (archive#795, a Full-height
-          // collapse reopens Full) and every other region keeps its own in
-          // memory, so "Show Activity" can never maximize Activity because
-          // Chat's key says `full` (#1385).
-          onClick={() => chrome.setRegionOpen(!isDockOpen)}
-          title={withShortcutHint(
-            visibilityLabel,
-            chrome.surfaceShortcutId,
-            () => toggleShortcut,
-          )}
-          aria-label={visibilityLabel}
-        >
-          <svg
-            aria-hidden="true"
-            className={`chat-dock__chevron-svg ${side ? `is-${side}-${isDockOpen ? 'open' : 'closed'}` : isDockOpen ? 'is-open' : 'is-closed'}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+        {!previewOwnsActions && (
+          <button
+            type="button"
+            className="chat-dock__icon-btn"
+            // `chrome.setRegionOpen`, not a snap expression written here:
+            // since #2155 the toolbar's toggle for this region presses the SAME
+            // derivation, so "hidden from the toolbar" and "hidden from the
+            // chevron" cannot mean two different things. It reopens to the
+            // shell's own snap (`chrome.dockSnap`): Chat's region seeds it from
+            // the persisted `station.chatDock.snap` (archive#795, a Full-height
+            // collapse reopens Full) and every other region keeps its own in
+            // memory, so "Show Activity" can never maximize Activity because
+            // Chat's key says `full` (#1385).
+            onClick={() => chrome.setRegionOpen(!isDockOpen)}
+            title={withShortcutHint(
+              visibilityLabel,
+              chrome.surfaceShortcutId,
+              () => toggleShortcut,
+            )}
+            aria-label={visibilityLabel}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </button>
+            <svg
+              aria-hidden="true"
+              className={`chat-dock__chevron-svg ${side ? `is-${side}-${isDockOpen ? 'open' : 'closed'}` : isDockOpen ? 'is-open' : 'is-closed'}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+          </button>
+        )}
       </div>
       {moving && !movingIsStale && onMoveTab ? (
         <RegionTabMoveMenu

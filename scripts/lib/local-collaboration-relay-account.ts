@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { createApplicationChannelFetch } from '@kontourai/station-connect/application-channel';
 import {
   type DevicePairingBearerExchangeResponse,
+  type DevicePairingCodeRequestResponse,
   type DevicePairingOffer,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
@@ -419,17 +420,18 @@ export async function provisionRelayAccountStation<
         body: JSON.stringify({
           ...proof,
           deviceName: 'Encrypted account lab browser',
+          showsMatchNumber: true,
         }),
       },
     );
     assert.equal(request.status, 202);
-    const pending = (await request.json()) as { requestId: string };
-    assert(pending.requestId);
+    const pending = (await request.json()) as DevicePairingCodeRequestResponse;
+    assert.equal(pending.status, 'pending');
     assert.equal(
       (
         await http(
           `/api/pairing/requests/${pending.requestId}/confirm`,
-          {},
+          { matchNumber: pending.matchNumber },
           true,
         )
       ).status,
@@ -521,10 +523,13 @@ export async function provisionRelayAccountStation<
           proof: result.body.challenge,
         };
       },
-      async confirmBrowserCookieRequest(requestId: string) {
+      async confirmBrowserCookieRequest(
+        requestId: string,
+        matchNumber: string,
+      ) {
         const result = await http(
           `/api/pairing/requests/${requestId}/confirm`,
-          {},
+          { matchNumber },
           true,
         );
         assert.equal(result.status, 200);
@@ -566,10 +571,10 @@ export async function provisionRelayAccountStation<
         assert.equal(result.status, 201);
         return result.body;
       },
-      async confirmBoundDevice(requestId: string) {
+      async confirmBoundDevice(requestId: string, matchNumber: string) {
         const confirmation = await http<{ principalBinding: { kind: string } }>(
           `/api/pairing/requests/${requestId}/confirm`,
-          { bindAccountIdentity: true },
+          { bindAccountIdentity: true, matchNumber },
           true,
         );
         assert.equal(confirmation.status, 200);

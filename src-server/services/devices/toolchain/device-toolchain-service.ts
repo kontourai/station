@@ -428,7 +428,7 @@ export class DeviceToolchainService {
   async ensureHub(): Promise<DeviceHubConnection | undefined> {
     if (this.#configured) return undefined;
     const live = this.supervisor.connection();
-    if (live) return live;
+    if (live && !this.#hubIdle()) return live;
     if (
       !this.#readSetup().hubEnabled ||
       !this.toolchain.installedEntry('expo-device-hub')

@@ -1,0 +1,17 @@
+{
+  "revision": "3e6843491341ba59e6b8fac676fda5b6874b516a",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the attached external session follow section against the Claude source and its real import. The notice becomes a canonical extension event on the read-only path, with existing source authority and adoption boundaries.","inputs":["docs/architecture.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the ExtensionNotificationBindings module against the marker registry and import-to-chat journey. Claude task notices add exact Station-minted marker tuples with fixed status labels. The shared projection and quiet marker renderer still own their documented behavior.","inputs":["docs/architecture/module-map.md","packages/shared/src/extension-transcript-markers.ts","src-shared/__tests__/extension-notification-bindings.test.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Claude engine, approval, and continuation guidance against the changed transcript mapping. Classifying a replayed task notice affects the read-only transcript and leaves the documented configuration and approval path accurate.","inputs":["docs/guides/agent-configuration.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the imported Claude usage table and bounded ancestry description. A background task notice keeps the active turn and does not flush its usage accumulator. The documented user-boundary and turn-duration flushes still apply.","inputs":["docs/guides/monitoring.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed Claude source discovery, read-only follow, and history transport. The source now emits an existing extension notification for a task status. JSONL discovery, attribution, and the event envelope follow the existing interface.","inputs":["docs/reference/session-api.md","src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the third-party import journey in an isolated Station with a synthesized Claude transcript. Open saved conversation still uses the inbox reader and now shows the task notice on a quiet event line. The preview remains a text excerpt.","inputs":["docs/user/getting-started.md","src-server/providers/sessions/claude-transcript-session-source.ts"]}
+  ]
+}

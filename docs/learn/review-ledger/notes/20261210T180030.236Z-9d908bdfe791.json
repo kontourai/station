@@ -1,0 +1,39 @@
+{
+  "revision": "9fac56bd43c8acc81efe450919b3f06932b4ca53",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the always-mounted CommandPalette and its shared attention cache. It only derives approval counts while the palette is open and Chat workspace is enabled. Dock New Chat still uses the shared model picker.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked palette coverage for missing attention items and preview state. The New chat destination remains available during recovery.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared composer, start and New Chat entry points in both preview states and documented their titles and provider scope. Checked the 390px layout with a long model label and a streaming scripted turn.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/NewChatModalEngineChips.test.tsx","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the New Chat model picker entry after updating its title. Connections onboarding, the default model, and provider route selection retain their existing owners.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the rich picker title and scoped provider rail. Agent configuration still supplies model defaults and the picker only lists catalog routes available to that surface.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that the new title is preview-gated and the scoped collection filters pass exact existing provider IDs. Discovering and configuring connections and selecting their existing model routes are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the palette entry path and shared attention query. Desktop commands retain their availability. The new approval review action is limited to an open palette with Chat workspace enabled.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the phone composer layout test locator against the default Run setup dialog title. The landscape sheet coverage and its layout assertion still apply.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the palette's keyboard entry and Ask Station ordering tests. The attention guard does not change shortcut registration, text editing chords or destination ranking.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the 390px busy composer width calculation and checked the live composer with a streaming scripted turn. The model chip ellipsized while Chat settings, Queue and Stop shared its row with 44px targets.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the SessionModelPicker title and provider-filter changes against the example's model selection path. Agent-supplied defaults and agent configuration remain as described.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the attention projection contract and its app-side consumption. The SDK shape and authority contract are unchanged. The palette scopes its optional count and handles an absent items field.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the CSP shell test fixture and its shared attention query. The test now models the read with a typed empty projection and still exercises the same built-shell recovery path.","inputs":["docs/testing/browser-smoke.md","tests/csp-shell.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the paired Station picker and reply trigger copy in both preview states. The default Engine & model wording still applies. The Chat workspace design section records the preview name.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked that the picker changes concern title, filters and layout. The example's agent model settings and launch contract are unchanged.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed this frozen comparison after the nested picker title fix. The historical capture shows the start composer before the picker opens and retains its original caption and image bytes.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed this frozen comparison after the nested picker title fix. The historical capture shows a draft with the picker closed and retains its original caption and image bytes.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

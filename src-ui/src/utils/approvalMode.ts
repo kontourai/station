@@ -104,47 +104,34 @@ export function adapterDefaultApprovalMode(
   return undefined;
 }
 
-export const APPROVAL_MODE_OPTIONS: Array<{
+export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{
   value: ApprovalMode;
   label: string;
+  chipLabel?: string;
   description: string;
 }> = [
   {
     value: 'connection-default',
-    // #4390: the ONE name for the inherited default, on every surface — the
-    // composer chips, this sheet, and both Settings selects. It was
-    // "Connection default", "Engine default", "Engine settings", "Use
-    // inherited default" and the raw id `connection-default`.
     label: 'Default',
-    description:
-      'No choice for this chat: a saved default applies, otherwise the engine’s own settings.',
+    description: 'Uses saved defaults or the engine’s own rules.',
   },
   {
     value: 'ask',
-    // Not "Ask every time" (#1545): every engine keeps its own allow list and
-    // read-only classifier underneath this mode, so some calls do run without
-    // a Station approval request. The label must not promise a floor Station
-    // does not impose.
     label: 'Ask first',
-    description:
-      'Asks before actions the engine does not already allow on its own.',
+    chipLabel: 'Ask',
+    description: 'Asks before actions outside the engine’s own rules.',
   },
   {
     value: 'auto',
     label: 'Auto',
     description:
-      'Runs some actions automatically; the exact boundary depends on the engine.',
+      'Allows some actions automatically. Each engine sets the boundary.',
   },
   {
     value: 'never',
-    // One name everywhere: the chip, this list and Settings say "Full access";
-    // "Never ask (full access)" here beside "Full access" on the chip read as
-    // two modes. The narrower-mode caveat stays (a start with no full-access
-    // grant really is lowered), and the sheet's "In effect" line says which
-    // mode the engine reports, so the reader is not left to guess.
     label: 'Full access',
     description:
-      'No approval prompts where the engine allows it. A start without full-access permission gets a narrower mode.',
+      'Skips routine approval prompts. Engine and policy limits still apply.',
   },
 ];
 
@@ -252,16 +239,9 @@ export function approvalModeLabel(mode: ApprovalMode): string {
  * `--default`/`--override` variants, so repeating it as text was redundant at
  * exactly the width where it cost the most.
  */
-const APPROVAL_MODE_CHIP_LABELS: Record<ApprovalMode, string> = {
-  'connection-default': 'Default',
-  ask: 'Ask',
-  auto: 'Auto',
-  // Keeps the severity legible at a glance — the danger is the point.
-  never: 'Full access',
-};
-
 export function approvalModeChipLabel(mode: ApprovalMode): string {
-  return APPROVAL_MODE_CHIP_LABELS[mode] ?? mode;
+  const option = APPROVAL_MODE_OPTIONS.find(({ value }) => value === mode);
+  return option?.chipLabel ?? option?.label ?? mode;
 }
 
 /**

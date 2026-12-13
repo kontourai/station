@@ -1,0 +1,31 @@
+{
+  "revision": "a2898b36f53c1f7bf00a12fbb57d1058eda82aa4",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked the compatibility note against the bounded SQLite header query and the legacy replay projection. It records the preservation of prompt references and the conservative fallback for incomplete records.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed retention-aware transcript reads and the new bounded SQLite header lookup. The query checks final delimiter and returns header text for classification. The stored body stays out of the history projection, which retains its original reference. Seed hydration remains opt-in and the existing reference-only seed regression remains unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the clarification on bounded headers for out-of-line prompts. ADR 0010 still points to the current Session API for current behavior.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

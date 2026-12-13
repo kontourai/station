@@ -1,7 +1,7 @@
 {
   "families": {
     "catppuccin": {
-      "stylesheet": "/color-themes/catppuccin.css?v=54f0e774",
+      "stylesheet": "/color-themes/catppuccin.css?v=9e587789",
       "light": {
         "id": "latte",
         "background": "#e6e9ef",
@@ -68,7 +68,7 @@
       "defaultAccent": "mauve"
     },
     "rose-pine": {
-      "stylesheet": "/color-themes/rose-pine.css?v=9ddb0a07",
+      "stylesheet": "/color-themes/rose-pine.css?v=aa86908f",
       "light": {
         "id": "dawn",
         "background": "#faf4ed",
@@ -116,7 +116,7 @@
       "defaultAccent": "iris"
     },
     "gruvbox": {
-      "stylesheet": "/color-themes/gruvbox.css?v=ac25797c",
+      "stylesheet": "/color-themes/gruvbox.css?v=0efbc202",
       "light": {
         "id": "light",
         "background": "#f2e5bc",
@@ -154,7 +154,7 @@
       "defaultAccent": "orange"
     },
     "nord": {
-      "stylesheet": "/color-themes/nord.css?v=d7d3a840",
+      "stylesheet": "/color-themes/nord.css?v=897ff593",
       "light": {
         "id": "snow-storm",
         "background": "#e5e9f0",
@@ -194,7 +194,7 @@
       "defaultAccent": "frost"
     },
     "tokyo-night": {
-      "stylesheet": "/color-themes/tokyo-night.css?v=bd16964b",
+      "stylesheet": "/color-themes/tokyo-night.css?v=cbda371d",
       "light": {
         "id": "day",
         "background": "#d0d5e3",

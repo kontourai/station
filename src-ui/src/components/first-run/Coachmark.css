@@ -14,7 +14,7 @@
   border: 1px solid var(--border-secondary);
   background: var(--color-surface-raised, var(--color-surface));
   color: var(--color-text);
-  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
+  box-shadow: var(--st-elev-2);
   transition-property: opacity, transform;
   transition-duration: var(--motion-fast);
   transition-timing-function: var(--ease-out);

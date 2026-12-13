@@ -1,5 +1,7 @@
+import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // The production RoomConversation in Chromium, inside a fixed-height chat
@@ -89,6 +91,14 @@ test.each([
       fixture(initial),
     );
     try {
+      // The room's line height and spacing come from the shell. Browser
+      // defaults give fractional rows that scrollTop rounds on a prepend.
+      const shell = await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      await shell.evaluate((style) => document.head.prepend(style));
       await scroller(page).waitFor();
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
 

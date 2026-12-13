@@ -1,0 +1,57 @@
+{
+  "revision": "cf81112141b4d25734c3ad73825f660816f49866",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the config reference edit: choosing a program is the engine-launch-settings preview, and a change through PUT /config/app answers 404 while it is off. This page's claims concern distribution and abstraction boundaries, not engine program settings.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the route and adapter changes: createConnectionRoutes and createConfigRoutes take the engine-launch-settings selector that configureRuntimeRoutes binds, and the Claude adapter refuses a pinned program it cannot launch. Module roles and owners are unchanged; none is added, moved or renamed.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts","src-server/routes/connections/connections.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the Claude adapter and its test: a pinned program that cannot be launched now refuses the start, and a chosen .cmd launcher is reported as a launcher. Delivery of tool policy to the session is not on these paths.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/__tests__/claude-adapter.test.ts","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the Claude adapter change (a pinned program that cannot be launched refuses the start). The context describes the agent runtime's vocabulary, and no term it defines changes.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the Claude adapter change. The page covers approvals, questions and tool use, none of which depends on how a pinned program is resolved or refused.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the threat model edit: choosing a program is gated by the engine-launch-settings preview (404 while off), environment writes are not, and the command check is unchanged. This page cites the threat model for automation ingress decisions, not for engine launch settings.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the engine page and adapter changes: with the preview off, a missing saved program still shows Program not found with install steps and a line pointing to the preview; the Program field and Environment editor remain the preview's. The page's statements about Runs through, Advanced and adding an engine are unchanged.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the PUT /config/app change: the program refusal reads the preview selector inside the existing config mutation, before anything is written. The queue and replay behavior this page describes are not touched.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the config reference and PUT /config/app changes. The page's locked and unlocked managed-value wording still matches the engine pin behavior, and the preview gate on a program change adds no new managed or app setting.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit and the route wiring: only the connection and config route factories gain the engine-launch-settings selector. The terminal routes and behavior this page describes are not touched.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Claude adapter change. The guide's agent configuration steps do not describe pinned programs or how an unlaunchable one is refused.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings guide edit (the engine-launch-settings row and section now say a program change is refused while the preview is off). The efficiency guide cites other previews and none of the engine program or environment controls.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited and checked against the code: while the engine-launch-settings preview is off, changing an engine's program through the API or CLI answers 404 feature_preview_disabled, a saved program stays in force, an unchanged value passes, and environment writes keep their own rules; a missing saved program still shows install steps and a line pointing to the preview. A pinned Claude program that cannot be launched refuses the start.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the Claude adapter change. The guide's mentions of a launcher are Station's own launchers and the workload scope of engine launchers; engine program resolution is not described there.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the registry and settings changes: engine-launch-settings now has a server consumer as well as the UI one. Two routes read it through a selector bound once in configureRuntimeRoutes, the refusal is the typed 404 from the shared FeaturePreviewDisabledError, an unchanged value passes, and docs:feature-previews:check matches 95 bound previews. No rule this guide states changes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference edit (the 404 feature_preview_disabled on a program change while the preview is off). The guide covers integration entry points and does not cite engine program settings or their write permission.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the connections guide, PUT /config/app and route wiring changes. The page covers relationships between machines, and a saved engine program is a setting on the host that it does not describe.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Claude adapter change. The guide's setup flow does not depend on how a pinned program is resolved or refused.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Claude adapter and route wiring changes. The starter work examples touch neither program selection nor the connection and config routes' preview gate.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the engine page change (a line pointing to the preview when a saved program is missing and the preview is off). The walkthrough shows the Models page, and nothing it describes moves.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the registry change, a comment only in this round. The plan names campaign previews by purpose and does not enumerate the registry.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the engine page and Claude adapter test changes. Smoke confidence is derived from checks and readiness evidence; a program that cannot run still reports Program not found, and the page's preview mention concerns the OpenCode engine, not this one.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/__tests__/claude-adapter.test.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Edited and checked against the routes: while the engine-launch-settings preview is off, changing or clearing a program on PUT /api/connections/:id or PUT /config/app answers 404 feature_preview_disabled with the preview id and Settings path; an unchanged value passes; environment writes are not part of the preview; a locked pin returns 403 managed_setting_locked; command permission applies on both routes with the preview on or off.","inputs":["docs/reference/api.md","src-server/routes/connections/connections.ts","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Edited and checked: binaryPath order is a locked pin, the saved path, an unlocked pin, then discovery; changing it through PUT /config/app answers 404 feature_preview_disabled while the engine-launch-settings preview is off, and a saved path keeps working.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited and checked: the command-authority list now says the engine-launch-settings preview gates choosing a program (404 feature_preview_disabled while off), grants nothing, and leaves the command check and environment writes as they were. This matches the route tests for both routes.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Edited and checked: the engine-launch-settings row and section now say a program change is refused from the controls, the CLI and the API while the preview is off, a saved program keeps working, an unchanged value is not a change, and the preview grants no permission to run commands. The ID matches the registry.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

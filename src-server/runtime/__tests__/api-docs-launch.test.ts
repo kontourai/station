@@ -12,6 +12,7 @@ import {
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { registerApiDocs } from '../../openapi/runtime.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
 import { configureDevicePairingPublicRoutes } from '../routes/runtime-routes.js';
@@ -163,7 +164,7 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
   // stops someone marking `/ui` public in the table; it does not show the
   // runtime enforces the table for this path. This test does: the same
   // request that a credential lets through is refused without one.
-  function createRuntimeHarness() {
+  async function createRuntimeHarness() {
     const logger = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -175,23 +176,42 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
       setLevel: vi.fn(),
       getLevel: vi.fn(() => 'info' as const),
     };
-    const app = new Hono<{ Bindings: TestBindings }>();
-    configureRuntimeHttp({
-      app: app as never,
-      logger,
-      eventBus: { emit: vi.fn() } as never,
-      security: {
-        verifyCredential: (candidate: string) => candidate === CREDENTIAL,
-        resolveGrantedScope: (candidate: string) =>
-          candidate === CREDENTIAL ? DEFAULT_GRANT_PAIRING_SCOPE : undefined,
-        audit: () => {},
-        allowedOrigins: ['https://station.example.test'],
+    const { createVoltAgentApp } = await import('@voltagent/server-hono');
+    const { app } = await createVoltAgentApp({ agentRegistry: {} } as never, {
+      configureFullApp: ({ app, routes }) => {
+        configureRuntimeHttp({
+          app: app as never,
+          logger,
+          eventBus: { emit: vi.fn() } as never,
+          security: {
+            verifyCredential: (candidate: string) => candidate === CREDENTIAL,
+            resolveGrantedScope: (candidate: string) =>
+              candidate === CREDENTIAL
+                ? DEFAULT_GRANT_PAIRING_SCOPE
+                : undefined,
+            audit: () => {},
+            allowedOrigins: ['https://station.example.test'],
+          },
+        } as Parameters<typeof configureRuntimeHttp>[0]);
+        app.get('/agents', (c) => c.json({ success: true, data: [] }));
+        app.get('/api/system/identity', (c) => c.json({}));
+        app.get('/api/system/core-update/state', (c) => c.json({}));
+        app.post('/api/system/core-update', (c) => c.json({}));
+        app.get('/api/tasks', (c) => c.json({}));
+        app.post('/api/tasks', (c) => c.json({}));
+        app.get('/api/tasks/internal', (c) => c.json({}));
+        app.post('/api/plugins/command-effects/settlements', (c) => c.json({}));
+        app.get('/api/tasks/:taskId/review', (c) => c.json({}));
+        app.get('/api/orchestration/delegations', (c) => c.json({}));
+        app.get('/api/inference/manifest', (c) => c.json({}));
+        app.get('/api/projects/:slug/room', (c) => c.json({}));
+        app.get('/api/skills/:name', (c) => c.json({}));
+        app.put('/api/skills/:name', (c) => c.json({}));
+        app.use('/api/tasks/*', async (_, next) => next());
+        routes.agents();
+        registerApiDocs(app);
       },
-    } as Parameters<typeof configureRuntimeHttp>[0]);
-    // Stand-ins for the VoltAgent Swagger mounts; the seam under test is the
-    // credential floor in front of them, not the docs renderer.
-    app.get('/ui', (c) => c.html('<html>swagger</html>'));
-    app.get('/doc', (c) => c.json({ openapi: '3.0.0' }));
+    });
     return (path: string, headers: Record<string, string> = {}) =>
       app.request(path, { headers }, {
         incoming: { socket: { remoteAddress: loopback() } },
@@ -202,7 +222,7 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
   test.each(['/ui', '/doc'])(
     'GET %s from a bare loopback socket is refused without a credential',
     async (path) => {
-      const request = createRuntimeHarness();
+      const request = await createRuntimeHarness();
       const refused = await request(path);
       expect(refused.status).toBe(401);
       await expect(refused.json()).resolves.toMatchObject({
@@ -211,10 +231,93 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
     },
   );
 
+  test('Swagger loads the same-origin reference with groups collapsed, filtering and no external validation', async () => {
+    const request = await createRuntimeHarness();
+    const response = await request('/ui', {
+      authorization: `Bearer ${CREDENTIAL}`,
+    });
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain('<title>Station API reference</title>');
+    expect(html).toContain("url:'/doc'");
+    expect(html).toContain("docExpansion:'none'");
+    expect(html).toContain('filter:true');
+    expect(html).toContain('validatorUrl:null');
+    expect(html).not.toContain(CREDENTIAL);
+    const script = html.match(/<script>([^<]+)<\/script>/)?.[1];
+    expect(script).toBeTruthy();
+    const hash = createHash('sha256').update(script!).digest('base64');
+    expect(response.headers.get('content-security-policy')).toContain(
+      `'sha256-${hash}'`,
+    );
+  });
+
+  test('live docs publish only reviewed, mounted method and path pairs', async () => {
+    const request = await createRuntimeHarness();
+    const response = await request('/doc', {
+      authorization: `Bearer ${CREDENTIAL}`,
+    });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain(CREDENTIAL);
+    expect(body).not.toContain('Custom Endpoints');
+    const { info, servers, paths, components, tags } = JSON.parse(body);
+    expect(info.title).toBe('Station API');
+    expect(servers[0].url).toBe('/');
+    expect(tags[0].name).toBe('server');
+    expect(paths['/agents'].get.operationId).toBe('listAgents');
+    expect(paths['/agents'].post).toBeUndefined();
+    expect(paths['/agents/{id}/text']).toBeUndefined();
+    expect(paths['/api/system/core-update/state'].get.operationId).toBe(
+      'getServerUpdateState',
+    );
+    expect(paths['/api/system/core-update']).toBeUndefined();
+    expect(paths['/api/tasks'].get).toBeDefined();
+    expect(paths['/api/tasks'].post).toBeUndefined();
+    expect(paths['/api/tasks/internal']).toBeUndefined();
+    expect(paths['/api/plugins/command-effects/settlements']).toBeUndefined();
+    expect(paths['/doc']).toBeUndefined();
+    expect(paths['/ui']).toBeUndefined();
+    expect(tags.some((tag: { name: string }) => tag.name === 'registry')).toBe(
+      false,
+    );
+    expect(
+      paths['/api/system/identity'].get.responses[200].content[
+        'application/json'
+      ].schema.$ref,
+    ).toBe('#/components/schemas/ServerIdentity');
+    expect(components.schemas.ServerIdentity.required).toContain('bootId');
+    expect(paths['/api/tasks/{taskId}/review']).toMatchObject({
+      parameters: [{ name: 'taskId', in: 'path', required: true }],
+      get: {
+        tags: ['projects'],
+        description: expect.stringContaining('orchestration:read'),
+      },
+    });
+    expect(paths['/api/tasks/{taskId}/review'].get.operationId).toBe(
+      'getTaskReview',
+    );
+    expect(paths['/api/orchestration/delegations'].get.tags).toEqual([
+      'fleet and remote work',
+    ]);
+    expect(paths['/api/inference/manifest']).toBeUndefined();
+    expect(paths['/api/projects/{slug}/room'].get.tags).toEqual([
+      'people and sharing',
+    ]);
+    expect(
+      paths['/api/skills/{name}'].put.requestBody.content['application/json']
+        .schema.$ref,
+    ).toBe('#/components/schemas/SkillUpdate');
+    expect(paths['/api/skills/{name}'].delete).toBeUndefined();
+    expect(paths['/api/tasks/*']).toBeUndefined();
+    expect(paths['/api/plugins']).toBeUndefined();
+    expect((await request('/doc')).status).toBe(401);
+  });
+
   test.each(['/ui', '/doc'])(
     'GET %s with a credential reaches the docs, so the refusal above is the floor and not a missing route',
     async (path) => {
-      const request = createRuntimeHarness();
+      const request = await createRuntimeHarness();
       const allowed = await request(path, {
         authorization: `Bearer ${CREDENTIAL}`,
       });

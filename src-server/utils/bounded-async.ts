@@ -38,24 +38,50 @@ export async function raceWithSignal<T>(
   });
 }
 
-export async function awaitSettlementWithin(
+/** Lets a caller release a result that arrives after its deadline. */
+export function withinDeadline<T, F>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  onTimeout: () => F | PromiseLike<F>,
+  options?: { onLate?: (value: T) => void; unref?: true },
+): Promise<T | F> {
+  return new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      try {
+        resolve(onTimeout());
+      } catch (error) {
+        reject(error);
+      }
+    }, timeoutMs);
+    if (options?.unref) timer.unref?.();
+    operation.then(
+      (value) => {
+        clearTimeout(timer);
+        if (expired) options?.onLate?.(value);
+        else resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        if (!expired) reject(error);
+      },
+    );
+  });
+}
+
+export function awaitSettlementWithin(
   operation: Promise<unknown>,
   timeoutMs: number,
 ): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const settled = operation.then(
-    () => true,
-    () => true,
+  return withinDeadline(
+    operation.then(
+      () => true,
+      () => true,
+    ),
+    timeoutMs,
+    () => false,
   );
-  const deadline = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), timeoutMs);
-  });
-  try {
-    return await Promise.race([settled, deadline]);
-  } finally {
-    if (timer) clearTimeout(timer);
-    void operation.catch(() => undefined);
-  }
 }
 
 export async function mapWithConcurrency<T, R>(

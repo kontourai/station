@@ -1,0 +1,7 @@
+{
+  "revision": "5edf638ac85644ee83f107f477ba80870c7c3861",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"#5462: app detail facts, install review Where it goes, from-plugin-layout route and pluginLayoutApps flag, chat app steps","inputs":["docs/user/settings.md"]}
+  ]
+}

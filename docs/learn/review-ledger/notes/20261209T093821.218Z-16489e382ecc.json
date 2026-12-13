@@ -1,0 +1,37 @@
+{
+  "revision": "7409be81db1fd7c2a9eac5932f6df58f5a15bd65",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked connection status placement against the reconciliation path. A terminal match refusal remains owned by the pending access exchange and the Station chrome names that exchange’s Station once, including when another saved Station is selected.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the screenshot additions alongside the reduced-motion assertions. The new access-request screen declarations use the existing capture harness and leave the documented computed motion checks intact.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the changed OnboardingGate call sites and the native startup and relay boundaries. The terminal access notice uses the saved Station label in the browser renderer while native pairing transports and capabilities keep their existing behavior.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the operator journey and request review after moving terminal decisions into a visible panel alert. Entry still happens on the distinct consent origin when required, and access is granted only after confirmation succeeds.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the pairing recovery instructions against pending-exchange reconciliation. The requester receives a retry action and a mismatch notice that names the Station whose request was turned down.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the installed pairing and recovery instructions against the OnboardingGate renderer edit. The native proof requirements, IPC decision payload and runner remain unchanged. This is a source review of the browser notice.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked both Continue paths and their browser evidence. The targeted account panel opens its exact request and still hands six-digit entry and approval to the passkey consent origin.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the selected-screen command, source declaration, accessibility assertions and capture metadata. The pairing fixtures use stable screen names and require the decision alert to be wholly visible before capture, using the existing screenshot runner.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the pairing-manager change against the eligible Device prerequisite. Targeted review changes its dialog heading and presentation of pairing feedback; successful pairing and browser push subscription still have their separately documented conditions.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked access-request confirmation, account consent and paired-device endpoints against their panel caller. The panel displays existing HTTP refusals in a visible alert and retains the documented request bodies, errors and ownership rules.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the pairing components, exported manager dialog contract and request handling. The target ID still selects a single account row, and the panel surfaces existing terminal results above the invitation controls.","inputs":["docs/reference/connect.md","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the fixture-backed gallery calls and shared render inputs. Added pairing cases use their own scoped network fixtures while the deterministic seed dates and example data conventions described here still hold.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the chrome change and gallery fixture against setup and pairing observation definitions. It changes the affected Station’s displayed notice and does not add a telemetry event, consent write or a new payload field.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked the dated manager audit against the changed heading and panel feedback. The historical screenshots and measurements retain their recorded scope. The current terminal alert scrolls into view without creating a new focus target.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the dated focus and pointer evidence against the current manager diff. The targeted review receives its own h2 text and retains the dialog owner and close-control focus wiring described in the audit.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the documented integration, rendering slots and authority ownership. A targeted review uses the existing connection manager provider and panels with its own heading; device verification and host-owned behavior remain as documented.","inputs":["packages/connect/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]}
+  ]
+}

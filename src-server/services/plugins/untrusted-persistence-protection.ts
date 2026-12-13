@@ -482,6 +482,30 @@ function gitConfigEffect(words: readonly string[]): string | undefined {
   return undefined;
 }
 
+function shellToolInput(
+  toolName: string,
+  toolArgs: unknown,
+): string | string[] | undefined {
+  if (!SHELL_TOOLS.has(operationKey(toolName))) return undefined;
+  const command =
+    toolArgs && typeof toolArgs === 'object'
+      ? (toolArgs as Record<string, unknown>).command
+      : undefined;
+  return Array.isArray(command)
+    ? command.filter((part): part is string => typeof part === 'string')
+    : typeof command === 'string'
+      ? command
+      : undefined;
+}
+
+export function shellToolCommand(
+  toolName: string,
+  toolArgs: unknown,
+): string | undefined {
+  const input = shellToolInput(toolName, toolArgs);
+  return Array.isArray(input) ? input.join(' ') : input;
+}
+
 /** Whether a tool can reach a protected location at all, by name alone. */
 export function isPersistenceRelevantTool(toolName: string): boolean {
   const name = operationKey(toolName);
@@ -509,23 +533,12 @@ export function untrustedPersistenceTarget(
     );
     return target === undefined ? undefined : { kind: 'write', target };
   }
-  if (SHELL_TOOLS.has(name)) {
-    const command =
-      toolArgs && typeof toolArgs === 'object'
-        ? (toolArgs as Record<string, unknown>).command
-        : undefined;
-    const shellInput = Array.isArray(command)
-      ? command.filter((part): part is string => typeof part === 'string')
-      : typeof command === 'string'
-        ? command
-        : undefined;
-    if (
-      !shellInput ||
-      (Array.isArray(shellInput) && shellInput.length === 0) ||
-      (typeof shellInput === 'string' && shellInput.trim().length === 0)
-    ) {
-      return undefined;
-    }
+  // Preserve argv boundaries for chain parsing. Only text consumers flatten it.
+  const shellInput = shellToolInput(toolName, toolArgs);
+  if (
+    shellInput &&
+    (typeof shellInput === 'string' ? shellInput.trim() : shellInput.length)
+  ) {
     const { segments, unparseable } = splitShellCommandChains(shellInput);
     for (const words of segments) {
       // `GIT_DIR=…`, `GIT_CONFIG_*=…` redirect or reconfigure git for the

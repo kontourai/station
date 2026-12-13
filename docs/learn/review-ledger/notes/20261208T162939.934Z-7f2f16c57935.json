@@ -1,0 +1,7 @@
+{
+  "revision": "b23b4fc7018d5b08020a371f4f3b467b30c9409d",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked the Activity overlap disclosure against the published SDK client. The request uses the selected Session's captured Station scope and the preview gate.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]}
+  ]
+}

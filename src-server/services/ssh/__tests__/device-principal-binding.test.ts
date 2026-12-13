@@ -67,6 +67,7 @@ test('explicit approval persists two independently revocable devices for one ver
       item.pending.requestId,
       { kind: 'presented-credential' },
       approver,
+      { matchNumber: item.pending.matchNumber, mayDeny: true },
     );
   const a = service.exchange(first.exchange);
   const b = service.exchange(second.exchange);
@@ -96,9 +97,14 @@ test('explicit approval persists two independently revocable devices for one ver
 test('verified provenance alone does not bind a device and old grants are not silently migrated', () => {
   const { service, options } = setup();
   const item = request(service);
-  service.confirmRequest(item.pending.requestId, {
-    kind: 'presented-credential',
-  });
+  service.confirmRequest(
+    item.pending.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: item.pending.matchNumber, mayDeny: true },
+  );
   const result = service.exchange(item.exchange);
   expect(result.device.requester?.login).toBe('collaborator@example.test');
   expect(result.device.principalBinding).toBeUndefined();
@@ -137,6 +143,7 @@ test('explicit account approval persists only the provider-verified candidate', 
     pending.requestId,
     { kind: 'presented-credential' },
     { ...approver, kind: 'account' },
+    { matchNumber: pending.matchNumber, mayDeny: true },
   );
   expect(service.approvedAccountBindingForRequest(pending.requestId)).toEqual({
     candidate: pending.accountCandidate,
@@ -167,6 +174,7 @@ test('account approval refuses an unverified or incomplete candidate', () => {
       item.pending.requestId,
       { kind: 'presented-credential' },
       { ...approver, kind: 'account' },
+      { matchNumber: item.pending.matchNumber, mayDeny: true },
     ),
   ).toThrow('invalid_request');
 });
@@ -196,21 +204,28 @@ test('required account access intent survives request through exchange and refus
     accountCandidate: candidate,
   });
   expect(() =>
-    service.confirmRequest(access.requestId, {
-      kind: 'presented-credential',
-    }),
+    service.confirmRequest(
+      access.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: access.matchNumber, mayDeny: true },
+    ),
   ).toThrow('invalid_request');
   expect(() =>
     service.confirmRequest(
       access.requestId,
       { kind: 'presented-credential' },
       approver,
+      { matchNumber: access.matchNumber, mayDeny: true },
     ),
   ).toThrow('invalid_request');
   service.confirmRequest(
     access.requestId,
     { kind: 'presented-credential' },
     { ...approver, kind: 'account' },
+    { matchNumber: access.matchNumber, mayDeny: true },
   );
   const exchanged = service.exchange({
     offerId: access.offerId,
@@ -233,6 +248,7 @@ test('unverified requests and non-credential approval cannot acquire person iden
       unknown.pending.requestId,
       { kind: 'presented-credential' },
       approver,
+      { matchNumber: unknown.pending.matchNumber, mayDeny: true },
     ),
   ).toThrow('invalid_request');
   expect(() =>
@@ -240,8 +256,9 @@ test('unverified requests and non-credential approval cannot acquire person iden
       verified.pending.requestId,
       { kind: 'ui-bootstrap' },
       approver,
+      { matchNumber: verified.pending.matchNumber, mayDeny: true },
     ),
-  ).toThrow('invalid_request');
+  ).toThrow('approval_requires_operator');
   expect(() => service.exchange(unknown.exchange)).toThrow(
     'request_not_confirmed',
   );
@@ -257,6 +274,7 @@ test('public binding projections cannot mutate authoritative identity', () => {
     item.pending.requestId,
     { kind: 'presented-credential' },
     approver,
+    { matchNumber: item.pending.matchNumber, mayDeny: true },
   );
   const result = service.exchange(item.exchange);
   Object.assign(result.device.principalBinding!, {
@@ -276,15 +294,21 @@ test('public binding projections cannot mutate authoritative identity', () => {
 test('a persistence failure exposes neither a credential nor a partially stored binding and permits exact retry', () => {
   const { service, file, options } = setup();
   const first = request(service);
-  service.confirmRequest(first.pending.requestId, {
-    kind: 'presented-credential',
-  });
+  service.confirmRequest(
+    first.pending.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: first.pending.matchNumber, mayDeny: true },
+  );
   const active = service.exchange(first.exchange);
   const next = request(service);
   service.confirmRequest(
     next.pending.requestId,
     { kind: 'presented-credential' },
     approver,
+    { matchNumber: next.pending.matchNumber, mayDeny: true },
   );
   renameSync(file, `${file}.retained`);
   mkdirSync(file);
@@ -308,6 +332,7 @@ test('a binding that no longer matches its verified requester fails closed on re
     item.pending.requestId,
     { kind: 'presented-credential' },
     approver,
+    { matchNumber: item.pending.matchNumber, mayDeny: true },
   );
   service.exchange(item.exchange);
   const data = JSON.parse(readFileSync(file, 'utf8'));

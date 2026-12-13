@@ -62,7 +62,7 @@ export function useAcknowledgeVisibleConversation(
   item: AcknowledgeableItem | undefined,
   paneVisible: boolean,
 ): void {
-  const { mutate } = useAcknowledgeConversationMutation();
+  const { mutate, isError } = useAcknowledgeConversationMutation();
   const focused = useDocumentFocused();
   const visible = paneVisible && focused;
   const viewedWhileLive = useRef(new Set<string>());
@@ -70,8 +70,12 @@ export function useAcknowledgeVisibleConversation(
 
   useEffect(() => {
     // A new visible span: a thread still working may record one more view.
-    if (!visible) viewedWhileLive.current.clear();
-  }, [visible]);
+    if (visible) return;
+    viewedWhileLive.current.clear();
+    // The SDK restores unread state on failure. Allow another attempt on
+    // return, without retrying on every refresh while the chat is open.
+    if (isError) sent.current = null;
+  }, [visible, isError]);
 
   const id = item?.id;
   const version = visible

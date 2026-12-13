@@ -180,9 +180,14 @@ async function harness(
       deviceName: name,
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -2032,6 +2037,7 @@ describe('Device-bound continuation persistence and negative admission', () => {
       pending.requestId,
       { kind: 'presented-credential' },
       { principalId: 'human:local:operator', kind: 'account' },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const bound = h.pairing.exchange({
       offerId: offer.offerId,

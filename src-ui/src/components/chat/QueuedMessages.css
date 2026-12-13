@@ -757,21 +757,21 @@
 }
 
 .queued-messages[data-next-first] .queued-message__steer {
-  color: var(--k-action-contrast);
+  color: var(--st-on-accent);
 }
 
 .queued-messages[data-next-first] .queued-message__steer::before {
   border-color: transparent;
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 
 .queued-messages[data-next-first] .queued-message__steer:not(:disabled):hover {
-  color: var(--k-action-contrast);
+  color: var(--st-on-accent);
 }
 
 .queued-messages[data-next-first]
   .queued-message__steer:not(:disabled):hover::before {
-  background: color-mix(in srgb, var(--k-action) 85%, var(--k-text));
+  background: color-mix(in srgb, var(--st-accent) 85%, var(--k-text));
 }
 
 .queue-swipe-row {
