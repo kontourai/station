@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
+import { glyph } from '../icons/Glyph';
 import { ErrorState } from '../state';
 import { StatusSpinner } from '../status/LiveStatusGlyph';
 import '../status/StatusGlyph.css';
 
+const WaitingGlyph = /* @__PURE__ */ glyph(
+  'M8 3a5 5 0 1 0 0 10a5 5 0 0 0 0-10',
+);
+
 const setupStatus = {
   done: { glyph: '✓', color: 'success', ariaLabel: 'Done' },
-  waiting: { glyph: '○', color: 'muted', ariaLabel: 'Not started' },
+  waiting: { glyph: null, color: 'muted', ariaLabel: 'Not started' },
   failed: { glyph: '×', color: 'danger', ariaLabel: "Didn't finish" },
   unknown: { glyph: '◇', color: 'muted', ariaLabel: 'Not confirmed' },
 } as const;
@@ -26,7 +31,7 @@ function SetupGlyph({ step }: { step: SetupStepStatus }) {
       role="img"
       aria-label={presentation.ariaLabel}
     >
-      {presentation.glyph}
+      {step === 'waiting' ? <WaitingGlyph /> : presentation.glyph}
     </span>
   );
 }
