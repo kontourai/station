@@ -562,7 +562,7 @@ function StartModelPickerSurface(
       entries={[
         {
           slug,
-          name: props.profile?.name ?? 'Current Agent',
+          name: props.profile?.name ?? 'This agent',
           models: props.models,
         },
       ]}
