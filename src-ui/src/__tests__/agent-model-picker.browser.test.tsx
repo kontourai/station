@@ -1,13 +1,21 @@
+import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const cascade = [
+  'src-ui/src/index.css',
+  'src-ui/src/components/control-surfaces.css',
+  'src-ui/src/components/agent-model/AgentModelPicker.css',
+]
+  .map((file) => resolveCssImports(resolve(file)))
+  .join('\n');
 
 const fixture = `
   import React, {useRef, useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {AgentModelPicker} from './src-ui/src/components/agent-model/AgentModelPicker';
   import {modelChoiceKey} from './src-ui/src/settings/modelPickerSelection';
-  import './src-ui/src/components/control-surfaces.css';
-  import './src-ui/src/components/agent-model/AgentModelPicker.css';
 
   const models = Array.from({length:150},(_, index) => ({
     id: 'model-' + (index + 1),
@@ -38,6 +46,7 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
     viewport: { width: 1440, height: 900 },
   });
   try {
+    await page.addStyleTag({ content: cascade });
     await page.getByRole('button', { name: 'Open picker' }).click();
     const picker = page.getByRole('dialog', { name: 'Agent & model' });
     const row = picker.getByRole('button', { name: 'Model 149', exact: true });
@@ -48,10 +57,14 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
           const panel = element
             .closest('section[aria-label=Models]')!
             .getBoundingClientRect();
-          return rect.top >= panel.top && rect.bottom <= panel.bottom;
+          return {
+            withinList: rect.top >= panel.top && rect.bottom <= panel.bottom,
+            rowBounds: [rect.top, rect.bottom],
+            listBounds: [panel.top, panel.bottom],
+          };
         }),
       )
-      .toBe(true);
+      .toMatchObject({ withinList: true });
     await row.focus();
     await page.keyboard.press('ArrowDown');
     expect(
@@ -76,6 +89,7 @@ test.each([360, 390, 412])(
       hasTouch: true,
     });
     try {
+      await page.addStyleTag({ content: cascade });
       await page.getByRole('button', { name: 'Open picker' }).tap();
       const picker = page.getByRole('dialog', { name: 'Agent & model' });
       const options = picker.getByRole('button', { name: 'Options ›' });
