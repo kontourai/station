@@ -4,7 +4,7 @@ import type {
   MotionPreference,
   ThemePreference,
 } from '@kontourai/station-contracts/device-settings';
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { CheckGlyph } from '../components/icons/Glyph';
 import { PageCallout } from '../components/PageCallout';
@@ -45,6 +45,10 @@ import {
   type ColorThemeSwatch,
 } from '../lib/color-themes';
 import { resolveDensity, resolveMotion } from '../lib/display-preferences';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
@@ -325,6 +329,21 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 }
 
 export function AppearancePage() {
+  useEffect(() => {
+    const section = new URLSearchParams(window.location.search).get('section');
+    if (section !== 'accent' && section !== 'text') return;
+    const group = document.getElementById(`appearance-${section}`);
+    const control =
+      group?.querySelector<HTMLElement>(
+        'input:checked, button[aria-pressed="true"]',
+      ) ?? group?.querySelector<HTMLElement>('input, button');
+    const reveal = () => {
+      control?.focus({ preventScroll: true });
+      group?.scrollIntoView?.({ block: 'start' });
+    };
+    if (initialStartupIsActive()) return afterInitialStartup(reveal);
+    reveal();
+  }, []);
   const settings = useDeviceSettings();
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
@@ -471,6 +490,7 @@ export function AppearancePage() {
       <PageSection
         className="appearance__section"
         title="Text"
+        id="appearance-text"
         description={formatSettingsMessage('scopeDevice', locale)}
       >
         <TextSizeRow
@@ -611,7 +631,7 @@ export function AppearancePage() {
         </PageSection>
       )}
 
-      <PageSection className="appearance__section">
+      <PageSection id="appearance-accent" className="appearance__section">
         {family ? (
           <PageRow
             title="Accent"

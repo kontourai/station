@@ -19,9 +19,7 @@
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-.apps-library__search input,
-.apps-library__form input,
-.apps-library__form textarea {
+:where(.apps-library__search, .apps-library__form) :is(input, textarea) {
   width: 100%;
   min-height: 44px;
   padding: var(--k-space-3);

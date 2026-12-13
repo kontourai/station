@@ -17,6 +17,7 @@ import {
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
  * The archive#4518 journey: the merge-gating suite never actually sent a real chat
@@ -324,44 +325,34 @@ test.describe('Paired-device chat round trip', () => {
             peer.getByText(PRINCIPAL_UNRESOLVED_CANNED_COPY_PATTERN),
           ).toHaveCount(0);
 
-          // 5. Open the New Chat picker deterministically. The compact header
-          // "New chat" icon only mounts inside a project/coding layout — a
-          // paired device landing on Home sees the big "Start direct chat" card
-          // instead, which is a one-click direct path to whatever agent Home
-          // suggests, not necessarily the one this journey seeded. Dispatch the
-          // same global event `ChatDock.tsx` listens for everywhere (same
-          // reasoning as first-run-live.spec.ts) once the shell has mounted, and
-          // select the seeded agent by its stable slug.
-          await expect(
-            peer.getByRole(broadcast ? 'link' : 'button', {
-              name: 'Station home',
-            }),
-          ).toBeVisible({ timeout: 20_000 });
-          await peer.evaluate(() =>
-            window.dispatchEvent(new Event('station:open-new-chat')),
+          // Pick the seeded Agent in the paired device's actual Home draft.
+          const draft = peer.getByRole('form', { name: 'Start work' });
+          await (
+            await runSetupControl(draft, (panel) =>
+              panel.getByRole('button', { name: /^Agent:/ }),
+            )
+          ).click();
+          await peer
+            .getByRole('dialog', { name: 'Choose agent' })
+            .locator(`[data-agent-slug="${agentSlug}"]`)
+            .click();
+          await closeRunSetup(peer);
+          await draft
+            .getByRole('textbox', { name: 'What would you like done?' })
+            .fill('Confirm the paired-device round trip.');
+          const dispatchResponse = peer.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname === '/api/orchestration/chat',
           );
-          const agentRow = peer.locator(
-            `.new-chat-modal__agent[data-agent-slug="${agentSlug}"]`,
+          await draft
+            .getByRole('button', { name: 'Start', exact: true })
+            .click();
+          const dispatched = await dispatchResponse;
+          expect(dispatched.ok()).toBe(true);
+          expect(dispatched.request().postDataJSON().target.agent).toBe(
+            agentSlug,
           );
-          await expect(agentRow).toBeVisible({ timeout: 20_000 });
-          await agentRow.click();
-
-          await ensureChatDockOpen(peer);
-
-          // 6. Send a real message through the real endpoint and observe the
-          // real fixture's streamed reply.
-          const composer = peer.getByPlaceholder(/^Type a message/);
-          await expect(composer).toBeVisible({ timeout: 20_000 });
-          await composer.fill('Confirm the paired-device round trip.');
-          const dispatchResponse = broadcast
-            ? peer.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname ===
-                    '/api/orchestration/chat',
-              )
-            : undefined;
-          await peer.getByRole('button', { name: 'Send', exact: true }).click();
           // A bare 60s poll on `chatRequests.length`
           // reads a reintroduced archive#4529/#4518 regression as a generic dispatch
           // timeout with no indication of why. Race the dispatch against the
@@ -388,8 +379,6 @@ test.describe('Paired-device chat round trip', () => {
             await expect
               .poll(() => new URL(peer.url()).searchParams.get('chat'))
               .toBeTruthy();
-            const dispatched = await dispatchResponse!;
-            expect(dispatched.ok()).toBe(true);
             const dispatchBody = await dispatched.json();
             const receipt = dispatchBody.data ?? dispatchBody;
             expect(typeof receipt.sessionId).toBe('string');
@@ -456,10 +445,10 @@ test.describe('Paired-device chat round trip', () => {
               'shared-read-only-tool',
             );
             streams[0].finish('tool_calls');
-            await viewer
-              .getByRole('button', { name: '1 pending approval' })
-              .click();
-            await viewer
+            await expect(
+              peer.getByRole('dialog', { name: 'Needs approval' }),
+            ).toBeVisible();
+            await hostTranscript
               .getByRole('button', { name: 'Allow once', exact: true })
               .click();
             await expect
@@ -474,9 +463,11 @@ test.describe('Paired-device chat round trip', () => {
                 }
               ).__disconnectChatStream(true);
             });
-            await expect(
-              peer.getByText('Reconnecting…', { exact: true }),
-            ).toBeVisible();
+            const reconnecting = peer.locator(
+              '[data-chat-status-pill="reconnecting"]',
+            );
+            await expect(reconnecting).toBeVisible();
+            await expect(reconnecting).toContainText('Reconnecting');
             streams[1].text('Recovered after disconnect.');
             await expect(hostTranscript).toContainText(
               'Recovered after disconnect.',
@@ -495,6 +486,7 @@ test.describe('Paired-device chat round trip', () => {
               'Recovered after disconnect.',
               { timeout: 30_000 },
             );
+            await expect(reconnecting).toBeHidden();
             streams[1].text(` ${FIXTURE_REPLY}`);
             streams[1].finish();
             for (const transcript of [hostTranscript, peerTranscript]) {
@@ -506,7 +498,10 @@ test.describe('Paired-device chat round trip', () => {
                 transcript.getByText(FIXTURE_REPLY, { exact: false }),
               ).toHaveCount(1);
             }
-            const viewerComposer = viewer.getByPlaceholder(/^Type a message/);
+            const viewerComposer = viewer.getByRole('textbox', {
+              name: 'Message',
+              exact: true,
+            });
             await viewerComposer.fill(
               'Continue this conversation from the desktop.',
             );
@@ -538,16 +533,17 @@ test.describe('Paired-device chat round trip', () => {
               hostTranscript.locator('.streaming-message'),
             ).toHaveCount(0);
             await expect(
-              peer.getByPlaceholder(/^Type a message/),
+              peer.getByRole('textbox', { name: 'Message', exact: true }),
             ).toBeEnabled();
             await expect(
               peer.getByText('Session record missing.', { exact: true }),
             ).toHaveCount(0);
-            await peer.getByRole('button', { name: 'Chat actions' }).click();
-            await peer
-              .getByRole('menu', { name: 'Chat actions' })
-              .getByRole('menuitem', { name: /^Expand chat/ })
-              .click();
+            await expect(
+              peer.getByRole('button', {
+                name: 'Restore chat size',
+                exact: true,
+              }),
+            ).toBeVisible();
             await peer.screenshot({
               path: testInfo.outputPath('paired-phone-two-turns.png'),
             });
@@ -566,7 +562,7 @@ test.describe('Paired-device chat round trip', () => {
             );
             expect(denied.status()).toBe(401);
             await peer
-              .getByPlaceholder(/^Type a message/)
+              .getByRole('textbox', { name: 'Message', exact: true })
               .fill('Verify access after revocation.');
             await peer
               .getByRole('button', { name: 'Send', exact: true })
@@ -582,7 +578,9 @@ test.describe('Paired-device chat round trip', () => {
               'Only the still-authorized device receives this turn.',
             );
             await expect(
-              viewer.getByText('Connection needs attention', { exact: true }),
+              viewer
+                .locator('[data-chat-status-pill="blocked"]')
+                .filter({ hasText: 'Check connection' }),
             ).toBeVisible({ timeout: 15_000 });
             await expect(hostTranscript).not.toContainText(
               'Only the still-authorized device receives this turn.',
