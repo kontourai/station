@@ -346,7 +346,11 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/components/home/found-engines.ts",
+
+    "src-ui/src/components/home/__tests__/found-engines.test.ts"
   ],
 
   "checks": [
