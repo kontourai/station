@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import {
   AUTOMATION_CHAT_HELD_CODE,
   AUTOMATION_CHAT_HELD_MESSAGE,
+  AUTOMATION_CHAT_HELD_READ_MESSAGE,
 } from '@kontourai/station-contracts/automation';
 import {
   STATION_TASK_BASIS_COLLECTION_VERSION,
@@ -25,6 +26,7 @@ import { describe, expect, type Mock, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { AnswerNarrativeBindingModule } from '../../../services/evidence/answer-narrative-binding-module.js';
 import { createExactAnswerBasisModule } from '../../../services/evidence/exact-answer-basis-module.js';
@@ -40,6 +42,7 @@ import {
 import { createTaskBasisRuntimeComposition } from '../../../services/projects/task-basis-runtime-composition.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 import { createTaskRoutes } from '../tasks.js';
 
@@ -3229,6 +3232,26 @@ describe('a chat an automation rule started (#5869)', () => {
       canReadSession: () => readable,
       readUserInput,
       readAssistantTurn,
+      readToolResult: async ({ sessionId, eventId }) => ({
+        status: 'found' as const,
+        sessionId,
+        eventId,
+        projectSlug: 'project-alpha',
+        result: {
+          resultId: eventId,
+          name: 'shell',
+          terminalStatus: 'success' as const,
+          content: [{ type: 'text' as const, text: 'A tool result' }],
+          truncated: false,
+          omittedParts: 0,
+          omittedTextBytes: 0,
+          omittedMetadataBytes: 0,
+        },
+      }),
+      answerSupportModuleForRequest: () =>
+        ({
+          standing: async () => ({ state: 'unassessed' as const }),
+        }) as never,
       automationChatHold: hold,
     });
     const post = (path: string, body: unknown) =>
@@ -3255,6 +3278,58 @@ describe('a chat an automation rule started (#5869)', () => {
     code: AUTOMATION_CHAT_HELD_CODE,
     error: AUTOMATION_CHAT_HELD_MESSAGE,
   };
+
+  test("the Task's turn, input and tool-result reads refuse another chat's Agent a reference from that chat; its own Agent and a person read them", async () => {
+    const { app, post, ruleTask } = await fixture();
+    for (const body of [
+      { kind: 'turn', sessionId: 'held', turnId: 'turn-1' },
+      { kind: 'user-input', sessionId: 'held', eventId: 'event-1' },
+      { kind: 'tool-result', sessionId: 'held', eventId: 'event-2' },
+    ])
+      expect(
+        (await post(`/${ruleTask.id}/references`, body)).status,
+      ).toBeLessThan(300);
+    const read = (path: string, sessionId?: string) => {
+      const request = new Request(`http://station.test${path}`);
+      if (sessionId)
+        bindStationControlRequestAuthority(request, {
+          kind: 'caller',
+          caller: {
+            sessionId,
+            conversationId: sessionId,
+            assurance: 'bound',
+            principal: {
+              id: STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
+              source: 'session-owner',
+              elevationEligible: true,
+            },
+          },
+          boundOperator: true,
+        });
+      return app.request(request);
+    };
+    for (const route of [
+      'turn-references',
+      'user-input-references',
+      'tool-result-references',
+    ]) {
+      const path = `/${ruleTask.id}/${route}`;
+      const refused = await read(path, 'ordinary');
+      expect(refused.status, route).toBe(403);
+      expect(await readJson(refused), route).toMatchObject({
+        code: AUTOMATION_CHAT_HELD_CODE,
+        error: AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      });
+      for (const caller of ['held', undefined]) {
+        const admitted = await read(path, caller);
+        expect(admitted.status, `${route} ${caller}`).toBe(200);
+        expect(await readJson(admitted)).toMatchObject({
+          success: true,
+          data: [expect.objectContaining({ state: 'available' })],
+        });
+      }
+    }
+  });
 
   test('Add to Task refuses a message from that chat for any other Task, and the rule’s own Task still takes it', async () => {
     const { post, readUserInput, service, ruleTask, other } = await fixture();

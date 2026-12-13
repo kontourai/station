@@ -58,23 +58,30 @@ function app(authority: StationControlRequestAuthority | undefined) {
     conversationId: 'continued',
     providerTurnId: 'turn-1',
   }));
-  const routes = createOrchestrationRoutes({} as never, {
-    eventBus: new EventBus(),
-    logger: { debug: vi.fn(), warn: vi.fn() },
-    resolvePrincipal: () => principal,
-    executeForegroundMessage: executeForegroundMessage as never,
-    continueForegroundMessage: continueForegroundMessage as never,
-    automationChatHold: createAutomationChatHold({
-      conversationForSession: (id) =>
-        SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
-      conversationSessions: (id) =>
-        Object.entries(SESSIONS)
-          .filter(([, conversation]) => conversation === id)
-          .map(([sessionId]) => ({ sessionId })),
-      ruleStartFor: (id) =>
-        id === 'task-rule-task-1' ? { taskId: 'rule-task' } : undefined,
-    }),
-  });
+  // Every caller here may read every chat: any refusal is the hold's.
+  const routes = createOrchestrationRoutes(
+    {
+      canUserReadSession: () => true,
+      hasReadableSession: async () => true,
+    } as never,
+    {
+      eventBus: new EventBus(),
+      logger: { debug: vi.fn(), warn: vi.fn() },
+      resolvePrincipal: () => principal,
+      executeForegroundMessage: executeForegroundMessage as never,
+      continueForegroundMessage: continueForegroundMessage as never,
+      automationChatHold: createAutomationChatHold({
+        conversationForSession: (id) =>
+          SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
+        conversationSessions: (id) =>
+          Object.entries(SESSIONS)
+            .filter(([, conversation]) => conversation === id)
+            .map(([sessionId]) => ({ sessionId })),
+        ruleStartFor: (id) =>
+          id === 'task-rule-task-1' ? { taskId: 'rule-task' } : undefined,
+      }),
+    },
+  );
   const host = new Hono();
   host.use('*', async (c, next) => {
     if (authority) bindStationControlRequestAuthority(c.req.raw, authority);
