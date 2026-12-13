@@ -1638,9 +1638,18 @@ timestamp among those records, normally when its first prompt was queued.
 Station imports a Claude background task notice as a transcript marker
 followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
 tool calls, reply and usage after the notice belong to that turn. Consecutive
-notices reuse the same provider turn while it is waiting for content. Older
+notices reuse the same provider turn while it is waiting for content. A marker
+immediately before a provider start appears with that start when history is
+paged, even if the marker carries the previous turn ID. A person prompt displaces an empty provider turn without adding a reply row. Replay
+also ignores a late terminal for an older empty provider turn when the history
+window includes the start and its displacement. A late duration record for
+an earlier reply completes that reply in place. If the reply is outside the
+history window, the record adds no row and leaves the following turn open.
+Older
 Station imports that stored a notice as prompt text show the corresponding
-marker when replayed. Stored notice origin takes precedence. For rows without
+marker when replayed. Stored notice origin takes precedence, including for truncated notices. When
+a truncated notice body is stored out of line, its bounded preview can supply
+the status label. Truncation alone does not establish notice origin. For rows without
 origin or prompt provenance, replay recognizes standalone Claude notices with
 task ID, status, and summary fields, or Monitor notices with task ID, summary,
 and event fields in that order, optionally followed by Claude's notification

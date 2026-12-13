@@ -52,6 +52,17 @@ bounded replay queues are local to this single transport owner. See the
 [isolated R4a receipt](../design/outside-agent-mcp-r4a-evidence.md) for executed
 faults, real-client checks and topology/release limits.
 
+With a [public catalog source](../../src-server/services/outside-agent/catalog.ts),
+the isolated server can also offer `list_agents`, `get_agent`, `list_models`,
+`list_skills`, `list_registry_skills` and `list_registry_integrations`.
+The source must check audience and plugin visibility for the grant-derived
+caller and supply an explicit global or stable Project scope per entry.
+The adapter rechecks the grant and filters by exact scope before selecting
+public fields. It returns Agent names and slugs, model IDs and optional model
+names, local skill names, and registry IDs. A foreign Agent looks absent.
+The only supported selector is the slug on `get_agent`. An unavailable
+source returns a generic error. The released runtime supplies no source.
+
 The isolated layout composition can also offer `list_project_layouts`.
 It checks the grant's stable Project identity before taking the Project read
 lock, under the lock before reading layouts, and again before publication.
@@ -65,7 +76,9 @@ snapshot before querying message content. File transcripts require a
 separate ownership and artifact-binding check. The result reports incomplete
 coverage for file records, host exclusions and read limits.
 
-The isolated active-work composition also offers `list_active_work`. It
+The isolated activity reader offers `list_active_work` for running or recent
+work and `list_project_activity` for activity without a time filter. The
+latter takes only a page size and cursor and defaults to 25 rows. The reader
 admits rows by the grant's stable Project ID and recorded owner before
 loading projection events or counts. Every Session in a conversation's
 lineage must pass the same scope and inventory checks, which omit ephemeral
@@ -77,9 +90,8 @@ hits a scan limit. The reader checks scope for at most 4,000 inventory-visible
 candidate IDs for the grant's owner and Project and admits up to 2,000.
 At either limit, the host exclusion
 count is a lower bound. Its cursors bind to the grant, token family, grant
-version, Project scope and activity window, and expire when the server
-restarts. Conversation search and the rest of the read catalog follow in
-R4b and R4c. [Active-work reader](../../src-server/services/outside-agent/active-work.ts)
+version, Project scope, tool and activity window. They expire when the server
+restarts. Remaining read tools are tracked in R4c. [Active-work reader](../../src-server/services/outside-agent/active-work.ts)
 
 `O` is one exact configured canonical origin, persisted with the store's Station
 identity. `R` is exactly `O + /mcp`. Issuer changes require an explicit credential

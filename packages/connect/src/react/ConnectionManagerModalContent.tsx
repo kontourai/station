@@ -5,14 +5,17 @@ import {
   type StationCompatibilityResult,
 } from '@kontourai/station-contracts';
 import {
-  captureReturnFocus,
-  restoreReturnFocus,
-} from '@kontourai/station-shared/return-focus';
+  createDialogSurface,
+  dialogBackdropClass,
+  dialogPanelClass,
+} from '@kontourai/station-shared/dialog-surface';
+import '@kontourai/station-shared/dialog-surface.css';
 import {
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -56,7 +59,6 @@ import {
 import { completeVerifiedPairing } from './pairingCompletion';
 import { useConnectionCandidates } from './useConnectionCandidates';
 import { usePairedDeviceCompletion } from './usePairedDeviceCompletion';
-import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
 import './ConnectionManagerModal.css';
 
 // Version drift is rare and this notice carries its own copy; it is split out
@@ -98,8 +100,6 @@ type ConnectionManagerModalContentProps = Omit<
   connectionLabel?: (connection: SavedConnection) => string | undefined;
 };
 
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])';
 export function ConnectionManagerModalContent({
   onClose,
   checkHealth,
@@ -141,12 +141,10 @@ export function ConnectionManagerModalContent({
   const [noCameraFound, setNoCameraFound] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement[] | null>(null);
-  const previousFocusTargetRef = useRef<HTMLElement | null>(null);
-  const returnFocusFrameRef = useRef<number | null>(null);
+  const titleId = useId();
+  const [{ mount, isolateBackground }] = useState(createDialogSurface);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const visualViewportStyle = useResponsiveVisualViewport();
   const {
     connections,
     activeConnection,
@@ -301,114 +299,17 @@ export function ConnectionManagerModalContent({
   }, [panel, refreshCandidates, cancelCandidates]);
 
   useLayoutEffect(() => {
-    // A page is part of the document: nothing to trap, inert or restore.
-    if (isPage) return;
-    if (returnFocusFrameRef.current !== null) {
-      cancelAnimationFrame(returnFocusFrameRef.current);
-      returnFocusFrameRef.current = null;
-    }
-    // The trigger and every ancestor, captured while all of them are still
-    // attached — see `@kontourai/station-shared/return-focus`.
-    // Effect replay starts with focus inside the dialog, so retain the opener.
-    if (
-      previousFocusRef.current === null ||
-      (returnFocusTarget &&
-        returnFocusTarget !== previousFocusTargetRef.current)
-    ) {
-      previousFocusRef.current = captureReturnFocus(returnFocusTarget);
-      previousFocusTargetRef.current = returnFocusTarget ?? null;
-    }
-    const overlay = overlayRef.current;
-    const dialog = dialogRef.current;
-    if (dialog) {
-      for (const candidate of dialog.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-        if (candidate.getClientRects().length === 0) continue;
-        candidate.focus();
-        if (dialog.contains(document.activeElement)) break;
-      }
-      if (!dialog.contains(document.activeElement)) dialog.focus();
-    }
-    const inertedBackground: Array<{
-      element: HTMLElement;
-      inert: boolean;
-      ariaHidden: string | null;
-    }> = [];
-    let activeBranch: HTMLElement | null = dialog?.contains(
-      document.activeElement,
-    )
-      ? overlay
-      : null;
-    while (activeBranch?.parentElement) {
-      const parent: HTMLElement = activeBranch.parentElement;
-      for (const sibling of Array.from(parent.children)) {
-        if (sibling === activeBranch || !(sibling instanceof HTMLElement)) {
-          continue;
-        }
-        inertedBackground.push({
-          element: sibling,
-          inert: sibling.inert,
-          ariaHidden: sibling.getAttribute('aria-hidden'),
-        });
-        sibling.inert = true;
-        sibling.setAttribute('aria-hidden', 'true');
-      }
-      activeBranch = parent;
-      if (parent === document.body) break;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const focusable = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
-      ).filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      for (const { element, inert, ariaHidden } of inertedBackground) {
-        element.inert = inert;
-        if (ariaHidden === null) element.removeAttribute('aria-hidden');
-        else element.setAttribute('aria-hidden', ariaHidden);
-      }
-      // Restore through the shared module rather than this file's own copy
-      // (station#1245). `if (previousFocus?.isConnected) previousFocus.focus()`
-      // carried both #1126 gaps, and this modal is where the second one is
-      // easiest to hit: the loop above inerts every ancestor branch outside the
-      // overlay, so a surviving ancestor can have a perfectly ordinary computed
-      // style and still refuse focus — the case `tests/dialog-return-focus.spec
-      // .ts` names this component for. It also has the first gap for real:
-      // `OnboardingGate` renders this modal from its unreachable-host screen,
-      // and a successful connect unmounts that whole screen, trigger included,
-      // so `isConnected` is false and nothing at all happened.
-      //
-      // What is load-bearing here is the *deferral*, not the statement order.
-      // Fault injection: moving this call above the un-inert loop changes
-      // nothing — the loop is synchronous and the restore is a frame later, so
-      // it still sees an un-inerted tree, and the browser suite correctly
-      // refuses to fail. Making the restore synchronous instead does fail it,
-      // in Chromium only: every surviving ancestor is still `inert`, refuses
-      // focus, and the walk runs out. Do not "simplify" this to
-      // `applyReturnFocus`.
-      const chain = previousFocusRef.current ?? [];
-      returnFocusFrameRef.current = restoreReturnFocus(chain, overlay);
-    };
-  }, [returnFocusTarget, isPage]);
+    if (isPage || !overlayRef.current || !dialogRef.current) return;
+    return mount({
+      backdrop: overlayRef.current,
+      panel: dialogRef.current,
+      onClose: () => onCloseRef.current(),
+      returnFocusTarget,
+    });
+  }, [isPage, mount, returnFocusTarget]);
+  useEffect(() => {
+    if (!isPage) isolateBackground();
+  });
 
   // Move panel focus after the dialog captures its opener.
   useLayoutEffect(() => {
@@ -1283,22 +1184,17 @@ export function ConnectionManagerModalContent({
     );
 
   return (
-    // biome-ignore lint/a11y: Backdrop click dismissal has an equivalent document-level Escape handler; the backdrop itself must not enter the tab order.
     <div
       ref={overlayRef}
-      className="station-connect-modal-overlay"
-      style={visualViewportStyle}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className={`${dialogBackdropClass} station-connect-modal-overlay`}
     >
       <div
-        ref={dialogRef}
-        className={`station-connect-modal-panel${panel === 'pair-host' ? ' station-connect-modal-panel--sheet' : ''}`}
         role="dialog"
-        tabIndex={-1}
         aria-modal="true"
-        aria-labelledby="station-connect-modal-title"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
+        className={`${dialogPanelClass} station-connect-modal-panel${panel === 'pair-host' ? ' station-dialog-panel--sheet' : ''}`}
       >
         <div className="station-connect-modal-header">
           {panel === 'discover' && (
@@ -1323,7 +1219,7 @@ export function ConnectionManagerModalContent({
               tabIndex={
                 panel === 'request-access' && candidateTarget ? -1 : undefined
               }
-              id="station-connect-modal-title"
+              id={titleId}
               className="station-connect-modal-title"
             >
               {panel === 'pair-host' && focusRequestId

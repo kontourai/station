@@ -1,6 +1,5 @@
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
-  type ChildWorkDisplayStatus,
   type ChildWorkItem,
   childWorkCutOff,
   childWorkDisplayStatus,
@@ -31,13 +30,13 @@ import {
   ArrowDownGlyph,
   ArrowRightGlyph,
   CheckGlyph,
-  CloseGlyph,
   TerminalGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
 import { ChildWorkActivity } from './ChildWorkActivity';
 import { ChildWorkIdentity } from './ChildWorkIdentity';
-import { ChildWorkInstructionPanel } from './ChildWorkInstructionPanel';
+import { LazyChildWorkInstructionPanel } from './LazyChildWorkInstructionPanel';
 import { LazyMarkdown } from './LazyMarkdown';
 import './SubagentTranscriptCard.css';
 
@@ -75,28 +74,6 @@ export function subagentSummaryPreview(markdown: string): string {
     .slice(firstIndex + 1)
     .find((line) => LIST_ITEM.test(line.trim()) && plainMarkdownLine(line));
   return item ? `${first} ${plainMarkdownLine(item)}` : first;
-}
-
-function StatusGlyph({
-  status,
-  cutOff,
-}: {
-  status: ChildWorkDisplayStatus;
-  cutOff: boolean;
-}) {
-  if (status === 'running')
-    return <span className="subagent-card__spinner" aria-hidden="true" />;
-  // Finished, but its reply stopped at the output limit: not a plain check.
-  if (cutOff) return <WarningGlyph />;
-  if (status === 'completed') return <CheckGlyph />;
-  if (status === 'failed') return <CloseGlyph />;
-  // A stop someone made is an outcome; the dashed ring is kept for the two
-  // observations of an absence (no result, an unconfirmed stop).
-  if (status === 'cancelled')
-    return <span className="subagent-card__stopped" aria-hidden="true" />;
-  // Its engine died under it: an observed end, so a solid mark, not a ring.
-  if (status === 'interrupted') return <WarningGlyph />;
-  return <span className="subagent-card__hollow" aria-hidden="true" />;
 }
 
 export function DelegatedWorkCard({
@@ -173,6 +150,7 @@ export function DelegatedWorkCard({
   const cutOff = childWorkCutOff(item);
   const status = childWorkDisplayStatus(item);
   const statusLabel = childWorkStatusLabel(item);
+  const statusGlyph = workStatusGlyph(statusLabel);
   // A cut-off child is not a finished one: it keeps its own styling.
   const statusKey = cutOff ? 'cut-off' : status;
 
@@ -213,7 +191,15 @@ export function DelegatedWorkCard({
               <span
                 className={`subagent-card__status subagent-card__status--${statusKey}`}
               >
-                <StatusGlyph status={status} cutOff={cutOff} />
+                {statusGlyph ? (
+                  <LiveStatusGlyph kind={statusGlyph} animate={false} />
+                ) : status === 'completed' ? (
+                  <CheckGlyph />
+                ) : status === 'interrupted' ? (
+                  <WarningGlyph />
+                ) : (
+                  <span className="subagent-card__hollow" aria-hidden="true" />
+                )}
                 {statusLabel}
               </span>
             </span>
@@ -319,7 +305,7 @@ export function DelegatedWorkCard({
             </pre>
           )}
           {item.producer === 'engine-subagent' && isAgent && (
-            <ChildWorkInstructionPanel
+            <LazyChildWorkInstructionPanel
               threadId={item.reporterThreadId}
               childId={item.childId}
               turnId={item.controls?.steer?.turnId}
