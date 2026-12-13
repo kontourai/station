@@ -143,11 +143,13 @@ and optional `unrecordedLimited`.
   the recorded repository. A permissions error verifying a registered
   folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
-  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+  kept. The 1,024-chat limit uses the Project recorded when the worktree first
+  started. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
-  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts, checkouts containing a chat's recorded working folder or the
+  working folder configured on an unstarted Task, and
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
@@ -183,6 +185,8 @@ is still outstanding. A person-triggered `?retry=1` rechecks partial,
 unreadable and busy results and can restart an idle measurement.
 `complete` is false while a reported folder is queued. The list read has
 five seconds and returns the same 503 as the list route when it fails.
+The size request can reuse a recent Git listing for the same worktrees.
+It checks chat access and the checkout paths again before queuing measurements.
 The request does not wait for the size reader.
 
 ### Session worktree settlement
@@ -333,11 +337,23 @@ Preview adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
-with private, no-store caching. The PUT accepts exactly `{settled:boolean}`,
+with private, no-store caching. The PUT accepts `{settled:boolean}`,
 rechecks conversation read admission and current authority before persisting,
 and returns `{success:true}`. Invalid input returns 400; missing person or stale
 authority returns 403; an unreadable conversation returns 404. A disabled
 preview returns 404 with `code:feature_preview_disabled` and a Settings link.
+
+The GET also includes `snoozeSnapshot` and `snoozes:{[conversationId]:{until,revision}}`.
+Each entry records a wake time in epoch milliseconds, or `null` after a wake.
+To snooze or wake instead of settling, PUT
+`{snoozeUntil:number|null,expectedRevision:number,snapshot:number}` under the same admission
+checks. Send the last `snoozeSnapshot` as `snapshot` and the chat's revision,
+or zero for a missing record. A snapshot from before a request or failure on
+that chat, or from before a Station restart, is stale.
+The time must be in the future and within 30 days. A stale revision returns
+409. Read again and keep the Station's choice. A request, failure or stop
+wakes the chat for everyone who snoozed it. Deleting the chat removes its
+snooze records.
 
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
