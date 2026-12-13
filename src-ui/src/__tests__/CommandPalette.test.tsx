@@ -1,3 +1,4 @@
+import type { ApprovalAttentionItem } from '@kontourai/station-contracts/attention';
 /**
  * @vitest-environment jsdom
  */
@@ -2064,7 +2065,10 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     }
   });
 
-  test("seed-composer captures the navigationStore-active chat's draft and applies through its CAS", async () => {
+  test.each([
+    { edited: false, outcome: 'seeds the active draft' },
+    { edited: true, outcome: 'preserves an edit made before dispatch' },
+  ])('seed-composer $outcome', async ({ edited }) => {
     activeChatsStore.initChat('chat-1', {
       agentSlug: 'demo-agent',
       agentName: 'Demo',
@@ -2096,6 +2100,12 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       await typeQuery('Draft with demo');
       fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
 
+      // Stay in the click's turn, before even a cached import can resolve.
+      if (edited) {
+        act(() => {
+          activeChatsStore.updateChat('chat-1', { input: 'My newer draft' });
+        });
+      }
       await vi.waitFor(() =>
         expect(pluginCommandRunMock).toHaveBeenCalledTimes(1),
       );
@@ -2111,9 +2121,9 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         sessionId: 'chat-1',
         text: 'Hello from demo',
       });
-      expect(applied).toBe(true);
+      expect(applied).toBe(!edited);
       expect(activeChatsStore.getSnapshot()['chat-1'].input).toBe(
-        'Hello from demo',
+        edited ? 'My newer draft' : 'Hello from demo',
       );
     } finally {
       activeChatsStore.removeChat('chat-1');
@@ -2399,9 +2409,32 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
   });
 
-  test.each([true, false])(
-    'Ask Station honors Chat workspace (%s) and opens a new chat draft',
-    async (chatWorkspace) => {
+  test('Enter opens the exact app match ahead of weaker Settings matches', async () => {
+    appsMock = [{ id: appId, slug: 'permis', name: 'Permis' }];
+    await renderCommandPalette({ chatWorkspace: true });
+    open();
+    await typeQuery('permis');
+    const settings = await screen.findByRole('group', { name: 'Settings' });
+    expect(
+      within(settings).getByRole('option', { name: /^Permissions/ }),
+    ).toBeTruthy();
+    const best = screen.getByRole('option', { name: /^Permis\s*App/ });
+    const input = screen.getByRole('combobox');
+    expect(screen.getAllByRole('option')[0]).toBe(best);
+    expect(input.getAttribute('aria-activedescendant')).toBe(best.id);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/boards/permis');
+  });
+
+  test.each([
+    [true, 'click'],
+    [true, 'Enter'],
+    [true, 'Meta+Enter'],
+    [true, 'Ctrl+Enter'],
+    [false, 'click'],
+  ] as const)(
+    'Ask Station honors Chat workspace (%s) and opens a new chat draft with %s',
+    async (chatWorkspace, activation) => {
       const { OPEN_NEW_CHAT_EVENT } = await import('../lib/newChatIntent');
       const received: Array<{ initialPrompt?: string }> = [];
       const listener = (event: Event) => {
@@ -2428,10 +2461,30 @@ describe('CommandPalette regrouped (navigation-22)', () => {
           target: { value: 'why is my engine offline' },
         });
         const ask = await screen.findByRole('option', {
-          name: 'Ask Station about “why is my engine offline”',
+          name: chatWorkspace
+            ? /^Ask Station: “why is my engine offline”/
+            : 'Ask Station about “why is my engine offline”',
         });
         expect(screen.getAllByRole('option')).toEqual([ask]);
-        fireEvent.click(ask);
+        if (chatWorkspace) {
+          expect(
+            within(ask).getByText('Open a new chat draft with your question'),
+          ).toBeTruthy();
+          expect(within(ask).getByText(/^(⌘|Ctrl\+)Enter$/)).toBeTruthy();
+          const input = screen.getByRole('combobox');
+          expect(input.getAttribute('aria-activedescendant')).toBe(ask.id);
+          fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+          expect(received).toEqual([]);
+        }
+        if (activation === 'click') {
+          fireEvent.click(ask);
+        } else {
+          fireEvent.keyDown(screen.getByRole('combobox'), {
+            key: 'Enter',
+            metaKey: activation === 'Meta+Enter',
+            ctrlKey: activation === 'Ctrl+Enter',
+          });
+        }
 
         expect(received).toEqual([
           expect.objectContaining({
@@ -2553,6 +2606,74 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(footer.textContent).toContain('Type > for actions only');
   });
 });
+
+test.each([false, true])(
+  'groups permission results and reports waiting chats only for resolvable approvals (unknown approval: %s)',
+  async (unknownApproval) => {
+    const chatId = 'waiting-chat';
+    const conversationId = 'waiting-conversation';
+    const approval = (
+      id: string,
+      sessionId?: string,
+    ): ApprovalAttentionItem => ({
+      id,
+      kind: 'approval',
+      title: 'Allow command',
+      createdAt: '2026-12-12T00:00:00Z',
+      updatedAt: '2026-12-12T00:00:00Z',
+      sessionId,
+      source: { notificationId: id, notificationSource: 'approval-inbox' },
+      actions: [{ id: 'approve', label: 'Approve' }],
+    });
+    activeChatsStore.initChat(chatId, {
+      agentSlug: 'demo-agent',
+      agentName: 'Demo',
+      conversationId,
+      title: 'Waiting chat',
+    });
+    attentionProjection = {
+      items: [
+        approval('approval-1', chatId),
+        approval('approval-2', conversationId),
+        ...(unknownApproval ? [approval('approval-3', 'unknown')] : []),
+      ],
+    };
+    try {
+      await renderCommandPalette({ chatWorkspace: true });
+      open();
+      await typeQuery('permis');
+      const groups = screen.getAllByRole('group');
+      expect(groups[0]).toBe(screen.getByRole('group', { name: 'Settings' }));
+      expect(groups[1]).toBe(screen.getByRole('group', { name: 'Actions' }));
+      expect(
+        within(groups[0]).getByRole('option', {
+          name: /^Permissions.*default mode, allowed commands, network/,
+        }),
+      ).toBeTruthy();
+      expect(
+        within(groups[1]).getByRole('option', {
+          name: unknownApproval
+            ? /Review pending approvals.*3 approvals are waiting on you/
+            : /Review pending approvals.*1 chat is waiting on you/,
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('option', { name: /^Ask Station/ })).toBeNull();
+
+      await typeQuery('>permis');
+      const input = screen.getByRole('combobox');
+      expect(screen.queryByRole('group', { name: 'Settings' })).toBeNull();
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getByRole('option', { name: /^Review pending approvals/ }).id,
+      );
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/notifications', {
+        category: 'approval',
+      });
+    } finally {
+      activeChatsStore.removeChat(chatId);
+    }
+  },
+);
 
 test('permission search finds the Settings page and opens the active chat’s existing mode picker', async () => {
   const chatId = 'palette-permission-chat';

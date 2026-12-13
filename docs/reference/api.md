@@ -333,11 +333,23 @@ Preview adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
-with private, no-store caching. The PUT accepts exactly `{settled:boolean}`,
+with private, no-store caching. The PUT accepts `{settled:boolean}`,
 rechecks conversation read admission and current authority before persisting,
 and returns `{success:true}`. Invalid input returns 400; missing person or stale
 authority returns 403; an unreadable conversation returns 404. A disabled
 preview returns 404 with `code:feature_preview_disabled` and a Settings link.
+
+The GET also includes `snoozeSnapshot` and `snoozes:{[conversationId]:{until,revision}}`.
+Each entry records a wake time in epoch milliseconds, or `null` after a wake.
+To snooze or wake instead of settling, PUT
+`{snoozeUntil:number|null,expectedRevision:number,snapshot:number}` under the same admission
+checks. Send the last `snoozeSnapshot` as `snapshot` and the chat's revision,
+or zero for a missing record. A snapshot from before a request or failure on
+that chat, or from before a Station restart, is stale.
+The time must be in the future and within 30 days. A stale revision returns
+409. Read again and keep the Station's choice. A request, failure or stop
+wakes the chat for everyone who snoozed it. Deleting the chat removes its
+snooze records.
 
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
@@ -1125,10 +1137,13 @@ rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host; its success does not establish repository permissions. Discord
+on the host. Its success does not establish repository permissions. GitHub
+reports `unsupported` for automatic issue status updates and closure on
+Task changes, regardless of sign-in. Discord
 reports gateway state, and webhooks report configuration and active start
-grants; neither proves delivery. Slack is not implemented, and Linear and Jira
-are waiting on tracker support. Probe diagnostics do not expose credentials.
+grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
+`unsupported` for reads, writes, status changes and closing issues until Station
+can connect a person's account to the Project. Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`

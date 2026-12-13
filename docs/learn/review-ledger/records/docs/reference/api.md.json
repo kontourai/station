@@ -692,7 +692,11 @@
 
     "packages/contracts/src/project-worktree-sizes.ts",
 
-    "src-server/services/infra/station-storage.ts"
+    "src-server/services/infra/station-storage.ts",
+
+    "src-server/services/integrations/integration-status-service.ts",
+
+    "src-server/routes/integrations/__tests__/integration-status-routes.test.ts"
   ],
 
   "checks": [
