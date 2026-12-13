@@ -928,7 +928,7 @@ const matrixRequests = [
         taskId: 'fixture-task',
         ...lifecycleReference,
         requestType: 'approval',
-        allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
+        allowedDecisions: approvalDecisions(),
         callerCanRespond: true,
       },
     },
@@ -946,7 +946,7 @@ const matrixRequests = [
         taskId: 'fixture-task',
         requestId: lifecycleReference.requestId,
         requestType: 'approval',
-        allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
+        allowedDecisions: approvalDecisions(),
         callerCanRespond: true,
       },
     },
@@ -1071,8 +1071,8 @@ const decideControls: Record<
   string,
   { button: string; path: string; body?: unknown }
 > = {
-  'exact approval': { button: 'Allow once', ...exactDecision },
-  'lifecycle review': { button: 'Allow once', ...exactDecision },
+  'exact approval': { button: 'Approve once', ...exactDecision },
+  'lifecycle review': { button: 'Approve once', ...exactDecision },
   question: {
     button: 'Send answer',
     path: '/api/orchestration/chat',
@@ -1084,8 +1084,11 @@ const decideControls: Record<
       expectedInputRequest: lifecycleReference,
     },
   },
-  'peer review': { button: 'Allow', ...peerDecision },
-  'peer review with a request id only': { button: 'Allow', ...peerDecision },
+  'peer review': { button: 'Allow once', ...peerDecision },
+  'peer review with a request id only': {
+    button: 'Allow once',
+    ...peerDecision,
+  },
   'peer input': {
     button: 'Send answer',
     path: '/api/orchestration/delegations/fixture-task/continue',
@@ -1272,7 +1275,7 @@ test.each(invariantCases)(
                 ?.textContent,
               controls: within(row)
                 .queryAllByRole('button', {
-                  name: /^(Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
+                  name: /^(Approve once|Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
                 })
                 .map((button) => button.textContent),
             })),
