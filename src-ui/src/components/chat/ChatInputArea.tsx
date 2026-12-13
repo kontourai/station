@@ -438,6 +438,7 @@ interface ChatInputAreaProps {
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
+  agentIconEngine?: string;
   /**
    * How the Agent is reached ("via model-proxy (home-server)"), when it is
    * not direct. Kept apart from the name so a narrow composer drops it first
@@ -653,6 +654,7 @@ type ChildReplyProps = Pick<
   | 'currentModel'
   | 'executionEngineId'
   | 'agentIcon'
+  | 'agentIconEngine'
 > &
   Partial<ChildImageControls> & { childReply: true };
 
@@ -801,6 +803,7 @@ function ChatInputAreaContent({
   secondaryActions,
   agentLabel,
   agentIcon,
+  agentIconEngine,
   agentRoute,
   workspaceRefused = false,
   sendRefused = false,
@@ -2401,7 +2404,11 @@ function ChatInputAreaContent({
             <AgentModelChip
               buttonRef={modelButtonRef}
               agentMark={agentIcon}
-              engineId={sessionEngineId}
+              engineId={
+                agentIcon && agentIconEngine === sessionEngineId
+                  ? undefined
+                  : sessionEngineId
+              }
               model={modelLabel}
               effort={effortLabel}
               label={modelAccessibleLabel}

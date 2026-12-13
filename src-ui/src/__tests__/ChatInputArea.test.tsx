@@ -353,7 +353,7 @@ describe('ChatInputArea', () => {
     const speed = within(picker.getByRole('group', { name: 'Speed' }));
     expect(
       speed.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
-    ).toEqual(['', 'standard', 'fast']);
+    ).toEqual(['standard', 'fast']);
   });
 
   test('a picker without a display label still offers model choices', async () => {
@@ -3163,10 +3163,10 @@ test('reply setup names a requested effort after the model, never a guessed one'
   });
   const trigger = screen.getByRole('button', { name: /^Agent & model/ });
   expect(
-    trigger.querySelector('.composer-run-control__label')?.textContent,
-  ).toBe('Opus · High');
+    trigger.querySelector('.agent-model-trigger__model')?.textContent,
+  ).toBe('Opus');
   expect(trigger.getAttribute('aria-label')).toMatch(
-    /^Claude Code · Opus · High/,
+    /^Agent & model: Claude Code, Opus, high effort/,
   );
   cleanup();
 
@@ -3181,7 +3181,7 @@ test('reply setup names a requested effort after the model, never a guessed one'
   expect(
     screen
       .getByRole('button', { name: /^Agent & model/ })
-      .querySelector('.composer-run-control__label')?.textContent,
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Opus');
 });
 

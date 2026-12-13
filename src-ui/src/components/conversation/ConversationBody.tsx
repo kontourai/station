@@ -158,7 +158,7 @@ import {
   ConversationStats,
 } from '../conversation-stats/ConversationStats';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
-import { AgentIcon } from '../icons/AgentIcon';
+import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { StatusChip } from '../StatusChip';
@@ -3553,6 +3553,7 @@ function LiveConversationBody({
                 : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
+            agentIconEngine={agent && agentIconEngineId(agent)}
             agentLabel={
               stagedSelection?.agent.name ??
               agent?.name ??

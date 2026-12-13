@@ -185,7 +185,7 @@ export function AgentModelPicker({
   ).filter((model) => model.available !== false);
   const choose = (model: SelectableModel, keepOpen: boolean) => {
     const owner = owners.get(model);
-    if (owner)
+    if (owner !== undefined)
       chooseModelRoute(model, (route) =>
         onSelect({ agentSlug: owner, model: route }, { keepOpen }),
       );
@@ -320,7 +320,7 @@ export function AgentModelPicker({
       runtimeOptions={runtimeOptions ?? {}}
       disabled={selectedModel?.available === false || !!confirmation}
       effortPresentation="choices"
-      agentEngineScoped={section === 'options'}
+      agentEngineScoped
       section={section}
       onRuntimeOptionChange={onRuntimeOptionChange}
     />
