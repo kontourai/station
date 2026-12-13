@@ -14,7 +14,8 @@ can read that answer, without signing in, until it expires or you revoke it.
    Station keeps no second copy of the link, so copy it before you close the
    dialog.
 
-**Share answer** appears only for answers that carry provenance. You cannot
+**Share answer** appears only for answers that carry provenance, and not in a
+chat an automation rule started ([automations](automations.md)). You cannot
 share from the desktop or phone app, or from an address that is not an
 ordinary `http` or `https` address; open Station in a browser at a reachable
 address first. A browser that is not paired yet is offered pairing first, and
