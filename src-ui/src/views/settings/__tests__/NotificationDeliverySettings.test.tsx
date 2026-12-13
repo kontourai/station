@@ -15,13 +15,20 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(),
   },
   devices: [] as Array<{ id: string; name: string; revokedAt: number | null }>,
+  deviceError: null as Error | null,
+  retryDevices: vi.fn(),
   mutate: vi.fn(),
   patch: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
   useNotificationPreferencesQuery: () => state.preferences,
-  usePairedDevicesQuery: () => ({ data: state.devices }),
+  usePairedDevicesQuery: () => ({
+    data: state.deviceError ? undefined : state.devices,
+    error: state.deviceError,
+    fetchStatus: 'idle',
+    refetch: state.retryDevices,
+  }),
   useUpdateNotificationPreferencesMutation: () => ({
     mutate: state.mutate,
     isPending: false,
@@ -51,6 +58,8 @@ function patched(): Record<string, unknown> {
 beforeEach(() => {
   state.mutate.mockReset();
   state.patch.mockReset();
+  state.deviceError = null;
+  state.retryDevices.mockReset();
   state.preferences = {
     isLoading: false,
     error: null,
@@ -94,6 +103,73 @@ describe('NotificationDeliverySettings', () => {
     render(<NotificationDeliverySettings />);
     fireEvent.click(screen.getByLabelText('Quiet hours'));
     expect(patched()).toEqual({ quietHours: null });
+  });
+
+  test('changing urgent delivery preserves the quiet window', () => {
+    const quietHours = {
+      start: '21:30',
+      end: '06:00',
+      allowAttention: false,
+      timeZone: 'Europe/Berlin',
+    };
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      quietHours,
+    };
+    render(<NotificationDeliverySettings />);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: /Let urgent requests through/ }),
+    );
+    expect(patched()).toEqual({
+      quietHours: { ...quietHours, allowAttention: true },
+    });
+  });
+
+  test('hiding content keeps the selected alert level on that device', () => {
+    state.devices.push({ id: 'second', name: 'Tablet', revokedAt: null });
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      perSurface: {
+        'device:phone': { minUrgency: 'failed', hideContent: false },
+      },
+    };
+    render(<NotificationDeliverySettings />);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Hide content on Pixel' }),
+    );
+    expect(patched()).toEqual({
+      perSurface: {
+        'device:phone': { minUrgency: 'failed', hideContent: true },
+      },
+    });
+  });
+
+  test('a failed device list offers its own retry and leaves quiet hours usable', () => {
+    state.deviceError = new Error('HTTP 503');
+    render(<NotificationDeliverySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.retryDevices).toHaveBeenCalledOnce();
+    expect(state.preferences.refetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quiet hours' }));
+    expect(patched()).toHaveProperty('quietHours.start', '22:00');
+  });
+
+  test('changing the quiet hours end keeps the start and zone', () => {
+    const quietHours = {
+      start: '22:00',
+      end: '07:00',
+      timeZone: 'Europe/Berlin',
+      allowAttention: true,
+    };
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      quietHours,
+    };
+    render(<NotificationDeliverySettings />);
+    fireEvent.change(screen.getByLabelText('Quiet hours end'), {
+      target: { value: '08:30' },
+    });
+    expect(patched()).toEqual({ quietHours: { ...quietHours, end: '08:30' } });
   });
 
   test('a quiet window that would be empty is not saved', () => {

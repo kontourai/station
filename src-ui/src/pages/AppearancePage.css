@@ -34,6 +34,7 @@
    rates at least 4.5:1 on every theme surface. */
 :is(
   .appearance-mode__option,
+  .appearance-text-size__option,
   .appearance-theme,
   .appearance-choice,
   .appearance-accent
@@ -365,6 +366,12 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--k-space-2);
+}
+
+.appearance-text-size__option {
+  min-height: var(--touch-target-min, 0px);
+  flex-basis: auto;
+  padding-inline: var(--k-space-1);
 }
 
 .appearance-font__custom {

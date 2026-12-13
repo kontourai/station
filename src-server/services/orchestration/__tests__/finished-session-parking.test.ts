@@ -69,7 +69,7 @@ class EngineProcessAdapter extends GateTestAdapter {
   /** Each turn's invocation, which its terminal reports as the engine's does. */
   readonly invocations = new Map<string, string>();
   openWork = new Set<string>();
-  /** What the engine says keeps it from the finished-session park only. */
+  /** What the engine says keeps it from an early park. */
   earlyParkRefusals = new Map<string, string>();
   private nextProcess = 1;
 
@@ -83,6 +83,12 @@ class EngineProcessAdapter extends GateTestAdapter {
     Object.assign(this.metadata, { durability: STEERING_ENGINE_DURABILITY });
     if (reportsAllOpenWork)
       Object.assign(this.metadata, { openEngineWork: 'complete' });
+  }
+
+  nativeSessionIdentity(cursor: unknown) {
+    const id = (cursor as { claudeSessionId?: string } | undefined)
+      ?.claudeSessionId;
+    return id ? { sessionId: id } : undefined;
   }
 
   override async startSession(
@@ -102,6 +108,7 @@ class EngineProcessAdapter extends GateTestAdapter {
       provider: this.provider,
       threadId: input.threadId,
       status: 'ready',
+      persistSession: input.persistSession,
       resumeCursor: {
         claudeSessionId: resumedFrom ?? `native-${input.threadId}`,
       },
@@ -236,6 +243,8 @@ async function boot({
   finishedSessionParkAfterMs?: number;
   idleSessionParkAfterMs?: number;
   reportsAllOpenWork?: boolean;
+  requireTenantExecutionContext?: () => boolean;
+  resumeCursorSupport?: () => boolean;
 } = {}) {
   const store = new EventStore(
     join(makeTempDir('station-finished-park-'), 'orchestration.sqlite'),
@@ -288,11 +297,19 @@ async function boot({
     );
     return accepted;
   };
-  const start = async (threadId = `thread-${randomUUID()}`) => {
+  const start = async (
+    threadId = `thread-${randomUUID()}`,
+    persistSession = true,
+  ) => {
     await service.dispatch(
       {
         type: 'startSession',
-        input: { threadId, provider: 'claude', metadata: { ...OWNER } },
+        input: {
+          threadId,
+          provider: 'claude',
+          metadata: { ...OWNER },
+          persistSession,
+        },
       },
       OWNER,
     );
@@ -494,6 +511,168 @@ describe('workload memory and the Session lifecycle', () => {
     });
     await expect(service.sweepIdleSessions()).resolves.toEqual([idle]);
     expect(adapter.stopped).toEqual([idle]);
+  });
+});
+
+describe('warm personal chats', () => {
+  async function chats(count: number, options?: Parameters<typeof boot>[0]) {
+    const world = await boot(options);
+    for (let index = 0; index < count; index++) {
+      const id = await world.start(`chat-${index}`);
+      await world.runTurn(id, 'person');
+    }
+    return world;
+  }
+
+  test('after the grace, keeps the four most recently used engines and resumes a displaced chat in place', async () => {
+    const { adapter, lifecycle, runTurn, service, store } = await chats(6);
+    await runTurn('chat-0', 'person');
+    const warm = adapter.processes.get('chat-0');
+    await expect(
+      service.sweepIdleSessions(Date.now() + 60_000),
+    ).resolves.toEqual([]);
+    expect(adapter.stopped).toEqual([]);
+
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual(['chat-1', 'chat-2']);
+    expect([...adapter.processes.keys()]).toEqual([
+      'chat-0',
+      'chat-3',
+      'chat-4',
+      'chat-5',
+    ]);
+    expect(await lifecycle('chat-1')).toBe('idle');
+    expect(
+      store
+        .listEvents('chat-1')
+        .some((e) => e.payload.method === 'session.exited'),
+    ).toBe(false);
+    await runTurn('chat-0', 'person');
+    expect(adapter.sent.at(-1)?.processId).toBe(warm?.id);
+    await runTurn('chat-1', 'person');
+    expect(adapter.started).toHaveLength(7);
+    expect(adapter.started.at(-1)?.resumedFrom).toBe('native-chat-1');
+    expect(adapter.sent.at(-1)?.processId).toBe(adapter.started.at(-1)?.id);
+  });
+
+  test('keeps pending follow-ups, unpersisted chats and adapter refusals outside the warm count', async () => {
+    const { adapter, service, start, runTurn, store } = await chats(8);
+    adapter.earlyParkRefusals.set('chat-0', 'scheduled wakeup');
+    store.threadInboxStore().submit({
+      conversationId: 'chat-1',
+      clientTurnId: randomUUID(),
+      payload: { message: 'next', actor: OWNER },
+      now: Date.now(),
+    });
+    adapter.push('chat-2', {
+      method: 'extension.notification',
+      namespace: 'claude-code',
+      type: 'provider/follow-up-pending',
+      payload: { pending: true },
+    });
+    await vi.waitFor(() =>
+      expect(service.readFinishedAlertHold('chat-2')).toContain(
+        'follow-up-pending',
+      ),
+    );
+    await runTurn(await start('ephemeral', false), 'person');
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual(['chat-3']);
+    expect(adapter.stopped).toEqual(['chat-3']);
+  });
+
+  test('running turns, approvals and child work never displace a warm chat', async () => {
+    const { adapter, lifecycle, service } = await chats(8);
+    const reporter = {
+      producer: 'engine-subagent',
+      reporterThreadId: 'chat-5',
+    };
+    adapter.push('chat-5', {
+      method: 'child-work.updated',
+      delta: {
+        kind: 'snapshot',
+        ...reporter,
+        running: [
+          {
+            ...reporter,
+            childId: 'child',
+            status: 'running',
+            workKind: 'agent',
+          },
+        ],
+      },
+    });
+    adapter.push('chat-6', {
+      method: 'request.opened',
+      requestId: 'request-1',
+      requestType: 'approval',
+    });
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: 'chat-7',
+          input: 'more work',
+          clientTurnId: randomUUID(),
+        },
+      },
+      { ...OWNER, clientOrigin: person },
+    );
+    await vi.waitFor(async () => {
+      expect(await lifecycle('chat-7')).toBe('running');
+      expect(await lifecycle('chat-6')).toBe('review_pending');
+      expect(service.readFinishedAlertHold('chat-5')).toContain('child-agent');
+    });
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual(['chat-0']);
+    expect(adapter.stopped).toEqual(['chat-0']);
+  });
+
+  test('rechecks pending work and activity while another engine stops', async () => {
+    const { adapter, service, runTurn } = await chats(7);
+    const stop = adapter.stopSession.bind(adapter);
+    vi.spyOn(adapter, 'stopSession').mockImplementationOnce(async (id) => {
+      adapter.earlyParkRefusals.set('chat-1', 'housekeeping');
+      await runTurn('chat-2', 'person');
+      await stop(id);
+    });
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual(['chat-0']);
+    expect(adapter.stopped).toEqual(['chat-0']);
+  });
+
+  test.each([
+    { idleSessionParkAfterMs: 0 },
+    { idleSessionParkAfterMs: 600_000 },
+    { reportsAllOpenWork: false },
+    { resumeCursorSupport: () => false },
+  ])('respects idle overrides and provider limits %o', async (options) => {
+    const { adapter, service } = await chats(5, options);
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual([]);
+    expect(adapter.stopped).toEqual([]);
+  });
+
+  test('requires a personal Station and a cursor the adapter can recognize', async () => {
+    let hosted = false;
+    const { adapter, service } = await chats(5, {
+      requireTenantExecutionContext: () => hosted,
+    });
+    hosted = true;
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual([]);
+    hosted = false;
+    vi.spyOn(adapter, 'nativeSessionIdentity').mockReturnValue(undefined);
+    await expect(
+      service.sweepIdleSessions(Date.now() + 180_000),
+    ).resolves.toEqual([]);
+    expect(adapter.stopped).toEqual([]);
   });
 });
 

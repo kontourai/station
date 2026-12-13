@@ -126,7 +126,7 @@ describe('integration status route', () => {
     for (const probe of probes) expect(probe.run).toHaveBeenCalledOnce();
   });
 
-  test('reports live probe results, failures, and unavailable upstream actions', async () => {
+  test('reports live probes, failures and missing tracker account connections', async () => {
     const exec = vi.fn(async () => {
       throw Object.assign(new Error('not signed in'), { code: 4 });
     });
@@ -188,14 +188,16 @@ describe('integration status route', () => {
       ),
     ).toBe(true);
     for (const provider of ['linear', 'jira']) {
-      expect(
-        byProvider[provider].actions.every(
-          (item) =>
-            item.state === 'waiting-on-provider' &&
-            item.reason.includes('#1508') &&
-            item.reason.includes('#1510'),
-        ),
-      ).toBe(true);
+      expect(byProvider[provider].actions).toEqual(
+        ['read', 'write', 'update-status', 'close-issue'].map((action) => ({
+          action,
+          computedBy: `${provider}.integration`,
+          state: 'unsupported',
+          reason: expect.stringContaining(
+            `your ${provider === 'linear' ? 'Linear' : 'Jira'} account`,
+          ),
+        })),
+      );
     }
     expect(discord).toHaveBeenCalledOnce();
     expect(webhook).toHaveBeenCalledOnce();
@@ -517,6 +519,18 @@ test('opt-in GitHub metadata selects the active account, strips secrets and leav
       (action) => action.action === 'read',
     )?.state,
   ).toBe('unverified');
+  expect(
+    withMetadata.connections[0].actions.filter(
+      ({ action }) => action === 'update-status' || action === 'close-issue',
+    ),
+  ).toEqual(
+    ['update-status', 'close-issue'].map((action) => ({
+      action,
+      computedBy: 'github.tracker-write-back',
+      state: 'unsupported',
+      reason: expect.stringContaining('when a Task changes'),
+    })),
+  );
   expect(JSON.stringify(withMetadata)).not.toMatch(
     /private-|other-person|admin:org/,
   );
