@@ -623,7 +623,7 @@ class AutomationActionsRuntime implements AutomationActions {
         },
         Date.now(),
       );
-      this.adoptAmendment(amended, intent.action.budget.maxWallRuntimeMs);
+      this.adoptAmendment(amended);
     }
     return { kind: 'current', rule: classified.rule };
   }
@@ -642,37 +642,18 @@ class AutomationActionsRuntime implements AutomationActions {
    * entry the placement check below recognizes), so it continues under the
    * new version rather than being stopped.
    */
-  private adoptAmendment(
-    intent: AutomationActionIntent,
-    previousWallRuntimeMs: number,
-  ): void {
+  private adoptAmendment(intent: AutomationActionIntent): void {
     if (!nativeIntent(intent) || intent.personTakeoverAt) return;
-    const latest = intent.amendments?.at(-1);
-    if (!latest) return;
-    if (intent.deadlineAt !== undefined) {
-      const deadlineAt =
-        intent.deadlineAt -
-        previousWallRuntimeMs +
-        intent.action.budget.maxWallRuntimeMs;
-      if (deadlineAt !== intent.deadlineAt && deadlineAt > intent.createdAt)
-        this.options
-          .ledger()
-          .updateIntent(intent.intentId, { deadlineAt }, Date.now());
-    }
-    const current = this.options.ledger().readIntent(intent.intentId) ?? intent;
-    if (current.sessionId && current.deadlineAt !== undefined)
-      this.supervisor.update(current.sessionId, {
-        deadlineAt: current.deadlineAt,
-        limits: {
-          maxTurns: intent.action.budget.maxTurns,
-          maxTokens: intent.action.budget.maxTokens,
-        },
+    if (intent.sessionId && intent.deadlineAt !== undefined)
+      this.supervisor.update(intent.sessionId, {
+        deadlineAt: intent.deadlineAt,
+        limits: intent.action.budget,
       });
     if (
-      current.conversationId &&
-      (current.state === 'queued' || current.state === 'running')
+      intent.conversationId &&
+      (intent.state === 'queued' || intent.state === 'running')
     )
-      this.submitAmendment(current);
+      this.submitAmendment(intent);
   }
 
   private submitAmendment(intent: AutomationActionIntent): void {
@@ -2629,6 +2610,25 @@ class AutomationActionsRuntime implements AutomationActions {
     await this.awaitReview(ledger.readIntent(intent.intentId) ?? intent);
   }
 
+  private waitingBudgetSpent(intent: AutomationActionIntent): boolean {
+    if (
+      !nativeIntent(intent) ||
+      !intent.wait ||
+      !intent.sessionId ||
+      intent.deadlineAt === undefined
+    )
+      return false;
+    return this.supervisor.budgetReached(
+      {
+        sessionId: intent.sessionId,
+        initialTurnId: intent.firstTurnId ?? intent.turnId,
+        deadlineAt: intent.deadlineAt,
+        limits: intent.action.budget,
+      },
+      Date.parse(intent.wait.openedAt),
+    );
+  }
+
   /**
    * #5869: one pass over a waiting run. Nothing is armed and no turn is
    * sent here except, once, the next step's, and only after the ledger
@@ -2694,21 +2694,34 @@ class AutomationActionsRuntime implements AutomationActions {
       return;
     }
     const answer = wait.answer;
+    if (answer) {
+      this.answerStepQuestion(intent);
+      if (
+        automationStepChoice(intent, wait.stepIndex, answer.choiceId)?.next !==
+        'continue'
+      ) {
+        await this.endWaiting(intent, {
+          state: 'completed',
+          reason: STEP_STOP_REASON,
+          message: STEP_STOP_MESSAGE,
+        });
+        return;
+      }
+    }
+    // A budget edit can exhaust a run while its question is open or a
+    // recorded Continue is waiting for a slot.
+    if (this.waitingBudgetSpent(intent)) {
+      await this.endWaiting(intent, {
+        state: 'failed',
+        reason: STEP_BUDGET_REASON,
+        message: STEP_BUDGET_MESSAGE,
+        blocked: true,
+      });
+      return;
+    }
     if (!answer) {
       // The crash point between recording the wait and writing its question.
       this.openStepQuestion(intent);
-      return;
-    }
-    const continues =
-      automationStepChoice(intent, wait.stepIndex, answer.choiceId)?.next ===
-      'continue';
-    this.answerStepQuestion(intent);
-    if (!continues) {
-      await this.endWaiting(intent, {
-        state: 'completed',
-        reason: STEP_STOP_REASON,
-        message: STEP_STOP_MESSAGE,
-      });
       return;
     }
     // A step never continues in a successor Session. The same is checked
@@ -2786,7 +2799,12 @@ class AutomationActionsRuntime implements AutomationActions {
       current =
         !waiting.personTakeoverAt &&
         automationStepsIntact(waiting) &&
-        this.authority(waiting).kind === 'current';
+        this.authority(waiting).kind === 'current' &&
+        // The authority check may have just adopted a smaller budget.
+        (waiting.wait?.answer !== undefined ||
+          !this.waitingBudgetSpent(
+            ledger.readIntent(input.intentId) ?? waiting,
+          ));
     } catch {
       return { kind: 'unavailable' };
     }

@@ -160,7 +160,7 @@ describe('buildFoundEngines', () => {
     const [claude] = rows([SIGNED_OUT_CLAUDE]);
     expect(claude).toMatchObject({
       step: 'sign-in-needed',
-      detail: 'Installed. Not signed in yet, so it can’t run chats.',
+      detail: 'This engine needs a sign-in to start chats.',
     });
   });
 

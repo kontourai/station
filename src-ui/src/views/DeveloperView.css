@@ -69,3 +69,8 @@
   font-size: var(--st-title);
   font-weight: 600;
 }
+
+.developer-tab summary {
+  min-height: var(--touch-target-min, 0px);
+  align-content: center;
+}

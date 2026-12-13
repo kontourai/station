@@ -4,7 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { CloseGlyph, PlusGlyph } from '../../components/icons/Glyph';
-import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
+import {
+  type KeyboardShortcut,
+  useOptionalKeyboardShortcuts,
+} from '../../contexts/KeyboardShortcutsContext';
 import { nextTabIndex } from '../../utils/tab-navigation';
 import {
   type BrowserPaneApi,
@@ -104,14 +107,15 @@ export function BrowserTabs({
     },
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
-  const actions = useRef<Record<string, () => void>>({});
+  const actions = useRef<Record<string, KeyboardShortcut['handler']>>({});
   actions.current = {
     newTab: () => {
       if (!readOnly && ids.length < BROWSER_PANE_TAB_LIMIT && !create.isPending)
         create.mutate('about:blank');
     },
     closeTab: () => {
-      if (!readOnly && !close.isPending) close.mutate(selected);
+      if (readOnly || !experienceEnabled) return false;
+      if (!close.isPending) close.mutate(selected);
     },
     reopenTab: () => {
       if (
@@ -152,7 +156,8 @@ export function BrowserTabs({
         modifiers: [...entry.modifiers],
         when: 'browserFocused',
         handler: () => {
-          if (experienceEnabled) actions.current[entry.id]?.();
+          if (experienceEnabled || entry.id === 'closeTab')
+            return actions.current[entry.id]?.();
         },
       }),
     );

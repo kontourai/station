@@ -1429,8 +1429,8 @@ aborted. Two aborts count, and they settle different sets
   `turn.completed` with `finishReason: 'cancelled'` an engine publishes to
   confirm a stop. This settles only a request whose `request.opened` names
   that turn in `turnId`. Claude Code stamps it on the main thread's requests,
-  and Muse and Station's own engine on their turn's; a request with no
-  `turnId` (Codex and ACP today, and a subagent's on Claude Code or Muse) is
+  and Muse and Station's own engine on their turn's. A request with no
+  `turnId` (native Codex and ACP prompts, or a subagent's on Claude Code or Muse) is
   left open by this rule, because work that outlives the turn may still be
   waiting on it. Separately, the adapters read for this change (Claude Code,
   Codex, ACP) resolve the requests they hold `cancelled` when they stop a
@@ -1440,9 +1440,17 @@ aborted. Two aborts count, and they settle different sets
   outside any turn, such as an MCP reconnect's consent link, stays open until
   it is answered or the session stops.
 
-A turn that fails without being aborted (`runtime.error` or `session.exited`
-alone) settles nothing, and neither does an ordinary `turn.completed` or a
-request opened before the turn started.
+The shared abort rule leaves requests open on an ordinary `turn.completed`,
+`runtime.error` or `session.exited` alone. Work can outlive the turn.
+
+Codex's [bound dynamic tools](../decisions/browser-agent-actions-and-bound-channel.md)
+require the current turn. When Codex closes a dynamic call or ends its turn,
+the adapter publishes `request.resolved` with status `cancelled` and reason
+`closed-by-engine` for each matching pending approval. An error that Codex
+will retry keeps the approval open. If the channel has been retired when a
+decision arrives, Station refuses the decision and cancels the stale request.
+The [simulated Codex stream tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+also cover a separate request that remains answerable.
 
 A settled request is refused by Station itself: `respondToRequest` returns
 `409` with code `request_event_changed`, with or without

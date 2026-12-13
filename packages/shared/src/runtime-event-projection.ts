@@ -257,19 +257,12 @@ function retireApprovalCard(part: MessagePart): void {
 
 export interface ProjectRuntimeEventsOptions {
   stableIds?: boolean;
-  /**
-   * The turn the caller knows is still executing, by the authority that owns
-   * liveness (the server's activity record), not by this event window. When
-   * the window ends inside THIS turn, a call it started with no outcome yet
-   * projects as `state: 'running'` — the same state the live stream writes
-   * (`streamHandlers.ts`'s `handleToolStartedEvent`) — instead of `'call'`.
-   *
-   * Without it (or when the window's open turn is a different one, or its
-   * Session already exited) such a call stays `'call'`: the window alone
-   * cannot tell an in-flight call from one an interrupted turn abandoned, and
-   * the renderer reads `'call'` as "No result recorded".
-   */
-  liveOpenTurn?: { threadId: string; turnId?: string };
+  /** An exact open turn and the calls Station reports running in it. */
+  liveOpenTurn?: {
+    threadId: string;
+    turnId: string;
+    runningCallIds: ReadonlySet<string>;
+  };
   /**
    * Each ended turn's last assistant row carries `turnEnded`, and a turn that
    * ended with nothing to show keeps a row with no parts, so a chat can say
@@ -2169,15 +2162,21 @@ function createRuntimeMessageProjection(
       if (
         live &&
         !openTurnSessionExited &&
-        (turnSessionId ?? live.threadId) === live.threadId &&
-        // Exact identity: a turn the window cannot name is not claimed live.
-        (live.turnId === undefined || turnIdentity === live.turnId)
+        turnSessionId === live.threadId &&
+        turnIdentity === live.turnId
       ) {
-        // `toolsByCallId` holds only this turn's calls with no terminal yet
-        // (the terminal branch retires the slot), so these are exactly the
-        // calls still executing. An approval-bound call keeps its own state.
         for (const part of toolsByCallId.values()) {
-          if (part.state === 'call') part.state = 'running';
+          if (
+            part.state === 'call' &&
+            part.toolCallId &&
+            !part.cancelled &&
+            part.approvalStatus !== 'user-denied' &&
+            part.approvalStatus !== 'policy-denied'
+          ) {
+            part.state = live.runningCallIds.has(part.toolCallId)
+              ? 'running'
+              : 'outcome-unknown';
+          }
         }
       }
       emitAssistantTurn(openTurnSessionExited);
