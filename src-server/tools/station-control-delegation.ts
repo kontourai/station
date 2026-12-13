@@ -591,7 +591,10 @@ export interface DelegateTaskInput {
    * than silently executing unclaimed.
    */
   delegationAttemptClaimStore?: DelegationAttemptClaimStore;
-  peerAttemptRecovery?: PeerDispatchReservation;
+  peerAttemptRecovery?: PeerDispatchReservation & {
+    /** Read from the sender's store for this owner, parent and request key. */
+    readonly existingAttempt?: PeerDispatchAttempt;
+  };
 }
 
 type AuthorityBearingForegroundMessageInput = ForegroundMessageInput & {
@@ -5232,6 +5235,19 @@ function peerGrantBinding(
     .digest('hex');
 }
 
+/** Apply the same Task and turn checks on create and after restart. */
+function hasRecoverablePeerTurn<
+  T extends { taskId?: unknown; turnId?: unknown },
+>(receipt: T): receipt is T & { taskId: string; turnId: string } {
+  return (
+    typeof receipt.taskId === 'string' &&
+    TASK_SESSION_ID_PATTERN.test(receipt.taskId) &&
+    typeof receipt.turnId === 'string' &&
+    receipt.turnId.trim().length > 0 &&
+    receipt.turnId.length <= 512
+  );
+}
+
 export async function inspectRemoteDelegationAttempt(
   attempt: Pick<
     PeerDispatchAttempt,
@@ -5263,14 +5279,7 @@ export async function inspectRemoteDelegationAttempt(
     )
       return;
     if (reply.state === 'refused') return { kind: 'refused' };
-    if (
-      reply.state === 'accepted' &&
-      typeof reply.taskId === 'string' &&
-      TASK_SESSION_ID_PATTERN.test(reply.taskId) &&
-      typeof reply.turnId === 'string' &&
-      reply.turnId.trim().length > 0 &&
-      reply.turnId.length <= 512
-    ) {
+    if (reply.state === 'accepted' && hasRecoverablePeerTurn(reply)) {
       const workspaceRevision = parseVerifiedWorkspaceRevision(
         reply.workspaceRevision,
       );
@@ -6255,8 +6264,10 @@ export async function delegateTask(
   const inboundPeer =
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
   const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
+  const existingAttempt = input.peerAttemptRecovery?.existingAttempt;
   const peerOnly =
-    Boolean(managedPreparation) || input.expectedPeerUpdatedAt !== undefined;
+    Boolean(managedPreparation || existingAttempt) ||
+    input.expectedPeerUpdatedAt !== undefined;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -6341,6 +6352,36 @@ export async function delegateTask(
         RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
       );
     throw new CreateRequestConflictError();
+  }
+  // Peer requests keep their original target. Only an SSH target can be
+  // rewritten by pinSshDispatchWorkspace, and it cannot own an attempt.
+  const peerIntentDigest = () =>
+    delegationAttemptIntentDigest(
+      {
+        prompt: input.prompt,
+        target: input.target,
+        parentTaskId: input.parentTaskId,
+      },
+      input.delegation,
+    );
+  if (existingAttempt) {
+    // A repeat reads the sender's record even if the runner went offline
+    // after the first POST. It never needs another handshake or reservation.
+    if (input.isRequestAuthorityCurrent?.() !== true)
+      throw new ReceiverExecutionRefusal(
+        'receiver_execution_authority_changed',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+      );
+    if (
+      existingAttempt.environmentId !== selectedTarget.environmentId ||
+      existingAttempt.grantBinding !== peerGrantBinding(selectedTarget) ||
+      existingAttempt.intentDigest !== peerIntentDigest()
+    )
+      throw new CreateRequestConflictError();
+    throw new PeerDelegationAttemptIndeterminateError(
+      existingAttempt.attemptId,
+      existingAttempt.environmentId,
+    );
   }
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver
@@ -6473,14 +6514,7 @@ export async function delegateTask(
       attemptId = input.peerAttemptRecovery.reserve({
         environmentId: selectedTarget.environmentId,
         grantBinding,
-        intentDigest: delegationAttemptIntentDigest(
-          {
-            prompt: input.prompt,
-            target: pinnedTarget,
-            parentTaskId: input.parentTaskId,
-          },
-          input.delegation,
-        ),
+        intentDigest: peerIntentDigest(),
         ...(preparedWorkspace &&
         preparation?.protocol === EXECUTION_PREPARATION_PROTOCOL &&
         preparation.mode === 'existing-realization' &&
@@ -6537,21 +6571,25 @@ export async function delegateTask(
           },
           'The selected Station could not start the delegated task',
         );
+    if (input.peerAttemptRecovery && attemptId) {
+      if (!hasRecoverablePeerTurn(remoteHandle))
+        throw new PeerDelegationAttemptIndeterminateError(
+          attemptId,
+          selectedTarget.environmentId,
+        );
+      input.peerAttemptRecovery.confirm(
+        remoteHandle.taskId,
+        remoteHandle.turnId,
+        verifiedWorkspaceRevisionFromReceipt(
+          remoteHandle.resolution?.preparation,
+        ),
+      );
+    }
     // Only this Station can supply a local Activity destination.
     const { activityThreadId: _remoteActivity, ...handle } =
       selectedTarget.kind === 'peer'
         ? normalizeDelegatedIdentity(remoteHandle)
         : remoteHandle;
-    if (
-      input.peerAttemptRecovery &&
-      TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
-      handle.turnId
-    )
-      input.peerAttemptRecovery.confirm(
-        handle.taskId,
-        handle.turnId,
-        verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
-      );
     if (selectedTarget.kind !== 'peer' || !orchestrationService) return handle;
     const activityThreadId =
       orchestrationService.recordPeerDelegationActivityDispatch({
