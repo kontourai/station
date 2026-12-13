@@ -155,6 +155,8 @@
 </li>
 <li>All steps run in the same Task and chat, under the rule's one budget. Waiting for your answer does not use the time budget.
 </li>
+<li>If Station sees the same GitHub workflow run and attempt again while the question is open, the rule keeps one Task and one question. A GitHub rerun is a new attempt.
+</li>
 <li>Write each step's instructions so they stand on their own. If Station restarts while a run waits, the model is sent only the next step's instructions, not what it wrote in the step before. The chat still shows you the earlier steps.
 </li>
 <li>Only your answer starts the next step. The agent cannot answer for you.
@@ -169,7 +171,7 @@
 </li>
 <li>The Task keeps each answer: what was chosen, by whom and when.
 </li>
-<li>Changing the rule's steps, turning the rule off, or turning the preview off stops a run that is waiting. Changing only its instructions or budget does not.
+<li>Changing the rule's steps, turning the rule off, or turning the preview off stops a run that is waiting. Editing the instructions keeps the question open. If you lower a limit to what the run has already used or less, Station closes the question on its next check. An answer sent before that check also triggers it. The chat shows why the run stopped and the Task moves to <strong>Review</strong>.
 </li>
 <li>Finished steps are not run again after a restart.
 </li>
@@ -178,7 +180,7 @@
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Reason</th><th>What it means</th><th>What to do</th></tr></thead><tbody><tr><td><code>step_engine_unsupported</code></td><td>The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed.</td><td>Give the Agent such a model and retry the episode, or remove the steps.</td></tr>
 <tr><td><code>step_wait_ceiling</code></td><td>Nobody answered within 7 days, or the next step could not start in that time.</td><td>Retry the episode if the work is still wanted.</td></tr>
 <tr><td><code>step_session_ended</code></td><td>The Task's chat moved to another Session or its Session ended.</td><td>Start the work again.</td></tr>
-<tr><td><code>step_budget_exhausted</code></td><td>The rule's turn, token or time budget was used up before the next step.</td><td>Raise the budget in the rule.</td></tr>
+<tr><td><code>step_budget_exhausted</code></td><td>The run reached its turn, token or working time limit before the next step.</td><td>Review the work in the Task. Raising the limit won't resume a failed run. If you still want the work, adjust the rule and retry an eligible episode. A retry can incur new model costs.</td></tr>
 <tr><td><code>step_mandate_damaged</code></td><td>The steps stored with the run are not the steps the rule states.</td><td>Retry the episode; if it repeats, check the Station's data folder.</td></tr>
 <tr><td><code>step-wait-limit</code></td><td>Too many runs in steps are open (5 for a rule, 20 for the Station).</td><td>Answer or end one, then retry.</td></tr></tbody></table></div>
           </article>
