@@ -1,0 +1,20 @@
+.task-workspace__remote-delegations summary {
+  min-height: calc(var(--k-space-6) + var(--k-space-5));
+  overflow-wrap: anywhere;
+}
+
+.remote-delegation__status {
+  float: inline-end;
+  margin-inline-start: var(--k-space-2);
+}
+
+.task-workspace__remote-delegations blockquote {
+  border-inline-start: var(--k-border-thick) solid var(--k-line);
+  padding-inline-start: var(--k-space-3);
+  font-size: var(--k-text-md);
+  line-height: var(--k-leading-normal);
+}
+
+.task-workspace__remote-delegations .content-stack {
+  padding-top: var(--k-space-2);
+}
