@@ -18,13 +18,13 @@ import {
 import { createRequire } from 'node:module';
 import type { Socket } from 'node:net';
 import {
+  basename,
   dirname,
   extname,
   isAbsolute,
   join,
   relative,
   resolve,
-  sep,
 } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import {
@@ -1263,18 +1263,23 @@ test('Capture and Retry: widths and themes', async () => {
     const pinned = metadata.browsers.find((entry) => entry.name === 'chromium');
     if (!pinned || !/^\d+$/.test(pinned.revision) || !pinned.browserVersion)
       throw new Error('Playwright does not identify its Chromium build.');
-    const installation = join(
-      core,
-      '.local-browsers',
-      `chromium-${pinned.revision}`,
-    );
+    // Playwright chooses the cache root. The executable depth varies by platform.
     const executable = chromium.executablePath();
-    expect(executable.startsWith(installation + sep)).toBe(true);
+    const revisionDir = `chromium-${pinned.revision}`;
+    let installation = dirname(executable);
+    while (basename(installation) !== revisionDir) {
+      const parent = dirname(installation);
+      if (parent === installation)
+        throw new Error(
+          `Expected Playwright Chromium under ${revisionDir}: ${executable}`,
+        );
+      installation = parent;
+    }
     expect(
       existsSync(join(installation, 'INSTALLATION_COMPLETE')),
-      'Existing path0 Chromium installation',
+      `Incomplete Playwright installation: ${installation}`,
     ).toBe(true);
-    expect(existsSync(executable), 'Existing path0 Chromium executable').toBe(
+    expect(existsSync(executable), `Missing Chromium: ${executable}`).toBe(
       true,
     );
     writeFileSync(
