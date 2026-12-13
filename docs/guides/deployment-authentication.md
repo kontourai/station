@@ -110,6 +110,10 @@ force, so turning the preview off never signs invited people out.
   starts draining. Open requests drain and clients reconnect. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
   sidecar) refuses the change instead of applying half of it.
+  When the active choice already matches an armed pending choice, Settings
+  refreshes for up to 30 seconds to observe the startup commit clearing it.
+  If it remains pending, the existing recovery hint stays visible; this refresh
+  does not request another restart or change the stored choice.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts

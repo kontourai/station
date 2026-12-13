@@ -3,6 +3,7 @@ import type { AccountSharingSettingView } from '@kontourai/station-contracts/loc
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -49,6 +50,7 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 function mount() {
   const client = new QueryClient({
@@ -138,23 +140,94 @@ test('retains a remembered loopback address with its reachability warning', asyn
   ).toBeTruthy();
 });
 
-test('shows an unresolved pending change from the server', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
+test.each([false, true])(
+  'keeps a genuinely pending change informative (ready=%s)',
+  async (ready) => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () =>
       reply({
         ...off,
-        pending: {
-          choice: { enabled: true, publicOrigin: OFFERED },
-          ready: false,
-        },
+        pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready },
       }),
-    ),
-  );
+    );
+    vi.stubGlobal('fetch', fetch);
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(
+      screen.getByText(
+        ready
+          ? /Restart Station to finish applying it/
+          : /Apply again to finish it/,
+      ),
+    ).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(45_000));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);
+
+const on: AccountSharingSettingView = {
+  ...off,
+  active: {
+    projectSharing: true,
+    localAccounts: true,
+    externalProvider: false,
+    publicOrigin: OFFERED,
+  },
+  stored: { enabled: true, publicOrigin: OFFERED },
+};
+
+test('refreshes an already active choice until its pending commit clears, then stops', async () => {
+  vi.useFakeTimers();
+  let current: AccountSharingSettingView = {
+    ...on,
+    pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready: true },
+  };
+  const fetch = vi.fn(async () => reply(current));
+  vi.stubGlobal('fetch', fetch);
   mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(screen.getByText(/previous change is still pending/)).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  current = {
+    ...on,
+    lastApply: {
+      outcome: 'applied',
+      choice: { enabled: true, publicOrigin: OFFERED },
+      at: new Date().toISOString(),
+    },
+  };
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/previous change is still pending/)).toBeNull();
+  expect(screen.getByText('On')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(45_000));
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('bounds pending-commit refresh while retaining an unresolved pending hint', async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn(async () =>
+    reply({
+      ...on,
+      pending: {
+        choice: { enabled: true, publicOrigin: OFFERED },
+        ready: true,
+      },
+    }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  const reads = fetch.mock.calls.length;
+  expect(reads).toBeGreaterThan(1);
   expect(
-    await screen.findByText(/previous change is still pending/),
+    screen.getByText(/Restart Station to finish applying it/),
   ).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(45_000));
+  expect(fetch).toHaveBeenCalledTimes(reads);
 });
 
 test('reports an uncertain publication while Station restarts', async () => {

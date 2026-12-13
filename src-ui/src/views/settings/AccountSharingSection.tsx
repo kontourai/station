@@ -10,7 +10,7 @@ import {
   getAccountSharingSetting,
 } from '@kontourai/station-sdk/local-accounts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
@@ -26,6 +26,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 
 /** How often to look again while the Station restarts into a change. */
 const RESTART_POLL_MS = 1_500;
+const PENDING_SETTLE_MAX_MS = 30_000;
 
 const SOURCE_LABEL: Record<
   AccountSharingOriginOption['sources'][number],
@@ -100,6 +101,13 @@ function SharingControls({
     choice: AccountSharingChoice;
   }>();
   const [reviewing, setReviewing] = useState(false);
+  const pendingSettlement = useRef<
+    | {
+        choice: AccountSharingChoice;
+        until: number;
+      }
+    | undefined
+  >(undefined);
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
@@ -111,7 +119,29 @@ function SharingControls({
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: restarting || confirmation ? RESTART_POLL_MS : false,
+    refetchInterval: ({ state }) => {
+      if (restarting || confirmation) return RESTART_POLL_MS;
+      const view = state.data;
+      if (
+        !view?.pending?.ready ||
+        !sameChoice(activeChoice(view), view.pending.choice)
+      ) {
+        pendingSettlement.current = undefined;
+        return false;
+      }
+      if (
+        !pendingSettlement.current ||
+        !sameChoice(pendingSettlement.current.choice, view.pending.choice)
+      ) {
+        pendingSettlement.current = {
+          choice: view.pending.choice,
+          until: Date.now() + PENDING_SETTLE_MAX_MS,
+        };
+      }
+      return Date.now() < pendingSettlement.current.until
+        ? RESTART_POLL_MS
+        : false;
+    },
   });
   const mutation = useMutation({
     gcTime: 0,
