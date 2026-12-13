@@ -9198,6 +9198,33 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(conversationId, authority);
   }
 
+  async setLiveEngineMode(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ) {
+    this.initialize();
+    const conversationId =
+      this.conversationActivity?.conversationIdForThread(threadId);
+    const current = () =>
+      access.current() &&
+      (!conversationId ||
+        this.conversationActivity?.currentSessionId(conversationId) ===
+          threadId);
+    const adapter = this.sessionAdapters.get(threadId);
+    if (
+      !current() ||
+      !adapter?.setLiveEngineMode ||
+      !this.isAdapterCurrent(adapter) ||
+      this.isReadOnlyAttachedSession(threadId)
+    )
+      return { state: 'refused', reason: 'session-not-live' } as const;
+    return await adapter.setLiveEngineMode(threadId, modeId, {
+      ...access,
+      current,
+    });
+  }
+
   liveSessionGoalAdapter(
     threadId: string,
   ): Pick<ProviderAdapterShape, 'goals'> | undefined {

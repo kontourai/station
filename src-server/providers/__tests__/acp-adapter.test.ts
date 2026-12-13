@@ -7229,6 +7229,47 @@ describe('station#1182: runtime-reported model', () => {
     await adapter.stopAll();
   });
 
+  test('applies an advertised mode on the idle session and publishes the observation without sending a turn', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+          { id: 'bypassPermissions', name: 'Bypass permissions' },
+        ],
+      },
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-live-mode',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      confinement: 'host',
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(
+        'thread-live-mode',
+        'bypassPermissions',
+        access,
+      ),
+    ).resolves.toEqual({ state: 'refused', reason: 'permission-required' });
+    expect(processes[0].setModeCalls).toEqual([]);
+    await expect(
+      adapter.setLiveEngineMode('thread-live-mode', 'plan', access),
+    ).resolves.toEqual({ state: 'applied', modeId: 'plan' });
+    expect(processes[0].setModeCalls).toEqual(['plan']);
+    expect(await nextEvent(iterator, 'engine mode')).toMatchObject({
+      method: 'session.engine-mode-observed',
+      modeId: 'plan',
+    });
+    await adapter.stopAll();
+  });
+
   test('applies a later advertised session mode on the next turn (station#1945)', async () => {
     const { adapter, processes } = createAdapter({
       newSessionModes: {

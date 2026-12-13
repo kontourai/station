@@ -932,6 +932,19 @@ session metadata. Changing the engine on a bound conversation requires an
 explicit handoff; omitting the override on that handoff restores the authored
 binding and model default.
 
+### Change an engine mode during a session
+
+`POST /api/orchestration/sessions/:threadId/engine-mode` accepts
+`{ "modeId": "plan" }` for the exact live session. This request applies an
+advertised mode without sending a message. The route requires a person with
+session control. Busy sessions and modes outside the live catalog are refused.
+Station checks confinement, the full-access grant and managed policy before
+applying a mode that grants full access.
+
+An applied result includes the engine mode ID and publishes
+`session.engine-mode-observed`. If the result is indeterminate, check the
+observed mode in the chat before trying again.
+
 ### Send a staged Agent change
 
 With **Stage chat Agent changes** enabled, submit the first message with

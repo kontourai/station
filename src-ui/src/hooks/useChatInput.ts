@@ -5,6 +5,7 @@ import {
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setOrchestrationApprovalMode } from '@kontourai/station-sdk';
+import { setSessionEngineMode } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -1229,20 +1230,72 @@ export function useChatInput({
   );
 
   const handleAcpSessionModeChange = useCallback(
-    (modeId: string) => {
+    async (modeId: string) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const requested = current?.requestedProviderOptions;
-      if ((requested?.mode ?? current?.currentModeId) === modeId) return;
-      updateChat(sessionId, {
-        requestedProviderOptions: updateModelRuntimeOption(
-          requested ?? current?.providerOptions ?? {},
-          'mode',
+      const threadId =
+        current?.currentSessionId ?? orchestrationSession?.threadId;
+      if (!threadId || !current || current.currentModeId === modeId) return;
+      const scope = connection?.requestScope;
+      if (scope?.isCurrent() === false) return;
+      try {
+        const result = await setSessionEngineMode(
+          connection?.apiBase ?? apiBase,
+          threadId,
           modeId,
-        ),
-      });
+          { requestScope: scope },
+        );
+        const latest = activeChatsStore.getSnapshot()[sessionId];
+        if (
+          !latest ||
+          (latest.currentSessionId ?? orchestrationSession?.threadId) !==
+            threadId ||
+          scope?.isCurrent() === false
+        )
+          return;
+        if (result.state === 'applied') {
+          updateChat(sessionId, {
+            currentModeId: result.modeId,
+            providerOptions: updateModelRuntimeOption(
+              latest.providerOptions ?? {},
+              'mode',
+              result.modeId,
+            ),
+            ...(latest.requestedProviderOptions
+              ? {
+                  requestedProviderOptions: updateModelRuntimeOption(
+                    latest.requestedProviderOptions,
+                    'mode',
+                    undefined,
+                  ),
+                }
+              : {}),
+          });
+          return;
+        }
+        showToast(
+          result.state === 'unsupported'
+            ? 'This Station can’t change engine mode here. Update Station and try again.'
+            : result.state === 'refused' && result.reason === 'busy'
+              ? 'Wait for the current turn to finish before changing engine mode.'
+              : result.state === 'refused'
+                ? 'This session can’t use the selected engine mode.'
+                : 'The engine hasn’t confirmed the mode change.',
+          'warning',
+        );
+      } catch {
+        if (scope?.isCurrent() !== false)
+          showToast('The engine hasn’t confirmed the mode change.', 'warning');
+      }
     },
-    [sessionId, updateChat],
+    [
+      sessionId,
+      orchestrationSession?.threadId,
+      connection,
+      apiBase,
+      updateChat,
+      showToast,
+    ],
   );
 
   const handleModelReset = useCallback(() => {
