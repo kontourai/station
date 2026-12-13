@@ -1,0 +1,7 @@
+{
+  "revision": "7c507707bdc8f02fdd290c5c84cd0b47fbff6a02",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Traced the authorized event window read through EventStore selection and transcript projection. The adjacent Claude marker follows the selected provider start, including after a completed person turn. The source-to-store fixture checks the initial, older and combined windows in both directions.","inputs":["docs/reference/session-api.md"]}
+  ]
+}
