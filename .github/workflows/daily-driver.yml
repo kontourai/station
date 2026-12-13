@@ -1,7 +1,9 @@
-name: "Tool: Daily-driver baseline"
+name: "Main: Daily-driver baseline"
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 2'
 
 permissions:
   contents: read
@@ -13,7 +15,7 @@ concurrency:
 jobs:
   baseline:
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +48,53 @@ jobs:
               (if $lane == "deterministic" then any(.rows[]; .status == "PASS")
                else any(.rows[]; .surface == "ui" and .status == "PASS") end)
             ' "$out/$lane.json"
+          done
+      - name: Check phone settings with defaults and all offered previews
+        run: npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+      - name: Check mobile navigation, skill imports, automation saves and plugin recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills-command-surface.spec.ts
+          --spec=tests/monitoring.spec.ts
+          --spec=tests/schedule.spec.ts
+          --spec=tests/schedule-runs.spec.ts
+          --spec=tests/plugin-update.spec.ts
+          --spec=tests/mobile-surface-sweep.spec.ts
+      - name: Check connections, device access and history recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills.spec.ts
+          --spec=tests/connection-lost-access-request.spec.ts
+          --spec=tests/device-pairing-mobile.spec.ts
+          --spec=tests/connections-crud.spec.ts
+          --spec=tests/monitoring-and-chrome.spec.ts
+          --spec=tests/orchestration-recovery.spec.ts
+          --spec=tests/chat-history-reopen.spec.ts
+          --spec=tests/connect-reconnect-banner.spec.ts
+          --spec=tests/paired-device-presentation.spec.ts
+      - name: Check message delivery, draft recovery and Task restart
+        run: >-
+          npm run test:e2e:smoke-live --
+          --spec=tests/message-delivery-recovery.spec.ts
+          --spec=tests/task-room-reload-recovery.spec.ts
+          --spec=tests/task-workspace.spec.ts
+      - name: Check code review, comments and the walkthrough player
+        env:
+          STATION_TASK_CODE_REVIEW_SHOTS: ${{ runner.temp }}/daily-driver/code-review
+          STATION_REVIEW_SHOTS_DIR: ${{ runner.temp }}/daily-driver/review
+        run: >-
+          npm run test:e2e:extended --
+          --spec=tests/task-code-review.spec.ts
+          --spec=tests/task-review.spec.ts
+          --grep='task-code-review.spec.ts|comments, relocates|renders a seeded Task|captures a real Browser'
+      - name: Require walkthrough and Browser capture evidence
+        run: |
+          for view in clip-player timeline; do
+            for theme in light dark; do
+              for width in 390 1440; do
+                test -s "$RUNNER_TEMP/daily-driver/review/$view-$theme-$width.png"
+              done
+            done
           done
       - name: Retain completed measurements
         if: always()

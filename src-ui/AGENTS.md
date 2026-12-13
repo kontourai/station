@@ -56,7 +56,7 @@ For `src-ui`, `packages/basis-pane` and `packages/board-pane`:
 
 - Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check clipping, alignment, hit targets and focus.
 - Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back. Cut duplicate choices, wrappers and copy.
-- Check defaults, then related previews together in a temporary home. Verify switches after reload. Record actual paths exercised.
+- Check defaults, then related previews together in a temporary home. Reuse the [combined-preview journey](../docs/guides/testing.md#combined-preview-journey). Verify switches after reload and record actual paths exercised.
 - Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
 - Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
 

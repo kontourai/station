@@ -34,7 +34,7 @@ interface PageRowProps {
   /**
    * Makes the whole row a button that runs this, for a choice that does not
    * leave the page. It is the same row as `to`: the title is the control and is
-   * stretched over the row.
+   * stretched over the content when a separate action is present.
    */
   onSelect?: () => void;
 }
@@ -65,6 +65,7 @@ export function PageRow({
   const classes = [
     'page-row',
     linked ? 'page-row--linked' : '',
+    onSelect && control ? 'page-row--separate-action' : '',
     className ?? '',
   ]
     .filter(Boolean)

@@ -269,6 +269,12 @@
 .page-row--linked {
   position: relative;
 }
+/* Keep a row's selection button clear of its other action. */
+.page-row--separate-action .page-row__content {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 44px;
+}
 .page-row .page-row__link {
   color: inherit;
   text-decoration: none;

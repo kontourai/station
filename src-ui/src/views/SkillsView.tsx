@@ -176,7 +176,13 @@ export function SkillsView({
   browse?: ReactNode;
 }) {
   const { selectedId: rawSelectedId } = useUrlSelection(basePath);
-  const selectedId = rawSelectedId === 'new' ? null : rawSelectedId;
+  // /skills/new writes a skill. An imported skill can itself be named "new".
+  const selectedId =
+    rawSelectedId === 'new'
+      ? null
+      : rawSelectedId === 'new/overview'
+        ? 'new'
+        : rawSelectedId;
   const [search, setSearch] = useState('');
   const [isCreating, setIsCreating] = useState(rawSelectedId === 'new');
   const [isEditing, setIsEditing] = useState(false);
@@ -220,7 +226,7 @@ export function SkillsView({
   const select = useCallback(
     (id: string) =>
       navigate(
-        `${basePath}/${encodeURIComponent(id)}`,
+        `${basePath}/${id === 'new' ? 'new/overview' : encodeURIComponent(id)}`,
         filter ? { filter } : undefined,
       ),
     [basePath, filter, navigate],
@@ -583,6 +589,11 @@ export function SkillsView({
     }
   }
 
+  function resetImportOutcome() {
+    setImportResults(null);
+    setImportError(null);
+  }
+
   async function handleImport(files: SkillImportFile[]) {
     setImportError(null);
     try {
@@ -618,7 +629,7 @@ export function SkillsView({
 
   function handleAddSkill() {
     if (rawSelectedId !== 'new') {
-      select('new');
+      navigate(`${basePath}/new`, filter ? { filter } : undefined);
       return;
     }
     guard(() => {
@@ -706,7 +717,7 @@ export function SkillsView({
               label: 'Import a .md file',
               disabled: importSkillsMutation.isPending,
               onSelect: () => {
-                setImportResults(null);
+                resetImportOutcome();
                 setShowImportModal(true);
               },
             },
@@ -1109,13 +1120,10 @@ export function SkillsView({
         pending={importSkillsMutation.isPending}
         results={importResults}
         error={importError}
+        onChooseFiles={resetImportOutcome}
         onImport={(files) => void handleImport(files)}
         onOpenSkill={handleSelectSkill}
-        onCancel={() => {
-          setShowImportModal(false);
-          setImportResults(null);
-          setImportError(null);
-        }}
+        onCancel={() => setShowImportModal(false)}
       />
       <CodexPromptImportDialog
         open={showCodexImport}
