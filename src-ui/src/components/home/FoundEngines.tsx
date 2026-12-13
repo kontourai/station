@@ -311,7 +311,8 @@ export function FoundEngines({
         {nothingInstalled ? (
           <>
             <Button
-              variant="link"
+              variant="ghost"
+              tone="link"
               onClick={nothingInstalled.onCheckAgain}
               disabled={nothingInstalled.checking}
             >
@@ -320,7 +321,7 @@ export function FoundEngines({
                 : 'Already installed one? Check again'}
             </Button>
             {separator}
-            <Button variant="link" onClick={onConnectElse}>
+            <Button variant="ghost" tone="link" onClick={onConnectElse}>
               See every engine Station supports
             </Button>
           </>
@@ -329,7 +330,8 @@ export function FoundEngines({
             {choice.canChange && (
               <>
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   ref={changeDefault}
                   aria-expanded={changingDefault}
                   onClick={() => setChangingDefault((open) => !open)}
@@ -339,11 +341,11 @@ export function FoundEngines({
                 {separator}
               </>
             )}
-            <Button variant="link" onClick={onAddProject}>
+            <Button variant="ghost" tone="link" onClick={onAddProject}>
               Add a project
             </Button>
             {separator}
-            <Button variant="link" onClick={onConnectElse}>
+            <Button variant="ghost" tone="link" onClick={onConnectElse}>
               Connect something else
             </Button>
           </>
