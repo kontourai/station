@@ -4,10 +4,8 @@ import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import {
-  AutopilotGrantSettings,
-  AutopilotPostureControl,
-} from '../AutopilotGrantSettings';
+import { AutopilotGrantSettings } from '../AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../AutopilotPostureControl';
 
 let previewEnabled = true;
 

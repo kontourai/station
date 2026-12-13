@@ -116,7 +116,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
