@@ -350,7 +350,9 @@
 
     "src-ui/src/components/home/found-engines.ts",
 
-    "src-ui/src/components/home/__tests__/found-engines.test.ts"
+    "src-ui/src/components/home/__tests__/found-engines.test.ts",
+
+    "src-ui/src/components/home/__tests__/FoundEngines.test.tsx"
   ],
 
   "checks": [
