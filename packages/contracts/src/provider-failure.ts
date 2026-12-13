@@ -206,7 +206,8 @@ export function sessionFailureClassification(
   const { kind, retryAfter } = failure;
   if (
     typeof kind !== 'string' ||
-    !Object.hasOwn(PROVIDER_FAILURE_RETRYABLE, kind)
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK and pane consumers target ES2020. Object.hasOwn requires ES2022.
+    !Object.prototype.hasOwnProperty.call(PROVIDER_FAILURE_RETRYABLE, kind)
   )
     return undefined;
   // Date.parse alone also accepts local times, numeric strings and prose.
