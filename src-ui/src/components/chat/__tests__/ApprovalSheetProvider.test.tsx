@@ -50,6 +50,7 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
     typeof import('../../../contexts/ApiBaseContext')
   >()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
