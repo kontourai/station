@@ -4683,8 +4683,12 @@ describe('settings catalog completeness', () => {
     });
   });
 
-  test('falls back to the labeled Backup and Reset rows, never hidden or destructive controls', async () => {
-    for (const target of ['backup-restore', 'reset-defaults'] as const) {
+  test('System links focus the labeled row without selecting an account, restore or reset action', async () => {
+    for (const target of [
+      'local-accounts',
+      'backup-restore',
+      'reset-defaults',
+    ] as const) {
       window.history.replaceState(
         {},
         '',
