@@ -1233,24 +1233,21 @@ export function useChatInput({
     async (modeId: string) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const threadId =
-        current?.currentSessionId ?? orchestrationSession?.threadId;
+      const threadId = current?.orchestrationSessionStarted
+        ? (current.currentSessionId ?? sessionId)
+        : undefined;
       if (!threadId || !current || current.currentModeId === modeId) return;
       const scope = connection?.requestScope;
-      if (scope?.isCurrent() === false) return;
+      if (connection?.isCurrent() === false) return;
       try {
-        const result = await setSessionEngineMode(
-          connection?.apiBase ?? apiBase,
-          threadId,
-          modeId,
-          { requestScope: scope },
-        );
+        const result = await setSessionEngineMode(apiBase, threadId, modeId, {
+          requestScope: scope,
+        });
         const latest = activeChatsStore.getSnapshot()[sessionId];
         if (
           !latest ||
-          (latest.currentSessionId ?? orchestrationSession?.threadId) !==
-            threadId ||
-          scope?.isCurrent() === false
+          (latest.currentSessionId ?? sessionId) !== threadId ||
+          connection?.isCurrent() === false
         )
           return;
         if (result.state === 'applied') {
@@ -1284,18 +1281,11 @@ export function useChatInput({
           'warning',
         );
       } catch {
-        if (scope?.isCurrent() !== false)
+        if (connection?.isCurrent() !== false)
           showToast('The engine hasn’t confirmed the mode change.', 'warning');
       }
     },
-    [
-      sessionId,
-      orchestrationSession?.threadId,
-      connection,
-      apiBase,
-      updateChat,
-      showToast,
-    ],
+    [sessionId, connection, apiBase, updateChat, showToast],
   );
 
   const handleModelReset = useCallback(() => {
