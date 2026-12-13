@@ -77,6 +77,7 @@ import {
   executionEnvironment,
   rejectRetiredExecutionSelectors,
 } from './execution-target.js';
+import { runGroupCommand } from './group.js';
 import { INVOKED_CWD } from './helpers.js';
 import { isLoopbackSelfAuthEndpoint } from './local-self-auth.js';
 import { runMcpClientsCommand } from './mcp-clients.js';
@@ -1352,6 +1353,12 @@ export async function runCoreCommand(
     return;
   }
 
+  if (command === 'milestones') {
+    const { runMilestonesCommand } = await import('./milestones.js');
+    await runMilestonesCommand(apiBase, parsed);
+    return;
+  }
+
   if (command === 'board' || command === 'boards') {
     const { runBoardCommand } = await import('./board.js');
     await runBoardCommand(command, apiBase, parsed);
@@ -1382,6 +1389,11 @@ export async function runCoreCommand(
 
   if (command === 'delegate') {
     await runDelegateCommand(apiBase, parsed);
+    return;
+  }
+
+  if (command === 'group') {
+    await runGroupCommand(apiBase, parsed);
     return;
   }
 

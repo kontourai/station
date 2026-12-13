@@ -60,7 +60,10 @@ const resolveProjectFolder = (slug: string) =>
     : slug === 'h'
       ? `~/${relative(homedir(), homeProject)}`
       : undefined;
-const app = createCodingRoutes(new FileTreeService(), { resolveProjectFolder });
+const app = createCodingRoutes(new FileTreeService(), {
+  memberCaller: async () => undefined,
+  resolveProjectFolder,
+});
 
 async function get(path: string) {
   const res = await app.request(path);
@@ -484,6 +487,7 @@ describe('coding content routes — real git project', () => {
    */
   test('reports a refused remote read as unknown, never absent', async () => {
     const refusing = createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder,
       readRemotes: async () => ({
         ok: false as const,
@@ -502,6 +506,7 @@ describe('coding content routes — real git project', () => {
 
   test('a successful read of zero remotes is absent, not unknown', async () => {
     const empty = createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder,
       readRemotes: async () => ({ ok: true as const, remotes: [] }),
     });

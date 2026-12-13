@@ -1,0 +1,17 @@
+{
+  "revision": "8681576586761b64d0b7a965e5c342ae1491a43c",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the worktree output settlement section against the provisioning service, the settlement service and the contract: Station deletes no folder Git does not list as the chat's worktree, a discard that finds one is refused folder-left-behind with its path and records nothing, and a discard finishes once the folder is gone.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the settlement route's refusal codes and sentences against the route and the settlement service: removal-failed only for Git's own refusal, folder-left-behind names the folder and removes nothing, the inspection reports left-behind only while a discard is pending, any other failure is a 500.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workspace isolation entry against the contract file: the discard request's expectedHead, the inspection states including left-behind, and the refusal codes removal-failed and folder-left-behind are described as exported.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the worktree discard paragraph against the Details row and its dialog: a failed removal says what to check, a leftover folder is named for the person to delete, and the discard is not shown as done while the folder is on disk.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the claims that cite the API reference: the terminal routes they describe are unchanged; this change edits only the worktree settlement section of that reference.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the claims that cite the API reference: the integration routes they describe are unchanged; this change edits only the worktree settlement section of that reference.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

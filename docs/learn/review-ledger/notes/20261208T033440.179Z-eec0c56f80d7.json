@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added a pointer from the engine table to the public Supported engines page and its drift check. The table rows and the rest of the section are unchanged.","inputs":["docs/guides/connections.md"]}
+  ]
+}

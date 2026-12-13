@@ -116,6 +116,18 @@ export interface IStorageAdapter {
   listProviderConnections(): ProviderConnectionConfig[];
   getProviderConnection(id: string): ProviderConnectionConfig;
   saveProviderConnection(config: ProviderConnectionConfig): Promise<void>;
+  /**
+   * Change one stored provider under the provider file's own lock. `update` is
+   * given the record as it is stored once the lock is held, never an earlier
+   * read, and returns the record to store, or `undefined` to store nothing.
+   * Resolves to whether a record was written.
+   */
+  updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean>;
   deleteProviderConnection(id: string): Promise<void>;
 
   // Conversations

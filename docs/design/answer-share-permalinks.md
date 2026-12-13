@@ -209,7 +209,8 @@ Two further re-authorizations happen on the same read:
   `readSessionMessages`), so a share can never outlive the sharer's own standing
   on the session.
 - **Most observed value slots pass through unchanged.** Engine, model, tool
-  summary and usage facts form the shared receipt. `contextInjection` is an
+  summary and usage facts form the shared receipt. The reply signature’s cost
+  and duration stay on the operator-side transcript. `contextInjection` is an
   exception: an observed record names internal source filenames, so the share
   projection replaces it with `restricted-for-this-viewer`. An absent field
   stays absent and an already-unavailable field keeps its reason.
@@ -288,6 +289,10 @@ idempotent and does not move the recorded moment.
   exists exactly once and a self-dismissing notification could take the only
   copy of a capability with it. A failed clipboard write is never reported as a
   copy.
+- **Request pairing**: when sharing requires this browser to pair, request
+  access from the Provenance dialog. The status points to **Devices with
+  access** for approval and asks the person to share again afterwards. The
+  six-digit number sits below that status for whoever approves to enter.
 - **Manage**: Settings → Privacy & sharing → *Shared answers*, listing every share with
   its live/revoked/expired state in a sentence, and a two-click inline revoke
   (`PairedDeviceList`'s idiom). The list never shows a token or its digest.

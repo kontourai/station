@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"github-poll gained pollStreamSpacingMs and withNextPollTimes inside the automation module; no module boundary or ownership changed.","inputs":["docs/architecture/module-map.md","src-server/services/automation/github-poll.ts"]}
+  ]
+}

@@ -9,6 +9,10 @@ const episodes = vi.fn();
 const deliveries = vi.fn();
 const retry = vi.fn();
 
+const previewFlags = vi.hoisted(() => ({ on: new Set(['automation-steps']) }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags.on,
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useAutomationSources: () => sources(),
   useAutomationRules: () => rules(),
@@ -324,6 +328,30 @@ test('a Task that could not be canceled is shown and not retried over', () => {
   );
 });
 
+test('a run in steps that was not started because too many are waiting says so, and can be retried (#5869)', () => {
+  episodes.mockReturnValue(
+    ok({
+      episodes: [
+        {
+          ...EPISODE('43', 'open'),
+          attemptCount: 0,
+          startFailed: true,
+          startFailure: 'step-wait-limit',
+        },
+      ],
+    }),
+  );
+  render(<AutomationsSection />);
+  expect(
+    screen.getByText(
+      'Not started: too many of this automation’s runs are waiting for an answer. Answer or end one, then retry.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getAllByRole('button', { name: /^Retry episode/ }),
+  ).toHaveLength(1);
+});
+
 test('each rule shows its effective approval posture', () => {
   rules.mockReturnValue(
     ok({
@@ -365,4 +393,100 @@ test('paused automation Tasks are shown while Station cannot read its Projects',
       "Automation Tasks are paused: Station cannot read its Projects. Pending runs start once it can. project record identity does not match directory 'broken'",
     ),
   ).toBeTruthy();
+});
+
+/** #5869: a stepped rule's steps are listed read-only; a plain rule shows none. */
+test('a rule with steps lists them read-only, and a rule without shows no steps', () => {
+  rules.mockReturnValue(
+    ok({
+      configurationFingerprint: 'f'.repeat(64),
+      rules: [
+        RULE,
+        {
+          ...RULE,
+          id: 'rule-2',
+          name: 'Fix red main',
+          action: {
+            kind: 'dispatch-task',
+            steps: [
+              {
+                id: 'look',
+                instructions: 'Find the cause.',
+                ask: {
+                  question: 'Open a fix?',
+                  choices: [
+                    { id: 'yes', label: 'Open it', next: 'continue' },
+                    { id: 'no', label: 'Leave it', next: 'stop' },
+                  ],
+                },
+              },
+              { id: 'act', instructions: 'Open the pull request.' },
+            ],
+          },
+        },
+      ],
+    }),
+  );
+  render(<AutomationsSection />);
+  const list = screen.getByRole('region', { name: /^Rules/ });
+  const [plain, stepped] = within(list).getAllByRole('listitem');
+  expect(plain?.textContent).not.toContain('steps');
+  expect(within(plain!).queryByTestId('automation-step-list')).toBeNull();
+  expect(stepped?.textContent).toContain('Fix red main · dispatch-task');
+  expect(stepped?.textContent).toContain('2 steps');
+  // A rule in steps runs in text only: it is not said to ask for approval.
+  expect(stepped?.textContent).toContain('Answers in text, no tools');
+  expect(stepped?.textContent).not.toContain('Asks before acting');
+  const steps = within(stepped!).getByTestId('automation-step-list');
+  expect(
+    within(steps)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Find the cause. Then asks: Open a fix? (Open it: continues; Leave it: stops)',
+    'Open the pull request.',
+  ]);
+  // Read-only: nothing here edits a step.
+  expect(within(stepped!).queryByRole('textbox')).toBeNull();
+  expect(within(stepped!).queryByRole('button')).toBeNull();
+});
+
+test('with the steps preview off a stored rule’s steps are not listed (#5869)', () => {
+  previewFlags.on = new Set();
+  try {
+    rules.mockReturnValue(
+      ok({
+        configurationFingerprint: 'f'.repeat(64),
+        rules: [
+          {
+            ...RULE,
+            id: 'rule-2',
+            name: 'Fix red main',
+            action: {
+              kind: 'dispatch-task',
+              steps: [
+                {
+                  id: 'look',
+                  instructions: 'Find the cause.',
+                  ask: {
+                    question: 'Open a fix?',
+                    choices: [
+                      { id: 'yes', label: 'Open it', next: 'continue' },
+                    ],
+                  },
+                },
+                { id: 'act', instructions: 'Open the pull request.' },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    render(<AutomationsSection />);
+    const list = screen.getByRole('region', { name: /^Rules/ });
+    expect(within(list).queryByTestId('automation-step-list')).toBeNull();
+    expect(within(list).queryByText('Steps')).toBeNull();
+  } finally {
+    previewFlags.on = new Set(['automation-steps']);
+  }
 });

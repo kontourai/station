@@ -20,8 +20,9 @@ Engines, Providers and Knowledge become items in the Customize page, and the old
 ## Agreed structure
 
 - Connections no longer exists as a destination. Its parts are items in the Customize page: Engines and Providers under "What they run on", Tools and Knowledge under "What they can reach". The old Connections overview becomes the Customize landing.
-- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Off, and Found on this computer. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
-- Engine detail shows Runs through (provider and account), the in-use account's limits, an "About <engine>" summary of features and safety notes, and a details aside.
+- The **Elsewhere** group links to Apps and Station.
+- Engines are grouped as What can run now, Needs attention, Installed with sign-in not checked, Not set up, Off, and Found on this computer. The added rows have on/off switches. "What can run now" leads the page: engine, provider and account, what is left, status, with the "New chats start on …" line under it.
+- Engine detail shows Runs through, the account in use, Models, About and a details aside. Each setting saves on commit. The Manage menu holds the engine switch, new-chat default and removal actions.
 - Providers replaces Models, in two groups: Subscriptions (signed in through an engine, with accounts and limits) and Keys and local models (kept by Station, one key or address each).
 - Add provider is a catalogue grouped by service, then key or sign-in, then a check, then "use it for". Nothing is saved until the check passes.
 - Tools is covered in the Agents, Skills and Tools area.
@@ -73,6 +74,8 @@ On a phone: The engine and format table becomes stacked rows. Aside cards move b
 4. **"What's left: Not visible to Station", with the reason.** An empty meter says nothing. A stated reason does. _(copy; slice 2.12)_
 5. **"Sent, last 7 days: 1.8M tokens" and "Cost: Not priced".** Tokens per model connection are already counted with no UI. Prices exist only for Bedrock. _(new screen state; slice 2.12)_
 6. **Models show canonical names and raw ids. An Unrecognised group lists names as the proxy gives them.** Needs the new model catalogue. Unknown ids are never guessed. _(server work; not in the first release)_
+
+Amended while building: the engines are rows in the shared page list on every width, not a table. Each row names the format the engine needs, and its pill says whether the address answers it. A custom endpoint added by address gets the same rows, on its page and on its verified step. Routing from this page asks first, with the every-chat warning from `customize-12` item 2.
 
 ### `customize-05` Local provider (Ollama)
 
@@ -126,6 +129,8 @@ On a phone: The primary action is sticky above the chat dock.
 3. **"Engines can only be routed through a proxy that has a key."** Station refuses keyless proxies. Say it before, not after. _(copy; slice 2.15)_
 4. **Placeholders start with "e.g."** Today placeholders look like real values. _(copy; slice 2.15)_
 
+Amended while building: a proxy or custom endpoint asks for its name first. Presets keep Name behind Advanced, because the service names them. The key is optional, and the key field's hint says "Engines can only be routed through a proxy that has a key." The button reads "Check and add", as everywhere in Add provider. There is no "After the check" aside: the flow is one column, and the line above the button says what the check does. The three format choices are tiles.
+
 ### `customize-11` Engines list
 
 On a phone: the status pill sits on its own line after the row's facts, as on Providers, and actions get their own line.
@@ -154,6 +159,8 @@ On a phone: Selects stack and the feature list is one column.
 
 1. **The picker groups subscription accounts and proxies, plus a disabled "Can't be used by Claude Code" group with reasons.** A picker that knows each engine's API format is new. _(server work, new screen state; slice 2.10)_
 
+Amended while building: slice 2.9 split Runs through into a Provider select and an Account select (`customize-12` item 1), so subscription accounts stay in the Account select. This list groups the providers: the engine's own sign-in, "Through a proxy", and a disabled "Can't be used by Claude Code" group with a reason for each. That group lists saved OpenAI-compatible addresses and Ollama. A service preset reads "Station routes {engine} only through a proxy address": its key is never sent to routes the preset does not use, so nothing could check it, and a person who wants an engine on a service's own address adds that address as a custom endpoint. Providers of other kinds are not listed; their own pages say which engines can use them. The list is the native select, so each reason follows the name on one line.
+
 ### `customize-13` Add engine
 
 1. **"Found on this computer" comes first, with one-click Add.** There is nothing to install. _(layout; slice 2.16)_ Amended while building: 'this computer', because the machine Station runs on may not be a Mac. A public registry listing is never a one-click add, because Station shows exactly what it runs and the person confirms first.
@@ -169,6 +176,8 @@ Amended while building: the found, install and custom groups are lists in the sa
 2. **Search model, indexed count and last update.** These come from the existing knowledge status. "From 3 projects" needs a backend check. _(layout, backend check first; slice 2.17)_
 3. **"What gets searched" links to each project's knowledge and to Settings › your knowledge. There is no "Add knowledge source" button.** Today the button sends you to Settings. _(layout; slice 2.17)_
 4. **The vector database sits behind Advanced.** Station's built-in store is the default nobody changes. _(layout; slice 2.17)_
+
+Amended while building: the knowledge status reports how many projects hold at least one indexed file and the last change to any indexed file with its project, so "From 3 projects" never counts a project that indexes nothing and "Last updated" names the project. The search model, indexed count and last update are the page's facts rows, as on the provider and engine pages, not a three-cell box. "Your knowledge" is the name in both Customize and Settings (it was "My knowledge store" in Settings), and Developer › Memory has no entry in Developer's list for the first release. The Advanced summary reads "where the index is stored" without the store's name, which the first row inside names; the name cut the summary off on a phone.
 
 ### `customize-17` Chat: add a provider
 

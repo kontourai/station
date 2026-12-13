@@ -20,7 +20,9 @@
 
     "src-ui/src/styles/layout-recipes.css",
 
-    "src-ui/src/styles/control-recipes.css"
+    "src-ui/src/styles/control-recipes.css",
+
+    "src-ui/src/components/updates/UpdatesReleaseNotes.tsx"
   ],
 
   "reviewNotes": []

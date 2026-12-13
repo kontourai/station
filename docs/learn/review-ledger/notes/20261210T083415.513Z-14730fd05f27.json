@@ -1,0 +1,11 @@
+{
+  "revision": "7009ce170418ea6b9051589d028ba27fdfe5735d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the cold-chat fixture through the shared resolver and live inspector selection. The Usage scenario retains the prior chat and selects the new tab. Existing cold open, required-slot recovery, and host/plugin fixture paths remain covered.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the cold-chat fixture through the shared resolver and live inspector selection. The Usage scenario retains the prior chat and selects the new tab. Existing cold open, required-slot recovery, and host/plugin fixture paths remain covered.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the cold-chat fixture through the shared resolver and live inspector selection. The Usage scenario retains the prior chat and selects the new tab. Existing cold open, required-slot recovery, and host/plugin fixture paths remain covered.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

@@ -124,22 +124,6 @@ export function openCodeEditTargets(rawInput: unknown): string[] | undefined {
 }
 
 /**
- * Whether an ACP permission request is an OpenCode file change, or a step
- * toward one: the `edit` tool kind, or a request whose input names a file
- * (`edit`, `write` and `apply_patch` metadata, and `external_directory` for
- * a file outside the project).
- */
-export function isOpenCodeEditShaped(
-  kind: unknown,
-  rawInput: unknown,
-): boolean {
-  if (kind === 'edit') return true;
-  if (!rawInput || typeof rawInput !== 'object') return false;
-  const input = rawInput as { filepath?: unknown; files?: unknown };
-  return input.filepath !== undefined || input.files !== undefined;
-}
-
-/**
  * `isInside` without letter case where the file system usually ignores it
  * (macOS, Windows), for paths whose case-variant spelling must still match.
  */

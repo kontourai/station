@@ -1,0 +1,7 @@
+{
+  "revision": "8cba3dd44211f4543885fff889bbd177e2104db2",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Added the two timestamps required by the Project contract to the test fixture. The fixture still exercises the real route with temporary repositories. The server test typecheck and focused route suite passed with the corrected Project record.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]}
+  ]
+}

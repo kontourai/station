@@ -1021,12 +1021,12 @@
 .settings__field-error {
   display: block;
   margin-top: 0.25rem;
-  font-size: var(--k-text-sm);
-  color: var(--error-text);
+  font-size: var(--st-meta);
+  color: var(--st-danger-ink);
 }
 .settings__field input.settings__field--invalid,
 .settings__field textarea.settings__field--invalid {
-  border-color: var(--error-text);
+  border-color: var(--st-danger);
 }
 
 /* ── Mobile touch targets ── */
@@ -1079,6 +1079,26 @@
     .page-row__control {
     display: flex;
     align-self: center;
+  }
+  /* A write's outcome chip goes on its own line under the description: the
+     switch stays where it was and the description keeps its width. */
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"]):has(.page-row__outcome)
+    .page-row__aside {
+    display: contents;
+  }
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"])
+    .page-row__outcome {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+  .settings__section
+    .page-row:has(.page-row__control [role="switch"]):has(.page-row__outcome)
+    .page-row__control {
+    grid-column: 2;
+    grid-row: 2;
   }
   .settings__range-row {
     flex-wrap: wrap;
@@ -1363,7 +1383,8 @@
   font-size: var(--k-text-md);
   font-weight: 600;
 }
-.settings__section .button {
+/* Not the action of a write's chip: it keeps the one size it has everywhere. */
+.settings__section .button:not(.write-outcome > .button) {
   font-size: var(--k-text-md);
 }
 .settings__section .page-section__description {

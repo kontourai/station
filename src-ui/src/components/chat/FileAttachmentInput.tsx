@@ -5,6 +5,7 @@ interface FileAttachmentInputProps {
   attachments: FileAttachment[];
   onFilesSelected: (files: File[]) => void | Promise<void>;
   disabled?: boolean;
+  disabledDescriptionId?: string;
   supportsImages?: boolean;
   supportsFiles?: boolean;
   /**
@@ -24,13 +25,18 @@ export function FileAttachmentInput({
   attachments,
   onFilesSelected,
   disabled,
+  disabledDescriptionId,
   supportsImages,
   supportsFiles,
   unavailableReason,
   onUnavailable,
 }: FileAttachmentInputProps) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
-    useFileAttachment({ onFilesSelected });
+    useFileAttachment({
+      onFilesSelected: (files) => {
+        if (!disabled) return onFilesSelected(files);
+      },
+    });
 
   const accept = [];
   // Some desktop pickers do not classify HEIF under image/*, even though the
@@ -81,6 +87,7 @@ export function FileAttachmentInput({
               : 'Attach files'
         }
         aria-label="Attach files"
+        aria-describedby={disabledDescriptionId}
       >
         <svg
           aria-hidden="true"

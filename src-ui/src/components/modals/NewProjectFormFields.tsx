@@ -167,7 +167,7 @@ export function NewProjectIdentityField({
           id="new-project-name-error"
         >
           <span role="alert">
-            <StatusChip tone="caution">Name taken</StatusChip>
+            <StatusChip tone="negative">Name taken</StatusChip>
           </span>
           <Button
             variant="secondary"

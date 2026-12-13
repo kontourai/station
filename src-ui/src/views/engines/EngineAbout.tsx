@@ -92,7 +92,32 @@ export function EngineAbout({
             <EngineRecoveryDetails
               matrix={matrix}
               label="Recovery after a restart, and other details"
-            />
+            >
+              {connection.continuity ? (
+                <dl className="page-facts">
+                  <dt>Resume</dt>
+                  <dd>
+                    {connection.continuity.resume === 'same-session'
+                      ? 'Yes'
+                      : 'No'}
+                  </dd>
+                  <dt>Branch</dt>
+                  <dd>
+                    {connection.continuity.fork === 'native'
+                      ? 'Yes'
+                      : connection.continuity.fork === 'replay-seed'
+                        ? 'Copies the transcript only'
+                        : 'No'}
+                  </dd>
+                  <dt>Rewind</dt>
+                  <dd>
+                    {connection.continuity.rewind === 'in-place' ? 'Yes' : 'No'}
+                  </dd>
+                </dl>
+              ) : (
+                <p className="editor-help">Continuity not reported.</p>
+              )}
+            </EngineRecoveryDetails>
           </div>
         )}
       </div>

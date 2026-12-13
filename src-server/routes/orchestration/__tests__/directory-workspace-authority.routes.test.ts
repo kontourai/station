@@ -71,9 +71,9 @@ async function fixture() {
     });
     security.devicePairing.confirmRequest(
       requested.requestId,
-      homePossession
-        ? { kind: 'local-grant' }
-        : { kind: 'presented-credential' },
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
     );
     const paired = security.devicePairing.exchange({
       offerId: offer.offerId,

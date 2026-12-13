@@ -24,7 +24,7 @@
 
 .live-surface__controller {
   flex: 1 1 12rem;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -45,7 +45,7 @@
 }
 
 .live-surface__notice {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -111,7 +111,7 @@
   border-radius: var(--radius-sm, 4px);
   bottom: var(--space-2, 8px);
   color: #fff;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   left: var(--space-2, 8px);
   margin: 0;
   padding: var(--space-1, 4px) var(--space-2, 8px);
@@ -257,18 +257,18 @@
 
 .live-surface__input-notice .empty__icon {
   flex: none;
-  font-size: 1rem;
+  font-size: var(--st-heading);
   line-height: 1;
   margin: 0;
 }
 
 .live-surface__input-notice .error-state__icon {
-  font-size: 1rem;
+  font-size: var(--st-heading);
 }
 
 .live-surface__input-notice .empty__label {
   flex: 1 1 auto;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.3;
   margin: 0;
   min-width: 0;
@@ -310,7 +310,7 @@
      bar is, and a long status ellipsizes. */
   contain: inline-size;
   flex: 1 0 100%;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   line-height: 1.25;
   margin: 0;
   min-width: 0;
@@ -451,7 +451,7 @@
   border-radius: 999px;
   color: var(--k-text-muted);
   flex: 0 1 auto;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin: 0;
   min-width: 0;
   overflow: hidden;

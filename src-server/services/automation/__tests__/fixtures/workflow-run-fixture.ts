@@ -41,6 +41,7 @@ export function workflowRun(
   if (overrides.headRepository !== undefined)
     run.head_repository = {
       ...run.head_repository,
+      id: 24680,
       full_name: overrides.headRepository,
     };
   run.updated_at = overrides.updatedAt;

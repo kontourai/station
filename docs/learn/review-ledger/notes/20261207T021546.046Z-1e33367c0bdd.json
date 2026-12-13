@@ -1,0 +1,23 @@
+{
+  "revision": "fa15aeb2bfda9b31f9f49fd33648f4f699bf8712",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Confirmed that the focus ownership check is limited to the draft itself, not adjacent panes in the same conversation surface. No change to the documented draft, provider, Project, pane, or history contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

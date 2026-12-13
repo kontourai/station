@@ -1,0 +1,19 @@
+{
+  "revision": "f1943b7200eec5d306be16cbb6affc56409f9bd1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/README.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"#6085 changes only plugin Agent engine choice: registry install accepts agentEngines (pluginRegistryAgentEngines flag), update gives the install default to Agents it adds, runtime-routes binds the existing plugin-agent-engine-choice preview once and passes it to the registry routes. Grepped each citing page for registry install, update, capability flag and engine-choice claims; none describe this behavior or are contradicted.","inputs":["src-server/routes/plugins/registry.ts"]}
+  ]
+}

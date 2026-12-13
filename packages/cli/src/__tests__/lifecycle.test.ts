@@ -3019,7 +3019,7 @@ describe('lifecycle instance state', () => {
     expect(printed).not.toContain('--tier off');
   });
 
-  it('writes per-instance state and injects instance env on start', async () => {
+  it('writes per-instance state and injects instance env on a Safe mode start', async () => {
     vi.stubEnv('STATION_HOME_SOURCE', '--temp-home');
     ensureDir(TEST_CWD);
     ensureBuildOutputs('smoke-a');
@@ -3054,6 +3054,7 @@ describe('lifecycle instance state', () => {
       instanceName: 'smoke-a',
       serverPort: 3242,
       uiPort: 5274,
+      safeMode: true,
     });
 
     const statePath = getInstanceStatePath('smoke-a');
@@ -3084,6 +3085,7 @@ describe('lifecycle instance state', () => {
         STATION_HOST: '0.0.0.0',
         STATION_INSTANCE_ID: 'smoke-a',
         STATION_INSTANCE_STATE_PATH: statePath,
+        STATION_SHELL_SAFE_MODE: '1',
       }),
     );
     expect(state).toMatchObject({

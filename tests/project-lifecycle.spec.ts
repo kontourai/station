@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 function json(body: unknown, status = 200) {
@@ -282,7 +283,15 @@ async function seedProjectRoutes(page: Page) {
         const body = route.request().postDataJSON() as Project;
         if (body.name === 'Reject Save') {
           await route.fulfill(
-            json({ success: false, error: 'Name rejected by policy' }, 400),
+            json(
+              {
+                success: false,
+                code: 'validation_failed',
+                error: 'Name rejected by policy',
+                details: { fieldErrors: { name: ['Name rejected by policy'] } },
+              },
+              400,
+            ),
           );
           return;
         }
@@ -353,23 +362,20 @@ async function seedProjectRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
-test('project header path suggestions dismiss before an outside navigation action on mobile', async ({
+test('Project workspace path suggestions dismiss before leaving settings on a phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo');
+  await page.goto('/projects/demo/edit?section=workspace');
 
-  // The working-directory button carries an explicit `aria-label` naming the
-  // action and the path (`ProjectPageHeader.tsx`). `demo` is seeded WITH a
-  // working directory, so the label is the edit spelling; if that ever stops
-  // being true this fails rather than picking another button.
-  await page
-    .getByRole('button', { name: /^Edit working directory \S/ })
-    .click();
-  const directory = page.getByPlaceholder('~/code/my-project');
+  const directory = page.getByRole('textbox', {
+    name: 'Working Directory',
+    exact: true,
+  });
   await directory.fill('/tmp/pro');
   const options = page.locator('.path-autocomplete__option');
   await expect(options).toHaveCount(2);
@@ -379,14 +385,17 @@ test('project header path suggestions dismiss before an outside navigation actio
     );
   }
 
-  // `ProjectPageHeader.tsx:163-170` names it "Project settings"; the old
-  // case-sensitive /Settings/ matched nothing and would have failed here the
-  // moment the line above started working.
   await page
-    .getByRole('button', { name: 'Project settings', exact: true })
+    .getByRole('button', { name: 'Back to project', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+  const guard = page.getByRole('dialog', {
+    name: 'Unsaved Changes',
+    exact: true,
+  });
+  await expect(guard).toBeVisible();
   await expect(options).toHaveCount(0);
+  await guard.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/demo$/);
 });
 
 test.describe('Project lifecycle', () => {
@@ -527,12 +536,21 @@ test.describe('Project lifecycle', () => {
     await page.goto('/projects/demo/edit');
     await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
 
-    const nameInput = page.locator('.project-settings__name-input');
+    await page
+      .getByRole('navigation', { name: 'Project settings sections' })
+      .getByRole('link', { name: 'Basic info', exact: true })
+      .click();
+    const nameInput = page.getByRole('textbox', {
+      name: 'Name *',
+      exact: true,
+    });
     await expect(nameInput).toBeVisible();
     await nameInput.fill('Draft Project Name');
     await expect(page.getByText('unsaved')).toBeVisible();
 
-    await page.getByRole('button', { name: '← Back' }).click();
+    await page
+      .getByRole('button', { name: 'Back to project', exact: true })
+      .click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -540,7 +558,12 @@ test.describe('Project lifecycle', () => {
 
     await nameInput.fill('Reject Save');
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Name rejected by policy')).toBeVisible();
-    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await expect(
+      page
+        .getByRole('alert')
+        .getByText('Name rejected by policy', { exact: true }),
+    ).toBeVisible();
+    await expect(nameInput).toHaveValue('Reject Save');
+    await expect(page).toHaveURL(/\/projects\/demo\/edit\?section=basic-info$/);
   });
 });

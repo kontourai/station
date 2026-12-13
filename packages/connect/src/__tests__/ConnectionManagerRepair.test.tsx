@@ -53,8 +53,11 @@ describe('Connection Manager opened straight into re-pairing', () => {
     expect(
       screen.getByRole('heading', { name: 'Request Access' }),
     ).toBeTruthy();
-    // The target is named on the panel rather than requested from the reader.
-    expect(screen.getAllByText(/Living Room Mac/).length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getByRole('link', { name: 'Open station.example.test' })
+        .getAttribute('href'),
+    ).toBe('https://station.example.test');
     // And the address entry the untargeted flow opens with is absent.
     expect(
       screen.queryByPlaceholderText(/station\.local|https?:\/\//i),

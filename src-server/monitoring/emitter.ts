@@ -49,6 +49,21 @@ export class MonitoringEmitter {
     }
   }
 
+  emitModelComplete(opts: {
+    traceId: string;
+    model: string;
+    reason?: string;
+    usage?: { inputTokens?: number; outputTokens?: number };
+  }): void {
+    this.emit({
+      ...base(OP.CHAT, SPAN.END, opts.traceId),
+      [K.MODEL]: opts.model,
+      ...(opts.reason ? { [K.FINISH_REASONS]: [opts.reason] } : {}),
+      [K.INPUT_TOKENS]: opts.usage?.inputTokens,
+      [K.OUTPUT_TOKENS]: opts.usage?.outputTokens,
+    });
+  }
+
   emitAgentStart(opts: {
     slug?: string;
     /**

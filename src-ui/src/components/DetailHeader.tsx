@@ -9,6 +9,7 @@
  * down; everywhere else it is the page's own subject and renders at page level.
  * A view cannot override this — that is the point.
  */
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useDetailFooterSlot } from './DetailFooterSlot';
 import { useSubjectHeadingLevel } from './detail-pane-context';
@@ -32,6 +33,12 @@ interface DetailHeaderProps {
    * outlet the bar is fixed over, so that outlet can end at the bar.
    */
   mobileFooter?: React.ReactNode;
+  /**
+   * `inset` is the header of a record shown inside a card: no band, no
+   * sticky position and no side padding, so its title shares the card's own
+   * left edge with what sits under it.
+   */
+  variant?: 'page' | 'inset';
 }
 
 export function DetailHeader({
@@ -44,17 +51,19 @@ export function DetailHeader({
   titleAccessory,
   children,
   mobileFooter,
+  variant = 'page',
 }: DetailHeaderProps) {
   const Title = useSubjectHeadingLevel() === 'item' ? 'h3' : 'h2';
-  const footerSlot = useDetailFooterSlot();
   return (
     <>
       <header
-        className={
-          navigation
-            ? 'detail-header detail-header--navigable'
-            : 'detail-header'
-        }
+        className={[
+          'detail-header',
+          navigation && 'detail-header--navigable',
+          variant === 'inset' && 'detail-header--inset',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <div className="detail-header__left">
           {navigation && (
@@ -81,12 +90,31 @@ export function DetailHeader({
         </div>
         {children && <div className="detail-header__actions">{children}</div>}
       </header>
-      {mobileFooter && footerSlot
-        ? createPortal(
-            <div className="detail-header__mobile-footer">{mobileFooter}</div>,
-            footerSlot,
-          )
-        : null}
+      {mobileFooter && (
+        <DetailFooterActions>{mobileFooter}</DetailFooterActions>
+      )}
     </>
   );
+}
+
+export function DetailFooterActions({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const slot = useDetailFooterSlot();
+  return slot && children
+    ? createPortal(
+        <div
+          className={['detail-header__mobile-footer', className]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {children}
+        </div>,
+        slot,
+      )
+    : null;
 }

@@ -134,6 +134,9 @@ describe('feature preview routes', () => {
     const catalog = (await before.json()) as {
       data: { transitional?: boolean; id: string }[];
     };
+    expect(catalog.data).toContainEqual(
+      expect.objectContaining({ id: 'permissions-preview', enabled: false }),
+    );
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
     expect(
@@ -143,11 +146,17 @@ describe('feature preview routes', () => {
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
         .map((p: { id: string }) => p.id),
-    ).toEqual(['guided-engine-setup']);
+    ).toEqual([
+      'guided-engine-setup',
+      'continue-interrupted-turn',
+      'visual-skills',
+      'inbox-task-questions',
+    ]);
     expect(catalog).toMatchObject({
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
+        expect.objectContaining({ id: 'hidden-warnings', enabled: false }),
       ]),
     });
     expect(catalog).not.toMatchObject({
@@ -172,5 +181,11 @@ describe('feature preview routes', () => {
       body: JSON.stringify({ enabled: true }),
     });
     expect(missing.status).toBe(404);
+    // Refused before anything was stored, and says so: a client may show
+    // Not saved with Retry only on this marker.
+    expect(await missing.json()).toMatchObject({
+      success: false,
+      persisted: false,
+    });
   });
 });

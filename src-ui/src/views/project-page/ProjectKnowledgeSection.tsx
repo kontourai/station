@@ -3,6 +3,7 @@ import {
   fetchKnowledgeDocs,
   updateKnowledgeNamespace,
   uploadKnowledge,
+  useGlobalKnowledgeStatusQuery,
   useKnowledgeBulkDeleteMutation,
   useKnowledgeDeleteMutation,
   useKnowledgeDocContentQuery,
@@ -107,6 +108,7 @@ export function ProjectKnowledgeSection({
   const deleteMutation = useKnowledgeDeleteMutation(slug);
   const bulkDeleteMutation = useKnowledgeBulkDeleteMutation(slug);
   const scanMutation = useKnowledgeScanMutation(slug);
+  const searchStatus = useGlobalKnowledgeStatusQuery();
 
   useEffect(() => {
     if (selectedNs !== 'rules' || rulesLoaded || !rulesSearchData) return;
@@ -500,6 +502,7 @@ export function ProjectKnowledgeSection({
       {showScanDialog && (
         <ProjectKnowledgeScanModal
           projectWorkingDirectory={projectWorkingDirectory}
+          searchOn={Boolean(searchStatus.data?.embedding?.enabled)}
           scanInclude={scanInclude}
           scanExclude={scanExclude}
           scanning={scanMutation.isPending}

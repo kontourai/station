@@ -330,8 +330,30 @@ describe('a granted Home whose renderer is unavailable', () => {
         onRevoke={() => undefined}
       />,
     );
+    // One line naming the plugin, not "…could not render: Couldn't load…".
     expect(screen.getByRole('status').textContent).toContain(
-      'code failed to load',
+      `Couldn't load the code for ${PLUGIN_ID}.`,
+    );
+    expect(screen.getByRole('status').textContent).not.toContain(
+      'could not render',
+    );
+  });
+
+  test('the other failure cases keep their path and reason', () => {
+    registry.loadStatus = {
+      state: 'degraded',
+      failedPluginNames: [],
+      failure: 'registry-unavailable',
+    };
+    render(
+      <HomeRolePane
+        grant={grantFor()}
+        builtinHome={builtinHome}
+        onRevoke={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toContain(
+      'could not render:',
     );
   });
 
@@ -393,7 +415,7 @@ describe('a granted Home whose renderer is unavailable', () => {
     expect(screen.getByTestId('builtin-home')).toBeTruthy();
     expect(screen.queryByText('Recent work summary')).toBeNull();
     expect(screen.getByRole('status').textContent).toContain(
-      'code failed to load',
+      `Couldn't load the code for ${PLUGIN_ID}.`,
     );
     expect(
       screen.getByRole('button', { name: 'Keep the built-in Home' }),

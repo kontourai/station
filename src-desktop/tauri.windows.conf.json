@@ -4,9 +4,7 @@
     "beforeBuildCommand": "npm run build:desktop:resources"
   },
   "bundle": {
-    "externalBin": [
-      "binaries/station-node"
-    ],
+    "externalBin": ["binaries/station-node"],
     "resources": {
       "../dist-desktop-runtime/dist-server": "dist-server",
       "../dist-desktop-runtime/node_modules": "node_modules",
@@ -20,6 +18,18 @@
     }
   },
   "app": {
+    "windows": [
+      {
+        "title": "Station",
+        "width": 1200,
+        "height": 800,
+        "visible": false,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": false,
+        "shadow": true
+      }
+    ],
     "security": {
       "csp": {
         "script-src": "'self' 'wasm-unsafe-eval' http://station-plugin.localhost",

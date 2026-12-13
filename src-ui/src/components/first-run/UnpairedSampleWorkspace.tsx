@@ -2,16 +2,13 @@
  * Unpaired sample workspace — the #2652 first-run tour when there is no
  * Station host (Apple 4.2 / #1772).
  *
- * Lives on the access screen on purpose. `LocalUiSessionGate` must not mount
- * the protected application tree (queries, identity, polling) without a
- * session. This shell reuses the shipped tour copy and the same
- * `data-first-run-anchor` names so Coachmark points at a real sample surface
- * instead of falling back unanchored.
- *
- * The cards are labeled Sample. They do not wear a derived verdict.
+ * The native phone welcome can open this workspace without loading the
+ * protected application. The optional coachmarks point at the sample cards
+ * using the shared tour's anchors.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { conversationPartToContentParts } from '../../hooks/orchestration/conversationTranscriptParts';
 import { Button } from '../Button';
 import { MessageContent } from '../chat/message-bubble/MessageContent';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -23,30 +20,38 @@ import { FIRST_RUN_TOUR_STEPS } from './tour-steps';
 import {
   sampleSurfaceForAnchor,
   UNPAIRED_SAMPLE_PROJECT,
+  unpairedSample,
 } from './unpaired-sample';
 import './UnpairedSampleWorkspace.css';
 
 export function UnpairedSampleWorkspace({
   onConnect,
+  tour = true,
 }: {
   onConnect: () => void;
+  /** Open with the coachmark tour running. Off, it is a sample to look around. */
+  tour?: boolean;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
-  const [tourActive, setTourActive] = useState(true);
+  const [tourActive, setTourActive] = useState(tour);
   const [approved, setApproved] = useState(false);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const focusInspector = useRef(false);
   const step = FIRST_RUN_TOUR_STEPS[stepIndex];
   const surface = sampleSurfaceForAnchor(step.anchor);
+  const { project, session, approval, schedule } = unpairedSample;
+  const [prompt, reply] = session.transcript;
 
   useEffect(() => {
-    firstRunStore.enterChapter('tour');
-    firstRunStore.recordTourStep(step.id);
+    if (tour) {
+      firstRunStore.enterChapter('tour');
+      firstRunStore.recordTourStep(step.id);
+    }
     if (focusInspector.current) {
       focusInspector.current = false;
       inspectorHeading.current?.focus();
     }
-  }, [step.id]);
+  }, [step.id, tour]);
 
   const endTour = useCallback(() => {
     firstRunStore.finish();
@@ -90,8 +95,8 @@ export function UnpairedSampleWorkspace({
           aria-label="Sample workspace navigation"
         >
           <strong>Station</strong>
-          <span>Sample project</span>
-          <h2>Weekly research</h2>
+          <span>{project.sampleLabel} project</span>
+          <h2>{project.name}</h2>
           {FIRST_RUN_TOUR_STEPS.map((item, index) => (
             <Button
               key={item.id}
@@ -117,20 +122,16 @@ export function UnpairedSampleWorkspace({
           aria-label="Sample conversation"
         >
           <header>
-            <AgentIcon
-              agent={{ name: 'Claude Code', slug: 'claude' }}
-              size={24}
-            />
+            <AgentIcon agent={session.agent} size={24} />
             <div>
-              <strong>Prepare my weekly research digest</strong>
-              <p>Claude Code · Sample conversation</p>
+              <strong>{session.title}</strong>
+              <p>
+                {session.agent.name} · {session.sampleLabel} conversation
+              </p>
             </div>
           </header>
           <div className="unpaired-sample__messages">
-            <div className="unpaired-sample__user">
-              Review this week’s research notes and prepare a short digest. Let
-              me review it before sharing.
-            </div>
+            <div className="unpaired-sample__user">{prompt.parts[0].text}</div>
             <div className="unpaired-sample__answer">
               <MessageContent
                 textContent=""
@@ -138,32 +139,9 @@ export function UnpairedSampleWorkspace({
                 showReasoning={false}
                 showToolDetails={true}
                 isStreamingMessage={false}
-                contentParts={[
-                  {
-                    type: 'text',
-                    content:
-                      'I checked the notes and drafted a digest with three findings.',
-                  },
-                  ...[
-                    'notes/monday.md',
-                    'notes/wednesday.md',
-                    'notes/friday.md',
-                    'drafts/digest.md',
-                  ].map((path, index) => ({
-                    type: 'tool-invocation' as const,
-                    toolCallId: `sample-read-${index}`,
-                    toolName: 'Read',
-                    args: { file_path: path },
-                    state: 'result' as const,
-                    result:
-                      'Sample note: participants asked for clearer setup, readable activity, and a single conversation experience.',
-                  })),
-                  {
-                    type: 'text',
-                    content:
-                      '### This week’s findings\n- Make setup explain the next step.\n- Keep conversations together.\n- Show the work behind each answer.\n\nThe draft is ready for your review.',
-                  },
-                ]}
+                contentParts={reply.parts.flatMap(
+                  conversationPartToContentParts,
+                )}
               />
             </div>
           </div>
@@ -186,20 +164,20 @@ export function UnpairedSampleWorkspace({
           </p>
           <h2 ref={inspectorHeading} tabIndex={-1}>
             {step.anchor === 'notifications'
-              ? 'Review the draft'
+              ? approval.title
               : step.anchor === 'schedule'
-                ? 'Weekly digest'
+                ? schedule.title
                 : 'Find anything'}
           </h2>
           {step.anchor === 'notifications' && (
             <>
-              <p>
-                The agent has prepared the digest. You decide whether it is
-                ready to share.
-              </p>
+              <p>{approval.description}</p>
               <div className="unpaired-sample__fact">
-                <strong>Research digest.md</strong>
-                <span>3 findings · Draft ready</span>
+                <strong>{approval.artifactPath}</strong>
+                <span>
+                  {approval.findingCount} findings · {approval.sampleLabel}{' '}
+                  approval
+                </span>
               </div>
               <Button
                 variant="primary"
@@ -221,8 +199,8 @@ export function UnpairedSampleWorkspace({
                 Repeat a useful task without starting it manually each time.
               </p>
               <div className="unpaired-sample__fact">
-                <strong>Every Monday · 9:00 AM</strong>
-                <span>Prepare a digest from the latest research notes.</span>
+                <strong>{schedule.timingLabel}</strong>
+                <span>{schedule.description}</span>
               </div>
               <p>
                 Each run appears in the inbox. This sample schedule is not
@@ -250,7 +228,6 @@ export function UnpairedSampleWorkspace({
 
       {tourActive ? (
         <Coachmark
-          key={step.id}
           anchor={step.anchor}
           title={step.title}
           body={step.body}
@@ -261,14 +238,14 @@ export function UnpairedSampleWorkspace({
           onSkip={endTour}
           isLastStep={stepIndex === FIRST_RUN_TOUR_STEPS.length - 1}
         />
-      ) : (
+      ) : tour ? (
         <div className="unpaired-sample__done">
           <p>The tour is the same one a paired Station shows after setup.</p>
           <Button variant="primary" onClick={onConnect}>
             Connect your Station
           </Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

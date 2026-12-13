@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   afterEach,
   beforeEach,
@@ -14,6 +15,7 @@ import {
   vi,
 } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
+import { restoreApprovalDecisions } from '../../../../src-server/services/orchestration/approval-choices.js';
 import { describeApiError } from '../commands/core-api.js';
 import {
   getProfileCredentialStore,
@@ -22,6 +24,18 @@ import {
 import { upsertProfile } from '../commands/profile-store.js';
 import { consumeSseFrames } from '../commands/session-client.js';
 import { readBody } from './helpers/http-test-helpers.js';
+
+function publishFixtureEvent(event: Record<string, unknown>) {
+  if (event.method !== 'request.opened') return event;
+  return restoreApprovalDecisions(event as unknown as RequestOpenedEvent);
+}
+
+const defaultWireDecisions = [
+  expect.objectContaining({ decision: 'accept' }),
+  expect.objectContaining({ decision: 'acceptForSession' }),
+  expect.objectContaining({ decision: 'decline' }),
+  expect.objectContaining({ decision: 'cancel' }),
+];
 
 type AgentRecord = {
   slug: string;
@@ -776,16 +790,21 @@ describe('CLI core commands over HTTP', () => {
               requestType: 'approval',
               title: 'Approve the write?',
               sessionState: 'needs_input',
+              ...(chatInputText === 'trigger request opened fixture'
+                ? state.runtimeSessionEvents[chatThreadId]?.[0]
+                : {}),
             };
             for (const event of [opening, ...chatRequestEvents]) {
               pendingChatEventsResponse.write(
-                `data: ${JSON.stringify({
-                  provider: 'codex',
-                  threadId: chatThreadId,
-                  createdAt: '2026-04-18T00:00:00.000Z',
-                  turnId: acceptedChatTurnId,
-                  ...event,
-                })}\n\n`,
+                `data: ${JSON.stringify(
+                  publishFixtureEvent({
+                    provider: 'codex',
+                    threadId: chatThreadId,
+                    createdAt: '2026-04-18T00:00:00.000Z',
+                    turnId: acceptedChatTurnId,
+                    ...event,
+                  }),
+                )}\n\n`,
               );
             }
             if (chatInputText === 'trigger request opened') {
@@ -961,7 +980,7 @@ describe('CLI core commands over HTTP', () => {
               session,
               events: events.map((event, index) => ({
                 sequence: index + 1,
-                event: { threadId, ...event },
+                event: publishFixtureEvent({ threadId, ...event }),
               })),
               hasMore: false,
               watermark: events.length,
@@ -970,14 +989,17 @@ describe('CLI core commands over HTTP', () => {
           return;
         }
         if (state.detailOmitsSession.has(threadId)) {
-          sendJson(200, { success: true, data: { events } });
+          sendJson(200, {
+            success: true,
+            data: { events: events.map(publishFixtureEvent) },
+          });
           return;
         }
         sendJson(200, {
           success: true,
           data: {
             session,
-            events,
+            events: events.map(publishFixtureEvent),
             ...(state.runtimeSessionRecoveries[threadId]
               ? { recovery: state.runtimeSessionRecoveries[threadId] }
               : {}),
@@ -3236,6 +3258,7 @@ describe('CLI core commands over HTTP', () => {
         requestEventId: 'evt-open-1',
         title: 'Run rm -rf tmp/?',
         ageMs: expect.any(Number),
+        allowedDecisions: defaultWireDecisions,
         // station#1782: the joined summary carried no decoration, and
         // `normalizeRequestAnswerability` folds that to `answerable: true` —
         // the reader cannot observe a remote adapter registry, so the
@@ -3503,6 +3526,77 @@ describe('CLI core commands over HTTP', () => {
 
   test.each([
     {
+      name: 'single-call Claude approval',
+      provider: 'claude',
+      payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      choices: 'accept|decline|cancel',
+    },
+    {
+      name: 'restored Codex URL-mode MCP request',
+      provider: 'codex',
+      payload: {
+        serverName: 'fixture',
+        mode: 'url',
+        url: 'https://fixture.example/continue',
+        elicitationId: 'fixture-elicitation',
+      },
+      choices: 'decline|cancel',
+    },
+  ])(
+    'prints the choices for a $name in the live and confirmed terminal hints',
+    async ({ provider, payload, choices }) => {
+      const { runCli } = await import('../cli.js');
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+      const exit = vi
+        .spyOn(process, 'exit')
+        .mockImplementation((() => undefined) as never);
+      const threadId = 'request-choice-fixture';
+      state.runtimeSessions.push({
+        threadId,
+        openRequestIds: ['req-open-1'],
+        answerability: { answerable: true },
+      });
+      state.runtimeSessionEvents[threadId] = [
+        {
+          method: 'request.opened',
+          provider,
+          eventId: 'evt-open-1',
+          requestId: 'req-open-1',
+          requestType: 'approval',
+          title: 'Review request',
+          turnId: 'turn-1',
+          payload,
+        },
+      ];
+
+      await runCli([
+        'chat',
+        'codex',
+        'trigger request opened fixture',
+        `--conversation=${threadId}`,
+        '--on-request=fail',
+        '--json',
+        `--api-base=${apiBase}`,
+      ]);
+
+      const hint = `station approvals respond ${threadId} req-open-1 <${choices}>`;
+      expect(
+        stderr.mock.calls.map(([chunk]) => String(chunk)).join(''),
+      ).toContain(hint);
+      const printed = _consoleLog.mock.calls
+        .map(([chunk]) => String(chunk))
+        .find((chunk) => chunk.includes('"pendingRequest"'));
+      expect(JSON.parse(printed ?? '{}').pendingRequest?.respondCommand).toBe(
+        hint,
+      );
+      expect(exit).toHaveBeenCalledWith(4);
+    },
+  );
+
+  test.each([
+    {
       name: 'confirmed open after completion',
       mode: 'wait',
       open: ['req-open-1'],
@@ -3635,6 +3729,7 @@ describe('CLI core commands over HTTP', () => {
         requestId: last.requestId,
         requestType: 'approval',
         title: last.title,
+        allowedDecisions: defaultWireDecisions,
       });
       expect(payload.lifecycleState).toBe('needs_input');
       if (pending) {
@@ -3642,6 +3737,7 @@ describe('CLI core commands over HTTP', () => {
           requestId: pending,
           requestType: 'approval',
           title: pending === first.requestId ? first.title : second.title,
+          allowedDecisions: defaultWireDecisions,
           respondCommand: `station approvals respond ${threadId} ${pending} <accept|acceptForSession|decline|cancel>`,
         });
       } else {

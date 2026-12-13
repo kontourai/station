@@ -23,11 +23,12 @@ import {
   foldLineageUsageEvents,
   type LineageUsageAggregate,
 } from '@kontourai/station-shared/usage-lineage-fold';
-import type { OrchestrationSessionUsage } from '../../analytics/usage-aggregator-state.js';
 import {
   CatalogUsagePricingSnapshotReader,
   stampUsageReceiptPrice,
-} from '../../analytics/usage-pricing-snapshot-reader.js';
+} from '@kontourai/station-shared/usage-pricing-snapshot';
+import type { UsageReceiptObservation } from '@kontourai/station-shared/usage-rollup';
+import type { OrchestrationSessionUsage } from '../../analytics/usage-aggregator-state.js';
 import {
   usageProjectionPassDuration,
   usageProjectionRowsScanned,
@@ -775,6 +776,9 @@ export function usageReceiptsForEventRow(
     conversationId,
     taskId,
     projectSlug,
+    agentId,
+    agentName,
+    agentNameSourceSequence,
     model,
     costSegment,
     accountKey,
@@ -782,7 +786,7 @@ export function usageReceiptsForEventRow(
     modelConnectionId,
   }: UsageReceiptEventRow,
   stationId: string,
-): UsageReceipt[] {
+): UsageReceiptObservation[] {
   if (event.payload.method !== 'token-usage.updated') return [];
   const usage = event.payload;
   const common = {
@@ -800,6 +804,8 @@ export function usageReceiptsForEventRow(
     ...(event.turnId ? { turnId: event.turnId } : {}),
     conversationId,
     ...(taskId ? { taskId } : {}),
+    ...(agentId ? { agentId } : {}),
+    ...(agentName ? { agentName, agentNameSourceSequence } : {}),
     ...(projectSlug ? { projectSlug } : {}),
     ...(model ? { model } : {}),
     occurredAt: event.createdAt,

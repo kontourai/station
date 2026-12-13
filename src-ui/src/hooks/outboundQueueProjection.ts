@@ -183,7 +183,19 @@ export function projectOutboundQueueEntries(
     // on the connection and keeps the status its turn gives it.
     const waiting = ordered.some((entry) => entry.status !== 'accepted');
     const outageReported = outboundQueueUnavailableReported(chat);
+    // The queued-retry notice explains a message still waiting to be sent.
+    // Once Station accepted every row, its row only waits for the turn to
+    // end, so the notice (and its Discard) describes a state that is over.
+    const staleRetryNotice =
+      !waiting && !!chat?.ephemeralMessages?.some((m) => m.queuedRetry);
     activeChatsStore.updateChat(sessionId, {
+      ...(staleRetryNotice
+        ? {
+            ephemeralMessages: chat?.ephemeralMessages?.filter(
+              (message) => !message.queuedRetry,
+            ),
+          }
+        : {}),
       ...(waiting
         ? { status: 'queued' as const }
         : chat?.status === 'queued' ||

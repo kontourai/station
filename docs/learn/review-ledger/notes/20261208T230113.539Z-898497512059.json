@@ -1,0 +1,53 @@
+{
+  "revision": "ba4e532dee953600b9ab40ebfe711477532f5cb9",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rewrote Updates and changelogs for the one-row dialog: app row label sequence (Check now, Download, Restart to update), inline Download updates policy, built-in server line, single Release notes fold with App/Server tabs, Copy diagnostics, Update settings, Other Stations rows with Switch, and the Developer tools gate on Source installation details. Traced UpdatesPanel, DesktopAppUpdateRow, UpdatesReleaseNotes, SavedStationUpdates, ConnectedServerUpdates; covered by UpdatesControl and ConnectedServerUpdates tests.","inputs":["docs/user/settings.md","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/SavedStationUpdates.tsx","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/components/updates/DesktopAppUpdateRow.tsx","src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/guides/nightly.md","note":"Updated the Updates description: compact server card without a Details fold, diagnostics copy, built-in server line, Developer tools gate and no missing-record warning for a built-in server, one Release notes fold with a Version picker, and the recaptured media captions. Traced UpdatesPanel, ConnectedServerUpdates (variant updates), CoreUpdateCheck compact, SourceInstallerDisclosure and UpdatesReleaseNotes; release-note fetching rules in ReleaseNotes are unchanged.","inputs":["docs/guides/nightly.md","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Updated the download step and footer wording: the Updates app row's single phase-driven button, the inline Download updates policy versus Settings' Automatic desktop app download, Release notes as the changelog entry, Update settings, and that Automatic server download and source details live in Settings/with Developer tools. DesktopUpdateCheck lost only Updates-only props; Settings behavior is unchanged.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx","src-ui/src/components/updates/DesktopAppUpdateRow.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The app's download policy is now inline in Updates (DesktopAppUpdateRow); server policies stay in Settings. Remaining paragraph still matches UpdatesPanel.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Only the Updates navigation phrase changed: the server card is titled by the server's name, so the path names the server's card; Check for server updates is unchanged in CoreUpdateCheck.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Added StatusSummary's compact form (one row, prose version, relative check time, action slot) used by Updates; the default form used elsewhere is unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/components/StatusSummary.css","src-ui/src/components/StatusSummary.tsx"]},
+
+    {"path":"README.md","note":"Checked against the nightly.md and cli.md edits: README links to those guides for updates and states nothing about the Updates dialog layout; no claim changed.","inputs":["README.md","docs/guides/nightly.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The cli.md change is one Updates navigation phrase; this review's plugin-update and CLI claims do not reference it.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The cli.md change is one Updates navigation phrase in the service section; this triage design makes no claim about it.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The cli.md change is one Updates navigation phrase; the integration routes are unaffected. CoreUpdateCheck and SourceInstallerDisclosure changes are presentation only (compact form, Developer tools gate) with no API or SDK change.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The cli.md change is one Updates navigation phrase; the package README makes no claim about the Updates dialog.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md changed only its Updates and changelogs section; this guide's cited settings claims (previews, developer tools) are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md changed only its Updates section; the Station updates preview still gates Other Stations and Manage Stations via useDeveloperFeatures, matching this guide's preview rules.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"DesktopUpdateCheck lost the Updates-only showPolicy and showReleaseNotes props and exported its badge tables; Settings rendering is unchanged and this guide's Android signing and updater claims do not depend on it.","inputs":["docs/guides/android-build.md","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"DesktopUpdateCheck change is Updates-only prop removal and exported badge tables; tray and updater logging claims are unaffected.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"DesktopUpdateCheck change is Updates-only prop removal; channel port and launcher update claims are unaffected.","inputs":["docs/guides/release-channel-ports.md","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"media.json changed only the three Updates captures' digests, revision and captions; this guide's own media entries are untouched.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/reference/sdk.md","note":"CoreUpdateCheck gained a compact presentation and SourceInstallerDisclosure now uses DisclosureToggle behind Developer tools; both still use the same SDK hooks (useCoreUpdateStatusQuery, useApplyCoreUpdateMutation) with unchanged arguments, so SDK claims hold.","inputs":["docs/reference/sdk.md","src-ui/src/views/settings/CoreUpdateCheck.tsx","src-ui/src/views/settings/SourceInstallerDisclosure.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Recaptured from tests/server-older-banner.spec.ts after the cleanup; inspected: compact server card, Release notes fold, Copy diagnostics and Update settings, no overflow.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/components/StatusSummary.css","src-ui/src/components/StatusSummary.tsx","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx","src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Recaptured from tests/server-older-banner.spec.ts after the cleanup; inspected at 1440 light: one-row server header with date versions and relative check, single Release notes fold.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/components/StatusSummary.css","src-ui/src/components/StatusSummary.tsx","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx","src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Recaptured: an earlier release chosen in the Release notes Version picker; inspected at 390 dark, focus ring visible, no overflow.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/components/StatusSummary.css","src-ui/src/components/StatusSummary.tsx","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx","src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Not recaptured: it shows WhatsNewDialog, whose output this change does not alter (ReleaseNotes only gained a null title option used by Updates). A fresh capture rendered the same layout.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/components/StatusSummary.css","src-ui/src/components/StatusSummary.tsx","src-ui/src/components/updates/ReleaseNotes.tsx","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Historical capture from c8e900950601 retained as such; the newer Updates layout does not change what it records.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Historical capture from c8e900950601 retained as such; the newer Updates layout does not change what it records.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/components/updates/Updates.css","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/DesktopUpdateCheck.tsx"]}
+  ]
+}

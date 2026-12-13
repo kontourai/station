@@ -1,0 +1,17 @@
+{
+  "revision": "98e56da04e269a8c9237b23cd30934607e019767",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed list_conversations through Station Control, the SDK client and Agent conversation route. Page both personal sources with the same Agent and inbox filter, follow empty filtered pages with a cursor, and deduplicate by conversation ID.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-agent-tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Agent inventory route. The store source pages personal file history with a recency cursor and rejects hosted callers before adapter reads. Default and runtime paths retain their existing contracts.","inputs":["docs/reference/api.md","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the public Station SDK client export and query serialization against the Agent conversation route. The optional store source and continuation use the same response envelope as runtime paging.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/conversations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Agent inventory route delta. The explicit personal store source adds cursor paging. Terminal transport and first-run conversation reference behavior are outside this route branch and their documented contracts still hold.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Agent inventory route delta. The explicit personal store source adds cursor paging. Terminal transport and first-run conversation reference behavior are outside this route branch and their documented contracts still hold.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the additive source value on the Agent inventory client. Existing request defaults and other SDK client operations keep their behavior.","inputs":["packages/sdk/src/client/conversations.ts"]}
+  ]
+}

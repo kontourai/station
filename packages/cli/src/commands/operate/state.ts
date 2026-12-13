@@ -38,9 +38,12 @@ import {
   derivePendingApprovalsForSession,
   nextFocusedThreadId,
 } from './derive.js';
-import { classifyKey } from './keys.js';
+import {
+  APPROVAL_DECISION_BY_BINDING,
+  classifyKey,
+  terminalApprovalDecisions,
+} from './keys.js';
 import type {
-  ApprovalDecision,
   OperateAction,
   OperateIntent,
   OperateSessionState,
@@ -119,13 +122,6 @@ function focusThread(state: OperateState, threadId: string): OperateState {
     },
   };
 }
-
-const DECISION_BY_BINDING: Record<string, ApprovalDecision> = {
-  accept: 'accept',
-  'accept-for-session': 'acceptForSession',
-  decline: 'decline',
-  cancel: 'cancel',
-};
 
 export function reduce(
   state: OperateState,
@@ -322,7 +318,7 @@ function applyKeypress(
     };
   }
 
-  const decision = DECISION_BY_BINDING[binding];
+  const decision = APPROVAL_DECISION_BY_BINDING[binding];
   if (decision) {
     if (
       !focusedThreadId ||
@@ -333,7 +329,12 @@ function applyKeypress(
     }
     const selected =
       focusedSession.approvals[focusedSession.selectedApprovalIndex];
-    if (!selected) {
+    if (
+      !selected ||
+      !terminalApprovalDecisions(selected).some(
+        (choice) => choice.decision === decision,
+      )
+    ) {
       return { ...state, pendingIntent: null };
     }
     return {

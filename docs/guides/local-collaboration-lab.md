@@ -7,6 +7,11 @@ and shared-work navigation. Compute, plugin integration, physical two-person
 use, and native delivery still need their own acceptance evidence under
 [#1985](https://github.com/kontourai/station/issues/1985) and its feature owners.
 
+For the operator and invited Commenter journey, follow the
+[multiplayer validation plan](../plans/multiplayer-validation.md#run-the-local-checks).
+It separates browser feedback from account API coverage and records the
+steps that still need independent people.
+
 Use this lab to test the [connection broker's confidentiality boundary](../design/connection-broker.md)
 with local software. It needs the repository's pinned Node/dependency setup and
 OpenSSL 1.1.1 or newer with `req -addext` support. No cloud account, Tailscale
@@ -36,8 +41,10 @@ The security check covers:
 
 - Two synthetic people, with two independent devices explicitly bound to one
   of them; a separate unbound pairing remains unbound.
-- Real operator approval and one-time HTTP credential exchange, with replay
-  refused. Synthetic verified-identity provenance enters only through a private
+- Operator credential approval with the matching number and one-time HTTP
+  credential exchange, with replay refused. The [lab endpoint](../../scripts/lib/local-collaboration-endpoint.ts)
+  checks the caller's right to deny the pending request, as a mismatch can
+  deny it. Synthetic verified-identity provenance enters only through a private
   fixture call to the pairing store; no production identity header is fabricated.
 - Read-only grants, refusal of mutations/device administration, and refusal of
   one Station's credential at the other Station.

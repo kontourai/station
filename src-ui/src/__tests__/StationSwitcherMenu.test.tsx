@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+
+import { resolve } from 'node:path';
 import type { SavedConnection } from '@kontourai/station-connect';
 import {
   DEVICE_PAIRING_SCOPE,
@@ -6,6 +8,7 @@ import {
   PAIRING_SCOPES,
 } from '@kontourai/station-contracts';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
+import { chromium } from '@playwright/test';
 import {
   onlineManager,
   QueryClient,
@@ -21,6 +24,11 @@ import {
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  chromiumIsInstalled,
+  chromiumRequired,
+  resolveCssImports,
+} from '../../../tests/helpers/css-cascade-fixture';
 import { StationSwitcherMenu } from '../components/header/StationSwitcherMenu';
 
 // #4519: the managed limit, set per test.
@@ -117,11 +125,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { stationQueryDefaults } from '../lib/queryDefaults';
+import { recordStationUse } from '../lib/recentStations';
 import {
   forgetStationProbe,
   isProbeable,
   probeStation,
-  recordStationUse,
 } from '../lib/stationSwitcher';
 
 const station: SavedConnection = {
@@ -356,7 +364,7 @@ test('names the active seeded Station the way the chip does', () => {
 test('Switch to says how many Stations this browser saved, and lists only the others', () => {
   openMenu([station, laptop, extras[0]]);
   const scope = document.querySelector('.station-switcher__scope');
-  expect(scope?.textContent).toBe('Switch toon this device · 2');
+  expect(scope?.textContent).toBe('Switch to on this device · 2');
   expect(stationRows()).toEqual(['Laptop', 'Build box']);
 });
 
@@ -374,7 +382,7 @@ test('a row ends with one state word: Checking… until it answers, then Online'
     'Online',
   );
   // No health sentence, no age: the Station page has the reasons.
-  expect(online.textContent).toBe('LaptopOnline');
+  expect(online.textContent).toBe('Laptop Online');
   expect(screen.queryByText(/checked/)).toBeNull();
   // The active Station is not probed: its own status is already live.
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -385,6 +393,7 @@ test('an unreachable Station reads Unreachable, greyed out, and is never switche
   const down = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(down.textContent).toBe('Laptop Unreachable');
   expect((down as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(down);
   expect(select).not.toHaveBeenCalled();
@@ -397,6 +406,7 @@ test('a Station whose host is down behind its UI proxy reads Unreachable and is 
   const recovering = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(recovering.textContent).toBe('Laptop Unreachable');
   expect(recovering.querySelector('[aria-label="error"]')).not.toBeNull();
   fireEvent.click(recovering);
   expect(select).not.toHaveBeenCalled();
@@ -484,7 +494,7 @@ test('offers Connect a device and Manage Station, and nothing else beside the St
   expect(
     within(menu)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Checking…|Online)$/, '')),
+      .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
   ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
   expect(connect).toHaveBeenCalledOnce();
@@ -642,7 +652,7 @@ describe('Copy diagnostics', () => {
 
 test('a failed Station’s Retry is the one inside the menu surface, not any Retry on the page', () => {
   // `tests/connect-retry.spec.ts` scopes its Retry to this surface, because
-  // another pane's "Unable to load" Retry shares the page with the menu.
+  // another pane's "Couldn't load" Retry shares the page with the menu.
   const decoy = document.createElement('button');
   decoy.textContent = 'Retry';
   document.body.append(decoy);
@@ -731,7 +741,7 @@ test('a phone that is itself a device says its access in place of how it is reac
     'This phone’s access: Standard',
   );
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
-    'Switch toon this device · 1',
+    'Switch to on this device · 1',
   );
   expect(
     screen.queryByRole('menuitem', { name: 'Connect a device' }),
@@ -1366,4 +1376,100 @@ test('the open menu checks again, so a Station that went down stops reading Onli
   } finally {
     vi.useRealTimers();
   }
+});
+
+// P1: with no other Station to list, the header's rule and the footer's rule
+// sat 20px apart with nothing between them. The footer is the first thing in
+// the menu list then, and drops its own rule and spacing. A Retry row or a
+// notice above the list keeps the footer's rule.
+describe('the footer beside the header', () => {
+  const footerOf = () =>
+    document.querySelector<HTMLElement>('.station-switcher__footer')!;
+  // The selector control-surfaces.css uses to drop the footer's own rule.
+  const BESIDE_HEADER =
+    ".station-switcher__header + [role='menu'] > .station-switcher__footer:first-child";
+
+  test('is the menu list’s first child right after the header with no other Station, and not otherwise', () => {
+    openMenu([station]);
+    expect(footerOf().matches(BESIDE_HEADER)).toBe(true);
+    cleanup();
+    openMenu([station, laptop]);
+    expect(footerOf().matches(BESIDE_HEADER)).toBe(false);
+    cleanup();
+    openMenu([station], {
+      activeStatus: 'error',
+      activeStatusLabel: 'Unreachable',
+      onRetry: vi.fn(),
+    });
+    expect(footerOf().matches(BESIDE_HEADER)).toBe(false);
+  });
+
+  const chromiumAvailable = chromiumIsInstalled(
+    resolve(import.meta.dirname, '../../..'),
+  );
+  // A run that requires a browser must fail without one, never skip to green.
+  if (chromiumRequired() && !chromiumAvailable)
+    throw new Error('Chromium is required for this run and is not installed');
+
+  test.skipIf(!chromiumAvailable)(
+    'leaves one rule between the header and its first action, not two with a band between',
+    async () => {
+      const css = ['../index.css', '../components/control-surfaces.css']
+        .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
+        .join('\n');
+      const measure = async (
+        connections: SavedConnection[],
+        props: Partial<MenuProps> = {},
+      ) => {
+        openMenu(connections, props);
+        const html = document.querySelector('.menu-surface')!.outerHTML;
+        cleanup();
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage({
+            viewport: { width: 1440, height: 900 },
+          });
+          await page.setContent(
+            `<!doctype html><style>${css}</style><div style="padding:24px">${html}</div>`,
+          );
+          return await page.evaluate(() => {
+            const header = document.querySelector(
+              '.station-switcher__header',
+            ) as HTMLElement;
+            const footer = document.querySelector(
+              '.station-switcher__footer',
+            ) as HTMLElement;
+            const first = footer.querySelector('.menu-row') as HTMLElement;
+            return {
+              band:
+                first.getBoundingClientRect().top -
+                header.getBoundingClientRect().bottom,
+              footerRule: getComputedStyle(footer).borderTopWidth,
+              footerMargin: getComputedStyle(footer).marginTop,
+              footerPadding: getComputedStyle(footer).paddingTop,
+            };
+          });
+        } finally {
+          await browser.close();
+        }
+      };
+      const alone = await measure([station]);
+      expect(alone.footerRule).toBe('0px');
+      expect(alone.footerMargin).toBe('0px');
+      expect(alone.footerPadding).toBe('0px');
+      // The header's own margin and the list's padding are all that separate
+      // its rule from the first action; with the footer's rule, margin and
+      // padding too, the band measured about 29px.
+      expect(alone.band).toBeLessThan(20);
+      const withOthers = await measure([station, laptop]);
+      expect(withOthers.footerRule).not.toBe('0px');
+      const retrying = await measure([station], {
+        activeStatus: 'error',
+        activeStatusLabel: 'Unreachable',
+        onRetry: vi.fn(),
+      });
+      expect(retrying.footerRule).not.toBe('0px');
+    },
+    60_000,
+  );
 });

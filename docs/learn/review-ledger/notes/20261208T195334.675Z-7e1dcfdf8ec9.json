@@ -1,0 +1,7 @@
+{
+  "revision": "9c096a96b3932e6fb065fe89cfc7d9c0aeea78a7",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Cites this document; the only change there is an additive note on choosing an engine for a plugin's Agents at install (plugin-agent-engine-choice preview, agentEngines, pluginAgentEngines). This page relies on none of it; no prose change needed.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

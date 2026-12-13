@@ -196,9 +196,11 @@ const FIDELITY_LABELS = {
 export function EngineRecoveryDetails({
   matrix,
   label = 'Recovery and delivery',
+  children,
 }: {
   matrix: EngineCapabilityMatrix;
   label?: string;
+  children?: import('react').ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
@@ -214,7 +216,7 @@ export function EngineRecoveryDetails({
         {label}
       </DisclosureToggle>
       {open && (
-        <span className="engine-capability-summary__body" id={bodyId}>
+        <div className="engine-capability-summary__body" id={bodyId}>
           <span className="engine-capability-summary__tools">
             <strong>Compaction owner</strong>
             {' — '}
@@ -236,7 +238,8 @@ export function EngineRecoveryDetails({
               </span>
             );
           })}
-        </span>
+          {children}
+        </div>
       )}
     </div>
   );

@@ -26,7 +26,6 @@ export function SessionInventoryTaskPicker({
       target={row}
       triggerLabel="Keep output"
       dialogTitle="Keep output in Task"
-      eyebrow="Chat inventory"
       projectId={currentProjectId}
       adapter={{
         tasks: tasks.data,

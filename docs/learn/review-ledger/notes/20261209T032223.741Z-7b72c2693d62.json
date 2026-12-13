@@ -1,0 +1,7 @@
+{
+  "revision": "620e4625a1d816102935c37012a447092af04f16",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked that StationRuntime.initialize() restores disclosure, completes final policy publication, and records readiness before station_started. Reviewed the cited success, cancellation and publication-failure cases. The changed fixture scopes boot prerequisite priming by runtime.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

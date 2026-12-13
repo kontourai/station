@@ -1,0 +1,23 @@
+{
+  "revision": "c9518a35e833ff7549cfe95d48979170bd968da1",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the glossary citation. The Automation entry now describes completed GitHub workflow runs through feature previews. Context ownership and navigation still apply.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the glossary citation. The Automation entry now describes completed GitHub workflow runs through feature previews. The main boundaries and vocabulary routing still apply.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the isolated repair caller fixture with mixed-case source spelling. A matching source and execution profile can reach a local proposal. Publication remains a distinct grant with exact GitHub repository checks. This fixture makes no live request.","inputs":["docs/architecture/module-map.md","src-server/services/automation/__tests__/repair-controller.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked source admission and the repair profile and publisher checks against current code. The poll fixture shows fork attempts without a branch use distinct fallback episodes. A fork success closes none, and a same-repository success closes the real main episode. The retained intent reader validates provenance values and accepts legacy intents without them. No live GitHub or agent run.","inputs":["docs/design/automations.md","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/__tests__/repair-controller.test.ts","src-server/services/automation/automation-intent.ts"]},
+
+    {"path":"docs/glossary.md","note":"Corrected the Automation entry to reflect the existing completed-workflow-run previews. Checked the poller and the Automation contract. The issue and pull request trigger APIs do not add Station triggers in this change.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the repair fixture against the setup guide. A source and profile with the same configured spelling can execute against an exactly matching local origin. The publication check still compares GitHub's repository spelling exactly. No live repair was run.","inputs":["docs/guides/agent-efficiency.md","src-server/services/automation/__tests__/repair-controller.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the contracts reference change. Stored provenance gains shape checks for optional values and leaves transport, authentication and the integration verification guidance intact.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the retained intent decoder and its fixture. A present head repository ID must be a canonical decimal string for a positive safe integer. The cross-repository flag accepts the two lowercase strings. Both fields may be absent on an older retained intent. The decoder rejects malformed provenance and unknown fields.","inputs":["docs/reference/contracts.md","src-server/services/automation/automation-intent.ts","src-server/services/automation/__tests__/automation-intent.test.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the automation reference update. The contract still describes two workflow-run fields, and the runtime reader owns the new retained-value checks.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

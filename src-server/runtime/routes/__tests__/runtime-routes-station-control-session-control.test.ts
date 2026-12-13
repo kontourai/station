@@ -65,6 +65,8 @@ const support = vi.hoisted(() => ({
   bus: undefined as unknown as { emit(event: string, data: unknown): void },
   /** Whether the `session-cli-reads` Feature Preview is on. */
   previewOn: true,
+  /** Each session's unresolved `request.opened` events, oldest first. */
+  openRequests: new Map<string, { payload: Record<string, unknown> }[]>(),
 }));
 
 vi.mock('../runtime-route-support.js', () => {
@@ -168,6 +170,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     support.fold.clear();
     support.conversations.clear();
     support.current.clear();
+    support.openRequests.clear();
     support.steerOutcome = 'steered';
     support.interruptOutcome = 'cooperative';
     support.previewOn = true;
@@ -241,6 +244,8 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
           support.fold.get(threadId) ?? [],
         readSessionInventoryHighWater: (threadId: string) =>
           support.fold.get(threadId)?.at(-1)?.sequence ?? 0,
+        listUnresolvedRequestEvents: (threadId: string) =>
+          support.openRequests.get(threadId) ?? [],
       }),
       orchestrationService: deepStub({
         resolveSessionActingPrincipal: (threadId: string) => {
@@ -1016,6 +1021,73 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
       expect(support.continued).toEqual([]);
       expect(support.busy.has('op-thread-a')).toBe(true);
       expect(support.fold.get('op-thread-a')).toHaveLength(1);
+    });
+
+    test('a running Session blocked on a person says what it is waiting for (#6292)', async () => {
+      const { base } = await setup();
+      support.busy.add('op-thread-a');
+      appendFold('op-thread-a', 'turn.started', 'live-turn');
+      const request = (requestId: string, title: string) => ({
+        payload: {
+          method: 'request.opened',
+          requestId,
+          requestType: 'approval',
+          title,
+        },
+      });
+      support.openRequests.set('op-thread-a', [
+        request('r1', 'first'),
+        request('r2', 'second'),
+        request('r3', 'third'),
+        request('r4', 'rg -n "agent-message"\u0007 src-ui'),
+      ]);
+      const answer = await wait(
+        base,
+        'op-thread-a',
+        as('bearer-exposed', 'op-caller-a')(),
+        { until: 'turn-settled', timeoutMs: '60' },
+      );
+      expect(answer.body.data).toMatchObject({
+        timedOut: true,
+        state: 'running',
+        waitingOnPerson: {
+          count: 4,
+          // Newest first, at most three, control characters flattened.
+          requests: [
+            {
+              requestId: 'r4',
+              type: 'approval',
+              title: 'rg -n "agent-message" src-ui',
+            },
+            { requestId: 'r3', type: 'approval', title: 'third' },
+            { requestId: 'r2', type: 'approval', title: 'second' },
+          ],
+        },
+      });
+      expect(support.commands).toEqual([]);
+    });
+
+    test('waitingOnPerson is absent while the turn works and once the Session is idle (#6292)', async () => {
+      const { base } = await setup();
+      const caller = as('bearer-exposed', 'op-caller-a');
+      support.busy.add('op-thread-a');
+      appendFold('op-thread-a', 'turn.started', 'live-turn');
+      const working = await wait(base, 'op-thread-a', caller(), {
+        until: 'turn-settled',
+        timeoutMs: '60',
+      });
+      expect(working.body.data.state).toBe('running');
+      expect(working.body.data.waitingOnPerson).toBeUndefined();
+
+      support.busy.clear();
+      appendFold('op-thread-a', 'turn.completed', 'live-turn');
+      // A stale open request on an idle Session is not a person blocking it.
+      support.openRequests.set('op-thread-a', [
+        { payload: { requestId: 'stale', requestType: 'approval' } },
+      ]);
+      const idle = await wait(base, 'op-thread-a', caller(), { until: 'idle' });
+      expect(idle.body.data.state).toBe('idle');
+      expect(idle.body.data.waitingOnPerson).toBeUndefined();
     });
 
     test('a superseded Session says so and names the current one', async () => {

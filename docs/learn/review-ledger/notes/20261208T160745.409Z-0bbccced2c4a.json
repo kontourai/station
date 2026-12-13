@@ -1,0 +1,9 @@
+{
+  "revision": "434560d87cf3acf397746bf3e98982c730f08f98",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added one process-heavy entry for the new chat-route worktree test, which spawns real git. Checked the testing guide's paragraph on disjoint ownership through the manifest and the scripts instructions' rule that new child-process tests are classified there: both describe the mechanism and still hold; neither lists entries.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Added one process-heavy entry for the new chat-route worktree test, which spawns real git. Checked the testing guide's paragraph on disjoint ownership through the manifest and the scripts instructions' rule that new child-process tests are classified there: both describe the mechanism and still hold; neither lists entries.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

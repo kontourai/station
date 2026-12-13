@@ -14,7 +14,10 @@ import { cpus, freemem, loadavg, tmpdir, totalmem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { spawnSyncBounded } from './bounded-capture.mjs';
+import { scaleLivenessMs } from './liveness-scale.mjs';
 
+// A liveness bound, not a budget: on a saturated host csc takes longer, so
+// the bound is raised by the published liveness scale (#3302), never removed.
 const GUARD_COMPILER_TIMEOUT_MS = 10_000;
 const SOURCE_DIAGNOSTIC_MAX_BYTES = 1024 * 1024;
 
@@ -88,7 +91,7 @@ function assertRegularPrivateFile(path) {
 function compilerDiagnostic(compiled, evidence) {
   return [
     compiled.error?.code === 'ETIMEDOUT'
-      ? `compiler timed out after ${GUARD_COMPILER_TIMEOUT_MS}ms`
+      ? `compiler timed out after ${evidence.timeoutMs}ms`
       : undefined,
     compiled.error?.message,
     `compiler pid ${compiled.pid ?? 'unavailable'}; status ${compiled.status ?? 'null'}; signal ${compiled.signal ?? 'none'}`,
@@ -133,6 +136,7 @@ export function buildWindowsOwnedGuard({
     const sourceIdentity = fileObservation(source, true);
     const compilerIdentity = fileObservation(compiler);
     const before = hostObservation();
+    const timeoutMs = scaleLivenessMs(GUARD_COMPILER_TIMEOUT_MS);
     const started = performance.now();
     const compiled = spawnSyncBounded(
       compiler,
@@ -140,7 +144,7 @@ export function buildWindowsOwnedGuard({
       {
         encoding: 'utf8',
         windowsHide: true,
-        timeout: GUARD_COMPILER_TIMEOUT_MS,
+        timeout: timeoutMs,
         maxBuffer: 1024 * 1024,
       },
       { run: spawnProcess },
@@ -149,7 +153,7 @@ export function buildWindowsOwnedGuard({
     if (compiled.error || compiled.status !== 0) {
       const diagnostic = compilerDiagnostic(compiled, {
         schemaVersion: 1,
-        timeoutMs: GUARD_COMPILER_TIMEOUT_MS,
+        timeoutMs,
         elapsedMs,
         coordinator: {
           pid: process.pid,

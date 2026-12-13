@@ -1,0 +1,17 @@
+{
+  "revision": "ab185c3f0c5e37df3f5af7029803c8237e9363b6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the single held-start effect, the visible and background composer callers, and the draft and reader boundaries. A send owns its files and text while reader navigation stays with the pane.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the pending and late outcomes in the mounted pane and isolated browser. The same start lock covered file staging at both sizes. The persistent status separates the accepted chat name from any permissions reset.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the proposed start to the existing send and request authority. The new action stays outside bound sign-in starts. A confirmed sign-in refusal can still offer the existing sign-in action.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the next draft keeps its Project, Agent and model effort settings, the pending draft is read-only, and confirmed acceptance clears text and files. The owner tests exercise permission reset and dismissal notices.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"This before image records the old Agent list. The source changes affect a preview-only start action and leave that historical view accurate.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the normal draft controls and compact row. The preview-only action, pending refusal and status do not appear in this baseline visual comparison.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

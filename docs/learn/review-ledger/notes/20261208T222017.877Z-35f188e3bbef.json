@@ -1,0 +1,7 @@
+{
+  "revision": "c56c6cddd2b65a025facaa8eaf55c3716267c59a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Wave 2 merge with main's split module maps (#5988): carried wave 2's scheduler paragraph into this page, where main moved the scheduler section. Checked it against scheduler-ledger.ts and routes/operations/scheduler.ts at this head: the adapter result includes failed (answered with its receipt); scheduler_request_keys binds a key to a normalized fingerprint and the job or run in the insert's transaction; a reused key with a different request is refused as request_key_reused; job_id cascades; legacy keys migrate on open; run keys keep seven days and refuse for seven more; the route compares a sent job id; the provider row advertises requestKeyReplayMs; Run now's Check resends only inside the window less an hour.","inputs":["docs/architecture/modules/background-services.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "d79debcbd60249d4c309a48639f17030f6c45532",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Agent invoke route still preserves the Station Control refusal. The delegation fixture checks the verified-session message from the canonical read before forwarding an answer.","inputs":["docs/architecture/module-map.md","src-server/routes/agents/__tests__/invoke.routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The scheduled-job tool still opens an approval card and returns its proposal ID. Tool descriptions retain the name-or-slug requirement and derived-slug behavior while reducing the context supplied to engines.","inputs":["docs/guides/self-configuring-agent.md","src-server/tools/station-control-schedule-tools.ts"]}
+  ]
+}

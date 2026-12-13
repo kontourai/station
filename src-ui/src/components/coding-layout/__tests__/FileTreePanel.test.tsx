@@ -303,6 +303,50 @@ describe('FileTreePanel', () => {
     expect(screen.getByRole('menuitem', { name: 'New Folder' })).toBeTruthy();
   });
 
+  test('an empty folder is one line and one action, with no repository step and no filter field', () => {
+    filesState.data = [];
+    renderPanel();
+    const row = document.querySelector('.empty--compact');
+    expect(row, 'no empty row').not.toBeNull();
+    // "No files yet" and New file only: the repository step is Diff's.
+    expect(row?.textContent).toBe('No files yetNew file');
+    expect(row?.querySelector('.empty__description')).toBeNull();
+    expect(row?.textContent).not.toMatch(/repository/i);
+    // A filter over nothing is not drawn.
+    expect(
+      screen.queryByRole('searchbox', { name: 'Filter files' }),
+    ).toBeNull();
+    // The one action opens the same root menu the header's + does.
+    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+    expect(screen.getByRole('menuitem', { name: 'New Folder' })).toBeTruthy();
+  });
+
+  test('the filter field comes with the first file', () => {
+    renderPanel();
+    expect(
+      screen.getByRole('searchbox', { name: 'Filter files' }),
+    ).toBeTruthy();
+  });
+
+  test('a project with no folder says so, and what to add', () => {
+    filesState.data = [];
+    render(
+      <FileTreePanel
+        projectSlug="project"
+        workingDir=""
+        onFileSelect={vi.fn()}
+      />,
+    );
+    const row = document.querySelector('.empty--compact');
+    expect(row?.textContent).toContain('No folder set');
+    expect(row?.textContent).toContain('Add a repository to this project');
+    expect(screen.queryByRole('button', { name: 'New file' })).toBeNull();
+    expect(
+      screen.queryByRole('searchbox', { name: 'Filter files' }),
+    ).toBeNull();
+    expect(document.querySelector('.file-tree-panel__hint')).toBeNull();
+  });
+
   test('Add to chat uses the bounded Project preview and attaches its normalized context', async () => {
     previewProjectWorkspaceFileMock.mockResolvedValue({
       path: 'src/app.ts',

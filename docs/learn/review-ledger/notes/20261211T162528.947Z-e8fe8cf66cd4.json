@@ -1,0 +1,7 @@
+{
+  "revision": "1756103ae55170be8a2075f59b6d40b04c8ba138",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"The Monitoring guide change covers the local Usage presentation and estimate preference. The architecture review’s findings about metric registration, telemetry completeness and observation paths are independent of this UI change.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

@@ -134,7 +134,7 @@ export function AutocompleteSelector({
           zIndex: 1000,
           boxShadow: '0 -4px 12px rgba(0, 0, 0, 0.1)',
           color: 'var(--text-muted)',
-          fontSize: '14px',
+          fontSize: 'var(--st-prose)',
           textAlign: 'center',
           ...popupStyle,
         }}
@@ -218,7 +218,9 @@ export function AutocompleteSelector({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: item.isCustomIcon ? '18px' : '13px',
+                  fontSize: item.isCustomIcon
+                    ? 'var(--st-heading)'
+                    : 'var(--st-body)',
                   fontWeight: 600,
                   flexShrink: 0,
                 }}
@@ -267,7 +269,12 @@ export function AutocompleteSelector({
               )}
             </div>
             {item.description && (
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+              <div
+                style={{
+                  fontSize: 'var(--st-meta)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
                 {item.description}
               </div>
             )}

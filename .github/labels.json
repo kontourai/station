@@ -72,6 +72,11 @@
       "description": "Strategic container; order executable child issues separately"
     },
     {
+      "name": "first-paint-approved",
+      "color": "0E8A16",
+      "description": "Owner-approved increase in cold Home first-paint JavaScript"
+    },
+    {
       "name": "github_actions",
       "color": "000000",
       "description": "Pull requests that update GitHub Actions code"

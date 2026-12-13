@@ -1,0 +1,15 @@
+{
+  "revision": "bb05d8d0a0e2a078e8d5bb3d0aec1119bb35abfa",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Invocation-terminal lookup now filters retiring methods in SQL; the documented behavior is unchanged.","inputs":["src-server/services/orchestration/sqlite-session-turn-boundary.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Invocation-terminal lookup now filters retiring methods in SQL; the documented behavior is unchanged.","inputs":["src-server/services/orchestration/sqlite-session-turn-boundary.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Invocation-terminal lookup now filters retiring methods in SQL; the documented behavior is unchanged.","inputs":["src-server/services/orchestration/sqlite-session-turn-boundary.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Invocation-terminal lookup now filters retiring methods in SQL; the documented behavior is unchanged.","inputs":["src-server/services/orchestration/sqlite-session-turn-boundary.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Invocation-terminal lookup now filters retiring methods in SQL; the documented behavior is unchanged.","inputs":["src-server/services/orchestration/sqlite-session-turn-boundary.ts"]}
+  ]
+}

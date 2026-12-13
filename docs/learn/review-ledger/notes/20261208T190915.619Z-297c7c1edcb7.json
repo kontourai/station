@@ -1,0 +1,7 @@
+{
+  "revision": "7fe0fa0ca14767ee98339729b92ada36df6aac2f",
+
+  "notes": [
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Read-seam change only: loadAgentConfig/capturePluginAgentInvocation now compose plugin Agent approval and engine/model overrides (plugin-agent-operator-overrides.ts); AgentService.updateAgent records engine/model choices for plugin-owned Agents. Checked this document's claims; none describe plugin Agent override storage, so no prose change needed.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/domain/config-loader-agents.ts"]}
+  ]
+}

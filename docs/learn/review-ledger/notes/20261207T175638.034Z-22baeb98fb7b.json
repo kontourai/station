@@ -1,0 +1,7 @@
+{
+  "revision": "621ab7ee0bc9c6cd69038adcc9474e8d02fbfe49",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added that the queued-retry notice goes once Station accepts the message, even while its turn runs (outboundQueueProjection row-present branch). Existing claims that a queued retry keeps its notice while queued, and that Discard removes turn and notice, still hold.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

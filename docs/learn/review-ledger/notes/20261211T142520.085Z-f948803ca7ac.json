@@ -1,0 +1,7 @@
+{
+  "revision": "49a18294d4e85ef49f140cebd06fe4b3ec5181cf",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Rechecked the guide and script routing after the upstream gate changes. The existing ratchet commands still cover the contributor workflow.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

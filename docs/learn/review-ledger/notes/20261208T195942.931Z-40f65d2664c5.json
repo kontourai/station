@@ -1,0 +1,21 @@
+{
+  "revision": "1f17519005e36877b3aeda372f2e89e3e896fe15",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Added the client subpath ./worktree-settlement (read a chat's worktree and discard it), a client entry like the pull-request ones. The ADR on separate plugin and agent SDK surfaces, the architecture overview, the plugin and agent guides, and the SDK instructions and readme describe the kinds of entries and how to choose one; none lists this entry, and the SDK reference documents it in this change.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the sentence on worktree settlement changed (any Session names the worktree; a chat's Details calls the route). The ADR on routing managed chat through orchestration cites the Session API for the chat route, which is unchanged.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

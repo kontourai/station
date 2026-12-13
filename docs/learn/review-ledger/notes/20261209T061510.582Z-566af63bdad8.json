@@ -1,0 +1,53 @@
+{
+  "revision": "5f6718e6b1906a6845596ace1972ccbba1b8707a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the preview model picker against its anchored geometry and browser fixture. Its desktop catalog scrolls within the space below the app toolbar. Model selection and phone sheet behavior use the same control owners. Verified that the phone reply composer becomes writable after the open read settles.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Chats placement after merging the child-chat and attachment changes. The app toolbar remains separate, the Details footer is one column in the inspector, and the answer byline aligns with its prose.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged reply composer and its cited behavior. Refused attachments retain their displayed reason and removal control. The Chats fixture shows the normal reply placeholder and enables Send after the authoritative open read.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged reply composer and its cited behavior. Refused attachments retain their displayed reason and removal control. The Chats fixture shows the normal reply placeholder and enables Send after the authoritative open read.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the merged conversation composition against the cited Station and workspace boundaries. The child reply and attachments preserve the existing request owner, send admission, and distinction between readable history and writable continuation.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged conversation composition against the cited Station and workspace boundaries. The child reply and attachments preserve the existing request owner, send admission, and distinction between readable history and writable continuation.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the merged conversation composition against the cited Station and workspace boundaries. The child reply and attachments preserve the existing request owner, send admission, and distinction between readable history and writable continuation.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the merged conversation composition against the cited Station and workspace boundaries. The child reply and attachments preserve the existing request owner, send admission, and distinction between readable history and writable continuation.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the merged conversation composition against the cited Station and workspace boundaries. The child reply and attachments preserve the existing request owner, send admission, and distinction between readable history and writable continuation.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the merged dock and Chats route against the cited placement, configuration, request and personal workspace contracts. The shared header preserves the child title and return action. The Chats route uses its existing authoritative open read and the inspector keeps its own action layout.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the merged input and transport behavior against the cited contracts. Attachment refusal prevents rejected files from joining the draft while existing model choice, send authority and dispatch paths remain in their owners.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged input and transport behavior against the cited contracts. Attachment refusal prevents rejected files from joining the draft while existing model choice, send authority and dispatch paths remain in their owners.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the merged input and transport behavior against the cited contracts. Attachment refusal prevents rejected files from joining the draft while existing model choice, send authority and dispatch paths remain in their owners.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the merged input and transport behavior against the cited contracts. Attachment refusal prevents rejected files from joining the draft while existing model choice, send authority and dispatch paths remain in their owners.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged input and transport behavior against the cited contracts. Attachment refusal prevents rejected files from joining the draft while existing model choice, send authority and dispatch paths remain in their owners.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the attachment and composer fixtures together. The merged tests retain preview picker coverage and the refused-attachment interaction follows the documented composer behavior.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

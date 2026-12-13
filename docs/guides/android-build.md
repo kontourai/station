@@ -190,7 +190,10 @@ with browser geometry so the chat composer and fixed sheets move above it.
 Already resized WebViews retain their existing geometry without subtracting the
 keyboard twice. Native dimensions are scaled to CSS pixels, and malformed or
 older bridge payloads fall back to browser geometry. The keyboard inset is
-separate from the system-bar `--safe-bottom` value.
+separate from the system-bar `--safe-bottom` value, except that the bridge
+subtracts the visible keyboard's bottom inset from the navigation bar's. The
+keyboard is drawn over that bar, so `--safe-bottom` reads 0 while the keyboard
+is up and composers do not keep a bar-sized gap above it.
 
 On the CSS side, `--safe-top` carries the inset and the toolbar pads itself down
 by it. Fixed overlays should anchor to `--app-toolbar-total-height` (inset plus

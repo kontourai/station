@@ -15,6 +15,10 @@ const FEATURES = [
   ['experimentalStationUpdatesEnabled', 'experimental-station-updates'],
   ['experimentalSheetGesturesEnabled', 'experimental-sheet-gestures'],
   ['experimentalInboxRowActionsEnabled', 'experimental-inbox-row-actions'],
+  [
+    'experimentalLinkedPullRequestsEnabled',
+    'experimental-linked-pull-requests',
+  ],
 ] as const;
 
 export function DeveloperFeatures() {

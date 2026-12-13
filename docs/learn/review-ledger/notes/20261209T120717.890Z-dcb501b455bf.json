@@ -1,0 +1,7 @@
+{
+  "revision": "73225ca8074583141469a3d235bfa7ea39326a79",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Typed-address check paragraph: stale answers after an edit are dropped (fieldStillNames guard before any warning or offer POST); QR creation refuses loopback and unspecified hosts through isPairableEndpoint, which now calls isLoopbackOrUnspecifiedHost.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

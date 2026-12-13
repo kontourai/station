@@ -1,4 +1,5 @@
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
+import type { CoordinatorClientObservation } from '@kontourai/station-contracts/coordinator';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SKILL_EXPERIENCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import {
@@ -118,6 +119,7 @@ interface TurnAttribution {
   promptSource?: 'mcp-prompt';
   /** #4827: a person typed the prompt into one of Station's clients. */
   authoredBy?: 'person';
+  clientObservation?: CoordinatorClientObservation;
 }
 
 function hasAttribution(attribution: TurnAttribution): boolean {
@@ -148,7 +150,8 @@ function reservesTurn(attribution: TurnAttribution): boolean {
     attribution.experience !== undefined ||
     (attribution.dispatchOrigin !== undefined &&
       attribution.dispatchOrigin !== 'unknown') ||
-    attribution.resourceAdmissionIntent !== undefined
+    attribution.resourceAdmissionIntent !== undefined ||
+    attribution.clientObservation !== undefined
   );
 }
 
@@ -176,31 +179,11 @@ export class ClientOriginTurnPropagation {
   readonly #early = new Map<string, CanonicalRuntimeEvent>();
   readonly #legacyPending = new Map<
     string,
-    Pick<
-      TurnAttribution,
-      | 'principal'
-      | 'clientOrigin'
-      | 'invocationId'
-      | 'clientTurnId'
-      | 'dispatchOrigin'
-      | 'resourceAdmissionIntent'
-      | 'promptSource'
-      | 'authoredBy'
-    >
+    Omit<TurnAttribution, 'experience'>
   >();
   readonly #legacyAccepted = new Map<
     string,
-    Pick<
-      TurnAttribution,
-      | 'principal'
-      | 'clientOrigin'
-      | 'invocationId'
-      | 'clientTurnId'
-      | 'dispatchOrigin'
-      | 'resourceAdmissionIntent'
-      | 'promptSource'
-      | 'authoredBy'
-    >
+    Omit<TurnAttribution, 'experience'>
   >();
   readonly #legacyEarly = new Map<string, CanonicalRuntimeEvent>();
 
@@ -214,6 +197,7 @@ export class ClientOriginTurnPropagation {
     promptSource?: 'mcp-prompt',
     authoredBy?: 'person',
     resourceAdmissionIntent?: EngineStartAdmissionIntent,
+    clientObservation?: CoordinatorClientObservation,
   ): boolean {
     const attribution: TurnAttribution = {
       clientOrigin,
@@ -224,6 +208,7 @@ export class ClientOriginTurnPropagation {
       resourceAdmissionIntent,
       promptSource,
       authoredBy,
+      clientObservation,
     };
     if (!reservesTurn(attribution) || this.#inFlight.has(threadId)) {
       return false;
@@ -235,7 +220,8 @@ export class ClientOriginTurnPropagation {
       principal !== undefined ||
       clientOrigin !== undefined ||
       (dispatchOrigin !== undefined && dispatchOrigin !== 'unknown') ||
-      resourceAdmissionIntent !== undefined
+      resourceAdmissionIntent !== undefined ||
+      clientObservation !== undefined
     )
       this.#legacyPending.set(threadId, {
         principal,
@@ -245,6 +231,7 @@ export class ClientOriginTurnPropagation {
         resourceAdmissionIntent,
         promptSource,
         authoredBy,
+        clientObservation,
       });
     return true;
   }
@@ -279,6 +266,7 @@ export class ClientOriginTurnPropagation {
         resourceAdmissionIntent ?? reserved?.resourceAdmissionIntent,
       promptSource: reserved?.promptSource,
       authoredBy: reserved?.authoredBy,
+      clientObservation: reserved?.clientObservation,
     };
     this.#inFlight.delete(threadId);
     const legacy = this.#legacyPending.get(threadId);
@@ -335,6 +323,10 @@ export class ClientOriginTurnPropagation {
       const { authoredBy: _untrusted, ...unauthored } = event;
       event = unauthored;
     }
+    if (event.clientObservation !== undefined) {
+      const { clientObservation: _untrusted, ...unobserved } = event;
+      event = unobserved;
+    }
     // #2324: a turn the engine opened on its own is no send's turn. Holding
     // it for an in-flight reservation would attribute that send's origin to
     // it on settle — or drop it on retire, leaving its deltas with no start.
@@ -358,7 +350,7 @@ export class ClientOriginTurnPropagation {
       const legacy = this.#legacyAccepted.get(key);
       if (legacy) {
         this.#legacyAccepted.delete(key);
-        return this.#routeLegacy(event, legacy);
+        return this.#attribute(event, legacy);
       }
     }
     const key = this.#key(event.threadId, event.turnId, event.invocationId);
@@ -393,7 +385,7 @@ export class ClientOriginTurnPropagation {
     if (!event || !routing) return undefined;
     this.#legacyEarly.delete(key);
     this.#legacyAccepted.delete(key);
-    return this.#routeLegacy(event, routing);
+    return this.#attribute(event, routing);
   }
 
   /**
@@ -508,42 +500,6 @@ export class ClientOriginTurnPropagation {
     return released;
   }
 
-  #routeLegacy(
-    event: CanonicalRuntimeEvent,
-    routing: Pick<
-      TurnAttribution,
-      | 'principal'
-      | 'clientOrigin'
-      | 'clientTurnId'
-      | 'dispatchOrigin'
-      | 'resourceAdmissionIntent'
-      | 'promptSource'
-      | 'authoredBy'
-    >,
-  ): CanonicalRuntimeEvent {
-    const result = withResourceAdmissionIntent(
-      withAuthoredBy(
-        withPromptSource(
-          withDispatchOrigin(
-            withClientTurnId(
-              withPrincipal(
-                withClientOrigin(event, routing.clientOrigin),
-                routing.principal,
-              ),
-              routing.clientTurnId,
-            ),
-            routing.dispatchOrigin,
-          ),
-          routing.promptSource,
-        ),
-        routing.authoredBy,
-      ),
-      routing.resourceAdmissionIntent,
-    );
-    this.#trusted.add(result);
-    return result;
-  }
-
   #attribute(
     event: CanonicalRuntimeEvent,
     attribution: TurnAttribution,
@@ -568,13 +524,21 @@ export class ClientOriginTurnPropagation {
       attribution.resourceAdmissionIntent,
     );
     const result =
-      attribution.experience && attributed.method === 'turn.started'
+      attributed.method === 'turn.started' &&
+      (attribution.experience || attribution.clientObservation)
         ? {
             ...attributed,
-            metadata: {
-              ...attributed.metadata,
-              [SKILL_EXPERIENCE_METADATA_KEY]: attribution.experience,
-            },
+            ...(attribution.experience
+              ? {
+                  metadata: {
+                    ...attributed.metadata,
+                    [SKILL_EXPERIENCE_METADATA_KEY]: attribution.experience,
+                  },
+                }
+              : {}),
+            ...(attribution.clientObservation
+              ? { clientObservation: attribution.clientObservation }
+              : {}),
           }
         : attributed;
     this.#trusted.add(result);

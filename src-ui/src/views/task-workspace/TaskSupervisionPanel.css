@@ -2,6 +2,19 @@
   display: grid;
   gap: var(--k-space-3);
 }
+.task-supervision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-supervision-panel fieldset {
+  min-width: 0;
+  display: grid;
+  gap: var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  padding: var(--k-space-3);
+}
 .task-supervision-panel input {
   min-height: 44px;
   max-width: 100%;

@@ -1,0 +1,7 @@
+{
+  "revision": "9868950d1d0d51f1759880634e75698d8f5453c1",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Updated the description of the existing Cut off card fixture following the addition of adapter-side coverage. The placement and visible fixture assertions are unchanged.","inputs":["src-ui/src/__tests__/ChatMessageList.subagentCards.test.tsx"]}
+  ]
+}

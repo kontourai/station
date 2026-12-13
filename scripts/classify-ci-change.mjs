@@ -136,6 +136,7 @@ const IOS_POST_MERGE_FILES = new Set([
   'scripts/lib/desktop-build-manifest.mjs',
   'scripts/lib/git-environment.mjs',
   'scripts/lib/live-service-verification.mjs',
+  'scripts/lib/liveness-scale.mjs',
   'scripts/lib/module-entry.mjs',
   'scripts/lib/npm-cli.mjs',
   'scripts/lib/owned-process.mjs',

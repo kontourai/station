@@ -122,6 +122,13 @@ test('real Project review renders evidence and receipts, and an activation ackno
   expect(
     await screen.findByText('Exact canonical standing decision.'),
   ).toBeTruthy();
+  // The capture time reads as a date and time, never as the raw ISO string.
+  expect(screen.queryByText('2026-10-30T09:00:00.000Z')).toBeNull();
+  expect(
+    document
+      .querySelector('time[datetime="2026-10-30T09:00:00.000Z"]')
+      ?.textContent?.trim(),
+  ).toMatch(/2026|Oct/);
   fireEvent.click(
     screen.getByRole('button', { name: 'Close learning source' }),
   );

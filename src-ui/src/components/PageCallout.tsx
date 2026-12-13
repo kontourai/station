@@ -14,6 +14,7 @@
 
 import type { ReactNode } from 'react';
 import type { BannerTone } from '../contexts/banner-store';
+import { CheckGlyph, InfoGlyph, LockGlyph, WarningGlyph } from './icons/Glyph';
 import './PageCallout.css';
 
 /**
@@ -22,6 +23,19 @@ import './PageCallout.css';
  * time either was extended.
  */
 type PageCalloutTone = BannerTone | 'positive';
+
+/**
+ * The severity mark a callout draws when its caller passes none, so a warning
+ * or a danger callout reads by shape as well as by fill. One glyph per tone;
+ * the tone's ink colours it (`PageCallout.css`).
+ */
+const TONE_GLYPH: Record<PageCalloutTone, () => ReactNode> = {
+  info: () => <InfoGlyph />,
+  warning: () => <WarningGlyph />,
+  error: () => <WarningGlyph />,
+  blocked: () => <LockGlyph />,
+  positive: () => <CheckGlyph />,
+};
 
 interface PageCalloutProps {
   /**
@@ -36,7 +50,8 @@ interface PageCalloutProps {
   /**
    * A glyph that opens the callout, kept beside its text at every width: the
    * callout's row wraps only to put the `action` below. Decorative, so the
-   * title and body carry the meaning.
+   * title and body carry the meaning. Left out, the tone's own glyph is drawn
+   * (info, warning, danger, blocked, all-clear); `null` draws none.
    */
   icon?: ReactNode;
   /** Fills the callout with its tone's soft colour, for one that must be seen. */
@@ -80,7 +95,7 @@ interface PageCalloutProps {
 export function PageCallout({
   calloutId,
   tone = 'info',
-  icon,
+  icon: iconProp,
   filled,
   titleAs: Title = 'p',
   title,
@@ -92,6 +107,9 @@ export function PageCallout({
   className,
   'data-testid': testId,
 }: PageCalloutProps) {
+  // A busy callout holds a skeleton, not a message: it has no severity yet.
+  const icon =
+    iconProp === undefined ? (busy ? null : TONE_GLYPH[tone]()) : iconProp;
   const text = (
     <div className="page-callout__text">
       {title ? <Title className="page-callout__title">{title}</Title> : null}

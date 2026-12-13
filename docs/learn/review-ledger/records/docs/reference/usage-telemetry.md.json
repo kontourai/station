@@ -146,7 +146,15 @@
 
     "src-server/domain/__tests__/telemetry-publisher-schema.test.ts",
 
-    "deploy/telemetry-worker/test/station-sender.test.ts"
+    "deploy/telemetry-worker/test/station-sender.test.ts",
+
+    "deploy/telemetry-worker/src/insights-page.ts",
+
+    "deploy/telemetry-worker/src/worker.ts",
+
+    "packages/telemetry-broker/passive-signals.mjs",
+
+    "deploy/telemetry-worker/src/insights-explorer.ts"
   ],
 
   "checks": [

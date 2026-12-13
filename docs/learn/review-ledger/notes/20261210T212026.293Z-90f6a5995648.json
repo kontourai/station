@@ -1,0 +1,49 @@
+{
+  "revision": "aadf21ecc900ce07b1739340bbf0200eb6539898",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the finalized shell recovery path. The boot imports register the two built-in placements before plugin admission. The shell closes registration before plugins can run, then checks browser-trusted activations and render catches in those boundaries. Home supplies its model from inside the default boundary, and Chat retains its existing connection owner. Bundled extraction and independent security review remain open.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the finalized shell recovery path. The boot imports register the two built-in placements before plugin admission. The shell closes registration before plugins can run, then checks browser-trusted activations and render catches in those boundaries. Home supplies its model from inside the default boundary, and Chat retains its existing connection owner. Bundled extraction and independent security review remain open.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Home and Chat required-slot host wiring and the shell admission call path. The recovery provider adds attempt state to the shell boundary. Existing module ownership and links still describe the plugin and workspace-pane paths.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"README.md","note":"Checked the Plugin section and reading links. The plugin guide still owns installation, inspection and recovery. Automatic required-render recovery adds a case under that same entry point.","inputs":["README.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Home start, draft and recovery references against the changed plugin guide and shell path. Successful Home rendering keeps the same start and draft contracts. A failed required renderer has the documented recovery route in the plugin guide.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the changed Home rendering and pane frame paths against the guide's controller identity, peer pairing and admission receipt claims. The recovery state lives in the browser and carries no transfer authority.","inputs":["docs/guides/home-transfer-controller.md"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the renderer and pane frame changes against the workspace export, restore and registration paths. The changed boundary tracks a mounted default renderer without altering the package or project import contracts.","inputs":["docs/guides/workspace-packages.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the UI ownership notes against the Home host and workspace pane frame diff. The recovery boundary follows the existing shell and workspace-pane directories.","inputs":["docs/guides/repository-layout.md"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the UI-only recovery and frame changes against the private-runner label and job-routing contract. Runner partition claims still apply.","inputs":["docs/guides/private-runner-partition.md"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked that the ordinary pane frame still contains Work Board renderer failures. Only the built-in Home fallback is inside the required-render boundary. Its recovery runs in a clean document after escalation.","inputs":["docs/guides/work-board-security.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the Home and frame edits against the delegated dispatch attempt contract. A render retry remounts UI and carries no new dispatch or retry authorization.","inputs":["docs/guides/delegation-attempt-claims.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the built-in Home host and fallback changes against the documented start composer and receipt paths. Home still supplies the same model and navigation to the composer after a successful render.","inputs":["docs/guides/starter-work.md"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the Home and pane boundary changes against the product-law observation guidance. A synthetic recovery click is a negative control. The success path uses browser activation and observes the rendered shell and bundle traffic.","inputs":["docs/guides/product-law-authoring.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin guide link and workspace experience row. Installed extensions still use the same install, permission, revocation and removal paths. Kernel recovery adds a documented browser-code control.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the ChatWorkspacePane wrapper against composer focus, draft and recovery claims. The built-in contents and composer controllers keep their existing entry data when the surface mounts successfully. No changes to send or focus ownership.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the new Chat render boundary at its shared entry point. The placement and related-pane source ownership still live in the existing hosts. The recovery boundary remounts only the failed default.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Chat placement and scope branches against the entry wrapper. The render boundary contributes no healthy-layout element. Existing dock and full-screen chrome selection applies.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the shared Chat entry and its placement props against the Chat and Inbox descriptions. The healthy surface uses the same pane and conversation owner in each placement.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Chat entry diff against how personal-board and dock navigation connect. The wrapper introduces local failure recovery without changing the route or selected board.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Chat wrapper against the documented dock placements and responsive controls. Successful rendering uses the existing Chat component and DOM. This is source review of the affected boundary.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Chat wrapper against request ownership in the conversation API. The new retry action remounts the renderer and grants no request authority. The same adapter owns conversation transport.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the Chat wrapper and Home loader against the configuration claims. Recovery registration is document-local and does not add or reinterpret a configuration setting.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

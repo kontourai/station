@@ -1,0 +1,7 @@
+{
+  "revision": "57295753dd8043f15e47aeae5bc4c41b320c4be7",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the default-Agent slash-command and history journey after merging main. Its exact model picker role now includes the reported Ollama provider. The /usage path and history assertions remain covered.","inputs":["tests/default-agent-workflow.spec.ts"]}
+  ]
+}

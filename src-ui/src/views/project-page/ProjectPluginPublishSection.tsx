@@ -85,7 +85,6 @@ export function ProjectPluginPublishSection({ slug }: { slug: string }) {
       )}
       {open && !detail.data?.plugin && (
         <Dialog
-          eyebrow="Publish to git"
           title={`${plugin.name} ${plugin.version}`}
           closeLabel="Close publish plugin"
           onClose={close}

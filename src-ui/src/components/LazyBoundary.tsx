@@ -1,15 +1,21 @@
 import {
   Component,
   type ComponentType,
+  createContext,
   createElement,
   type LazyExoticComponent,
   lazy,
   type ReactNode,
   Suspense,
+  useContext,
   useMemo,
   useState,
 } from 'react';
+import { ActionOverflowMenu } from './ActionOverflowMenu';
+import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
+import { WarningGlyph } from './icons/Glyph';
+import { ErrorState } from './state/ErrorState';
 import './LazyBoundary.css';
 
 type AnyLoad = () => Promise<{ default: ComponentType<any> }>;
@@ -84,6 +90,25 @@ function forgetLazy(load: AnyLoad, component: AnyLazy) {
  */
 type LazySurface = { id: string; label: string };
 
+/**
+ * Where a failed chunk is drawn. A page or pane has room for the bordered
+ * card; the sidebar's list has none, so it draws the state family's one
+ * compact row ("Couldn't load {surface}" and Retry, with Reload behind the
+ * row's overflow), and the icon rail draws its mark alone, as the projects
+ * list does. `ProjectSidebar` provides `row` or `rail` for everything inside it.
+ */
+type LazyBoundaryPlacement = 'page' | 'row' | 'rail';
+
+const LazyBoundaryPlacementContext =
+  createContext<LazyBoundaryPlacement>('page');
+
+export const LazyBoundaryPlacementProvider =
+  LazyBoundaryPlacementContext.Provider;
+
+function reloadStation() {
+  window.location.reload();
+}
+
 export function LazyBoundaryError({
   onRetry,
   surface,
@@ -91,17 +116,69 @@ export function LazyBoundaryError({
   onRetry: () => void;
   surface?: LazySurface;
 }) {
+  const placement = useContext(LazyBoundaryPlacementContext);
+  const thing = surface?.label ?? 'this part of Station';
+  if (placement === 'rail') {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        // The rail's one failed-read mark, shared with the Projects list.
+        className="sidebar__projects-failed-rail"
+        data-lazy-surface={surface?.id}
+        aria-label={`Couldn't load ${thing}. Retry`}
+        title={`Couldn't load ${thing} · Retry`}
+        onClick={onRetry}
+      >
+        <WarningGlyph />
+      </Button>
+    );
+  }
+  if (placement === 'row') {
+    return (
+      <div
+        className="lazy-boundary__row"
+        data-lazy-surface={surface?.id}
+        data-placement="row"
+      >
+        <ErrorState
+          variant="compact"
+          mark="glyph"
+          title={`Couldn't load ${thing}`}
+          // The family's own action slot holds both: Retry, then the overflow
+          // with Reload behind it.
+          action={
+            <>
+              <Button variant="ghost" tone="link" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+              <ActionOverflowMenu
+                label={`More options for ${thing}`}
+                actions={[
+                  {
+                    key: 'reload',
+                    label: 'Reload Station',
+                    onSelect: reloadStation,
+                  },
+                ]}
+              />
+            </>
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div
       className="lazy-boundary__error"
       data-lazy-surface={surface?.id}
       role="alert"
     >
-      <span>Unable to load {surface?.label ?? 'this part of Station'}.</span>
+      <span>Couldn't load {thing}.</span>
       <button type="button" onClick={onRetry}>
         Retry
       </button>
-      <button type="button" onClick={() => window.location.reload()}>
+      <button type="button" onClick={reloadStation}>
         Reload
       </button>
     </div>

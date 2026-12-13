@@ -74,7 +74,7 @@ export function AgentsSection({
       ) : agentsQuery.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load agents"
+          title="Couldn't load agents"
           action={
             <Button onClick={() => void agentsQuery.refetch()}>Retry</Button>
           }

@@ -6,9 +6,14 @@ import {
   type PairingScope,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
-import { useState } from 'react';
-
+import {
+  formatMatchNumber,
+  normalizeMatchNumberEntry,
+  pairingApprovalCopy,
+} from '@kontourai/station-contracts/pairing-copy';
+import { type Ref, useId, useState } from 'react';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../core/deviceActivity';
+import { SegmentedCodeField } from './SegmentedCodeField';
 
 export { FULL_DEVICE_ACCESS_SCOPE };
 
@@ -146,6 +151,135 @@ export function RequestedScopeChecklist({
             })}
           </fieldset>
         </details>
+      )}
+    </div>
+  );
+}
+
+export function MatchNumber({
+  value,
+  note,
+  compact = false,
+}: {
+  value: string;
+  note?: string;
+  compact?: boolean;
+}) {
+  const { visual, spoken } = formatMatchNumber(value);
+  const Wrapper = compact ? 'span' : 'div';
+  return (
+    <Wrapper
+      className={
+        compact ? 'match-number match-number--compact' : 'match-number'
+      }
+    >
+      <span aria-hidden="true" className="pairing-card-label">
+        Your number
+      </span>
+      <strong aria-hidden="true" className="match-number__value">
+        {visual}
+      </strong>
+      <span className="match-number__spoken">Your number: {spoken}.</span>
+      {note ? <span className="match-number__note">{note}</span> : null}
+    </Wrapper>
+  );
+}
+
+export function MatchNumberApprovalLocations({
+  stationName,
+}: {
+  stationName: string;
+}) {
+  return (
+    <div className="pairing-wait__destinations">
+      <strong className="pairing-card-label">Where to approve it</strong>
+      <span>In Notifications on {stationName}</span>
+      <span>At the top of Station › Devices with access</span>
+    </div>
+  );
+}
+
+export function MatchNumberField({
+  deviceName,
+  includeDeviceName,
+  value,
+  onChange,
+  error,
+  onError,
+  inputRef,
+  disabled,
+}: {
+  deviceName: string;
+  includeDeviceName?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  error: string | null;
+  onError: (error: string | null) => void;
+  inputRef: Ref<HTMLInputElement>;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const helpId = id + '-help';
+  const errorId = id + '-error';
+  return (
+    <div className="match-number-field">
+      <label className="pairing-card-label" htmlFor={id}>
+        {pairingApprovalCopy.numberLabel}
+      </label>
+      <SegmentedCodeField
+        length={6}
+        groupAt={3}
+        separator="gap"
+        value={value}
+        inputRef={inputRef}
+        inputProps={{
+          id,
+          value,
+          disabled,
+          inputMode: 'numeric',
+          pattern: '[0-9]*',
+          autoComplete: 'off',
+          autoCorrect: 'off',
+          autoCapitalize: 'off',
+          spellCheck: false,
+          enterKeyHint: 'done',
+          'aria-label': includeDeviceName
+            ? `${pairingApprovalCopy.numberLabel} for ${deviceName}`
+            : undefined,
+          'aria-describedby': error ? helpId + ' ' + errorId : helpId,
+          'aria-invalid': error ? true : undefined,
+          onChange: (event) => {
+            const digits = normalizeMatchNumberEntry(event.currentTarget.value);
+            if (digits.length > 6) {
+              onChange('');
+              onError(pairingApprovalCopy.overlong);
+              return;
+            }
+            onChange(digits);
+            onError(null);
+          },
+          onPaste: (event) => {
+            event.preventDefault();
+            const digits = normalizeMatchNumberEntry(
+              event.clipboardData.getData('text'),
+            );
+            if (digits.length > 6) {
+              onChange('');
+              onError(pairingApprovalCopy.overlong);
+              return;
+            }
+            onChange(digits);
+            onError(null);
+          },
+        }}
+      />
+      <p id={helpId} className="match-number__note">
+        {pairingApprovalCopy.numberHelp(deviceName)}
+      </p>
+      {error && (
+        <p id={errorId} role="alert" className="pairing-error">
+          {error}
+        </p>
       )}
     </div>
   );

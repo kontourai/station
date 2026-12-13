@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import type { AttentionRequestInspection } from '@kontourai/station-contracts/attention';
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
 import type {
@@ -6,6 +7,7 @@ import type {
   OrchestrationSessionSummary,
 } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -284,6 +286,8 @@ test('a turn interrupt is immediate through the record parent; its read-only for
   expect(requests).toHaveLength(1);
 });
 
+const choices = approvalDecisions({ onceLabel: 'Approve once' });
+
 const reference = {
   threadId: 'request-session',
   requestId: 'request',
@@ -298,6 +302,7 @@ const open: AttentionRequestInspection = {
   openedAt: '2026-11-05T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: choices,
 };
 const item: ApprovalAttentionItem = {
   id: 'approval:item',
@@ -308,6 +313,7 @@ const item: ApprovalAttentionItem = {
   source: { notificationId: 'item', notificationSource: 'approval-inbox' },
   actions: [],
   requestReference: reference,
+  allowedDecisions: choices,
 };
 function Tray({ denied = false }: { denied?: boolean }) {
   const [station] = useState(() => {
@@ -433,6 +439,7 @@ test.each(['Allow', 'Deny'])(
               requestId: 'task-request',
               requestType: 'approval',
               callerCanRespond: true,
+              allowedDecisions: approvalDecisions({ onceLabel: 'Allow' }),
             },
           }}
         />

@@ -124,7 +124,7 @@ export function MonitoringLogStream({
         // delivered still render below it — an unreadable history does not
         // make the events in hand disappear.
         //
-        // "Unable to load events" overstated it for exactly
+        // "Couldn't load events" overstated it for exactly
         // that reason — the live stream can be healthy and rendering events
         // directly beneath the message. What failed is the HISTORY read, and
         // that is the fact the server computed.
@@ -132,7 +132,7 @@ export function MonitoringLogStream({
           <ErrorState
             variant="compact"
             className="monitoring-log-state"
-            title="Unable to load event history"
+            title="Couldn't load event history"
             description={describeReadFailure(readError)}
             action={
               <Button size="sm" onClick={onRetryRead}>

@@ -1,0 +1,15 @@
+{
+  "revision": "926582d2ec1d2f88e3a1c77462e1b3ae17687344",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited claims against the change: ChatContentPart gains an optional itemId on text/reasoning parts. No page describes that type's fields or text/reasoning segmentation, so each claim stays accurate.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the cited claims against the change: ChatContentPart gains an optional itemId on text/reasoning parts. No page describes that type's fields or text/reasoning segmentation, so each claim stays accurate.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the cited claims against the change: ChatContentPart gains an optional itemId on text/reasoning parts. No page describes that type's fields or text/reasoning segmentation, so each claim stays accurate.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the cited claims against the change: ChatContentPart gains an optional itemId on text/reasoning parts. No page describes that type's fields or text/reasoning segmentation, so each claim stays accurate.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the cited claims against the change: ChatContentPart gains an optional itemId on text/reasoning parts. No page describes that type's fields or text/reasoning segmentation, so each claim stays accurate.","inputs":["src-ui/src/contexts/active-chats-state.ts"]}
+  ]
+}

@@ -32,9 +32,14 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // question. Documented exception, not an omission.
   home: null,
 
-  agents: SPLIT_PANE,
-  'agent-new': SPLIT_PANE,
-  'agent-edit': SPLIT_PANE,
+  agents: {
+    width: 'full',
+    body: 'flow',
+    className: 'page-frame--mobile-inline-actions',
+  },
+  'agent-new': { width: 'full', body: 'flow' },
+  'agent-edit': { width: 'full', body: 'flow' },
+  'standing-agents': SPLIT_PANE,
 
   // archive#4463: a top-level nav page gets
   // NO eyebrow — the prior pattern of an eyebrow restating the title in caps
@@ -61,8 +66,8 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     body: 'flow',
     title: 'Add engine',
   },
-  'connections-tools': SPLIT_PANE,
-  'connections-tool-edit': SPLIT_PANE,
+  'connections-tools': { width: 'full', body: 'flow' },
+  'connections-tool-edit': { width: 'full', body: 'flow' },
   'connections-knowledge': {
     title: 'Knowledge',
     subtitle: 'What agents can look up',
@@ -155,6 +160,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // steal viewport from a renderer that was handed the whole area.
   project: null,
   layout: null,
+  chats: null,
   // #2062: a Board renders through the SAME layout renderer as a project
   // Layout, so it takes the same answer for the same reason — the renderer is
   // handed the whole area. A different answer here would mean the identical

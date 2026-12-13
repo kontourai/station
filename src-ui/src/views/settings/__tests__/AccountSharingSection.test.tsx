@@ -231,7 +231,7 @@ test.each([
     if (outcome === 'error') {
       expect(await screen.findByRole('alert')).toHaveProperty(
         'textContent',
-        'Review unavailable',
+        'Try again in a moment.',
       );
       expect(review.close).toHaveBeenCalledOnce();
       expect(

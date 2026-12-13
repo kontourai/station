@@ -9,7 +9,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
@@ -24,7 +24,9 @@ import {
   SkeletonList,
 } from '../../components/state';
 import { Tag } from '../../components/Tag';
+import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import {
   useACPConnectionRegistry,
   useACPConnections,
@@ -34,10 +36,14 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
+import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
-import { describeEngineSetupFailure } from '../../utils/stationFailure';
+import {
+  describeEngineSetupFailure,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { NewChatDefaultLine } from '../customize/NewChatDefaultLine';
 import type { ProviderConnection } from '../provider-settings/types';
 import {
@@ -51,6 +57,7 @@ import {
   ENGINE_GROUP_ORDER,
   type EngineGroupId,
   type EngineRowModel,
+  engineRoute,
   nothingCanStartWords,
   type RunsThrough,
   rowsInGroup,
@@ -79,6 +86,10 @@ const GROUP_WORDS: Record<
     description:
       "Station can start these but can't see whether they're signed in",
   },
+  setup: {
+    label: 'Not set up',
+    description: 'Install or sign in to use these',
+  },
   off: {
     label: 'Off',
     description: "Station won't start these until you turn them on",
@@ -87,10 +98,6 @@ const GROUP_WORDS: Record<
 };
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-
-function engineRoute(id: string): string {
-  return `/customize/engines/${encodeURIComponent(id)}`;
-}
 
 /**
  * The active account's allowance, when the engine has accounts and Station can
@@ -207,15 +214,24 @@ function EngineRow({
   scope,
   addingId,
   onAdd,
+  policyLocked,
 }: {
   row: EngineRowModel;
   isDefault: boolean;
   scope: ApiScope | undefined;
   addingId: string | null;
   onAdd: (row: EngineRowModel) => void;
+  policyLocked: boolean;
 }) {
   const reconnect = useReconnectACPConnectionMutation();
   const recheck = useTestAgentConnectionMutation();
+  const { setEnabled, pendingId, error } = useSetEngineEnabled();
+  const policyReasonId = useId();
+  const policyReason = row.policy
+    ? row.reason
+    : policyLocked
+      ? 'Managed by your organization.'
+      : undefined;
   const found = row.group === 'found';
   const pending = reconnect.isPending || recheck.isPending;
   const tried = triedAt(row.lastTriedAt);
@@ -256,7 +272,13 @@ function EngineRow({
           <Tag>Built in</Tag>
         ) : undefined
       }
-      description={facts || undefined}
+      description={
+        row.policy ? (
+          <span id={policyReasonId}>{facts}</span>
+        ) : (
+          facts || undefined
+        )
+      }
       status={
         row.group === 'attention' || found ? undefined : (
           <StatusChip tone={row.status.tone}>{row.status.label}</StatusChip>
@@ -272,7 +294,7 @@ function EngineRow({
           >
             Add
           </Button>
-        ) : row.group === 'attention' ? (
+        ) : (
           <span className="engines-page__fixes">
             {row.attention?.fix && (
               <InlineLink
@@ -297,20 +319,46 @@ function EngineRow({
                 {pending ? 'Checking…' : 'Retry check'}
               </Button>
             )}
-            <InlineLink
-              to={engineRoute(row.id)}
-              className="engines-page__why"
-              label={`See why, ${row.name}`}
-            >
-              See why
-            </InlineLink>
+            {row.group === 'attention' && (
+              <InlineLink
+                to={engineRoute(row.id)}
+                className="engines-page__why"
+                label={`See why, ${row.name}`}
+              >
+                See why
+              </InlineLink>
+            )}
+            <Toggle
+              size="sm"
+              checked={!row.off}
+              label={`${row.name} on`}
+              showStateLabel
+              describedBy={policyReason ? policyReasonId : undefined}
+              disabled={pendingId !== null || row.policy || policyLocked}
+              onChange={(enabled) =>
+                void setEnabled(
+                  row.connection ?? { id: row.id, unregistered: true },
+                  enabled,
+                )
+              }
+            />
           </span>
-        ) : undefined
+        )
       }
     >
       {row.runsThrough && row.group !== 'attention' && (
         <p className="page-row__facts">
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
+        </p>
+      )}
+      {policyLocked && !row.policy && policyReason && (
+        <span id={policyReasonId} className="sr-only">
+          {policyReason}
+        </span>
+      )}
+      {error && (
+        <p className="editor-error" role="alert">
+          {describeStationFailure(error.cause).body}
         </p>
       )}
       {retryFailed && (
@@ -328,6 +376,7 @@ function EngineRow({
  * click from Add.
  */
 export function EnginesPage() {
+  const { navigate } = useNavigation();
   const scope = useHostRequestAuthorityScope();
   const connections = useEngineConnectionsQuery();
   const providers = useModelConnectionsQuery();
@@ -372,7 +421,11 @@ export function EnginesPage() {
   );
 
   function addFound(row: EngineRowModel) {
-    if (!row.registryEntryId || addingId) return;
+    if (addingId) return;
+    if (!row.registryEntryId) {
+      navigate(`/customize/engines/new/${encodeURIComponent(row.id)}`);
+      return;
+    }
     const entry = registry.find((item) => item.id === row.registryEntryId);
     setAddingId(row.id);
     setAddError(null);
@@ -466,6 +519,10 @@ export function EnginesPage() {
                       scope={scope}
                       addingId={addingId}
                       onAdd={addFound}
+                      policyLocked={Boolean(
+                        row.connection &&
+                          managedStateFor(row.connection)?.pin?.locked,
+                      )}
                     />
                   ))}
                 </PageGroupList>

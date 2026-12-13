@@ -1,0 +1,17 @@
+{
+  "revision": "1668e2262bc7d1c1ce4d71ea901d9266d55a35d3",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Compared with main, the lockfile moves ws 8.23.1 to 8.23.2, glob 14.0.7 to 14.0.8, minimatch 11.0.6 to 11.0.12, protobufjs 7.6.5 to 7.6.6, and css-what 8.0.0 to 8.1.0. tar stays at 7.5.22: 7.5.24 is still inside the high-severity range fixed only in tar 8.0.0, so dependency review rejects that bump. Citing documents do not state the previous versions as current pins. The protobufjs 7.6.5 line in adr 0009 stays a dated install log.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared with main, the lockfile moves ws 8.23.1 to 8.23.2, glob 14.0.7 to 14.0.8, minimatch 11.0.6 to 11.0.12, protobufjs 7.6.5 to 7.6.6, and css-what 8.0.0 to 8.1.0. tar stays at 7.5.22: 7.5.24 is still inside the high-severity range fixed only in tar 8.0.0, so dependency review rejects that bump. Citing documents do not state the previous versions as current pins. The protobufjs 7.6.5 line in adr 0009 stays a dated install log.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared with main, the lockfile moves ws 8.23.1 to 8.23.2, glob 14.0.7 to 14.0.8, minimatch 11.0.6 to 11.0.12, protobufjs 7.6.5 to 7.6.6, and css-what 8.0.0 to 8.1.0. tar stays at 7.5.22: 7.5.24 is still inside the high-severity range fixed only in tar 8.0.0, so dependency review rejects that bump. Citing documents do not state the previous versions as current pins. The protobufjs 7.6.5 line in adr 0009 stays a dated install log.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Snapshot resolutions follow ws 8.23.2, glob 14.0.8, minimatch 11.0.12, protobufjs 7.6.6, and css-what 8.1.0. tar stays at 7.5.22 because 7.5.24 remains in the high-severity range fixed in tar 8.0.0. Other snapshot identities are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Snapshot resolutions follow ws 8.23.2, glob 14.0.8, minimatch 11.0.12, protobufjs 7.6.6, and css-what 8.1.0. tar stays at 7.5.22 because 7.5.24 remains in the high-severity range fixed in tar 8.0.0. Other snapshot identities are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Snapshot resolutions follow ws 8.23.2, glob 14.0.8, minimatch 11.0.12, protobufjs 7.6.6, and css-what 8.1.0. tar stays at 7.5.22 because 7.5.24 remains in the high-severity range fixed in tar 8.0.0. Other snapshot identities are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

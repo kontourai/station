@@ -1,0 +1,57 @@
+{
+  "revision": "0aa7479ed0034b57b2ebde43aa37618c777084df",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked ordinary foreground routing and its returned admission. The several-model observers record whether a request began and only the preview consumes that distinction.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the actual start owners from picker gates through the dock and existing foreground sender. The sequence and picker remain behind their existing lazy boundaries.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the preview request and refusal observers against the existing foreground hook. They report chat delivery and add no Agent UI rendering or commands.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the cap, permission guard, and late receipt updates in the mounted tests and isolated app. Unmount retires the sequence. Collapsing keeps it running. The live Stop test confirmed a late worktree receipt updated the notice.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/severalModelStart.ts","src-ui/src/components/chat-start/StartPickerMenus.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked that held sign-in is excluded from the several-model offer. The mounted ordinary held start confirmed its account before sending and carried the expected credential on the request.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked durable custody, unanswered requests, and the distinction between a local refusal and no server answer. A failed outbox write after a request starts still leaves delivery unconfirmed.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Confirmed that the first chat stays selected and its note updates when a retired in-flight request answers. The action points to the chat without switching it automatically.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the retirement boundary at the chat pane lifetime. Compact dock placement does not end a sequence, and changing a toast preserves its chat link.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the preview observer uses current account preferences for later sends. The sequence still uses the existing settings and persists no group state.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the ordinary composer send path and the existing exclusion for slash-prefixed drafts. Start still prepares text before the foreground request.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed the existing UI-only registration and exact settings name. The description now assigns separate billing to each chat.","inputs":["docs/guides/feature-previews.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the moved Chromium phone test and the four isolated app crops. The inherited geometry fixture matches main, and the phone chip and status checks use their own surfaces.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the feature registry surface cited here. The description correction does not change a campaign owner, preview state, or rollout plan.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that late completion uses the existing receipt, workspace mode, and explicit Station refusal. The foreground request and response schemas remain in use.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the existing worktree offer and per-receipt safety gate. The sequence reads the Project defaults and does not write configuration.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the preview observes the existing dispatch status and workspace discriminator. The browser observer and cap do not add any public request fields.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the existing 30-second budget and foreground on-request seam. The app-only observers reuse those SDK surfaces and add no public method.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared ordinary first, retry, and held sign-in request bodies in the mounted test. The late outcome is still the original chat request and independent conversation identity.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked that visual skill drafts still use their existing send path. The several-model permission and delivery checks apply to ordinary chat starts.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that every accepted start is its own chat. The live middle refusal kept its draft and the next accepted chat had its own worktree.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the permission restriction, ordered worktree gate and reload behavior against the live renderer and page-owned sequence. Phone captures show refusal, the held draft and the permission reason.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the existing scoped chat opener and selection behavior. The preview status points to a chat through ordinary navigation and adds no board behavior.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the registered settings description against the shared composer. Both now explain that each chat bills separately.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the foreground sender interface. The normal SDK request, receipt and interactive timeout remain the source used by the preview.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the prior preview-off capture against the ordinary mounted request tests. The historical capture still depicts the single start with no Add model control.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the existing composer capture against the live isolated preview. The added controls and outcome messages belong to the enabled preview and remain outside this historical capture.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

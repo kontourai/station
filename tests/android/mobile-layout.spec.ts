@@ -160,7 +160,7 @@ test.describe('Android — Mobile Layout', () => {
 
     await page
       .getByRole('combobox', { name: 'Settings section' })
-      .selectOption({ label: 'My knowledge' });
+      .selectOption({ label: 'Your knowledge' });
     await expect(page).toHaveURL(/[?&]view=knowledge/);
     const section = page.locator('#section-knowledge');
     await expect(section).toBeVisible();

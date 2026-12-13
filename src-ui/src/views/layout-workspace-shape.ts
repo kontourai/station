@@ -88,6 +88,10 @@ export function layoutWorkspaceShape(
     name: layoutData.name,
     icon: layoutData.icon,
     description: layoutData.description,
+    plugin:
+      typeof layoutData.config?.plugin === 'string'
+        ? layoutData.config.plugin
+        : undefined,
     tabs: (layoutData.config?.tabs ?? []).map((t: any) => ({
       id: t.id,
       label: t.label,

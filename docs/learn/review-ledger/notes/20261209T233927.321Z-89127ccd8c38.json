@@ -1,0 +1,7 @@
+{
+  "revision": "74bf3b6fb8715d6944c4350b1e3c67231a517964",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the phone Agents reachability case. It waits for the Station startup dialog to clear before measuring and activating the Ready-row Chat action.","inputs":["tests/agents-readiness-board.spec.ts"]}
+  ]
+}

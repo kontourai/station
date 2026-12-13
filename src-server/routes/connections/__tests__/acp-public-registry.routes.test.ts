@@ -85,8 +85,9 @@ async function fixture(
   const fetchImpl =
     options.fetchImpl ??
     vi.fn(async () => new Response(options.body ?? FIXTURE));
+  const cacheDir = makeTempDir('public-registry-routes-');
   const source = new PublicAgentRegistrySource({
-    cacheDir: makeTempDir('public-registry-routes-'),
+    cacheDir,
     fetch: fetchImpl as unknown as typeof fetch,
     limits: { minRefreshIntervalMs: 0 },
     commandExists: (command) => command === 'stakpak',
@@ -110,7 +111,7 @@ async function fixture(
   const app = asOperator(
     createACPRoutes(ctx as never, { publicAgentRegistry: source }),
   );
-  return { app, ctx, source, store, saveACPConfig, fetchImpl };
+  return { app, ctx, source, store, saveACPConfig, fetchImpl, cacheDir };
 }
 
 function install(app: Hono, id: string, confirmCommand?: unknown) {
@@ -219,11 +220,7 @@ describe('public agent registry in the engine catalogue', () => {
   });
 
   test('works from the saved copy with the network absent', async () => {
-    const online = await fixture();
-    const cacheDir = (online.source as any).cacheFile.replace(
-      /\/registry\.json$/,
-      '',
-    );
+    const { cacheDir } = await fixture();
     const offlineFetch = vi.fn(async () => {
       throw new TypeError('fetch failed');
     });

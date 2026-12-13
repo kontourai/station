@@ -22,6 +22,7 @@ import { connectionEngineId } from '../../utils/execution';
 import {
   deriveConnectionHealth,
   engineHealthInput,
+  programMissing,
 } from '../../views/connections-hub/connection-health';
 
 type FoundEngineStep =
@@ -141,10 +142,26 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
   };
 }
 
-/**
- * The engines Station found, in the new-chat order. Engines it has not added
- * yet (`available` connections) come only from the detected registry entries.
- */
+/** Add targets from the host's discovery, excluding connections already saved. */
+export function foundEngineAddTarget(
+  entry: ExternalEngineReadinessProjection,
+  connections: readonly AgentConnectionView[],
+): { id: string; registryEntryId?: string } | undefined {
+  if (!entry.detected) return undefined;
+  if (entry.registryEntryId)
+    return entry.reason === 'not_connected'
+      ? { id: entry.registryEntryId, registryEntryId: entry.registryEntryId }
+      : undefined;
+  if (!entry.engineConnectionId && entry.reason !== 'disabled') {
+    const supported = connections.find(
+      (connection) => connectionEngineId(connection) === entry.engineId,
+    );
+    return { id: supported?.id ?? entry.engineId };
+  }
+  return undefined;
+}
+
+/** The engines Station found, in the new-chat order. */
 export function buildFoundEngines({
   connections,
   detected,
@@ -155,48 +172,26 @@ export function buildFoundEngines({
   const addedConnections = connections.filter(
     (connection) =>
       connection.setup.state !== 'available' &&
-      connectionEngineId(connection) !== 'station',
+      connectionEngineId(connection) !== 'station' &&
+      !programMissing(engineHealthInput(connection)),
   );
   const rows: FoundEngine[] = addedConnections.map(fromConnection);
-  const added = new Set(addedConnections.map(connectionEngineId));
+  const added = new Set(
+    connections
+      .filter((connection) => connection.setup.state !== 'available')
+      .flatMap((connection) => [connection.id, connectionEngineId(connection)]),
+  );
   for (const entry of detected) {
-    // A built-in engine the status finds on the computer while Station has no
-    // connection for it: it is signed out (or ready), and not added. Its
-    // status row has no registry entry and no connection to point at, so the
-    // engine page's Add flow, which opens the supported connection for it, is
-    // the way on.
-    if (
-      entry.detected &&
-      !entry.registryEntryId &&
-      (entry.reason === 'sign_in_required' || entry.ready) &&
-      !added.has(entry.engineId)
-    ) {
-      const supported = connections.find(
-        (connection) => connectionEngineId(connection) === entry.engineId,
-      );
-      rows.push({
-        id: supported?.id ?? entry.engineConnectionId ?? entry.engineId,
-        name: entry.name,
-        step: 'add',
-        addOnEnginePage: true,
-        detail: 'Installed. Not added yet, so it can’t run chats.',
-      });
-      added.add(entry.engineId);
-      continue;
-    }
-    if (
-      !entry.detected ||
-      entry.reason !== 'not_connected' ||
-      !entry.registryEntryId
-    )
-      continue;
+    const target = foundEngineAddTarget(entry, connections);
+    if (!target || added.has(target.id)) continue;
     rows.push({
-      id: entry.registryEntryId,
+      ...target,
       name: entry.name,
       step: 'add',
-      registryEntryId: entry.registryEntryId,
-      detail: 'Installed. Not added yet, so it can’t run chats.',
+      ...(target.registryEntryId ? {} : { addOnEnginePage: true }),
+      detail: 'Found on this computer',
     });
+    added.add(target.id);
   }
   return rows.sort((a, b) => {
     const [ai, an] = orderKey(a);

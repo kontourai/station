@@ -1,0 +1,21 @@
+{
+  "revision": "44a83de6df1f0361ea8dce6a4f5cc3ea41b58560",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited operator sign-in and step-up captures as historical evidence of the authorization flow. The shared row now shows live status once and preserves access, identity and revocation metadata. Before and after browser captures of the changed device row were collected separately.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]}
+  ]
+}

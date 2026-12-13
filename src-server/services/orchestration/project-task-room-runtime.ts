@@ -1383,13 +1383,20 @@ export class ProjectTaskRoomRuntime {
             this.#publicationKey(current.scope, proposalId),
           );
           changed ||= result.kind === 'committed';
+        } else if (
+          result.kind === 'unavailable' &&
+          (await this.#alreadyPublished(
+            current.scope,
+            principal,
+            proposalId,
+            current.task.createdAt,
+          ))
+        ) {
+          // A lost worker reply can follow a commit. Notify the open room
+          // on this pass without appending again or dispatching another turn.
+          changed = true;
         } else complete = false;
       }
-      if (changed)
-        await this.#publishHistory({
-          ...current.scope,
-          documentId: documentIdFor(current.scope),
-        });
     } catch (error) {
       complete = false;
       throw error;
@@ -1413,6 +1420,12 @@ export class ProjectTaskRoomRuntime {
         }
       }
     }
+    // An error refreshing a subscriber cannot undo a committed answer.
+    if (changed)
+      await this.#publishHistory({
+        ...current.scope,
+        documentId: documentIdFor(current.scope),
+      });
   }
 
   /** Server-only ingress from canonical session.exited. */

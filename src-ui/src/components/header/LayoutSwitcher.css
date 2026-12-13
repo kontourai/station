@@ -13,7 +13,7 @@
 }
 
 .layout-switcher__icon {
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 
 /* Full-viewport click-away. Force a transparent background so the global

@@ -5,15 +5,16 @@ import {
 } from '@kontourai/station-connect';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
-import { PairingEndpointSuggestions } from '../../components/PairingEndpointSuggestions';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
   useConnectionLabel,
   useThisStationName,
 } from '../../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
+import { taskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -44,11 +45,14 @@ export function StationSaved() {
   const connectionLabel = useConnectionLabel();
   // Letting this Station send work to a Station being opened is a separate
   // consent the Connect a Station dialog owns. It is offered only where this
-  // device can set it up: this Station is known, and this device reaches it.
+  // device can set it up: the sending Station recognizes an operator.
   const thisStation = useThisStationName();
   const requestScope = useHostRequestAuthorityScope();
+  const { observation } = useAuthorityPersistence();
   const peerSetup =
-    requestScope && thisStation
+    requestScope?.isCurrent() &&
+    thisStation &&
+    taskConnectionAccess(observation).operator
       ? {
           controllerName: thisStation,
           onSetUp: (choices: {
@@ -109,9 +113,6 @@ export function StationSaved() {
         authenticatedRequest={
           profile.isDesktop ? authenticatedFetch : undefined
         }
-        renderPairingEndpointSuggestions={(input) => (
-          <PairingEndpointSuggestions {...input} />
-        )}
       />
     </div>
   );

@@ -10,9 +10,11 @@ import './ContextCompactionControl.css';
 export function ContextCompactionControl({
   apiBase,
   conversationId,
+  settingsOnly = false,
 }: {
   apiBase: string;
   conversationId: string;
+  settingsOnly?: boolean;
 }) {
   const { enabled, query, compact, policy } = useContextCompaction(
     apiBase,
@@ -40,11 +42,13 @@ export function ContextCompactionControl({
       className="context-compaction-control"
     >
       <h3>Context compaction</h3>
-      <p>
-        {taskState
-          ? 'Refresh the next cold start from the current Task brief. No summary model is called.'
-          : 'Retain a model-generated summary for the next cold start. Generating it can spend model credits.'}
-      </p>
+      {!settingsOnly && (
+        <p>
+          {taskState
+            ? 'Refresh the next cold start from the current Task brief. No summary model is called.'
+            : 'Retain a model-generated summary for the next cold start. Generating it can spend model credits.'}
+        </p>
+      )}
       {query.isLoading && <SkeletonBlock />}
       {query.isError && (
         <ErrorState
@@ -117,13 +121,15 @@ export function ContextCompactionControl({
           >
             Save context policy
           </Button>
-          <Button
-            variant="primary"
-            disabled={compact.isPending || query.data.state !== 'ready'}
-            onClick={() => compact.mutate()}
-          >
-            {taskState ? 'Refresh Task context' : 'Compact context'}
-          </Button>
+          {!settingsOnly && (
+            <Button
+              variant="primary"
+              disabled={compact.isPending || query.data.state !== 'ready'}
+              onClick={() => compact.mutate()}
+            >
+              {taskState ? 'Refresh Task context' : 'Compact context'}
+            </Button>
+          )}
           {query.data.operation && (
             <p>
               Operation: {query.data.operation.state}

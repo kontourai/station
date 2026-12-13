@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { rememberOpener } from '../../hooks/sectionFocusIntent';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -13,6 +14,7 @@ import type {
   useHomeViewModel,
 } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   ListRefreshActions,
   ListRefreshPull,
@@ -69,6 +71,8 @@ interface HomeActionCardProps {
   leading?: ReactNode;
   /** A third line only where it says something the title does not. */
   detail?: string;
+  /** Names this card for a route that opens from it and returns focus to it. */
+  returnKey?: string;
   onClick: () => void;
 }
 
@@ -78,13 +82,18 @@ function HomeActionCard({
   title,
   leading,
   detail,
+  returnKey,
   onClick,
 }: HomeActionCardProps) {
   return (
     <button
       type="button"
       className={`home-view__action${className ? ` ${className}` : ''}`}
-      onClick={onClick}
+      data-return-key={returnKey}
+      onClick={() => {
+        if (returnKey) rememberOpener(returnKey);
+        onClick();
+      }}
     >
       <span>{label}</span>
       <strong className="home-view__action-title">
@@ -132,6 +141,7 @@ export function HomeActionSection({
         label="Project"
         title="New Project"
         detail={projectSources}
+        returnKey="home-new-project"
         onClick={() => onNavigate({ type: 'project-new' })}
       />
       {continuation && (
@@ -201,6 +211,14 @@ export function HomeContinueCard({
       <div className="home-view__section-heading">
         <h2 id="home-continue-label">Continue</h2>
         {refresh && (
+          <ListRefreshStatus
+            compact="phone"
+            activity="Refreshing recent work…"
+            phase={refresh.phase}
+            updating={model.workUpdating}
+          />
+        )}
+        {refresh && (
           <ListRefreshActions
             direct
             label="Recent work actions"
@@ -211,6 +229,21 @@ export function HomeContinueCard({
       </div>
       <div ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={refresh}>
+          {/* Recent work is not drawn, so Continue carries the held note: the
+              header's status says no failure of its own. */}
+          {refresh && model.workHeld && (
+            <HideableHeldReadNote
+              since={model.workHeld.since}
+              failed={model.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: model.workHeld.failedReads ?? [],
+              }}
+              retrying={model.workUpdating}
+              onRefresh={model.retryWork}
+            />
+          )}
           <ul className="home-view__task-list home-view__continue-list">
             {renderHomeWorkRow({
               task: { ...primary, stableId: `continue:${primary.id}` },
@@ -235,14 +268,6 @@ export function HomeContinueCard({
             })}
           </ul>
         </ListRefreshPull>
-        {refresh && (
-          <ListRefreshStatus
-            activity="Refreshing recent work…"
-            phase={refresh.phase}
-            updating={model.workUpdating}
-            dockClearance
-          />
-        )}
       </div>
     </section>
   );

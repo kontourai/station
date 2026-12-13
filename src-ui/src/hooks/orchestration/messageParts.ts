@@ -1,5 +1,8 @@
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
-import { toolResultFileParts } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  findInterleavedItemPart,
+  toolResultFileParts,
+} from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
 
 type OrchestrationContentPart = ChatContentPart;
@@ -44,6 +47,7 @@ export function upsertTextPart(
   parts: Array<OrchestrationContentPart> | undefined,
   type: 'text' | 'reasoning',
   delta: string,
+  itemId?: string,
 ) {
   const next = [...(parts || [])];
   const tail = next.length - 1;
@@ -54,7 +58,24 @@ export function upsertTextPart(
     };
     return next;
   }
-  next.push({ type, content: delta });
+  // An engine may stream several items at once (OpenCode: one message's reply
+  // beside the next step's reasoning). A delta whose item wrote an earlier
+  // part, with only other items' text/reasoning after it, rejoins that part
+  // instead of splitting it around theirs.
+  const resumed = findInterleavedItemPart(
+    next,
+    type,
+    itemId,
+    (part) => part.itemId,
+  );
+  if (resumed >= 0) {
+    next[resumed] = {
+      ...next[resumed],
+      content: `${next[resumed].content || ''}${delta}`,
+    };
+    return next;
+  }
+  next.push({ type, content: delta, ...(itemId ? { itemId } : {}) });
   return next;
 }
 

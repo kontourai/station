@@ -1,0 +1,13 @@
+{
+  "revision": "1a221b148972ee017119f903a0bfbc3bf9fb9966",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new Agent action inventory row against the shared DetailFooterActions phone bar. Chromium measures pinned Add skill and Add tool server and the product phone spec checks Duplicate and Chat.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the new action inventory row against the described phone and desktop control sizing. Agent actions keep the shared footer and the fixture exercises both themes and widths.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the cited action inventory entry and contributor guidance. It records rendered coverage for the Agent phone action bar and changes no server route or layering contract.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the Agent action entry against shared footer adoption and the fixture's pinned action assertions. The inventory documents an existing shared footer and keeps the responsive recipe intact.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

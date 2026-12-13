@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Adding one default-off device boolean does not change Starter Work readiness, the Developer tools condition or launch claims.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "5edf638ac85644ee83f107f477ba80870c7c3861",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"#5462: app detail facts, install review Where it goes, from-plugin-layout route and pluginLayoutApps flag, chat app steps","inputs":["docs/guides/plugins.md","packages/contracts/src/catalog.ts","src-ui/src/views/plugin-management/InstallPreviewModal.tsx","src-ui/src/views/plugin-management/PluginModalStack.tsx"]}
+  ]
+}

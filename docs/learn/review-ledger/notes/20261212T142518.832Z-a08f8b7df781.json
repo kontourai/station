@@ -1,0 +1,29 @@
+{
+  "revision": "87b8c721d250ea1d6d8be64e57b4845a2fa40ad9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConversationBody still owns the shared conversation surface. Its grant badge now imports only the read helpers. Permissions Settings still owns the mutation form.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Runs on picker and conversation handoff. The peer list uses the current sign-in and still refreshes every five seconds while open. Both engine pickers share the same profile and execution checks.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useExecutionStationCatalog.ts","src-ui/src/hooks/useStationModelCatalog.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The failed local restart notice keeps its callback and dismissal behavior when Retry receives the shared touch target.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the recovery path through OnboardingGate. The larger Retry control requires no new native capability and invokes the existing restart operation.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the opt-in hit area from the failed restart action through the toast renderer. Keyboard behavior, pending actions and notice delivery remain unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/contexts/ToastContext.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Activity still mounts the shared conversation body. The badge extraction leaves the session reader, draft keys and navigation owners in place.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified that switching hosts with the same child ID immediately removes the prior grant badge. A mismatched host sends no request. Settings and the badge still require the grants preview.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useGrantAuthority.ts","src-ui/src/components/conversation/DelegationGrantPostureBadge.tsx","src-ui/src/views/settings/__tests__/DelegationGrantSettings.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Retry against the local restart handler. It retries the same local server and leaves saved connections alone.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The restart notice browser checks exercise retry size and stale outcomes. Native verification still requires an installed shell.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the alert default with the opt-in in ComposerModeSheet and checked the browser coverage of each handle state.","inputs":["docs/guides/responsive-ui.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change to the failed restart action adds only a renderer sizing flag. It leaves startup consent and collection unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the conversation body and its badge against the shared ownership and Station identity rules. The conversation boundary gate and same-ID host switch test pass.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

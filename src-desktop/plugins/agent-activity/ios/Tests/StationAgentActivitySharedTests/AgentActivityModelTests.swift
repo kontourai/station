@@ -11,6 +11,15 @@ final class AgentActivityModelTests: XCTestCase {
     "\(status)\t\(title)\t\(project)"
   }
 
+  func testApprovalWithPublishedChoicesOpensStation() {
+    let model = ActivityModel(
+      data: ["activity_phase": "waiting_for_approval", "allowedDecisions": "decline,cancel"],
+      active: true)
+    XCTAssertEqual(model.allowedDecisions, ["decline", "cancel"])
+    XCTAssertEqual(model.chip, "Review")
+    XCTAssertEqual(model.action, "Open")
+  }
+
   func testRowsKeepSenderOrderAndDropMalformedLines() {
     let rows = activityRows([
       "activity_line_0": line("Approval", "Deploy", "station"),

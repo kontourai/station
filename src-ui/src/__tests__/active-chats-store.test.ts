@@ -257,6 +257,7 @@ describe('ActiveChatsStore', () => {
     });
     store.addEphemeralMessage('planner:session', {
       role: 'system',
+      endsWhen: 'dismissed',
       content: 'queued',
     });
 
@@ -268,6 +269,63 @@ describe('ActiveChatsStore', () => {
       ephemeral: true,
       timestamp: new Date('2026-01-01T00:00:05.000Z').getTime() + 1,
     });
+  });
+
+  test('a turn-bound notice goes with the turn state it described, and nothing else does', () => {
+    const store = new ActiveChatsStore({
+      storage: new MemoryStorage(),
+      now: () => 100,
+      randomId: () => 'seed',
+      getBackendMessages: () => [],
+    });
+    store.initChat('chat', {
+      agentSlug: 'planner',
+      agentName: 'Planner',
+      title: 'Chat',
+    });
+    // A turn is running but has not reported its id yet.
+    store.updateChat('chat', { status: 'sending' });
+    for (const [endsWhen, content] of [
+      ['turn-started', 'Wait for the turn to start'],
+      ['turn-idle', 'Send it after the turn finishes'],
+      ['next-send', 'Model selected'],
+      ['dismissed', 'Not sent'],
+    ] as const)
+      store.addEphemeralMessage('chat', {
+        role: 'system',
+        endsWhen,
+        content,
+      });
+    const contents = () =>
+      store.getSnapshot().chat.ephemeralMessages?.map((m) => m.content);
+
+    // An unrelated update while nothing changed keeps every notice.
+    store.updateChat('chat', { input: 'draft' });
+    expect(contents()).toEqual([
+      'Wait for the turn to start',
+      'Send it after the turn finishes',
+      'Model selected',
+      'Not sent',
+    ]);
+
+    // The turn started: only the notice that waited for that goes.
+    store.updateChat('chat', {
+      status: 'idle',
+      orchestrationTurnOpen: true,
+      openTurnId: 'turn-1',
+    });
+    expect(contents()).toEqual([
+      'Send it after the turn finishes',
+      'Model selected',
+      'Not sent',
+    ]);
+
+    // The turn ended: the turn-bound notice goes; the others stay.
+    store.updateChat('chat', {
+      orchestrationTurnOpen: false,
+      openTurnId: undefined,
+    });
+    expect(contents()).toEqual(['Model selected', 'Not sent']);
   });
 
   test('reorders queued messages, notifies subscribers, and persists the new order (#613, UX audit T3)', () => {
@@ -747,5 +805,176 @@ describe('activeChatDurableId', () => {
         'claude:1787505679249': { agentSlug: 'claude', messages: [] },
       } as never),
     ).toEqual([]);
+  });
+});
+
+/**
+ * #6116: open chats belong to the Station they were opened on. A host chat
+ * carries no Station identity of its own, so before this a chat opened on
+ * one Station stayed listed — its title in the dock — after switching to
+ * another.
+ */
+describe('ActiveChatsStore.switchStation', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', new MemoryLocalStorage());
+    ({ ActiveChatsStore } = await import('../contexts/active-chats-store'));
+  });
+
+  afterEach(() => {
+    vi.resetModules();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const open = (
+    store: InstanceType<typeof ActiveChatsStore>,
+    key: string,
+    title: string,
+  ) =>
+    store.initChat(key, {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title,
+      conversationId: `conv-${key}`,
+    });
+  const titles = (store: InstanceType<typeof ActiveChatsStore>) =>
+    Object.values(store.getSnapshot()).map((chat) => chat.title);
+
+  test("another Station shows none of this one's chats, and switching back restores them", () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    open(store, 'a2', 'Deploy on A');
+    const removed: string[] = [];
+    store.onChatRemoved((key) => removed.push(key));
+
+    store.switchStation('ns-b');
+    expect(titles(store)).toEqual([]);
+    open(store, 'b1', 'Triage on B');
+
+    store.switchStation('ns-a');
+    expect(titles(store)).toEqual(['Release notes on A', 'Deploy on A']);
+    // Put away, not closed: nothing that closing a chat tears down ran.
+    expect(removed).toEqual([]);
+
+    store.switchStation('ns-b');
+    expect(titles(store)).toEqual(['Triage on B']);
+  });
+
+  test('text typed but not sent on one Station is still there after a round trip', () => {
+    const store = new ActiveChatsStore({ storage: new MemoryLocalStorage() });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    store.updateChat('a1', { input: 'half a thought' });
+    store.switchStation('ns-b');
+    store.switchStation('ns-a');
+    expect(store.getSnapshot().a1?.input).toBe('half a thought');
+    // Re-opened against the Station, not frozen as it was put away.
+    expect(store.getSnapshot().a1?.conversationOpenPending).toBe(true);
+  });
+
+  test('re-verifying the same Station keeps its chats exactly as they are', () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    const before = store.getSnapshot();
+    store.switchStation('ns-a');
+    expect(store.getSnapshot()).toBe(before);
+  });
+
+  test('the first Station a document verifies adopts what it already holds', () => {
+    // Saved before owners were recorded, or a reload of the same Station.
+    const storage = new MemoryLocalStorage();
+    storage.setItem(
+      'activeChats',
+      JSON.stringify([
+        { sessionId: 'a1', conversationId: 'conv-a1', agentSlug: 'assistant' },
+      ]),
+    );
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    expect(Object.keys(store.getSnapshot())).toEqual(['a1']);
+  });
+
+  test('a reload straight after a switch restores the entered Station, not the one left', () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    store.switchStation('ns-b');
+    // No debounce elapses: the reload is immediate.
+    const reloaded = new ActiveChatsStore({ storage });
+    reloaded.switchStation('ns-b');
+    expect(Object.keys(reloaded.getSnapshot())).toEqual([]);
+    reloaded.switchStation('ns-a');
+    expect(Object.keys(reloaded.getSnapshot())).toEqual(['a1']);
+  });
+
+  test('a refused write leaves the stored owner matching the stored list, so a reload swaps again instead of adopting', () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    vi.runAllTimers();
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key: string, value: string) => {
+      if (key === 'activeChats') throw new Error('QuotaExceededError');
+      setItem(key, value);
+    };
+    store.switchStation('ns-b');
+    expect(titles(store)).toEqual([]);
+    // A re-verify of the same Station in this tab changes nothing.
+    open(store, 'b1', 'Triage on B');
+    store.switchStation('ns-b');
+    expect(titles(store)).toEqual(['Triage on B']);
+    storage.setItem = setItem;
+    // The tab reloads with A's chats still under `activeChats`.
+    const reloaded = new ActiveChatsStore({ storage });
+    reloaded.switchStation('ns-b');
+    expect(titles(reloaded)).toEqual([]);
+    reloaded.switchStation('ns-a');
+    expect(titles(reloaded)).toEqual(['Release notes on A']);
+  });
+
+  test('a later save that gets through records its owner with it', () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    vi.runAllTimers();
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key: string, value: string) => {
+      if (key === 'activeChats') throw new Error('QuotaExceededError');
+      setItem(key, value);
+    };
+    store.switchStation('ns-b');
+    storage.setItem = setItem;
+    // Space frees up; B's next change is saved by the ordinary debounce.
+    open(store, 'b1', 'Triage on B');
+    vi.runAllTimers();
+    const reloaded = new ActiveChatsStore({ storage });
+    reloaded.switchStation('ns-b');
+    expect(titles(reloaded)).toEqual(['Triage on B']);
+    reloaded.switchStation('ns-a');
+    expect(titles(reloaded)).toEqual(['Release notes on A']);
+  });
+
+  test("a refused stash write still brings this tab's chats back", () => {
+    const storage = new MemoryLocalStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.switchStation('ns-a');
+    open(store, 'a1', 'Release notes on A');
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key: string, value: string) => {
+      if (key.startsWith('activeChats.station:'))
+        throw new Error('QuotaExceededError');
+      setItem(key, value);
+    };
+    store.switchStation('ns-b');
+    store.switchStation('ns-a');
+    expect(titles(store)).toEqual(['Release notes on A']);
   });
 });

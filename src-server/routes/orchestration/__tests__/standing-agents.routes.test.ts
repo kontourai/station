@@ -1,0 +1,892 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
+import type {
+  CreateStandingAgent,
+  StandingAgentPeerStatus,
+  StandingAgentRecord,
+  StandingAgentRoutineLink,
+} from '@kontourai/station-contracts/standing-agents';
+import { Hono } from 'hono';
+import { afterEach, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { inspectStandingAgentPeer } from '../../../services/orchestration/standing-agent-peer.js';
+import {
+  StandingAgentsService,
+  standingAgentRoutineTurnKey,
+} from '../../../services/orchestration/standing-agents-service.js';
+import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
+import {
+  readStoredScheduledTurnTerminal,
+  ScheduledConversationRuns,
+  type ScheduledConversationRunsPorts,
+} from '../../../services/scheduling/scheduled-conversation-runs.js';
+import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
+import { SchedulerService } from '../../../services/scheduling/scheduler-service.js';
+import { InboundWebhookAuthorizationService } from '../../../services/webhooks/inbound-webhook-authorization.js';
+import { InboundWebhookConfigurationStore } from '../../../services/webhooks/inbound-webhook-store.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
+import { createLogger } from '../../../utils/logger.js';
+import { createInboundWebhookRoutes } from '../../webhooks/inbound-webhooks.js';
+import { createStandingAgentRoutes } from '../standing-agents.js';
+import {
+  CONVERSATION,
+  createInboxHarness,
+  eventually,
+  OWNER,
+} from './helpers/thread-inbox-harness.js';
+
+const root = '/api/orchestration/standing-agents';
+const owner = OWNER;
+const other = 'human:local:member';
+const draft: CreateStandingAgent = {
+  name: 'Morning brief',
+  instructions: 'Read the project notes.',
+  host: { kind: 'local' },
+  agentSlug: 'station',
+};
+const routineDraft = {
+  name: 'Digest',
+  cron: '0 9 * * 1-5',
+  prompt: 'Summarize changes.',
+};
+const secret = 'standing-agent-fixture-signing-secret';
+const tokenId = 'routine-source';
+const eventDraft = {
+  name: 'Build finished',
+  prompt: 'Summarize the build.',
+  eventTrigger: { kind: 'inbound-webhook', tokenId },
+} as const;
+const inboxStation = createInboxHarness();
+const makeTempDir = trackTempDirs();
+const schedulers: SchedulerService[] = [];
+afterEach(async () => {
+  for (const scheduler of schedulers.splice(0)) await scheduler.stop();
+});
+
+function fixture(conversationId = 'owned-chat') {
+  const homeDir = makeTempDir('standing-agent-routes-');
+  const logger = createLogger({ name: 'standing-agent-test' });
+  const registry = new FeaturePreviewRegistry(homeDir, logger);
+  const preview = registry.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description: 'Standing Agent test.',
+  });
+  const enabled = () =>
+    preview.select({ enabled: () => true, disabled: () => false });
+  const start = vi.fn(async () => {});
+  const chatHasFullAccess = vi.fn<(conversationId: string) => boolean>(
+    () => false,
+  );
+  const peerStatus = vi.fn<() => Promise<StandingAgentPeerStatus>>(
+    async () => 'peer_unreachable',
+  );
+  const authorizer = new InboundWebhookAuthorizationService(homeDir);
+  const token = {
+    id: tokenId,
+    name: 'Build events',
+    secret,
+    standingAgentRoutines: true,
+  } as const;
+  const configureWebhooks = (enabled = true) =>
+    new InboundWebhookConfigurationStore(homeDir).write({
+      schemaVersion: 1,
+      enabled,
+      tokens: [token, { ...token, id: 'other-source' }],
+    });
+  const startTurn = vi.fn(async () => {
+    throw new Error('Routine event must not start a new chat');
+  });
+  let scheduler: SchedulerService | undefined;
+  const makeService = () =>
+    new StandingAgentsService({
+      homeDir,
+      scheduler: () => scheduler,
+      enabled,
+      peers: () => [{ id: 'saved-station', name: 'Workshop' }],
+      chatHasFullAccess,
+      peerStatus,
+      webhookSources: () => authorizer.routineSources(),
+      start,
+    });
+  let service = makeService();
+  function app() {
+    return new Hono()
+      .route(
+        root,
+        createStandingAgentRoutes({
+          preview,
+          service,
+          logger,
+          person: (c) => {
+            const userId = c.req.header('x-test-user');
+            return userId
+              ? {
+                  userId,
+                  mayRead: (chat) => chat === conversationId,
+                  mayMutate: (chat) =>
+                    userId === owner && chat === conversationId,
+                }
+              : undefined;
+          },
+          operator: (request) => request.headers.get('x-test-user') === owner,
+        }),
+      )
+      .route(
+        '/api/webhooks',
+        createInboundWebhookRoutes({
+          homeDir,
+          authorization: authorizer,
+          logger,
+          startTurn,
+          wakeRoutine: (id, credentialId) =>
+            service.wakeWebhookRoutine(id, credentialId),
+        }),
+      );
+  }
+  let mounted = app();
+  function request(
+    method: string,
+    path = '',
+    body?: unknown,
+    userId = owner,
+    agent = false,
+  ) {
+    return mounted.request(`${root}${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        'x-test-user': userId,
+        ...(agent
+          ? {
+              [STATION_CONTROL_ORIGIN_HEADER]:
+                STATION_CONTROL_ORIGIN_AGENT_TOOL,
+            }
+          : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+  return {
+    request,
+    async createAgent(input: CreateStandingAgent = draft) {
+      const response = await request('POST', '', input);
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: StandingAgentRecord }).data;
+    },
+    async firstRoutine(path: string) {
+      const response = await request('GET', path);
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: StandingAgentRoutineLink[];
+      };
+      expect(data).toHaveLength(1);
+      return data[0]!;
+    },
+    registry,
+    peerStatus,
+    configureWebhooks,
+    startTurn,
+    signedEvent(
+      routineId: string,
+      {
+        nonce = randomUUID().replaceAll('-', ''),
+        credentialId = tokenId,
+        signingSecret = secret,
+        timestamp = String(Math.floor(Date.now() / 1000)),
+      } = {},
+    ) {
+      const payload = JSON.stringify({ standingAgentRoutine: routineId });
+      const signature = createHmac('sha256', signingSecret)
+        .update([timestamp, nonce, payload].join('\n'))
+        .digest('hex');
+      return mounted.request('/api/webhooks/inbound', {
+        method: 'POST',
+        headers: {
+          'x-station-webhook-token': credentialId,
+          'x-station-webhook-timestamp': timestamp,
+          'x-station-webhook-nonce': nonce,
+          'x-station-webhook-signature': `sha256=${signature}`,
+        },
+        body: payload,
+      });
+    },
+    start,
+    chatHasFullAccess,
+    homeDir,
+    placementRefusal: (chat: string, clientTurnId: string, userId: string) =>
+      service.placementRefusal(chat, clientTurnId, userId),
+    restart() {
+      service = makeService();
+      mounted = app();
+    },
+    schedulerWith(
+      submit: ScheduledConversationRunsPorts['submit'],
+      entry: ScheduledConversationRunsPorts['entry'],
+      turnTerminal: ScheduledConversationRunsPorts['turnTerminal'] = () => ({
+        kind: 'completed',
+      }),
+    ) {
+      const unexpected = vi.fn(() => {
+        throw new Error('The routine must use the conversation inbox.');
+      });
+      scheduler = new SchedulerService({
+        logger,
+        builtin: {
+          ledger: createSchedulerLedger({
+            directory: join(homeDir, 'scheduler'),
+          }),
+          turnAdapter: { invoke: unexpected },
+          jobRefusal: (job) => service.routineRefusal(job),
+          conversationRuns: new ScheduledConversationRuns({
+            submit,
+            entry,
+            prepareRoutine: (input, key) => ({
+              key: standingAgentRoutineTurnKey(input.jobName, key),
+              prompt: service.routinePrompt(input.jobName, input.prompt),
+            }),
+            turnTerminal,
+            startDedicated: unexpected,
+            isIndeterminateStart: () => false,
+            pollMs: 10,
+          }),
+        },
+      });
+      schedulers.push(scheduler);
+      return { scheduler, unexpected };
+    },
+  };
+}
+
+test('refuses the whole preview before state is allocated and reacts to a live toggle', async () => {
+  const f = fixture();
+  for (const [method, path] of [
+    ['GET', ''],
+    ['POST', ''],
+    ['PATCH', '/missing'],
+    ['POST', '/missing/start'],
+    ['POST', '/missing/routines/rule/run'],
+    ['GET', '/missing/channels'],
+    ['POST', '/missing/channels'],
+    ['GET', '/missing/placement'],
+  ]) {
+    const response = await f.request(
+      method!,
+      path,
+      method === 'GET' ? undefined : draft,
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      code: 'feature_preview_disabled',
+      previewId: 'standing-agents',
+      settingsPath:
+        '/settings?view=feature-previews&highlight=feature-previews',
+    });
+  }
+  expect(existsSync(join(f.homeDir, 'config', 'standing-agents.json'))).toBe(
+    false,
+  );
+  await f.registry.setEnabled('standing-agents', true);
+  expect((await f.request('POST', '', draft)).status).toBe(201);
+  expect(f.start).not.toHaveBeenCalled();
+});
+
+test('keeps each person’s agents and memory across restart and checks conversation access', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent({
+    ...draft,
+    conversationId: 'owned-chat',
+  });
+  expect(agent.home).toEqual({ conversationId: 'owned-chat', started: true });
+  const notes = [{ id: 'release', text: 'Release day is Thursday.' }];
+  expect(
+    (await f.request('PATCH', `/${agent.id}`, { memory: notes })).status,
+  ).toBe(200);
+  expect(
+    (
+      await f.request('PATCH', `/${agent.id}`, {
+        memory: [...notes, { id: 'release', text: 'Unrelated note' }],
+      })
+    ).status,
+  ).toBe(400);
+  const reserved = await f.createAgent({ ...draft, name: 'Radar' });
+  expect(reserved.home.started).toBe(false);
+  expect((await f.request('POST', `/${reserved.id}/start`)).status).toBe(200);
+  expect((await f.request('POST', `/${reserved.id}/start`)).status).toBe(200);
+  expect(f.start).toHaveBeenCalledTimes(1);
+  f.restart();
+  expect(await (await f.request('GET')).json()).toMatchObject({
+    data: {
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: agent.id, memory: notes }),
+        expect.objectContaining({
+          id: reserved.id,
+          home: { ...reserved.home, started: true },
+        }),
+      ]),
+    },
+  });
+  expect(
+    await (await f.request('GET', '', undefined, other)).json(),
+  ).toMatchObject({ data: { agents: [] } });
+  expect(
+    (await f.request('PATCH', `/${agent.id}`, { name: 'Stolen' }, other))
+      .status,
+  ).toBe(404);
+  expect(
+    (await f.request('POST', '', { ...draft, conversationId: 'other-chat' }))
+      .status,
+  ).toBe(404);
+  expect(
+    (await f.request('POST', '', { ...draft, conversationId: 'owned-chat' }))
+      .status,
+  ).toBe(409);
+  expect(
+    (await f.request('POST', '', { ...draft, approvalMode: 'never' })).status,
+  ).toBe(400);
+  expect((await f.request('POST', '', draft, owner, true)).status).toBe(403);
+  expect((await f.request('POST', '', draft, '')).status).toBe(403);
+  expect(
+    (
+      await f.request(
+        'POST',
+        '',
+        { ...draft, host: { kind: 'peer', stationId: 'saved-station' } },
+        other,
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await f.request('POST', '', {
+        ...draft,
+        host: { kind: 'peer', stationId: 'missing' },
+      })
+    ).status,
+  ).toBe(404);
+});
+
+test('keeps other agents editable while a home chat starts', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const first = await f.createAgent();
+  const second = await f.createAgent();
+  let finishStart!: () => void;
+  f.start.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finishStart = resolve;
+      }),
+  );
+  const starting = f.request('POST', `/${first.id}/start`);
+  let editing: ReturnType<typeof f.request> | undefined;
+  try {
+    await vi.waitFor(() => expect(f.start).toHaveBeenCalledOnce());
+    editing = f.request('PATCH', `/${second.id}`, { name: 'Updated agent' });
+    const edit = await Promise.race([
+      editing,
+      new Promise<undefined>((resolve) => {
+        const timer = setTimeout(() => resolve(undefined), 1000);
+        timer.unref();
+      }),
+    ]);
+    expect(edit?.status).toBe(200);
+  } finally {
+    finishStart?.();
+    await Promise.all([starting, editing]);
+  }
+  expect((await starting).status).toBe(200);
+  expect(await (await f.request('GET', `/${first.id}`)).json()).toMatchObject({
+    data: { home: { started: true } },
+  });
+});
+
+test('creates paused routines and runs them in their existing home chat under the recorded creator', async () => {
+  const f = fixture();
+  const submit = vi.fn<ScheduledConversationRunsPorts['submit']>((input) => ({
+    outcome: 'queued',
+    entry: {
+      conversationId: input.conversationId,
+      clientTurnId: input.clientTurnId,
+      state: 'queued',
+      kind: 'follow-up',
+      message: input.payload.message,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    },
+  }));
+  const { scheduler, unexpected } = f.schedulerWith(
+    submit,
+    (conversationId, clientTurnId) => {
+      const accepted = submit.mock.results.find(
+        (result) =>
+          result.type === 'return' &&
+          result.value.outcome === 'queued' &&
+          result.value.entry.conversationId === conversationId &&
+          result.value.entry.clientTurnId === clientTurnId,
+      );
+      if (accepted?.type === 'return' && accepted.value.outcome === 'queued')
+        return {
+          ...accepted.value.entry,
+          state: 'sent',
+          sessionId: 'owned-session',
+          turnId: 'turn-1',
+        };
+    },
+  );
+  await f.registry.setEnabled('standing-agents', true);
+  f.chatHasFullAccess.mockReturnValue(true);
+  expect(
+    (await f.request('POST', '', { ...draft, conversationId: 'owned-chat' }))
+      .status,
+  ).toBe(409);
+  f.chatHasFullAccess.mockReturnValue(false);
+  const agent = await f.createAgent({ ...draft, conversationId: 'owned-chat' });
+  const path = `/${agent.id}/routines`;
+  expect(
+    (
+      await f.request('PATCH', `/${agent.id}`, {
+        memory: [{ id: 'remember', text: 'Use the release board.' }],
+      })
+    ).status,
+  ).toBe(200);
+  expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+  const routine = await f.firstRoutine(path);
+  expect(routine).toMatchObject({ name: 'Digest', enabled: false });
+  const foreignRequests = [
+    ['GET', `/${agent.id}`],
+    ['DELETE', `/${agent.id}`],
+    ['POST', `/${agent.id}/start`],
+    ['GET', path],
+    ['POST', path, routineDraft],
+    ['POST', `${path}/${routine.id}/run`],
+    ['POST', `${path}/${routine.id}/enable`],
+  ] as const;
+  for (const [method, endpoint, body] of foreignRequests) {
+    const response = await f.request(method, endpoint, body, other);
+    expect(response.status, `${method} ${endpoint}`).toBe(404);
+    expect(await response.json()).toMatchObject({
+      error: 'Standing Agent not found.',
+    });
+  }
+  f.chatHasFullAccess.mockReturnValue(true);
+  await expect(scheduler.runJob(routine.id)).rejects.toThrow('Full access');
+  expect(submit).not.toHaveBeenCalled();
+  f.chatHasFullAccess.mockReturnValue(false);
+  const run = await f.request('POST', `${path}/${routine.id}/run`);
+  expect(run.status).toBe(200);
+  expect(await run.json()).toMatchObject({ data: { outcome: 'completed' } });
+  expect(submit).toHaveBeenCalledOnce();
+  expect(submit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      conversationId: 'owned-chat',
+      payload: expect.objectContaining({
+        actor: expect.objectContaining({ userId: owner }),
+        message: expect.stringMatching(
+          /Read the project notes\.[\s\S]+Use the release board\.[\s\S]+Summarize changes\./,
+        ),
+      }),
+    }),
+  );
+  expect(unexpected).not.toHaveBeenCalled();
+  expect((await f.request('POST', `${path}/${routine.id}/enable`)).status).toBe(
+    200,
+  );
+  expect(await (await f.request('GET', path)).json()).toMatchObject({
+    data: [{ enabled: true }],
+  });
+  await f.registry.setEnabled('standing-agents', false);
+  expect((await f.request('POST', `${path}/${routine.id}/run`)).status).toBe(
+    404,
+  );
+  await expect(scheduler.runJob(routine.id)).rejects.toThrow('preview is off');
+  await f.registry.setEnabled('standing-agents', true);
+  expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
+  expect((await f.request('GET', `/${agent.id}`)).status).toBe(404);
+  expect(await scheduler.listJobs()).toEqual([]);
+  expect(submit).toHaveBeenCalledOnce();
+});
+
+test.each([
+  [
+    'preview disabled',
+    'standing_agent_preview_disabled',
+    'The Standing Agents preview is off.',
+  ],
+  [
+    'binding deleted',
+    'standing_agent_binding_unavailable',
+    'The routine’s Standing Agent binding is unavailable.',
+  ],
+  [
+    'routine deleted',
+    'standing_agent_binding_unavailable',
+    'The routine’s Standing Agent binding is unavailable.',
+  ],
+  [
+    'chat moved to Full access',
+    'standing_agent_binding_unavailable',
+    'Choose a home chat with restricted approvals. This chat uses Full access.',
+  ],
+] as const)(
+  'refuses a queued routine through the inbox with %s',
+  async (change, reasonCode, reason) => {
+    const f = fixture(CONVERSATION);
+    const world = inboxStation({
+      placementRefusal: ({ conversationId, clientTurnId, payload }) =>
+        f.placementRefusal(conversationId, clientTurnId, payload.actor.userId),
+    });
+    const { inbox } = world;
+    f.chatHasFullAccess.mockImplementation((conversationId) =>
+      world.service.sessionMayUseFullAccess(
+        world.service.currentConversationSessionId(conversationId),
+      ),
+    );
+    const submit = vi.fn<ScheduledConversationRunsPorts['submit']>((input) =>
+      inbox.submit(input),
+    );
+    f.schedulerWith(submit, (conversationId, key) =>
+      inbox.entry(conversationId, key),
+    );
+    await world.busy();
+    await f.registry.setEnabled('standing-agents', true);
+    const agent = await f.createAgent({
+      ...draft,
+      conversationId: CONVERSATION,
+    });
+    const path = `/${agent.id}/routines`;
+    expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+    const routine = await f.firstRoutine(path);
+    const running = f.request('POST', `${path}/${routine.id}/run`);
+    try {
+      await eventually(() => expect(submit).toHaveBeenCalledOnce());
+      const key = submit.mock.calls[0]![0].clientTurnId;
+      expect(inbox.entry(CONVERSATION, key)?.state).toBe('queued');
+      if (change === 'preview disabled') {
+        await f.registry.setEnabled('standing-agents', false);
+      } else if (change === 'binding deleted') {
+        expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
+      } else if (change === 'routine deleted') {
+        expect(
+          (await f.request('POST', `${path}/${routine.id}/delete`)).status,
+        ).toBe(200);
+      } else {
+        const decision = world.service.recordApprovalModeDecision({
+          threadId: world.service.currentConversationSessionId(CONVERSATION),
+          provider: 'claude',
+          approvalMode: 'never',
+          basedOnSequence: null,
+        });
+        expect(decision.recorded).toBe(true);
+      }
+      world.adapter.holdTurns = false;
+      world.adapter.complete();
+      await eventually(() =>
+        expect(inbox.entry(CONVERSATION, key)).toMatchObject({
+          state: 'refused',
+          reasonCode,
+          reason,
+        }),
+      );
+      expect(world.prompts()).toEqual(['read the file']);
+    } finally {
+      world.adapter.holdTurns = false;
+      world.adapter.complete();
+      await running;
+    }
+  },
+);
+
+test('a signed event wakes only its enabled routine in the existing chat', async () => {
+  const f = fixture(CONVERSATION);
+  const world = inboxStation({
+    placementRefusal: ({ conversationId, clientTurnId, payload }) =>
+      f.placementRefusal(conversationId, clientTurnId, payload.actor.userId),
+  });
+  const { scheduler } = f.schedulerWith(
+    (input) => world.inbox.submit(input),
+    (conversationId, key) => world.inbox.entry(conversationId, key),
+    (sessionId, turnId) =>
+      readStoredScheduledTurnTerminal(world.store, sessionId, turnId),
+  );
+  await world.busy();
+  f.configureWebhooks();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent({ ...draft, conversationId: CONVERSATION });
+  const path = `/${agent.id}/routines`;
+  f.chatHasFullAccess.mockReturnValue(true);
+  expect(
+    await (await f.request('POST', path, eventDraft)).json(),
+  ).toMatchObject({
+    code: 'standing_agent_full_access',
+  });
+  expect(await scheduler.listBuiltinJobs()).toEqual([]);
+  f.chatHasFullAccess.mockReturnValue(false);
+  expect((await f.request('POST', path, eventDraft)).status).toBe(201);
+  f.restart();
+  const routine = await f.firstRoutine(path);
+  expect(routine).toMatchObject({
+    enabled: false,
+    eventTrigger: eventDraft.eventTrigger,
+  });
+  expect(routine.nextRun).toBeUndefined();
+
+  expect((await f.signedEvent(routine.id)).status).toBe(403);
+  expect((await f.request('POST', `${path}/${routine.id}/enable`)).status).toBe(
+    200,
+  );
+  expect(
+    (await f.signedEvent(routine.id, { credentialId: 'other-source' })).status,
+  ).toBe(403);
+  const invalid = await f.signedEvent(routine.id, {
+    signingSecret: 'incorrect',
+  });
+  expect(invalid.status).toBe(403);
+  expect(await invalid.json()).toMatchObject({ code: 'invalid_signature' });
+  f.chatHasFullAccess.mockReturnValue(true);
+  expect((await f.signedEvent(routine.id)).status).toBe(403);
+  f.chatHasFullAccess.mockReturnValue(false);
+  await f.registry.setEnabled('standing-agents', false);
+  expect((await f.signedEvent(routine.id)).status).toBe(403);
+  await f.registry.setEnabled('standing-agents', true);
+  f.chatHasFullAccess.mockImplementationOnce(() => {
+    throw new Error('Home chat policy is temporarily unavailable');
+  });
+  const unavailable = await f.signedEvent(routine.id);
+  expect(unavailable.status).toBe(503);
+  expect(await unavailable.json()).toMatchObject({
+    code: 'routine_wake_failed',
+  });
+  expect(await scheduler.listRunSummaries({ sourceId: routine.id })).toEqual(
+    [],
+  );
+  expect(world.prompts()).toEqual(['read the file']);
+
+  const delivery = {
+    nonce: 'standing_agent_webhook_replay',
+    timestamp: String(Math.floor(Date.now() / 1000)),
+  };
+  let wake: Response | undefined;
+  const pending = Promise.resolve(f.signedEvent(routine.id, delivery)).then(
+    (response) => {
+      wake = response;
+      return response;
+    },
+  );
+  let runId: string;
+  try {
+    await eventually(() => expect(wake?.status).toBe(202), 2_000);
+    const { data } = (await (await pending).json()) as {
+      data: { outcome: string; runId: string };
+    };
+    expect(data).toEqual({ outcome: 'started', runId: expect.any(String) });
+    runId = data.runId;
+    expect(world.prompts()).toEqual(['read the file']);
+    world.adapter.complete();
+    await eventually(() =>
+      expect(world.prompts()).toEqual([
+        'read the file',
+        expect.stringContaining(eventDraft.prompt),
+      ]),
+    );
+    expect(await scheduler.readRunSummary(runId)).toMatchObject({
+      status: 'running',
+    });
+    const busy = await f.signedEvent(routine.id);
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({ code: 'routine_busy' });
+  } finally {
+    world.adapter.holdTurns = false;
+    world.adapter.complete();
+    await pending;
+  }
+  await eventually(async () =>
+    expect(await scheduler.readRunSummary(runId)).toMatchObject({
+      status: 'completed',
+    }),
+  );
+  const replay = await f.signedEvent(routine.id, delivery);
+  expect(replay.status).toBe(403);
+  expect(await replay.json()).toMatchObject({ code: 'replay' });
+  expect(world.prompts()).toEqual([
+    'read the file',
+    expect.stringContaining(eventDraft.prompt),
+  ]);
+  expect(f.startTurn).not.toHaveBeenCalled();
+
+  expect((await f.request('POST', `${path}/${routine.id}/delete`)).status).toBe(
+    200,
+  );
+  expect((await f.signedEvent(routine.id)).status).toBe(403);
+  expect((await f.request('POST', path, eventDraft)).status).toBe(201);
+  const second = await f.firstRoutine(path);
+  expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
+  expect((await f.signedEvent(second.id)).status).toBe(403);
+  expect(await scheduler.listBuiltinJobs()).toEqual([]);
+});
+
+test('a signed event cannot wake a routine created by someone other than the Standing Agent owner', async () => {
+  const f = fixture(CONVERSATION);
+  const submit = vi.fn<ScheduledConversationRunsPorts['submit']>(() => {
+    throw new Error('A mismatched routine must never reach the inbox');
+  });
+  const { scheduler } = f.schedulerWith(submit, () => undefined);
+  f.configureWebhooks();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent({ ...draft, conversationId: CONVERSATION });
+  const name = `standing-agent-${agent.id}-${randomUUID()}`;
+  await scheduler.addJob({
+    name,
+    prompt: eventDraft.prompt,
+    eventTrigger: eventDraft.eventTrigger,
+    enabled: true,
+    target: { kind: 'conversation', conversationId: CONVERSATION },
+    createdBy: { userId: other },
+  });
+  expect(await scheduler.listBuiltinJobs()).toMatchObject([
+    { name, enabled: true, createdBy: { userId: other } },
+  ]);
+
+  const response = await f.signedEvent(name);
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ code: 'forbidden_start' });
+  expect(await scheduler.listRunSummaries({ sourceId: name })).toEqual([]);
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test.each([
+  'peer_unpaired',
+  'peer_unreachable',
+  'peer_unauthorized',
+  'peer_authorized',
+] as const)(
+  'reports %s for a peer and never places its routine locally',
+  async (status) => {
+    const f = fixture();
+    const { scheduler } = f.schedulerWith(
+      () => {
+        throw new Error('Unexpected local placement');
+      },
+      () => undefined,
+    );
+    f.peerStatus.mockResolvedValue(status);
+    await f.registry.setEnabled('standing-agents', true);
+    const agent = await f.createAgent({
+      ...draft,
+      host: { kind: 'peer', stationId: 'saved-station' },
+    });
+    const path = `/${agent.id}`;
+    expect(
+      await (await f.request('GET', `${path}/placement`)).json(),
+    ).toMatchObject({
+      data: { status, canManageRoutines: false },
+    });
+    const response = await f.request('POST', `${path}/routines`, routineDraft);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code:
+        status === 'peer_authorized'
+          ? 'peer_routine_management_unavailable'
+          : status,
+    });
+    expect(await scheduler.listBuiltinJobs()).toEqual([]);
+    expect(f.start).not.toHaveBeenCalled();
+  },
+);
+
+test('loads Wave 1 rows without granting delivery to stored channel annotations', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent({ ...draft, conversationId: 'owned-chat' });
+  const path = join(f.homeDir, 'config', 'standing-agents.json');
+  const oldChannel = { kind: 'discord', id: 'workspace/channel' };
+  writeFileSync(
+    path,
+    JSON.stringify({
+      [agent.id]: { ...agent, ownerId: owner, channels: [oldChannel] },
+    }),
+  );
+  f.restart();
+  expect(await (await f.request('GET', `/${agent.id}`)).json()).toMatchObject({
+    data: { home: agent.home, channels: [] },
+  });
+  expect(
+    (await f.request('PATCH', `/${agent.id}`, { name: 'Renamed' })).status,
+  ).toBe(200);
+  expect(JSON.parse(readFileSync(path, 'utf8'))[agent.id]).toMatchObject({
+    name: 'Renamed',
+    channels: [oldChannel],
+  });
+});
+
+test('peer inspection checks exact Station identity before sending the bearer to the protected read', async () => {
+  const stationId = 'saved-station';
+  const apiBase = 'https://peer.example.test';
+  const credential = 'fixture-peer-station-secret';
+  const peer = {
+    environmentId: stationId,
+    apiBase,
+    scope: 'orchestration:read orchestration:operate',
+    label: null,
+    createdAt: 0,
+    updatedAt: 0,
+    credential,
+  };
+  const agent: StandingAgentRecord = {
+    ...draft,
+    id: 'agent',
+    host: { kind: 'peer', stationId },
+    home: { conversationId: 'remote-chat', started: true },
+    memory: [],
+    channels: [],
+    createdAt: '2026-12-01',
+    updatedAt: '2026-12-01',
+  };
+  const peers = { get: () => peer };
+  let answering = stationId;
+  let authorized = false;
+  const fetch = vi.fn<typeof globalThis.fetch>(async (url, request) => {
+    const headers = new Headers(request?.headers);
+    if (url === `${apiBase}${PUBLIC_STATION_HANDSHAKE_PATH}`) {
+      expect(headers.has('authorization')).toBe(false);
+      return Response.json({ schemaVersion: 1, environmentId: answering });
+    }
+    expect(url).toBe(
+      `${apiBase}/api/orchestration/conversations/remote-chat/inbox`,
+    );
+    expect(headers.get('authorization')).toBe(`Bearer ${credential}`);
+    return Response.json(
+      { success: authorized },
+      { status: authorized ? 200 : 401 },
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const inspect = () =>
+      inspectStandingAgentPeer(
+        agent,
+        'local-station',
+        peers,
+        new PeerReadinessService(),
+      );
+    expect(await inspect()).toBe('peer_unauthorized');
+    authorized = true;
+    expect(await inspect()).toBe('peer_authorized');
+    answering = 'different-station';
+    fetch.mockClear();
+    expect(await inspect()).toBe('peer_unauthorized');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockRejectedValueOnce(new TypeError('Connection refused'));
+    expect(await inspect()).toBe('peer_unreachable');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

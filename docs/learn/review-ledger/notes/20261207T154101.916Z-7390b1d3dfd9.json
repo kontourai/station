@@ -1,0 +1,53 @@
+{
+  "revision": "7b4175e35c2876d478fe9da9b8ba265d4b325576",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat composer navigation contract against the transcript link, region adoption and phone reader. The focused Chromium journey checks link, Back and Forward, retained draft and message offset, directional motion and Reduced Motion. Native gestures were not exercised.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked phone reader history registration, adoption of the same Inbox boundary and directional transition around the existing reader. The transcript and draft continue through their existing scoped owners. No native gesture evidence.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that leaving a transcript-link history entry clears the imported reader and returns selection to the working chat. Inbox, draft and child-reader selection continue through the existing callers.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that leaving a transcript-link history entry clears the imported reader and returns selection to the working chat. Inbox, draft and child-reader selection continue through the existing callers.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the canonical Station session link path, including legacy Activity addresses, browser-owned modified clicks and the unchanged workspace file preview route.","inputs":["src-ui/src/components/chat/ChatMarkdownAnchor.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked retention of the already adopted link on a transcript history entry so Forward can reopen the same chat. Ordinary surface requests still clear on adoption.","inputs":["src-ui/src/contexts/RegionModelContext.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked retention of the already adopted link on a transcript history entry so Forward can reopen the same chat. Ordinary surface requests still clear on adoption.","inputs":["src-ui/src/contexts/RegionModelContext.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked transcript-link entries against canonical navigation, the mobile Inbox marker, Back/Forward and user selection. An ordinary navigation clears any carried transcript-link query. Other shell destinations keep their existing navigation semantics.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked expanded tool call details for separate server and tool labels. Explicit server metadata takes precedence, and qualified Codex and Claude names supply a fallback. Review of the render path found no change to tool execution, grants, app eligibility or authorization.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked expanded tool call details for separate server and tool labels. Explicit server metadata takes precedence, and qualified Codex and Claude names supply a fallback. Review of the render path found no change to tool execution, grants, app eligibility or authorization.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the scoped mobile Chromium fixture and the linked-reader journey through transcript click, Back, Forward, draft and reading position restoration, directional motion and Reduced Motion. Native Android and iOS gestures were not exercised.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

@@ -16,6 +16,7 @@ import { stitchWindowWithLiveEvents } from './conversationTranscriptParts';
 import { ensureOrchestrationEventStream } from './ensureOrchestrationEventStream';
 import {
   readSequencedLiveEvents,
+  readSequencedLiveFloor,
   readSequencedLiveTruncation,
   subscribeSequencedLiveEvents,
 } from './sequencedLiveEvents';
@@ -40,7 +41,8 @@ import { useSessionEventWindow } from './useSessionEventWindow';
  */
 export function useSessionTranscriptEvents(
   apiBase: string,
-  session: Pick<OrchestrationSessionSummary, 'threadId' | 'conversationId'>,
+  session: Pick<OrchestrationSessionSummary, 'threadId' | 'conversationId'> &
+    Partial<Pick<OrchestrationSessionSummary, 'conversationActivity'>>,
   isStreaming: boolean,
   observation?: { live: false; revision: number },
 ) {
@@ -96,7 +98,26 @@ export function useSessionTranscriptEvents(
   );
   const liveEvents = useSyncExternalStore(subscribeLive, readLive, readLive);
 
-  const liveGap = window.watermark < readSequencedLiveTruncation(apiBase);
+  // The initial snapshot skips earlier live events. Use this conversation's
+  // own activity sequence so an unrelated conversation cannot trigger a read.
+  const activitySequence =
+    observation?.live === false
+      ? 0
+      : (session.conversationActivity?.asOfSequence ?? 0);
+  const readRecoveryFloor = useCallback(
+    () =>
+      Math.max(
+        readSequencedLiveTruncation(apiBase),
+        Math.min(readSequencedLiveFloor(apiBase), activitySequence),
+      ),
+    [activitySequence, apiBase],
+  );
+  const recoveryFloor = useSyncExternalStore(
+    subscribeLive,
+    readRecoveryFloor,
+    readRecoveryFloor,
+  );
+  const liveGap = window.watermark < recoveryFloor;
   const gapReloadKey = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!liveGap || !window.settled || window.loading || window.error) return;

@@ -29,7 +29,7 @@ function baseConnection(
     id: 'opencode',
     name: 'OpenCode',
     command: 'opencode',
-    args: ['acp'],
+    argsConfigured: true,
     enabled: true,
     status: 'available',
     modes: [],

@@ -1,0 +1,15 @@
+{
+  "revision": "f46b0a6e8b9b5d190b68e4fd4b31ed9384d2c7fd",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the failover setup against the saved-provider checks and managed dispatch. The guide names the required settings, default models, distinct accounts, and retryable refusal cases.","inputs":["docs/guides/connections.md","src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked ordered failover against the shared saved-provider usability contract from #5948. Enabled model providers must have their required settings and a default model before they can receive a fallback request.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked ordered failover against the shared saved-provider usability contract from #5948. Enabled model providers must have their required settings and a default model before they can receive a fallback request.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked ordered failover against the shared saved-provider usability contract from #5948. Enabled model providers must have their required settings and a default model before they can receive a fallback request.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked ordered failover against the shared saved-provider usability contract from #5948. Enabled model providers must have their required settings and a default model before they can receive a fallback request.","inputs":["src-server/services/connections/provider-service.ts"]}
+  ]
+}

@@ -136,12 +136,20 @@ describe('FlowGatedChip', () => {
     );
 
     const chip = screen.getByText('Flow-attached, evaluation unknown');
-    expect(chip.getAttribute('title')).toContain('Legacy delivery checks');
-    expect(chip.getAttribute('title')).not.toContain('station-delivery');
-    expect(chip.getAttribute('title')).not.toContain('session-thread-1');
-    expect(chip.getAttribute('title')).toContain('resumed');
+    expect(chip.closest('[title]')?.getAttribute('title')).toContain(
+      'Legacy delivery checks',
+    );
+    expect(chip.closest('[title]')?.getAttribute('title')).not.toContain(
+      'station-delivery',
+    );
+    expect(chip.closest('[title]')?.getAttribute('title')).not.toContain(
+      'session-thread-1',
+    );
+    expect(chip.closest('[title]')?.getAttribute('title')).toContain('resumed');
     // No freshness reported: the chip must not imply the run is being gated.
-    expect(chip.getAttribute('title')).toContain('not reported');
+    expect(chip.closest('[title]')?.getAttribute('title')).toContain(
+      'not reported',
+    );
   });
 
   test('reads Flow-gated once a gate has been evaluated', () => {
@@ -187,8 +195,12 @@ describe('FlowGatedChip', () => {
     );
 
     const chip = screen.getByText('Flow-gated');
-    expect(chip.getAttribute('title')).toContain('never evaluated');
-    expect(chip.getAttribute('title')).not.toContain('no gate on step');
+    expect(chip.closest('[title]')?.getAttribute('title')).toContain(
+      'never evaluated',
+    );
+    expect(chip.closest('[title]')?.getAttribute('title')).not.toContain(
+      'no gate on step',
+    );
   });
 
   test('reads as attached-not-gated when the run sits on a gateless step', () => {
@@ -210,7 +222,7 @@ describe('FlowGatedChip', () => {
     );
 
     const chip = screen.getByText('Flow-attached, ungated');
-    expect(chip.getAttribute('title')).toContain(
+    expect(chip.closest('[title]')?.getAttribute('title')).toContain(
       'never evaluated — no gate on step plan',
     );
   });

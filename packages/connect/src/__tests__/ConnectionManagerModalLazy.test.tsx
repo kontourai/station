@@ -219,7 +219,7 @@ describe('ConnectionManagerModal lazy body', () => {
     renderModal(true, <button type="button">Host route setup</button>);
 
     expect(
-      await screen.findByRole('button', { name: 'Paired devices' }),
+      await screen.findByRole('button', { name: 'Devices with access' }),
     ).toBeTruthy();
     expect(await screen.findByText('Remote Station')).toBeTruthy();
     // station#4513 retired the sheet's intro sentence; the list panel's own

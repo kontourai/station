@@ -22,6 +22,7 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
@@ -36,6 +37,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 
 // The runtime support composition is out of scope here; the credential
@@ -139,7 +141,10 @@ describe('Project feedback defaults over the REAL auth path', () => {
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -225,15 +230,13 @@ describe('Project feedback defaults over the REAL auth path', () => {
       (value: string) => pairing.identifyDevice(value),
     );
     const app = new Hono();
+    const logger = createLogger({
+      name: 'pr-defaults-auth-test',
+      level: 'error',
+    });
+    const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
     const context = deepStub({
-      featurePreviews: {
-        bind: (definition: { id: string }) => ({
-          select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            definition.id === 'pull-request-agent-feedback'
-              ? branches.enabled()
-              : branches.disabled(),
-        }),
-      },
+      featurePreviews,
       projectMembership: membership.service,
       deploymentAuthentication: localAccounts,
       localAccounts,
@@ -245,7 +248,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
       host: '127.0.0.1',
       appConfig: {},
       configLoader,
-      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      logger,
       activeAgents: new Map(),
       agentService: { listAgents: () => [] },
       agentMetadataMap: new Map(),
@@ -279,6 +282,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
       >[0],
     );
     await result.kitLifecycleReady;
+    await featurePreviews.setEnabled('pull-request-agent-feedback', true);
     return {
       app,
       pairing,
@@ -311,10 +315,15 @@ describe('Project feedback defaults over the REAL auth path', () => {
       },
       accountCandidateSessionId: 'fixture-session-1',
     });
-    pairing.confirmRequest(request.requestId, operatorApproval, {
-      principalId: `human:deployment:${issuer}:guest-user`,
-      kind: 'account',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      operatorApproval,
+      {
+        principalId: `human:deployment:${issuer}:guest-user`,
+        kind: 'account',
+      },
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

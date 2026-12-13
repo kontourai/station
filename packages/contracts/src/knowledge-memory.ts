@@ -93,6 +93,8 @@ export interface MemoryDecisionRequest {
   /** Required with `correct`: the value the reviewer says is right. */
   correctedValue?: string;
   rationale?: string;
+  /** Workspace-relative files to fingerprint when the owner confirms this memory. */
+  fileAnchors?: { projectSlug: string; paths: string[] };
 }
 
 export interface MemoryDecisionResult {
@@ -112,6 +114,7 @@ export interface MemoryClaimRef {
 }
 
 export interface MemoryRecallEntry extends MemoryClaimView {
+  fileWarnings?: string[];
   review: {
     label: MemoryReviewLabel;
     routing: 'not-evaluated' | 'uncontested' | 'routed';

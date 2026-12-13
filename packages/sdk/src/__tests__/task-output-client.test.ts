@@ -82,53 +82,68 @@ test('Task output client rejects non-success content responses', async () => {
   ).rejects.toThrow('HTTP 503');
 });
 
-test('declared Output Keep posts only the opaque operation to its exact tuple', async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
-    new Response(
-      JSON.stringify({
-        success: true,
-        data: {
-          version: 'task-declared-output-keep/v1',
-          status: 'kept',
-          kind: 'workspace-file',
-          outcome: 'kept',
-          output: {
-            schemaVersion: 1,
-            id: 'out',
-            taskId: 'task/a',
-            projectId: 'project-a',
-            title: 'Output',
-            source: { kind: 'workspace-file', relativePath: 'report.txt' },
-            materialization: {
-              kind: 'snapshot',
-              fileName: 'report.txt',
-              mediaType: 'text/plain',
-              byteLength: 1,
-              digest: `sha256:${'a'.repeat(64)}`,
-              contentAvailable: true,
+test.each([
+  { kind: 'workspace-file', relativePath: 'report.txt' },
+  {
+    kind: 'html-reply',
+    reference: {
+      version: 1,
+      sessionId: 'session/a',
+      pageId: '1f73c387-9f22-41a9-90b4-9c4bc91ef61d',
+    },
+  },
+])(
+  'declared Output Keep posts only the opaque operation and decodes $kind sources',
+  async (source) => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            version: 'task-declared-output-keep/v1',
+            status: 'kept',
+            kind: 'workspace-file',
+            outcome: 'kept',
+            output: {
+              schemaVersion: 1,
+              id: 'out',
+              taskId: 'task/a',
+              projectId: 'project-a',
+              title: 'Output',
+              source,
+              materialization: {
+                kind: 'snapshot',
+                fileName: 'report.txt',
+                mediaType: 'text/plain',
+                byteLength: 1,
+                digest: `sha256:${'a'.repeat(64)}`,
+                contentAvailable: true,
+              },
+              createdAt: '2026-08-26T00:00:00.000Z',
             },
-            createdAt: '2026-08-26T00:00:00.000Z',
           },
-        },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      keepDeclaredTaskOutput(
+        'http://station.test',
+        'task/a',
+        'session/a',
+        'event/a',
+        { operationId: 'op-a' },
+      ),
+    ).resolves.toMatchObject({ output: { source } });
+    expect(fetch).toHaveBeenCalledWith(
+      'http://station.test/api/tasks/task%2Fa/declared-outputs/session%2Fa/event%2Fa/keep',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ operationId: 'op-a' }),
       }),
-    ),
-  );
-  vi.stubGlobal('fetch', fetch);
-  await keepDeclaredTaskOutput(
-    'http://station.test',
-    'task/a',
-    'session/a',
-    'event/a',
-    { operationId: 'op-a' },
-  );
-  expect(fetch).toHaveBeenCalledWith(
-    'http://station.test/api/tasks/task%2Fa/declared-outputs/session%2Fa/event%2Fa/keep',
-    expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ operationId: 'op-a' }),
-    }),
-  );
-});
+    );
+  },
+);
 
 test('declared Output Keep rejects mixed or body-bearing transport variants', async () => {
   vi.stubGlobal(

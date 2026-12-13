@@ -20,7 +20,7 @@ test('installation preserves data by default and requires an explicit reset choi
       onConfirm={confirm}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Install' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Install' }));
   expect(confirm).toHaveBeenLastCalledWith('preserve');
   fireEvent.click(
     screen.getByRole('checkbox', {
@@ -28,7 +28,7 @@ test('installation preserves data by default and requires an explicit reset choi
     }),
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'Confirm Install with New Data' }),
+    screen.getByRole('button', { name: 'Install with new data' }),
   );
   expect(confirm).toHaveBeenLastCalledWith('retain-and-reset');
 });

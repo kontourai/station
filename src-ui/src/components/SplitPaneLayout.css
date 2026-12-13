@@ -50,7 +50,7 @@
   border-bottom: 1px solid var(--border-primary);
   background: var(--bg-secondary);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: var(--st-body);
   color: var(--text-secondary);
   border: none;
   width: 100%;
@@ -134,7 +134,7 @@
     background: var(--bg-secondary);
     color: var(--text-muted);
     cursor: pointer;
-    font-size: 1.1rem;
+    font-size: var(--st-heading);
     flex: 0 0 28px;
   }
 
@@ -198,7 +198,7 @@
 }
 
 .split-pane__title {
-  font-size: 0.92rem;
+  font-size: var(--st-heading);
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
@@ -235,7 +235,7 @@
   background: var(--bg-primary);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: var(--st-heading);
 }
 
 .split-pane__collapse:hover,
@@ -400,7 +400,7 @@
   height: 24px;
   border-radius: 5px;
   background: var(--bg-elevated);
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
 }
 
 .split-pane__item-text {
@@ -438,7 +438,7 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
@@ -600,7 +600,7 @@
   border: 1px dashed var(--border-secondary);
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   font-family: inherit;
   cursor: pointer;
   transition:
@@ -622,13 +622,13 @@
 }
 
 .split-pane__empty-icon {
-  font-size: 2.5rem;
+  font-size: var(--st-display);
   margin-bottom: 0.75rem;
   opacity: 0.5;
 }
 
 .split-pane__list-empty-icon {
-  font-size: 1.4rem;
+  font-size: var(--st-title);
   opacity: 0.5;
 }
 
@@ -769,7 +769,7 @@
   }
 
   .split-pane__title {
-    font-size: 1.25rem;
+    font-size: var(--st-title);
     margin-bottom: 0;
   }
 
@@ -778,7 +778,7 @@
   }
 
   .split-pane__subtitle {
-    font-size: 0.82rem;
+    font-size: var(--st-body);
   }
 
   .split-pane__item {

@@ -3,6 +3,7 @@ import {
   EXECUTION_PREPARATION_PROTOCOL,
   type ExecutionPreparationReceipt,
   type ExecutionPreparationRequirement,
+  isFullGitCommit,
 } from '@kontourai/station-contracts/execution-preparation';
 import type { ProjectRepoResource } from '@kontourai/station-contracts/project-identity';
 import { execGit } from '../../utils/git-exec.js';
@@ -110,7 +111,7 @@ const gitCommitAdapter: ExecutionPreparationAdapter = {
   scheme: 'git-commit',
   // Full object ids only (SHA-1 or SHA-256). An abbreviation is never
   // resolved: it could name a different commit on the receiver.
-  isWellFormed: (value) => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value),
+  isWellFormed: isFullGitCommit,
   observe: async (checkout) => {
     // The repository-read owner compares symlink-resolved paths.
     let root: string;

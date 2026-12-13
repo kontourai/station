@@ -1,0 +1,29 @@
+.worktree-discard__losses {
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.worktree-discard__actions-trigger {
+  min-block-size: 44px;
+}
+
+/* The folder a person must delete by hand: whole, so it can be selected. */
+.worktree-discard__left-behind {
+  margin: var(--k-space-2) 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--k-font-mono, monospace);
+  font-size: var(--k-text-sm);
+  user-select: all;
+}
+
+.worktree-discard__lock-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
+.worktree-discard__lock-reason dd {
+  margin-inline-start: 0;
+}

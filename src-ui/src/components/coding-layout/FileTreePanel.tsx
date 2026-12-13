@@ -30,7 +30,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
-import { ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
@@ -430,16 +430,20 @@ export function FileTreePanel({
         </div>
       )}
 
-      <div className="file-tree-panel__search">
-        <input
-          type="search"
-          className="file-tree-panel__search-input"
-          aria-label="Filter files"
-          placeholder="Filter files…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      {/* A filter over nothing has nothing to say: it shows once there is a
+          tree to filter, and stays while a filter is typed. */}
+      {(loading || tree.length > 0 || search !== '') && (
+        <div className="file-tree-panel__search">
+          <input
+            type="search"
+            className="file-tree-panel__search-input"
+            aria-label="Filter files"
+            placeholder="Filter files…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
 
       {opError && <div className="file-tree-panel__error">{opError}</div>}
 
@@ -459,7 +463,7 @@ export function FileTreePanel({
         )}
         {loadError && (
           <ErrorState
-            title="Could not load files"
+            title="Couldn't load files"
             description={loadError}
             variant="compact"
             action={
@@ -474,9 +478,37 @@ export function FileTreePanel({
           />
         )}
         {!loading && !loadError && tree.length === 0 && (
-          <div className="file-tree-panel__hint">
-            {workingDir ? 'No files found' : 'No working directory configured'}
-          </div>
+          // The state family's one empty row, never a bare line or a blank
+          // pane. With a folder it states its own fact and offers its own one
+          // action: the repository step belongs to Diff, which needs Git. With
+          // no folder there is no action here, so the line says what to do.
+          <Empty
+            variant="compact"
+            label={workingDir ? 'No files yet' : 'No folder set'}
+            description={
+              workingDir
+                ? undefined
+                : 'Add a repository to this project to see its files.'
+            }
+            action={
+              workingDir ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    openMenu(
+                      null,
+                      { x: box.left, y: box.bottom + 2 },
+                      event.currentTarget,
+                    );
+                  }}
+                >
+                  New file
+                </Button>
+              ) : undefined
+            }
+          />
         )}
         {!loading &&
           !loadError &&

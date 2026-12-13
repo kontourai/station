@@ -230,7 +230,7 @@ prior green evidence for that source. An API lookup failure also runs fresh;
 it cannot admit publication.
 The source status publisher and the qualification evidence resolver share a
 30-second deadline per REST request. Evidence reads can make two additional
-attempts after HTTP 502, 503 or 504 within that deadline. If a read still fails,
+attempts after HTTP 500, 502, 503 or 504 within that deadline. If a read still fails,
 the source publisher reports pending and the qualification resolver requires
 fresh evidence. Writes, authentication failures and malformed evidence receive
 no transport retries.
@@ -520,15 +520,27 @@ and the final merge.
 
 When the queue removes a PR, the same workflow's `dequeue` job explains it on
 the PR. Each reported removal gets a new comment, so the owner is notified, and the
-app's earlier reports are minimized as outdated; a removal already reported is
-not reported again. Reports for one PR run one at a time, and each run reports
-the PR's latest removal on its timeline rather than the one that triggered it.
-GitHub also keeps only the newest waiting run. So a quick burst of removals can
-skip a middle one, and a latest removal that needs no report (a manual dequeue,
-for example) leaves the earlier report as the newest comment. A failing-checks removal names the merge group's failing checks, their
-error annotations (each failing `fast-checks` shard annotates its failed tests)
-and the run's artifacts, including the shard's redacted Vitest JSON report. A
-conflict removal runs `git merge-tree` against current main without checking out
+app's earlier reports are minimized as outdated. Each run reports the PR's
+latest removal on its timeline. The repository-wide dequeue job serializes
+reports and retry decisions and permits up to 100 pending jobs. A removal
+that needs no report, such as a manual dequeue, leaves the earlier comment
+as the newest report. A failing-checks removal names the merge group's
+failing checks, useful annotations, and available artifacts, including the
+redacted Vitest JSON report from a failing `fast-checks` shard.
+
+On a confirmed iOS runner-acquisition failure, the same job can enqueue the
+human-enqueued head again through the existing Station Automation GitHub App.
+It uses the enqueue actor in the GitHub timeline and matches the dequeue
+workflow run to the recorded removal and PR head. It reserves each of the
+two attempts in the app's report before calling GitHub. An app-origin enqueue
+can continue only when the app's report links it to the preceding automatic
+iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
+The job gives another merge group's iOS classifier one 90-second wait. A
+skipped iOS build leaves room for the retry. An active iOS build, unresolved
+classification, or existing app queue entry skips the retry for this removal.
+Read the report before requeuing manually. Convert the PR to draft to opt out.
+
+A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
 with main conflicted only with an entry ahead of it, so an opted-in PR is
 re-armed once per head, pinned to the head that was checked, and other PRs get
@@ -684,6 +696,11 @@ upstream's trailing whitespace, and the review ledger's
 accepts the version bumps and the changelog sections built from consumed notes.
 A record that cites a version value still needs a note.
 Mixed pushes and every other changed path still trigger maintenance.
+On a push with pending version notes, the installed Changesets planner checks
+the workspace release plan. If the plan is empty, the workflow skips version
+PR creation and the GitHub App token. Notes for private packages excluded from
+versioning can remain in the repository. Manual dispatch still follows the
+existing version and publish checks.
 Maintenance leaves the open version PR alone when regenerating would not change
 what it releases: [`version-pr-current.mjs`](../../scripts/version-pr-current.mjs)
 runs `npm run version-packages` on the pushed `main` (bounded at 3 minutes,

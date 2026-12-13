@@ -19,6 +19,14 @@ describe('isPairableEndpoint', () => {
     'http://127.0.0.1:3774',
     'http://localhost:3774',
     'https://localhost:3774',
+    // The host's endpoint check refuses these too, so the panel never asks it.
+    'https://127.0.0.2',
+    'https://station.localhost',
+    'https://[::1]:8443',
+    'https://0.0.0.0:3774',
+    'https://[::]',
+    'https://[::ffff:7f00:1]',
+    'https://[::ffff:0.0.0.0]',
     // A pairing code carries a secret: the phone's decoder refuses cleartext,
     // even on a private network (that uses the direct access flow instead).
     'http://192.168.50.16:3774',

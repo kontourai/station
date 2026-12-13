@@ -1,0 +1,25 @@
+{
+  "revision": "6b6dc9b11b3ec9b6517b936d742ffebe06296c73",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the development guide changes against the runtime boundary. Queue retry scheduling remains repository automation outside the Station module graph.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the development guide delta against the linked Linux user-service workload budgets. The 90-second interval belongs to GitHub iOS classification.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Supersedes the enqueue-receipt claim in 20261209T021502.997Z-d8a3edcdfd6d. Dequeue validates intent through the GitHub queue timeline and matches its own workflow dispatch to the PR head. The base workflow retains the evidence-token and app-write boundary.","inputs":["docs/guides/dependency-security.md"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the landing instructions against the actual iOS job status, one bounded classification wait, app queue entries and post-wait evidence refresh in the dequeue command and loopback tests.","inputs":["docs/guides/development.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the release guide against the classification wait and busy/unknown job cases. The iOS verification workflow still provides the required check on a retry candidate.","inputs":["docs/guides/mobile-release.md"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Supersedes the enqueue-receipt job reference in 20261209T021502.997Z-d8a3edcdfd6d. The existing hosted Ubuntu dequeue job inspects the GitHub-hosted iOS workflow's Linux classifier and macOS build job through the Actions API.","inputs":["docs/guides/private-runner-partition.md"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked retry documentation against the hardware-job probe, app entry guard, normal failure report, and decline cases for unconfirmed writes in the dequeue command tests.","inputs":["docs/guides/releasing.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Supersedes the enqueue-receipt claim in 20261209T021502.997Z-d8a3edcdfd6d. The timeline actor supplies enqueue intent. An iOS workflow with a skipped build permits retry after classification. Every new candidate still gets the existing required checks.","inputs":["docs/guides/testing.md","docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the changed development guide section against the linked Linux workload guidance. The queue-level iOS scheduling check has no shared package or Linux user-service dependency.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the changed development guide section against the server route. The iOS scheduling and dequeue report behavior are part of GitHub landing automation.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

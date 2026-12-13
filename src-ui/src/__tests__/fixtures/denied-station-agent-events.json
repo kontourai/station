@@ -1,0 +1,104 @@
+{
+  "note": "The events the Station stored for one chat on the lane instance: the Ollama adapter (provider station-agent) asked for an approval, then started the tool, then the person denied it. Person and device fields are removed.",
+  "events": [
+    {
+      "eventId": "d2c06402-d8a5-4960-b1ac-1e109d21b43d",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "turnId": "turn:3234c298937255c8947bbec0d55d48a04ad21f740e8cc333cb1fe1c151ed61c0",
+      "createdAt": "2026-12-06T11:16:34.128Z",
+      "method": "turn.started",
+      "prompt": "Please consult the Station documentation about automations.",
+      "metadata": {
+        "effectiveModel": "review-scripted-tools",
+        "effectiveModelOptions": {}
+      },
+      "sessionState": "running",
+      "previousState": "running",
+      "transitionReason": "turn_started",
+      "transitionSource": "runtime",
+      "dispatchOrigin": "interactive",
+      "authoredBy": "person"
+    },
+    {
+      "eventId": "f7323c4c-5075-4427-923e-1a403daf34b2",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "turnId": "turn:3234c298937255c8947bbec0d55d48a04ad21f740e8cc333cb1fe1c151ed61c0",
+      "createdAt": "2026-12-06T11:16:34.478Z",
+      "method": "request.opened",
+      "requestId": "approval-1796555794428-ic316j5xm",
+      "requestType": "approval",
+      "title": "deleteAgent",
+      "payload": {
+        "toolName": "stationControl_deleteAgent",
+        "server": "stationControl",
+        "tool": "deleteAgent",
+        "toolArgs": {
+          "slug": "nonexistent-fixture"
+        }
+      },
+      "sessionState": "review_pending",
+      "previousState": "running",
+      "transitionReason": "review_requested",
+      "transitionSource": "runtime"
+    },
+    {
+      "eventId": "8193bb7d-6da0-4c5a-bae5-ab18973c52f3",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "turnId": "turn:3234c298937255c8947bbec0d55d48a04ad21f740e8cc333cb1fe1c151ed61c0",
+      "createdAt": "2026-12-06T11:16:34.478Z",
+      "itemId": "review-docs-call",
+      "method": "tool.started",
+      "toolCallId": "review-docs-call",
+      "toolName": "stationControl_deleteAgent",
+      "arguments": {
+        "slug": "nonexistent-fixture"
+      }
+    },
+    {
+      "eventId": "b03f8543-9d63-42bd-a6b6-a867424f5736",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "turnId": "turn:3234c298937255c8947bbec0d55d48a04ad21f740e8cc333cb1fe1c151ed61c0",
+      "createdAt": "2026-12-06T11:16:35.403Z",
+      "method": "request.resolved",
+      "requestId": "approval-1796555794428-ic316j5xm",
+      "status": "denied",
+      "acknowledgement": "in-process",
+      "sessionState": "running",
+      "previousState": "review_pending",
+      "transitionReason": "request_resolved",
+      "transitionSource": "user_action"
+    },
+    {
+      "eventId": "37813314-e740-4045-adc9-649200228ca8",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "turnId": "turn:3234c298937255c8947bbec0d55d48a04ad21f740e8cc333cb1fe1c151ed61c0",
+      "createdAt": "2026-12-06T11:16:35.482Z",
+      "method": "turn.completed",
+      "finishReason": "stop",
+      "metadata": {
+        "effectiveModel": "review-scripted-tools",
+        "effectiveModelOptions": {},
+        "contextInjection": {}
+      },
+      "sessionState": "idle",
+      "previousState": "running",
+      "transitionReason": "turn_completed",
+      "transitionSource": "runtime"
+    },
+    {
+      "eventId": "352cb500-c05e-4b6b-8ff9-c31430359a77",
+      "provider": "station-agent",
+      "threadId": "station:1796555793254",
+      "createdAt": "2026-12-06T11:16:35.482Z",
+      "method": "session.state-changed",
+      "sessionId": "station:1796555793254",
+      "from": "running",
+      "to": "idle"
+    }
+  ]
+}

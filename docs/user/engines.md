@@ -1,0 +1,51 @@
+# Supported engines
+
+Station runs its own agent on a model you connect, and it runs the
+coding-agent CLIs you already use. Station calls each of these an engine.
+Every engine keeps its own behavior and tool loop. Station supplies the
+Project context, records the activity, and connects the workflows you
+configure.
+
+## Built-in engines
+
+Station recognizes these engines by name. Open **Customize → Engines** to see
+which ones it found on this computer, and choose **Add engine** for the rest,
+each with its install command. Finding an engine never starts it or signs you
+in.
+
+| Engine | Runs through | Where it comes from |
+| --- | --- | --- |
+| Claude Code | Station’s own adapter | [Claude Code](https://code.claude.com/docs) |
+| Codex | Station’s own adapter | [Codex](https://github.com/openai/codex) |
+| Muse Code | Station’s own adapter | [Muse Code](https://dev.meta.ai/docs/muse-code) |
+| Kiro CLI | Agent Client Protocol | [Kiro CLI](https://kiro.dev/docs/cli/) |
+| Kiro (KAS) | Agent Client Protocol | [Kiro CLI](https://kiro.dev/docs/cli/) |
+| Kiro (KAS, no CLI) | Agent Client Protocol, with a Station-managed install | [Kiro](https://kiro.dev/) |
+| Cursor | Agent Client Protocol | [Cursor CLI](https://cursor.com/docs/cli/acp) |
+| OpenCode | Agent Client Protocol | [OpenCode](https://opencode.ai/docs/) |
+| Goose | Agent Client Protocol | [Goose](https://goose-docs.ai/) |
+| Qwen Code | Agent Client Protocol | [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/overview) |
+| GitHub Copilot | Agent Client Protocol | [GitHub Copilot CLI](https://github.com/features/copilot/cli/) |
+| Grok Build | Agent Client Protocol | [Grok Build](https://docs.x.ai/build/cli/headless-scripting) |
+| Mistral Vibe | Agent Client Protocol | [Mistral Vibe](https://github.com/mistralai/mistral-vibe) |
+| Google Antigravity | Agent Client Protocol | [Antigravity CLI](https://antigravity.google/docs/cli/acp) |
+| Gemini CLI | Agent Client Protocol | [Gemini CLI](https://www.geminicli.com/docs/get-started/installation) |
+| Factory Droid | Agent Client Protocol | [Factory CLI](https://docs.factory.ai/cli/getting-started/quickstart) |
+| Hermes Agent | Agent Client Protocol | [Hermes Agent](https://hermes-agent.nousresearch.com/docs/user-guide/features/acp) |
+| pi | Agent Client Protocol, through the community pi-acp bridge | [pi-acp](https://github.com/svkozak/pi-acp) |
+| Cline | Agent Client Protocol | [Cline CLI](https://cline.bot/cli) |
+| Devin | Agent Client Protocol | [Devin CLI](https://docs.devin.ai/cli) |
+| Kimi Code | Agent Client Protocol | [Kimi Code](https://moonshotai.github.io/kimi-code/en/) |
+| Kilo | Agent Client Protocol | [Kilo CLI](https://kilo.ai/docs/cli) |
+| Junie | Agent Client Protocol | [Junie CLI](https://junie.jetbrains.com/docs/junie-cli.html) |
+| Auggie | Agent Client Protocol | [Auggie](https://docs.augmentcode.com/cli/acp/agent) |
+
+With the **copilot-sdk-engine** Feature Preview on, Station can also run
+GitHub Copilot through its own adapter. See
+[Feature previews](settings.md#feature-previews).
+
+Any other command that speaks the Agent Client Protocol can be added with the
+custom option under **Add engine**, which also lists the engines publishers
+put in the public Agent Client Protocol registry. What an engine accepts from
+Station, such as Station’s tools, skills and images, differs by engine. The
+engine’s page under **Customize → Engines** shows what applies to it.

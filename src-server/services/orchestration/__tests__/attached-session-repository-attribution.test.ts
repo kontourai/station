@@ -786,9 +786,14 @@ describe('a session no project claims is followed under No project (#3386)', () 
       proof: offer.challenge,
       deviceName: 'Phone',
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const { device } = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

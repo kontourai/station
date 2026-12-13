@@ -1,14 +1,15 @@
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
+import { toolServerStatus } from './toolServerStatus';
 
 export function filterIntegrationItems(
   integrations: IntegrationViewModel[],
   search: string,
 ) {
+  const query = search.trim().toLowerCase();
   return integrations
     .filter((integration) => {
-      if (!search) return true;
-      const query = search.toLowerCase();
+      if (!query) return true;
       return (
         (integration.displayName || integration.id)
           .toLowerCase()
@@ -16,45 +17,18 @@ export function filterIntegrationItems(
         integration.description?.toLowerCase().includes(query)
       );
     })
-    .map((integration) => ({
-      id: integration.id,
-      name: integration.displayName || integration.id,
-      subtitle: [
-        integration.enabled === false
-          ? 'Disabled'
-          : integration.probe
-            ? integration.probe.ok
-              ? `Connected · ${integration.probe.toolCount} ${integration.probe.toolCount === 1 ? 'tool' : 'tools'}`
-              : `Needs attention · ${integration.probe.error}`
-            : 'Not checked yet',
-        integration.description,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      // The glyph replaces the bare status dot as the list icon, but
-      // connectivity stays visible: the dot moves alongside the glyph as a
-      // small corner badge rather than being dropped.
+    .map((server) => ({
+      id: server.id,
+      name: server.displayName || server.id,
+      status: toolServerStatus(server),
+      server,
       icon: (
-        <span className="integration-list-icon">
-          <IntegrationGlyph
-            id={integration.id}
-            displayName={integration.displayName}
-            icon={integration.icon}
-            iconUrl={integration.iconUrl}
-          />
-          <span
-            className={`status-dot status-dot--${integration.enabled === false ? 'disabled' : integration.probe?.ok ? 'connected' : 'disconnected'} integration-list-icon__status`}
-            title={
-              integration.enabled === false
-                ? 'Disabled'
-                : integration.probe?.ok
-                  ? 'Connected'
-                  : integration.probe
-                    ? 'Needs attention'
-                    : 'Not checked yet'
-            }
-          />
-        </span>
+        <IntegrationGlyph
+          id={server.id}
+          displayName={server.displayName}
+          icon={server.icon}
+          iconUrl={server.iconUrl}
+        />
       ),
     }));
 }
@@ -67,9 +41,6 @@ export function formToMcpJson(form: IntegrationViewModel): string {
   } else {
     if (form.endpoint) server.url = form.endpoint;
     server.transport = form.transport;
-  }
-  if (form.env && Object.keys(form.env).length > 0) {
-    server.env = form.env;
   }
 
   const name = form.id || 'my-server';
@@ -127,10 +98,4 @@ export function parseMcpJson(
       error: error.message,
     };
   }
-}
-export function formForSelectedIntegration(
-  selectedId: string | null,
-  editForm: IntegrationViewModel | null,
-): IntegrationViewModel | null {
-  return selectedId === 'new' || editForm?.id === selectedId ? editForm : null;
 }

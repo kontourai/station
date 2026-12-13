@@ -1,0 +1,7 @@
+{
+  "revision": "61e0aab2411ec982fcc7b0a887e482daf8195742",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the real command fixture passes the repository's child process options. The POSIX command assertions and application behavior are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]}
+  ]
+}

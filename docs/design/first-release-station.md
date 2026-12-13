@@ -56,7 +56,7 @@ On a phone: The same menu as a sheet.
 On a phone: Push navigation: a section list grouped by scope, then each section as its own screen with a back link.
 
 1. **The Station name, its state and how it is reached, with a "Rename" link.** Rename needs a Station name stored on the server. Today renaming edits only this browser's saved entry. Without that work the link is omitted. _(server work; slice 2.1)_
-2. **A pending approval at the top, with Deny and Approve.** This is the existing pairing approval. _(layout; slice 2.2)_
+2. **A pending request at the top, with Deny and Review.** Whoever approves types the number the device shows. _(layout, matching number; slices 2.2 and 2.7)_
 3. **A "This Station" heading with "Kept on Studio Mac · same for everyone".** Today's Computers tab merges per-browser rows with per-Station rows in one list. _(copy; slice 2.1)_
 4. **The Devices with access table.** It uses existing paired-device data, shown outside the manager for the first time. _(layout; slice 2.1)_
 5. **People and Other Stations summaries.** _(layout; slice 2.1)_

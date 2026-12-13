@@ -6,15 +6,12 @@ import {
 } from '@kontourai/station-contracts/required-slots';
 import { Component, type ReactNode, useEffect, useState } from 'react';
 import { ErrorState } from '../components/state';
-import {
-  reportRequiredSlotFailure,
-  useRequiredSlotRenderRecovery,
-} from './requiredSlotRecovery';
+import { reportRequiredSlotFailure } from './requiredSlotRecovery';
 
 class FillerBoundary extends Component<
   {
     children: ReactNode;
-    onFailure: (error: Error) => void;
+    onFailure: () => void;
   },
   { failed: boolean }
 > {
@@ -22,8 +19,8 @@ class FillerBoundary extends Component<
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  componentDidCatch(error: Error) {
-    this.props.onFailure(error);
+  componentDidCatch() {
+    this.props.onFailure();
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -41,7 +38,7 @@ function FailedDefault({
   action?: ReactNode;
 }) {
   useEffect(() => {
-    reportRequiredSlotFailure(resolution.slot, 'unavailable');
+    reportRequiredSlotFailure(resolution.slot);
   }, [resolution.slot]);
   return (
     <ErrorState
@@ -54,27 +51,6 @@ function FailedDefault({
       description={`${resolution.slot === 'home' ? 'Home' : 'Inbox/Chat'}’s layout needs a renderer this version doesn’t include.${action && resolution.slot === 'home' ? ' Choose Close Home to leave Home.' : ''}`}
       action={action}
     />
-  );
-}
-
-function DefaultContent({
-  slot,
-  children,
-}: {
-  slot: RequiredSlot;
-  children: ReactNode;
-}) {
-  const recovery = useRequiredSlotRenderRecovery(slot);
-  return (
-    <FillerBoundary
-      onFailure={(error) => {
-        recovery.failed();
-        // Preserve the original error and the existing frame's Retry/Close context.
-        throw error;
-      }}
-    >
-      {children}
-    </FillerBoundary>
   );
 }
 
@@ -112,10 +88,7 @@ export function RequiredSlotHost({
   );
   if (resolution.state === 'safe-mode')
     return <FailedDefault resolution={resolution} action={unavailableAction} />;
-  if (resolution.source === 'default')
-    return (
-      <DefaultContent slot={slot}>{resolution.filler.value}</DefaultContent>
-    );
+  if (resolution.source === 'default') return resolution.filler.value;
   return (
     <FillerBoundary
       key={`${slot}:${resolution.filler.id}`}

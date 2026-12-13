@@ -1,0 +1,11 @@
+{
+  "revision": "585fc37376144b0539849ad04d5b7c7b5d774383",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"contracts.md gained one sentence on the scheduler contract (replayed on SchedulerCreateResponse, AddJobOpts.requestKey, the request-key-replay capability). Checked the citing pages: the glossary's Automation entries describe targets and names and say nothing of request keys; integrating-station only links the contracts reference by name; packages/contracts/AGENTS.md only tells contributors to read it. None is contradicted.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md gained one sentence on the scheduler contract (replayed on SchedulerCreateResponse, AddJobOpts.requestKey, the request-key-replay capability). Checked the citing pages: the glossary's Automation entries describe targets and names and say nothing of request keys; integrating-station only links the contracts reference by name; packages/contracts/AGENTS.md only tells contributors to read it. None is contradicted.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"contracts.md gained one sentence on the scheduler contract (replayed on SchedulerCreateResponse, AddJobOpts.requestKey, the request-key-replay capability). Checked the citing pages: the glossary's Automation entries describe targets and names and say nothing of request keys; integrating-station only links the contracts reference by name; packages/contracts/AGENTS.md only tells contributors to read it. None is contradicted.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

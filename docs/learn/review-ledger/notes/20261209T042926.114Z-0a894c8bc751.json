@@ -1,0 +1,9 @@
+{
+  "revision": "38ae7a98f61b2e963f2ed0b4f287f1ac032b114e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the remote Station browser journey and its shell fixture. The recovery status read now requires the selected Station bearer and returns the shared shell response. The journey still checks credential recovery, endpoint identity and the absence of remote plugin bundle requests. Both cited pages describe the same connection and authentication coverage.","inputs":["tests/connect-remote-auth-recovery.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the remote Station browser journey and its shell fixture. The recovery status read now requires the selected Station bearer and returns the shared shell response. The journey still checks credential recovery, endpoint identity and the absence of remote plugin bundle requests. Both cited pages describe the same connection and authentication coverage.","inputs":["tests/connect-remote-auth-recovery.spec.ts"]}
+  ]
+}

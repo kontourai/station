@@ -46,6 +46,7 @@ describe('macOS nightly lane', () => {
       'NSCameraUsageDescription',
       'NSMicrophoneUsageDescription',
       'NSLocalNetworkUsageDescription',
+      'NSBonjourServices',
       'StationChannel',
       'StationServerPort',
       'LSEnvironment',
@@ -330,5 +331,10 @@ it('ships only camera and audio-input entitlements for media capture', () => {
         new RegExp(`<key>${key}</key>\\s*<string>[^<]+</string>`),
       );
     }
+    // macOS desktop Nearby browses `_station._tcp`; the declaration names the
+    // service in the Local Network prompt alongside the usage description.
+    expect(info).toContain(
+      '<key>NSBonjourServices</key><array><string>_station._tcp</string></array>',
+    );
   }
 });

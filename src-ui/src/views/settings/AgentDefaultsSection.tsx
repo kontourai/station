@@ -106,7 +106,7 @@ function ProjectModelDefaults({
       />
       <span className="settings__field-hint">
         {connections.isError
-          ? 'Providers could not be loaded.'
+          ? "Couldn't load providers."
           : !readReady
             ? 'Loading this project’s defaults…'
             : providerId

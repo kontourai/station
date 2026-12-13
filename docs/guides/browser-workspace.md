@@ -203,16 +203,36 @@ start`). The sandbox case below has its own message and a **How to fix** link.
 
 ### No usable sandbox on Linux
 
-The pane says the Station's Linux host blocks the browser sandbox. Chromium
-needs unprivileged user namespaces for its sandbox, and Ubuntu 23.10 and later
-refuse them through AppArmor (`kernel.apparmor_restrict_unprivileged_userns =
-1`). Chromium then exits at launch with `FATAL ... No usable sandbox!`, and
-Station's log records it as `browser: Chromium could not start`. Station does
-not run Chromium without its sandbox.
+Chromium can exit with `No usable sandbox!` when host policy blocks its
+sandbox. On recent Ubuntu installations, AppArmor can restrict unprivileged
+user namespaces for executables without an applicable profile. Check on the
+machine that runs Station. Installing a browser on a phone or another client
+has no effect on the Station host.
 
-Fix it on the Station machine, not the device you view from. Allow user
-namespaces for the browser Station downloads with an AppArmor profile at
-`/etc/apparmor.d/station-chromium`:
+Choose the option that fits the host:
+
+- **System browser.** On Ubuntu, start with an administrator-managed Chrome,
+  Edge or Chromium installation whose sandbox is supported by the host.
+  Station looks for these browsers on its Linux process's `PATH` and prefers
+  an installed browser to its own download. Restart Station if you change
+  the service's `PATH`, then open a page in the Browser pane to verify launch.
+- **Station-managed Chromium.** Approve the download from the Browser pane.
+  If AppArmor refuses user namespaces for that executable, the host
+  administrator can grant them with a profile scoped to that Chromium path.
+- **Managed container or restricted host.** A container or managed service
+  can deny namespaces independently of AppArmor. In that case, run Station
+  on a host or VM that supports sandboxed Chromium, or ask the host
+  administrator to qualify a compatible configuration.
+
+Before applying an AppArmor profile, check whether the Ubuntu restriction is
+enabled with `sysctl kernel.apparmor_restrict_unprivileged_userns`. A value of
+`1` indicates that the restriction is enabled. Check the host's kernel
+journal for an AppArmor denial from the Chromium launch. A shell
+`unshare --user --map-root-user true` probe checks the shell's policy only.
+Chromium can have a different executable profile.
+
+For the default Station download locations, the administrator can save this
+profile at `/etc/apparmor.d/station-chromium`:
 
 ```text
 abi <abi/5.0>,
@@ -225,9 +245,14 @@ profile station-chromium @{HOME}/.station/{,instances/*/}browser/chromium/*/chro
 }
 ```
 
-Load it with `sudo apparmor_parser -r /etc/apparmor.d/station-chromium`, then
-open the page again. The path globs match every Station instance and Chromium
-version, so the profile survives browser updates. `@{HOME}` is AppArmor's
-home-directory variable; if your Station home is not `.station` in a home
-directory, change the path to match. Prefer this over turning the restriction
-off for the whole machine.
+For a custom Station home, replace the attachment path with the executable
+path for that home. Keep the profile scoped to the browser executable.
+The default pattern covers Station instances and Chromium updates under
+`@{HOME}/.station`.
+
+Validate the file with
+`sudo apparmor_parser -Q -K /etc/apparmor.d/station-chromium`. Then load it with
+`sudo apparmor_parser -r /etc/apparmor.d/station-chromium` and open a page from
+the Browser pane. A page opening in Station verifies the actual launch path.
+The executable profile preserves the system-wide restriction and Chromium's
+own sandbox.

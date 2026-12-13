@@ -1,3 +1,4 @@
+import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   isLiveTaskRecord,
   TASK_MEMORY_LIMITS,
@@ -10,17 +11,22 @@ import {
 } from '@kontourai/station-contracts/task-memory';
 import {
   TaskSummaryConflictError,
+  taskMemoryQueryKey,
+  useQueryClient,
   useTaskMemoryQuery,
   useUpdateTaskSummaryMutation,
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
-import { type FormEvent, useId, useState } from 'react';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
   kind: TaskRecordKind;
@@ -44,7 +50,17 @@ const TIER_LABELS = { standing: 'Standing', on_topic: 'On topic' } as const;
  * and keyed decisions, open questions and dead ends. People edit the summary
  * and answer questions here under the same rules agents' tools follow.
  */
-export function TaskMemoryPanel({ taskId }: { taskId: string }) {
+export function TaskMemoryPanel({
+  taskId,
+  automationSteps,
+}: {
+  taskId: string;
+  /**
+   * A stepped automation's place on this Task. Its own open question is
+   * answered with its choices, never with free text.
+   */
+  automationSteps?: AutomationTaskStepsProjection;
+}) {
   const memory = useTaskMemoryQuery(taskId);
   const titleId = useId();
   const records = memory.data?.records ?? [];
@@ -83,6 +99,10 @@ export function TaskMemoryPanel({ taskId }: { taskId: string }) {
               <TaskRecordList
                 key={section.kind}
                 taskId={taskId}
+                automationSteps={automationSteps}
+                supportsAnswerVersionCheck={
+                  memory.data?.supportsAnswerVersionCheck === true
+                }
                 title={section.title}
                 empty={section.empty}
                 records={records
@@ -304,11 +324,15 @@ function TaskSummaryBlock({
 
 function TaskRecordList({
   taskId,
+  automationSteps,
+  supportsAnswerVersionCheck,
   title,
   empty,
   records,
 }: {
   taskId: string;
+  automationSteps?: AutomationTaskStepsProjection;
+  supportsAnswerVersionCheck: boolean;
   title: string;
   empty: string;
   records: TaskMemoryRecord[];
@@ -328,8 +352,25 @@ function TaskRecordList({
             <TaskRecordItem
               key={`${record.kind}:${record.key}`}
               record={record}
-              taskId={taskId}
-            />
+            >
+              {record.state !== 'open' ? null : record.automation ? (
+                // A question an automation run wrote (the server marks it;
+                // the key says nothing) takes one of its choices, never free
+                // text. The buttons show only on the question of the wait
+                // that is open now.
+                automationSteps &&
+                automationSteps.question?.waitId === record.automation.waitId &&
+                automationSteps.runId === record.automation.runId ? (
+                  <AutomationStepChoices steps={automationSteps} />
+                ) : null
+              ) : (
+                <AnswerForm
+                  taskId={taskId}
+                  record={record}
+                  supportsAnswerVersionCheck={supportsAnswerVersionCheck}
+                />
+              )}
+            </TaskRecordItem>
           ))}
         </ul>
       ) : (
@@ -341,11 +382,10 @@ function TaskRecordList({
 
 function TaskRecordItem({
   record,
-  taskId,
+  children,
 }: {
   record: TaskMemoryRecord;
-  /** Present where the record can be answered from here. */
-  taskId?: string;
+  children?: ReactNode;
 }) {
   return (
     <li className="task-memory__entry" data-testid="task-memory-record">
@@ -353,6 +393,7 @@ function TaskRecordItem({
       {record.answer ? (
         <p className="task-memory__answer">Answer: {record.answer}</p>
       ) : null}
+      {record.keepInBrief && <p>Kept for new Task sessions</p>}
       {record.reason ? (
         <p className="task-memory__answer">Retired: {record.reason}</p>
       ) : null}
@@ -368,9 +409,7 @@ function TaskRecordItem({
         <AuthorLabel author={record.author} />
         <When at={record.createdAt} />
       </p>
-      {taskId && record.state === 'open' ? (
-        <AnswerForm taskId={taskId} record={record} />
-      ) : null}
+      {children}
     </li>
   );
 }
@@ -378,17 +417,31 @@ function TaskRecordItem({
 function AnswerForm({
   taskId,
   record,
+  supportsAnswerVersionCheck,
 }: {
   taskId: string;
   record: TaskMemoryRecord;
+  supportsAnswerVersionCheck: boolean;
 }) {
   const answer = useWriteTaskRecordMutation(taskId);
+  const client = useQueryClient();
+  const [expectedVersion, setExpectedVersion] = useState(record.version);
+  const questionChanged = expectedVersion !== record.version;
+  const canKeepAnswer = useSurfaceVisibilityFlags().has('task-answer-handoff');
+  const [keepInBrief, setKeepInBrief] = useState(false);
   const [text, setText] = useState<string | undefined>(undefined);
   const { DiscardModal } = useUnsavedGuard(Boolean(text));
   if (text === undefined)
     return (
       <div className="task-memory__actions">
-        <Button size="sm" onClick={() => setText('')}>
+        <Button
+          size="sm"
+          onClick={() => {
+            setExpectedVersion(record.version);
+            setKeepInBrief(false);
+            setText('');
+          }}
+        >
           Answer
         </Button>
       </div>
@@ -396,10 +449,28 @@ function AnswerForm({
   const tooLong = text.length > TASK_MEMORY_LIMITS.recordTextChars;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim() || tooLong) return;
+    if (!text.trim() || tooLong || questionChanged) return;
     answer.mutate(
-      { kind: 'question', key: record.key, action: 'answer', text },
-      { onSuccess: () => setText(undefined) },
+      {
+        kind: 'question',
+        key: record.key,
+        action: 'answer',
+        ...(supportsAnswerVersionCheck ? { expectedVersion } : {}),
+        text,
+        ...(canKeepAnswer && keepInBrief ? { keepInBrief: true } : {}),
+      },
+      {
+        onSuccess: () => setText(undefined),
+        onError: (error) => {
+          if (
+            error instanceof StationHttpError &&
+            error.code === 'task_question_version_changed'
+          )
+            void client.invalidateQueries({
+              queryKey: taskMemoryQueryKey(taskId),
+            });
+        },
+      },
     );
   };
   return (
@@ -416,7 +487,34 @@ function AnswerForm({
       <p className="task-memory__hint" aria-live="polite">
         {text.length}/{TASK_MEMORY_LIMITS.recordTextChars}
       </p>
-      {answer.error ? (
+      {canKeepAnswer && (
+        <label>
+          <input
+            type="checkbox"
+            checked={keepInBrief}
+            disabled={answer.isPending}
+            onChange={(event) => setKeepInBrief(event.target.checked)}
+          />
+          Include this answer in new Task sessions
+        </label>
+      )}
+      {questionChanged ? (
+        <div className="task-memory__conflict">
+          <p role="alert">
+            The question above changed. Review it before sending your draft.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setExpectedVersion(record.version);
+              answer.reset();
+            }}
+          >
+            Use revised question
+          </Button>
+        </div>
+      ) : answer.error ? (
         <p className="task-memory__note" role="alert">
           {errorText(answer.error)}
         </p>
@@ -426,7 +524,7 @@ function AnswerForm({
           type="submit"
           size="sm"
           variant="primary"
-          disabled={!text.trim() || tooLong}
+          disabled={!text.trim() || tooLong || questionChanged}
           pending={answer.isPending}
           pendingLabel="Answering…"
         >

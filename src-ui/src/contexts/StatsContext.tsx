@@ -1,5 +1,6 @@
 import { useStatsQuery } from '@kontourai/station-sdk';
 import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
+import type { StationConnection } from '../connections/station-connection';
 
 const skipRefetch = async () => undefined;
 
@@ -17,21 +18,24 @@ export function useStats(
    * defaults to false, so a hidden tab is not polled either.
    */
   refetchIntervalMs?: number,
+  readTarget?: StationConnection | null,
 ) {
   const target = useOptionalConversationConnection();
+  const station =
+    readTarget === undefined ? target?.station : (readTarget ?? undefined);
   // A relay reaches the paired Station only through its chat tunnel, whose
   // ceiling (`peer-chat-policy.ts`) has no agent-stats read: the source
   // Station refuses it with a 404 every time. A relay chat has no stats, and
   // `refetch` is withheld too: React Query's refetch ignores `enabled`, and
   // callers refetch on every message-count change.
-  const relay = target?.station?.routeKind === 'relay';
+  const relay = station?.routeKind === 'relay';
   const {
     data: stats,
     error,
     refetch: refetchStats,
     isLoading,
   } = useStatsQuery(agentSlug, conversationId, {
-    readTarget: target?.station,
+    readTarget: station,
     enabled: shouldFetch && !!agentSlug && !relay,
     ...(refetchIntervalMs === undefined
       ? {}

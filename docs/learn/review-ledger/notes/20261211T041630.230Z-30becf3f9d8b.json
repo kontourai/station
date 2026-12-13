@@ -1,0 +1,17 @@
+{
+  "revision": "2729c0362dbceda6a74520f1bde567b42f351bd2",
+
+  "notes": [
+    {"path":"docs/design/local-model-tool-calling.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed managed model binding and GET agents projection. An explicit or default binding to a connection with no reported capabilities returns an unavailable reason with the provider name. Model selection and checks still require declared support.","inputs":["src-server/runtime/plugins/runtime-provider-resolution.ts"]}
+  ]
+}

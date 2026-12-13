@@ -1,5 +1,23 @@
 import { describe, expect, test } from 'vitest';
 import { deriveRegistryAppFacts, parseRegistryAppFacts } from '../catalog.js';
+import {
+  isWorkspacePaneAppScreen,
+  parseWorkspacePaneDescriptor,
+} from '../workspace-pane.js';
+
+/** A complete Workspace Pane declaration from the plugin `demo`. */
+const pane = (overrides: Record<string, unknown> = {}) => ({
+  version: '1.0',
+  id: 'demo-pane',
+  name: 'Demo',
+  rendererId: 'renderer:demo',
+  renderer: { kind: 'plugin-component', name: 'demo-pane' },
+  placement: { supportedRegions: ['primary'] },
+  modes: [{ id: 'default' }],
+  provenance: { origin: 'plugin', pluginId: 'demo' },
+  lifecycle: { stage: 'stable' },
+  ...overrides,
+});
 
 const tabs = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
@@ -47,9 +65,17 @@ describe('deriveRegistryAppFacts', () => {
       manifest: {
         workspacePaneHost: {
           actions: [
-            { label: 'Daily overview', intent: { kind: 'plugin-prompt' } },
-            { label: 'Summarize', intent: { kind: 'prompt' } },
+            {
+              label: 'Daily overview',
+              intent: { kind: 'plugin-prompt', promptId: 'daily' },
+            },
+            {
+              label: 'Summarize',
+              intent: { kind: 'prompt', prompt: 'Summarize this' },
+            },
             { label: 'Open settings', intent: { kind: 'navigate' } },
+            // Names no prompt, so sends none.
+            { label: 'Nothing', intent: { kind: 'plugin-prompt' } },
           ],
         },
       },
@@ -60,7 +86,7 @@ describe('deriveRegistryAppFacts', () => {
     });
   });
 
-  test('counts a prompt once when a package action and a tab action send it', () => {
+  test('a tab action of a plugin layout adds no prompt of its own (#5462)', () => {
     const facts = deriveRegistryAppFacts({
       manifest: {
         name: 'demo',
@@ -97,9 +123,30 @@ describe('deriveRegistryAppFacts', () => {
         },
       ],
     });
-    expect(facts).toMatchObject({
-      promptActions: ['Log activity', 'Summarize'],
+    // The first tab action runs as the package action it names; Station
+    // refuses the second at runtime, so it sends nothing.
+    expect(facts).toMatchObject({ promptActions: ['Log activity'] });
+  });
+
+  test('a pane action counts its prompt text, and one with none is not counted (#5462)', () => {
+    const facts = deriveRegistryAppFacts({
+      manifest: {
+        workspacePanes: [
+          {
+            name: 'Pulse',
+            placement: { supportedRegions: ['primary'] },
+            actions: [
+              { type: 'prompt', label: 'Explain', data: 'Explain this' },
+              { type: 'prompt', label: 'Explain again', data: 'Explain this' },
+              { type: 'prompt', label: 'Empty' },
+              { type: 'prompt', label: 'Empty' },
+            ],
+          },
+        ],
+      },
+      layouts: [],
     });
+    expect(facts).toMatchObject({ promptActions: ['Explain'] });
   });
 
   test('says whether screen code runs inside Station', () => {
@@ -114,21 +161,71 @@ describe('deriveRegistryAppFacts', () => {
     ).toMatchObject({ inProcessScreen: false });
   });
 
-  test('a pane that needs a Task works with Tasks', () => {
+  test('a pane that needs a Task works with Tasks and opens inside a project', () => {
     expect(
       deriveRegistryAppFacts({
         manifest: {
+          name: 'demo',
           workspacePanes: [
-            {
-              name: 'Review',
-              placement: { supportedRegions: ['primary'] },
+            pane({
               modes: [{ id: 'default', contextRequirement: { task: true } }],
-            },
+            }),
           ],
         },
         layouts: [],
       }),
-    ).toMatchObject({ opensAs: ['screen'], worksWith: ['tasks'] });
+    ).toMatchObject({ opensAs: ['project-view'], worksWith: ['tasks'] });
+  });
+
+  // Discover and Library answer "does it open as an app" with one rule:
+  // isWorkspacePaneAppScreen, the helper Library's Add to my apps reads.
+  test.each([
+    ['a mode that needs nothing', {}, ['screen']],
+    [
+      'only modes that need a project',
+      { modes: [{ id: 'p', contextRequirement: { project: true } }] },
+      ['project-view'],
+    ],
+    [
+      'only modes that need a session',
+      { modes: [{ id: 's', contextRequirement: { session: true } }] },
+      ['project-view'],
+    ],
+    [
+      'one mode that needs a project and one that needs nothing',
+      {
+        modes: [
+          { id: 'p', contextRequirement: { project: true } },
+          { id: 'app' },
+        ],
+      },
+      ['screen'],
+    ],
+    [
+      'a renderer another plugin is credited with',
+      { provenance: { origin: 'plugin', pluginId: 'other' } },
+      ['project-view'],
+    ],
+    [
+      'a docked-only placement',
+      { placement: { supportedRegions: ['docked'] } },
+      ['pane'],
+    ],
+  ])('a primary pane with %s opens as %j', (_label, overrides, opensAs) => {
+    const descriptor = pane(overrides as Record<string, unknown>);
+    expect(
+      deriveRegistryAppFacts({
+        manifest: { name: 'demo', workspacePanes: [descriptor] },
+        layouts: [],
+      }),
+    ).toMatchObject({ opensAs });
+    const parsed = parseWorkspacePaneDescriptor(descriptor);
+    expect(parsed).not.toBeNull();
+    expect(
+      parsed !== null &&
+        parsed.provenance.pluginId === 'demo' &&
+        isWorkspacePaneAppScreen(parsed),
+    ).toBe(opensAs.includes('screen'));
   });
 
   test('refuses a tab list over the bound instead of truncating it', () => {

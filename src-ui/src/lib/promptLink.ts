@@ -14,6 +14,9 @@ import { revealHiddenCharacters } from '@kontourai/station-shared/display-reveal
 /** The Feature Preview that turns prompt links on. */
 export const PROMPT_LINKS_PREVIEW = 'prompt-links';
 
+/** How long a named Project can wait for a list that has failed or has yet to load. */
+export const PROJECT_LIST_WAIT_MS = 5000;
+
 const KEYS = { prompt: 'prompt', project: 'project' } as const;
 
 /** The longest draft a link may carry. Longer text is refused, never cut. */

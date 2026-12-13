@@ -1,0 +1,69 @@
+{
+  "revision": "ab4af1715729a7e0c893e40d24b5db329705fb2f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the destination registry, route decoder, App outlet and chat action owner. The preview adds a centre placement for the existing conversation pane. Model updates still write the selected conversation through useChatInput and the inspector reads the same conversation.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx","src-ui/src/app-shell/destination-registry.ts","src-ui/src/app-shell/routing.ts","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatDockActions.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced model chip activation, ready catalog selection, effort edits and Agent handoff in the reply composer. Documented the preview popup and retained the original picker guidance for default replies, starts and handoff. Verified that active model choices remain scoped to the executing engine.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/components/chat-dock/useChatDockActiveChatSync.ts","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Read the app and route diff against developer visibility. The Developer routes still resolve directly and its device flag continues to gate advertisement. Chats has its own Station preview registration.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Checked the route projection and phone dock predicate. Chats keeps the app header and uses the shared conversation reader and phone inbox, leaving the existing layout and pane paths in their original positions.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the route registry and main outlet ownership. Updated the Chat row to name the new preview placement while retaining the pane description and existing dock and layout routes.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/destination-registry.ts","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the preview route against the opener publication, child navigation and related file preview owners. The existing pane still publishes its selected conversation and keeps child navigation within that pane.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the sidebar destination and dock header action into the shared fullscreen pane. Documented the named browser route, selection history and the responsive inspector under the existing app toolbar.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/app-shell/destination-registry.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the shared reader diff. Board actions and conversation transport stay in their existing owners. The model chip and its catalog presentation change only in the Chat workspace preview.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the page-frame registry and route transition for Chats. The shared fill transition lets the pane own its scroll region and its opening conversation uses the existing skeleton.","inputs":["docs/design/shell-skeletons.md","src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced chat selection, continuation and model control through the same scoped controller. The hosted Chats route admits the same conversation opens, and model actions still depend on the execution binding and caller access.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the destination registration against the Chat, Session and layout vocabulary. Chats names a route whose reader still displays the selected conversation.","inputs":["docs/glossary.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the routing additions alongside the Agents editor routes. The agent list, edit and create URLs keep their existing resolution.","inputs":["docs/guides/agent-configuration.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings preview row cited by this guide. The added Chats description concerns placement and model controls. Agent usage settings and guidance still use their documented entry points.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the route parser and the model popup link. Engines still uses the /customize/engines destination documented here.","inputs":["docs/guides/connections.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the mobile composer spec and shared helper. The helper locates the preview model chip or uses the existing Run setup action. The existing model-picker checks still exercise focus return and dismissal.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked destination filtering and direct route rendering against the UI preview rule. Chats advertises and renders only when Chat workspace is enabled, and the user settings row names its visible surfaces.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the inspector and picker sites against the dialog primitives. Narrow Chats uses the responsive inspector dialog and the model chip supplies the shared anchor and focus target.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the route parser against the existing customize and agent editor targets. The Chats child segment is scoped to its own route family.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the route parser against the project and layout URLs used by this guide. The new Chats path is an independent destination.","inputs":["docs/guides/starter-work.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the App diff against notification registration. The new view choice selects chat placement and leaves the push lifecycle and notification readers on their existing entry points.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the current route inventory cited by the historical plan. The added Chats route is preview-gated. Existing route coverage and the plan’s historical results remain described by their recorded snapshots.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/destination-registry.ts","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Chat workspace adapter against the cited API use. It reuses the existing conversation lookup, Project git queries, usage query and background-work authorities.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the preview controls and default model selection. The picker reads the resolved new-chat default from the existing selection owner and writes an ordinary conversation override through the current model action.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the model selection call path referenced here. The change to retaining the picker after a model choice is internal to the UI and the SDK request and query contracts still apply.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the Agent handoff dialog and source context. The preview can preselect a compatible Agent from the eligible catalog and sends the existing handoff request only after the existing confirmation.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the shared input hook for changes to the send and skill paths. The edit keeps the model popover open during selection and retains the existing slash, draft and skill request flows.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the shared chat pane and the preview action list. The new route presents the existing Conversation while its Session, Project and Station relationships remain those described here.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the default composer, model picker and dock walkthrough against the preview gate. The guide’s default path still opens model choices through Run setup, and the preview settings page explains the additional path.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Chat dock’s related-pane and route entry code against the Board walkthrough. Chats has a separate preview entry and the existing Board targets still use the workspace pane owner.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Chat workspace toggle against the sidebar, the dock header’s layout action, inspector tabs and composer model chip. The settings table describes those preview controls and retains the existing Station scope and permissions explanation.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the route parser against the example’s existing links. The preview adds only the Chats route family, leaving the example’s named destinations routable.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new reply-model picker and Chats placement against the conversation ownership rules. The shared ConversationBody and ChatInputArea still own composition and replies use the existing connection and delivery boundaries.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

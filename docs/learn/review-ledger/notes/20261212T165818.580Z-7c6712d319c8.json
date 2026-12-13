@@ -1,0 +1,7 @@
+{
+  "revision": "8197cc2e4144de0f317737d2f4abe22cc0e2ac2b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified how check and update mode handle file extraction in the Git-backed fixtures. The default floor and transferred amount agree with the implementation. The enforcement rollout remains advisory until the owner schedules it.","inputs":["docs/guides/testing.md"]}
+  ]
+}

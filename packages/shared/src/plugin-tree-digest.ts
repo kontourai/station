@@ -101,6 +101,24 @@ export interface PluginTreeObservationOptions {
   readonly alsoWithout?: (name: string) => boolean;
 }
 
+/** Synchronous counterpart for callers that must decide without yielding. */
+export function observePluginTreeSync(
+  root: string,
+): PluginTreeObservation | null {
+  try {
+    const hash = treeHasher();
+    let manifestText: string | undefined;
+    for (const entry of treeEntries(root)) {
+      hash.entryFrame(entry.kind, entry.path, entry.bytes);
+      if (entry.path === 'plugin.json' && entry.kind === 'F')
+        manifestText = entry.bytes.toString('utf8');
+    }
+    return { digest: hash.finish(), manifestText };
+  } catch {
+    return null;
+  }
+}
+
 /** Same full-byte observation, yielding between batches so HTTP work can progress. */
 export async function computePluginTreeDigestAsync(
   root: string,

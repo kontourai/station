@@ -1,3 +1,4 @@
+import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
 import { isFirstSendFailure } from '@kontourai/station-contracts/session-attention';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import type { OrchestrationEvent } from '../hooks/orchestration/types';
@@ -60,7 +61,11 @@ export function lastRuntimeErrorMessage(
 ): string | undefined {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const event = events[i];
-    if (event.method === 'runtime.error') return event.message;
+    if (
+      event.method === 'runtime.error' &&
+      !(event.turnId && isDeferredRetriableTurnError(event))
+    )
+      return event.message;
   }
   return undefined;
 }

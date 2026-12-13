@@ -177,6 +177,7 @@ async function fixture(
       request.requestId,
       { kind: 'presented-credential' },
       { principalId: 'human:local:operator', kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     return security.devicePairing.exchange({
       offerId: offer.offerId,

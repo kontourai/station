@@ -1,7 +1,10 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import { expect, type Page } from '@playwright/test';
-import { test } from './helpers/fixture-audit';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
+import { resolveE2EApiBase } from './helpers/e2e-target';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
@@ -15,6 +18,18 @@ import {
 
 const SESSION_ID = 'session-1';
 const CONVERSATION_ID = 'conv-1';
+const PREFERENCES_PATH = '/api/me/preferences';
+
+async function readStationAnswerDelivery(page: Page) {
+  const request = createAuthenticatedE2ERequest(page.request);
+  const response = await request.get(
+    `${resolveE2EApiBase()}${PREFERENCES_PATH}`,
+  );
+  expect(response.status()).toBe(200);
+  const { data } = (await response.json()) as { data: AccountPreferencesView };
+  const { bufferedDelivery, smoothReveal } = data.values;
+  return { bufferedDelivery, smoothReveal };
+}
 
 async function emit(
   page: Page,
@@ -59,6 +74,33 @@ test.describe('buffered answer delivery (#585)', () => {
     ]);
     await installMockOrchestrationSse(page);
     await seedOrchestrationRoutes(page);
+    const preferences: AccountPreferencesView = {
+      schemaVersion: 1,
+      values: { customizePins: [] },
+    };
+    await page.route(
+      (url) => url.pathname === PREFERENCES_PATH,
+      (route) => {
+        const request = route.request();
+        if (request.method() === 'PATCH') {
+          const patch = request.postDataJSON() as Record<string, unknown>;
+          const entries = Object.entries(patch);
+          if (
+            entries.length === 0 ||
+            entries.some(
+              ([name, value]) =>
+                (name !== 'bufferedDelivery' && name !== 'smoothReveal') ||
+                typeof value !== 'boolean',
+            )
+          )
+            return rejectUnexpectedFixtureRequest(route);
+          Object.assign(preferences.values, patch);
+        } else if (request.method() !== 'GET') {
+          return rejectUnexpectedFixtureRequest(route);
+        }
+        return route.fulfill({ json: { success: true, data: preferences } });
+      },
+    );
     await installMockOrchestrationEventWindow(page, 'codex', {
       [SESSION_ID]: [
         {
@@ -122,7 +164,21 @@ test.describe('buffered answer delivery (#585)', () => {
       .getByRole('button', { name: 'Chat settings', exact: true })
       .click();
     const delivery = page.getByLabel('Answer delivery');
+    const originalStationDelivery = await readStationAnswerDelivery(page);
+    const savedChoice = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === PREFERENCES_PATH &&
+        response.request().method() === 'PATCH' &&
+        response.ok(),
+    );
     await delivery.selectOption('buffered');
+    const { data: saved } = (await (await savedChoice).json()) as {
+      data: AccountPreferencesView;
+    };
+    expect(saved.values.bufferedDelivery).toBe(true);
+    expect(await readStationAnswerDelivery(page)).toEqual(
+      originalStationDelivery,
+    );
     await expect(delivery).toHaveValue('buffered');
     await page.getByRole('button', { name: 'Done' }).click();
 

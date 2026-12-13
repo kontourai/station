@@ -1,0 +1,21 @@
+{
+  "path": "docs/architecture/modules/identity-and-access.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The identity and access subsystem map covers credentials and device authorization. The first-release update identifies the Devices with access surface that uses the authenticated principal.",
+
+  "limits": "Reviewed the relocated device-surface wording against Station and its credential owners. Live pairing was outside this review.",
+
+  "sources": [
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "src-server/services/ssh/environment-security-service.ts",
+
+    "src-server/services/ssh/device-pairing-service.ts"
+  ],
+
+  "checks": []
+}

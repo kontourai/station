@@ -32,6 +32,9 @@ See the [application walkthrough](../learn/walkthroughs.md#projects-and-tasks) f
 Open a Project to create a Task. General **New Task** entry points
 [shape an idea in chat](../reference/station-docs.md#tasks-and-the-task-workspace)
 and wait for proposal acceptance without dispatching implementation work.
+New Task expands the Chat dock, or shows Chat in the center of a Coding layout.
+While Chat is opening for a request, Station keeps that first request and
+asks you to retry a different Task request once Chat opens.
 Existing guided Starter links retain their focused title entry and saved launch
 identity; they do not create a second Task type.
 Submitting the guided Starter calls the Starter launch API with a saved operation identity. The server checks readiness,

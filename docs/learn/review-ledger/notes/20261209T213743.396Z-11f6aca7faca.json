@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Documents nextDueAt, behind, the clock_behind refusal and stream reasons, the stream list derived from GITHUB_NEW_ITEM_EVENTS, and that only untrusted-marks-unavailable reaches a failed delivery today, matching packages/contracts/src/automation.ts.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts"]}
+  ]
+}

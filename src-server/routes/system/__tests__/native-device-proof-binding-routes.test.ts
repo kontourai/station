@@ -52,9 +52,14 @@ async function harness() {
     requesterPosition: 'off-box',
     clientInstanceId,
   });
-  security.devicePairing.confirmRequest(request.requestId, {
-    kind: 'presented-credential',
-  });
+  security.devicePairing.confirmRequest(
+    request.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   const { device, credential: deviceCredential } =
     security.devicePairing.exchange({
       offerId: deviceOffer.offerId,

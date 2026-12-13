@@ -19,6 +19,7 @@ import {
 import { scaleLivenessMs } from './lib/liveness-scale.mjs';
 import { ensureLivenessScale } from './lib/liveness-scale-resolve.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { collectVerificationProvenance } from './lib/test-reliability.mjs';
 import {
   findReusableBaseline,
@@ -766,11 +767,16 @@ export function runTransferGate(options = parseArgs(process.argv.slice(2))) {
 }
 
 if (invokedDirectly(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const prePush = args[0] === '--pre-push-verdict';
+  let failureExit = 1;
   try {
     await ensureLivenessScale();
-    runTransferGate();
+    const options = parseArgs(prePush ? args.slice(1) : args);
+    if (prePush) failureExit = PREPUSH_FINDING_EXIT;
+    runTransferGate(options);
   } catch (error) {
     console.error(`FAIL: ${error instanceof Error ? error.message : error}`);
-    process.exitCode = 1;
+    process.exitCode = failureExit;
   }
 }

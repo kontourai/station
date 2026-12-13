@@ -42,6 +42,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
 <p class="muted">Estimates with privacy noise added, not counts of people. Small estimates cannot be reliably separated from the added noise.</p>
+<p class="muted">Even a displayed estimate or leading platform can be a noise false positive. The 5% false-bar bound applies to each card separately, not the entire dashboard. Use private insights for exact received reports; these estimates do not measure downloads, completed upgrades or unique people.</p>
 </main></body></html>`;
 
 const PAGE_JS = `

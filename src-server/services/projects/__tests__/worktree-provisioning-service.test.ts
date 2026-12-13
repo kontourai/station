@@ -15,7 +15,7 @@ import {
   worktreeConflictPreventedTotal,
   worktreeProvisionTotal,
 } from '../../../telemetry/metrics.js';
-import { execGitSync, spawnGit } from '../../../utils/git-exec.js';
+import { execGitSync } from '../../../utils/git-exec.js';
 import {
   type LiveRepository,
   RepositoryConfigRefusedError,
@@ -23,6 +23,7 @@ import {
 import {
   assertWorktreeMetadataSessionBinding,
   type GitCommandRunner,
+  SpawnGitCommandRunner,
   terminalWorktreeStateForExit,
   WorktreeProvisioningService,
   WorktreeRepositoryConfigError,
@@ -45,30 +46,8 @@ function git(cwd: string, args: string[]) {
   }) as string;
 }
 
-const runRealGit: GitCommandRunner['run'] = (args, options) =>
-  new Promise((resolve, reject) => {
-    const child = spawnGit(args, {
-      cwd: options?.cwd,
-      env: options?.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout?.setEncoding('utf8');
-    child.stdout?.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr?.setEncoding('utf8');
-    child.stderr?.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', reject);
-    child.on('close', (code) =>
-      (options?.allowCodes ?? [0]).includes(code ?? 1)
-        ? resolve({ stdout, stderr, code: code ?? 1 })
-        : reject(new Error(`git ${args.join(' ')}: ${stderr}`)),
-    );
-  });
+const realGit = new SpawnGitCommandRunner();
+const runRealGit = realGit.run.bind(realGit);
 
 function createRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'station-worktree-test-'));
@@ -449,10 +428,16 @@ describe('WorktreeProvisioningService', () => {
       expect(readFileSync(join(metadata!.path, 'README.md'), 'utf8')).toBe(
         '# test\n',
       );
-      await service.cleanup({
-        metadata: metadata!,
-        terminalState: 'completed',
-      });
+      await expect(
+        service.cleanup({
+          metadata: metadata!,
+          terminalState: 'completed',
+        }),
+      ).resolves.toBe('removed');
+      expect(existsSync(metadata!.path)).toBe(false);
+      expect(git(repoPath, ['branch', '--list', metadata!.branch]).trim()).toBe(
+        '',
+      );
     },
   );
 
@@ -593,44 +578,55 @@ describe('WorktreeProvisioningService', () => {
     expect(git(repoPath, ['status', '--porcelain'])).toBe(status);
   });
 
-  test('a resumed unstarted Session can adopt its clean registered checkout', async () => {
-    const repoPath = createRepo();
-    const worktreeBaseDir = join(
-      repoPath,
-      '..',
-      `${basename(repoPath)}-crash-adoption`,
-    );
-    tmpRoots.push(worktreeBaseDir);
-    const service = new WorktreeProvisioningService();
-    const request = {
-      repoPath,
-      threadId: 'reserved-session',
-      providerKind: 'codex' as const,
-      isolation: { mode: 'worktree' as const, policy: { worktreeBaseDir } },
-    };
-    const original = await service.provision(request);
-    if (!original) throw new Error('Expected a reserved worktree');
-    const branches = git(repoPath, ['branch', '--list']);
+  test.each(['external drive', 'initializing'])(
+    'a resumed unstarted Session adopts its intact checkout locked for %s',
+    async (reason) => {
+      const repoPath = createRepo();
+      const worktreeBaseDir = join(
+        repoPath,
+        '..',
+        `${basename(repoPath)}-crash-adoption`,
+      );
+      tmpRoots.push(worktreeBaseDir);
+      const service = new WorktreeProvisioningService();
+      const request = {
+        repoPath,
+        threadId: 'reserved-session',
+        providerKind: 'codex' as const,
+        isolation: { mode: 'worktree' as const, policy: { worktreeBaseDir } },
+      };
+      const original = await service.provision(request);
+      if (!original) throw new Error('Expected a reserved worktree');
+      const branches = git(repoPath, ['branch', '--list']);
+      const gitDir = git(original.path, [
+        'rev-parse',
+        '--absolute-git-dir',
+      ]).trim();
+      git(repoPath, ['worktree', 'lock', '--reason', reason, original.path]);
+      const lock = join(gitDir, 'locked');
+      const before = readFileSync(lock);
 
-    await expect(service.provision(request)).rejects.toThrow(
-      'Worktree branch already exists',
-    );
-    const adopted = await service.provision({
-      ...request,
-      adoptUnstartedWorktree: true,
-    });
-    expect(adopted).toMatchObject({
-      path: original.path,
-      branch: original.branch,
-      baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
-    });
-    expect(git(repoPath, ['branch', '--list'])).toBe(branches);
-    writeFileSync(join(original.path, 'operator-edit'), 'retain this');
-    await expect(
-      service.provision({ ...request, adoptUnstartedWorktree: true }),
-    ).rejects.toThrow('cannot be safely adopted');
-    expect(existsSync(join(original.path, 'operator-edit'))).toBe(true);
-  });
+      await expect(service.provision(request)).rejects.toThrow(
+        'Worktree branch already exists',
+      );
+      const adopted = service.provision({
+        ...request,
+        adoptUnstartedWorktree: true,
+      });
+      await expect(adopted).resolves.toMatchObject({
+        path: original.path,
+        branch: original.branch,
+        baseCommit: git(repoPath, ['rev-parse', 'HEAD']).trim(),
+      });
+      expect(git(repoPath, ['branch', '--list'])).toBe(branches);
+      expect(readFileSync(lock)).toEqual(before);
+      writeFileSync(join(original.path, 'operator-edit'), 'retain this');
+      await expect(
+        service.provision({ ...request, adoptUnstartedWorktree: true }),
+      ).rejects.toThrow('cannot be safely adopted');
+      expect(existsSync(join(original.path, 'operator-edit'))).toBe(true);
+    },
+  );
 
   test('a failed abort cleanup keeps the cancellation reason and attaches the cleanup failure', async () => {
     const repoPath = createRepo();
@@ -699,7 +695,10 @@ describe('WorktreeProvisioningService', () => {
         providerKind: 'codex',
         isolation: { mode: 'worktree' },
       }),
-    ).rejects.toThrow(/dirty repository/);
+    ).rejects.toThrow(
+      // #5960: names what is uncommitted and what to do about it.
+      'Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (README.md). A new worktree starts from a commit and would not include them; commit or discard them, then start again.',
+    );
     expect(worktreeConflictPreventedTotal.add).toHaveBeenCalledWith(1, {
       detection_source: 'dirty_repo',
     });
@@ -707,6 +706,58 @@ describe('WorktreeProvisioningService', () => {
       outcome: 'failure',
       provider_kind: 'codex',
       reason: 'dirty_repo',
+    });
+  });
+
+  test('a dirty-repository refusal names at most three paths and counts the rest (#5960)', async () => {
+    const repoPath = createRepo();
+    writeFileSync(join(repoPath, 'README.md'), '# dirty\n');
+    for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt'])
+      writeFileSync(join(repoPath, name), 'new\n');
+    const service = new WorktreeProvisioningService();
+
+    await expect(
+      service.provision({
+        repoPath,
+        threadId: 'many-dirty-session',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+      }),
+    ).rejects.toThrow(
+      /has 5 uncommitted changes \(README\.md, a\.txt, b\.txt, and 2 more\)/,
+    );
+  });
+
+  test('excludeUncommittedSource provisions from the base commit and leaves the folder alone (#5960)', async () => {
+    const repoPath = createRepo();
+    const baseCommit = git(repoPath, ['rev-parse', 'HEAD']).trim();
+    writeFileSync(join(repoPath, 'README.md'), '# another writer\n');
+    writeFileSync(join(repoPath, 'draft.txt'), 'in progress\n');
+    const service = new WorktreeProvisioningService();
+
+    const metadata = await service.provision({
+      repoPath,
+      threadId: 'isolated-writer',
+      providerKind: 'codex',
+      isolation: { mode: 'worktree' },
+      excludeUncommittedSource: true,
+    });
+
+    expect(metadata?.baseCommit).toBe(baseCommit);
+    expect(git(metadata!.path, ['rev-parse', 'HEAD']).trim()).toBe(baseCommit);
+    // The other writer's work is neither copied in nor disturbed.
+    expect(readFileSync(join(metadata!.path, 'README.md'), 'utf8')).toBe(
+      '# test\n',
+    );
+    expect(existsSync(join(metadata!.path, 'draft.txt'))).toBe(false);
+    expect(readFileSync(join(repoPath, 'README.md'), 'utf8')).toBe(
+      '# another writer\n',
+    );
+    expect(readFileSync(join(repoPath, 'draft.txt'), 'utf8')).toBe(
+      'in progress\n',
+    );
+    expect(worktreeConflictPreventedTotal.add).not.toHaveBeenCalledWith(1, {
+      detection_source: 'dirty_repo',
     });
   });
 

@@ -1,5 +1,7 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { withMemoryPitfallCheck } from '../../../knowledge-store/memory-pitfall.js';
 import {
   createGuardianConversationReader,
   GUARDIAN_ESCALATE_AFTER_CONSECUTIVE,
@@ -39,6 +41,44 @@ const tool = {
   toolArgs: { scope: 'current' },
 };
 const invocation = { agentSlug: 'engine-lab', conversationId: 'thread-1' };
+
+test('pre-tool advice is scoped to the active session and cannot replace a security refusal', async () => {
+  const shell = {
+    ...tool,
+    toolName: 'bash',
+    toolArgs: { command: 'npm test' },
+  };
+  const options = { interaction: 'managed' } as const;
+  const check = vi.fn(async () => true);
+  const denied = createEvaluator({
+    untrustedContentPermission: async () => 'deny',
+  });
+  const allowed = createEvaluator({ isGranted: () => true });
+
+  await withMemoryPitfallCheck('thread-1', check, async () => {
+    expect(await denied(shell, invocation, options)).toMatchObject({
+      behavior: 'deny',
+      denial: { policyDenied: true },
+    });
+    expect(check).not.toHaveBeenCalled();
+    expect(
+      await allowed(shell, { ...invocation, conversationId: 'other' }, options),
+    ).toMatchObject({
+      behavior: 'allow',
+    });
+    expect(check).not.toHaveBeenCalled();
+    expect(await allowed(shell, invocation, options)).toMatchObject({
+      behavior: 'deny',
+      denial: {
+        reason: expect.stringContaining('confirmed Private Memory pitfall'),
+      },
+    });
+    expect(check).toHaveBeenCalledWith({
+      toolName: 'bash',
+      command: 'npm test',
+    });
+  });
+});
 
 describe('createStagedPreToolPolicyEvaluator', () => {
   beforeEach(() => vi.mocked(toolDenials.add).mockClear());
@@ -266,6 +306,53 @@ describe('createStagedPreToolPolicyEvaluator', () => {
         hasInteractiveApproval: true,
       }),
     ).resolves.toEqual({ behavior: 'ask', required: true });
+  });
+
+  test('a reviewed wildcard covers a new tool, preserves exact Ask and excludes similar sources', async () => {
+    const toolServers = [
+      {
+        id: 'reports',
+        transport: 'streamable-http' as const,
+        endpoint: 'http://reports.test/mcp',
+      },
+      {
+        id: 'reports-extra',
+        transport: 'streamable-http' as const,
+        endpoint: 'http://other.test/mcp',
+      },
+    ];
+    const autoApprove = [mcpToolApprovalKey('reports')];
+    const askBeforeUse = [mcpToolApprovalKey('reports', 'remove')];
+    const evaluate = createEvaluator({
+      spec: {
+        name: 'Reports',
+        tools: {
+          mcpServers: ['reports', 'reports-extra'],
+          autoApprove,
+          askBeforeUse,
+        },
+      },
+      isGranted: (candidate: typeof tool) =>
+        isAutoApprovedExternalTool(
+          candidate.toolName,
+          autoApprove,
+          toolServers,
+          'authentic',
+        ),
+    });
+    const call = (toolName: string) =>
+      evaluate({ ...tool, toolName }, invocation, { interaction: 'external' });
+    await expect(call('mcp__reports__future')).resolves.toEqual({
+      behavior: 'allow',
+      toolGrant: true,
+    });
+    await expect(call('mcp__reports__remove')).resolves.toEqual({
+      behavior: 'ask',
+      required: true,
+    });
+    await expect(call('mcp__reports-extra__future')).resolves.toEqual({
+      behavior: 'defer',
+    });
   });
 
   test('explicit Ask me still respects an enforce-mode guardian denial', async () => {

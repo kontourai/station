@@ -24,6 +24,7 @@ import {
   UsageRollupService as UsageRollupServiceImpl,
   type UsageTaskOutcomeSource,
 } from '../../analytics/usage-rollup-service.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
 import type { PeerCredential } from '../../services/peers/peer-credential-store.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
@@ -65,6 +66,10 @@ export function createAnalyticsRoutes(
     request: UsageExportRequest,
   ) => Promise<{ page: UsageExportPage; assertCurrent(): Promise<void> }>,
   taskOutcomesForRequest?: (context: Context) => UsageTaskOutcomeSource,
+  agentUsage?: {
+    preview: FeaturePreviewSelector;
+    listAgents(): Promise<readonly { slug: string; name: string }[]>;
+  },
 ) {
   const app = new Hono();
 
@@ -211,6 +216,26 @@ export function createAnalyticsRoutes(
       );
     }
     const groupBy = c.req.query('groupBy');
+    if (
+      groupBy === 'agent' &&
+      !agentUsage?.preview.select({
+        enabled: () => true,
+        disabled: () => false,
+      })
+    ) {
+      return c.json(
+        {
+          success: false,
+          error:
+            'Enable Usage by agent in Settings → Advanced → Feature previews.',
+          code: 'feature_preview_disabled',
+          previewId: 'usage-by-agent',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+        },
+        404,
+      );
+    }
     const provider = c.req.query('provider');
     const profileQuery = c.req.query('credentialProfileRef');
     if (
@@ -286,6 +311,7 @@ export function createAnalyticsRoutes(
       'conversation',
       'task',
       'project',
+      'agent',
       'day',
       'connection',
       'modelConnection',
@@ -339,7 +365,7 @@ export function createAnalyticsRoutes(
           403,
         );
       }
-      const localOnly = c.req.query('localOnly') === '1';
+      const localOnly = groupBy === 'agent' || c.req.query('localOnly') === '1';
       const peers = localOnly ? [] : (configuredPeers?.() ?? []);
       const queriedPeers = peers.slice(0, 2);
       const taskSource = taskOutcomesForRequest?.(c);
@@ -383,11 +409,24 @@ export function createAnalyticsRoutes(
           // the only caller that needs bounded source material to compose its
           // own rollup. Never expose it to ordinary browser callers.
           includeAggregate:
+            groupBy !== 'agent' &&
             c.req.query('localOnly') === '1' &&
             c.req.query('includeAggregate') === '1',
         },
         authority,
       );
+      if (
+        groupBy === 'agent' &&
+        agentUsage &&
+        data.rows.some((row) => row.agentId)
+      ) {
+        const agents = await agentUsage.listAgents().catch(() => []);
+        const names = new Map(agents.map(({ slug, name }) => [slug, name]));
+        for (const row of data.rows) {
+          const name = row.agentId ? names.get(row.agentId) : undefined;
+          if (name) row.agentName = name;
+        }
+      }
       if (taskSource?.isCurrent && !(await taskSource.isCurrent())) {
         data.taskOutcomes = data.taskOutcomes?.map((outcome) => ({
           stationId: outcome.stationId,

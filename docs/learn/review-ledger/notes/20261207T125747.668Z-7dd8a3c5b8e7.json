@@ -1,0 +1,89 @@
+{
+  "revision": "4be17bf7e00165452dda2e97cac41471eb3edbb9",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked platform-specific Quit registration and chord reservation, palette display, modal dispatch and text-input ownership.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked Quit as a registered command with its current chord. Checked conditional Quit reservation and dispatch with modal and input ownership.","inputs":["src-desktop/src/lib.rs","src-ui/src/components/CommandPalette.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked caption bounds at different DPI values, resize clearance and non-client double-click handling. Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/windows_frame.rs","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked workspace pane pop-out chrome against the shared fallback drag strip. Checked conditional Quit reservation and dispatch with modal and input ownership.","inputs":["src-ui/src/App.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked tray Quit dispatch to the desktop companion.","inputs":["src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/placement.md","note":"Checked workspace pane pop-out chrome against the shared fallback drag strip.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked tray Quit dispatch to the desktop companion.","inputs":["src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the startup drag strip, resize and display-scale publication, the shared Quit dialog and the Linux inspector route. Windows F12 was exercised in the development build. Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked tray Quit dispatch to the desktop companion. Checked caption bounds at different DPI values, resize clearance and non-client double-click handling. Checked shared Quit through the native dialog and Linux-only inspector command. Checked native bounds publication, fallback drag rendering, fullscreen teardown and maximize activation. Checked native Quit registration on Windows and Linux, plus the Linux inspector shortcut. Checked the startup drag strip, caption focus inset, and token-based color, height and dock spacing.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/src/windows_frame.rs","src-desktop/src/desktop_companion.rs","src-ui/src/platform/native/WindowsCaption.tsx","src-ui/src/platform/native/DesktopWindowShortcuts.tsx","src-ui/src/platform/native/WindowsCaption.css"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked tray Quit and desktop IPC through the same pause and native error dialog, Windows and Linux shortcut registration, and the macOS Quit menu. Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked tray Quit dispatch to the desktop companion. Checked shared Quit through the native dialog and Linux-only inspector command. Checked native Quit registration on Windows and Linux, plus the Linux inspector shortcut. Checked Quit as a registered command with its current chord.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/src/desktop_companion.rs","src-ui/src/platform/native/DesktopWindowShortcuts.tsx","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked platform-specific Quit registration and chord reservation, palette display, modal dispatch and text-input ownership. Checked conditional Quit reservation and dispatch with modal and input ownership. Checked Quit as a registered command with its current chord.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-desktop/src/lib.rs","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked tray Quit dispatch to the desktop companion.","inputs":["src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked workspace pane pop-out chrome against the shared fallback drag strip.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked Quit as a registered command with its current chord. Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-ui/src/components/CommandPalette.tsx","src-ui/src/main.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries. Checked the shortcut registry mount above the desktop startup and recovery surfaces.","inputs":["src-desktop/src/lib.rs","src-ui/src/main.tsx"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Traced the desktop command table, Linux-only inspector registration and Browser Preview command boundaries.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

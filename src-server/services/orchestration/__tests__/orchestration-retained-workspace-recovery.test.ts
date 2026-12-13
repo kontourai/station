@@ -519,6 +519,51 @@ describe('retained Project authority at recovery provider effects', () => {
     },
   );
 
+  test('an engine reporting a new process folder does not rebind the continued Session', async () => {
+    const f = await fixture();
+    const bound = realpathSync(
+      (await f.runtime.authorizedConversationWorkspace(f.threadId))!.cwd,
+    );
+    const subfolder = join(bound, 'src-desktop');
+    mkdirSync(subfolder);
+    // The engine's own session now names where its process runs (Claude's
+    // init after the agent ran `cd src-desktop`), and Station projects the
+    // engine's next event, persisting the Session row that event touches.
+    const live = f.engine.sessions.get(f.threadId)!;
+    live.cwd = subfolder;
+    f.engine.events.push({
+      eventId: randomUUID(),
+      provider: f.engine.provider,
+      threadId: f.threadId,
+      sessionId: f.threadId,
+      createdAt: new Date().toISOString(),
+      method: 'session.configured',
+      cwd: subfolder,
+    });
+    await vi.waitFor(() =>
+      expect(
+        f.store
+          .listEvents(f.threadId)
+          .some(
+            (event) =>
+              event.payload.method === 'session.configured' &&
+              event.payload.cwd === subfolder,
+          ),
+      ).toBe(true),
+    );
+    expect(f.store.readSessionByThread(f.threadId)?.cwd).toBe(bound);
+    expect(
+      await f.runtime.authorizedConversationWorkspace(f.threadId),
+    ).toMatchObject({ cwd: bound });
+    await expect(
+      f.runtime.dispatch({
+        type: 'sendTurn',
+        input: { threadId: f.threadId, input: 'Continue after cd' },
+      }),
+    ).resolves.toMatchObject({ turnId: expect.any(String) });
+    expect(f.engine.sendTurn).toHaveBeenCalledTimes(1);
+  });
+
   test('credential restart and direct replay succeed while the retained resource remains bound', async () => {
     const f = await fixture();
     expect(await f.recoveryDispatch()).toMatchObject({ kind: 'observed' });

@@ -137,6 +137,35 @@ describe('onboardingGateUtils', () => {
     });
   });
 
+  test('leaves an unadded engine to discovery and names an added engine that needs sign-in', () => {
+    const discovered = {
+      engineId: engineId('claude'),
+      name: 'Claude Code',
+      detected: true,
+      ready: false,
+      source: null,
+      reason: 'not_connected',
+    } as const;
+    expect(
+      setupBannerVariant(createStatus({ externalEngines: [discovered] })),
+    ).toBe('unconfigured');
+    const needsSignIn = {
+      ...discovered,
+      engineId: engineId('codex'),
+      engineConnectionId: engineConnectionId('codex'),
+      name: 'Codex',
+      reason: 'sign_in_required',
+    } as const;
+    expect(
+      buildSetupBannerContent(
+        createStatus({ externalEngines: [discovered, needsSignIn] }),
+      ),
+    ).toMatchObject({
+      title: 'Codex needs attention',
+      actionLabel: 'Sign in to Codex',
+    });
+  });
+
   test('keeps an unverifiable engine distinct from a sign-in requirement', () => {
     const status = createStatus({
       externalEngines: [

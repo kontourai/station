@@ -12,6 +12,7 @@ import {
   type MCPLocalConnectionCustody,
   MCPLocalCustodyError,
   type MCPToolInfo,
+  withMCPChildEnvironment,
 } from '@kontourai/station-shared/mcp';
 import {
   mcpToolDisabled,
@@ -21,6 +22,7 @@ import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import type { FetchLike } from '@modelcontextprotocol/client';
 import type { Tool } from '@voltagent/core';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { connectedAccountOwnerIdForTurnAccount } from '../../services/identity/connected-account-owner.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
@@ -53,6 +55,7 @@ import {
   mcpNegotiationDuration,
   mcpNegotiations,
 } from '../../telemetry/metrics.js';
+import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import {
   builtinStationApiServerId,
   isBuiltinStationControl,
@@ -98,17 +101,15 @@ function withResolvedMCPEnvironment(
     resolvedEnv ?? toolDef.env,
   );
 
-  const child = {
-    ...toolDef,
-    args: (toolDef.args || []).map((arg) =>
-      arg === './' ? process.cwd() : arg,
-    ),
+  return withMCPChildEnvironment(
+    {
+      ...toolDef,
+      args: (toolDef.args || []).map((arg) =>
+        arg === './' ? process.cwd() : arg,
+      ),
+    },
     env,
-  };
-  // This clone is child-only. Do not let the shared portability normalizer
-  // mistake an already-resolved env for exportable binding metadata.
-  delete child.secretEnvRefs;
-  return child;
+  );
 }
 
 /**
@@ -442,6 +443,32 @@ function recordFailedToolLoadStatus(
 }
 
 /**
+ * #5997: an Agent's `tools.mcpServers` entry, read from the tool catalog.
+ * `undefined` means the entry names the built-in `station-browser` server
+ * and the catalog holds no integration under that id: the built-in is
+ * delivered in-process to the engines that get it, never loaded from here.
+ * A catalog integration that reuses the id still loads (and fails) as itself,
+ * so the browser's own squatting checks keep seeing it; a program defect
+ * still surfaces.
+ */
+async function loadListedIntegration(
+  configLoader: ConfigLoader,
+  id: string,
+): Promise<ToolDef | undefined> {
+  try {
+    return await configLoader.loadIntegration(id);
+  } catch (error) {
+    if (
+      id !== STATION_BROWSER_MCP_SERVER_ID ||
+      isLoaderProgrammingFailure(error) ||
+      (await configLoader.hasIntegration(id))
+    )
+      throw error;
+    return undefined;
+  }
+}
+
+/**
  * Load tools for an agent (regular tools + MCP tools)
  */
 export async function loadAgentTools(
@@ -461,6 +488,7 @@ export async function loadAgentTools(
   provenanceGeneration: MCPToolProvenanceGeneration,
   integrationSecretResolver: IntegrationSecretResolver | undefined,
   custody: MCPLocalConnectionCustody,
+  runtimeOwnedStation = false,
 ): Promise<Tool<any>[]> {
   const tools: Tool<any>[] = [];
 
@@ -470,6 +498,14 @@ export async function loadAgentTools(
 
   // Load each MCP server from catalog
   for (const entry of spec.tools.mcpServers) {
+    if (
+      entry === 'station-control' &&
+      !runtimeOwnedStation &&
+      agentSlug !== 'station'
+    ) {
+      continue;
+    }
+    const reviewed = spec.tools.mcpServerInstances?.[entry];
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1486: everything up to the `createMCPTools` call is Station's own code
@@ -483,8 +519,35 @@ export async function loadAgentTools(
     try {
       const toolId = entry;
       claim = custody.acquire(toolId, 'managed');
-      const toolDef = await configLoader.loadIntegration(entry);
+      const toolDef = await loadListedIntegration(configLoader, entry);
+      if (
+        reviewed &&
+        readIntegrationInstanceId(configLoader.getProjectHomeDir(), entry) !==
+          reviewed
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+      if (toolDef === undefined) {
+        // No status at all, not a stale failure from an earlier load: health
+        // reads its absence as the built-in (`isUnloadedBuiltinBrowserEntry`).
+        mcpConnectionStatus.delete(toolId);
+        integrationMetadata.delete(toolId);
+        // #5997: the built-in browser server, listed by name. It is not a
+        // catalog integration and Station's own engine never receives it, so
+        // there is nothing to load and nothing failed.
+        logger.debug('Agent lists a built-in server that is not loaded here', {
+          agent: agentSlug,
+          toolId,
+        });
+        continue;
+      }
+      if (toolId === STATION_BROWSER_MCP_SERVER_ID)
+        // #6087: the id is reserved now; one stored before that still loads
+        // as itself, and its owner is told to move it.
+        logger.warn(
+          'A stored integration uses the reserved built-in id; it loads as itself but can no longer be created or edited. Delete it, or re-create it under another id.',
+          { agent: agentSlug, toolId },
+        );
 
       if (toolDef.enabled === false) {
         mcpConnectionStatus.set(toolId, { connected: false });

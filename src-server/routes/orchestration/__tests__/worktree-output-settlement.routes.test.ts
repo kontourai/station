@@ -1,9 +1,13 @@
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import type { WorktreeOutputSettlement } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  WorktreeDiscardInspection,
+  WorktreeOutputSettlement,
+} from '@kontourai/station-contracts/workspace-isolation';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import type { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
+import { WorktreeRemovalError } from '../../../services/projects/worktree-provisioning-service.js';
 import { createWorktreeOutputSettlementRoutes } from '../worktree-output-settlement.js';
 
 const PRINCIPAL = 'human:test:owner';
@@ -17,6 +21,8 @@ function fixture(
   let person = true;
   let owner = true;
   let mayMutate = true;
+  /** Sessions the caller may not act on, whatever `owner` says. */
+  const foreign = new Set<string>();
   const recorded: WorktreeOutputSettlement = {
     sessionId: 'exact',
     state: 'settled',
@@ -35,15 +41,33 @@ function fixture(
     kind: 'recorded' as const,
     settlement: recorded,
   }));
-  const read = vi.fn(() => undefined as WorktreeOutputSettlement | undefined);
+  const read = vi.fn(
+    (_id: string) => undefined as WorktreeOutputSettlement | undefined,
+  );
+  const inspection: WorktreeDiscardInspection = {
+    state: 'present',
+    head: 'b'.repeat(40),
+    uncommittedChanges: true,
+    ignoredFiles: 2,
+    commitsNotOnBase: true,
+    baseBranch: 'main',
+    turnRunning: false,
+    branchCheckedOutElsewhere: false,
+  };
+  const inspectForDiscard = vi.fn(async (_input: { sessionId: string }) => {
+    return inspection;
+  });
   const settlements = {
     settle,
     read,
+    inspectForDiscard,
   } as unknown as WorktreeOutputSettlementService;
   const routes = createWorktreeOutputSettlementRoutes({
     orchestration: {
-      canUserReadSession: () => owner,
-      canUserMutateSession: () => owner && mayMutate,
+      canUserReadSession: (id) => owner && !foreign.has(id),
+      canUserMutateSession: (id) => owner && mayMutate && !foreign.has(id),
+      // `later` is a later Session of the conversation `exact`.
+      successorConversationId: (id) => (id === 'later' ? 'exact' : undefined),
       readSession: async () =>
         ({
           events: [
@@ -92,6 +116,9 @@ function fixture(
     settle,
     read,
     recorded,
+    inspection,
+    inspectForDiscard,
+    forbid: (id: string) => foreign.add(id),
     asAgent: () => {
       person = false;
     },
@@ -256,19 +283,187 @@ describe('worktree output settlement route (#4771)', () => {
     });
   });
 
-  test('reads the record, or null', async () => {
+  test('reads the record, or null, and the worktree the conversation holds', async () => {
     const f = fixture();
+    const worktree = {
+      path: `/repo-worktrees/${SEGMENT}`,
+      branch: `station/session/${SEGMENT}`,
+      baseRef: 'HEAD',
+      createdAt: '2026-11-11T00:00:00.000Z',
+    };
     let response = await f.app.request('/sessions/exact/worktree-settlement');
     expect(await response.json()).toEqual({
       success: true,
-      data: { settlement: null },
+      data: { settlement: null, worktree },
     });
+    // No Git read unless it is asked for.
+    expect(f.inspectForDiscard).not.toHaveBeenCalled();
     f.read.mockReturnValue(f.recorded);
     response = await f.app.request('/sessions/exact/worktree-settlement');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(await response.json()).toEqual({
       success: true,
-      data: { settlement: f.recorded },
+      data: { settlement: f.recorded, worktree },
     });
+  });
+
+  test('a Task-owned worktree reads as no worktree of the conversation', async () => {
+    const f = fixture({ worktreeOwner: { kind: 'task', taskId: 'task-1' } });
+    const response = await f.app.request(
+      '/sessions/exact/worktree-settlement?inspect=1',
+    );
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { settlement: null, worktree: null },
+    });
+    expect(f.inspectForDiscard).not.toHaveBeenCalled();
+  });
+
+  // #5990: the worktree belongs to the conversation's first Session.
+  describe('a later Session of the conversation', () => {
+    test('reads and inspects the worktree its conversation holds', async () => {
+      const f = fixture();
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        success: true,
+        data: {
+          settlement: null,
+          worktree: { branch: `station/session/${SEGMENT}` },
+          inspection: f.inspection,
+        },
+      });
+      expect(f.read).toHaveBeenCalledWith('exact');
+      expect(f.inspectForDiscard).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId: 'exact' }),
+      );
+    });
+
+    test('a discard that did not finish is still open to inspection', async () => {
+      const f = fixture();
+      f.read.mockReturnValue({ ...f.recorded, state: 'pending' });
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(await response.json()).toMatchObject({
+        data: { settlement: { state: 'pending' }, inspection: f.inspection },
+      });
+    });
+
+    test('only a person is told what a discard would lose', async () => {
+      const f = fixture();
+      f.asAgent();
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).not.toHaveProperty('data.inspection');
+      expect(f.inspectForDiscard).not.toHaveBeenCalled();
+    });
+
+    test('a settled worktree is not inspected again', async () => {
+      const f = fixture();
+      f.read.mockReturnValue(f.recorded);
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement?inspect=1',
+      );
+      expect(await response.json()).not.toHaveProperty('data.inspection');
+      expect(f.inspectForDiscard).not.toHaveBeenCalled();
+    });
+
+    test('settles under the owning Session, with the head the person was shown', async () => {
+      const f = fixture();
+      const response = await f.app.request(
+        '/sessions/later/worktree-settlement',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requestKey: 'discard-1',
+            outcome: 'discarded',
+            acceptUncommittedLoss: true,
+            expectedHead: 'b'.repeat(40),
+          }),
+        },
+      );
+      expect(response.status).toBe(201);
+      expect(f.settle).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: 'exact',
+          request: {
+            requestKey: 'discard-1',
+            outcome: 'discarded',
+            acceptUncommittedLoss: true,
+            expectedHead: 'b'.repeat(40),
+          },
+        }),
+      );
+    });
+
+    test.each(['later', 'exact'])(
+      'needs authority over both Sessions (none over %s)',
+      async (forbidden) => {
+        const f = fixture();
+        f.forbid(forbidden);
+        const read = await f.app.request('/sessions/later/worktree-settlement');
+        expect(read.status).toBe(404);
+        const settled = await f.app.request(
+          '/sessions/later/worktree-settlement',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requestKey: 'k', outcome: 'kept' }),
+          },
+        );
+        expect(settled.status).toBe(404);
+        expect(f.settle).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  test('a plain Git refusal says how to find out why', async () => {
+    const f = fixture();
+    f.settle.mockRejectedValue(
+      new WorktreeRemovalError(
+        'git worktree remove failed: submodules',
+        'refused',
+      ),
+    );
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+    });
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code: string; error: string };
+    expect(body.code).toBe('removal-failed');
+    expect(body.error).toContain('Git refused to remove this worktree');
+    expect(body.error).not.toContain('Delete what is left');
+    expect(body.error).not.toContain('submodules');
+  });
+
+  // Any other failure removed nothing this route can vouch for, and is not
+  // dressed as a removal failure.
+  test('a failure that is not Git refusing the removal is not called one', async () => {
+    const f = fixture();
+    f.settle.mockRejectedValue(new Error('store is closed'));
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+    });
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('removal-failed');
+  });
+
+  test('an expected head that is not a commit id is refused before any settlement', async () => {
+    const f = fixture();
+    const response = await post(f.app, {
+      requestKey: 'discard-1',
+      outcome: 'discarded',
+      expectedHead: 'main',
+    });
+    expect(response.status).toBe(400);
+    expect(f.settle).not.toHaveBeenCalled();
   });
 });

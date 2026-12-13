@@ -69,7 +69,12 @@ function pairDevice(pairing: DevicePairingService, name: string) {
     proof: offer.challenge,
     deviceName: name,
   });
-  pairing.confirmRequest(request.requestId, { kind: 'presented-credential' });
+  pairing.confirmRequest(
+    request.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   const device = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

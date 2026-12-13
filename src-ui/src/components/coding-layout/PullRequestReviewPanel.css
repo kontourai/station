@@ -7,12 +7,12 @@
   min-width: 0;
   height: 100%;
   overflow: auto;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 /* Section labels at the pane's text size, bold: headings, not titles. */
 .pull-request-review h3 {
   margin: var(--space-2) 0 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 .pull-request-review p {
@@ -49,7 +49,7 @@
 /* The live region is always in the flow; empty, it takes no height. */
 .pull-request-review__status {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 .pull-request-review__status--live:empty {
@@ -266,7 +266,7 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;

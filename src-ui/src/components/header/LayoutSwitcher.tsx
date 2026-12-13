@@ -73,7 +73,7 @@ export function LayoutSwitcher({
             {layoutsError ? (
               <ErrorState
                 variant="compact"
-                title="Unable to load layouts"
+                title="Couldn't load layouts"
                 description={describeReadFailure(layoutsError)}
                 action={
                   <Button size="sm" onClick={() => void refetchLayouts()}>

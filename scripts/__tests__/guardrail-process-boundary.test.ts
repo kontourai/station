@@ -1215,6 +1215,7 @@ describe('a11y:ratchet rejects a new accessibility violation', () => {
     'scripts/run-biome.mjs',
     'scripts/lib/biome-cli.mjs',
     'scripts/lib/slot-holder-exec.mjs',
+    'scripts/lib/liveness-scale.mjs',
     'scripts/lib/typecheck-host-slots.mjs',
     'scripts/lib/owned-process.mjs',
     'scripts/lib/windows-owned-guard-build.mjs',
@@ -1455,10 +1456,21 @@ describe('claim-fixture:ratchet rejects an unfixtured claim state', () => {
 });
 
 describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
-  const SCRIPT = 'responsive-surface-ratchet.mjs';
-  const roots = {
-    'src-ui/src/.keep': '',
-    'packages/connect/src/react/.keep': '',
+  const script = 'responsive-surface-ratchet.mjs';
+  const responsiveRepo = (files: Record<string, string>) => {
+    const dir = scratchRepo({
+      script,
+      extraScripts: ['anchored-menu-ratchet.mjs'],
+      git: false,
+      files: {
+        'src-ui/src/.keep': '',
+        'packages/connect/src/react/.keep': '',
+        'scripts/anchored-menu-baseline.json': '{}\n',
+        ...files,
+      },
+    });
+    linkNodeModules(dir);
+    return dir;
   };
   const inventory = (surfaces: unknown[]) => ({
     'docs/ui/responsive-surfaces.json': `${JSON.stringify(
@@ -1477,12 +1489,8 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('accepts an empty inventory over an empty tree — the negative control', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: { ...roots, ...inventory([]) },
-    });
-    const result = runGuardrail(dir, SCRIPT);
+    const dir = responsiveRepo(inventory([]));
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(0);
     expect(result.stdout).toContain(
       'Responsive surface inventory: 0 modal-like surfaces',
@@ -1492,17 +1500,11 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('rejects a modal-like surface nobody inventoried', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: {
-        ...roots,
-        ...inventory([]),
-        'src-ui/src/components/FooModal.tsx':
-          'export const Foo = () => null;\n',
-      },
+    const dir = responsiveRepo({
+      ...inventory([]),
+      'src-ui/src/components/FooModal.tsx': 'export const Foo = () => null;\n',
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(1);
     expect(result.stderr).toContain(
       '"missing":["src-ui/src/components/FooModal.tsx"]',
@@ -1512,23 +1514,17 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('accepts the same surface once inventoried — the binding, from the other side', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: {
-        ...roots,
-        ...inventory([
-          {
-            path: 'src-ui/src/components/FooModal.tsx',
-            strategy: 'covered',
-            evidence: 'tests/foo.spec.ts',
-          },
-        ]),
-        'src-ui/src/components/FooModal.tsx':
-          'export const Foo = () => null;\n',
-      },
+    const dir = responsiveRepo({
+      ...inventory([
+        {
+          path: 'src-ui/src/components/FooModal.tsx',
+          strategy: 'covered',
+          evidence: 'tests/foo.spec.ts',
+        },
+      ]),
+      'src-ui/src/components/FooModal.tsx': 'export const Foo = () => null;\n',
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(0);
   });
 });

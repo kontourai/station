@@ -34,6 +34,7 @@ interface AuthorizedMessageSearchMatch {
   matchedEventId?: string;
   role: 'user' | 'assistant';
   excerpt: string;
+  title?: string;
   projectSlug?: string;
   agentSlug?: string;
 }
@@ -93,6 +94,27 @@ function current(now: () => string) {
   return { state: 'current' as const, observedAt: now() };
 }
 
+function taskSnippet(description: string, query: string): string {
+  const text = description.replace(/\s+/gu, ' ').trim();
+  const foldedIndex = text.toLowerCase().indexOf(query.toLowerCase());
+  let index = 0;
+  let foldedOffset = 0;
+  if (foldedIndex >= 0) {
+    for (const character of text) {
+      const width = character.toLowerCase().length;
+      if (foldedOffset + width > foldedIndex) break;
+      foldedOffset += width;
+      index += character.length;
+    }
+  }
+  const before = Array.from(text.slice(0, index));
+  const prefix = before.slice(-40).join('');
+  const excerpt = `${before.length > 40 ? '…' : ''}${prefix}${text.slice(index)}`;
+  if (Buffer.byteLength(excerpt, 'utf8') <= UNIFIED_SEARCH_LIMITS.snippetBytes)
+    return excerpt;
+  return `${truncateUtf8(excerpt, UNIFIED_SEARCH_LIMITS.snippetBytes - 3)}…`;
+}
+
 function taskCandidate(
   task: TaskRecord,
   query: string,
@@ -106,17 +128,17 @@ function taskCandidate(
     fields.push('description');
   }
   if (fields.length === 0) return null;
-  const relevance = fields.includes('title')
-    ? task.title.toLowerCase().startsWith(normalized)
+  const relevance =
+    task.id.toLowerCase() === normalized
       ? 1
-      : 0.9
-    : fields.includes('description')
-      ? 0.7
-      : 0.6;
-  const snippet = truncateUtf8(
-    task.description,
-    UNIFIED_SEARCH_LIMITS.snippetBytes,
-  );
+      : fields.includes('title')
+        ? task.title.toLowerCase().startsWith(normalized)
+          ? 0.95
+          : 0.9
+        : fields.includes('description')
+          ? 0.7
+          : 0.6;
+  const snippet = taskSnippet(task.description, query);
   return {
     id: task.id,
     kind: 'task',
@@ -160,20 +182,33 @@ export function createPersonalTaskSearchProvider(input: {
       if (!queryMatchesFilter(request, 'task')) {
         return { version: UNIFIED_SEARCH_V1, state: 'available', results: [] };
       }
-      const all = input.source.listAuthorizedTasks();
-      const scanned = all.slice(0, TASK_SCAN_LIMIT);
-      const candidates = scanned
+      const scoped = input.source
+        .listAuthorizedTasks()
         .filter(
           (task) =>
             (!request.filters?.projectId ||
               task.projectId === request.filters.projectId) &&
             (!request.filters?.taskId || task.id === request.filters.taskId),
-        )
+        );
+      // The owner already bounds the canonical file. Select by cheap identity
+      // metadata before applying the bounded content-search window.
+      const exact = scoped.find(
+        (task) => task.id.toLowerCase() === request.query.toLowerCase(),
+      );
+      const scanned = exact
+        ? [
+            exact,
+            ...scoped
+              .filter((task) => task !== exact)
+              .slice(0, TASK_SCAN_LIMIT - 1),
+          ]
+        : scoped.slice(0, TASK_SCAN_LIMIT);
+      const candidates = scanned
         .map((task) => taskCandidate(task, request.query, now))
         .filter((candidate): candidate is UnifiedSearchCandidate => !!candidate)
         .sort((left, right) => right.relevance - left.relevance);
       const partial =
-        all.length > TASK_SCAN_LIMIT || candidates.length > request.limit;
+        scoped.length > TASK_SCAN_LIMIT || candidates.length > request.limit;
       return {
         version: UNIFIED_SEARCH_V1,
         state: partial ? 'partial' : 'available',
@@ -246,7 +281,11 @@ export function createStationMessageSearchProvider(input: {
           ...(match.projectSlug ? { projectId: match.projectSlug } : {}),
           sessionId: match.conversationId,
         },
-        title: match.role === 'user' ? 'Your message' : 'Agent response',
+        title: truncateUtf8(
+          match.title?.trim() ||
+            (match.role === 'user' ? 'Your message' : 'Agent response'),
+          UNIFIED_SEARCH_LIMITS.titleBytes,
+        ),
         snippet: truncateUtf8(
           match.excerpt,
           UNIFIED_SEARCH_LIMITS.snippetBytes,

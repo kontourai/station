@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Pull request agent feedback chip paragraph against InboxLinkedPullRequest and added the device Linked pull requests preview link; other inbox search and undo claims are unchanged because useInboxGroups only adds PR matching under the preview.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/useInboxGroups.ts"]}
+  ]
+}

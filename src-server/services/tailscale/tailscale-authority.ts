@@ -67,7 +67,7 @@ import {
   type WindowsSecurityApi,
   windowsPathChainProblem,
 } from '@kontourai/station-shared/managed-policy';
-import { TAILSCALE_MACOS_APP_CLI } from './public-ingress-origin.js';
+import { TAILSCALE_MACOS_APP_CLI } from '@kontourai/station-shared/tailscale';
 import type {
   TailscaleCommand,
   TailscaleCommandResult,

@@ -12,6 +12,8 @@ import type {
   ConnectionReadinessEvidence,
   ModelConnectionConfig,
   ModelOption,
+  ProviderApiFormat,
+  ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -35,7 +37,19 @@ export interface GlobalKnowledgeStatus {
     type: string;
     enabled: boolean;
   } | null;
-  stats: { totalDocuments: number; totalChunks: number; projectCount: number };
+  stats: {
+    totalDocuments: number;
+    totalChunks: number;
+    projectCount: number;
+    /**
+     * Projects that hold at least one indexed file, the most recent change to
+     * any indexed file and the project it was in. Absent from a Station that
+     * predates them.
+     */
+    indexedProjectCount?: number;
+    lastIndexedAt?: string | null;
+    lastIndexedProjectName?: string | null;
+  };
 }
 
 export interface ModelConnectionMutationInput {
@@ -896,6 +910,132 @@ export function useCheckModelConnectionMutation(
   });
 }
 
+/**
+ * This Station does not have the format check. An older host answers the route
+ * with a 404 of its own, which is not a failed check: the person is told to
+ * update Station, and anything that can be read without the check still is.
+ */
+export class ProviderFormatsUnsupportedError extends Error {
+  constructor() {
+    super("This Station can't check formats. Update Station to check them.");
+    this.name = 'ProviderFormatsUnsupportedError';
+  }
+}
+
+const PROVIDER_FORMAT_ANSWERS: readonly string[] = [
+  'answers',
+  'does-not-answer',
+  'unknown',
+];
+
+/**
+ * What a format check answers with: three enumerated values per format, and a
+ * time. Anything else is not an answer, and none of it is passed on.
+ */
+function providerFormatsAnswer(value: unknown):
+  | {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    }
+  | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { formats, checkedAt } = value as Record<string, unknown>;
+  if (typeof checkedAt !== 'string' || checkedAt.length > 64) return undefined;
+  if (!formats || typeof formats !== 'object') return undefined;
+  const answers = formats as Record<string, unknown>;
+  const read = (format: ProviderApiFormat) => {
+    const answer = answers[format];
+    return typeof answer === 'string' &&
+      PROVIDER_FORMAT_ANSWERS.includes(answer)
+      ? (answer as ProviderFormatAnswer)
+      : undefined;
+  };
+  const chat = read('openai-chat');
+  const responses = read('openai-responses');
+  const messages = read('anthropic-messages');
+  if (!chat || !responses || !messages) return undefined;
+  return {
+    formats: {
+      'openai-chat': chat,
+      'openai-responses': responses,
+      'anthropic-messages': messages,
+    },
+    checkedAt,
+  };
+}
+
+/** A format answer is a few hundred bytes; anything near this is not one. */
+const PROVIDER_FORMATS_RESPONSE_BYTES = 16 * 1024;
+
+/**
+ * Ask a saved OpenAI-compatible provider which request formats its address
+ * answers (`POST /api/connections/:id/formats`), with the key it was saved
+ * with. Station keeps the answer with the provider, so the provider's check
+ * evidence (`formats`) carries it afterwards; this refetches the lists that
+ * read it. The answer is an enumerated value per format, never text the server
+ * sent.
+ *
+ * Three outcomes are told apart: a host that has no such route (an older
+ * Station, `ProviderFormatsUnsupportedError`), a refusal (the host's own
+ * sentence, for example when the caller is not the operator), and an answer.
+ * The body is read through the bounded envelope reader and validated before
+ * anything of it reaches a consumer.
+ */
+export function useCheckProviderFormatsMutation(
+  options?: MutationOptions<
+    {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    },
+    string
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const apiBase = await _getApiBase();
+      const response = await mutateJson(
+        `${apiBase}/api/connections/${encodeURIComponent(id)}/formats`,
+        'POST',
+        { maxResponseBytes: PROVIDER_FORMATS_RESPONSE_BYTES },
+      );
+      const result = await readJsonBody(response);
+      // The route answers a provider it does not know with its own code. A 404
+      // without it is a host that has no such route at all.
+      if (
+        response.status === 404 &&
+        (result as { code?: unknown } | undefined)?.code !==
+          'connection_not_found'
+      ) {
+        throw new ProviderFormatsUnsupportedError();
+      }
+      if (!response.ok || !(result as { success?: unknown })?.success) {
+        throw new Error(
+          apiErrorMessage(
+            result as { error?: unknown } | undefined,
+            'Format check failed',
+          ),
+        );
+      }
+      const answer = providerFormatsAnswer((result as { data?: unknown }).data);
+      if (!answer) throw new Error('Format check failed');
+      return answer;
+    },
+    onSuccess: (data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
+      queryClient.invalidateQueries({
+        queryKey: ['connections', 'model-inventory'],
+      });
+      queryClient.invalidateQueries({ queryKey: ['connections', id] });
+      options?.onSuccess?.(data, id);
+    },
+    onError: (error, id) => {
+      options?.onError?.(error as Error, id);
+    },
+  });
+}
+
 export function useTestAgentConnectionMutation(
   options?: MutationOptions<ConnectionTestResult, EngineConnectionId>,
 ) {
@@ -1363,6 +1503,7 @@ export function useClearAppHomeProfileMutation(
 import { apiErrorMessage } from '../api-core';
 import {
   authenticatedFetch,
+  mutateJson,
   readJsonBody,
   rethrowDeadline,
 } from '../client/http';

@@ -1,0 +1,17 @@
+{
+  "revision": "e4e0aed392ad8a9d9cd550f61430563a6ee3bb37",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Reviewed the distinction between workflow coverage and an item stream’s classified prefix. Checked that repository replacement keeps the source unavailable while workflow polling continues and that an item mandate agrees with its retained event identity.","inputs":["docs/design/automations.md","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-intent.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the stalled item stream outcome check before cadence and the independent workflow poll exercised by the mixed-source fixture.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the stalled item stream outcome check before cadence and the independent workflow poll exercised by the mixed-source fixture.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the stalled item stream outcome check before cadence and the independent workflow poll exercised by the mixed-source fixture.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the item mandate identity check and reuse of the published Telltale workflow semantic-key helper.","inputs":["src-server/services/automation/automation-intent.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the item mandate identity check and reuse of the published Telltale workflow semantic-key helper.","inputs":["src-server/services/automation/automation-intent.ts"]}
+  ]
+}

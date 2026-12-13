@@ -28,6 +28,11 @@ import type {
   TokenUsageUpdatedEvent,
   TurnCompletedEvent,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  KIRO_ACP_CONTEXT_COMPACTED_TYPE,
+  KIRO_ACP_TRANSCRIPT_NAMESPACE,
+  STATION_MINTED_TRANSCRIPT_NAMESPACES,
+} from '@kontourai/station-shared/extension-transcript-markers';
 import { isValidContextObservation } from '@kontourai/station-shared/usage-fold';
 import { extensionNotificationBinding } from '../../../src-shared/extension-notification-bindings.js';
 import {
@@ -470,6 +475,15 @@ export function mapAcpExtensionNotification(
   ctx: AcpMapperContext,
 ): void {
   const { namespace, type } = splitExtensionMethod(method);
+  // A transcript-marker namespace is Station's own record; an engine that
+  // sends one would draw a marker Station never observed.
+  if (STATION_MINTED_TRANSCRIPT_NAMESPACES.has(namespace)) {
+    mapperLogger(ctx).warn(
+      'ACP extension notification uses a Station-minted marker namespace; dropped',
+      { namespace, type },
+    );
+    return;
+  }
   observeInboundExtensionNotification({
     provider: ctx.provider,
     namespace,
@@ -546,6 +560,33 @@ export function mapAcpExtensionNotification(
     type,
     payload: withoutMcpServerSecrets(params),
   });
+  // station#5963: a finished Kiro compaction is a fact the transcript keeps.
+  // Kiro reports `status: {type: 'started'}` then `{type: 'completed'}` on the
+  // same method, so only the completed report mints the durable marker.
+  if (
+    binding?.consumer === 'ui.kiro.compaction-status' &&
+    kiroCompactionStatusType(params) === 'completed'
+  ) {
+    ctx.publish({
+      eventId: crypto.randomUUID(),
+      provider: 'acp',
+      threadId: ctx.session.threadId,
+      createdAt: new Date().toISOString(),
+      turnId: ctx.activeTurnId,
+      method: 'extension.notification',
+      namespace: KIRO_ACP_TRANSCRIPT_NAMESPACE,
+      type: KIRO_ACP_CONTEXT_COMPACTED_TYPE,
+      payload: {},
+    });
+  }
+}
+
+/** `status.type` of a Kiro compaction report (`started`, `completed`). */
+function kiroCompactionStatusType(params: Record<string, unknown>) {
+  const status = params.status;
+  if (!status || typeof status !== 'object') return undefined;
+  const value = (status as Record<string, unknown>).type;
+  return typeof value === 'string' ? value : undefined;
 }
 
 /** What replaces an MCP server's environment or header value in a published payload. */

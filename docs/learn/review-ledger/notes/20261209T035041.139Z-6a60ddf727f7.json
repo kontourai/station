@@ -1,0 +1,13 @@
+{
+  "revision": "f14749333c60a627e420f85f0100330e73490609",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Traced the default-off Fleet catalog from StationPage and StationNav through confirmed direct-route replacement, the operator-only peer read, and stale telemetry suppression. The settings row describes only values the Station reports. Paired-client authority stays governed by the existing routes. Focused component and Chromium fixture tests cover these UI paths.","inputs":["docs/user/settings.md","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/StationPage.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx","src-ui/src/views/station/station-sections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the outbound peer inventory against the configured-Station SDK query and the access:manage route. The SDK preserves HTTP status for JSON and plain-text refusals, and focused SDK and Fleet tests verify the 403 outcome.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/peerCredentials.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the new outbound-peer inventory paragraph against the SDK and authorization route. The integration reading paths and SDK scope continue to point to the current reference.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the new outbound-peer inventory paragraph against the SDK and authorization route. The integration reading paths and SDK scope continue to point to the current reference.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

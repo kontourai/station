@@ -1,0 +1,9 @@
+{
+  "revision": "84fd2e410dbfa6d3b2d6de7ccbdcfe0635d45fa9",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the request-local workspace handoff, canonical root matching, path confinement and LSP process retirement. Both a configuration root alias and the Session root resolve to the same authorized path. The gateway authentication and trust assumptions are unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/tools/lsp-tools.ts","src-server/services/lsp/lsp-pool-service.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the workspace root wording against the automation ingress design. Resolving an operator-configured LSP root against the native Session workspace leaves the automation ingress policy unchanged.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

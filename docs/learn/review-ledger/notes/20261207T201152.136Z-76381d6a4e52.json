@@ -1,0 +1,13 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Passed optional autopilotActive callback into Station-engine agent hook deps; existing builder wiring is unchanged.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Passed optional autopilotActive callback into Station-engine agent hook deps; existing builder wiring is unchanged.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Passed optional autopilotActive callback into Station-engine agent hook deps; existing builder wiring is unchanged.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Passed optional autopilotActive callback into Station-engine agent hook deps; existing builder wiring is unchanged.","inputs":["src-server/runtime/agents/runtime-agent-builder.ts"]}
+  ]
+}

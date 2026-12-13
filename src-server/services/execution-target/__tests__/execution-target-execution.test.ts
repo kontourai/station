@@ -20,6 +20,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { PERSON_AUTHORED_TURN_REQUIRED_CODE } from '../../../providers/adapter-shape.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import {
   CreateRequestClaims,
@@ -2391,6 +2392,59 @@ describe('executeForegroundMessage', () => {
     }
   });
 
+  // #5957: a conversation that can be opened again keeps its worktree when its
+  // Session exits; a hidden one-shot start (a webhook delivery) does not, or
+  // every delivery would leave a worktree nobody can see.
+  test.each([
+    [
+      'a conversation that can be continued',
+      false,
+      { cleanupOnCompletion: false },
+    ],
+    ['an ephemeral start', true, undefined],
+  ] as const)(
+    '%s provisions its worktree with the matching exit policy',
+    async (_name, ephemeral, policy) => {
+      const repoPath = createRepo();
+      const deps = dependencies();
+      deps.getProject = vi.fn(async () => ({
+        workingDirectory: repoPath,
+        defaultWorkspaceIsolation: 'worktree' as const,
+      }));
+      deps.provisionWorktree = vi.fn(async () => ({
+        mode: 'worktree' as const,
+        repoPath,
+        path: '/repo-worktrees/conversation-exit-policy',
+        branch: 'station/session/conversation-exit-policy',
+        baseRef: 'HEAD',
+        cleanupPolicy: 'preserve' as const,
+        preserveOnFailure: true,
+        createdAt: '2026-08-10T00:00:00.000Z',
+      }));
+      try {
+        await executeForegroundMessage(
+          {
+            userId: 'test-user',
+            target: {
+              environment: { kind: 'current' },
+              agent: agentId('station'),
+              workspace: { kind: 'project', projectSlug: 'station' },
+            },
+            message: 'Start isolated work',
+            ...(ephemeral ? { ephemeral: true } : {}),
+          },
+          deps,
+        );
+        const isolation = vi.mocked(deps.provisionWorktree).mock.calls[0]?.[0]
+          .isolation;
+        expect(isolation?.mode).toBe('worktree');
+        expect(isolation?.policy).toEqual(policy);
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    },
+  );
+
   test('rejects a mismatched worktree continuation and keeps its persisted isolation after a project toggle', async () => {
     const repoPath = createRepo();
     const service = new WorktreeProvisioningService();
@@ -2924,6 +2978,116 @@ describe('executeForegroundMessage', () => {
       }),
       undefined,
     );
+  });
+
+  describe("an engine that takes only a person's own chat", () => {
+    function personOnly(repoPath: string) {
+      const deps = dependencies();
+      const adapter = deps.getProviderAdapter('station-agent')!;
+      deps.getProviderAdapter = () => ({
+        ...adapter,
+        metadata: { ...adapter.metadata, turnAuthorship: 'person-only' },
+      });
+      deps.getProject = vi.fn(async () => ({
+        workingDirectory: repoPath,
+        defaultWorkspaceIsolation: 'worktree' as const,
+      }));
+      deps.provisionWorktree = vi.fn(async () => {
+        throw new Error('provisioned');
+      });
+      const recordApprovalMode = vi.fn(() => undefined);
+      return { deps: { ...deps, recordApprovalMode }, recordApprovalMode };
+    }
+    const dispatchInput = {
+      userId: 'test-user',
+      target: {
+        environment: { kind: 'current' as const },
+        agent: agentId('station'),
+        workspace: {
+          kind: 'project' as const,
+          projectSlug: 'station',
+          workspaceIsolation: { mode: 'worktree' as const },
+        },
+      },
+      message: 'Fix the flaky test',
+      setApprovalMode: 'default' as never,
+      setApprovalModeBasedOn: null,
+    };
+
+    test.each([
+      ['a delegated or dispatched start (neither mark)', {}],
+      [
+        'a person-typed message that a delegation starts',
+        { personAuthored: true as const },
+      ],
+      [
+        'a person start whose message the person did not type',
+        { personChatStart: true as const },
+      ],
+    ])(
+      '%s is refused before an approval receipt, a worktree or the engine',
+      async (_label, marks) => {
+        const repoPath = createRepo();
+        try {
+          const { deps, recordApprovalMode } = personOnly(repoPath);
+          await expect(
+            executeForegroundMessage({ ...dispatchInput, ...marks }, deps),
+          ).rejects.toMatchObject({ code: PERSON_AUTHORED_TURN_REQUIRED_CODE });
+          expect(recordApprovalMode).not.toHaveBeenCalled();
+          expect(deps.provisionWorktree).not.toHaveBeenCalled();
+          expect(deps.startSession).not.toHaveBeenCalled();
+          expect(deps.sendTurn).not.toHaveBeenCalled();
+        } finally {
+          rmSync(repoPath, { recursive: true, force: true });
+        }
+      },
+    );
+
+    test('a follow-up the person did not type is refused on an existing conversation', async () => {
+      const repoPath = createRepo();
+      try {
+        const { deps } = personOnly(repoPath);
+        deps.readSessionBinding = vi.fn(async () => ({
+          environmentId: 'environment-kontour',
+          agentId: 'station',
+          userId: 'test-user',
+        }));
+        await expect(
+          executeForegroundMessage(
+            {
+              userId: 'test-user',
+              conversationId: 'conversation:test',
+              target: {
+                environment: { kind: 'current' },
+                agent: agentId('station'),
+              },
+              message: 'push this off the machine',
+            },
+            deps,
+          ),
+        ).rejects.toMatchObject({ code: PERSON_AUTHORED_TURN_REQUIRED_CODE });
+        expect(deps.sendTurn).not.toHaveBeenCalled();
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    });
+
+    test("a person's own chat start goes on to provision its worktree", async () => {
+      const repoPath = createRepo();
+      try {
+        const { deps, recordApprovalMode } = personOnly(repoPath);
+        await expect(
+          executeForegroundMessage(
+            { ...dispatchInput, personChatStart: true, personAuthored: true },
+            deps,
+          ),
+        ).rejects.toThrow('provisioned');
+        expect(recordApprovalMode).toHaveBeenCalled();
+        expect(deps.provisionWorktree).toHaveBeenCalledTimes(1);
+      } finally {
+        rmSync(repoPath, { recursive: true, force: true });
+      }
+    });
   });
 });
 

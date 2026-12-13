@@ -3,9 +3,8 @@ import { expect, type Page } from '@playwright/test';
 import {
   createButton,
   deleteAgent,
-  openChatWithAgent,
-  sendComposerTurn,
-  startingPoint,
+  openAgentCreationEngine,
+  readAgentCatalogEnvelope,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -131,28 +130,17 @@ async function provisionFixtureConnection(
   ).toBe(true);
 }
 
-/**
- * Walk §4's "Use a model connection" beat to a created agent and return its slug.
- *
- * The System Instructions field is filled because a Station-engine agent must
- * author one. archive#3741 landed the other half — the field says so, and
- * Create is disabled until it is filled rather than refusing after submit — so
- * the enabled assertion below sits after the fields rather than before them.
- * This journey still covers the engine gate §4 rebuilt; the marker itself is
- * pinned by `agents-editor-gates`.
- */
 async function createModelAgent(page: Page, name: string): Promise<string> {
   await page.goto('/agents/new');
-  await startingPoint(page, 'model').click();
+  await openAgentCreationEngine(page, '');
 
   const create = createButton(page);
 
-  await page.locator('#ae-name').fill(name);
-  await page.locator('#ae-prompt').fill('Answer in one short sentence.');
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page
+    .getByLabel('What should it do?')
+    .fill('Answer in one short sentence.');
 
-  // Asserted AFTER the required fields, not before: since archive#3741 Create
-  // is disabled while the form is incomplete as well as while the engine is
-  // unready, so an empty form is legitimately refused here.
   await expect(create).toBeEnabled({ timeout: 20_000 });
 
   // §3.3 renders only for this starting point. Choose the fixture explicitly
@@ -164,14 +152,73 @@ async function createModelAgent(page: Page, name: string): Promise<string> {
   await modelConnection.selectOption(FIXTURE_CONNECTION_ID);
   await expect(modelConnection).toHaveValue(FIXTURE_CONNECTION_ID);
 
-  await create.click();
-  await page.waitForURL(/\/agents\/[^/]+\?created=1$/, { timeout: 30_000 });
-  const slug = decodeURIComponent(
-    new URL(page.url()).pathname.split('/').pop() ?? '',
+  const created = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/agents' &&
+      response.request().method() === 'POST',
   );
+  await create.click();
+  const response = await created;
+  expect(response.ok()).toBe(true);
+  const { data } = (await response.json()) as { data: { slug: string } };
+  const { slug } = data;
   expect(slug.length).toBeGreaterThan(0);
   createdSlugs.push(slug);
+  await expect(page).toHaveURL(
+    (url) =>
+      decodeURIComponent(url.pathname) === `/agents/${slug}` &&
+      url.searchParams.get('created') === '1',
+    { timeout: 30_000 },
+  );
   return slug;
+}
+
+async function runModelAgent(
+  page: Page,
+  request: AuthenticatedE2ERequest,
+  slug: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const { agents, reconciling } = await readAgentCatalogEnvelope(request);
+        return (
+          !reconciling &&
+          agents.some(
+            (agent) => agent.slug === slug && agent.available !== false,
+          )
+        );
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await page
+    .locator('.agent-inline-editor')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
+  const draft = page.getByRole('form', { name: 'Start work' });
+  await draft
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .fill('ping');
+  const sent = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/orchestration/chat' &&
+      response.request().method() === 'POST',
+  );
+  await draft.getByRole('button', { name: 'Start', exact: true }).click();
+  const response = await sent;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toMatchObject({
+    target: {
+      agent: slug,
+      expectedEngine: { kind: 'connection', connectionId: 'station' },
+      model: { override: FIXTURE_MODEL },
+    },
+    message: 'ping',
+  });
+  await expect(page.getByText(FIXTURE_REPLY, { exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
 }
 
 test.describe('New agent — Use a model connection', () => {
@@ -183,15 +230,13 @@ test.describe('New agent — Use a model connection', () => {
     await setConnectionsEnabled(authenticatedRequest, enabled, false);
     try {
       await page.goto('/agents/new');
-      await startingPoint(page, 'model').click();
+      await openAgentCreationEngine(page, '');
 
-      // The gate: the engine is chosen, and it is not Ready.
-      await expect(createButton(page)).toBeDisabled({ timeout: 20_000 });
-
-      // §4: "the fixing action is shown inline instead of a validation error
-      // after submit". The repair is what makes the disabled button honest.
-      // archive#4521 LOW-1: canonical copy is CustomizeSectionFrame's own
-      // `addLabel` ("Add provider"), not this file's prior wording.
+      await page.getByLabel('Name', { exact: true }).fill('Unavailable model');
+      await createButton(page).click();
+      await expect(
+        page.getByText('Choose a ready engine or provider under Runs on.'),
+      ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Add provider' }),
       ).toBeVisible();
@@ -208,10 +253,8 @@ test.describe('New agent — Use a model connection', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn ${Date.now()}`;
-    await createModelAgent(page, name);
-
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    const slug = await createModelAgent(page, name);
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });
 
@@ -230,14 +273,13 @@ test.describe('New agent — Use a model connection at 390x844', () => {
     await provisionFixtureConnection(authenticatedRequest);
 
     const name = `E2E Model Turn Mobile ${Date.now()}`;
-    await createModelAgent(page, name);
+    const slug = await createModelAgent(page, name);
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
 
-    await openChatWithAgent(page, name);
-    await sendComposerTurn(page, 'ping', new RegExp(FIXTURE_REPLY));
+    await runModelAgent(page, authenticatedRequest, slug);
   });
 });

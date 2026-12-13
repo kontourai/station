@@ -348,6 +348,7 @@ export async function sendPendingMessageNow(
   if (blocked) {
     chatStore.addEphemeralMessage(threadId, {
       role: 'system',
+      endsWhen: 'next-send',
       content: blocked,
     });
     return;
@@ -360,6 +361,7 @@ export async function sendPendingMessageNow(
   if (chat.queuedMessageMetadata?.[index]?.originUnverified) {
     chatStore.addEphemeralMessage(threadId, {
       role: 'system',
+      endsWhen: 'next-send',
       content: 'Review the saved message’s destination before resending it.',
     });
     return;
@@ -367,6 +369,7 @@ export async function sendPendingMessageNow(
   if (chat.queuedMessageMetadata?.[index]?.delivery) {
     chatStore.addEphemeralMessage(threadId, {
       role: 'system',
+      endsWhen: 'next-send',
       content:
         'Steering delivery is not confirmed. Retry steering with this same message before sending it as a new turn.',
     });
@@ -386,6 +389,7 @@ export async function sendPendingMessageNow(
       if (!target.turnId) {
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',
+          endsWhen: 'turn-started',
           content:
             'Wait for the turn to start before using Send now. Your message is still pending.',
         });
@@ -426,6 +430,7 @@ export async function sendPendingMessageNow(
       if (result.outcome === 'pending-turn-start') {
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',
+          endsWhen: 'turn-idle',
           content:
             'Stop requested. Your message waits until the current turn has stopped.',
         });
@@ -473,6 +478,7 @@ export async function sendPendingMessageNow(
       return;
     chatStore.addEphemeralMessage(threadId, {
       role: 'system',
+      endsWhen: 'dismissed',
       content: `Stop was not confirmed. Your message is still pending: ${userFacingErrorMessage(error)}`,
     });
   } finally {
@@ -513,6 +519,7 @@ export function drainQueuedMessageOnTurnCompleted(
     if (blocked) {
       chatStore.addEphemeralMessage(threadId, {
         role: 'system',
+        endsWhen: 'dismissed',
         sendFailure: true,
         content: blocked,
       });
@@ -807,6 +814,7 @@ export function drainQueuedMessageOnTurnCompleted(
         });
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: retired
             ? error.reason === 'discarded'
               ? 'This message was discarded. It was not sent again.'
@@ -872,6 +880,7 @@ export function drainQueuedMessageOnTurnCompleted(
           if (!receipt.approvalMode.recorded) {
             chatStore.addEphemeralMessage(threadId, {
               role: 'system',
+              endsWhen: 'next-send',
               content: supersededPickNote(receipt.approvalMode.approvalMode),
             });
           }
@@ -883,6 +892,7 @@ export function drainQueuedMessageOnTurnCompleted(
         if (!continueUnbound) return;
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',
+          endsWhen: 'next-send',
           content:
             'Sent to this conversation as it is. It was started without a workspace, so it does not run inside your project directory.',
         });
@@ -941,6 +951,7 @@ export function drainQueuedMessageOnTurnCompleted(
           });
           chatStore.addEphemeralMessage(threadId, {
             role: 'system',
+            endsWhen: 'next-send',
             content:
               'Station could not confirm whether your queued message reached the agent. It was not sent again; check it in the outbox list.',
           });
@@ -1057,6 +1068,7 @@ export function drainQueuedMessageOnTurnCompleted(
         // id/timestamp, same as every other failure-path notice.
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',
+          endsWhen: 'dismissed',
           sendFailure: true,
           // The dropped text is echoed into the notice because it survives
           // nowhere else on the drop path (bubble rolled back, queue entry

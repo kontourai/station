@@ -92,7 +92,7 @@
           "remote": "https://api.githubcopilot.com/mcp/",
           "authMode": "pre-registered-required",
           "checkedAt": "2026-10-28T13:00:00Z",
-          "summary": "Endpoint and version match the official MCP Registry entry. Its authorization server (github.com/login/oauth) has no dynamic client registration, so sign-in needs an OAuth app you register with GitHub. A personal access token header also works with GitHub, but Station cannot store one for a remote server yet."
+          "summary": "GitHub doesn't let Station register itself for sign-in, so you create a sign-in app on GitHub and paste its ID here. A personal access token also works with GitHub, but Station can't keep one for a remote server yet."
         }
       }
     },

@@ -1,0 +1,35 @@
+{
+  "path": "docs/decisions/mcp-app-transcript-previews.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Traced the stamped completion through transcript projection, trusted controls, right-region placement, Board pin admission and persistence, and the Session-authorized read back through the MCP App host.",
+
+  "limits": "Scoped review of the action bar and saved references. The existing browser containment and provider limits still apply. This does not qualify an external MCP integration or a native shell.",
+
+  "sources": [
+    "packages/contracts/src/board.ts",
+
+    "packages/shared/src/runtime-event-projection.ts",
+
+    "src-server/routes/board.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/services/board/board-store.ts",
+
+    "src-server/services/orchestration/event-store.ts",
+
+    "src-ui/src/components/chat/TranscriptMCPApp.tsx",
+
+    "src-ui/src/components/mcp-ui/MCPToolUIFrame.tsx",
+
+    "src-ui/src/views/BoardView.tsx",
+
+    "src-ui/src/workspace-panes/VisualReplyPane.tsx"
+  ],
+
+  "checks": []
+}

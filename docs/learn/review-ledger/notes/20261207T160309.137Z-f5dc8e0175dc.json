@@ -1,0 +1,7 @@
+{
+  "revision": "07883d5339a7a63bb8a2af6ba5b2aecdffd9eb64",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Checked for claims about the Android window-inset bridge, --safe-bottom or keyboard geometry; none exist. The bridge change only alters the published bottom safe-area value, so the page's claims still hold.","inputs":["docs/guides/desktop-tray.md","scripts/templates/android/StationAndroidInsetsBridge.kt"]}
+  ]
+}

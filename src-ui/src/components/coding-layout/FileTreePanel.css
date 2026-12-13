@@ -34,7 +34,7 @@
   min-width: 24px;
   height: 24px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   background: transparent;
   border: none;
@@ -55,7 +55,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 5px 8px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   color: var(--text-primary);
   background: var(--bg-input, var(--bg-secondary));
   border: 1px solid var(--border-primary);
@@ -78,7 +78,7 @@
 .file-tree-panel__hint,
 .file-tree-panel__error {
   padding: 8px;
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 
 .file-tree-panel__hint {
@@ -103,7 +103,7 @@
   max-width: 100%;
   padding: 3px 8px;
   padding-left: calc(8px + var(--depth, 0) * 12px);
-  font-size: 12px;
+  font-size: var(--st-meta);
   text-align: left;
   background: transparent;
   border: none;

@@ -37,7 +37,7 @@
   gap: var(--space-2);
   flex: 0 1 18rem;
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   min-width: 0;
   max-width: 100%;
 }
@@ -61,14 +61,14 @@
 .workspace-host-actions__header h2 {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   font-weight: var(--weight-semibold);
 }
 .workspace-host-actions__package legend {
   padding: 0;
   margin-bottom: var(--space-4);
   color: var(--text-primary);
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: var(--weight-semibold);
 }
 .workspace-host-actions__results {

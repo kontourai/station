@@ -1,0 +1,65 @@
+{
+  "revision": "b7e22e30b818d3edde38bb4e902677efaf7c82c3",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the 440 logical-pixel minimum against the Windows main window configuration after channel overlays. The earlier live right-edge drag exposed overlapping toolbar controls.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Checked the cited native behavior against the Windows main-window minimum width. The assignment changes the size constraint before Tauri creates the main window.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

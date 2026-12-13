@@ -1,0 +1,11 @@
+/* A rule's steps, numbered. The numbers sit inside the list's own box: a
+   parent list may have reset them (list-style is inherited), and in a grid
+   cell an outside marker would overlap the cell before it. */
+.automation-step-list {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: decimal inside;
+  overflow-wrap: anywhere;
+}

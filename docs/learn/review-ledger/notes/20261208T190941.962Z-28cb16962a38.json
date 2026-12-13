@@ -1,0 +1,7 @@
+{
+  "revision": "c2e9fa056de6f17bca6c890c5f563f8fe54f6e76",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Install Preview rows: a named pane now shows only its name, without the descriptor id; the guide's preview, approval and component/conflict claims make no statement about row labels and stay accurate.","inputs":["docs/guides/plugins.md","src-ui/src/views/plugin-management/InstallPreviewModal.tsx"]}
+  ]
+}

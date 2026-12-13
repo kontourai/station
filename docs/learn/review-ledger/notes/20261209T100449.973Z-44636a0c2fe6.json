@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Tray device item renamed to Devices with access and OnboardingGate's pairing channel choice; the design's startup recovery and welcome-reachability claims are unchanged.","inputs":["docs/design/native-capabilities.md","src-desktop/src/tray.rs","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

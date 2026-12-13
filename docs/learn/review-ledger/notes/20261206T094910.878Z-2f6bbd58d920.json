@@ -1,0 +1,7 @@
+{
+  "revision": "b2915fce0fa49e1d772ffdbbe84f1adc7431094d",
+
+  "notes": [
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Reviewed the brokered RPC option, synthetic loopback tool and model fixtures, retained bytes and bounded terminal output after merging the receipt prerequisite. The 52 focused container, stdio channel and request preparation tests passed. This review does not qualify installed native execution, devices or external providers.","inputs":["docs/guides/native-model-channel-lab.md"]}
+  ]
+}

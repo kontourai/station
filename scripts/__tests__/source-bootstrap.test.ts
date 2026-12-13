@@ -211,7 +211,7 @@ describe('source Station bootstrap', () => {
       );
       const core = await import('../../packages/cli/src/commands/core-api.js');
       const active = await import(
-        '../../packages/cli/src/commands/active-local-station.js'
+        '../../packages/shared/src/active-local-station.js'
       );
       const checkpoints = await import(
         '../../packages/cli/src/commands/checkpoints.js'

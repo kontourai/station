@@ -1,0 +1,13 @@
+{
+  "revision": "44eff862f3149401bc55b001c4a72c09c56337d2",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the App preview action row against the shared ActionRow wrapping rules, its 44px button floor, and the focused UI test for trusted controls outside the iframe. The inventory records component and interaction coverage.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the App preview action row against the shared ActionRow wrapping rules, its 44px button floor, and the focused UI test for trusted controls outside the iframe. The inventory records component and interaction coverage.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the App preview action row against the shared ActionRow wrapping rules, its 44px button floor, and the focused UI test for trusted controls outside the iframe. The inventory records component and interaction coverage.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the App preview action row against the shared ActionRow wrapping rules, its 44px button floor, and the focused UI test for trusted controls outside the iframe. The inventory records component and interaction coverage.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

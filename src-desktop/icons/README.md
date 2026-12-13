@@ -18,18 +18,20 @@ rasterizes every surface from it, including the platform fan-out (it runs
 face filling the squircle) for the `.icns` only; a rounded master with no
 shadow or grid inset, the map face again filling it, for `icon.ico` and the
 32/64/128 PNGs (Windows and Linux, drawn at 16-32px); the `framed` master
-(the tile and base layer on the channel backdrop) for `icon.png`, the tray
-icon `src-desktop/src/tray.rs` embeds, and the web install icon; the opaque
-iOS master (`icon-square-1024.png`, rendered from the `ios` target), cropped
-to the map face so the artwork fills the icon, for the iOS sets, the iOS Live
-Activity's `StationAppIcon` and the Windows `Square*`/`StoreLogo` tiles; the
-uncropped `square` target for the web maskable icon; an Android master with that
-face filling the central 72 of 108dp of the adaptive layer. Launcher masks crop
-the tile corners and base while the river and compass stay central; the
-transparent in-app mark; the monochrome Android status-bar mark
-(`agent_activity_mark.xml`) and the same geometry as an SVG path for the UI
-(`src-ui/src/components/icons/station-mark.ts`, the mark on Station's own tool
-calls); and per-channel sets. Each channel has an
+(the tile and base layer on the channel backdrop) for `icon.png` and the web
+install icon. The [tray](../src/tray.rs) uses the channel's full-bleed
+`64x64.png` with a 32-pixel server health badge. The opaque iOS master
+(`icon-square-1024.png`, rendered from the `ios` target) fills the frame
+with the map face. It supplies the iOS sets, the iOS Live Activity's
+`StationAppIcon` and the Windows `Square*`/`StoreLogo` tiles. The web maskable
+icon uses the uncropped `square` target. On Android the map face fills the
+central 72 of 108dp of the adaptive layer. Launcher masks crop the tile
+corners and base while the river and compass stay central.
+
+The generator also produces the transparent in-app mark, the monochrome
+Android status-bar mark (`agent_activity_mark.xml`), the same geometry as
+an SVG path for the UI (`src-ui/src/components/icons/station-mark.ts`, the
+mark on Station's own tool calls) and per-channel sets. Each channel has an
 explicit water palette in `station-icon.mjs` while parchment and gold stay
 fixed: Stable blue, Nightly rose and Dev amber. The retired Beta palette and
 asset sets are absent.

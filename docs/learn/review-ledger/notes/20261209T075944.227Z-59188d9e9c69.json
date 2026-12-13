@@ -1,0 +1,13 @@
+{
+  "revision": "33abfdcc3ac525496d7adc549abba669819c7531",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Only the DevicePairingPanel row's evidence text changed to the one-column Pair phone layout (checked against DevicePairingPanel.css); the citing pages' claims about the inventory format and ratchet are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Only the DevicePairingPanel row's evidence text changed to the one-column Pair phone layout (checked against DevicePairingPanel.css); the citing pages' claims about the inventory format and ratchet are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only the DevicePairingPanel row's evidence text changed to the one-column Pair phone layout (checked against DevicePairingPanel.css); the citing pages' claims about the inventory format and ratchet are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only the DevicePairingPanel row's evidence text changed to the one-column Pair phone layout (checked against DevicePairingPanel.css); the citing pages' claims about the inventory format and ratchet are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

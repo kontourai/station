@@ -107,9 +107,14 @@ describe('live surface routes in the runtime composition', () => {
       proof: offer.challenge,
       deviceName: `${kind} fixture`,
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -347,6 +352,7 @@ describe('live surface routes in the runtime composition', () => {
         request.requestId,
         { kind: 'presented-credential' },
         { kind: 'verified-ingress', principalId: 'human:deployment:person' },
+        { matchNumber: request.matchNumber, mayDeny: true },
       );
       const bound = h.pairing.exchange({
         offerId: offer.offerId,

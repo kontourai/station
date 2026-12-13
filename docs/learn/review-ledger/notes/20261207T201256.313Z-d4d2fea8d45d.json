@@ -1,0 +1,67 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Wired OrchestrationService.isAutopilotActiveFor into Station-engine and external pre-tool policy factories; existing bootstrap, provider, and authority boundaries are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

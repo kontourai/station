@@ -226,7 +226,7 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
   const lines: string[] = [];
   if (has('html_preview', 'html_render')) {
     lines.push(
-      'For visuals, reach for `html_preview` then `html_render` by default. On Artifact auth-token refusal, use `html_render` for the same page; no local-file-only result or server.',
+      'Visuals: `html_preview`, then `html_render`. If WebRTC or Artifact auth blocks preview, ensure `html_render` publishes it inline. Never substitute a file or local server.',
     );
   }
   if (has('schedule_wake_up')) {

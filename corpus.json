@@ -103,6 +103,10 @@
       "section": "Start Here"
     },
     {
+      "source": "docs/user/engines.md",
+      "section": "Start Here"
+    },
+    {
       "source": "docs/user/concepts.md",
       "section": "Understand Station"
     },
@@ -128,6 +132,10 @@
     },
     {
       "source": "docs/user/automations.md",
+      "section": "Use Station"
+    },
+    {
+      "source": "docs/user/skills.md",
       "section": "Use Station"
     },
     {

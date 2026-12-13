@@ -1,4 +1,5 @@
 import { agentOwnershipFinding } from '@kontourai/station-contracts/project-reference-integrity';
+import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
 import type { AgentEditorFormProps } from './types';
 
@@ -25,15 +26,14 @@ export function AgentEditorProjectOwnership({
       <div className="editor-field">
         <div className="editor-label-row">
           <label className="editor-label" htmlFor="ae-project">
-            Project
+            Belongs to project
           </label>
-          <InfoTip label="Project">
+          <InfoTip label="Belongs to project">
             An agent owned by a Project is available only inside that Project.
           </InfoTip>
         </div>
-        <select
+        <Select
           id="ae-project"
-          className="editor-select"
           value={form.project}
           disabled={locked}
           onChange={(event) => {
@@ -41,7 +41,7 @@ export function AgentEditorProjectOwnership({
             setForm((current) => ({ ...current, project }));
           }}
         >
-          <option value="">Global (available to every project)</option>
+          <option value="">Global</option>
           {projects.map((project) => (
             <option key={project.slug} value={project.slug}>
               {project.name}
@@ -50,7 +50,7 @@ export function AgentEditorProjectOwnership({
           {isOrphan && (
             <option value={form.project}>{`${form.project} (missing)`}</option>
           )}
-        </select>
+        </Select>
       </div>
       {ownershipFinding && (
         <div className="agent-editor__capability-banner" role="status">

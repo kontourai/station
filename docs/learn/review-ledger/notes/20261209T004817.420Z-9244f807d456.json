@@ -1,0 +1,11 @@
+{
+  "revision": "5a4847cab83c6eb7a0681e6592d30ac7e8865b8b",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the esbuild 0.28.2 and node-pty 1.2.0-beta.18 date renewals against the UTC lifecycle expiry check, managed install and artifact verification, the release SBOM digest computation, and the empty Linux PTY prebuild manifest. The two original review windows, hook and integrity requirements, artifact paths, and Linux source-build behavior still match these documents. Managed install and verification passed on macOS, including the PTY handshake. Linux prebuild execution was not exercised.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the esbuild 0.28.2 and node-pty 1.2.0-beta.18 date renewals against the UTC lifecycle expiry check, managed install and artifact verification, the release SBOM digest computation, and the empty Linux PTY prebuild manifest. The two original review windows, hook and integrity requirements, artifact paths, and Linux source-build behavior still match these documents. Managed install and verification passed on macOS, including the PTY handshake. Linux prebuild execution was not exercised.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"Reviewed the esbuild 0.28.2 and node-pty 1.2.0-beta.18 date renewals against the UTC lifecycle expiry check, managed install and artifact verification, the release SBOM digest computation, and the empty Linux PTY prebuild manifest. The two original review windows, hook and integrity requirements, artifact paths, and Linux source-build behavior still match these documents. Managed install and verification passed on macOS, including the PTY handshake. Linux prebuild execution was not exercised.","inputs":["config/dependency-lifecycle-allowlist.json"]}
+  ]
+}

@@ -36,7 +36,7 @@ const SHELL: React.CSSProperties = {
   maxWidth: '46rem',
   margin: '0 auto',
   padding: '2rem 1.5rem',
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: 'var(--font-sans)',
   lineHeight: 1.5,
 };
 

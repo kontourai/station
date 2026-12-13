@@ -1,0 +1,229 @@
+{
+  "revision": "6aa238fa7d0601aafe650373c3844140f3f1197c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced Standing Agent setup, the live preview selector, scheduler claim verification at inbox placement, and the Discord consent check to their runtime callers. The map names the current service owner.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced the signed webhook wake through the scheduler ledger into the existing home conversation. The routine shares normal run history with local schedules.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the implemented Telltale request decision and scheduler receipt. The Standing Agent event branch has an exact credential and routine binding, and its receipt reports the outcome in the existing home chat. The GitHub Task action design continues to use its own grants.","inputs":["docs/design/automations.md","packages/contracts/src/inbound-webhook.ts","packages/contracts/src/scheduler.ts","src-server/routes/webhooks/inbound-webhooks.ts","src-server/services/webhooks/inbound-webhook-store.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed the Discord gateway message and reply paths with the retained and live policy, link, and kill-switch checks. The focused gateway fixture exercised an authorized message and refusal before dispatch or reply after unbinding. Live Discord delivery was outside this test.","inputs":["docs/guides/discord-gateway.md","src-server/services/discord/discord-gateway-service.ts","src-server/services/discord/discord-turn-relay-store.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the signed request field, opt-in token configuration, replay defense, and response against the route and scheduler. The focused route fixture exercised signed delivery, a replay, mismatched credentials, disabled preview, Full access, and removal.","inputs":["docs/guides/inbound-webhooks.md","packages/contracts/src/inbound-webhook.ts","src-server/routes/webhooks/inbound-webhooks.ts","src-server/services/webhooks/inbound-webhook-authorization.ts","src-server/services/webhooks/inbound-webhook-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked route methods, request shapes, routine receipts, and feature and principal guards. The generic scheduler retains Standing Agent run history. Routine actions enter the Standing Agents routes.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the inspector and route journey for signed webhook routines, typed peer status and held placement, and Discord owner consent. The focused suites cover preview isolation, existing home state, and refusals. Remote routine management and phone push are open.","inputs":["docs/user/settings.md","src-server/routes/orchestration/standing-agents.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/standing-agents/StandingAgentInspector.tsx","src-server/services/orchestration/standing-agent-peer.ts","src-ui/src/views/standing-agents/StandingAgentChannels.tsx","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the operation terms against the timer-free signed webhook path. Its run uses the existing scheduler and home conversation.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the operation terms against the timer-free signed webhook path. Its run uses the existing scheduler and home conversation.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the newly documented Standing Agent leaves against the Hono methods and their feature and principal checks. The API entries for existing scheduler calls still describe their original owners.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the newly documented Standing Agent leaves against the Hono methods and their feature and principal checks. The API entries for existing scheduler calls still describe their original owners.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the existing Feature Previews explanation and agent approval wording against Standing Agents. Cron, signed webhook routines, and Discord Reach from are covered under the same default-off preview.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the existing Feature Previews explanation and agent approval wording against Standing Agents. Cron, signed webhook routines, and Discord Reach from are covered under the same default-off preview.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the optional routine permission on a v1 token and the shared token ID format. Existing start grants use the same matching and omission rules.","inputs":["packages/contracts/src/inbound-webhook.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the optional routine permission on a v1 token and the shared token ID format. Existing start grants use the same matching and omission rules.","inputs":["packages/contracts/src/inbound-webhook.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the optional event trigger field against the durable built-in job, claim, and run projection. Timer schedules and prior durable records still use their original fields.","inputs":["packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Standing Agent routine mutation refusal at the generic scheduler boundary. Read and log projection continue to use the existing per-job authority.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the Standing Agent routine mutation refusal at the generic scheduler boundary. Read and log projection continue to use the existing per-job authority.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Standing Agent routine mutation refusal at the generic scheduler boundary. Read and log projection continue to use the existing per-job authority.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Standing Agent routine mutation refusal at the generic scheduler boundary. Read and log projection continue to use the existing per-job authority.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new leaves and trigger body against per-principal and preview admission, including the operator checks for channel and event-source mutations.","inputs":["src-server/routes/orchestration/standing-agents.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the separate Telltale decision for signed routine IDs and the retained new-chat payload. The routine path uses the verified credential ID and the scheduler run outcome.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the separate Telltale decision for signed routine IDs and the retained new-chat payload. The routine path uses the verified credential ID and the scheduler run outcome.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the Standing Agents composition delta and cited mounts. The existing signed ingress now calls the local scheduler for a verified routine. The peer, Discord and scheduler placement ports are scoped to Standing Agents. The separately cited route compositions follow their existing wiring.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the new Standing Agents leaves under their existing pairing route family. The person, operator and record checks run in the Standing Agents route. Existing scope presets and other route decisions follow their retained definitions.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked standing home chat delivery against its exact binding, the linked owner and current Discord policy. The gateway rechecks reply access before each chunk and retains existing handling for ordinary channels.","inputs":["src-server/services/discord/discord-gateway-service.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked that a pending Standing Agent reply records the agent ID for later consent checks. Older relay records load without the added field.","inputs":["src-server/services/discord/discord-turn-relay-store.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked routine and channel ownership, peer placement refusal, event wake and scheduler cleanup. Older channel annotations remain inert and existing local home records retain their chat and memory.","inputs":["src-server/services/orchestration/standing-agents-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler's optional timer-free event binding and exact enabled credential claim. Existing manual runs keep the same receipt and full scheduler execution path.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the scheduler's optional timer-free event binding and exact enabled credential claim. Existing manual runs keep the same receipt and full scheduler execution path.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the scheduler's optional timer-free event binding and exact enabled credential claim. Existing manual runs keep the same receipt and full scheduler execution path.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the scheduler's optional timer-free event binding and exact enabled credential claim. Existing manual runs keep the same receipt and full scheduler execution path.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked event bindings in existing job JSON and the transaction that checks enabled state and credential before a claim. Queued Standing Agent turns require a current job and claim.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked event bindings in existing job JSON and the transaction that checks enabled state and credential before a claim. Queued Standing Agent turns require a current job and claim.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the built-in event run and claim check against the scheduler ledger. Provider routing applies as before for ordinary scheduler jobs.","inputs":["src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked that the routine credential list projects only IDs and names from the current enabled, unrevoked policy. The selected credential still undergoes Telltale verification at wake time.","inputs":["src-server/services/webhooks/inbound-webhook-authorization.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the additive optional field on the v1 credential parser and the retained token ID and secret length constraints.","inputs":["src-server/services/webhooks/inbound-webhook-store.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the additive optional field on the v1 credential parser and the retained token ID and secret length constraints.","inputs":["src-server/services/webhooks/inbound-webhook-store.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the inspector uses typed placement results and offers signed webhooks when an eligible credential is available. Channel actions use the exact registered channel from the server.","inputs":["src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]}
+  ]
+}

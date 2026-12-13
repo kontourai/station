@@ -1,0 +1,7 @@
+{
+  "revision": "187f1ccde53c368cfd934163effbd261a476be9c",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Re-reviewed after PR #6057 review fixes: the address-check fallback now applies only to a thrown fetch or a 403 whose body is not an address-check answer (400/429/5xx stay unreachable without the handshake read; verified live with a 429 from an isolated instance); bodies are read in chunks under their caps; readPairingCode keeps a browser link's offer endpoint unless read on a page at the link's own origin, and returns ok only for a payload decodeDevicePairingPayload accepts. Updated the address-check and QRScanner paragraphs accordingly; traced pairingAddressCheck.ts and pairingDeepLink.ts with their focused tests.","inputs":["docs/reference/connect.md","packages/connect/src/core/pairingAddressCheck.ts","packages/connect/src/core/pairingDeepLink.ts"]}
+  ]
+}

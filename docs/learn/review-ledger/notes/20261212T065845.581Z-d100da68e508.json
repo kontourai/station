@@ -1,0 +1,15 @@
+{
+  "revision": "8cf7b3fbfa4cae31d9ab1ecddaaf03e06336c9e6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked Station Devices and its Device administrator flow. The account binding and exact read and operate scope control the participation label. The editor submits the observed scope as before. Neither the Project role nor authenticated principal changes.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the guest fixture including original read-only access, host number approval, operator rescope and saved participation after reload. The account, UI and host setup use separate routes. The passkey journey remains untested.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Matched the approved account to the Device row in the operator UI. Confirmed the saved read and operate grant reopens as participation for an account-bound browser, while Project membership and role checks stay independent.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/views/station/DeviceName.tsx","src-ui/src/views/station/StationDevices.tsx","packages/connect/src/core/deviceAccessLevels.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the failed guest fixture at 8834faaa4d against the saved account preference response and the successful Appearance and guest flows at 77a5150539.","inputs":["tests/AGENTS.md"]},
+
+    {"path":"tests/CLAUDE.md","note":"Checked that tests/CLAUDE.md imports the instructions for account and guest appearance checks.","inputs":["tests/AGENTS.md"]}
+  ]
+}

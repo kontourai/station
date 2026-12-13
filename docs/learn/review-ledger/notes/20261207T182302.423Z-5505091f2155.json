@@ -1,0 +1,43 @@
+{
+  "revision": "8765095aea5ec4a42160a1fa76c54e7f27ba3d70",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the engine page against the keep-only save rules. Default model and Enabled carry the configured environment names without resending values. The app-home toggle requires the separate credential re-entry flow when values are saved. Selecting a different provider replaces the custom launch settings.","inputs":["docs/guides/connections.md","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the linked engine configuration and computer relationship explanations. The new app-home guidance describes the engine's existing launch namespace and the keep-only credential save contract.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed immediate saves from Models and Advanced. The native PUT preserves configured environment names on unrelated changes and the registered command-engine PUT sends only the changed field. The engine page renders redacted state.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the provider selection and account display. The engine page derives custom setup from configured names and uses the existing provider-selection behavior to replace custom launch settings. The page continues to confirm account changes.","inputs":["src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the credential-free Station Docs bundle after merging the redacted engine settings contract and checked its source documentation.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Reviewed the generated OpenAPI contract. It contains the engine inventory's addedBy provenance and the app settings response's configured environment names, with no raw environment field in that response schema.","inputs":["src-server/openapi/spec.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Verified the public engine projection keeps the startup adoption marker and the engine identity, execution class and configured environment fields. Saved values stay on the Station that runs the engine.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the saved argument state on the engine repair form. It uses the configured flag and sends a clear request only through the explicit user action.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx"]}
+  ]
+}

@@ -138,7 +138,17 @@
 
     "src-server/tools/__tests__/station-control-operations-tools.test.ts",
 
-    "src-ui/src/__tests__/KnowledgeStoreSection.test.tsx"
+    "src-ui/src/__tests__/KnowledgeStoreSection.test.tsx",
+
+    "src-server/knowledge-store/memory-brief-provider.ts",
+
+    "src-server/knowledge-store/memory-review.ts",
+
+    "src-server/knowledge-store/memory-file-anchors.ts",
+
+    "src-server/runtime/agents/pre-tool-policy.ts",
+
+    "scripts/memory-task-eval.ts"
   ],
 
   "checks": [

@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { cp } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -128,16 +129,27 @@ vi.mock('../../../services/plugins/plugin-install-trust-migration.js', () => ({
 // Spied, not replaced: everything else in this module (the content lock the
 // update route runs inside) stays real.
 //
-// `computePluginContentDigest` is the one exception. The installed-plugin
-// readers (`readPluginCatalogInstallation`, `capturePluginRuntimeArtifact`)
-// now treat a plugin whose tree has no digest as absent, and the real digest
-// walks `readdirSync(..., { encoding: 'buffer' })` — this fixture's
-// string-named dirents can never hash, so every route would read the fixture
-// plugin as "absent or not ready". The value matches the digest the mocked
-// grant derivation below already declares for the same tree.
+// The virtual filesystem provides string-named dirents. Supply manifest
+// observations with the digest used by the fixture's grant reader.
 const forgetPluginContentDigest = vi.hoisted(() => vi.fn());
 const computePluginContentDigest = vi.hoisted(() =>
   vi.fn().mockReturnValue('sha256:test'),
+);
+function observeFixtureContent(directory: string, name: string) {
+  return {
+    digest: computePluginContentDigest(directory, name),
+    manifestText: readFileSync(join(directory, name, 'plugin.json'), 'utf8'),
+  };
+}
+vi.mock(
+  '@kontourai/station-shared/plugin-tree-digest',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@kontourai/station-shared/plugin-tree-digest')
+    >()),
+    observePluginTreeSync: (root: string) =>
+      observeFixtureContent(dirname(root), basename(root)),
+  }),
 );
 vi.mock(
   '../../../services/plugins/plugin-content-integrity.js',
@@ -148,10 +160,8 @@ vi.mock(
     computePluginContentDigest,
     computePluginContentDigestAsync: async (...args: unknown[]) =>
       computePluginContentDigest(...args),
-    observePluginContentAsync: async (directory: string, name: string) => ({
-      digest: computePluginContentDigest(directory, name),
-      manifestText: readFileSync(`${directory}/${name}/plugin.json`, 'utf8'),
-    }),
+    observePluginContentAsync: async (directory: string, name: string) =>
+      observeFixtureContent(directory, name),
     forgetPluginContentDigest,
   }),
 );

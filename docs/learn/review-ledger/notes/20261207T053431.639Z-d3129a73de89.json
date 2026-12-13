@@ -1,0 +1,7 @@
+{
+  "revision": "926582d2ec1d2f88e3a1c77462e1b3ae17687344",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the cited claims against the change: text/reasoning deltas from concurrently streaming items rejoin their own part; tool, policy, replay and marker behavior is untouched. The page does not describe delta-to-part grouping, so it stays accurate.","inputs":["packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}
