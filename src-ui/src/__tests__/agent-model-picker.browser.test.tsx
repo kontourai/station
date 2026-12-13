@@ -45,9 +45,7 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
       .poll(async () =>
         row.evaluate((element) => {
           const rect = element.getBoundingClientRect();
-          const panel = element
-            .closest('[role=group]')!
-            .getBoundingClientRect();
+          const panel = element.closest('section')!.getBoundingClientRect();
           return rect.top >= panel.top && rect.bottom <= panel.bottom;
         }),
       )
