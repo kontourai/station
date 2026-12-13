@@ -1,4 +1,4 @@
-.agent-model-chip {
+.agent-model-trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
@@ -6,20 +6,20 @@
   min-block-size: var(--touch-target-min, 44px);
 }
 
-.agent-model-chip__marks {
+.agent-model-trigger__marks {
   display: inline-flex;
   position: relative;
   flex: none;
 }
 
-.agent-model-chip__safety {
+.agent-model-trigger__safety {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
   color: var(--k-caution);
 }
 
-.agent-model-chip__model {
+.agent-model-trigger__model {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -148,7 +148,7 @@
 }
 
 @media (max-width: 768px) {
-  .agent-model-chip__effort {
+  .agent-model-trigger__effort {
     display: none;
   }
 

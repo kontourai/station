@@ -834,6 +834,7 @@ function ChatInputAreaContent({
     modelReturnDraft.current = null;
     onModelClose?.();
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The picker state belongs to the active session.
   useEffect(() => {
     setPendingModel(undefined);
     setInitialModelFocus('search');

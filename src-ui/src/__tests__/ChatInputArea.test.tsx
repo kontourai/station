@@ -1551,7 +1551,7 @@ describe('ChatInputArea', () => {
     const chip = screen.getByRole('button', {
       name: 'Agent & model: Codex reviewer, Claude Sonnet',
     });
-    expect(chip.querySelector('.agent-model-chip__model')?.textContent).toBe(
+    expect(chip.querySelector('.agent-model-trigger__model')?.textContent).toBe(
       'Claude Sonnet',
     );
     expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
@@ -1685,7 +1685,7 @@ describe('ChatInputArea', () => {
     expect(modelButton.getAttribute('aria-label')).toContain('OpenCode');
     expect(modelButton.getAttribute('aria-label')).toContain('Big Pickle');
     expect(
-      modelButton.querySelector('.agent-model-chip__model')?.textContent,
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
     ).toBe('Big Pickle');
     expect(modelButton.querySelector('.chat-input__chip-caption')).toBeNull();
     // The source moved from a second visible line into the accessible description:
@@ -1775,7 +1775,7 @@ describe('ChatInputArea', () => {
     const modelButton = screen.getByRole('button', { name: 'Agent & model' });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
-      modelButton.querySelector('.agent-model-chip__model')?.textContent,
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
     ).toBe('Model not reported');
     expect(modelButton.getAttribute('aria-label')).toBe('Agent & model');
     expect(screen.queryByText('unknown')).toBeNull();
@@ -3025,7 +3025,7 @@ test('reply setup omits an unresolved model instead of naming Model', () => {
   expect(
     screen
       .getByRole('button', { name: /^Agent & model/ })
-      .querySelector('.agent-model-chip__model')?.textContent,
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Writer');
 });
 

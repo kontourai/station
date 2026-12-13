@@ -33,7 +33,7 @@ export function AgentModelChip({
     <button
       type="button"
       ref={buttonRef}
-      className="choice-trigger agent-model-chip"
+      className="choice-trigger agent-model-trigger"
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-label={label || AGENT_MODEL_LABEL}
@@ -43,7 +43,7 @@ export function AgentModelChip({
       disabled={disabled}
       onClick={onOpen}
     >
-      <span aria-hidden="true" className="agent-model-chip__marks">
+      <span aria-hidden="true" className="agent-model-trigger__marks">
         {agentMark ?? <AgentGlyph />}
         {engineId && (
           <BrandIcon
@@ -54,13 +54,13 @@ export function AgentModelChip({
           />
         )}
         {safety && (
-          <span className="agent-model-chip__safety">
+          <span className="agent-model-trigger__safety">
             <WarningGlyph />
           </span>
         )}
       </span>
-      <span className="agent-model-chip__model">{model}</span>
-      {effort && <span className="agent-model-chip__effort">{effort}</span>}
+      <span className="agent-model-trigger__model">{model}</span>
+      {effort && <span className="agent-model-trigger__effort">{effort}</span>}
     </button>
   );
 }
