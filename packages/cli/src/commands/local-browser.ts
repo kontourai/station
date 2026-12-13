@@ -181,7 +181,7 @@ export async function runOpenCommand(
     }
     visibleUrl = `${origin}/`;
   }
-  if (manage) visibleUrl += 'station';
+  if (manage) visibleUrl += 'station?stationTarget=local';
   const token = await (dependencies.mintToken ?? mintLocalBrowserToken)(
     target.port,
     home,

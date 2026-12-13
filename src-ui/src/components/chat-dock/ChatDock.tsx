@@ -20,7 +20,6 @@ import {
 } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
@@ -492,6 +491,10 @@ const loadAgentsSheet = () =>
   import('../status/ChatAgentsSheet').then((module) => ({
     default: module.ChatAgentsSheet,
   }));
+const loadRunningWork = () =>
+  import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
+    default: module.AgentsWorkspacePane,
+  }));
 
 /**
  * The session context card (inline beside the transcript) and its sheet
@@ -534,17 +537,19 @@ const loadMobileInboxPanel = () =>
     default: module.MobileInboxPanel,
   }));
 
-const loadDockStartComposer = () =>
-  import('./DockStartComposer').then((module) => ({
-    default: module.DockStartComposer,
+const loadChatRenameDialog = () =>
+  import('./ChatRenameDialog').then((module) => ({
+    default: module.ChatRenameDialog,
   }));
+
 const loadContinueInProject = () =>
   import('./ContinueInProjectDialog').then((module) => ({
     default: module.ContinueInProjectDialog,
   }));
-const loadChatRename = () =>
-  import('./ChatRenameDialog').then((module) => ({
-    default: module.ChatRenameDialog,
+
+const loadDockStartComposer = () =>
+  import('./DockStartComposer').then((module) => ({
+    default: module.DockStartComposer,
   }));
 const loadChatMemory = () => import('./ChatMemoryDialog');
 const loadChatDockModalStack = () =>
@@ -3410,8 +3415,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionOnCurrentStation,
       options,
     );
-    if (sessionId && selection.permissions)
-      updateChat(sessionId, selection.permissions);
+    if (sessionId && (selection.permissions || selection.workspaceMode))
+      updateChat(sessionId, {
+        ...selection.permissions,
+        startWorkspaceMode: selection.workspaceMode,
+      });
     return {
       sessionId,
       agentSlug: agent.slug,
@@ -7459,9 +7467,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   runningWork:
                                     activeSessionId &&
                                     backgroundTasksRunningCount > 0 ? (
-                                      <AgentsWorkspacePane
-                                        station={conversationConnection}
-                                        runningFor={activeSessionId}
+                                      <LazyBoundary
+                                        load={loadRunningWork}
+                                        surface={{
+                                          id: 'running-work',
+                                          label: 'running work',
+                                        }}
+                                        pending={null}
+                                        componentProps={{
+                                          station: conversationConnection,
+                                          runningFor: activeSessionId,
+                                        }}
                                       />
                                     ) : undefined,
                                 },
@@ -7571,6 +7587,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {memory.dialog && (
               <LazyBoundary
                 load={loadChatMemory}
+                surface={{ id: 'chat-memory', label: 'Private memory' }}
                 componentProps={memory.dialog}
                 pending={null}
               />
@@ -7580,7 +7597,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               activeSession?.conversationId && (
                 <LazyBoundary
                   key={activeSession.conversationId}
-                  load={loadChatRename}
+                  load={loadChatRenameDialog}
+                  surface={{ id: 'rename-chat', label: 'Rename chat' }}
                   componentProps={{
                     conversationId: activeSession.conversationId,
                     agentSlug: activeSession.agentSlug,
@@ -7809,6 +7827,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {continueInProject && (
               <LazyBoundary
                 load={loadContinueInProject}
+                surface={{
+                  id: 'continue-in-project',
+                  label: 'Save to Project',
+                }}
                 componentProps={{
                   conversation: continueInProject.conversation,
                   sourceOwnerKey: continueInProject.ownerKey,

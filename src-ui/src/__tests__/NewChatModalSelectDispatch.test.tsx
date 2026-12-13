@@ -51,6 +51,10 @@ import {
   test,
   vi,
 } from 'vitest';
+import {
+  readStartChatSelection,
+  type StartChatArguments,
+} from '../components/chat-start/startChatSelection';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
@@ -2129,7 +2133,11 @@ describe('the start composer in the dock', () => {
       fireEvent.click(startButton());
       await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
       expect(onSelect.mock.calls[0][3]).toBe('Keep this request');
-      expect(onSelect.mock.calls[0][20]).toBe(
+      const selection = readStartChatSelection(
+        onSelect.mock.calls[0] as StartChatArguments,
+      );
+      expect(selection.workspaceMode).toBeUndefined();
+      expect(selection.permissions?.initialChatMemoryMode).toBe(
         surface === 'home' ? 'temporary' : undefined,
       );
     },

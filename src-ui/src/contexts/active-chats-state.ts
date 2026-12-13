@@ -717,6 +717,7 @@ export type ChatUIState = {
    */
   queuedApprovalMode?: ApprovalMode;
   startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
+  startWorkspaceMode?: import('@kontourai/station-contracts/workspace-isolation').WorkspaceIsolationMode;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has
@@ -1010,6 +1011,7 @@ export type PersistedActiveChat = {
   requestedModel?: string | null;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
+  startWorkspaceMode?: ChatUIState['startWorkspaceMode'];
   initialChatMemoryMode?: ChatUIState['initialChatMemoryMode'];
   /** See ChatUIState.queuedApprovalMode (#2436). */
   queuedApprovalMode?: ApprovalMode;
@@ -1371,6 +1373,10 @@ export function hydrateActiveChats(
       requestedProviderOptions: withoutLegacyApprovalMode(
         plainRecordOrUndefined(session.requestedProviderOptions),
       ),
+      ...(session.startWorkspaceMode === 'shared' ||
+      session.startWorkspaceMode === 'worktree'
+        ? { startWorkspaceMode: session.startWorkspaceMode }
+        : {}),
       ...(() => {
         const queued = isApprovalMode(session.queuedApprovalMode)
           ? session.queuedApprovalMode
@@ -1611,6 +1617,7 @@ export function serializeActiveChats(
       requestedModel: chat.requestedModel,
       requestedModelSource: chat.requestedModelSource,
       requestedProviderOptions: chat.requestedProviderOptions,
+      startWorkspaceMode: chat.startWorkspaceMode,
       ...(chat.initialChatMemoryMode &&
       !chat.conversationId &&
       !chat.currentSessionId
@@ -1867,6 +1874,7 @@ export function mergeChatUpdates(
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
     'sentFromApp' in nextUpdates ||
+    'startWorkspaceMode' in nextUpdates ||
     'initialChatMemoryMode' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||

@@ -119,6 +119,11 @@ tray tells you it expired or was already handled.
 | More → Open API docs | A single-use sign-in to the local [Swagger UI](../reference/endpoints.md) or the production OpenAPI JSON. |
 | More → Refresh server status | Recheck local ownership and health. |
 
+For an installed service, the overview, device list and update settings open
+in your browser. If it has another Station selected, check the address and
+choose **Switch to local Station**. This also switches other tabs for the
+same site. To keep the current selection, close the tab without switching.
+
 **Open Station UI (port N)** opens the attached service's validated UI
 listener. If the browser needs a fresh sign-in, run `station open --manage`
 on that host. A built-in server uses the desktop window.
@@ -129,7 +134,9 @@ Run [`station service`](../reference/cli.md#interactive-station-service-menu)
 on the host, including over SSH. Connect a device by QR code, review its
 request, manage access or check updates. A supported installer-managed service
 can download a verified release and schedule a restart after active turns
-finish. Use `station service status` if the server cannot start.
+finish. Reopen **Server updates** to cancel a pending restart, even if the
+release feed is unavailable. Use `station service status` if the server
+cannot start.
 
 The desktop app's **More actions** menu includes **Open desktop tray** on
 desktop targets. macOS and Windows ask the native status item to reveal its

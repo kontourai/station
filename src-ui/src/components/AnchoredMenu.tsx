@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type HTMLAttributes,
+  type PointerEvent,
   type RefObject,
   useCallback,
   useContext,
@@ -22,17 +23,28 @@ type MenuLayer =
   | '--layer-popover'
   | '--layer-surface-popover';
 
-interface AnchoredMenuProps
+export interface AnchoredMenuProps
   extends Pick<
     HTMLAttributes<HTMLDivElement>,
-    'id' | 'className' | 'children' | 'onMouseEnter' | 'onMouseLeave'
+    | 'id'
+    | 'className'
+    | 'children'
+    | 'onMouseEnter'
+    | 'onMouseLeave'
+    | 'onPointerDown'
   > {
   open?: boolean;
   keepMounted?: boolean;
   retainAnchorFocus?: boolean;
-  onClose: () => void;
+  focusOnOpen?: boolean;
+  onEscape?: () => void;
+  dismissOnOutsidePress?: boolean;
+  inline?: boolean;
+  /** The caller supplies popup geometry and handles pointer focus. */
+  externalPosition?: boolean;
+  onClose?: () => void;
   label?: string;
-  role?: 'menu' | 'dialog' | 'tooltip' | 'group';
+  role?: 'menu' | 'dialog' | 'tooltip' | 'group' | 'listbox' | 'presentation';
   anchorRef?: RefObject<HTMLElement | null>;
   anchor?: HTMLElement | null;
   panelRef?: RefObject<HTMLDivElement | null>;
@@ -54,9 +66,13 @@ export function AnchoredMenu({
   open = true,
   keepMounted = false,
   retainAnchorFocus = true,
+  onEscape,
+  inline = false,
+  externalPosition = false,
   onClose,
   label,
   role = 'menu',
+  focusOnOpen = Boolean(onClose) && role !== 'tooltip',
   anchorRef,
   anchor,
   panelRef,
@@ -67,6 +83,7 @@ export function AnchoredMenu({
   style,
   layer = '--layer-navigation',
   backdropLabel,
+  dismissOnOutsidePress = !backdropLabel,
   backdropClassName = '',
   ...panelProps
 }: AnchoredMenuProps) {
@@ -88,8 +105,9 @@ export function AnchoredMenu({
       retainAnchorFocus,
       retainFocus: retainHandoffFocus,
       returnFocusTarget,
-      focusOnOpen: role !== 'tooltip',
-      dismissOnOutsidePress: !backdropLabel,
+      focusOnOpen,
+      onEscape,
+      dismissOnOutsidePress,
     },
   );
   const pressedBackdrop = useRef<number | null>(null);
@@ -122,27 +140,25 @@ export function AnchoredMenu({
     const place = () => {
       const rect = (anchor ?? opener.current)?.getBoundingClientRect();
       if (rect && (rect.bottom < 0 || rect.top > window.innerHeight)) {
-        onClose();
+        onClose?.();
         return;
       }
       const width = panel.offsetWidth;
       const height = panel.offsetHeight;
       const maxLeft = window.innerWidth - width - GUTTER;
       const maxTop = window.innerHeight - height - GUTTER;
-      const clampLeft = (left: number) =>
-        Math.max(GUTTER, Math.min(left, maxLeft));
+      let left: number;
+      let top: number;
       if (x !== undefined && y !== undefined) {
-        setPosition({
-          left: clampLeft(x),
-          top: Math.max(GUTTER, y <= maxTop ? y : y - height),
-        });
-      } else if (rect && placement === 'beside') {
-        setPosition({
-          left: clampLeft(rect.right + gap),
-          top: Math.max(GUTTER, Math.min(rect.top, maxTop)),
-        });
-      } else if (rect) {
-        const left =
+        left = x;
+        top = y <= maxTop ? y : y - height;
+      } else if (!rect) {
+        return;
+      } else if (placement === 'beside') {
+        left = rect.right + gap;
+        top = Math.min(rect.top, maxTop);
+      } else {
+        left =
           placement === 'end'
             ? rect.right - width
             : placement === 'center'
@@ -151,14 +167,12 @@ export function AnchoredMenu({
         const below = rect.bottom + gap;
         const flip =
           below > maxTop && rect.top > window.innerHeight - rect.bottom;
-        setPosition({
-          left: clampLeft(left),
-          top: Math.max(
-            GUTTER,
-            flip ? rect.top - height - gap : Math.min(below, maxTop),
-          ),
-        });
+        top = flip ? rect.top - height - gap : Math.min(below, maxTop);
       }
+      setPosition({
+        left: Math.max(GUTTER, Math.min(left, maxLeft)),
+        top: Math.max(GUTTER, top),
+      });
     };
     place();
     let frame: number | undefined;
@@ -191,115 +205,116 @@ export function AnchoredMenu({
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
   if (!open && !keepMounted) return null;
+  const dismissBackdrop = (event: { stopPropagation(): void }) => {
+    event.stopPropagation();
+    onClose?.();
+  };
+  const releaseBackdrop = (event: PointerEvent<HTMLButtonElement>) => {
+    if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
+    pressedBackdrop.current = null;
+    if (event.type === 'pointerup') dismissBackdrop(event);
+    else onClose?.();
+  };
   const backdropLayer =
     layer === '--layer-toolbar-menu' ? '--layer-navigation' : layer;
-  return (
-    <ResponsiveDialogSurface anchored>
+  const panel = (
+    <OverlayLayerContext.Provider value={overlay}>
+      {/** biome-ignore lint/a11y/noStaticElementInteractions: A context menu owns the native context-menu gesture on its panel. */}
+      {/** biome-ignore lint/a11y/useAriaPropsSupportedByRole: The caller selects a named popup role. */}
       <div
-        className="anchored-menu__overlay"
-        data-no-dock-drag=""
-        hidden={!open}
-      >
-        {backdropLabel && (
-          <button
-            type="button"
-            className={`anchored-menu__backdrop header-menu__dismiss-backdrop ${backdropClassName}`.trim()}
-            tabIndex={-1}
-            aria-label={backdropLabel}
-            style={{
-              zIndex:
-                raisedLayer === null
-                  ? `calc(var(${backdropLayer}) - 1)`
-                  : raisedLayer - 1,
-            }}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              // Context menus may open on the right-button press. Its release
-              // belongs to that gesture, even when it lands on our backdrop.
-              pressedBackdrop.current =
-                event.button > 0 ? null : (event.pointerId ?? 0);
-            }}
-            onPointerUp={(event) => {
-              if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
-              pressedBackdrop.current = null;
-              event.stopPropagation();
-              onClose();
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose();
-            }}
-            onPointerCancel={(event) => {
-              if (pressedBackdrop.current !== (event.pointerId ?? 0)) return;
-              pressedBackdrop.current = null;
-              onClose();
-            }}
-            onContextMenu={(event) => event.preventDefault()}
-          />
-        )}
-        <OverlayLayerContext.Provider value={overlay}>
-          {/** biome-ignore lint/a11y/noStaticElementInteractions: A context menu owns the native context-menu gesture on its panel. */}
-          {/** biome-ignore lint/a11y/useAriaPropsSupportedByRole: The caller selects a named popup role. */}
-          <div
-            {...panelProps}
-            ref={menuRef}
-            className={`anchored-menu__panel ${panelProps.className ?? ''}`.trim()}
-            role={role}
-            aria-label={label}
-            tabIndex={role === 'tooltip' ? undefined : -1}
-            data-surface={open ? 'menu' : undefined}
-            data-escape-owner={open ? '' : undefined}
-            data-positioned={placement || at ? '' : undefined}
-            style={{
-              ...style,
-              ...((placement || at) && position),
-              position: 'fixed',
-              zIndex: raisedLayer ?? `var(${layer})`,
-            }}
-            onKeyDown={dismissOnEscape}
-            onClickCapture={(event) => {
-              const target = event.target;
-              const item =
-                target instanceof Element &&
-                target.closest(
-                  '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
-                );
-              const trigger = returnFocusTarget ?? opener.current;
-              const panel = event.currentTarget;
-              if (
-                !(item instanceof HTMLElement) ||
-                !trigger ||
-                !panel.contains(item) ||
-                item.matches(':disabled, [aria-disabled="true"]')
-              )
-                return;
-              // The next surface captures focus before the menu's cleanup runs.
-              focusHandoff.current = trigger;
-              try {
-                trigger.focus({ preventScroll: true });
-              } finally {
-                focusHandoff.current = null;
+        {...panelProps}
+        ref={menuRef}
+        className={`anchored-menu__panel ${panelProps.className ?? ''}`.trim()}
+        role={role}
+        aria-label={label}
+        tabIndex={focusOnOpen ? -1 : undefined}
+        data-surface={open && onClose ? 'menu' : undefined}
+        data-escape-owner={open && onClose ? '' : undefined}
+        data-positioned={placement || at ? '' : undefined}
+        style={
+          externalPosition
+            ? style
+            : {
+                ...style,
+                ...((placement || at) && position),
+                position: 'fixed',
+                zIndex: raisedLayer ?? `var(${layer})`,
               }
-              requestAnimationFrame(() => {
-                if (
-                  document.activeElement === trigger &&
-                  panel.isConnected &&
-                  panel.contains(item) &&
-                  !panel.closest('[hidden]')
-                )
-                  item.focus({ preventScroll: true });
-              });
-            }}
-            onMouseDown={(event) => {
-              // A portalled submenu is still inside its host menu. Keep
-              // legacy document-level mouse-away listeners from closing it.
-              event.stopPropagation();
-            }}
-            onContextMenu={at ? (event) => event.preventDefault() : undefined}
-          />
-        </OverlayLayerContext.Provider>
-      </div>
-    </ResponsiveDialogSurface>
+        }
+        onKeyDown={dismissOnEscape}
+        onClickCapture={(event) => {
+          const target = event.target;
+          const item =
+            target instanceof Element &&
+            target.closest(
+              '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
+            );
+          const trigger = returnFocusTarget ?? opener.current;
+          const panel = event.currentTarget;
+          if (
+            !(item instanceof HTMLElement) ||
+            !trigger ||
+            !panel.contains(item) ||
+            item.matches(':disabled, [aria-disabled="true"]')
+          )
+            return;
+          // The next surface captures focus before the menu's cleanup runs.
+          focusHandoff.current = trigger;
+          try {
+            trigger.focus({ preventScroll: true });
+          } finally {
+            focusHandoff.current = null;
+          }
+          requestAnimationFrame(() => {
+            if (
+              document.activeElement === trigger &&
+              panel.isConnected &&
+              panel.contains(item) &&
+              !panel.closest('[hidden]')
+            )
+              item.focus({ preventScroll: true });
+          });
+        }}
+        onMouseDown={(event) => {
+          // A portalled submenu is still inside its host menu. Keep
+          // legacy document-level mouse-away listeners from closing it.
+          if (!externalPosition) event.stopPropagation();
+        }}
+        onContextMenu={at ? (event) => event.preventDefault() : undefined}
+      />
+    </OverlayLayerContext.Provider>
   );
+  if (inline) return panel;
+  const content = (
+    <div className="anchored-menu__overlay" data-no-dock-drag="" hidden={!open}>
+      {backdropLabel && (
+        <button
+          type="button"
+          className={`anchored-menu__backdrop header-menu__dismiss-backdrop ${backdropClassName}`.trim()}
+          tabIndex={-1}
+          aria-label={backdropLabel}
+          style={{
+            zIndex:
+              raisedLayer === null
+                ? `calc(var(${backdropLayer}) - 1)`
+                : raisedLayer - 1,
+          }}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            // Context menus may open on the right-button press. Its release
+            // belongs to that gesture, even when it lands on our backdrop.
+            pressedBackdrop.current =
+              event.button > 0 ? null : (event.pointerId ?? 0);
+          }}
+          onPointerUp={releaseBackdrop}
+          onClick={dismissBackdrop}
+          onPointerCancel={releaseBackdrop}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      )}
+      {panel}
+    </div>
+  );
+  return <ResponsiveDialogSurface anchored>{content}</ResponsiveDialogSurface>;
 }

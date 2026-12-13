@@ -37,6 +37,7 @@ type ForegroundInput = {
    */
   expectedCredential?: import('@kontourai/station-contracts/execution-target').ExpectedCredentialSelection;
   projectSlug?: string;
+  startWorkspaceMode?: import('@kontourai/station-contracts/workspace-isolation').WorkspaceIsolationMode;
   conversationId?: string;
   requestedModel?: string | null;
   requestedProviderOptions?: Record<string, unknown>;
@@ -188,6 +189,7 @@ async function foregroundRequest(input: ForegroundInput) {
     );
   const local =
     input.initialChatMemoryMode ||
+    input.startWorkspaceMode ||
     !input.projectSlug ||
     input.executionAgentId ||
     input.executionOnCurrentStation;
@@ -230,6 +232,9 @@ async function foregroundRequest(input: ForegroundInput) {
           }
         : {}),
     },
+    ...(input.startWorkspaceMode
+      ? { startWorkspaceMode: input.startWorkspaceMode }
+      : {}),
     message: input.message,
     ...(input.mcpPromptOrigin
       ? { mcpPromptOrigin: input.mcpPromptOrigin }

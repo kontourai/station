@@ -19,9 +19,14 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { UsageLimitBanner } from '../components/chat-dock/UsageLimitBanner';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { readSnoozes } from '../utils/activity-snooze-store';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const API = 'http://localhost:3242';
 const THREAD = 'limited-session';
+const WARNING_NAMESPACE = 'usage-limit-warning-test';
 const NOW = new Date('2026-09-24T21:00:00.000Z');
 const RESET_AT = '2026-09-24T23:00:00.000Z';
 
@@ -140,7 +145,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function renderBanner(props: { active?: boolean; eventCount?: number } = {}) {
+function renderBanner(
+  props: {
+    active?: boolean;
+    eventCount?: number;
+    hiddenWarnings?: boolean;
+  } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -148,17 +159,33 @@ function renderBanner(props: { active?: boolean; eventCount?: number } = {}) {
     const { active = true, eventCount = 1 } = { ...props, ...extra };
     return (
       <QueryClientProvider client={queryClient}>
-        <UsageLimitBanner
-          apiBase={API}
-          scope={undefined}
-          session={
-            {
-              id: THREAD,
-              usageLimitStopped: active ? true : undefined,
-            } as never
-          }
-          summary={{ threadId: THREAD, eventCount } as never}
-        />
+        <HiddenWarningsPreviewContext.Provider
+          value={props.hiddenWarnings ?? false}
+        >
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: WARNING_NAMESPACE,
+              observation: null,
+            }}
+          >
+            <UsageLimitBanner
+              apiBase={API}
+              scope={undefined}
+              session={{
+                id: THREAD,
+                title: 'Weekly planning',
+                usageLimitStopped: active ? true : undefined,
+              }}
+              summary={{
+                threadId: THREAD,
+                eventCount,
+                updatedAt: NOW.toISOString(),
+              }}
+            />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
       </QueryClientProvider>
     );
   };
@@ -168,6 +195,27 @@ function renderBanner(props: { active?: boolean; eventCount?: number } = {}) {
     rerenderWith: (extra: typeof props) => view.rerender(ui(extra)),
   };
 }
+
+test('hides the usage limit until its reset changes', async () => {
+  const view = renderBanner({ hiddenWarnings: true });
+  await screen.findByText('Usage limit reached');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More usage limit actions' }),
+  );
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Hide until it changes' }),
+  );
+
+  const listed = { name: 'Show again: Usage limit reached · Weekly planning' };
+  expect(screen.queryByText('Usage limit reached')).toBeNull();
+  expect(screen.getByRole('button', listed)).toBeTruthy();
+  answers.read = () => ({
+    recovery: projection({ dueAt: '2026-09-25T01:00:00.000Z' }),
+  });
+  view.rerenderWith({ eventCount: 2 });
+  expect(await screen.findByText('Usage limit reached')).toBeTruthy();
+  expect(screen.queryByRole('button', listed)).toBeNull();
+});
 
 const banner = () => screen.findByTestId('usage-limit-banner');
 const button = (name: string) => screen.queryByRole('button', { name });
@@ -290,7 +338,7 @@ describe('UsageLimitBanner (#3157)', () => {
         autoResume: undefined,
       }),
     });
-    renderBanner();
+    renderBanner({ hiddenWarnings: true });
     const element = await banner();
     expect(element.textContent).toContain('Usage limit reached');
     expect(element.textContent).not.toMatch(/Resets?\s\d/);
@@ -300,6 +348,11 @@ describe('UsageLimitBanner (#3157)', () => {
     expect(screen.queryByRole('button', { name: /^Resume at/ })).toBeNull();
     expect(button('Resume now')).not.toBeNull();
     expect(button("Don't resume")).toBeNull();
+    const more = button('More usage limit actions');
+    if (more) fireEvent.click(more);
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide until it changes' }),
+    ).toBeNull();
   });
 
   test('Resume now dispatches the resume and then shows only that it is resuming', async () => {
@@ -352,15 +405,13 @@ describe('UsageLimitBanner (#3157)', () => {
         url: `${API}/api/orchestration/sessions/${THREAD}/usage-limit/resume-at-reset`,
       },
     ]);
-    expect(
-      JSON.parse(localStorage.getItem('station.activity.snoozed') ?? '{}'),
-    ).toEqual({ [THREAD]: Date.parse(RESET_AT) });
+    expect(readSnoozes(Date.now(), WARNING_NAMESPACE)).toEqual({
+      [THREAD]: Date.parse(RESET_AT),
+    });
     // Don't resume clears the snooze again.
     fireEvent.click(button("Don't resume") as HTMLElement);
     await waitFor(() =>
-      expect(
-        JSON.parse(localStorage.getItem('station.activity.snoozed') ?? '{}'),
-      ).toEqual({}),
+      expect(readSnoozes(Date.now(), WARNING_NAMESPACE)).toEqual({}),
     );
   });
 
