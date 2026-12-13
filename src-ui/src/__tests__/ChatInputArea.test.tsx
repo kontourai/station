@@ -13,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import type React from 'react';
-import { createRef, useRef, useState } from 'react';
+import { createRef, useCallback, useRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -30,6 +30,10 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
+import {
+  openChatPermissionCommand,
+  useChatPermissionCommand,
+} from '../components/command-palette-chat';
 import { ChatStatusPill } from '../components/status/ChatStatusPill';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { useAutocompleteState } from '../hooks/useAutocompleteState';
@@ -40,6 +44,12 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
   APPEARANCE_HOOKS.find((hook) => hook.id === id)!.selector;
+
+vi.mock('../hooks/orchestration/chatForeground', async (original) => ({
+  ...(await original<typeof import('../hooks/orchestration/chatForeground')>()),
+  isChatInForeground: ({ chatKey }: { chatKey?: string }) =>
+    chatKey === 'permission-picker-chat',
+}));
 
 const fetchConversationInventory = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -3332,4 +3342,45 @@ describe('ChatInputArea: Send while a file is uploading', () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
   });
+});
+
+function PermissionPickerHarness() {
+  const [query, setQuery] = useState<string | null>(null);
+  const command = useChatPermissionCommand(true);
+  const open = useCallback(() => setQuery(''), []);
+  return (
+    <>
+      {command && (
+        <button
+          type="button"
+          onClick={() => openChatPermissionCommand(command)}
+        >
+          Open permissions command
+        </button>
+      )}
+      <ChatInputArea
+        {...chatInputAreaProps({
+          sessionId: 'permission-picker-chat',
+          executionEngineId: 'claude',
+          executionMode: 'external',
+          agentConnectionId: 'claude',
+          modelQuery: query,
+          onModelOpen: open,
+          onModelClose: () => setQuery(null),
+        })}
+      />
+    </>
+  );
+}
+
+test('the closed picker registers the palette permission command and opens focused on approvals', async () => {
+  render(<PermissionPickerHarness />);
+  expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open permissions command' }),
+  );
+  const picker = await screen.findByRole('dialog', { name: 'Agent & model' });
+  expect(document.activeElement).toBe(
+    within(picker).getByRole('button', { name: /^Approval mode:/ }),
+  );
 });

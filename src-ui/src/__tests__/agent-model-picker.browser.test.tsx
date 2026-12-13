@@ -98,7 +98,33 @@ test.each([360, 390, 412])(
       const picker = page.getByRole('dialog', { name: 'Agent & model' });
       const options = picker.getByRole('button', { name: 'Options ›' });
       await options.waitFor();
-      expect((await options.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const rail = picker.getByRole('navigation', { name: 'Agents' });
+      const agent = rail.getByRole('button', { name: 'Codex', exact: true });
+      const row = picker.getByRole('button', {
+        name: 'Model 149',
+        exact: true,
+      });
+      const approval = picker.getByRole('button', { name: 'Approvals' });
+      for (const target of [options, agent, row, approval])
+        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const [favorites, current] = await Promise.all([
+        rail.getByRole('button', { name: 'Favorites' }).boundingBox(),
+        agent.boundingBox(),
+      ]);
+      expect(favorites!.y).toBe(current!.y);
+      expect(favorites!.x + favorites!.width).toBeLessThanOrEqual(current!.x);
+      await picker.evaluate(async (panel) => {
+        await Promise.allSettled(
+          panel.getAnimations().map((animation) => animation.finished),
+        );
+      });
+      const footerBefore = await approval.boundingBox();
+      await picker
+        .getByRole('region', { name: 'Models' })
+        .evaluate((region) => {
+          region.scrollTop = region.scrollHeight;
+        });
+      expect(await approval.boundingBox()).toEqual(footerBefore);
       await options.tap();
       await picker.getByRole('group', { name: 'Effort' }).waitFor();
       await picker.getByRole('button', { name: '‹ Models' }).tap();

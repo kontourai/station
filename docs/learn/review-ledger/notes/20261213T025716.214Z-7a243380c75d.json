@@ -1,0 +1,9 @@
+{
+  "revision": "308010a66f7de3045ed7f866d768d32276d4c055",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked pointer focus restoration for the direct reply chip. The composer retains its active draft as the picker return target while keyboard activation returns to the chip.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked pointer focus restoration for the direct reply chip. The composer retains its active draft as the picker return target while keyboard activation returns to the chip.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
