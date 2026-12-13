@@ -68,6 +68,7 @@ import {
   automationChatHeldFromRequest,
   automationChatHeldReadRefusal,
   automationChatHeldStartRefusal,
+  automationChatHoldAppliesToRequest,
   scheduleRunHeldFromRequest,
 } from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
@@ -14787,6 +14788,8 @@ export function configureRuntimeRoutes(
       readableEventOwnerIds: readableMonitoringOwnerIds,
       heldFromRequest: (request, sessionId) =>
         automationChatHeldFromRequest(automationChatHold, request, sessionId),
+      holdAppliesToRequest: (request) =>
+        automationChatHoldAppliesToRequest(automationChatHold, request),
       canReadMonitoringEvent: (event, authority) => {
         const sessionId = monitoringSessionIdentity(event);
         return sessionId

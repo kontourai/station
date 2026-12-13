@@ -37,6 +37,22 @@ export function automationChatHeldFromRequest(
 }
 
 /**
+ * #5869: whether the hold applies to this request at all: a Station Control
+ * caller, an Agent request with no caller identity, or a request a paired
+ * Station forwarded. A person in the app and Station's own server code are
+ * not held to it.
+ */
+export function automationChatHoldAppliesToRequest(
+  hold: Pick<AutomationChatHoldReader, 'peerStationRequest'> | undefined,
+  request: Request,
+): boolean {
+  if (!hold) return false;
+  const authority = stationControlRequestAuthority(request);
+  if (authority) return authority.kind !== 'server';
+  return hold.peerStationRequest(request);
+}
+
+/**
  * #5869: whether this request is a held chat's own Agent sending work into
  * `targetId`, a conversation outside its chat and delegates.
  */

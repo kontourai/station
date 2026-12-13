@@ -19,7 +19,10 @@ import {
   type StationControlRequestAuthority,
 } from '../../../security/station-control-request-authority.js';
 import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
-import { automationChatHeldFromRequest } from '../../automation-chat-held-refusal.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHoldAppliesToRequest,
+} from '../../automation-chat-held-refusal.js';
 
 // Built at runtime so no literal credential assignment appears in source:
 // a redaction test needs secret-SHAPED input, and the repo's pre-commit
@@ -404,14 +407,25 @@ describe('Monitoring Routes', () => {
         'gen_ai.conversation.id': 'plain-session',
         'station.reasoning.text': 'plain reasoning marker',
       },
+      {
+        'gen_ai.conversation.id': 'plain-session',
+        'station.reasoning.text': 'second plain marker',
+      },
+      // A turn with no conversation yet writes a content row naming none.
+      { 'station.reasoning.text': 'unattributed reasoning marker' },
     ];
+    const asked: string[] = [];
     const view = (authority: StationControlRequestAuthority | undefined) => {
       const deps = createMockDeps();
       deps.queryEventsFromDisk.mockResolvedValue(rows);
       const routes = createMonitoringRoutes({
         ...deps,
-        heldFromRequest: (request: Request, sessionId: string) =>
-          automationChatHeldFromRequest(hold, request, sessionId),
+        heldFromRequest: (request: Request, sessionId: string) => {
+          asked.push(sessionId);
+          return automationChatHeldFromRequest(hold, request, sessionId);
+        },
+        holdAppliesToRequest: (request: Request) =>
+          automationChatHoldAppliesToRequest(hold, request),
       } as any);
       const request = (path: string) => {
         const raw = new Request(`http://station.test${path}`);
@@ -426,7 +440,13 @@ describe('Monitoring Routes', () => {
       await json(await other.request('/events?start=2026-01-01')),
     );
     expect(history).toContain('plain reasoning marker');
+    expect(history).toContain('second plain marker');
     expect(history).not.toContain('held reasoning marker');
+    expect(history).not.toContain('unattributed reasoning marker');
+    // Each Session is asked once for the request, though history matches
+    // every row twice.
+    expect(asked.sort()).toEqual(['plain-session', 'rule-session']);
+    asked.length = 0;
     const live = await other.request('/events');
     await new Promise((resolve) => setTimeout(resolve, 0));
     for (const row of rows) other.deps.monitoringEvents.emit('event', row);
@@ -439,6 +459,8 @@ describe('Monitoring Routes', () => {
     );
     expect(payload).toContain('plain reasoning marker');
     expect(payload).not.toContain('held reasoning marker');
+    expect(payload).not.toContain('unattributed reasoning marker');
+    expect(asked.sort()).toEqual(['plain-session', 'rule-session']);
 
     for (const authority of [caller('rule-session'), undefined]) {
       const admitted = view(authority);
@@ -448,6 +470,12 @@ describe('Monitoring Routes', () => {
         ),
       ).toContain('held reasoning marker');
     }
+    // A person still reads a content row that names no Session.
+    expect(
+      JSON.stringify(
+        await json(await view(undefined).request('/events?start=2026-01-01')),
+      ),
+    ).toContain('unattributed reasoning marker');
   });
 
   test('hosted monitoring fails closed for unbound content but retains generic health', async () => {

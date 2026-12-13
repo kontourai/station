@@ -58,6 +58,13 @@ export interface MonitoringDeps {
    * and the live stream. Absent: no row is held.
    */
   heldFromRequest?: (request: Request, sessionId: string) => boolean;
+  /**
+   * #5869: whether this request is an Agent's (or a paired Station's) that
+   * the hold applies to. A content row that names no Session (a turn with no
+   * conversation yet) cannot be shown to belong to an ordinary chat, so it
+   * is left out for such a request. Absent: no such row is left out.
+   */
+  holdAppliesToRequest?: (request: Request) => boolean;
   activeAgents: Map<string, MonitoringAgent>;
   agentStats: Map<
     string,
@@ -420,18 +427,47 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       authority,
       deps,
     );
-    // #5869: a held chat's rows are left out for another chat's Agent. A
-    // read that throws leaves the row out.
+    // #5869: a held chat's rows are left out for another chat's Agent, and
+    // so is a content row that names no Session. Each Session is asked once
+    // per request (history) or per stream (live); a read that throws leaves
+    // the row out. A telemetry producer's row is an outside agent's, not a
+    // Station chat's.
     const request = c.req.raw;
+    const heldSessions = new Map<string, boolean>();
+    let unattributedWithheld: boolean | undefined;
     const heldRow = (event: unknown) => {
       if (!deps.heldFromRequest) return false;
+      if (
+        event &&
+        typeof event === 'object' &&
+        K.TELEMETRY_PRODUCER in (event as Record<string, unknown>)
+      )
+        return false;
       const sessionId = monitoringSessionIdentity(event);
-      if (!sessionId) return false;
-      try {
-        return deps.heldFromRequest(request, sessionId);
-      } catch {
-        return true;
+      if (!sessionId) {
+        if (!isContentBearingMonitoringEvent(event)) return false;
+        if (unattributedWithheld === undefined) {
+          try {
+            unattributedWithheld =
+              deps.holdAppliesToRequest?.(request) === true;
+          } catch {
+            unattributedWithheld = true;
+          }
+        }
+        return unattributedWithheld;
       }
+      const known = heldSessions.get(sessionId);
+      if (known !== undefined) return known;
+      let held: boolean;
+      try {
+        held = deps.heldFromRequest(request, sessionId);
+      } catch {
+        held = true;
+      }
+      // Bounded for a long-lived stream; a cleared entry is asked again.
+      if (heldSessions.size >= 1024) heldSessions.clear();
+      heldSessions.set(sessionId, held);
+      return held;
     };
 
     // If time range specified, return historical events as JSON
