@@ -96,3 +96,9 @@
     font-size: var(--k-text-sm);
   }
 }
+.device-lab select {
+  padding-inline-end: var(--k-space-6);
+}
+.device-lab__row > label {
+  flex: 1;
+}
