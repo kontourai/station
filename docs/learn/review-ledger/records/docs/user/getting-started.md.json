@@ -346,7 +346,9 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/views/account/GuestTaskHistory.tsx"
   ],
 
   "checks": [

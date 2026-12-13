@@ -44,8 +44,16 @@ permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
-operator's response. The Viewer must see both messages. The Commenter
-returns from the Task to its Project and the Project list, then reopens
+operator's response. The Viewer must see both messages.
+The [reading check](../../tests/helpers/guest-task-reading.ts) puts both
+readers at the start of a long Chat. The operator posts another message.
+Both readers keep their place, the Commenter keeps a selected draft and
+the Viewer keeps selected message text. **New messages** takes each reader
+to the end independently by keyboard or touch. Returning from the Brief
+and refreshing the Task must restore the Commenter's place and draft
+when access still holds. Repeat at 390 and 1440 pixels in each saved theme.
+
+The Commenter returns from the Task to its Project and the Project list, then reopens
 the same Brief with the keyboard. The unpublished Task must stay absent.
 The Project must offer **My access** without making an administration request
 or showing a panel about controls the Commenter cannot use.

@@ -184,9 +184,7 @@ test('opens only the clicked shared Task human history and document', async () =
   expect(screen.queryByRole('button', { name: 'Shared planning' })).toBeNull();
   expect(screen.getByText('@Planner')).toBeTruthy();
   expect(screen.queryByText(/\*\*@Planner/)).toBeNull();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   expect(await screen.findByText('Second page message')).toBeTruthy();
   expect(
     screen.getAllByText('Project member', { selector: 'strong' }),
@@ -315,6 +313,80 @@ test('a different Project’s writable room cannot authorize a guest reply', asy
   expect(
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),
   ).toBeNull();
+});
+
+test('only new shared messages signal activity on the Brief without taking the reply draft', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let throughSeq = 1;
+  const first = history('Existing message');
+  const records = [...first.records];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      return success({
+        ...first,
+        records,
+        checkpoint: { ...first.checkpoint, throughSeq },
+      });
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  const field = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  await waitFor(() => expect(stream).toBeDefined());
+  field.focus();
+  fireEvent.change(field, { target: { value: 'Private draft' } });
+  const signal = () =>
+    stream.enqueue(new TextEncoder().encode('event: changed\ndata: {}\n\n'));
+  throughSeq++;
+  signal();
+  await waitFor(() =>
+    expect(
+      client.getQueriesData({
+        queryKey: ['guest-shared-task-history'],
+      })[0]?.[1],
+    ).toMatchObject({
+      pages: [{ checkpoint: { throughSeq } }],
+    }),
+  );
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  throughSeq++;
+  records.push({
+    ...history('New shared message').records[0]!,
+    sequence: throughSeq,
+  });
+  signal();
+  const chat = await screen.findByRole('tab', {
+    name: 'Chat, needs attention',
+  });
+  expect(screen.queryByText('New shared message')).toBeNull();
+  expect(document.activeElement).toBe(field);
+  expect(screen.getByDisplayValue('Private draft')).toBe(field);
+  fireEvent.click(chat);
+  expect(await screen.findByText('New shared message')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
 });
 
 test('a live Brief update preserves focus and draft until access is withdrawn', async () => {
@@ -743,16 +815,22 @@ test('a wrong-scope document snapshot closes the shared Project detail', async (
 
 test('a publication refresh closes selected leaf content when sharing disappears', async () => {
   let published = true;
+  let release!: () => void;
+  const checking = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const onScopeLost = vi.fn();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const path = new URL(input).pathname;
       if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
+      if (path.endsWith('/shared-work')) {
+        if (!published) await checking;
         return success(
           published ? [summary('project-a', 'alpha', 'Shared planning')] : [],
         );
+      }
       if (path.endsWith('/history'))
         return success(history('Initially shared'));
       if (path.endsWith('/document')) return success({ kind: 'unavailable' });
@@ -767,6 +845,9 @@ test('a publication refresh closes selected leaf content when sharing disappears
   expect(await screen.findByText('Initially shared')).toBeTruthy();
   published = false;
   fireEvent.click(screen.getByRole('button', { name: 'Refresh shared Tasks' }));
+  await screen.findByRole('status', { name: 'Checking Task access' });
+  expect(screen.queryByText('Initially shared')).toBeNull();
+  release();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(screen.queryByText('Initially shared')).toBeNull();
 });
@@ -829,38 +910,42 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   expect(screen.queryByText('Shared Task content is unavailable.')).toBeNull();
 });
 
-test('guest keeps admitted rows on a page failure and Retry uses the same cursor', async () => {
+test('a later page stays discoverable without false activity and retries with the same cursor', async () => {
   let pageAttempts = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const url = new URL(input),
-        path = url.pathname;
-      if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
-        return success([summary('project-a', 'alpha', 'Shared planning')]);
-      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
-      if (path.endsWith('/history')) {
-        if (!url.searchParams.has('cursor'))
-          return success({
-            ...history('Retained **decision**'),
-            hasMore: true,
-            nextCursor: 'fixed-two',
-          });
-        expect(url.searchParams.get('cursor')).toBe('fixed-two');
-        if (++pageAttempts === 1) return new Response(null, { status: 503 });
-        return success({
-          ...history('Next decision'),
-          records: history('Next decision').records.map((row) => ({
-            ...row,
-            sequence: 2,
-          })),
+  let throughSeq = 1;
+  const first = history('Retained **decision**');
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(new ReadableStream(), {
+          headers: { 'Content-Type': 'text/event-stream' },
         });
-      }
-      throw Error(`Unexpected fixture request ${path}`);
-    }),
-  );
-  mount();
+      const checkpoint = { ...first.checkpoint, throughSeq };
+      if (!url.searchParams.has('cursor'))
+        return success({
+          ...first,
+          checkpoint,
+          hasMore: throughSeq > 1,
+          nextCursor: throughSeq > 1 ? 'fixed-two' : undefined,
+        });
+      expect(url.searchParams.get('cursor')).toBe('fixed-two');
+      if (++pageAttempts === 1) return new Response(null, { status: 503 });
+      return success({
+        ...first,
+        checkpoint,
+        records: [{ ...history('Next decision').records[0]!, sequence: 2 }],
+      });
+    }
+    throw Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
@@ -868,13 +953,22 @@ test('guest keeps admitted rows on a page failure and Retry uses the same cursor
   expect(
     await screen.findByText('decision', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  throughSeq++;
+  await client.refetchQueries({ queryKey: ['guest-shared-task-history'] });
+  const more = await screen.findByRole('button', {
+    name: 'Load more messages',
+  });
+  const list = screen.getByRole('list', { name: 'Shared history records' });
+  expect(list.nextElementSibling).toBe(more);
+  expect(pageAttempts).toBe(0);
+  expect(screen.queryByText('New messages')).toBeNull();
+  expect(screen.queryByText('Next decision')).toBeNull();
+  fireEvent.click(more);
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(screen.getByRole('list').textContent).toContain('Retained decision');
-  expect(await screen.findByText('Next decision')).toBeTruthy();
+  expect(list.textContent).toContain('Retained decision');
+  expect(await within(list).findByText('Next decision')).toBeTruthy();
   expect(pageAttempts).toBe(2);
+  expect(screen.queryByText('Load more messages')).toBeNull();
 });
 
 test.each(['legacy', 'default', 'typing'])(

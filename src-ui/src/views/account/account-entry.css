@@ -512,9 +512,6 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.account-entry__guest-home--task .task-room-guest__tabs {
-  margin-block-end: 0;
-}
 .account-entry__guest-home--task
   .account-entry__shared-task-detail
   :is(.account-entry__shared-document, .account-entry__shared-history) {
@@ -529,4 +526,28 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+.guest-history__navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-block-size: 44px;
+}
+.task-room-guest .guest-history__navigation .task-room-guest__tabs {
+  margin-block-end: 0;
+  flex: 1;
+  min-inline-size: 0;
+}
+.guest-history__navigation .button {
+  min-block-size: 44px;
+}
+.guest-history__messages {
+  block-size: clamp(12rem, 42svh, 32rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.guest-history__messages:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-space-1);
 }

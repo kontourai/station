@@ -16,6 +16,7 @@ import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
 import { checkGuestPresence } from './helpers/guest-task-presence';
+import { checkGuestReading } from './helpers/guest-task-reading';
 import {
   allocateLiveStation,
   approveGuestBrowserOnHost,
@@ -594,8 +595,8 @@ test.describe
         browser,
         live.uiPort,
       );
-      const setGuestTheme = (theme: 'light' | 'dark') =>
-        guest.evaluate((value) => {
+      const setGuestTheme = (theme: 'light' | 'dark', page: Page = guest) =>
+        page.evaluate((value) => {
           localStorage.setItem(
             'station-device-settings-v1',
             JSON.stringify({ version: 2, values: { theme: value } }),
@@ -1103,9 +1104,17 @@ test.describe
         await expect(
           viewer.getByText('Viewer reply must be refused'),
         ).toHaveCount(0);
-        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await expect(replyBox).toHaveValue('One more thing');
         await replyBox.fill('');
+        await checkGuestReading(
+          operator,
+          guest,
+          viewer,
+          setGuestTheme,
+          capture,
+          expectEndAction,
+        );
+        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
         const checkPicker = async (
           button: Locator,
