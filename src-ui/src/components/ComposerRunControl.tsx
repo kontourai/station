@@ -34,6 +34,8 @@ import './ComposerRunControl.css';
 /** One setup entry point for replies and every start surface. Picker owners stay mounted. */
 export function ComposerRunControl({
   label,
+  agentLabel,
+  modelLabel,
   effort,
   icon,
   engineId,
@@ -46,6 +48,8 @@ export function ComposerRunControl({
   triggerRef,
 }: {
   label: string;
+  agentLabel?: string;
+  modelLabel?: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
   effort?: string;
   icon: ReactNode;
@@ -82,8 +86,11 @@ export function ComposerRunControl({
       ? cloneElement(icon, { fallbackGlyph: true })
       : icon || <AgentGlyph />;
   const separator = label.lastIndexOf(' · ');
+  const displayedModel =
+    modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
+  const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
   // Effort qualifies a Model, so it is shown only beside one.
-  const shownEffort = separator < 0 ? undefined : effort;
+  const shownEffort = displayedModel ? effort : undefined;
   const contentId = useId();
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
@@ -162,20 +169,20 @@ export function ComposerRunControl({
           className="composer-run-control"
           caption={null}
           value={
-            separator < 0 ? (
+            !displayedModel ? (
               label
             ) : (
               <span className="composer-run-control__label">
                 {/* The Agent's own mark names it; the scarce text goes to the
                     Model. The accessible name keeps the full label. */}
-                {!icon && (
+                {!icon && displayedAgent && (
                   <span className="composer-run-control__agent">
-                    {label.slice(0, separator)}
+                    {displayedAgent}
                     {' · '}
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {label.slice(separator + 3)}
+                  {displayedModel}
                 </span>
                 {shownEffort && (
                   <span className="composer-run-control__effort">

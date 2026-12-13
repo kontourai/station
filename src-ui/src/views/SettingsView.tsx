@@ -47,8 +47,8 @@ import { PageCallout } from '../components/PageCallout';
 import type { SectionNavItem } from '../components/SectionNav';
 import {
   describeReadFailure,
-  Empty,
   ErrorState,
+  FilteredEmpty,
   Skeleton,
   SkeletonBlock,
 } from '../components/state';
@@ -348,6 +348,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   });
   const [showResetModal, setShowResetModal] = useState(false);
   const [customizeReplySignature, setCustomizeReplySignature] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
@@ -1134,6 +1135,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         <div className="section-nav-rail">
           <SettingsSectionNav
             overviewEnabled={overviewEnabled}
+            searchRef={searchRef}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             activeSection={activeSection}
@@ -1195,7 +1197,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     <>
       {searchQuery.trim() && visibleSections.size === 0 && (
         <div role="status">
-          <Empty label={`No settings match “${searchQuery}”.`} />
+          <FilteredEmpty
+            query={searchQuery}
+            title={`No settings match “${searchQuery}”.`}
+            clearLabel="Clear search"
+            onClear={() => {
+              setSearchQuery('');
+              searchRef.current?.focus();
+            }}
+          />
         </div>
       )}
       {stationReadOnly &&
@@ -1580,11 +1590,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               page); color themes and accents live on Appearance. */}
               <PageRow
                 {...settingsRow('theme')}
-                description="Switch light and dark here. System mode and color themes are on the Appearance page."
+                description="Switch between light and dark here. Choose system mode, colors, text size and density in Appearance."
                 control={
                   <span className="settings__appearance-controls">
                     <ThemeToggle />
-                    <OpenAppearanceButton forRow="Theme" />
+                    <OpenAppearanceButton
+                      section={
+                        /\b(text|font|size)\b/i.test(searchQuery)
+                          ? 'text'
+                          : 'theme'
+                      }
+                    />
                   </span>
                 }
               />
@@ -1618,36 +1634,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               />
               <PageRow
                 {...settingsRow('accent-color')}
-                description="Choose an accent on the Appearance page."
-                control={<OpenAppearanceButton forRow="Accent color" />}
+                description="Set the color of buttons, links and focus outlines."
+                control={<OpenAppearanceButton section="accent" />}
               />
             </Section>
           )}
 
-          {/* #2144 decision 2: Chat owns the rows that decide what a chat
-        LOOKS and BEHAVES like on this device. Two of them moved here
-        from Appearance (their ids, and therefore every `highlight=`
-        deep link, are unchanged); the other five had a device-settings
-        contract row and no Settings row at all, so Settings' own search
-        returned nothing for "reasoning" or "diff".
-
-        Only THREE of those five had the gear panel as their one
-        surface — Show reasoning, Show tool details and Auto-hide chat
-        dock. The panel has never offered the diff rows; those were
-        changed from `DiffPanel`'s own toolbar, which the note beside
-        them names.
-
-        Every one of these surfaces writes the SAME device-settings key
-        through the same store, so none of them is a copy of another's
-        state: the gear panel is a shortcut to the handful used
-        mid-conversation, `DiffPanel`'s toolbar to the two that only
-        mean anything over a diff, and Settings is where all of them
-        have a home and a search term.
-
-        The icon is one already on the glyph-coverage allowlist rather
-        than a new one: that list is recorded debt (#1704 is shrinking
-        it), so a section arriving with its own pictogram would grow it
-        for decoration. A speech bubble would have. */}
           {sectionVisible('chat') && (
             <Section icon="◇" title="Chat" id="section-chat">
               {/* The personal override falls back to the saved Station default below. */}
@@ -1772,8 +1764,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('smooth-answer-reveal')}
                 description="Show text as it arrives, at a steady pace, or in larger updates between actions."
                 control={
-                  <select
-                    className="editor-select"
+                  <Select
                     aria-label={settingsRow('smooth-answer-reveal').title}
                     value={answerDeliveryModeOf(
                       featureSettings?.smoothReveal,
@@ -1792,7 +1783,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 }
               />
               <PageRow
@@ -1894,8 +1885,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('diff-style')}
                 description="Show changes in one column or side by side."
                 control={
-                  <select
-                    className="editor-select"
+                  <Select
                     aria-label={settingsRow('diff-style').title}
                     value={diffStyle}
                     onChange={(event) => {
@@ -1906,7 +1896,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   >
                     <option value="unified">Unified</option>
                     <option value="split">Side by side</option>
-                  </select>
+                  </Select>
                 }
               />
               <PageRow
@@ -2092,6 +2082,7 @@ function SettingsSectionNav({
   activeSection,
   hrefForSection,
   navigateToSection,
+  searchRef,
   searchQuery,
   onSearchChange,
 }: {
@@ -2099,6 +2090,7 @@ function SettingsSectionNav({
   activeSection: string;
   hrefForSection: (section: string) => string;
   navigateToSection: (section: string) => void;
+  searchRef: React.Ref<HTMLInputElement>;
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
@@ -2128,6 +2120,7 @@ function SettingsSectionNav({
       onNavigate={choosePage}
     >
       <input
+        ref={searchRef}
         type="search"
         className="settings__search"
         placeholder="Search settings…"

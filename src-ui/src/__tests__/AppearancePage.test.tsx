@@ -116,6 +116,24 @@ afterEach(() => {
 });
 
 describe('Appearance page', () => {
+  test.each(['accent', 'text'])(
+    'Settings opens the %s control with keyboard focus',
+    (section) => {
+      const previous = window.location.href;
+      try {
+        window.history.replaceState({}, '', `/appearance?section=${section}`);
+        renderPage();
+        const target = document.getElementById(`appearance-${section}`);
+        expect(target?.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement?.matches('button, input:checked')).toBe(
+          true,
+        );
+      } finally {
+        window.history.replaceState({}, '', previous);
+      }
+    },
+  );
+
   test('lists every catalog theme as one radio group, Station selected by default', () => {
     renderPage();
     const radios = within(gallery()).getAllByRole('radio');
