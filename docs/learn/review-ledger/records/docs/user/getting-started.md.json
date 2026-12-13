@@ -346,7 +346,13 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkFollowUp.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkDetail.tsx",
+
+    "tests/work-follow-up.spec.ts"
   ],
 
   "checks": [
