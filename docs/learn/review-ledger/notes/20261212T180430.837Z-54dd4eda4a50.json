@@ -1,0 +1,17 @@
+{
+  "revision": "ffb0c9d516b97cb64e06dc9e409bd971fc54886e",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Git status request and the workspace diff caller. The optional base comparison runs only inside the admitted Git status snapshot and does not change diff scope, path rules, or writes.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the mounted coding route and isolated verification guidance. The optional status field uses the existing server mount, authentication boundary, and snapshot reader. The existing development commands and verification lanes still apply.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK referral and authenticated request guidance against the optional base comparison. The existing endpoint, authentication, and path admission continue to apply.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the status hook still sends the original location by default. Details opts in at the same endpoint with the inspector scope. The response has a named compared ref and distinct unresolved state.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/projectData.ts","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Details to the Station-scoped checkout status request. The documented Project remote base uses the locally recorded origin default ref, with counts withheld when unresolved.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the stable SDK route and optional response field against the linked reference. No new package entry point or underlying SDK authority is introduced.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -24,7 +24,6 @@ import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-work
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
-import { execGit } from '../src-server/utils/git-exec';
 import { DIALOG_HISTORY_KEY } from '../src-ui/src/components/dialog-history';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalEvents';
 import { buildLongSessionTurns } from './fixtures/long-session';
@@ -3306,14 +3305,24 @@ function pullRequestWatchScreens(): Screen[] {
               )
             ).ok(),
           ).toBe(true);
-          // The developer's checkout can have several distinct remotes.
-          // Give the real repository resolver one unambiguous GitHub source.
-          const repository = test.info().outputPath(projectSlug);
-          mkdirSync(repository, { recursive: true });
-          const gitOptions = { cwd: repository, timeout: 5000 };
-          await execGit(['init', '--quiet'], gitOptions);
-          await execGit(
-            ['remote', 'add', 'origin', 'https://github.com/acme/widgets.git'],
+          // Repository discovery requires one unambiguous forge identity.
+          // A contributor's checkout can have no remote or several unrelated ones.
+          const workingDirectory = test.info().outputPath(projectSlug);
+          mkdirSync(workingDirectory, { recursive: true });
+          const gitOptions = {
+            cwd: workingDirectory,
+            windowsHide: true,
+            timeout: 5000,
+          };
+          execFileSyncBounded('git', ['init', '-q', '-b', 'main'], gitOptions);
+          execFileSyncBounded(
+            'git',
+            [
+              'config',
+              '--local',
+              'remote.origin.url',
+              'https://github.com/acme/widgets.git',
+            ],
             gitOptions,
           );
           const project = await projectFixture.request.post(
@@ -3322,7 +3331,7 @@ function pullRequestWatchScreens(): Screen[] {
               data: {
                 name: projectSlug,
                 slug: projectSlug,
-                workingDirectory: repository,
+                workingDirectory,
               },
             },
           );

@@ -93,13 +93,14 @@ function evaluateJobIf(
   context: {
     github: Record<string, unknown>;
     needs?: Record<string, unknown>;
+    steps?: Record<string, unknown>;
     cancelled?: boolean;
   },
 ) {
   const body = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, '$1');
   const stripped = body
     .replace(/'[^']*'/g, '')
-    .replace(/(?:github|needs)(?:\.[A-Za-z_]+)+/g, '')
+    .replace(/(?:github|needs|steps)(?:\.[A-Za-z_-]+)+/g, '')
     .replace(/\b(?:always|cancelled)\(\)|\btrue\b|\bfalse\b/g, '')
     .replace(/==|!=|&&|\|\||[()!\s]/g, '');
   if (stripped) throw new Error(`unsupported expression syntax: ${stripped}`);
@@ -107,15 +108,16 @@ function evaluateJobIf(
     .replace(/\balways\(\)/g, 'true')
     .replace(/\bcancelled\(\)/g, String(Boolean(context.cancelled)))
     .replace(
-      /\b(github|needs)((?:\.[A-Za-z_]+)+)/g,
+      /\b(github|needs|steps)((?:\.[A-Za-z_-]+)+)/g,
       (_m, root: string, path: string) =>
-        `${root}${path.replaceAll('.', '?.')}`,
+        `${root}${path.replace(/\.([A-Za-z_-]+)/g, "?.['$1']")}`,
     )
     .replace(/==/g, '===')
     .replace(/!===/g, '!==');
-  return new Function('github', 'needs', `return (${js});`)(
+  return new Function('github', 'needs', 'steps', `return (${js});`)(
     context.github,
     context.needs ?? {},
+    context.steps ?? {},
   ) as boolean;
 }
 
@@ -1853,10 +1855,13 @@ describe('CI verification workflow contracts', () => {
     // Capture, then the exact diff, as separate steps so a failure names its
     // half; nothing up to the upload may swallow a failure.
     const diffIndex = job.steps.findIndex((step) => step.id === 'diff');
-    expect(job.steps[captureIndex]?.run).toBe('npm run test:e2e:screenshot');
+    expect(job.steps[captureIndex]?.run).toContain(
+      'npm run test:e2e:screenshot -- --screens="$screens"',
+    );
     expect(job.steps[diffIndex]?.if).toBe("steps.capture.outcome == 'success'");
     expect(job.steps[diffIndex]?.run).toBe(
-      'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
+      'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(nightlyJob.steps[nightlyCaptureIndex]?.run).toContain(
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
@@ -1870,7 +1875,8 @@ describe('CI verification workflow contracts', () => {
     );
     expect(assertionsIndex).toBe(diffIndex + 1);
     expect(job.steps[assertionsIndex]?.run).toBe(
-      'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY"',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
+      'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(job.steps[assertionsIndex]?.if).toBe(
       "always() && steps.capture.outcome == 'success'",
@@ -1995,7 +2001,7 @@ describe('CI verification workflow contracts', () => {
     expect(suite).toContain('STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION');
   });
 
-  it('runs browser smoke once, inside fast-checks, on every event', () => {
+  it('keeps browser smoke inside fast-checks on every queue candidate', () => {
     // A second smoke job gated on full-regression (without always()) was
     // skipped on every push and merge_group run and only repeated this step
     // on dispatch. fast-checks runs on dispatch too, so dispatch keeps it.
@@ -2036,6 +2042,18 @@ describe('CI verification workflow contracts', () => {
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
     expect(steps[smoke]['timeout-minutes']).toBe(10);
+    for (const [event, relevant, expected] of [
+      ['merge_group', 'false', true],
+      ['pull_request_target', undefined, true],
+      ['pull_request_target', 'false', false],
+    ] as const) {
+      expect(
+        evaluateJobIf(steps[smoke].if ?? 'true', {
+          github: { event_name: event },
+          steps: { feedback: { outputs: { relevant } } },
+        }),
+      ).toBe(expected);
+    }
     // The upload must follow the smoke and run on its failure, or a red smoke
     // leaves no Playwright report or traces to diagnose.
     const upload = steps.findIndex(
@@ -2162,7 +2180,7 @@ describe('CI verification workflow contracts', () => {
       needs?: string | string[];
       if?: string;
       'timeout-minutes'?: number;
-      strategy?: { 'fail-fast'?: boolean; matrix?: { shard?: unknown } };
+      strategy?: { 'fail-fast'?: string; matrix?: { shard?: unknown } };
       steps?: Step[];
     };
     const jobs = (load(workflow('ci.yml')) as { jobs: Record<string, Job> })
@@ -2242,7 +2260,19 @@ describe('CI verification workflow contracts', () => {
     expect(jobs['full-regression'].needs).toEqual(['classify', 'fast-checks']);
 
     const shard = jobs['fast-checks-shard'];
-    expect(shard.strategy?.['fail-fast']).toBe(false);
+    for (const event of [
+      'pull_request_target',
+      'merge_group',
+      'push',
+      'workflow_dispatch',
+    ]) {
+      expect(
+        evaluateJobIf(String(shard.strategy?.['fail-fast']), {
+          github: { event_name: event },
+        }),
+        event,
+      ).toBe(event === 'merge_group');
+    }
     expect(shard.strategy?.matrix?.shard).toEqual(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       "${{ fromJSON(needs.fast-checks-plan.outputs.shards || '[1,2,3,4]') }}",
@@ -3274,7 +3304,7 @@ describe('CI verification workflow contracts', () => {
     expect(ios.step.run).toContain('fail_closed');
   });
 
-  it('runs the bounded Windows floor on every PR head from base-controlled hosted policy', () => {
+  it('runs the Windows floor for queue candidates and relevant PRs from base-controlled hosted policy', () => {
     const windows = workflow('windows-pr-verification.yml');
     const document = load(windows) as {
       jobs: Record<
@@ -3360,7 +3390,22 @@ describe('CI verification workflow contracts', () => {
     expect(resourceStaging?.run).toBe(
       'npm run test:focused -- scripts/__tests__/windows-resource-staging.test.ts scripts/__tests__/tauri-context.test.ts',
     );
-    expect(resourceStaging?.if).toBeUndefined();
+    for (const step of floorJob.steps.filter((step) =>
+      step.run?.startsWith('npm run '),
+    )) {
+      const runs = (event: string, relevant?: string, rust = 'false') =>
+        evaluateJobIf(step.if ?? 'true', {
+          github: { event_name: event },
+          steps: {
+            feedback: { outputs: { relevant } },
+            rust_relevance: { outputs: { relevant: rust } },
+          },
+        });
+      expect(runs('merge_group', 'false')).toBe(true);
+      expect(runs('pull_request_target')).toBe(true);
+      expect(runs('pull_request_target', 'false', 'true')).toBe(true);
+      expect(runs('pull_request_target', 'false')).toBe(false);
+    }
     const relevance = floorJob.steps.find(
       (step) => step.id === 'rust_relevance',
     );
