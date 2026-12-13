@@ -39,7 +39,48 @@ afterEach(async () => {
   }
 });
 
+const posture = {
+  observedAt: '2026-12-08T00:00:00.000Z',
+  managedApprovalCeiling: 'auto',
+  approvalGuardian: { enabled: true, mode: 'enforce' },
+  unattendedGrants: {
+    available: true,
+    activeCount: 2,
+    revokedCount: 1,
+  },
+  confinement: null,
+  auditLog: {
+    valid: true,
+    eventCount: 3,
+    headSeq: 3,
+    headHmac: 'a'.repeat(64),
+  },
+};
+
 describe('station security CLI', () => {
+  test.each([
+    { confinement: { engines: 'unknown' } },
+    { auditLog: { success: true, data: posture.auditLog } },
+  ])(
+    'rejects malformed nested posture data before printing JSON (%j)',
+    async (override) => {
+      activeServer = await startMockServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({ success: true, data: { ...posture, ...override } }),
+        );
+      });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await expect(
+        runSecurityCommand(
+          activeServer.baseUrl,
+          parseCoreArgs(['posture', '--json']),
+        ),
+      ).rejects.toThrow(/Invalid security (posture|verification) response/);
+      expect(log).not.toHaveBeenCalled();
+    },
+  );
+
   test('posture prints live posture JSON and human summary', async () => {
     activeServer = await startMockServer((req, res) => {
       expect(req.url).toBe('/api/security/posture');
@@ -47,23 +88,7 @@ describe('station security CLI', () => {
       res.end(
         JSON.stringify({
           success: true,
-          data: {
-            observedAt: '2026-12-08T00:00:00.000Z',
-            managedApprovalCeiling: 'auto',
-            approvalGuardian: { enabled: true, mode: 'enforce' },
-            unattendedGrants: {
-              available: true,
-              activeCount: 2,
-              revokedCount: 1,
-            },
-            confinement: null,
-            auditLog: {
-              valid: true,
-              eventCount: 3,
-              headSeq: 3,
-              headHmac: 'a'.repeat(64),
-            },
-          },
+          data: posture,
         }),
       );
     });

@@ -3,11 +3,14 @@
  * and tamper-evident HMAC-chained security audit log.
  */
 
+import { parseConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
+import { isConcreteApprovalMode } from '@kontourai/station-contracts/provider';
 import {
   clampSecurityAuditLimit,
   isSecurityAuditEvent,
   type SecurityAuditEvent,
   type SecurityAuditVerificationResult,
+  type SecurityAuditVerifyProblem,
   type SecurityPostureSummary,
 } from '@kontourai/station-contracts/security-audit';
 import {
@@ -18,36 +21,18 @@ import {
   requirePositional,
 } from './core-api.js';
 
-function unwrapEnvelope(payload: unknown, endpoint: string): unknown {
-  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
-    const record = payload as Record<string, unknown>;
-    if ('success' in record && 'data' in record) {
-      return record.data;
-    }
-    return payload;
-  }
-  if (Array.isArray(payload)) {
-    return payload;
-  }
-  throw new Error(
-    `Unexpected response from ${endpoint} (the target Station may be too old or incompatible).`,
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const VALID_VERIFY_PROBLEMS: ReadonlySet<string> = new Set([
+const VALID_VERIFY_PROBLEMS: readonly SecurityAuditVerifyProblem[] = [
   'missing-key',
   'corrupt-json',
   'invalid-entry',
   'seq-gap',
   'chain-break',
   'hmac-mismatch',
-]);
-
-const VALID_APPROVAL_MODES: ReadonlySet<string> = new Set([
-  'ask',
-  'auto',
-  'never',
-]);
+];
 
 /** Strip C0/DEL/C1 control characters before printing untrusted fields to a terminal. */
 function sanitizeTerminalText(text: string): string {
@@ -56,16 +41,17 @@ function sanitizeTerminalText(text: string): string {
 }
 
 function parseVerificationResult(
-  raw: unknown,
+  record: unknown,
   endpoint: string,
 ): SecurityAuditVerificationResult {
-  const data = unwrapEnvelope(raw, endpoint);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  if (!isRecord(record)) {
     throw new Error(
       `Invalid security verification response from ${endpoint} (expected object).`,
     );
   }
-  const record = data as Record<string, unknown>;
+  const problem = VALID_VERIFY_PROBLEMS.find(
+    (value) => value === record.problem,
+  );
   if (
     typeof record.valid !== 'boolean' ||
     typeof record.eventCount !== 'number' ||
@@ -75,9 +61,7 @@ function parseVerificationResult(
     !Number.isInteger(record.headSeq) ||
     record.headSeq < 0 ||
     typeof record.headHmac !== 'string' ||
-    (record.problem !== undefined &&
-      (typeof record.problem !== 'string' ||
-        !VALID_VERIFY_PROBLEMS.has(record.problem))) ||
+    (record.problem !== undefined && problem === undefined) ||
     (record.failedLine !== undefined &&
       (typeof record.failedLine !== 'number' ||
         !Number.isInteger(record.failedLine) ||
@@ -88,35 +72,41 @@ function parseVerificationResult(
       `Invalid security verification response from ${endpoint}: missing or invalid verification fields.`,
     );
   }
-  return record as unknown as SecurityAuditVerificationResult;
+  return {
+    valid: record.valid,
+    eventCount: record.eventCount,
+    headSeq: record.headSeq,
+    headHmac: record.headHmac,
+    problem,
+    failedLine: record.failedLine,
+    detail: record.detail,
+  };
 }
 
 function parsePostureResponse(
-  raw: unknown,
+  record: unknown,
   endpoint: string,
 ): SecurityPostureSummary {
-  const data = unwrapEnvelope(raw, endpoint);
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  if (!isRecord(record)) {
     throw new Error(
       `Invalid security posture response from ${endpoint} (expected object).`,
     );
   }
-  const record = data as Record<string, unknown>;
-  const guardian = record.approvalGuardian as
-    | Record<string, unknown>
-    | undefined;
-  const unattended = record.unattendedGrants as
-    | Record<string, unknown>
-    | undefined;
+  const guardian = record.approvalGuardian;
+  const unattended = record.unattendedGrants;
   const ceiling = record.managedApprovalCeiling;
+  const confinement =
+    record.confinement === null
+      ? null
+      : parseConfinementPreflight(record.confinement);
   if (
     typeof record.observedAt !== 'string' ||
-    (ceiling !== null &&
-      (typeof ceiling !== 'string' || !VALID_APPROVAL_MODES.has(ceiling))) ||
-    !guardian ||
+    (ceiling !== null && !isConcreteApprovalMode(ceiling)) ||
+    confinement === undefined ||
+    !isRecord(guardian) ||
     typeof guardian.enabled !== 'boolean' ||
     (guardian.mode !== 'review' && guardian.mode !== 'enforce') ||
-    !unattended ||
+    !isRecord(unattended) ||
     typeof unattended.available !== 'boolean' ||
     (unattended.activeCount !== undefined &&
       (typeof unattended.activeCount !== 'number' ||
@@ -132,15 +122,25 @@ function parsePostureResponse(
       `Invalid security posture response from ${endpoint} (the target Station may be too old).`,
     );
   }
-  parseVerificationResult(record.auditLog, `${endpoint}#auditLog`);
-  return record as unknown as SecurityPostureSummary;
+  return {
+    observedAt: record.observedAt,
+    managedApprovalCeiling: ceiling,
+    approvalGuardian: { enabled: guardian.enabled, mode: guardian.mode },
+    unattendedGrants: {
+      available: unattended.available,
+      activeCount: unattended.activeCount,
+      revokedCount: unattended.revokedCount,
+      error: unattended.error,
+    },
+    confinement,
+    auditLog: parseVerificationResult(record.auditLog, `${endpoint}#auditLog`),
+  };
 }
 
 function parseAuditEventsResponse(
-  raw: unknown,
+  data: unknown,
   endpoint: string,
 ): SecurityAuditEvent[] {
-  const data = unwrapEnvelope(raw, endpoint);
   if (!Array.isArray(data) || !data.every(isSecurityAuditEvent)) {
     throw new Error(
       `Invalid security audit events response from ${endpoint} (expected array of SecurityAuditEvent).`,
