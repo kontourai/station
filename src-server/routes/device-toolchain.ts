@@ -208,7 +208,9 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
   app.get('/toolchain', async (c) => {
     const caller = await resolveDeviceCaller(deps.access, c.req.raw, 'view');
     if (!caller) return c.json(denied, 403);
-    const data = redactStatus(await deps.service.status(), caller);
+    const recheck = c.req.query('recheck') === '1';
+    if (recheck && caller.kind !== 'operator') return c.json(denied, 403);
+    const data = redactStatus(await deps.service.status({ recheck }), caller);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     return c.json({ success: true, data });
   });

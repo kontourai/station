@@ -107,8 +107,19 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 
-.device-setup__platform--ready {
-  border-color: var(--success-border, var(--border-primary));
+.device-setup__ffmpeg {
+  display: grid;
+  gap: var(--k-space-2);
+  justify-items: start;
+}
+
+.device-setup__platform > .button {
+  align-self: flex-start;
+}
+
+.device-setup__platform,
+.device-setup__status {
+  overflow-wrap: anywhere;
 }
 
 .device-setup .button,

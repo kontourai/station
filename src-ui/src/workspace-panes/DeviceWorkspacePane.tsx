@@ -79,6 +79,7 @@ import {
   DeviceImmersiveActions,
   NEXT_ORIENTATION,
 } from './device/DeviceImmersiveActions';
+import { useDeviceSetupDialog } from './device/DeviceSetupEntry';
 import type { DeviceToolsView } from './device/DeviceToolsDrawer';
 import {
   type DevicePaneSelection,
@@ -214,8 +215,6 @@ export function DeviceWorkspacePane() {
   );
 }
 
-const PLATFORM_LABEL = { ios: 'iOS', android: 'Android' } as const;
-
 const osLabel = deviceOsLabel;
 
 /**
@@ -281,6 +280,22 @@ function DeviceWorkspacePaneSurface({
   requestScope,
 }: {
   requestScope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
+  const { openSetup, dialog } = useDeviceSetupDialog(requestScope);
+  return (
+    <>
+      <DevicePaneContent requestScope={requestScope} onSetup={openSetup} />
+      {dialog}
+    </>
+  );
+}
+
+function DevicePaneContent({
+  requestScope,
+  onSetup,
+}: {
+  requestScope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  onSetup: () => void;
 }) {
   // D12: device shares are per Project. Every device request names the
   // Project this pane is in, so a Project admin reaches the devices the
@@ -663,6 +678,12 @@ function DeviceWorkspacePaneSurface({
       </div>
     );
 
+  const manageDevices =
+    hostId === 'local' && inventory.data?.canManageDevices === true ? (
+      <Button size="sm" onClick={onSetup}>
+        Manage devices
+      </Button>
+    ) : null;
   const state = inventory.data?.state;
   const hostFailure = inventory.data?.failure;
   if (state === 'unavailable' && hostFailure) {
@@ -681,7 +702,11 @@ function DeviceWorkspacePaneSurface({
       return (
         <div className="device-pane">
           {hostPicker}
-          <DeviceSetupSlot failure={hostFailure} requestScope={requestScope} />
+          <DeviceSetupSlot
+            onSetup={onSetup}
+            failure={hostFailure}
+            requestScope={requestScope}
+          />
         </div>
       );
     const copy = DEVICE_HOST_FAILURE_COPY[hostFailure];
@@ -693,9 +718,12 @@ function DeviceWorkspacePaneSurface({
           title={copy.title}
           description={copy.description}
           action={
-            <Button size="sm" onClick={() => void inventory.refetch()}>
-              Refresh devices
-            </Button>
+            <div className="device-pane__picker-actions">
+              {manageDevices}
+              <Button size="sm" onClick={() => void inventory.refetch()}>
+                Refresh devices
+              </Button>
+            </div>
           }
         />
       </div>
@@ -726,6 +754,7 @@ function DeviceWorkspacePaneSurface({
             : 'Devices'}
         </h2>
         <div className="device-pane__picker-actions">
+          {manageDevices}
           <Button
             size="sm"
             onClick={() => {
@@ -752,6 +781,7 @@ function DeviceWorkspacePaneSurface({
           openDeviceIds={openDeviceIds}
           pending={pending}
           platform={platform}
+          partial={state === 'partial'}
         />
       ))}
     </div>
@@ -793,12 +823,14 @@ function DeviceHostPicker({
 }
 
 function DeviceGroup({
+  partial,
   platform,
   devices,
   openDeviceIds,
   pending,
   onOpen,
 }: {
+  partial: boolean;
   platform: MobileDevicePlatform;
   devices: MobileDeviceSummary[];
   openDeviceIds: ReadonlySet<string>;
@@ -820,8 +852,12 @@ function DeviceGroup({
       {ordered.length === 0 ? (
         <Empty
           variant="compact"
-          label={EMPTY_GROUP[platform].label}
-          description={EMPTY_GROUP[platform].hint}
+          label={partial ? 'Discovery incomplete' : EMPTY_GROUP[platform].label}
+          description={
+            partial
+              ? 'Refresh devices to check this platform again.'
+              : EMPTY_GROUP[platform].hint
+          }
         />
       ) : (
         <ul className="device-pane__rows">
@@ -835,8 +871,7 @@ function DeviceGroup({
               <li className="device-pane__row" key={id}>
                 <span className="device-pane__row-name">{device.name}</span>
                 <span className="device-pane__row-meta">
-                  {PLATFORM_LABEL[device.platform]} · {device.runtime} ·{' '}
-                  {device.booted ? 'Running' : 'Stopped'}
+                  {osLabel(device)} · {device.booted ? 'Running' : 'Stopped'}
                   {inSession ? ' · Open in a session' : ''}
                 </span>
                 {/* D12: every listed device is one this caller may start

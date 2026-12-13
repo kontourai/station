@@ -32,6 +32,20 @@ Limits, refusal codes, the single-frame API and evidence live in the
    Station needs no separate Node.js installation. If an install fails, setup
    keeps the reason across restarts; a tool that is turned on but missing
    shows **Install**.
+4. Choose **Continue**. Station checks the tools on this machine and lists
+   running, starting and stopped devices. If the tools are present but the
+   list is empty, add an iOS runtime in **Xcode → Settings → Components**
+   and a simulator in **Window → Devices and Simulators**, or use **Create
+   device** in Android Studio’s **Device Manager** and download a system image.
+   You can use either platform on its own.
+5. Choose **Check again** after making changes. This refreshes the tool checks
+   and device list together. If discovery is incomplete, check again before
+   creating another device. Continue to choose whether Agents can control
+   devices, then select **Done**.
+
+To return to setup, choose **Manage devices** in the local Device picker.
+With **Developer tools** enabled, the operator can also open it from
+**Settings → Advanced → Browser & devices**.
 
 To use another machine as a device host, turn on **Developer tools**
 (Settings → Advanced), then add it under **Settings → Advanced → Device
@@ -67,14 +81,17 @@ the device from the last position set in Station.
 
 ## Share a device and give Agents access
 
-Devices belong to the operator. In **Settings → Advanced → Browser & devices**,
-**Open device setup** lets the operator:
+Devices belong to the operator. Choose **Manage devices** in the local
+picker and continue through setup.
 
-- share a device with a Project, so that Project's admins and owners can view
-  and drive it;
-- turn on agent device access, so bound Agents can use the `device_*` tools
-  (except a session whose network Station restricts, which is never given
-  them: a device has its own network, outside that session's sandbox).
+- Share a device with a Project so its admins and owners can view and drive it.
+- Turn on agent device access to let bound Agents use the `device_*` tools.
+  Sessions with network restrictions never receive these tools because a
+  device has its own network outside the session's sandbox.
+
+For a running Android emulator, Station checks which virtual device is
+using its port. If the sharing status is unknown, choose **Check sharing**
+before making changes.
 
 Turning agent access off also revokes Agents' current access. See
 [Agent tools](../reference/browser-and-devices.md#view-control-and-end-a-session)

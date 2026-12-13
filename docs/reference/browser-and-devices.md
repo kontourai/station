@@ -653,6 +653,14 @@ integrity records live in the toolchain source; a setup response is not proof
 that every platform prerequisite is ready. Disabling the managed helper stops
 it and withdraws that choice while retaining its installed files.
 
+The [setup wizard](../../src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx)
+compares platform prerequisites with the local helper’s inventory. On the
+simulator step, **Check again** requests `GET /api/mobile-devices/toolchain?recheck=1`
+and refreshes the inventory. Only the operator can request a fresh check.
+Ordinary status reads reuse platform checks for up to 30 seconds. Concurrent
+checks with the same configuration share a pending probe. Partial discovery
+does not establish that a platform has no devices.
+
 **Android SDK location** (`androidSdkPath`) names the Android SDK folder for
 the readiness check, `adb` lookups and the managed helper's launch
 environment. Each reads it from live configuration when it runs, so a saved
