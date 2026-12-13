@@ -1,0 +1,7 @@
+{
+  "revision": "916111bd4f0007f2adc029c1cad6d02d3877aef4",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked ChatDock’s shortcut registrations, chat palette, tab closing and inspector focus against the keyboard guide. More → Work selects an inspector tab through the existing controls. It adds no key binding and leaves the documented chat navigation and editing keys unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}
