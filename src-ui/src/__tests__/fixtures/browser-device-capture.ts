@@ -11,6 +11,7 @@ import { ToastProvider } from '../../contexts/ToastContext';
 import BrowserPane from '../../workspace-panes/browser-pane/BrowserPane';
 import { DeviceWorkspacePane } from '../../workspace-panes/DeviceWorkspacePane';
 import '../../components/chat/chat.css';
+import '../../components/control-surfaces.css';
 import '../../index.css';
 
 // This is a controlled HTTP component fixture, not a Station boot or device host.

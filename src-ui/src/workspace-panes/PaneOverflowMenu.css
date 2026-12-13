@@ -2,7 +2,7 @@
    A pane can sit in the dock, so the menu takes the dock-owned popover
    layer rather than the page one beneath the dock. */
 .pane-menu {
-  min-width: 14rem;
+  min-width: min(14rem, calc(100vw - 16px));
   overflow-y: auto;
   z-index: var(--layer-surface-popover);
 }
@@ -53,4 +53,4 @@
 
 /* The danger ink is the menu family's (index.css `.menu-row.pane-menu__row--danger`). */
 
-/* The 44px touch floor for `.menu-row` is the shared one (chat.css). */
+/* The 44px touch floor for `.menu-row` lives in control-surfaces.css. */

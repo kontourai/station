@@ -24,6 +24,7 @@ import {
   join,
   relative,
   resolve,
+  sep,
 } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import {
@@ -1220,18 +1221,23 @@ test('Capture and Retry: widths and themes', async () => {
     const core = dirname(require.resolve('playwright-core/package.json'));
     const metadata = JSON.parse(
       readFileSync(join(core, 'browsers.json'), 'utf8'),
-    ) as { browsers: Array<{ name: string; revision: string }> };
-    expect(
-      metadata.browsers.find((entry) => entry.name === 'chromium')?.revision,
-    ).toBe('1248');
-    const platformDirectory =
-      process.platform === 'win32'
-        ? 'chrome-win64/chrome.exe'
-        : process.platform === 'darwin'
-          ? 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
-          : 'chrome-linux64/chrome';
-    const installation = join(core, '.local-browsers/chromium-1248');
-    const executable = join(installation, platformDirectory);
+    ) as {
+      browsers: Array<{
+        name: string;
+        revision: string;
+        browserVersion: string;
+      }>;
+    };
+    const pinned = metadata.browsers.find((entry) => entry.name === 'chromium');
+    if (!pinned || !/^\d+$/.test(pinned.revision) || !pinned.browserVersion)
+      throw new Error('Playwright does not identify its Chromium build.');
+    const installation = join(
+      core,
+      '.local-browsers',
+      `chromium-${pinned.revision}`,
+    );
+    const executable = chromium.executablePath();
+    expect(executable.startsWith(installation + sep)).toBe(true);
     expect(
       existsSync(join(installation, 'INSTALLATION_COMPLETE')),
       'Existing path0 Chromium installation',
@@ -1275,6 +1281,7 @@ test('Capture and Retry: widths and themes', async () => {
       timeout: 20_000,
     });
     browserVersion = browser.version();
+    expect(browserVersion).toBe(pinned.browserVersion);
     const variants = [
       { width: 390, height: 844, theme: 'dark' },
       { width: 390, height: 844, theme: 'light' },

@@ -213,7 +213,10 @@ export function PaneOverflowMenu({
     const height = Math.max(chromeHeight, Math.min(menu.height, maxHeight));
     setStyle({
       position: 'fixed',
-      right: Math.max(EDGE_PX, window.innerWidth - trigger.right),
+      left: Math.max(
+        EDGE_PX,
+        Math.min(trigger.right, window.innerWidth - EDGE_PX) - menu.width,
+      ),
       top: Math.max(
         viewportTop,
         Math.min(
