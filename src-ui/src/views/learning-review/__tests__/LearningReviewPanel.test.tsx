@@ -140,6 +140,13 @@ test('real Project review renders evidence and receipts, and an activation ackno
   );
   expect(screen.getByText(/receipt-propose/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Action'), {
+    target: { value: 'retire' },
+  });
+  expect(
+    screen.getByText(/Earlier Task briefs keep the instructions they received/),
+  ).toBeTruthy();
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Action'), {
     target: { value: 'activate' },
   });
   expect(screen.getByText('demo · project-id')).toBeTruthy();

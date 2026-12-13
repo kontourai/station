@@ -600,7 +600,7 @@ function ProjectLearningReview({
                   {action === 'retire' && (
                     <p>
                       Retiring stops future use. Earlier Task briefs keep the
-                      guidance they received.
+                      instructions they received.
                     </p>
                   )}
                   {action === 'evaluate' && (
