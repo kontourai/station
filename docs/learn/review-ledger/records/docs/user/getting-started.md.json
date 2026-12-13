@@ -352,7 +352,9 @@
 
     "src-ui/src/components/home/__tests__/found-engines.test.ts",
 
-    "src-ui/src/components/home/__tests__/FoundEngines.test.tsx"
+    "src-ui/src/components/home/__tests__/FoundEngines.test.tsx",
+
+    "src-ui/src/components/home/first-run-start.tsx"
   ],
 
   "checks": [
