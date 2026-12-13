@@ -30,7 +30,7 @@ export function AutomationChatMarker({ held }: { held: boolean }) {
 export function AutomationChatChip() {
   return (
     <span
-      className="automation-chat-chip"
+      className="automation-chat-held"
       data-testid="automation-chat-chip"
       title={AUTOMATION_CHAT_HELD_REASON}
     >

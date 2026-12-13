@@ -8,7 +8,7 @@
 }
 
 /* The header chip: never squeezes the title beside it. */
-.automation-chat-chip {
+.automation-chat-held {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
