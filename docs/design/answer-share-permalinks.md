@@ -259,24 +259,16 @@ The account and shared-answer pages use the same lazy loading component.
 `SharedAnswerBoundary` loads the answer and its stylesheet only on demand.
 Its **Reload** action restores the captured link fragment before refreshing.
 
-That boundary is eager on purpose (security review L-1): it has to exist to
-catch the share page's own chunk failing to load. Without it, a failed chunk
-fetch and a throw inside the page both rendered the same blank document, and
-those mean opposite things to a recipient. It carries no stylesheet and styles
-its fallback inline — the one place in this change that departs from the
-repo's CSS-class preference, because the failure it reports is precisely the
-one where the page's stylesheet may not have loaded either.
+The recovery boundary ships in the entry bundle (security review L-1). Its
+inline layout keeps **Reload** usable even if the reader's stylesheet fails
+to load. A display failure alone tells the reader nothing about expiry or
+revocation. Station checks the link again on reload.
 
-**Correction to what "standalone" buys** (security review L-2): the share page
-does not avoid downloading the operator's application. Only
-`SharedAnswerView` is lazy — `main.tsx` still statically imports `App` and the
-whole provider tree, so a share recipient's browser downloads and executes the
-entire operator bundle and merely does not *render* it. What the standalone
-mount does buy is real and narrower: no `OnboardingGate` credential
-requirement, and no `PersistQueryClientProvider`, so nothing of the operator's
-data is fetched or written to the recipient's IndexedDB. Making the recipient's
-download proportional to what they are shown needs the app tree behind its own
-lazy boundary; recorded below.
+The browser still downloads the operator application because `main.tsx`
+statically imports `App` (security review L-2). On `/share`, React mounts
+the reader outside `OnboardingGate` and `PersistQueryClientProvider`. The
+reader can open a single answer without signing in or adding that answer to
+the operator's persisted query cache.
 
 ## 7. Revocation and the operator's surfaces
 
