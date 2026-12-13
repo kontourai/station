@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"station-routes row now names isLoopbackOrUnspecifiedHost and isLoopbackOrUnspecifiedUrl, pure helpers exported from station-routes.ts and used by pairingRoutes.ts, DevicePairingPanel.tsx and pairing-endpoint-check-route.ts.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

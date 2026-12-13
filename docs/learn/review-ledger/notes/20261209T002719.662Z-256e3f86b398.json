@@ -1,0 +1,31 @@
+{
+  "revision": "a5c28cd092f408e3f66890bf43057ea8a517fb83",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed how the preview route opens and retries its selected chat. Chats tracks its own lookup lifecycle, retains its URL when a lookup settles without opening, and uses the same authorization, scoped opener, canonical history replacement and conversation surface. Legacy dock hydration, placement, composer, pane host and plugin navigation continue to use their existing paths.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted Chats route case for an unavailable Agent catalog. The opening state settles to Retry, which makes a fresh lookup at the same URL. Focused verification and fault injection passed. The existing full-screen dock and required-slot recovery cases remain in the suite.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the mounted Chats route case for an unavailable Agent catalog. The opening state settles to Retry, which makes a fresh lookup at the same URL. Focused verification and fault injection passed. The existing full-screen dock and required-slot recovery cases remain in the suite.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the mounted Chats route case for an unavailable Agent catalog. The opening state settles to Retry, which makes a fresh lookup at the same URL. Focused verification and fault injection passed. The existing full-screen dock and required-slot recovery cases remain in the suite.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the shared cold-open hook with the merge base. The route retry behavior lives in ChatDock; the shared lookup and notification behavior match the base.","inputs":["src-ui/src/components/chat-dock/useChatDockActiveChatSync.ts"]}
+  ]
+}

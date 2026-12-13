@@ -108,7 +108,7 @@ const MERGE_METHOD_LABEL: Partial<Record<PullRequestMergeMethod, string>> = {
 const CHECK_STATE_LABEL: Record<PullRequestCheckState, string> = {
   failure: 'Failed',
   pending: 'Pending',
-  cancelled: 'Cancelled',
+  cancelled: 'Canceled',
   success: 'Passed',
   neutral: 'Neutral',
   skipped: 'Skipped',

@@ -1,0 +1,7 @@
+{
+  "revision": "437bd47bce1595238749242cea6a74cece54e0de",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Edited for #5960. Source identity section: the dirty-folder refusal still applies to every worktree start except the parallel-writer isolate path, and now names up to three changed paths (dirtyRepositoryRefusal, worktree-provisioning-service.ts). Parallel writers section: the isolated child's recorded reason (PARALLEL_WRITER_ISOLATED_REASON) now says the other writer's uncommitted changes are not in its worktree, and uncommitted changes in the busy folder no longer refuse that start (excludeUncommittedSource passed only when parallelWriterDecision.policy is isolate and no worktree grant applies). Checked against the real-git provisioning tests and the delegation binding-regression test, both fault-injected (caller flag removed, service flag ignored) and restored; Task worktrees and foreground starts keep the refusal.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/__tests__/worktree-provisioning-service.test.ts","src-server/services/projects/worktree-provisioning-service.ts"]}
+  ]
+}

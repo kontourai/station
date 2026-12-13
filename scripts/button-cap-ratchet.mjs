@@ -832,6 +832,157 @@ export function scanSource(file, content) {
   return rows;
 }
 
+/**
+ * One filled button per route view. A file under `views/` or `pages/` that is
+ * not itself a dialog may show one `variant="primary"` button (or a
+ * `--primary` class on a plain `<button>`) at a time. Counted statically:
+ * the arms of a ternary are alternatives (the larger arm stands), `&&` counts
+ * its right side, and a dialog, confirmation or sheet inside the file is its
+ * own surface and is not counted. Like the row cap this proves a structural
+ * rule, not what renders.
+ */
+const PRIMARY_PER_VIEW_CAP = 1;
+
+const OWN_SURFACE_TAGS = new Set([
+  'Dialog',
+  'ConfirmModal',
+  'PromptModal',
+  'ResponsiveDialogSurface',
+]);
+const NOT_A_VIEW_FILE = /(?:Modal|Dialog|Sheet|Popover|Menu)[^/]*\.tsx$/;
+
+function isPrimaryButton(node) {
+  const tag = tagNameOf(node);
+  if (tag === 'Button') {
+    const variant = staticAttributeText(node, 'variant');
+    return variant === 'primary';
+  }
+  if (tag === 'button') {
+    return /(?:^|\s)[\w-]*--primary(?:\s|$)/.test(
+      staticAttributeText(node, 'className') ?? '',
+    );
+  }
+  return false;
+}
+
+function primaryCount(node) {
+  if (ts.isConditionalExpression(node)) {
+    return (
+      primaryCount(node.condition) +
+      Math.max(primaryCount(node.whenTrue), primaryCount(node.whenFalse))
+    );
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+  ) {
+    return primaryCount(node.right);
+  }
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+    if (OWN_SURFACE_TAGS.has(tagNameOf(node))) return 0;
+    const own = isPrimaryButton(node) ? 1 : 0;
+    // ActionRow's `primary` slot holds the row's filled action by name.
+    let total = own;
+    ts.forEachChild(node, (child) => {
+      total += primaryCount(child);
+    });
+    return total;
+  }
+  let total = 0;
+  ts.forEachChild(node, (child) => {
+    total += primaryCount(child);
+  });
+  return total;
+}
+
+/** `{ file, count }` when a route view shows more than one primary button. */
+export function scanPrimarySource(file, content) {
+  if (!/(?:^|\/)(?:views|pages)\//.test(file) || NOT_A_VIEW_FILE.test(file))
+    return [];
+  const source = ts.createSourceFile(
+    file,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const [parseError] = source.parseDiagnostics ?? [];
+  if (parseError) throw new Error(`button-cap ratchet could not parse ${file}`);
+  // The most one component can show at once: its largest `return`. A function
+  // with early returns (a loading branch, an error branch, the page) shows
+  // one of them, never the sum. Only module-level functions are components
+  // here; their callbacks are part of what they return.
+  let count = 0;
+  const visitFunction = (fn) => {
+    const returns = [];
+    const collect = (node) => {
+      if (ts.isReturnStatement(node)) {
+        if (node.expression) returns.push(node.expression);
+        return;
+      }
+      if (node !== fn && (ts.isFunctionLike(node) || ts.isClassLike(node)))
+        return;
+      ts.forEachChild(node, collect);
+    };
+    if (fn.body && !ts.isBlock(fn.body)) returns.push(fn.body);
+    else collect(fn);
+    for (const expression of returns)
+      count = Math.max(count, primaryCount(expression));
+  };
+  const visitTop = (node) => {
+    if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node)) {
+      visitFunction(node);
+      return;
+    }
+    if (ts.isFunctionExpression(node)) {
+      visitFunction(node);
+      return;
+    }
+    ts.forEachChild(node, visitTop);
+  };
+  visitTop(source);
+  return count > PRIMARY_PER_VIEW_CAP ? [{ file, count }] : [];
+}
+
+function scanPrimaryFiles(files, readFile) {
+  return files
+    .filter((file) => !isTestFile(file))
+    .flatMap((file) => scanPrimarySource(file, readFile(file)));
+}
+
+/**
+ * The recorded views after a reduction: a view still over the cap keeps the
+ * lower count it has now, and one that conforms (or is gone) is dropped, so the
+ * baseline only goes down and ends `{}`.
+ */
+export function loweredPrimaryViews(found, allowed) {
+  const lowered = {};
+  for (const { file, count } of [...found].sort((a, b) =>
+    a.file < b.file ? -1 : 1,
+  )) {
+    if (allowed[file] !== undefined && count <= allowed[file])
+      lowered[file] = count;
+  }
+  return lowered;
+}
+
+/** Grown or new route views against `{ file: allowed }`; shrunk ones too. */
+export function evaluatePrimary(found, allowed) {
+  const grown = [];
+  const shrunk = [];
+  const seen = new Set();
+  for (const { file, count } of found) {
+    seen.add(file);
+    const limit = allowed[file];
+    if (limit === undefined || count > limit)
+      grown.push({ file, count, limit });
+    else if (count < limit) shrunk.push({ file, count, limit });
+  }
+  for (const [file, limit] of Object.entries(allowed))
+    if (!seen.has(file)) shrunk.push({ file, count: undefined, limit });
+  return { grown, shrunk };
+}
+
 export function scanFiles(files, readFile) {
   return files
     .filter((file) => !isTestFile(file))
@@ -1024,6 +1175,8 @@ function main() {
   }
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
   const baselineRows = groupBaselineEntries(baseline.rows ?? []);
+  const primaryFound = scanPrimaryFiles(files, readFile);
+  const primaryAllowed = baseline.primaryViews ?? {};
 
   if (process.argv.includes('--report')) {
     const sorted = [...rows].sort(
@@ -1042,8 +1195,16 @@ function main() {
   }
 
   const result = evaluate(rows, baselineRows);
+  const primary = evaluatePrimary(primaryFound, primaryAllowed);
 
   if (process.argv.includes('--record')) {
+    if (primary.grown.length > 0) {
+      console.error(
+        'FAIL: --record only lowers the baseline, and these views GREW:',
+      );
+      for (const entry of primary.grown) console.error(`  ${entry.file}`);
+      process.exit(1);
+    }
     if (result.grown.length > 0) {
       console.error(
         'FAIL: --record only lowers the baseline, and these rows GREW:',
@@ -1053,9 +1214,10 @@ function main() {
       process.exit(1);
     }
     const lowered = loweredBaseline(rows, baselineRows);
+    const loweredViews = loweredPrimaryViews(primaryFound, primaryAllowed);
     writeFileSync(
       baselinePath,
-      `${JSON.stringify({ ...baseline, rows: flattenBaselineRows(lowered, baseline.rows ?? []) }, null, 2)}\n`,
+      `${JSON.stringify({ ...baseline, rows: flattenBaselineRows(lowered, baseline.rows ?? []), primaryViews: loweredViews }, null, 2)}\n`,
     );
     console.log(
       `Recorded ${Object.keys(lowered).length} baseline row identity(ies) in ${baselinePath}.`,
@@ -1083,6 +1245,20 @@ function main() {
       );
     }
     console.error(REMEDY);
+    process.exit(1);
+  }
+
+  if (primary.grown.length > 0) {
+    console.error(
+      `\nFAIL: ${primary.grown.length} route view(s) show more than ${PRIMARY_PER_VIEW_CAP} primary button beyond the recorded baseline:\n`,
+    );
+    for (const entry of primary.grown)
+      console.error(
+        `  ${entry.file}\n    ${entry.count} primary buttons${entry.limit === undefined ? ', and the baseline does not record this view' : `, up from the recorded ${entry.limit}`}.`,
+      );
+    console.error(
+      '\nA view has one filled action. Make the others secondary (the default) or ghost,\nor move them into ActionRow overflow. Do not add the view to the baseline `primaryViews`.',
+    );
     process.exit(1);
   }
 

@@ -1,0 +1,33 @@
+{
+  "revision": "b2c2dd83122486c1524fb52739d6534473fb3063",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the cited shortcut guide against the split column registration. The new chords use the existing shortcut registry and device rebinding path. The historical shortcut abstraction findings still describe their original scope.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the Chats page mount to the shared inbox controller and the conversation reader. The updated cold-route assertions cover composition and routing. The registered module and navigation owners continue to apply.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked desktop and phone Chats placement, project slots, the palette, and the new inbox mount. The desktop Chats route uses full inbox rows, the phone uses its existing list and reader flow, and the palette still owns title search.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked Chats placement in the workspace row and the inspector beside its reader or in the shared responsive dialog. Child transcript navigation still uses the chat's ancestor stack and the captured Station connection.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the desktop Chats column, existing phone Back action, and This chat tabs. The inspector uses chat execution identity for the terminal and opens a turn patch by its retained session and turn IDs.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the cited cold hydration suite and built-in Chat mount. The new assertions exercise the Chats route; the required-slot host and plugin renderer admission stay on their existing paths.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the Chats split registration and primary modifier translation. Option arrows use rendered row order, the attention shortcut uses the inbox lane, and Hide chats keeps the current reader mounted.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the cold Chat suite changes against the Inbox and Chat required-slot caller. The new tests cover the built-in preview's inspector and row composition. The Home override and plugin fallback claims have the same owners.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new inspector overlay and desktop width gate against ResponsiveDialogSurface. The cited SplitPaneCompanion inventory fit path still belongs to the existing dock reader.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the inspector reads and turn patch against the bound SDK and checkpoint read adapter. They consume existing endpoints and request scopes. Conversation open, grant checks, and endpoint shapes retain their documented meaning.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the inspector Setup reads and Customize persistence against their owners. Setup observes current engine configuration while Customize writes browser-local section choices. The existing server and Agent config contracts described here have the same inputs.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked chat execution identity and the observed patch link. The link delegates to the checkpoint read for that turn and preserves the distinction between an observed workspace patch and conversation history.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the preview entry, desktop and phone Chats flows, the Details and Setup controls, and the transcript link to an observed patch. This records source and focused-component scope. Live screenshots belong to the bundle qualification.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the ChatWorkspacePane placement gate. The new split is restricted to the desktop Chats route with its preview on. Personal Board chat panes still use the existing owner-scoped conversation composition.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

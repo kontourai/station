@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"packages/connect/README.md","note":"index.ts adds the readPairingCode and PairingCodeReading root exports; the README's root/subpath boundary description (root selects dist, /pairing-deep-link selects source and covers pairing and browser links) remains accurate. No prose change.","inputs":["packages/connect/README.md","packages/connect/src/index.ts"]}
+  ]
+}

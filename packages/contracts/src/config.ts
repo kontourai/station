@@ -126,6 +126,13 @@ export interface AppConfig {
   providerAllowanceReceipts?: Record<string, string | null>;
   /** Opt-in local DNS-SD publication; absent is disabled. */
   lanDiscoveryEnabled?: boolean;
+  /**
+   * Opt-in plain-HTTP listener on this computer's private IPv4 address on
+   * the network it was turned on for, beside a loopback-only API listener
+   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * and `POST /config/lan-listener/network` need the local operator.
+   */
+  lanListenerEnabled?: boolean;
   /** What this Station is called on every device; absent reads as the computer's name. */
   stationName?: string;
   trustedConsentOrigin?: string;
@@ -146,6 +153,8 @@ export interface AppConfig {
   registryTrust?: RegistryTrustConfiguration;
   gitRemote?: string;
   defaultLLMProvider?: string;
+  /** Ordered Station-managed Model Connections to try after each primary. */
+  modelConnectionFallbacks?: Record<string, string[]>;
   defaultEmbeddingProvider?: string;
   defaultEmbeddingModel?: string;
   defaultVectorDbProvider?: string;
@@ -627,16 +636,54 @@ export function templateVariableFormatError(
 
 /** Runtime observation, never persisted as configuration or used as identity. */
 export interface LanDiscoveryStatus {
+  /**
+   * `published-app-origin`: the listener accepts only local connections, so
+   * the advertisement names this Station's one owned HTTPS app address
+   * (`appOrigin`) instead of a LAN address. A client must connect there.
+   */
   state:
     | 'disabled'
     | 'starting'
     | 'published'
+    | 'published-app-origin'
     | 'loopback-only'
     | 'unavailable';
   message: string;
   serviceName?: string;
   port?: number;
   addresses?: string[];
+  /** The HTTPS app address advertised in `published-app-origin`. */
+  appOrigin?: string;
+  /**
+   * True while the API listener accepts only connections from this computer,
+   * whatever the discovery choice. Absent when no listener is running.
+   */
+  localOnly?: boolean;
+}
+
+/**
+ * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
+ * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ *
+ * - `disabled`: the setting is off, or the managed policy refuses it.
+ * - `listening`: a plain-HTTP listener on `addresses` (the default route's
+ *   private address on the confirmed network), on `port`.
+ * - `paused`: on, but this computer is on a network the local operator has
+ *   not confirmed. `POST /config/lan-listener/network` ("Use this network")
+ *   confirms it.
+ * - `unavailable`: on, but there is no usable network (none, a VPN or virtual
+ *   default route, an unidentified gateway) or the address could not be
+ *   listened on yet.
+ * - `not-needed`: the API listener already accepts network connections, so
+ *   the setting changes nothing.
+ */
+export interface LanListenerStatus {
+  state: 'disabled' | 'listening' | 'paused' | 'unavailable' | 'not-needed';
+  message: string;
+  port?: number;
+  addresses?: string[];
+  /** Set when the managed policy refuses the setting. */
+  managedPolicy?: true;
 }
 
 // ---------------------------------------------------------------------------
@@ -837,6 +884,23 @@ export function appConfigSemanticError(config: unknown): string | undefined {
       ))
   )
     return 'projectParallelWriterPolicies must map Project slugs to isolate, share-with-warning or refuse.';
+  const fallbacks = (config as Partial<AppConfig>).modelConnectionFallbacks;
+  if (
+    fallbacks !== undefined &&
+    (!fallbacks ||
+      typeof fallbacks !== 'object' ||
+      Array.isArray(fallbacks) ||
+      Object.keys(fallbacks).length > 64 ||
+      Object.entries(fallbacks).some(
+        ([primary, ids]) =>
+          !validFallbackConnectionId(primary) ||
+          !Array.isArray(ids) ||
+          ids.length > 8 ||
+          new Set(ids).size !== ids.length ||
+          ids.some((id) => id === primary || !validFallbackConnectionId(id)),
+      ))
+  )
+    return 'modelConnectionFallbacks must map connection IDs to up to eight distinct fallback IDs.';
   const formatError = templateVariableFormatError(templateVariables);
   if (formatError) return `templateVariables: ${formatError}`;
   if (
@@ -846,4 +910,10 @@ export function appConfigSemanticError(config: unknown): string | undefined {
   )
     return 'builtinAgentEngineConnectionId must be a clean engine connection identity.';
   return undefined;
+}
+
+function validFallbackConnectionId(id: unknown): id is string {
+  return (
+    typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/u.test(id)
+  );
 }

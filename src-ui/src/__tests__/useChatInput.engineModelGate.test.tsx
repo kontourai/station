@@ -55,6 +55,8 @@ vi.mock('../contexts/ActiveChatsContext', async () => {
     useActiveChatActions: () => ({
       updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
       clearInput: activeChatsStore.clearInput.bind(activeChatsStore),
+      addEphemeralMessage:
+        activeChatsStore.addEphemeralMessage.bind(activeChatsStore),
     }),
     useActiveChatSelector: (
       sessionId: string,
@@ -259,9 +261,41 @@ describe('useChatInput engine capability model gate', () => {
     const { result } = renderChatInput({
       runtimeConnection: null,
       bindingStatus,
+      availableModels: [
+        { id: 'llama3.2', name: 'Llama 3.2', providerId: 'ollama-local' },
+      ],
     });
     expect(result.current.modelSelectionReason).toBeUndefined();
     expect(result.current.canModelSelect).toBe(true);
+  });
+
+  test('a reopened Station chat can select a model without a saved provider', () => {
+    mockAgent = null;
+    activeChatsStore.initChat(SESSION_ID, {
+      agentSlug: 'station',
+      agentName: 'Station',
+      title: 'Reopened chat',
+    });
+    activeChatsStore.updateChat(SESSION_ID, {
+      conversationId: 'conv-1',
+      executionMode: EXECUTION_MODE.STATION,
+      model: 'scripted-echo',
+    });
+    const availableModels = ['scripted-echo', 'scripted-showcase'].map(
+      (id) => ({
+        id,
+        name: id,
+        providerId: 'ollama-local',
+        providerType: 'ollama',
+      }),
+    );
+    const { result } = renderChatInput({ availableModels });
+    expect(result.current.canModelSelect).toBe(true);
+    act(() => result.current.handleModelSelect(availableModels[1]));
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+      requestedModel: 'scripted-showcase',
+      providerId: 'ollama-local',
+    });
   });
 
   test.each([
@@ -341,6 +375,7 @@ describe('useChatInput engine capability model gate', () => {
       availableModels: [
         {
           ...bigPickle,
+          providerId: 'ollama-local',
           capabilities: {
             serviceTiers: [{ id: 'ultrafast', name: 'Ultrafast' }],
           },

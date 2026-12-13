@@ -1,0 +1,7 @@
+{
+  "revision": "3a446e2538b9c0c8e652e144250c0cf74e3ed7f2",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Traced legacy Activity and current Chat session links from the Markdown anchor through canonical navigation. Focused click and routing tests verify both URL forms, while existing tests cover file previews and external links. Native device and Nightly behavior were not exercised.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMarkdownAnchor.tsx","src-ui/src/components/chat/__tests__/ChatMarkdownAnchor.test.tsx"]}
+  ]
+}

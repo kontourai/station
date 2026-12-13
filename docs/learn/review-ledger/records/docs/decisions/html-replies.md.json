@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/html-replies.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Reviewed the shared Visual reply actions preview, the stored Board widget fields, and their downgrade behavior. The MCP App preview decision owns the App-specific authority rules.",
+
+  "limits": "Review covers the action-preview and downgrade amendment. Earlier browser, provider, publication, and Task output evidence remains scoped to its original record.",
+
+  "sources": [
+    "docs/decisions/mcp-app-transcript-previews.md",
+
+    "packages/contracts/src/board.ts",
+
+    "src-server/services/board/board-store.ts",
+
+    "src-ui/src/components/chat/HtmlReplyActions.tsx"
+  ],
+
+  "checks": []
+}

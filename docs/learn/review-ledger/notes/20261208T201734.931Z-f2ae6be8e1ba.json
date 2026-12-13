@@ -1,0 +1,11 @@
+{
+  "revision": "05c2665c13f7d6d4d89dc183d27ce3a691f706b1",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the new default-off table rows against the unchanged preview instructions and agent-efficiency guidance. The table exposes the options and their costs, while tool authority and workspace admission remain in their own guards.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the new default-off table rows against the unchanged preview instructions and agent-efficiency guidance. The table exposes the options and their costs, while tool authority and workspace admission remain in their own guards.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation design's ingress finding against the added direct-loopback gateway and trusted workspace language server section. The new routes leave Funnel rejection and the existing automation ingress contract intact.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

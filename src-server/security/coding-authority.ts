@@ -87,6 +87,19 @@ export function isOperatorInPersonNotAgent(request: Request): boolean {
   return isOperatorInPerson(request) && !actsForAnAgent(request);
 }
 
+/** Log approvals use the same standing and scope for display and response. */
+export function mayAnswerServerLogRequest(
+  request: Request,
+  isPrincipalCurrent: ((request: Request) => boolean) | undefined,
+  grantedScope: string | undefined,
+): boolean {
+  return (
+    isOperatorInPersonNotAgent(request) &&
+    isPrincipalCurrent?.(request) === true &&
+    pairingScopeIncludes(grantedScope ?? 'access:manage', 'access:manage')
+  );
+}
+
 /**
  * The operator at the host itself (operator credential or home-possession),
  * never an owner device and never an agent. For capacity the host must keep

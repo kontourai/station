@@ -69,7 +69,6 @@ export function AttachAnswerToTaskButton({
       triggerLabel={triggerLabel}
       triggerAriaLabel="Add to Task: answer"
       dialogTitle="Add to Task"
-      eyebrow="Add to Task"
       projectId={projectId}
       adapter={adapter}
       onNewTask={(source) =>
@@ -189,7 +188,6 @@ export function AttachUserInputToTaskButton({
       triggerLabel="Add to Task"
       triggerAriaLabel="Add to Task: message"
       dialogTitle="Add to Task"
-      eyebrow="Pinned input"
       projectId={projectId}
       adapter={adapter}
       onNewTask={(source) =>

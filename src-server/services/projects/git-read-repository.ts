@@ -1112,6 +1112,35 @@ export type ProjectRepositoryRead<T> =
   /** It kept changing while it was read. Not a refusal: try again. */
   | { ok: false; state: 'busy' };
 
+/** A quiet, silent exit 1 means HEAD names no commit. Other failures propagate. */
+export async function repositoryHasHeadCommit(
+  { top, repoArgs }: ReadRepository,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await execGit(
+      [...repoArgs, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+      {
+        cwd: top,
+        timeout,
+      },
+    );
+    return true;
+  } catch (error) {
+    const failure = error as {
+      code?: unknown;
+      stderr?: unknown;
+    };
+    if (
+      failure?.code === 1 &&
+      !timedOut(error) &&
+      (typeof failure.stderr !== 'string' || failure.stderr.trim() === '')
+    )
+      return false;
+    throw error;
+  }
+}
+
 /**
  * Runs `read` against a snapshot of the repository {@link
  * resolveProjectRepositoryForRead} admits, after judging the snapshot's
@@ -1126,7 +1155,10 @@ export type ProjectRepositoryRead<T> =
 export async function readProjectRepository<T>(
   projectRoot: string,
   folder: string,
-  options: ProjectRepositoryReadOptions,
+  options: ProjectRepositoryReadOptions & {
+    index?: boolean;
+    signal?: AbortSignal;
+  },
   read: (repository: ReadRepository) => Promise<T>,
 ): Promise<ProjectRepositoryRead<T>> {
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
@@ -1135,14 +1167,16 @@ export async function readProjectRepository<T>(
         setTimeout(done, READ_RETRY_PAUSE_MS * attempt),
       );
     }
+    options.signal?.throwIfAborted();
     const repository = await resolveProjectRepositoryForRead(
       projectRoot,
       folder,
       { ...options, storage: 'read' },
     );
+    options.signal?.throwIfAborted();
     if (!repository.ok) return repository;
     const opened = await openRepositorySnapshot(repository, {
-      index: true,
+      index: options.index ?? true,
       timeoutMs: options.timeoutMs,
     });
     if (!opened.ok) {
@@ -1154,6 +1188,7 @@ export async function readProjectRepository<T>(
     const { snapshot } = opened;
     let outcome: { value: T } | { error: unknown };
     try {
+      options.signal?.throwIfAborted();
       const verdict = judgeRepositoryConfigEntries(snapshot.config, 'read');
       if (!verdict.ok) {
         if (!(await repository.unchanged())) continue;
@@ -1174,6 +1209,7 @@ export async function readProjectRepository<T>(
     } finally {
       await snapshot.dispose();
     }
+    options.signal?.throwIfAborted();
     if (!(await repository.unchanged())) continue;
     if ('error' in outcome) throw outcome.error;
     return { ok: true, top: repository.top, value: outcome.value };

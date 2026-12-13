@@ -190,7 +190,12 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
         proof: offer.challenge,
         deviceName: name,
       });
-      pairing.confirmRequest(pending.requestId, { kind: 'local-grant' });
+      pairing.confirmRequest(
+        pending.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

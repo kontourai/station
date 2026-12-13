@@ -1,0 +1,27 @@
+{
+  "revision": "6e03e14f4e7e466f8e1572656df1016f9d51020f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the tool-server row against ToolDef and the MCP connection factory. Credential admission occurs before storage for local launches. The supported stdio, SSE and Streamable HTTP transports retain their existing qualification boundaries.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the Resources and active Sessions authority descriptions against the cited tool routes and fixture. The new cases exercise ordinary managed creation before the definition is published. MCP Apps resource and tool dispatch, iframe negotiation and per-message approval are unaffected.","inputs":["docs/design/mcp-ui-host.md","src-server/routes/agents/__tests__/tools.routes.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the bounded credit citation against the terminal socket operator transport section and the API diff. The current edits are confined to the managed tool-server environment endpoint. Terminal authorization, reconnect and replay claims remain accurate.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Tool server, Integration, Add Tool Server and the catalogue journey against Tools and the shared contract. Flag naming and the phone action width do not change those nouns or the documented place to add a server.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Matched the local Add guidance to the mounted paste refusal, backed placeholder control, and ordinary writer. Embedded scheme values and credential headers in a JSON argument are refused. The same secure-field rule applies to credential-labelled flags that look like file paths.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API map and external-client setup links against the API diff. The revised rule governs managed launch configuration. Client identity, project scope, authorization checks and revocation evidence remain as described.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections citations against the changed local tool-server paragraph. The launch credential rule governs a single computer's local program. Host, member and broker roles, account pairing and fleet scope remain as described.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the ordinary create refusals, local environment receipt-to-write path, and placeholder name validation. The configured child receives the placeholder unchanged and the credential from its secure environment. Save still returns an Off definition after a launch change.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the contracts subpath table and ToolDef declarations. The launch classifier now recognizes credential words in prefixed flags and embedded Basic or Bearer and JSON headers. Model capabilities, exported transport shapes and content-trust declarations remain as described.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK re-exports against the contract diff. ToolDef, ToolMetadata and ToolPermissions retain their types. The classifier extends admissibility of managed tool-server writes without changing SDK response or callback shapes.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the ToolDef excerpt, ToolDef reader and MCP connection factory. The same command, args and environment reach the same transport construction once a configuration is admitted. The secure placeholder is passed through unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]}
+  ]
+}

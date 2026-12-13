@@ -117,6 +117,21 @@ describe('engineSignInVerified', () => {
 });
 
 describe('buildFoundEngines', () => {
+  test('leaves a missing added engine out of the found rows and count', () => {
+    const muse = connection({
+      id: 'muse',
+      name: 'Muse Code',
+      status: 'missing_prerequisites',
+      prerequisites: [prerequisite('muse-cli', 'missing')],
+    });
+    const found = buildFoundEngines({
+      connections: [SIGNED_IN_CLAUDE, muse],
+      detected: [],
+    });
+    expect(found.map(({ id }) => id)).toEqual(['claude']);
+    expect(foundEnginesLede(found, 'Test Host')).toContain('one coding engine');
+  });
+
   const rows = (
     connections: AgentConnectionView[],
     found: ExternalEngineReadinessProjection[] = [],
@@ -213,7 +228,7 @@ describe('buildFoundEngines', () => {
     expect(result[1]).toMatchObject({
       id: 'kiro',
       registryEntryId: 'kiro',
-      detail: 'Installed. Not added yet, so it can’t run chats.',
+      detail: 'Found on this computer',
     });
   });
 

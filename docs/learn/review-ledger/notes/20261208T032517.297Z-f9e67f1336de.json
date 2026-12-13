@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Added user/engines.md to the user-facing list. Re-read the docs:truth:gate sentence, which one more lane does not change, and the audience table: the engines page is reachable from Getting started.","inputs":["docs/README.md","docs/pages/public-docs.json"]}
+  ]
+}

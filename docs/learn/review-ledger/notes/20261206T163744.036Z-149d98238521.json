@@ -1,0 +1,15 @@
+{
+  "revision": "9813f9726ed72321386c83d0e0f9b73a17a239ab",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed changed Tasks-list paragraph against GET /api/tasks: optional integer limit1–100,400 validation, updatedAt-desc selection after Project filtering, before enrichment, and complete default all match the route/service. Underlying canonical file is still read whole. Existing worktree identity/incarnation and Task-room/Basis routes remain unchanged. Source inspection, not live operator or hosted qualification.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed SDK documentation delta and its downstream integration/SDK instruction claims: useTasksQuery/fetchTasks now document optional recent limit1–100 and separate cache entries with full-list default and old-host slicing; Global find remains preview-gated and exact-message reads remain scoped read-only. External integration guide continues routing callers to the canonical versioned API/SDK and requiring actual executable evidence; SDK AGENTS still requires public-boundary documentation and consumer tests. No unpublished package or live platform claim is introduced.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed SDK documentation delta and its downstream integration/SDK instruction claims: useTasksQuery/fetchTasks now document optional recent limit1–100 and separate cache entries with full-list default and old-host slicing; Global find remains preview-gated and exact-message reads remain scoped read-only. External integration guide continues routing callers to the canonical versioned API/SDK and requiring actual executable evidence; SDK AGENTS still requires public-boundary documentation and consumer tests. No unpublished package or live platform claim is introduced.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed changed API Task-list query contract against server route parsing, Project-scoped recency ordering and enrichment boundaries. Optional1–100 limit is additive, default complete response and authority are preserved, and the guide explicitly avoids claiming bounded canonical store I/O. Dependent integration routing remains accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed changed API Task-list query contract against server route parsing, Project-scoped recency ordering and enrichment boundaries. Optional1–100 limit is additive, default complete response and authority are preserved, and the guide explicitly avoids claiming bounded canonical store I/O. Dependent integration routing remains accurate.","inputs":["docs/reference/api.md"]}
+  ]
+}

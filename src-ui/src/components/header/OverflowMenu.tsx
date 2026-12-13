@@ -1,14 +1,13 @@
 import { ConnectionStatusDot } from '@kontourai/station-connect';
 import { ACTIVITY_SURFACE_ID } from '@kontourai/station-contracts/surface-deep-link';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
-import { type ComponentProps, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import type { ComponentProps } from 'react';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { nativePlatformPromise } from '../../platform/native';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { MonitorGlyph, PeopleGlyph, QuestionGlyph } from '../icons/Glyph';
 import { activeLiveWorkSessions } from '../project-sidebar/liveWork';
 import './HeaderMenu.css';
@@ -120,19 +119,8 @@ export function OverflowMenu({
   onOpenHelp,
   onOpenProfile,
 }: OverflowMenuProps) {
-  const menuRef = useMenuFocus<HTMLDivElement>(isOpen, onClose);
   const { isDesktop } = usePlatformProfile();
   const hasRegionModel = useRegionModelOptional() !== null;
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, onClose]);
   if (!isOpen) return null;
   const openDesktopTrayMenu =
     onOpenDesktopTrayMenu ??
@@ -148,65 +136,45 @@ export function OverflowMenu({
         }
       : undefined);
 
-  // Portalled to the document: the toolbar is `position: sticky; z-index: 200`
-  // on mobile, which makes it a stacking context, so a descendant cannot
-  // outrank the fixed coding tabs (202) or dock (201) no matter how high its
-  // z-index. `.app-toolbar__actions` also sets `overflow: hidden`, which clips
-  // the dropdown outright. Escaping both is why this cannot live in the header.
-  return createPortal(
-    <>
+  return (
+    <AnchoredMenu
+      role="group"
+      label="More actions"
+      layer="--layer-toolbar-menu"
+      backdropLabel="Close more actions menu"
+      className="menu-surface app-toolbar__overflow-menu"
+      onClose={onClose}
+    >
       <button
         type="button"
-        className="header-menu__dismiss-backdrop"
-        aria-label="Close more actions menu"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          // One below the menu's own layer (`--layer-navigation`, set on
-          // `.app-toolbar__overflow-menu`): the backdrop must beat the fixed
-          // mobile chrome — the dock, the toolbar, and the notice band above
-          // them (archive#3766) — to catch outside taps, but stay under its
-          // own menu or it swallows the menu's clicks. Derived from the same
-          // token as the menu so raising one cannot silently strand the other.
-          zIndex: 'calc(var(--layer-navigation) - 1)',
+        className="menu-row"
+        aria-label="Connections"
+        onClick={() => {
+          onClose();
+          onOpenConnections();
         }}
-        onClick={onClose}
-      />
-      <div
-        ref={menuRef}
-        className="menu-surface app-toolbar__overflow-menu"
-        tabIndex={-1}
       >
+        <span className="menu-row__glyph" aria-hidden="true">
+          <ConnectionStatusDot status={connStatus} size={7} />
+        </span>
+        Connections
+      </button>
+      {openDesktopTrayMenu && (
         <button
           type="button"
           className="menu-row"
-          aria-label="Connections"
           onClick={() => {
             onClose();
-            onOpenConnections();
+            void openDesktopTrayMenu();
           }}
         >
           <span className="menu-row__glyph" aria-hidden="true">
-            <ConnectionStatusDot status={connStatus} size={7} />
+            <MonitorGlyph />
           </span>
-          Connections
+          Open desktop tray
         </button>
-        {openDesktopTrayMenu && (
-          <button
-            type="button"
-            className="menu-row"
-            onClick={() => {
-              onClose();
-              void openDesktopTrayMenu();
-            }}
-          >
-            <span className="menu-row__glyph" aria-hidden="true">
-              <MonitorGlyph />
-            </span>
-            Open desktop tray
-          </button>
-        )}
-        {/* archive#3311: on mobile the profile lives here rather than in the
+      )}
+      {/* archive#3311: on mobile the profile lives here rather than in the
             toolbar, whose slot the connection status chip now occupies. LAST,
             not first: it is the demoted item, and this menu is painted at
             --layer-popover, below the banner host's --layer-notice — the
@@ -214,44 +182,40 @@ export function OverflowMenu({
             pushed down into their band stops being clickable. Putting Profile
             above Connections did exactly that to Connections on a phone with a
             reconnect banner up. */}
-        <button
-          type="button"
-          className="menu-row"
-          aria-label="Profile"
-          onClick={() => {
-            onClose();
-            onOpenProfile();
-          }}
-        >
-          <span className="menu-row__glyph" aria-hidden="true">
-            <span className="app-toolbar__overflow-initials">
-              {userInitials}
-            </span>
-          </span>
-          Profile
-        </button>
-        <button
-          type="button"
-          className="menu-row"
-          onClick={(event) => {
-            event.stopPropagation();
-            onClose();
-            onOpenHelp();
-          }}
-        >
-          <span className="menu-row__glyph" aria-hidden="true">
-            <QuestionGlyph />
-          </span>
-          Help
-        </button>
-        {hasRegionModel && <LiveWorkRow onClose={onClose} />}
-        {/* Appended, not prepended: every row above keeps the position the
+      <button
+        type="button"
+        className="menu-row"
+        aria-label="Profile"
+        onClick={() => {
+          onClose();
+          onOpenProfile();
+        }}
+      >
+        <span className="menu-row__glyph" aria-hidden="true">
+          <span className="app-toolbar__overflow-initials">{userInitials}</span>
+        </span>
+        Profile
+      </button>
+      <button
+        type="button"
+        className="menu-row"
+        onClick={(event) => {
+          event.stopPropagation();
+          onClose();
+          onOpenHelp();
+        }}
+      >
+        <span className="menu-row__glyph" aria-hidden="true">
+          <QuestionGlyph />
+        </span>
+        Help
+      </button>
+      {hasRegionModel && <LiveWorkRow onClose={onClose} />}
+      {/* Appended, not prepended: every row above keeps the position the
             banner-overlap note describes, and the region rows are the ones a
             phone user reaches for repeatedly, so they sit closest to the
             thumb. */}
-        {hasRegionModel && <RegionMenuSection onClose={onClose} />}
-      </div>
-    </>,
-    document.body,
+      {hasRegionModel && <RegionMenuSection onClose={onClose} />}
+    </AnchoredMenu>
   );
 }

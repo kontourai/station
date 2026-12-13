@@ -1,0 +1,7 @@
+{
+  "revision": "47b8146611e2b678f445e9c73c4a8f7cb9ca972f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the mounted Help close-during-retry regression and the loader. Only the initial closed failure can retry automatically. After a failed retry the menu shows Retry on reopen, including when the request failed after close.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/lib/retryableUiChunk.ts"]}
+  ]
+}

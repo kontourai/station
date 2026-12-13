@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"examples/self-configuring-agent/README.md","note":"ConnectionListPanel label source and hint wording changed; the example does not cite them.","inputs":["examples/self-configuring-agent/README.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]}
+  ]
+}

@@ -311,7 +311,7 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
         <p role="alert">
-          Some results could not be loaded.{' '}
+          Couldn't load some results.{' '}
           <Button
             size="sm"
             aria-label="Retry results"

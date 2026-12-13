@@ -1,0 +1,11 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Threaded optional autopilotActive callback into staged pre-tool policy deps; existing hook ordering and hard denials are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Threaded optional autopilotActive callback into staged pre-tool policy deps; existing hook ordering and hard denials are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Threaded optional autopilotActive callback into staged pre-tool policy deps; existing hook ordering and hard denials are unchanged.","inputs":["src-server/runtime/agents/agent-hooks.ts"]}
+  ]
+}

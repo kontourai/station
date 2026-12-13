@@ -161,7 +161,7 @@ export default function LogsTab() {
         // healthy, the cached error simply had no way out).
         <ErrorState
           variant="compact"
-          title="Unable to load server logs."
+          title="Couldn't load server logs."
           action={
             <button
               type="button"

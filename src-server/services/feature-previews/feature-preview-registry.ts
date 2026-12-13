@@ -72,8 +72,13 @@ function stateProblems(value: unknown): string[] {
  * choice, but it can never make a removed consumer appear in the UI.
  */
 export class FeaturePreviewRegistry {
+  readonly chatWorkspace: FeaturePreviewSelector;
+  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
+  private readonly listeners = new Set<
+    (id: string, enabled: boolean) => void
+  >();
   private readonly state: GrantsFileStore<FeaturePreviewState>;
 
   constructor(
@@ -86,13 +91,17 @@ export class FeaturePreviewRegistry {
       description:
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
     });
-    // Chat-only: Continue is an ordinary send through the chat's own send
-    // path, so no server branch reads this choice.
     this.rememberConsumer({
-      id: 'continue-interrupted-turn',
-      label: 'Continue after restart',
+      id: 'several-model-start',
+      label: 'Start on several models',
       description:
-        'Offer Continue on a chat turn a Station restart cut off. It sends the agent a short note to pick up where it stopped.',
+        'Start one request on up to four model and effort choices in a worktree Project.',
+    });
+    this.rememberConsumer({
+      id: 'send-and-start-another',
+      label: 'Send and start another',
+      description:
+        'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
       id: 'task-capabilities',
@@ -101,15 +110,39 @@ export class FeaturePreviewRegistry {
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
     });
     this.rememberConsumer({
-      id: 'inbox-task-questions',
-      label: 'Inbox Task questions',
+      id: 'global-find',
+      label: 'Global find',
       description:
-        'Show open-question counts and open the Task Plan from the Inbox.',
+        'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description: 'Show member names and presence in shared Task rooms.',
+    });
+    this.stationFleet = this.bind({
+      id: 'station-fleet-dashboard',
+      label: 'Station Fleet',
+      description:
+        'See connection health and available activity for this Station and its enrolled execution hosts.',
+    });
+    this.rememberConsumer({
+      id: 'navigation-history',
+      label: 'Back and Forward',
+      description:
+        'Move between recently visited pages from the desktop toolbar.',
+    });
+    this.rememberConsumer({
+      id: 'ops-cockpit',
+      label: 'Ops Cockpit',
+      description:
+        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
+    });
+    this.chatWorkspace = this.bind({
+      id: 'chat-workspace',
+      label: 'Chat workspace',
+      description:
+        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
     this.rememberConsumer({
       id: 'pull-request-workspace',
@@ -135,15 +168,6 @@ export class FeaturePreviewRegistry {
       description:
         'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
     });
-    // Consumed by the start composers' "Use a visual skill" entry points. The
-    // inventory route and authoring contract stay unconditional: hiding the
-    // entry points does not change what an installed plugin may declare.
-    this.rememberConsumer({
-      id: 'visual-skills',
-      label: 'Visual skills',
-      description:
-        'Offer installed visual skills when starting a chat: guided question rounds and optional plugin panes around a bundled Skill.',
-    });
     this.rememberConsumer({
       id: 'integration-content-trust',
       label: 'Content trust settings',
@@ -167,6 +191,23 @@ export class FeaturePreviewRegistry {
       label: 'Prompt links',
       description:
         'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
+    });
+    // The engine page's Program field and Environment editor save through
+    // `PUT /api/connections/:id` and `PUT /config/app`. The UI reads this
+    // choice to show the controls, and those two routes (bound in
+    // `configureRuntimeRoutes`) read it to refuse a change to an engine's
+    // program while it is off. Their command-authority checks, and writes to
+    // an engine's environment, do not depend on it.
+    this.rememberConsumer({
+      id: 'engine-launch-settings',
+      label: 'Engine program and environment',
+      description:
+        'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+    });
+    this.rememberConsumer({
+      id: 'usage-views',
+      label: 'Usage views',
+      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.state = new GrantsFileStore<FeaturePreviewState>({
       filePath: featurePreviewStatePath(homeDir),
@@ -203,6 +244,11 @@ export class FeaturePreviewRegistry {
     }));
   }
 
+  subscribe(listener: (id: string, enabled: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<FeaturePreview> {
     const definition = this.consumers.get(id);
     if (!definition) throw new FeaturePreviewNotOfferedError(id);
@@ -211,6 +257,7 @@ export class FeaturePreviewRegistry {
       return current;
     });
     this.generations.set(id, this.generation(id) + 1);
+    for (const listener of this.listeners) listener(id, enabled);
     this.logger.info('Feature preview updated', { id, enabled });
     return { ...definition, enabled };
   }

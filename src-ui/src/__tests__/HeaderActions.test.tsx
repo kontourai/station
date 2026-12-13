@@ -10,8 +10,15 @@ import {
   screen,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { attentionDoneKey } from '../components/attention/markAttentionDone';
+import {
+  offerUndoableAction,
+  resetUndoableActionsForTest,
+  undoPendingAction,
+} from '../components/undo/undoable-actions';
 
 let pendingCount = 0;
+let attentionItems: Array<{ id: string }> = [];
 let connectionStatus: 'connected' | 'connecting' | 'error' = 'connected';
 let connectionReason: string | null = null;
 let connectionFailureStreak = 0;
@@ -61,7 +68,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // #4519: the connected Station has no managed policy.
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   useAttentionQuery: () => ({
-    data: { items: [], pendingCount },
+    data: { items: attentionItems, pendingCount },
   }),
 }));
 
@@ -102,7 +109,7 @@ import {
   consumePendingConnectionsModal,
   OPEN_CONNECTIONS_MODAL_EVENT,
 } from '../lib/connectionModalEvents';
-import { readRecentStations } from '../lib/stationSwitcher';
+import { readRecentStations } from '../lib/recentStations';
 
 test("the menu's header says the Station in use is reconnecting, and when it was last checked", async () => {
   connectionStatus = 'error';
@@ -129,6 +136,22 @@ test("the menu's header says the Station in use is reconnecting, and when it was
     recheck.mockClear();
     cleanup();
   }
+});
+
+test('the Station chip opens a keyboard-navigable menu and Escape returns focus', async () => {
+  renderHeader();
+  const trigger = screen.getByRole('button', { name: /Station menu$/ });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await screen.findByRole('menu', { name: 'Choose Station' });
+
+  const manage = screen.getByRole('menuitem', { name: 'Manage Station' });
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'End' });
+  expect(document.activeElement).toBe(manage);
+  fireEvent.keyDown(manage, { key: 'Escape' });
+
+  expect(screen.queryByRole('menu', { name: 'Choose Station' })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
 });
 
 test('Manage Station opens the Station page and hands focus back to a surviving header opener', async () => {
@@ -242,7 +265,6 @@ function renderHeader(
 ) {
   render(
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={false}
       showOverflow={false}
@@ -250,7 +272,6 @@ function renderHeader(
       onCloseHelp={vi.fn()}
       onCloseNotifications={vi.fn()}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={onOpenConnections}
       onOpenStation={onOpenStation}
       onOpenProfile={vi.fn()}
@@ -274,6 +295,8 @@ function renderConnButton() {
 describe('HeaderActions attention badge', () => {
   beforeEach(() => {
     pendingCount = 0;
+    attentionItems = [];
+    resetUndoableActionsForTest();
     connectionStatus = 'connected';
     connectionReason = null;
     savedConnections = [SAVED_STATION];
@@ -292,6 +315,38 @@ describe('HeaderActions attention badge', () => {
 
     fireEvent.click(notifications);
     expect(onOpenNotifications).toHaveBeenCalledOnce();
+  });
+
+  test('a row marked done and waiting behind its Undo is already out of the badge', () => {
+    pendingCount = 2;
+    attentionItems = [{ id: 'first' }, { id: 'second' }];
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name: /^Notifications, 2 need/ }),
+    ).toBeTruthy();
+
+    // Mark done holds the write behind its Undo; the badge follows at once.
+    act(() => {
+      offerUndoableAction({
+        key: attentionDoneKey('first'),
+        message: 'Marked done',
+        restoredMessage: 'Reopened',
+        failureMessage: "Couldn't mark it done.",
+        isCurrent: () => true,
+        commit: async () => undefined,
+      });
+    });
+    expect(
+      screen.getByRole('button', { name: /^Notifications, 1 needs?/ }),
+    ).toBeTruthy();
+
+    // Undo puts the row back, and the number with it.
+    act(() => {
+      undoPendingAction(attentionDoneKey('first'));
+    });
+    expect(
+      screen.getByRole('button', { name: /^Notifications, 2 need/ }),
+    ).toBeTruthy();
   });
 
   test('does not render a badge when no session needs attention', () => {
@@ -461,6 +516,7 @@ describe('HeaderActions — self-describing connection surface', () => {
       expect(button, '.app-toolbar__conn not rendered').not.toBeNull();
       const state = button!.querySelector('.app-toolbar__conn-state');
       expect(state?.textContent).toBe(visible);
+      expect(button!.textContent).toContain(`Default ${visible}`);
       expect(button!.getAttribute('aria-label')).toContain(visible);
     },
   );

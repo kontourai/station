@@ -81,7 +81,7 @@
 }
 
 .profile-card__alias {
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 400;
   color: var(--text-muted);
 }
@@ -130,13 +130,13 @@
 }
 
 .profile-card__detail {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   color: var(--text-secondary);
 }
 
 .profile-card__detail--muted {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   color: var(--text-muted);
   letter-spacing: 0.02em;
 }
@@ -248,7 +248,7 @@
 
 .profile-badge {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 500;
   padding: 0.35rem 0.85rem;
   border-radius: 8px;

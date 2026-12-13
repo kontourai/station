@@ -1,0 +1,7 @@
+{
+  "revision": "1043c8b81de7d977cf26c58ce50a109c1133194f",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the desktop WorkspaceChatRow and mobile Inbox summary consumers use the recorded turn and watchdog timestamps with the shared elapsed clock. This review covers the row timing and spoken description.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

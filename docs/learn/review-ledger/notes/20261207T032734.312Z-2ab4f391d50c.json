@@ -1,0 +1,7 @@
+{
+  "revision": "3765deca290647bb40fb8454b61b53a877a0af46",
+
+  "notes": [
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed type-only directive relocation to the dynamic import module path. The focused broker typecheck and all three passive-report cases pass; report behavior and broker documentation claims are unchanged.","inputs":["packages/telemetry-broker/src/__tests__/passive-signals.test.ts"]}
+  ]
+}

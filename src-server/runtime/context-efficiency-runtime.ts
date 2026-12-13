@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { realpathSync, statSync } from 'node:fs';
-import type { ConversationCompactionView } from '@kontourai/station-contracts/conversation-context-boundary';
+import type {
+  ConversationCompactionView,
+  ConversationContextCacheView,
+} from '@kontourai/station-contracts/conversation-context-boundary';
 import type { LaunchableModelInventory } from '@kontourai/station-contracts/model-inventory';
 import {
   foldedSessionLifecycleState,
@@ -19,6 +22,7 @@ import {
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
+import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
 import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import {
@@ -163,6 +167,7 @@ export function composeContextEfficiencyRuntime(
     questionWake(): TaskQuestionWake | undefined;
     taskRequestMayRead(request: Request, taskId: string): boolean;
     taskBrief(sessionId: string): Promise<TaskBriefForSession>;
+    keepAnswersInBrief?: () => boolean;
     sessionTaskAccess(
       sessionId: string,
     ): Promise<
@@ -267,6 +272,18 @@ export function composeContextEfficiencyRuntime(
     ]);
     return { task: current, brief: read.brief, revision };
   };
+  if (options.keepAnswersInBrief) {
+    const enabled = options.keepAnswersInBrief;
+    service.bindTaskHandoffBriefReader(async (sessionId) => {
+      if (!enabled()) return undefined;
+      const state = await taskState(sessionId);
+      if (!state)
+        throw new Error(
+          'Current Task context is unavailable for this handoff.',
+        );
+      return state.brief;
+    });
+  }
   service.bindRetainedTaskStateVerifier(async (sessionId, seed) => {
     const current = await taskState(sessionId);
     if (
@@ -355,6 +372,44 @@ export function composeContextEfficiencyRuntime(
       ],
     };
   };
+  const modelCapacity = async (measured: ModelGenerationObservation) => {
+    if (
+      measured.modelIdentitySource !== 'provider-response' ||
+      measured.inputTokenAccounting !== 'total' ||
+      !measured.connectionId ||
+      !measured.connectionConfigurationDigest ||
+      !context.providerService
+        .listProviderConnections()
+        .some(
+          (connection) =>
+            connection.id === measured.connectionId &&
+            modelConnectionConfigurationDigest(connection) ===
+              measured.connectionConfigurationDigest,
+        )
+    )
+      return undefined;
+    let inventory: LaunchableModelInventory | undefined;
+    try {
+      inventory =
+        await context.connectionService.listLaunchableModelInventory();
+    } catch {}
+    const capacity = inventory?.models.find(
+      (entry) =>
+        entry.connectionKind === 'model' &&
+        entry.connectionId === measured.connectionId &&
+        entry.providerModel === measured.modelId &&
+        entry.availability === 'available' &&
+        (entry.freshness === 'live' || entry.freshness === 'cached') &&
+        entry.observedAt !== null &&
+        Number.isFinite(Date.parse(entry.observedAt)) &&
+        Date.parse(entry.observedAt) <= Date.now() + 30_000 &&
+        Date.now() - Date.parse(entry.observedAt) <=
+          MODEL_INVENTORY_STALE_MAX_AGE_MS,
+    )?.effectiveContextTokens;
+    return capacity && Number.isSafeInteger(capacity) && capacity > 0
+      ? capacity
+      : undefined;
+  };
   const observe = async (
     conversationId: string,
     actorId: string,
@@ -423,53 +478,21 @@ export function composeContextEfficiencyRuntime(
     const measured = generationObservations
       .get(events)
       ?.get(`${current}\0${turnId}`);
-    if (
-      measured?.invocation.principalId === actorId &&
-      measured.modelIdentitySource === 'provider-response' &&
-      measured.inputTokenAccounting === 'total' &&
-      measured.connectionId &&
-      measured.connectionConfigurationDigest &&
-      context.providerService
-        .listProviderConnections()
-        .some(
-          (connection) =>
-            connection.id === measured.connectionId &&
-            modelConnectionConfigurationDigest(connection) ===
-              measured.connectionConfigurationDigest,
-        )
-    ) {
-      let inventory: LaunchableModelInventory | undefined;
-      try {
-        inventory =
-          await context.connectionService.listLaunchableModelInventory();
-      } catch {}
-      const model = inventory?.models.find(
-        (entry) =>
-          entry.connectionKind === 'model' &&
-          entry.connectionId === measured.connectionId &&
-          entry.providerModel === measured.modelId &&
-          entry.availability === 'available' &&
-          (entry.freshness === 'live' || entry.freshness === 'cached') &&
-          entry.observedAt !== null &&
-          Number.isFinite(Date.parse(entry.observedAt)) &&
-          Date.parse(entry.observedAt) <= Date.now() + 30_000 &&
-          Date.now() - Date.parse(entry.observedAt) <=
-            MODEL_INVENTORY_STALE_MAX_AGE_MS,
-      );
+    if (measured?.invocation.principalId === actorId) {
+      const contextWindowTokens = await modelCapacity(measured);
       if (
-        model?.effectiveContextTokens &&
-        Number.isSafeInteger(model.effectiveContextTokens) &&
-        model.effectiveContextTokens > 0 &&
+        contextWindowTokens &&
         Number.isSafeInteger(measured.inputTokens + measured.outputTokens)
-      )
+      ) {
         observation.usage = {
           confirmed: true,
           sessionId: current,
           turnId,
           contextTokens: measured.inputTokens + measured.outputTokens,
-          contextWindowTokens: model.effectiveContextTokens,
+          contextWindowTokens,
           modelId: measured.modelId,
         };
+      }
     }
     return observation;
   };
@@ -965,6 +988,108 @@ export function composeContextEfficiencyRuntime(
   context.app.get(compactionPath, (c) => compactionRoute(c, 'read'));
   context.app.put(compactionPath, (c) => compactionRoute(c, 'policy'));
   context.app.post(compactionPath, (c) => compactionRoute(c, 'compact'));
+  context.app.get(
+    '/api/orchestration/conversations/:conversationId/context-cache',
+    async (c) => {
+      const promptPolicy = context.stationAgentPromptPolicy;
+      const refused = () =>
+        c.json(
+          new FeaturePreviewDisabledError(
+            'context-cache-inspector',
+            'Context and cache inspector',
+          ).refusal,
+          404,
+        );
+      if (!promptPolicy?.inspect()) return refused();
+
+      const person = options.person(c);
+      const conversationId = c.req.param('conversationId');
+      const notFound = () =>
+        c.json({ success: false, error: 'Conversation not found' }, 404);
+      if (
+        !person ||
+        !options.currentRequest(c.req.raw) ||
+        !person.mayRead(conversationId)
+      )
+        return notFound();
+      const sessionId = service.currentConversationSessionId(conversationId);
+      const detail = await service.readSession(
+        sessionId,
+        options.authority(person.userId),
+        { eventMethods: [] },
+      );
+      if (detail?.session.provider !== 'station-agent') return notFound();
+      const turnId = events.latestEventByMethod(sessionId, 'turn.started')
+        ?.payload.turnId;
+      const measured =
+        turnId &&
+        generationObservations.get(events)?.get(`${sessionId}\0${turnId}`);
+      const summaryEnabled = compactionEnabled();
+      const summary = summaryEnabled
+        ? compactions.policy(conversationId)
+        : undefined;
+      const data: ConversationContextCacheView = {
+        sessionId,
+        compaction: {
+          mode:
+            promptPolicy.foldTools() &&
+            context.getLiveAppConfig().runtime !== 'strands'
+              ? 'tool-folding'
+              : summaryEnabled
+                ? 'summary'
+                : 'full-history',
+          ...(summaryEnabled && {
+            summary: {
+              autoEnabled: summary?.autoEnabled ?? false,
+              threshold: summary?.threshold ?? 90,
+            },
+          }),
+        },
+      };
+      if (
+        turnId &&
+        measured &&
+        measured.invocation.principalId === person.userId &&
+        measured.inputTokenAccounting === 'total'
+      ) {
+        const validTokens = (tokens?: number) =>
+          tokens !== undefined &&
+          Number.isSafeInteger(tokens) &&
+          tokens >= 0 &&
+          tokens <= measured.inputTokens
+            ? tokens
+            : undefined;
+        const read = validTokens(measured.cacheReadInputTokens);
+        const write = validTokens(measured.cacheWriteInputTokens);
+        data.prompt = {
+          turnId,
+          modelId: measured.modelId,
+          inputTokens: measured.inputTokens,
+          contextWindowTokens: await modelCapacity(measured),
+          estimatedTokens: measured.promptTokenBreakdown,
+          cache: {
+            state: read === undefined ? 'unknown' : read > 0 ? 'warm' : 'cold',
+            readTokens: read,
+            writeTokens: write,
+            readRate:
+              read !== undefined && measured.inputTokens > 0
+                ? read / measured.inputTokens
+                : undefined,
+          },
+        };
+      }
+      if (!promptPolicy.inspect()) return refused();
+      return guardProjectResponse(
+        c.json({ success: true, data }),
+        async () =>
+          promptPolicy.inspect() &&
+          options.currentRequest(c.req.raw) &&
+          options.person(c)?.userId === person.userId &&
+          person.mayRead(conversationId) &&
+          service.currentConversationSessionId(conversationId) === sessionId,
+      );
+    },
+  );
   const supervisionPath = '/api/tasks/:taskId/supervision';
   const supervise = z
     .object({

@@ -15,6 +15,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -167,7 +168,7 @@ async function bootWithGrant(
   extraEnv: Record<string, string> = {},
 ) {
   const env = { ...isolatedEnv(root, policyPath), ...extraEnv };
-  const { owned } = startServer(env);
+  const { owned, stop } = startServer(env);
   const child = owned.child;
   if (!('stdout' in child) || !child.stdout)
     throw new Error('Station stdout unavailable');
@@ -213,7 +214,7 @@ async function bootWithGrant(
   const { credential } = JSON.parse(grantBody) as { credential: string };
   expect(credential).toBeTruthy();
 
-  return { env, apiBase, credential };
+  return { env, apiBase, credential, stop };
 }
 
 describe('managed policy at real server startup', () => {
@@ -698,20 +699,104 @@ describe('every enforced key at a real server (#4515)', () => {
   }, 300_000);
 });
 
-// Engine programs installed on the test's own PATH, so the engine-default
-// Agents are listed whether or not the host has the real CLIs. Each one only
-// reports a version.
+// Engine programs installed on the test's own PATH, so the engines can be
+// added whether or not the host has the real CLIs. Each one only reports a
+// version and fails anything else, so it never reads as signed in: a codex
+// that answered `login status` would be a ready engine the Station Assistant
+// binds to when no model provider is set up, and that binding takes the
+// place of codex's own default Agent in the listing.
 function installedEngines(root: string): Record<string, string> {
   const bin = join(root, 'installed-engines');
   mkdirSync(bin, { recursive: true });
   for (const name of ['claude', 'codex', 'muse'])
-    writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} 1.0.0"\n`, {
-      mode: 0o755,
-    });
+    writeFileSync(
+      join(bin, name),
+      `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "${name} 1.0.0"; exit 0; fi\nexit 1\n`,
+      { mode: 0o755 },
+    );
   return {
     PATH: `${bin}:${process.env.PATH ?? ''}`,
     STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
   };
+}
+
+// An engine's default Agent is listed once its connection is registered;
+// wait for it as a person opening the picker would.
+async function waitForAgent(apiBase: string, credential: string, slug: string) {
+  const deadline = Date.now() + 120_000;
+  let last = 0;
+  while (Date.now() < deadline) {
+    const response = await fetch(`${apiBase}/api/agents/${slug}`, {
+      headers: { Authorization: `Bearer ${credential}` },
+    });
+    last = response.status;
+    await response.body?.cancel();
+    if (response.ok) return;
+    await new Promise((wait) => setTimeout(wait, 500));
+  }
+  throw new Error(`the ${slug} Agent was never listed (last ${last})`);
+}
+
+/**
+ * Give `root`'s Station home `engines`, added by the person before the
+ * policy under test arrived.
+ *
+ * Startup adopts an installed engine only when it can read the engine's own
+ * sign-in (#5945), and a policy that does not allow an engine refuses adding
+ * it (403). An engine a policy disallows is therefore one that was added
+ * before the policy was installed. This boots the same home under a policy
+ * that limits no engine, adds each engine as the Engines page's Add does
+ * (saving its catalogue row turned on), creates its Agent as the picker's
+ * Enable does (what startup adoption also did), and stops, so the boot under
+ * test starts from a home that already has them.
+ */
+async function addEnginesBeforePolicy(
+  root: string,
+  engines: readonly string[],
+  extraEnv: Record<string, string>,
+) {
+  const earlierPolicy = join(root, 'policy-before.json');
+  writeFileSync(
+    earlierPolicy,
+    JSON.stringify({ schemaVersion: 1, organization: 'Acme' }),
+  );
+  const { apiBase, credential, stop } = await bootWithGrant(
+    root,
+    earlierPolicy,
+    extraEnv,
+  );
+  const headers = { Authorization: `Bearer ${credential}` };
+  const catalog = await fetch(`${apiBase}/api/connections/agents/catalog`, {
+    headers,
+  });
+  const catalogText = await catalog.text();
+  expect(catalog.status, catalogText).toBe(200);
+  const rows = JSON.parse(catalogText).data as Array<{ id: string }>;
+  for (const engine of engines) {
+    const row = rows.find(({ id }) => id === engine);
+    expect(row, catalogText.slice(0, 3000)).toBeDefined();
+    const added = await fetch(`${apiBase}/api/connections/${engine}`, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...row, enabled: true }),
+    });
+    const addedText = await added.text();
+    expect(added.status, `${engine}: ${addedText}`).toBe(200);
+    await waitForAgent(apiBase, credential, engine);
+    const enabled = await fetch(`${apiBase}/agents/materialize-engine`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engineId: engine }),
+    });
+    const enabledText = await enabled.text();
+    expect(enabled.ok, `${engine}: ${enabledText}`).toBe(true);
+    expect(JSON.parse(enabledText), enabledText).toMatchObject({
+      success: true,
+      created: true,
+      data: { slug: engine },
+    });
+  }
+  await stop();
 }
 
 describe.skipIf(process.platform === 'win32')(
@@ -751,27 +836,6 @@ describe.skipIf(process.platform === 'win32')(
       };
     };
 
-    // The engine-default Agents are listed once the connections are
-    // inspected; wait for codex as a person opening the picker would.
-    const waitForAgent = async (
-      apiBase: string,
-      credential: string,
-      slug: string,
-    ) => {
-      const deadline = Date.now() + 120_000;
-      let last = 0;
-      while (Date.now() < deadline) {
-        const response = await fetch(`${apiBase}/api/agents/${slug}`, {
-          headers: { Authorization: `Bearer ${credential}` },
-        });
-        last = response.status;
-        await response.body?.cancel();
-        if (response.ok) return;
-        await new Promise((wait) => setTimeout(wait, 500));
-      }
-      throw new Error(`the ${slug} Agent was never listed (last ${last})`);
-    };
-
     test('with codex not allowed, chat and delegation answer 403 with the code and the organization', async () => {
       const root = fixtureRoot();
       const policyPath = join(root, 'policy.json');
@@ -783,10 +847,12 @@ describe.skipIf(process.platform === 'win32')(
           limits: { engines: { allowed: ['claude', 'station-agent'] } },
         }),
       );
+      const engines = installedEngines(root);
+      await addEnginesBeforePolicy(root, ['codex'], engines);
       const { apiBase, credential } = await bootWithGrant(
         root,
         policyPath,
-        installedEngines(root),
+        engines,
       );
       await waitForAgent(apiBase, credential, 'codex');
       for (const route of ['chat', 'delegations'] as const) {
@@ -812,10 +878,12 @@ describe.skipIf(process.platform === 'win32')(
         policyPath,
         JSON.stringify({ schemaVersion: 1, organization: 'Acme' }),
       );
+      const engines = installedEngines(root);
+      await addEnginesBeforePolicy(root, ['codex'], engines);
       const { apiBase, credential } = await bootWithGrant(
         root,
         policyPath,
-        installedEngines(root),
+        engines,
       );
       const off = await fetch(`${apiBase}/config/app`, {
         method: 'PUT',
@@ -869,6 +937,7 @@ describe.skipIf(process.platform === 'win32')(
           existsSync(log)
             ? readFileSync(log, 'utf8').split('\n').filter(Boolean)
             : [],
+        forgetRuns: () => rmSync(log, { force: true }),
       };
     };
 
@@ -884,6 +953,10 @@ describe.skipIf(process.platform === 'win32')(
         }),
       );
       const engines = markerEngines(root);
+      // The same programs are on PATH when they are added, and only what the
+      // boot under the policy runs is recorded.
+      await addEnginesBeforePolicy(root, ['claude', 'codex'], engines.env);
+      engines.forgetRuns();
       const { apiBase, credential } = await bootWithGrant(
         root,
         policyPath,

@@ -33,7 +33,12 @@ export function useCreateChatSession() {
       projectName?: string,
       execution?: ChatExecutionMetadata,
     ) => {
-      const sessionId = `${agentSlug}:${Date.now()}`;
+      const baseId = `${agentSlug}:${Date.now()}`;
+      const chats = activeChatsStore.getSnapshot();
+      let sessionId = baseId;
+      for (let suffix = 2; chats[sessionId]; suffix += 1) {
+        sessionId = `${baseId}:${suffix}`;
+      }
       initChat(sessionId, {
         agentSlug,
         agentName,
@@ -178,6 +183,8 @@ export function useLaunchChat(apiBase: string) {
       projectName?: string,
       execution?: ChatExecutionMetadata,
       ambientContext?: string,
+      /** #5463: the app that sent this chat, named in its header. */
+      sentFromApp?: string,
     ) => {
       const sessionId = createChatSession(
         agentSlug,
@@ -190,6 +197,7 @@ export function useLaunchChat(apiBase: string) {
 
       if (ambientContext?.includes(TASK_SHAPING_INSTRUCTION))
         activeChatsStore.updateChat(sessionId, { taskShaping: true });
+      if (sentFromApp) activeChatsStore.updateChat(sessionId, { sentFromApp });
       navigation.setActiveChat(sessionId);
       showChatPageOrDock(() => navigation.setDockState(true));
 

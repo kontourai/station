@@ -1,0 +1,31 @@
+{
+  "revision": "296e2807b15c937e89569e8c09179d764527f47d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Station Fleet row against registry, route, layout and query consumers. It describes available telemetry and distinguishes an inference invocation grant from contribution. Checked preview-off entry, local and SSH activity, missing telemetry and responsive placement in focused fixtures. Live peer, Browser and Mobile Device runs are outside this evidence.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/views/station/StationPage.tsx","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/station-sections.ts","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the new typed-search destination for /station/fleet against the registry and Station page. The registry advertises it only with the Station Fleet preview and keeps exact URL parsing independent. StationPage resolves disabled direct entry to Overview. Existing Customize groups, route owners, region placement, and pane vocabulary retain their current behavior.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The constructor offers Station Fleet with the default disabled. The UI consumes the existing catalog through useSurfaceVisibilityFlags. No runtime feature bind or grant change is needed because the panel reads existing routes under their ordinary checks.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The constructor offers Station Fleet with the default disabled. The UI consumes the existing catalog through useSurfaceVisibilityFlags. No runtime feature bind or grant change is needed because the panel reads existing routes under their ordinary checks.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The constructor offers Station Fleet with the default disabled. The UI consumes the existing catalog through useSurfaceVisibilityFlags. No runtime feature bind or grant change is needed because the panel reads existing routes under their ordinary checks.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Station Fleet row against the catalog and protected reads. Turning on the preview adds a read-only view and grants no authority. The resource and browser reads use the current Station authority, while enrolled peers are reported from the peer and SSH lists.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Station Fleet row against the catalog and protected reads. Turning on the preview adds a read-only view and grants no authority. The resource and browser reads use the current Station authority, while enrolled peers are reported from the peer and SSH lists.","inputs":["docs/user/settings.md"]}
+  ]
+}

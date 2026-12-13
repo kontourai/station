@@ -15,6 +15,7 @@
       ],
       "modules": [
         "ProjectFileTransactions",
+        "SetupBundleService",
         "ProjectIdentity",
         "Project tool defaults",
         "TaskDispatcher and TaskGraph",
@@ -60,6 +61,7 @@
         "TurnDeduplicator",
         "SessionMessageDelivery",
         "SessionDigest",
+        "MilestoneFeed",
         "CoordinatorWakeDelivery",
         "WorkClaimStore",
         "AdoptionLedger",
@@ -237,7 +239,7 @@
         "docs/guides/web-push-notifications.md",
         "docs/reference/usage-telemetry.md",
         "packages/telemetry-broker/README.md",
-        "docs/architecture/module-map.md#voiceturnruns-and-correlated-s2s-v1",
+        "docs/architecture/modules/background-services.md#voiceturnruns-and-correlated-s2s-v1",
         "docs/learn/walkthroughs.md#inspect-an-approval"
       ],
       "modules": [

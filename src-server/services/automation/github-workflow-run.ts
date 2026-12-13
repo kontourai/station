@@ -23,6 +23,7 @@ import {
   AUTOMATION_EXECUTION_LIMITS,
   AUTOMATION_SCHEMA_VERSION,
   type AutomationEvent,
+  type AutomationEventType,
   type AutomationRefusalReason,
   type AutomationSourceKind,
 } from '@kontourai/station-contracts/automation';
@@ -32,6 +33,19 @@ import {
 } from '@kontourai/telltale';
 
 export const WORKFLOW_RUN_COMPLETED = 'github.workflow_run.completed' as const;
+
+const foldRepositoryCase = (name: string) =>
+  name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+export function sameGitHubRepository(
+  actual: string | undefined,
+  expected: string,
+): boolean {
+  return (
+    actual !== undefined &&
+    foldRepositoryCase(actual) === foldRepositoryCase(expected)
+  );
+}
 
 export type WorkflowRunNormalization =
   | Readonly<{ kind: 'event'; event: AutomationEvent; updatedAtMs: number }>
@@ -55,6 +69,32 @@ export type WorkflowRunNormalizationContext = Readonly<{
   maxEventAgeMs?: number;
 }>;
 
+/** Stamp an allow-listed Telltale observation with Station's source and clocks. */
+export function githubAutomationEvent(
+  type: AutomationEventType,
+  observation: {
+    semanticKey: string;
+    fields: Readonly<Record<string, string>>;
+  },
+  context: {
+    source: { id: string; kind: AutomationSourceKind };
+    receivedAt: number;
+    occurredAt: number;
+  },
+): AutomationEvent {
+  return {
+    schemaVersion: AUTOMATION_SCHEMA_VERSION,
+    eventId: randomUUID(),
+    sourceId: context.source.id,
+    sourceKind: context.source.kind,
+    type,
+    semanticKey: observation.semanticKey,
+    occurredAt: new Date(context.occurredAt).toISOString(),
+    receivedAt: new Date(context.receivedAt).toISOString(),
+    fields: { ...observation.fields },
+  };
+}
+
 /**
  * A Telltale workflow-run observation as Station's Automation event: the
  * same allow-listed fields and semantic key, stamped with the source it
@@ -68,17 +108,10 @@ export function workflowRunNormalization(
   return {
     kind: 'event',
     updatedAtMs: observation.updatedAtMs,
-    event: {
-      schemaVersion: AUTOMATION_SCHEMA_VERSION,
-      eventId: randomUUID(),
-      sourceId: context.source.id,
-      sourceKind: context.source.kind,
-      type: WORKFLOW_RUN_COMPLETED,
-      semanticKey: observation.semanticKey,
-      occurredAt: new Date(observation.updatedAtMs).toISOString(),
-      receivedAt: new Date(context.receivedAt).toISOString(),
-      fields: { ...observation.fields },
-    },
+    event: githubAutomationEvent(WORKFLOW_RUN_COMPLETED, observation, {
+      ...context,
+      occurredAt: observation.updatedAtMs,
+    }),
   };
 }
 
@@ -88,8 +121,8 @@ export function workflowRunNormalization(
  * Refusals, in order: `malformed_request` for a missing or invalid id,
  * attempt, status, conclusion, path, event, SHA, URL or timestamp;
  * `wrong_repository` when `repository.full_name` is not the source's
- * repository; `stale_event` when `updated_at` is older than the freshness
- * bound.
+ * repository (ignoring ASCII case); `stale_event` when `updated_at` is older
+ * than the freshness bound.
  */
 export function normalizeGitHubWorkflowRun(
   run: unknown,

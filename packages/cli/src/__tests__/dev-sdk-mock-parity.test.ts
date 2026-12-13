@@ -177,6 +177,19 @@ describe('station dev SDK mock', () => {
     expect(missing).toEqual([]);
   });
 
+  test('serves unavailable work and Standing Agent reads in the standalone preview', () => {
+    const sdk = harnessSharedModules()['@kontourai/station-sdk'];
+    const { useWorkLanes, useStandingAgentInventory } = sdk;
+    if (
+      typeof useWorkLanes !== 'function' ||
+      typeof useStandingAgentInventory !== 'function'
+    ) {
+      throw new Error('Ops Cockpit SDK reads are missing');
+    }
+    expect(useWorkLanes('example-project')).toEqual({ state: 'unavailable' });
+    expect(useStandingAgentInventory()).toEqual({ state: 'unavailable' });
+  });
+
   test('authenticatedFetch reaches only the preview origin with no credentials or redirects', async () => {
     const unavailable = new Response('Not found', { status: 404 });
     const fetch = vi

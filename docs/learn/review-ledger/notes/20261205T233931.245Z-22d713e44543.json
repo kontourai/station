@@ -1,0 +1,25 @@
+{
+  "revision": "0513bccf131edc5f17cfed20922d3a873fc2acf1",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Read the delta since the last note: one line passes the side-chats preview flag to the dock's content area, for History. Nothing else changed, so the earlier check of the composer menu, header, close and fork claims in each citing document still stands.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the delta: the content area takes the side-chats preview flag and hands it to History. chat-composer.md's claims about the composer and the transcript area do not depend on it.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]}
+  ]
+}

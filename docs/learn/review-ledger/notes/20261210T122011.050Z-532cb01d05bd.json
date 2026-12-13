@@ -1,0 +1,11 @@
+{
+  "revision": "e675ce1f5f12c3eb77fc791d5e6acd0756be1ab7",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Verified the concrete LocalStorageAdapter returns boolean write and removal results and can enumerate keys by prefix. The StorageAdapter interface and the default credential adapter still have their existing contracts.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Saved Stations definition against the updated Connect reference, ConnectionStore, and native profile adapter. The new browser storage methods leave profile identity and credential custody as described.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Verified the merged scanner retains separate literal-alert and alert-with-action checks, accounts for the two alert signatures inherited from main, and enforces spacing via the CSS ratchet. Confirmed with seeded source and CSS violations.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]}
+  ]
+}

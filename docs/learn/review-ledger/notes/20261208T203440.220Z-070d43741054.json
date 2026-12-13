@@ -1,0 +1,9 @@
+{
+  "revision": "29f3b3778fd9603dce20230a3686e279d577d036",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the fixed HTTP error mapping and provider failure fixture. The route still requires direct loopback and the inference scope, preserves the preview refusal, and returns authored response text for provider failures.","inputs":["src-server/routes/inference/local-v1-gateway.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the fixed HTTP error mapping and provider failure fixture. The route still requires direct loopback and the inference scope, preserves the preview refusal, and returns authored response text for provider failures.","inputs":["src-server/routes/inference/local-v1-gateway.ts"]}
+  ]
+}

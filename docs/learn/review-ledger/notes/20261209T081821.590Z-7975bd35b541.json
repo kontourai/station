@@ -1,0 +1,7 @@
+{
+  "revision": "3db9f0a8ea81799f25833ecd69239e944f460f30",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"This change adds the optional desktop Nearby visibility check (provider available(), useConnectionCandidates availabilityKey, Connect a Station and Stations dialog asking on open and Station change, PlatformProfileContext passing desktopAdmission). Checked each citing page: only the separately reviewed Nearby owners describe discovery visibility; other citing pages' claims (notifications, SSH launch, theming, layout, broker, testing, historical reviews) do not depend on it.","inputs":["docs/guides/connections.md"]}
+  ]
+}

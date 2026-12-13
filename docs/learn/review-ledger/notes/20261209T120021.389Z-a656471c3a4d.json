@@ -1,0 +1,7 @@
+{
+  "revision": "dd1af448ba649adfc25174adf94fbdf491ac93da",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added agent_station_tools_unavailable (warning, not retryable) to the provider failure table; matches PROVIDER_FAILURE_KINDS and the pinned wire contract test.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

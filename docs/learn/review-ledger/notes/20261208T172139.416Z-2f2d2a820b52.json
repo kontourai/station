@@ -1,0 +1,17 @@
+{
+  "revision": "f49fa2b0d22c27cbfeefceadde54ca257de7de60",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the branded Agent identity used by the cold-route fixture. The real navigation store and shared Chat actions still own the route and session changes checked by the fixture.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that both model selection surfaces still support an omitted callback from other composer presentations. The preview may keep its popover open, and the local slash selection still closes after applying.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the final cold hydration fixture against the built-in required-slot pane. The fixture now uses the same Agent identity type as the pane. The guide's slot and fallback ownership claims still match the implementation.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the final cold route fixture. Its branded Agent identity supplies the built-in pane through its normal navigation and selection contracts. The guide's plugin interface and required-slot claims still match their owners.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the composer callback guard and the documented default Run setup choice. The preview lands only through the selected chat workspace, and the default composer remains covered by the existing path.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the preview answer bar against the desktop hover and keyboard rules. The desktop selector hides only the controls and keeps the answer metadata visible. The existing responsive query and phone and coarse-pointer behavior still apply.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

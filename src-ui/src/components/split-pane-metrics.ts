@@ -19,22 +19,6 @@ export const SPLIT_PANE_MAX_WIDTH = 420;
 
 export const SPLIT_PANE_STORAGE_PREFIX = 'station:split-pane';
 
-/**
- * The pane identities that persist width and collapse.
- *
- * Declared here, once, and imported by BOTH the view that mounts the pane and
- * the placeholder that has to know whether that pane will come back collapsed.
- * They were string literals inside three views; a second copy in the shell
- * would have been a silent drift the moment a view renamed its pane, and the
- * symptom would have been a placeholder that draws a rail the page then hides.
- *
- * Only this pane persists anything. Every other split-pane route mounts
- * `SplitPaneLayout` without a `paneId`, so it always starts expanded — which is
- * why the placeholder can treat "no entry here" as "not collapsed" rather than
- * as "unknown".
- */
-export const AGENTS_PANE_ID = 'agents';
-
 export interface SplitPanePersistedState {
   width: number;
   collapsed: boolean;
@@ -123,20 +107,4 @@ export function shouldShowMobileDetailSheet(
   unselectedDetailOpen = false,
 ): boolean {
   return isMobile && (selectedId !== null || unselectedDetailOpen);
-}
-
-/**
- * The collapse a pane will restore, read the same way `SplitPaneLayout` reads
- * it on mount. A pane with no id, an unreadable store, or no entry has never
- * been collapsed.
- */
-export function readPersistedPaneCollapsed(paneId: string | null): boolean {
-  if (!paneId || typeof window === 'undefined') return false;
-  try {
-    return parseSplitPaneState(
-      window.localStorage.getItem(splitPaneStorageKey(paneId)),
-    ).collapsed;
-  } catch {
-    return false;
-  }
 }

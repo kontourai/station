@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"DevicePairingPanel copy changes (QR app line, Scan with options, remove instead of revoke wording, Devices with access recovery hint) do not change the operator device access design.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

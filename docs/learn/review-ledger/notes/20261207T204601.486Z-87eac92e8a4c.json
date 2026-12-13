@@ -1,0 +1,7 @@
+{
+  "revision": "d1acb7305cd5470b244771ce77c6f408ff5c0109",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Checked the Connect reference against GuidedConnect. The browser pairing and access flows retain their existing controls. The local sample opens from the native phone welcome.","inputs":["src-ui/src/components/GuidedConnect.tsx"]}
+  ]
+}

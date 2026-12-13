@@ -1,4 +1,5 @@
 import type { ElementType, ReactNode } from 'react';
+import { useId } from 'react';
 // PageSection owns its classes, so it brings their stylesheet rather than
 // relying on a parent view to have loaded it.
 import '../views/page-layout.css';
@@ -14,6 +15,8 @@ interface PageSectionProps {
   bodyClassName?: string;
   headingAs?: ElementType;
   tone?: 'default' | 'danger';
+  /** Names the section as a region by its own title, for a screen reader. */
+  region?: boolean;
 }
 
 function classes(...values: Array<string | false | undefined>) {
@@ -55,7 +58,9 @@ export function PageSection({
   bodyClassName,
   headingAs: Heading = 'h2',
   tone = 'default',
+  region = false,
 }: PageSectionProps) {
+  const titleId = useId();
   const hasHeader = eyebrow || title || description || actions;
 
   return (
@@ -67,6 +72,7 @@ export function PageSection({
         className,
       )}
       data-page-section
+      aria-labelledby={region && title ? titleId : undefined}
       tabIndex={-1}
     >
       {hasHeader && (
@@ -74,7 +80,9 @@ export function PageSection({
           <div className="page-section__heading">
             {eyebrow && <div className="page-section__eyebrow">{eyebrow}</div>}
             {title && (
-              <Heading className="page-section__title">{title}</Heading>
+              <Heading id={titleId} className="page-section__title">
+                {title}
+              </Heading>
             )}
             {description && (
               <p className="page-section__description">{description}</p>

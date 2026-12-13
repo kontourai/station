@@ -1,0 +1,7 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Added the rule that every ephemeral notice names endsWhen, linking the chat-composer table; enforced by the required field on addEphemeralMessage. Rest of the scope guide unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

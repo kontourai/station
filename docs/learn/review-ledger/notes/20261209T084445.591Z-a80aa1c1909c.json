@@ -1,0 +1,71 @@
+{
+  "revision": "4d7dd060372cc384cbbd26a55ede35adc2485629",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked the Station control runtime environment construction in the MCP manager. The new child argument binding is limited to configured stdio servers. Public ingress, port ownership and reverse-proxy deployment guidance still describe the same boundaries.","inputs":["deploy/public-ingress/README.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the tool-server row from the contracts export to transport normalization and stdio spawn. The separate argument module owns the fixed admission rules and reference expansion. Stdio, SSE and Streamable HTTP keep their documented transport boundaries.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports","packages/contracts/src/tool.ts","packages/shared/src/mcp-connection.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Followed the integration routes and configuration ownership into the locked writer and MCP service. Legacy Move is derived under the single integration lock and carries the normal execution review into the next launch. MCP runtime and catalogue ownership remains at the listed modules.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts","src-server/domain/config-loader-storage.ts","src-server/routes/plugins/registry.ts","src-server/runtime/mcp/mcp-manager.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked MCP Apps resource reads, tool proxy authorization, rendering and negotiation against the changed MCP transport and tool routes. The argument guard applies to saved launches. The existing resource and tool request checks still own their described approval boundaries.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts","src-server/routes/agents/__tests__/tools.routes.test.ts","src-server/routes/agents/tools.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the task-room-work export, package identity and public manifest. Tool-server argument classification is an added subpath. The published Task room request contracts remain reachable at their documented paths.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the cited API reference and terminal operator transport description. The revised API claims concern tool-server secure writes, so bounded terminal streaming, credit and attachment authority remain current.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Integration and tool server vocabulary against the Add and Advanced fields. Argument references use the existing Environment panel and preserve the documented Tools and Skills entry points.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Followed the session configuration claim through the MCP manager and catalogue query. The saved ToolDef still selects the session tool server and the execution receipt stays scoped to that definition. Secure argument expansion occurs when the child starts.","inputs":["docs/guides/agent-configuration.md","packages/sdk/src/query-domains/catalog.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the local Add and Advanced journey through mounted fixtures, the locked configuration writer and a hermetic stdio child. Verified one argument per line, embedded secure references, the command-line disclosure, per-argument hiding and the Move action.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked that the patched MCP client still delegates actual stdio spawning through the managed launcher callback on negotiation siblings. Its error path strips expanded launch details. No dependency version, pin or reviewed patch changed.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the MCP manager launch path against the local and managed deployment descriptions. The extra secure argument metadata stays inside the owned child configuration. Deployment identity, ingress and connected-client scope retain the stated boundaries.","inputs":["docs/guides/deployment.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the shared MCP transport and runtime launcher against the development scope. Expansion uses the managed child-workload spawn seam, with no new listener, installer or credential flow. Isolated smoke and diagnostic behavior keep their existing owners.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Followed the Add-from-list and source-management claims through the catalogue route guard. R1–R7 refusals happen before saving a reviewed catalogue entry. Distribution policy still controls which sources are available.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and SDK links against the revised launch and environment contracts. Agent and external client identity, project authority and revocation still use the same documented APIs.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the changed local-tool instructions in the cited Connections guide. Command-line reference expansion takes place on the serving computer; host, member, relay and project relationships remain as described.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked registry and managed integration behavior against the plugin guide. Package discovery retains the existing contribution shape, and reviewed catalogue entries acquire no new execution authority through argument classification.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the MCP manager's station-control routing and scoped tool claim behavior against the self-configuration guide. The child-only argument metadata does not change how the Station Assistant asks for operator decisions or uses Station Control.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Re-rendered the five shared-account states in desktop Chromium using local fixtures. Each refreshed state frame is byte-identical to the prior capture for this surface. The argument form changes are outside the compared account section.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/views/integrations/IntegrationEditorPanel.tsx"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the package-supplied definition paths, trust projection and managed writer before publication. Package ownership and typed tool-definition fields remain as documented. New managed writes refuse the closed table of literal argument forms.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the no-turn management scenarios against real route fixtures. Advanced Move and secure writes leave the definition Off and the hermetic program starts only on a checked or active runtime path.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/tools.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified reviewed Add sends only names and reference strings, ordinary and reviewed admission refuse the R1–R7 families, the Move action checks the current revision under lock, and detail and Station Control serialize the per-argument read projection.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked portable import and ordinary and explicit-secret exports with the real CLI portability helpers. Ordinary export retains backed references and withholds a legacy literal-bearing argument list with a fixed notice. Import keeps unfilled required references off until configured.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/portability.test.ts","packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the documented ToolDef and local runtime configuration ownership with MCP manager hydration. Saved args and secure environment names remain optional fields with the same shapes. Only actual child construction substitutes backed references.","inputs":["docs/reference/config.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the tool and tool-server-arguments exports. The latter owns pure syntax classification, suggestion, projection and expansion helpers. Model choices, tool permissions, trust receipts and the existing tool subpath stay as described.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the query-domain integration types, the environment mutation and the mounted read and save paths. The SDK sends Move indexes and field names with the execution receipt, exposes hidden argument indexes, and clears settled secure values from mutation variables.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","packages/sdk/src/query-domains/catalog.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the ToolDef excerpt and connection factory. The configured arguments remain in ToolDef. The shared stdio factory uses the managed spawn callback to resolve child argv and keeps remote transport behavior separate.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts","packages/shared/src/mcp-connection.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the MCP Apps examples' resource and tool calls against the changed route. Argument admission and legacy Move are management operations and do not change the demo's renderer protocol or approval examples.","inputs":["examples/mcp-ui-demo/README.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Checked the reviewed install route against the source and destination separation in the example. The shared guard runs before publishing any local tool definition and retains the fixed refusal response.","inputs":["examples/registry/README.md","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the fixture recipes against the catalogue install and integration writer. Ordinary definition fields are preserved, setup examples retain their existing transport, and reviewed installations save Off before a check.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example's local and managed tool-routing entry points against MCP manager construction. The example keeps its engine and tool prerequisites and requires the same signed tool actions.","inputs":["examples/self-configuring-agent/README.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the new package subpath against the scope guidance. The shared launch classifier is pure, has no Node dependency, and consumers import the owning public subpath.","inputs":["packages/contracts/AGENTS.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked package identity, export shape and files inclusion against the manifest. Tool-server argument helpers are additive. Existing import examples and package boundaries still work with the published exports.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked that the SDK view fields and environment mutation extension are described in the canonical SDK reference, and that SDK consumers still reach the same route and cache ownership.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

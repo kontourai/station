@@ -1,0 +1,31 @@
+{
+  "revision": "0b200927063a205a5a81e4fdeca460ac0f9f3f5a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"#6116 follow-up review: enterSelectedStation now enters the previous connection's scope before the selected one, so a tab that never settled does not let the entering Station adopt what it holds. Citing claims (API-base resolution, native/broker transports, CLI/env overrides, Station resolver) are unaffected.","inputs":["src-ui/src/contexts/ApiBaseContext.tsx"]}
+  ]
+}

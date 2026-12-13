@@ -1,0 +1,53 @@
+{
+  "revision": "a83b23f7dd1b82f36fdfc54fb831177d0b8ae300",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Session-group owner and route against the listing change. The new read preserves the personal preview and creating-credential boundaries. It returns a bounded page and leaves reservation, dispatch and cancellation behavior intact. The focused route and service tests passed.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/cli-session-group.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API reference diff and this document's references to it. The new Session-group listing paragraph preserves existing API sections and does not change the cited transport, routes or integration contracts.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the API reference diff and this document's references to it. The new Session-group listing paragraph preserves existing API sections and does not change the cited transport, routes or integration contracts.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the linked Session-group view and the new list page contract. The list adds a cursor and a bounded collection of the existing views, with no change to the view contract.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the shared orchestration route diff. The only change is the credential-scoped GET for listing Session groups in the personal preview. The routes and behavior cited by this document are unchanged.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]}
+  ]
+}

@@ -12,6 +12,7 @@ import type {
 } from '../workspace-pane';
 import {
   isBoundedWorkspacePanePreviewImage,
+  isWorkspacePaneAppScreen,
   parseWorkspacePaneDescriptor,
   parseWorkspacePaneInstance,
   toWorkspacePaneDescriptorId,
@@ -88,6 +89,64 @@ function mcpDescriptorInput(): Record<string, unknown> {
 }
 
 describe('WorkspacePane contract', () => {
+  test('a plugin pane is an app screen only when it needs no host context', () => {
+    const pane = (overrides: Record<string, unknown>) => {
+      const parsed = parseWorkspacePaneDescriptor({
+        ...pluginDescriptorInput(),
+        placement: { supportedRegions: ['primary'] },
+        modes: [{ id: 'default' }],
+        ...overrides,
+      });
+      expect(parsed).not.toBeNull();
+      return parsed!;
+    };
+    expect(isWorkspacePaneAppScreen(pane({}))).toBe(true);
+    expect(
+      isWorkspacePaneAppScreen(
+        pane({ placement: { supportedRegions: ['standalone'] } }),
+      ),
+    ).toBe(true);
+    // Provider needs are availability, not context a host scope supplies.
+    expect(
+      isWorkspacePaneAppScreen(
+        pane({
+          modes: [
+            { id: 'default', contextRequirement: { requiredProviders: ['x'] } },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    // One mode that needs nothing is enough.
+    expect(
+      isWorkspacePaneAppScreen(
+        pane({
+          modes: [
+            { id: 'project', contextRequirement: { project: true } },
+            { id: 'alone' },
+          ],
+        }),
+      ),
+    ).toBe(true);
+    for (const requirement of [
+      { project: true },
+      { task: true },
+      { session: true },
+      { workspace: true },
+    ])
+      expect(
+        isWorkspacePaneAppScreen(
+          pane({ modes: [{ id: 'default', contextRequirement: requirement }] }),
+        ),
+      ).toBe(false);
+    expect(
+      isWorkspacePaneAppScreen(
+        pane({ placement: { supportedRegions: ['secondary', 'docked'] } }),
+      ),
+    ).toBe(false);
+    const builtin = parseWorkspacePaneDescriptor(builtinDescriptorInput());
+    expect(isWorkspacePaneAppScreen(builtin!)).toBe(false);
+  });
+
   test('derives satisfiable modes from host-supplied context', () => {
     const projectBound = parseWorkspacePaneDescriptor({
       ...builtinDescriptorInput(),

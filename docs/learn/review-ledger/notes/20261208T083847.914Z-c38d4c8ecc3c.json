@@ -1,0 +1,9 @@
+{
+  "revision": "671525ea3b1a5981e5fd8e39327ac09b7317abb8",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the added description of current-turn VoltAgent template values. The configuration fields and settings ownership referenced by the citing documents retain their behavior.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the added description of current-turn VoltAgent template values. The configuration fields and settings ownership referenced by the citing documents retain their behavior.","inputs":["docs/reference/config.md"]}
+  ]
+}

@@ -38,6 +38,53 @@ export function replaceRuntimeTemplateVariables(
   return result;
 }
 
+export interface StationTemplatePrompt {
+  instructions: string;
+  turnContext?: () => string;
+}
+
+export function stationTemplatePrompt(
+  template: string,
+  appConfig: Pick<AppConfig, 'templateVariables'>,
+  render: (text: string) => string,
+): StationTemplatePrompt {
+  const turnKeys = new Set([
+    ...Object.keys(getBuiltInTemplateVariables(new Date(0))),
+    ...Object.keys(getRuntimeUserVariables()),
+  ]);
+  for (const variable of appConfig.templateVariables ?? []) {
+    const key = `{{${variable.key}}}`;
+    if (variable.type === 'static' || variable.type === 'custom')
+      turnKeys.delete(key);
+    else turnKeys.add(key);
+  }
+  const used = [...turnKeys].filter((key) => template.includes(key));
+  if (used.length === 0) return { instructions: render(template) };
+  const staticTemplate = template
+    .split(/(\{\{[^{}]+\}\})/)
+    .map((part) => (turnKeys.has(part) ? part : render(part)))
+    .join('');
+  return {
+    instructions:
+      staticTemplate +
+      '\n\nUse the template values supplied at the start of the current user turn.',
+    turnContext: () => {
+      const now = new Date();
+      const values = {
+        ...getBuiltInTemplateVariables(now),
+        ...getRuntimeUserVariables(),
+        ...getCustomTemplateVariables(appConfig, now),
+      };
+      return (
+        'Current template values:\n' +
+        used
+          .map((key) => `${key} = ${JSON.stringify(values[key] ?? '')}`)
+          .join('\n')
+      );
+    },
+  };
+}
+
 function getRuntimeUserVariables(): Record<string, string> {
   try {
     const user = getCachedUser();
@@ -87,7 +134,7 @@ function getBuiltInTemplateVariables(now: Date): Record<string, string> {
 }
 
 function getCustomTemplateVariables(
-  appConfig: AppConfig | undefined,
+  appConfig: Pick<AppConfig, 'templateVariables'> | undefined,
   now: Date,
 ): Record<string, string> {
   const replacements: Record<string, string> = {};

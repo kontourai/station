@@ -1,0 +1,7 @@
+{
+  "revision": "e3336ce0dea6c559444001bd9444890eb0c3af92",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked: StreamingMessage and MessageContent still mount UIBlockRenderer for ui-block parts; this change only replaced their tool-run fallback rows, so the render-path claim stays accurate.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/StreamingMessage.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

@@ -26,6 +26,7 @@ const knowledgeMocks = vi.hoisted(() => ({
   save: vi.fn(),
   refetch: vi.fn(),
   docsError: false,
+  docs: [] as Array<Record<string, unknown>>,
   workingDirectory: null as string | null,
 }));
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   knowledgeMocks.save.mockReset();
   knowledgeMocks.refetch.mockReset();
   knowledgeMocks.docsError = false;
+  knowledgeMocks.docs = [];
   knowledgeMocks.workingDirectory = null;
 });
 
@@ -46,7 +48,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useKnowledgeBulkDeleteMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useKnowledgeDeleteMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useKnowledgeDocsQuery: () => ({
-    data: [],
+    data: knowledgeMocks.docs,
     isError: knowledgeMocks.docsError,
     refetch: knowledgeMocks.refetch,
   }),
@@ -127,6 +129,21 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
     expect(knowledgeMocks.refetch).toHaveBeenCalledOnce();
   });
 
+  it('does not call the documents a project holds knowledge "from before knowledge stores"', () => {
+    knowledgeMocks.docs = [
+      { id: 'a', filename: 'a.md', path: 'a.md', chunkCount: 1 },
+      { id: 'b', filename: 'b.md', path: 'b.md', chunkCount: 1 },
+    ];
+    render(<KnowledgeSection slug="demo-project" />);
+
+    expect(
+      screen.getByText(
+        /This project has 2 documents in its own knowledge folder/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/from before knowledge stores/)).toBeNull();
+  });
+
   it('reports a refused directory scan instead of silently dropping the error', async () => {
     knowledgeMocks.workingDirectory = '/tmp/demo';
     knowledgeMocks.scan.mockRejectedValueOnce(new Error('Index unavailable'));
@@ -138,7 +155,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
     expect(screen.queryByText(/Indexed 0 files/)).toBeNull();
   });
 
-  it('reports files a second scan found already indexed apart from skipped ones', async () => {
+  it('reports files a second scan found unchanged apart from skipped ones', async () => {
     knowledgeMocks.workingDirectory = '/tmp/demo';
     knowledgeMocks.scan.mockResolvedValueOnce({
       indexed: 0,
@@ -148,8 +165,87 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
     render(<KnowledgeSection slug="demo-project" />);
     fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
     expect(
-      await screen.findByText('Indexed 0 files, 3 already indexed, skipped 1'),
+      await screen.findByText(
+        'Added 0 files, 3 unchanged, skipped 1 (empty, too large or unreadable).',
+      ),
     ).toBeTruthy();
+  });
+
+  it('says what a scan refreshed and left out, in exact counts and without a path', async () => {
+    knowledgeMocks.workingDirectory = '/tmp/demo';
+    knowledgeMocks.scan.mockResolvedValueOnce({
+      indexed: 2,
+      updated: 1,
+      alreadyIndexed: 14,
+      skipped: 0,
+      ignored: 6,
+      unreadableFolders: 1,
+      limited: true,
+    });
+    render(<KnowledgeSection slug="demo-project" />);
+    fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+    const line = await screen.findByText(/^Added 2 files/);
+    expect(line.textContent).toContain(
+      'Added 2 files, refreshed 1 that changed, 14 unchanged.',
+    );
+    expect(line.textContent).toContain(
+      'Left out 6 files and folders that are hidden, build folders or named in .gitignore.',
+    );
+    expect(line.textContent).toContain(
+      'Left out 1 folder because Station could not use its .gitignore.',
+    );
+    expect(line.textContent).toContain("Stopped at Station's limit");
+    expect(line.textContent).not.toContain('/tmp/demo');
+  });
+
+  it.each([
+    [
+      1,
+      1,
+      'Left out 1 file or folder that is hidden, a build folder or named in .gitignore.',
+      'Left out 1 folder because Station could not use its .gitignore.',
+    ],
+    [
+      4,
+      3,
+      'Left out 4 files and folders that are hidden, build folders or named in .gitignore.',
+      'Left out 3 folders because Station could not use their .gitignore files.',
+    ],
+  ])(
+    'says %i left out and %i unusable .gitignore folders with the right number agreement',
+    async (ignored, unreadableFolders, leftOut, unusable) => {
+      knowledgeMocks.workingDirectory = '/tmp/demo';
+      knowledgeMocks.scan.mockResolvedValueOnce({
+        indexed: 1,
+        skipped: 0,
+        ignored,
+        unreadableFolders,
+      });
+      render(<KnowledgeSection slug="demo-project" />);
+      fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+      const line = await screen.findByText(/^Added 1 file/);
+      expect(line.textContent).toContain(leftOut);
+      expect(line.textContent).toContain(unusable);
+      // "its" belongs to one folder; a plural never takes it.
+      if (unreadableFolders > 1)
+        expect(line.textContent).not.toMatch(/folders[^.]*\bits\b/);
+    },
+  );
+
+  it('says how many folders were too deep to read', async () => {
+    knowledgeMocks.workingDirectory = '/tmp/demo';
+    knowledgeMocks.scan.mockResolvedValueOnce({
+      indexed: 1,
+      skipped: 0,
+      tooDeepFolders: 2,
+      limited: true,
+    });
+    render(<KnowledgeSection slug="demo-project" />);
+    fireEvent.click(screen.getByRole('button', { name: /Index directory/ }));
+    const line = await screen.findByText(/^Added 1 file/);
+    expect(line.textContent).toContain(
+      'Left out 2 folders nested too deeply to read.',
+    );
   });
 
   it('reports a failed upload with its filename while continuing the remaining files', async () => {
@@ -179,14 +275,14 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
 
   // archive#settings-revamp 1.
   describe('unsaved-guard wiring for the cross-links', () => {
-    it('"Open Settings → My knowledge store" navigates with the section param when the page is not dirty', () => {
+    it('"Open Settings → Your knowledge" navigates with the section param when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Open Settings → My knowledge store',
+          name: 'Open Settings → Your knowledge',
         }),
       );
 
@@ -198,14 +294,12 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       expect(screen.queryByText('Unsaved Changes')).toBeNull();
     });
 
-    it('"Open Knowledge infrastructure" navigates to /customize/knowledge when the page is not dirty', () => {
+    it('"Open Knowledge" navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
       expect(window.location.pathname).toBe('/customize/knowledge');
@@ -226,7 +320,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
 
       fireEvent.click(
         screen.getByRole('button', {
-          name: 'Open Settings → My knowledge store',
+          name: 'Open Settings → Your knowledge',
         }),
       );
 
@@ -239,9 +333,7 @@ describe('project-settings/KnowledgeSection (#242 shell port)', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(window.location.pathname).toBe('/guard-origin');
       expect(screen.getByText('Unsaved Changes')).toBeTruthy();

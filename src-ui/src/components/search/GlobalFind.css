@@ -1,0 +1,82 @@
+.global-find .station-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.global-find__field,
+.global-find select {
+  min-height: 44px;
+  padding-inline: var(--k-space-3);
+  font: inherit;
+  color: inherit;
+  background: var(--k-panel-raised);
+  border: 1px solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+}
+.global-find__filters {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+.global-find__filters [aria-pressed="true"] {
+  outline: 2px solid var(--k-focus);
+  outline-offset: -2px;
+}
+
+.global-find__results {
+  overflow-anchor: none;
+  min-height: 44px;
+}
+
+.global-find .command-palette__option {
+  min-block-size: 33px;
+  padding-block: 0;
+}
+
+.global-find .command-palette__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.global-find__context {
+  margin-inline-start: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.global-find__results mark {
+  background: color-mix(in srgb, var(--k-focus) 23%, transparent);
+  color: inherit;
+}
+
+.global-find .station-dialog__footer {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.responsive-surface-overlay.global-find__overlay:not([data-sheet]) {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.station-dialog.global-find {
+  width: min(680px, 100%);
+  max-height: min(720px, 80vh);
+}
+
+.global-find__overlay[data-sheet] .global-find {
+  height: calc(var(--responsive-visual-viewport-height, 100dvh) * 0.86);
+}
+
+.global-find__overlay[data-sheet] .command-palette__option {
+  min-block-size: 44px;
+}
+
+.global-find__filters button {
+  min-height: 44px;
+}

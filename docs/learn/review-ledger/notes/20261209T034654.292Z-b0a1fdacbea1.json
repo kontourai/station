@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"pairingDeepLink.ts change refactors link-shape parsing and adds readPairingCode for in-app scanning. The ADR's Ports and pairing claims (endpoints keyed by URL, schemes are app identities, clientChannel is the build channel) still hold: parsePairingDeepLink for the OS association still requires the app's own channel. No prose change.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/connect/src/core/pairingDeepLink.ts"]}
+  ]
+}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PAIRING_STATE_COPY_IDS, pairingStateCopy } from '../pairing-copy.js';
+import {
+  PAIRING_LABELS,
+  PAIRING_STATE_COPY_IDS,
+  pairingStateCopy,
+} from '../pairing-copy.js';
 
 /**
  * station#3849. The map exists to stop three components wording two pairing
@@ -19,6 +23,29 @@ describe('pairing-state copy (station#3849)', () => {
         }
       }
     }
+  });
+
+  it('the waiting copy carries the number only when given', () => {
+    expect(pairingStateCopy('waiting-for-approval', 'Example').message).toBe(
+      'Waiting for approval on Example…',
+    );
+    expect(
+      pairingStateCopy('waiting-for-code-approval', 'Example', {
+        matchNumber: '007120',
+      }),
+    ).toMatchObject({
+      message:
+        'Waiting for the code to be approved on Example. Your number is 007 120.',
+      matchNumberDescription:
+        'Waiting for approval. Your number is 0 0 7, 1 2 0.',
+    });
+    expect(PAIRING_STATE_COPY_IDS).toEqual(
+      expect.arrayContaining([
+        'mismatch-device',
+        'mismatch-access-request',
+        'legacy-pending',
+      ]),
+    );
   });
 
   it('names the machine by the label it was given, in every entry that names one', () => {
@@ -72,5 +99,30 @@ describe('pairing-state copy (station#3849)', () => {
     expect(pairingStateCopy('declined-device', 'Kontour').message).toBe(
       'Kontour declined this device. Request access again if that was unexpected.',
     );
+  });
+});
+
+describe('pairing labels (#6048)', () => {
+  it('names each pairing action once, with none of the retired words', () => {
+    const labels = Object.values(PAIRING_LABELS);
+    expect(new Set(labels).size, 'two actions share one label').toBe(
+      labels.length,
+    );
+    for (const label of labels) {
+      // "Pair phone", "Revoke" and "host" are the words these replace.
+      expect(label).not.toMatch(/\b(?:pair|revoke|hosts?)\b/i);
+    }
+  });
+
+  it('uses the words the glossary gives the Connect a device flow, and no others', () => {
+    // Exact: a label no surface renders is a second word for an action. The
+    // component tests for each surface render these values.
+    expect(PAIRING_LABELS).toEqual({
+      connectDevice: 'Connect a device',
+      scanQrCode: 'Scan a QR code',
+      enterPairingCode: 'Enter a pairing code',
+      removeDevice: 'Remove',
+      devicesWithAccess: 'Devices with access',
+    });
   });
 });

@@ -33,6 +33,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -780,26 +781,17 @@ function MarkdownPreviewToolbar({
 }) {
   return (
     <div className="workspace-file-preview__toolbar">
-      <fieldset className="workspace-file-preview__segmented">
-        <legend className="workspace-file-preview__visually-hidden">
-          Markdown preview mode
-        </legend>
-        <button
-          type="button"
-          aria-pressed={mode === 'rendered'}
-          disabled={forcedSource}
-          onClick={() => updateMode('rendered')}
-        >
-          Rendered
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'source'}
-          onClick={() => updateMode('source')}
-        >
-          Source
-        </button>
-      </fieldset>
+      <RenderedSourceToggle
+        className="workspace-file-preview__segmented"
+        mode={mode}
+        onChange={updateMode}
+        forcedSource={forcedSource}
+        labels={{
+          group: 'Markdown preview mode',
+          rendered: 'Rendered',
+          source: 'Source',
+        }}
+      />
       <PreviewRangeStatus
         previewRange={preview.lineRange}
         requestedRange={state.lineRange}
@@ -1039,7 +1031,7 @@ function FilePreviewChanges({
       <div role="status">
         <p>
           The repository was being changed while Station read it. Nothing is
-          wrong with it; try again in a moment.
+          wrong with it.
         </p>
         <Button size="sm" onClick={() => void query.refetch()}>
           Retry
@@ -1354,12 +1346,13 @@ export function FilePreviewPane({
 
   const headSlots = usePaneHeadSlots();
   const segmented = textual ? (
-    <fieldset className="workspace-file-preview__segmented">
+    <fieldset className="segmented workspace-file-preview__segmented">
       <legend className="workspace-file-preview__visually-hidden">
         Preview view
       </legend>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'file'}
         title="The file as it is now"
         onClick={() => setViewFor({ path: state.path, view: 'file' })}
@@ -1368,6 +1361,7 @@ export function FilePreviewPane({
       </button>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'changes'}
         aria-label={
           changedLines > 0
@@ -1561,7 +1555,7 @@ export function FilePreviewPane({
           <SkeletonBlock count={3} label="Loading preview" />
         ) : query.isError ? (
           <div role="alert">
-            <p>Unable to load this Project file preview.</p>
+            <p>Couldn't load this Project file preview.</p>
             <button type="button" onClick={() => void query.refetch()}>
               Retry preview
             </button>
@@ -1586,7 +1580,7 @@ export function FilePreviewPane({
         ) : (
           <div role="status">
             <Empty
-              variant="compact"
+              variant="prominent"
               label="Nothing to preview"
               description="Station has not produced a preview for this file."
             />

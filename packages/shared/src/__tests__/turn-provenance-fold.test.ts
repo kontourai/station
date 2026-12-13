@@ -83,6 +83,44 @@ describe('assembleTurnProvenanceEnvelopes', () => {
     expect(envelopes[1].outcome).toBe('aborted');
   });
 
+  it('attributes Claude process cost deltas to their turns across a resume and restart', () => {
+    const usage = (turnId: string, reportedCostUsd: number) =>
+      event({ method: 'token-usage.updated', turnId, reportedCostUsd });
+    const settle = (turnId: string) =>
+      event({ method: 'turn.completed', turnId });
+    const events = [
+      usage('partial', 8),
+      settle('partial'),
+      usage('following', 10),
+      settle('following'),
+      event({ method: 'session.started' }),
+      usage('fresh', 1),
+      usage('fresh', 3),
+      usage('fresh', 3),
+      settle('fresh'),
+      event({
+        method: 'session.started',
+        metadata: { nativeSessionResumed: true },
+      }),
+      usage('continued', 3),
+      usage('continued', 5),
+      settle('continued'),
+      usage('reset', 1),
+      settle('reset'),
+    ];
+    expect(
+      assembleTurnProvenanceEnvelopes(events).map(
+        ({ turnId, replyMetrics }) => [turnId, replyMetrics?.reportedCost],
+      ),
+    ).toEqual([
+      ['partial', undefined],
+      ['following', [{ amount: 2, currency: 'USD' }]],
+      ['fresh', [{ amount: 3, currency: 'USD' }]],
+      ['continued', [{ amount: 2, currency: 'USD' }]],
+      ['reset', [{ amount: 1, currency: 'USD' }]],
+    ]);
+  });
+
   it('reports a Station-engine turn truthfully from canonical events (AC1)', () => {
     const [envelope] = assembleTurnProvenanceEnvelopes(stationTurn());
 

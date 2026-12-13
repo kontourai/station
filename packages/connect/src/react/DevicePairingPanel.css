@@ -72,6 +72,11 @@
   color: var(--text-secondary, #999);
   overflow-wrap: anywhere;
 }
+.pairing-disclosure {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+}
 .pairing-error {
   display: grid;
   gap: 6px;
@@ -91,6 +96,51 @@
 }
 .pairing-error p + p {
   color: var(--text-secondary, #999);
+}
+.pairing-warning {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--warning-border);
+  border-radius: 8px;
+  background: var(--warning-bg);
+}
+.pairing-warning code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+.pairing-address-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--success-text);
+}
+.pairing-own-address {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-primary, #555);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pairing-own-address p {
+  margin: 0;
+}
+.pairing-own-address p + p {
+  color: var(--text-secondary, #999);
+}
+.pairing-own-address__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
 }
 
 /* Native WebKit select chrome ignores much of the input treatment. Keep the
@@ -129,13 +179,15 @@
   color: var(--text-primary, #eee);
 }
 
-/* Pair phone: routes beside the code, everything else under More options. */
+/* Pair phone: a route choice (only when there are several) at full width
+   above the code, everything else under More options. */
 .pairing-quick {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "routes code"
-    "more more";
+    "routes"
+    "code"
+    "more";
   gap: 16px;
   align-items: start;
 }
@@ -158,14 +210,19 @@
   grid-area: more;
   justify-self: start;
 }
-@media (max-width: 560px) {
-  .pairing-quick {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "code"
-      "routes"
-      "more";
-  }
+/* The one route's address, whole: it wraps rather than truncates. */
+.pairing-quick__address {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  max-width: 100%;
+  text-align: center;
+}
+.pairing-quick__address > code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.8rem;
+  color: var(--text-primary, #eee);
+  overflow-wrap: anywhere;
 }
 .pairing-quick__hint {
   margin: 0;
@@ -319,4 +376,121 @@
   font-size: 0.85rem;
   line-height: 1.45;
   color: var(--text-primary, #eee);
+}
+
+/* The connect screen's code form: small-caps labels, the code drawn in ten
+   cells (a dash after the fifth is part of what is shown), and a Connect that
+   stays in reach on a phone while the card scrolls behind it. */
+/* One rhythm in the card: 6px inside a field group (label, field, helper),
+   16px between groups, and 20px above the primary button. */
+.pairing-card-form {
+  display: grid;
+  gap: 16px;
+}
+.pairing-field-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.pairing-field-label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.pairing-field-hint {
+  color: var(--text-secondary, #999);
+}
+.pairing-field {
+  box-sizing: border-box;
+  min-block-size: var(--touch-target-min, 0px);
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-primary, #333);
+  border-radius: 8px;
+  background: var(--bg-primary, #0a0a0a);
+  color: var(--text-primary, #e5e5e5);
+  font: inherit;
+  font-size: 13px;
+}
+/* iOS zooms into any field below 16px, and a thumb needs 44px. */
+@media (pointer: coarse) {
+  .pairing-field {
+    min-block-size: var(--touch-target-min, 44px);
+    font-size: 16px;
+  }
+}
+.pairing-card-connect {
+  position: sticky;
+  bottom: 0;
+  min-height: 48px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* A refused or unanswered address: the same block either way. */
+.pairing-address-state {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.pairing-address-state p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, #999);
+}
+.pairing-address-state .pairing-address-state__title {
+  color: var(--text-primary, #eee);
+  font-size: 15px;
+  font-weight: 600;
+}
+.pairing-address-state__action {
+  width: 100%;
+  margin-top: 4px;
+}
+.pairing-warning p {
+  color: var(--text-primary, #eee);
+}
+.pairing-warning strong {
+  /* The warning's own ink, which holds its contrast on the soft fill in both
+     themes; the lighter status colour does not on a light page. */
+  color: var(--warning-text);
+}
+
+/* #6048: why a phone cannot reach this Station, and the one fix. */
+.pairing-reachability {
+  display: grid;
+  gap: var(--k-space-2, 8px);
+  justify-items: start;
+}
+.pairing-reachability > .pairing-quick__notice {
+  justify-self: stretch;
+}
+.pairing-reachability .pairing-quick__hint {
+  text-align: start;
+}
+.pairing-reachability__manual > summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #999);
+}
+.pairing-reachability__manual-body {
+  display: grid;
+  gap: var(--k-space-3, 12px);
+  padding-top: var(--k-space-3, 12px);
+}
+.pairing-reachability__error {
+  margin: 0;
+  color: var(--status-error, #e66);
+}
+.pairing-reachability__stranded {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.pairing-reachability__stranded .pairing-quick__hint {
+  text-align: start;
+}
+.pairing-reachability__stranded code {
+  overflow-wrap: anywhere;
 }

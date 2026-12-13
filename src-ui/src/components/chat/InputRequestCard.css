@@ -45,7 +45,7 @@
   cursor: pointer;
 }
 .input-request-card__option:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel);
 }
 .input-request-card__option > span {
@@ -180,15 +180,15 @@
   font-weight: 500;
 }
 .input-request-card__field-error {
-  color: var(--error-text);
-  font-size: var(--k-text-sm);
+  color: var(--st-danger-ink);
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 .input-request-card :is(input, textarea)[aria-invalid="true"] {
-  border-color: var(--k-negative);
+  border-color: var(--st-danger);
 }
 .input-request-card__group[aria-invalid="true"] .input-request-card__option {
-  border-color: var(--k-negative);
+  border-color: var(--st-danger);
 }
 .input-request-card__footer {
   display: flex;

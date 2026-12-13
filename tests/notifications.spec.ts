@@ -4,16 +4,18 @@ import { resolveE2EApiBase } from './helpers/e2e-target';
 
 const API = resolveE2EApiBase();
 
-/**
- * The shell becomes visible before App's SSE effect has subscribed. Ordinary
- * notifications are intentionally not replayed by `/events`, so posting in
- * that window loses the event rather than exercising the toast journey.
- */
+/** Wait for the live feed, because ordinary notifications are not replayed. */
 async function openNotificationsPage(page: Page): Promise<void> {
   const eventStream = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === '/events' &&
-      response.request().method() === 'GET',
+    (response) => {
+      const url = new URL(response.url());
+      return (
+        url.pathname === '/api/orchestration/events' &&
+        url.searchParams.get('includeGeneral') === '1' &&
+        response.request().method() === 'GET' &&
+        response.ok()
+      );
+    },
     { timeout: 10_000 },
   );
 

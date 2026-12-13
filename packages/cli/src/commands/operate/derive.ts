@@ -5,6 +5,8 @@
  * branch, not here) and returns a plain view model; nothing in this file
  * performs I/O or imports `readline`/`node:tty`/`node:http`/`fetch`.
  */
+
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import { normalizeRequestAnswerability } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
@@ -25,14 +27,8 @@ import type {
  * `request.opened` event is pending unless a later `request.resolved` event
  * for the same `requestId` exists in the same buffer.
  *
- * Extended per run-003 friction (3)
- * (`.kontourai/flow-agents/s150-selfhosted/run-003-operator-log.md`) to also
- * carry `payload.toolInput` — confirmed present on the `request.opened`
- * event payload at `src-server/providers/adapters/claude-adapter.ts:361-363`
- * (`payload: {toolName, toolInput, blockedPath, displayName, suggestions}`).
- * This is a local, cited-not-forked derivation living entirely inside
- * `operate/` (per the plan's pull-work rollout note) — `approvals.ts`'s own
- * `PendingApproval` type/output is untouched.
+ * The approval row carries tool input for display and the adapter's
+ * single-call scope for both the footer and key handling.
  *
  * TRUE pure function (#168 iteration-2 review finding M1 fix): this used to
  * call `Date.now()` internally to precompute `ageMs`, which made identical
@@ -96,6 +92,7 @@ export function derivePendingApprovalsForSession(
         ? { isQuestion: true }
         : {}),
       title: typeof event.title === 'string' ? event.title : '',
+      allowedDecisions: readAllowedApprovalDecisions(event.allowedDecisions),
       toolName:
         typeof payload?.toolName === 'string' ? payload.toolName : undefined,
       toolInput: payload?.toolInput,

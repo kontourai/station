@@ -744,42 +744,33 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Add',
     named('model provider', 'name', 'a model provider'),
   ),
-  list_plugins: listed('Plugins'),
-  install_plugin: entry(
-    'Installed',
-    'Installing',
-    'Install',
-    fixed('a Plugin'),
-  ),
+  // #5462 (`apps-12` change 1): plain steps in the word people see, App.
+  list_plugins: listed('your apps'),
+  install_plugin: entry('Installed', 'Installing', 'Install', fixed('an app')),
   propose_plugin_install: entry(
     'Proposed',
     'Proposing',
     'Propose',
-    fixed('a Plugin install'),
+    fixed('adding an app'),
   ),
-  validate_plugin: entry(
-    'Validated',
-    'Validating',
-    'Validate',
-    fixed('a Plugin'),
-  ),
+  validate_plugin: entry('Checked', 'Checking', 'Check', fixed('an app')),
   check_plugin_updates: entry(
     'Checked',
     'Checking',
     'Check',
-    fixed('for Plugin updates'),
+    fixed('for app updates'),
   ),
   update_plugin: entry(
     'Updated',
     'Updating',
     'Update',
-    named('Plugin', 'name', 'a Plugin'),
+    named('app', 'name', 'an app'),
   ),
   remove_plugin: entry(
     'Removed',
     'Removing',
     'Remove',
-    named('Plugin', 'name', 'a Plugin'),
+    named('app', 'name', 'an app'),
   ),
 
   // Knowledge

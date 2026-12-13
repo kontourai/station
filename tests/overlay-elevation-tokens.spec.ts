@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * `--radius-overlay` and `--elevation-overlay` must resolve on the document
@@ -106,6 +107,7 @@ async function mockReady(page: import('@playwright/test').Page) {
       body: JSON.stringify({ success: true, data: body }),
     });
   });
+  await mockShellRecoveryStatus(page);
 }
 
 /**

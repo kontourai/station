@@ -543,7 +543,7 @@ waiting on and writes the **Turn interrupted** notice. A turn it could not
 settle is retried within the boot (four attempts over about 1.75 seconds),
 then once a minute until it settles or Station stops; until it settles, its
 boundary row stays for the next boot. The conversation goes on only through a new
-turn: the person's **Continue** (preview `continue-interrupted-turn`), their
+turn: the person's **Continue**, their
 next message, or the unattended continuation below.
 
 Since an engine can only be resumed by a new turn, unattended work
@@ -596,6 +596,11 @@ installed service, and supersedes the sidecar ownership decided in
   example, some managed Windows machines), Desktop runs the supervisor as its
   own child for that session only, and quitting Desktop stops it. Desktop
   shows that Station stops on quit in this mode.
+- The [desktop host lifecycle decision](../decisions/desktop-host-lifecycle.md)
+  makes this choice a reversible setting rather than a one-time install
+  choice. Both modes run the same host and home, so switching never
+  reinstalls or migrates data. On macOS 13 and later the app registers the
+  login service with `SMAppService`.
 - macOS shows its standard notice when the login item is added. On Linux,
   tray indicators cannot open their menu programmatically, so the window
   also exposes the same controls.

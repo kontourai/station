@@ -1,0 +1,7 @@
+{
+  "revision": "d2c4126704add8430e6c8a1458aecb56998d204a",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The cold-boot test only adds an assertion that the Wi-Fi listeners reach the API server; nothing it proves about usage telemetry changed.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

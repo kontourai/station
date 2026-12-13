@@ -1,94 +1,12 @@
 import type {
   SchedulerJob,
   SchedulerRunOutcome,
-  SchedulerSchedule,
 } from '@kontourai/station-contracts/scheduler';
-import { cronToHuman } from '../../components/scheduler/CronEditor';
-import { formatSchedule } from '../../components/scheduler/scheduleValue';
-
-const WEEKDAYS = [
-  'Sundays',
-  'Mondays',
-  'Tuesdays',
-  'Wednesdays',
-  'Thursdays',
-  'Fridays',
-  'Saturdays',
-];
-
-/** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
-function wallClock(hour: number, minute: number): string {
-  return new Date(Date.UTC(2001, 0, 1, hour, minute)).toLocaleTimeString(
-    undefined,
-    { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' },
-  );
-}
-
-/** ", Denver time" when the rule's zone is not the reader's; "" when it is. */
-function zoneSuffix(zone: string, readerZone: string | undefined): string {
-  if (zone === readerZone) return '';
-  if (/^(Etc\/)?(UTC|GMT|UCT|Zulu|Universal)$/.test(zone)) return ', UTC';
-  // POSIX signs are inverted: Etc/GMT+5 is five hours behind UTC.
-  const fixed = /^Etc\/GMT([+-])(\d{1,2})$/.exec(zone);
-  if (fixed) return `, UTC${fixed[1] === '+' ? '\u2212' : '+'}${fixed[2]}`;
-  const city = zone.split('/').at(-1)?.replaceAll('_', ' ');
-  return `, ${city ?? zone} time`;
-}
-
-/**
- * The schedule as a sentence: "Weekdays at 8:00 AM", "Mondays at 9:00 AM",
- * "Every 2 hours". A cron rule reads in the zone it is written in; the zone
- * is named only when it is not the reader's. A rule this cannot say plainly
- * falls back to the longer cron description, which names its zone.
- */
-export function scheduleSentence(
-  schedule: SchedulerSchedule,
-  readerZone: string | undefined,
-): string {
-  if (schedule.kind === 'every') return formatSchedule(schedule);
-  if (schedule.kind === 'at')
-    return `Once, ${new Date(schedule.timeMs).toLocaleString(undefined, {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    })}`;
-  const zone = schedule.timezone ?? 'UTC';
-  const fields = schedule.expr.trim().split(/\s+/);
-  const [minute, hour, dom, month, dow] = fields;
-  const plain = (value: string | undefined) =>
-    value !== undefined && /^\d{1,2}$/.test(value);
-  if (fields.length === 5 && plain(minute) && plain(hour) && dom === '*') {
-    const time = wallClock(Number(hour), Number(minute));
-    const days =
-      month !== '*'
-        ? null
-        : dow === '*'
-          ? 'Every day'
-          : dow === '1-5'
-            ? 'Weekdays'
-            : dow === '0,6' || dow === '6,0'
-              ? 'Weekends'
-              : /^[0-6]$/.test(dow ?? '')
-                ? WEEKDAYS[Number(dow)]
-                : null;
-    if (days) return `${days} at ${time}${zoneSuffix(zone, readerZone)}`;
-  }
-  return (
-    cronToHuman(schedule.expr, { timezone: schedule.timezone }) ?? schedule.expr
-  );
-}
+import { runInstant } from '../../utils/runTime';
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
-  const far = at - now > 6 * 86_400_000;
-  return new Date(at).toLocaleString(undefined, {
-    weekday: 'short',
-    ...(far ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(at, { weekday: true, date: at - now > 6 * 86_400_000 });
 }
 
 /**
@@ -116,12 +34,7 @@ function wasMissed(job: SchedulerJob): boolean {
 }
 
 function shortDate(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return runInstant(ms, { date: true });
 }
 
 /** What the row says about the next run. */
@@ -232,4 +145,102 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
     prompt: job.prompt,
     agent: job.agent,
   };
+}
+
+/** The same name, as people compare names: case and spacing aside. */
+const sameName = (label: string) => label.trim().toLowerCase();
+
+/** How much of the creation moment a label carries. */
+type CreatedPrecision = 'day' | 'time' | 'seconds';
+const CREATED_PRECISIONS: readonly CreatedPrecision[] = [
+  'day',
+  'time',
+  'seconds',
+];
+
+/**
+ * "Created Dec 5": what tells apart automations that share a name. A name
+ * nothing else shares carries none. The label is as short as can tell the row
+ * from the others of its name: the day; then, when another was made the same
+ * day, the time; then, when another reads the same minute, the second; and
+ * when even that collides, an ordinal (#1, #2) by creation order. One from an
+ * earlier year adds the year. Never relative, so a row reads the same
+ * tomorrow. Absent when the Station recorded no usable creation time.
+ */
+export function automationCreatedOn(
+  job: SchedulerJob,
+  jobs: readonly SchedulerJob[],
+  label: (job: SchedulerJob) => string,
+  now = Date.now(),
+): string | null {
+  const name = sameName(label(job));
+  const group = jobs.filter((other) => sameName(label(other)) === name);
+  if (group.length < 2) return null;
+  const times = new Map<SchedulerJob, number>();
+  for (const member of group) {
+    const at = Date.parse(
+      typeof member.createdAt === 'string' ? member.createdAt : '',
+    );
+    if (Number.isFinite(at)) times.set(member, at);
+  }
+  const created = times.get(job);
+  if (created === undefined) return null;
+  const labels = (precision: CreatedPrecision) =>
+    [...times.values()].map((at) => createdText(at, precision, now));
+  for (const precision of CREATED_PRECISIONS) {
+    const mine = createdText(created, precision, now);
+    if (labels(precision).filter((other) => other === mine).length === 1)
+      return mine;
+  }
+  // The same second: told apart by who was made first, then by name.
+  const last = createdText(created, 'seconds', now);
+  const sharing = [...times.entries()]
+    .filter(([, at]) => createdText(at, 'seconds', now) === last)
+    .sort(
+      ([left, leftAt], [right, rightAt]) =>
+        leftAt - rightAt || left.name.localeCompare(right.name),
+    )
+    .map(([member]) => member);
+  return `${last} #${sharing.indexOf(job) + 1}`;
+}
+
+/**
+ * The same fact for one automation on its own page: "Created Dec 5", in the
+ * form a repeated name carries in the list, never relative.
+ */
+export function automationCreatedLabel(
+  job: SchedulerJob,
+  now = Date.now(),
+): string | undefined {
+  const created = Date.parse(
+    typeof job.createdAt === 'string' ? job.createdAt : '',
+  );
+  return Number.isFinite(created)
+    ? createdText(created, 'day', now)
+    : undefined;
+}
+
+function createdText(
+  created: number,
+  precision: CreatedPrecision,
+  now: number,
+): string {
+  const date = new Date(created);
+  const parts = [
+    date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(date.getFullYear() === new Date(now).getFullYear()
+        ? {}
+        : { year: 'numeric' as const }),
+    }),
+    ...(precision === 'day'
+      ? []
+      : [
+          date.toLocaleTimeString(undefined, {
+            timeStyle: precision === 'seconds' ? 'medium' : 'short',
+          }),
+        ]),
+  ];
+  return `Created ${parts.join(', ')}`;
 }

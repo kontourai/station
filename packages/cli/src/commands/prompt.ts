@@ -38,7 +38,8 @@ export async function promptSelect<T extends string>(
     });
     const answer = (await rl.question(`Select [1-${options.length}]: `)).trim();
     if (answer === '') return options[0].value;
-    const index = Number.parseInt(answer, 10);
+    if (!/^[1-9]\d*$/.test(answer)) return null;
+    const index = Number(answer);
     if (!Number.isInteger(index) || index < 1 || index > options.length) {
       return null;
     }

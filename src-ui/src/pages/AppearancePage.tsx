@@ -48,6 +48,8 @@ import { resolveDensity, resolveMotion } from '../lib/display-preferences';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
+import '../components/Segmented.css';
+import { FontChoiceRow, TextSizeRow } from './TextAppearanceRows';
 import './AppearancePage.css';
 import '../views/page-layout.css';
 
@@ -176,15 +178,11 @@ function ModeControl({
   const mobile = useIsMobile();
   return (
     <div className="appearance-mode">
-      <div
-        className="appearance-mode__options"
-        role="radiogroup"
-        aria-label="Mode"
-      >
+      <div className="segmented" role="radiogroup" aria-label="Mode">
         {MODE_OPTIONS.map(({ value, label }) => (
           <label
             key={value}
-            className={`appearance-mode__option${preference === value ? ' is-selected' : ''}`}
+            className={`segmented__option appearance-mode__option${preference === value ? ' is-selected' : ''}`}
           >
             <input
               type="radio"
@@ -225,15 +223,11 @@ function SegmentedChoice<T extends string>({
 }) {
   return (
     <div className="appearance-mode">
-      <div
-        className="appearance-mode__options"
-        role="radiogroup"
-        aria-label={label}
-      >
+      <div className="segmented" role="radiogroup" aria-label={label}>
         {options.map((option) => (
           <label
             key={option.value}
-            className={`appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
+            className={`segmented__option appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
           >
             <input
               type="radio"
@@ -250,6 +244,15 @@ function SegmentedChoice<T extends string>({
     </div>
   );
 }
+
+const ANSWER_WIDTH_OPTIONS: readonly {
+  value: 'comfortable' | 'wide' | 'full';
+  label: string;
+}[] = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'wide', label: 'Wide' },
+  { value: 'full', label: 'Full width' },
+];
 
 const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
   [
@@ -419,27 +422,13 @@ export function AppearancePage() {
           title="Answer width"
           description="Space available to assistant answers."
         >
-          <div
-            className="appearance-choice__row"
-            role="radiogroup"
-            aria-label="Answer width"
-          >
-            {(['comfortable', 'wide', 'full'] as const).map((width) => (
-              <Button
-                key={width}
-                variant="ghost"
-                role="radio"
-                aria-checked={settings.chatAnswerWidth === width}
-                onClick={() => setDeviceSetting('chatAnswerWidth', width)}
-              >
-                {width === 'comfortable'
-                  ? 'Comfortable'
-                  : width === 'wide'
-                    ? 'Wide'
-                    : 'Full width'}
-              </Button>
-            ))}
-          </div>
+          <SegmentedChoice
+            name="appearance-answer-width"
+            label="Answer width"
+            options={ANSWER_WIDTH_OPTIONS}
+            value={settings.chatAnswerWidth}
+            onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
+          />
         </PageRow>
       </PageSection>
       <PageSection className="appearance__section">
@@ -476,6 +465,31 @@ export function AppearancePage() {
               onChange={(next) => setDeviceSetting('motion', next)}
             />
           }
+        />
+      </PageSection>
+
+      <PageSection
+        className="appearance__section"
+        title="Text"
+        description={formatSettingsMessage('scopeDevice', locale)}
+      >
+        <TextSizeRow
+          value={settings.textSize}
+          onChange={(next) => setDeviceSetting('textSize', next)}
+        />
+        <FontChoiceRow
+          kind="interface"
+          title="Interface font"
+          description="Buttons, lists and chat."
+          value={settings.interfaceFont}
+          onChange={(next) => setDeviceSetting('interfaceFont', next)}
+        />
+        <FontChoiceRow
+          kind="code"
+          title="Code font"
+          description="Code blocks and paths."
+          value={settings.codeFont}
+          onChange={(next) => setDeviceSetting('codeFont', next)}
         />
       </PageSection>
 

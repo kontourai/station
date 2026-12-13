@@ -2,8 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { SQLInputValue } from 'node:sqlite';
 import {
   HTML_REPLY_LIMITS,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  isHtmlReplyChoices,
+  type PreparedHtmlReply,
   type PublishedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import { HtmlReplyRefusal } from '../html-reply-errors.js';
@@ -33,7 +34,7 @@ export function createHtmlReplyPages(
     publish(
       sessionId: string,
       conversationId: string,
-      page: HtmlReplyPage,
+      page: PreparedHtmlReply,
       publication?: {
         turnStartId: string;
         commit(reference: HtmlReplyReference, insert: () => void): void;
@@ -47,7 +48,8 @@ export function createHtmlReplyPages(
         bytes > HTML_REPLY_LIMITS.pageBytes ||
         !Number.isInteger(page.height) ||
         page.height < HTML_REPLY_LIMITS.minHeight ||
-        page.height > HTML_REPLY_LIMITS.maxHeight
+        page.height > HTML_REPLY_LIMITS.maxHeight ||
+        (page.choices !== undefined && !isHtmlReplyChoices(page.choices))
       )
         throw new HtmlReplyRefusal('Invalid HTML reply page');
       // A repeated ACP render in the same turn has the same page and event.
@@ -59,6 +61,15 @@ export function createHtmlReplyPages(
                 conversationId,
                 publication.turnStartId,
                 page.height,
+                ...(page.choices
+                  ? [
+                      page.choices.map(({ id, label, summary }) => [
+                        id,
+                        label,
+                        summary,
+                      ]),
+                    ]
+                  : []),
               ]),
             )
             .update(page.html)

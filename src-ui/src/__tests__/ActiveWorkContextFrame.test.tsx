@@ -131,6 +131,26 @@ describe('ActiveWorkContextFrame', () => {
       screen.getByText('Changed-file status unavailable').closest('.empty'),
     ).toBeTruthy();
 
+    // A folder that is not a Git repository is a fact, not a failed read.
+    rerender(
+      <ActiveWorkContextFrame
+        panel="files"
+        isMobile={false}
+        session={session}
+        gitStatus={{ isRepo: false }}
+        canOpenFiles
+        onClose={vi.fn()}
+        onOpenFile={onOpenFile}
+        onOpenProjectContext={vi.fn()}
+      />,
+    );
+    const noRepo = screen
+      .getByText('This project has no Git repository')
+      .closest('.empty');
+    expect(noRepo).toBeTruthy();
+    expect(noRepo?.querySelector('.empty__description')).toBeNull();
+    expect(screen.queryByText('Changed-file status unavailable')).toBeNull();
+
     rerender(
       <ActiveWorkContextFrame
         panel="files"
@@ -218,10 +238,6 @@ describe('ActiveWorkContextFrame', () => {
         session={session}
         gitStatus={gitStatus}
         canOpenFiles
-        visualViewportStyle={{
-          '--responsive-visual-viewport-height': '360px',
-          '--responsive-visual-viewport-top': '12px',
-        }}
         onClose={onClose}
         onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
@@ -237,13 +253,17 @@ describe('ActiveWorkContextFrame', () => {
     const project = screen.getByRole('button', {
       name: 'Open project context',
     });
+    // The shared surface takes focus on the dialog itself; the first Tab
+    // enters the controls, and the last control wraps to the first.
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
     project.focus();
-    fireEvent.keyDown(document, { key: 'Tab' });
+    fireEvent.keyDown(project, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
-    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(project);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(project, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
     unmount();
     expect(document.activeElement).not.toBe(trigger);
@@ -252,55 +272,28 @@ describe('ActiveWorkContextFrame', () => {
     trigger.remove();
   });
 
-  test('mobile backdrop closes once for pointer and native button activation', () => {
-    const onPointerClose = vi.fn();
-    const pointerView = render(
+  test('mobile closes on a press on the backdrop, not on a press inside the sheet', () => {
+    const onClose = vi.fn();
+    render(
       <ActiveWorkContextFrame
         panel="context"
         isMobile
         session={session}
         gitStatus={gitStatus}
         canOpenFiles
-        onClose={onPointerClose}
+        onClose={onClose}
         onOpenFile={vi.fn()}
         onOpenProjectContext={vi.fn()}
       />,
     );
-    const pointerDismiss = screen.getByRole('button', {
-      name: 'Dismiss task context',
-    }) as HTMLButtonElement;
-    expect(pointerDismiss.type).toBe('button');
-    // Pointer close happens on press, before any click arrives.
-    fireEvent.mouseDown(pointerDismiss);
-    expect(onPointerClose).toHaveBeenCalledOnce();
-    fireEvent.click(pointerDismiss);
-    expect(onPointerClose).toHaveBeenCalledOnce();
-    pointerView.unmount();
+    const dialog = screen.getByRole('dialog', { name: 'Task context' });
+    const overlay = dialog.closest('.responsive-surface-overlay');
+    expect(overlay?.classList.contains('responsive-sheet')).toBe(true);
 
-    for (const key of ['Enter', ' ']) {
-      const onKeyboardClose = vi.fn();
-      const keyboardView = render(
-        <ActiveWorkContextFrame
-          panel="context"
-          isMobile
-          session={session}
-          gitStatus={gitStatus}
-          canOpenFiles
-          onClose={onKeyboardClose}
-          onOpenFile={vi.fn()}
-          onOpenProjectContext={vi.fn()}
-        />,
-      );
-      const keyboardDismiss = screen.getByRole('button', {
-        name: 'Dismiss task context',
-      });
-      keyboardDismiss.focus();
-      fireEvent.keyDown(keyboardDismiss, { key });
-      // Browsers dispatch click for Enter and Space on native buttons.
-      fireEvent.click(keyboardDismiss);
-      expect(onKeyboardClose).toHaveBeenCalledOnce();
-      keyboardView.unmount();
-    }
+    fireEvent.pointerDown(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.pointerDown(overlay!);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   /**
@@ -326,7 +319,7 @@ describe('ActiveWorkContextFrame', () => {
     document.body.append(list);
     trigger.focus();
 
-    render(
+    const view = render(
       <ActiveWorkContextFrame
         panel="context"
         isMobile
@@ -340,7 +333,8 @@ describe('ActiveWorkContextFrame', () => {
     );
     row.remove();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    view.unmount();
     animationFrame.callback?.(0);
 
     expect(document.activeElement).toBe(list);

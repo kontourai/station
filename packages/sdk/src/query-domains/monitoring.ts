@@ -1,0 +1,271 @@
+import type {
+  FleetRoutingReceiptPage,
+  FleetServeReceiptPage,
+} from '@kontourai/station-contracts/fleet-routing-receipt';
+import { _getApiBase } from '../api';
+import { apiErrorMessage } from '../api-core';
+import { authenticatedFetch, StationHttpError } from '../client/http';
+import { rethrowDeadline, unlessDeadline } from '../client/request-deadline';
+import { signalInit } from '../system-request-helpers';
+import type { MonitoringMetric, MonitoringStatsData } from './systemRuntime';
+
+export async function fetchMonitoringStats(
+  signal?: AbortSignal,
+): Promise<MonitoringStatsData | null> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/monitoring/stats`,
+    ...signalInit(signal),
+  );
+  if (!response.ok) {
+    // A non-2xx status is what `resolveMonitoringStatsRefetchInterval` reads
+    // to stop this poll on a credential failure that cannot clear (401/403)
+    // instead of hammering the origin every 5s alongside a correctly-stopped
+    // SSE transport (station#3436) — preserved regardless of body shape.
+    throw new StationHttpError(
+      response.status,
+      `Failed to fetch monitoring stats: ${response.status}`,
+    );
+  }
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: MonitoringStatsData;
+  };
+  return result.success ? (result.data ?? null) : null;
+}
+
+export async function fetchMonitoringMetrics(
+  range: 'today' | 'week' | 'month' | 'all',
+  signal?: AbortSignal,
+): Promise<MonitoringMetric[]> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/monitoring/metrics?range=${range}`,
+    ...signalInit(signal),
+  );
+  const result = (await response.json()) as {
+    success: boolean;
+    data?: { metrics?: MonitoringMetric[] };
+  };
+  return result.success ? (result.data?.metrics ?? []) : [];
+}
+
+/**
+ * A Station's fleet receipts (#98). Unlike the monitoring reads above, a
+ * failed read THROWS rather than degrading to an empty page: an empty receipt
+ * list is a real answer ("this Station has never fleet-routed or served a
+ * turn"), so returning it for a failed read would state that as fact. The
+ * caller renders the error.
+ */
+async function fetchFleetReceipts<Page>(
+  route: 'fleet-routing-receipts' | 'fleet-serve-receipts',
+  messages: { rejected: string; unreadable: string },
+  limit?: number,
+  signal?: AbortSignal,
+): Promise<Page> {
+  const apiBase = await _getApiBase();
+  const query = typeof limit === 'number' ? `?limit=${limit}` : '';
+  const response = await authenticatedFetch(
+    `${apiBase}/monitoring/${route}${query}`,
+    ...signalInit(signal),
+  );
+  // Read the body BEFORE branching on status: a rejected response still
+  // carries a sentence the route wrote on purpose (`monitoring.ts`'s 503
+  // "This Station cannot locate its receipt log, ..."), and a synthesized
+  // "rejected with HTTP 503" would discard it. `.catch` covers a body that
+  // does not parse at all, the only case where a synthesized message is honest.
+  const result = (await response
+    .json()
+    .catch(unlessDeadline(() => undefined))) as
+    | { success: boolean; data?: Page; error?: string }
+    | undefined;
+  if (!response.ok) {
+    // Preserve the status so `resolveFleetReceiptsRefetchInterval`
+    // (archive#3444) can stop polling a credential failure that cannot
+    // clear. The synthesized message is deliberately NOT prefixed "Failed to
+    // fetch": `isStationTransportFailure` (`utils/stationTransportFailure.ts`)
+    // reads that prefix as "the network is unreachable", the opposite of a
+    // reachable server that rejected the request. The server's own `error`
+    // text never collides.
+    throw new StationHttpError(
+      response.status,
+      apiErrorMessage(
+        result ?? {},
+        `${messages.rejected} request rejected with HTTP ${response.status}`,
+      ),
+    );
+  }
+  if (!result?.success || !result.data) {
+    throw new Error(apiErrorMessage(result ?? {}, messages.unreadable));
+  }
+  return result.data;
+}
+
+/** This Station's fleet routing receipts; see `fetchFleetReceipts`. */
+export function fetchFleetRoutingReceiptsForStation(
+  limit?: number,
+  signal?: AbortSignal,
+): Promise<FleetRoutingReceiptPage> {
+  return fetchFleetReceipts<FleetRoutingReceiptPage>(
+    'fleet-routing-receipts',
+    {
+      rejected: 'Fleet routing receipts',
+      unreadable:
+        'This Station could not read its fleet routing receipts. That is unknown, not empty.',
+    },
+    limit,
+    signal,
+  );
+}
+
+/** The serving side's own receipts; see `fetchFleetReceipts`. */
+export function fetchFleetServeReceiptsForStation(
+  limit?: number,
+  signal?: AbortSignal,
+): Promise<FleetServeReceiptPage> {
+  return fetchFleetReceipts<FleetServeReceiptPage>(
+    'fleet-serve-receipts',
+    {
+      rejected: 'Fleet serve receipts',
+      unreadable:
+        'This Station could not read what it has served. That is unknown, not empty.',
+    },
+    limit,
+    signal,
+  );
+}
+
+/**
+ * Slicing for the historical branch (station#3076). These live here rather
+ * than on a parallel insights fetch because this endpoint owns the per-user
+ * and tenant authorization the rows require.
+ */
+export interface MonitoringEventFilters {
+  agent?: string;
+  tool?: string;
+  engine?: string;
+  conversation?: string;
+  /**
+   * Only rows this external telemetry producer reported. Without it, the
+   * other filters (including `tools`) never match producer rows.
+   */
+  producer?: string;
+  /** Only tool call/result events. */
+  tools?: boolean;
+  /**
+   * Most recent N by timestamp. Omission keeps no explicit presentation cap;
+   * the server still bounds retained rows, bytes and scan work. Export callers
+   * needing completeness must use fetchMonitoringEventWindow and inspect its
+   * truncation flag (station#3075 review).
+   */
+  limit?: number;
+}
+
+export async function fetchMonitoringEvents(
+  start?: Date,
+  end?: Date,
+  signal?: AbortSignal,
+  filters: MonitoringEventFilters = {},
+): Promise<unknown[]> {
+  return (await fetchMonitoringEventWindow(start, end, signal, filters)).events;
+}
+
+export async function fetchMonitoringEventWindow(
+  start?: Date,
+  end?: Date,
+  signal?: AbortSignal,
+  filters: MonitoringEventFilters = {},
+): Promise<{ events: unknown[]; truncated: boolean }> {
+  const apiBase = await _getApiBase();
+  const params = new URLSearchParams();
+  if (start) {
+    params.set('start', start.toISOString());
+  }
+  if (end) {
+    params.set('end', end.toISOString());
+  }
+  // No bounds means all history, not the route's unbounded live SSE branch.
+  if (!start && !end) params.set('end', new Date().toISOString());
+  if (filters.agent) params.set('agent', filters.agent);
+  if (filters.tool) params.set('tool', filters.tool);
+  if (filters.engine) params.set('engine', filters.engine);
+  if (filters.conversation) params.set('conversation', filters.conversation);
+  if (filters.producer) params.set('producer', filters.producer);
+  if (filters.tools) params.set('tools', 'true');
+  if (filters.limit !== undefined) params.set('limit', String(filters.limit));
+  const response = await authenticatedFetch(
+    `${apiBase}/monitoring/events?${params}`,
+    { signal },
+  );
+  // Read the body before branching on status so a route-authored error
+  // sentence survives — same order as the fleet fetchers above.
+  let result:
+    | {
+        success: boolean;
+        data?: unknown[];
+        truncated?: boolean;
+        error?: string;
+      }
+    | undefined;
+  let parseFailure: unknown;
+  try {
+    result = (await response.json()) as {
+      success: boolean;
+      data?: unknown[];
+      truncated?: boolean;
+      error?: string;
+    };
+  } catch (error) {
+    rethrowDeadline(error);
+    parseFailure = error;
+  }
+  // station#3658: a read that did not SUCCEED is not an empty one. Every
+  // outcome here used to flatten to `[]`, which is what let the Monitoring
+  // view draw "No events yet" over a 500 and made `downloadInsightEvents`
+  // hand back an export it could not distinguish from a real absence.
+  if (!response.ok) {
+    throw new StationHttpError(
+      response.status,
+      apiErrorMessage(
+        result ?? {},
+        `Monitoring events request rejected with HTTP ${response.status}`,
+      ),
+    );
+  }
+  // Review MEDIUM-2: an unreadable 200 (a truncated proxy response, an HTML
+  // login page) and `{success:false}` were both still read as "no events".
+  // #2591 asked for this fetch to handle an invalid body "without throwing"
+  // because an unhandled SyntaxError surfaced as misleading first-causal
+  // noise in a raced test — but the ask was about a failure escaping
+  // unhandled, and the store now CATCHES this and renders it as an error
+  // state (that is the whole of #3658). Claiming zero events instead is the
+  // error≠empty defect the issue exists to remove, so the tolerance ends
+  // here; the harness half of #2591 (a test seam serving a well-formed
+  // response) is unaffected.
+  if (parseFailure !== undefined) {
+    throw new Error(
+      'Station could not read the monitoring events response, so what it has recorded is unknown rather than empty.',
+    );
+  }
+  if (!result?.success) {
+    throw new Error(
+      apiErrorMessage(
+        result ?? {},
+        'The monitoring events request did not succeed, so what this Station has recorded is unknown rather than empty.',
+      ),
+    );
+  }
+  if (!Array.isArray(result.data)) {
+    throw new Error('The monitoring events response has no event array.');
+  }
+  // Older peers may omit the flag. At a requested cap, disclose possible
+  // truncation rather than claiming the result is complete.
+  return {
+    events: result.data,
+    truncated:
+      result.truncated === true ||
+      (result.truncated === undefined &&
+        filters.limit !== undefined &&
+        result.data.length >= filters.limit),
+  };
+}

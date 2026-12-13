@@ -59,6 +59,8 @@ vi.mock('../../../platform/openExternalLink', () => ({
   openNativeExternalLink: (url: string) => openNativeExternalLink(url),
 }));
 
+import { LayoutChatPlacementContext } from '../../../app-shell/chat-placement';
+import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
 import { AuthorityHarness } from '../../../contexts/__tests__/paneRelationsHarness';
 import type { RelatedOpenOutcome } from '../../../contexts/openRelatedFilePreview';
 import { PaneRelationsProvider } from '../../../contexts/PaneRelationsContext';
@@ -116,6 +118,29 @@ afterEach(() => {
 });
 
 describe('a link in a chat message (#2049)', () => {
+  test.each([
+    '/activity?session=claude%3A1796141806787',
+    '/?surface=chat&session=claude%3A1796141806787',
+  ])('opens the linked session in Station from %s', (href) => {
+    const previousUrl = window.location.href;
+    const previousState = window.history.state;
+    try {
+      tauri = true;
+      const anchor = mount(href);
+      expect(click(anchor)).toBe(false);
+      expect(window.location.pathname).toBe('/');
+      expect(new URLSearchParams(window.location.search).get('surface')).toBe(
+        'chat',
+      );
+      expect(new URLSearchParams(window.location.search).get('session')).toBe(
+        'claude:1796141806787',
+      );
+      expect(openNativeExternalLink).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(previousState, '', previousUrl);
+    }
+  });
+
   test('an absolute file outside the recorded roots cannot navigate away from the conversation', () => {
     tauri = true;
     const anchor = mount(
@@ -153,6 +178,45 @@ describe('a link in a chat message (#2049)', () => {
     });
     expect(openPathInMain).not.toHaveBeenCalled();
   });
+
+  test.each([false, true])(
+    'a Coding checkout link follows the Chat workspace preview when enabled is %s',
+    (enabled) => {
+      render(
+        <LayoutChatPlacementContext.Provider value="center">
+          <ChatWorkspacePreviewContext.Consumer>
+            {(geometry) => (
+              <ChatWorkspacePreviewContext.Provider
+                value={{ ...geometry, enabled }}
+              >
+                <MarkdownLinkContext.Provider value={CONVERSATION}>
+                  <ChatMarkdownAnchor href="src/app.ts#L4-L9">
+                    app.ts
+                  </ChatMarkdownAnchor>
+                </MarkdownLinkContext.Provider>
+              </ChatWorkspacePreviewContext.Provider>
+            )}
+          </ChatWorkspacePreviewContext.Consumer>
+        </LayoutChatPlacementContext.Provider>,
+      );
+      expect(click(screen.getByRole('link') as HTMLAnchorElement)).toBe(false);
+      if (enabled) {
+        expect(openFilePreviewInRegion).toHaveBeenCalledWith(model, {
+          projectId: 'alpha-id',
+          projectSlug: 'alpha',
+          path: 'src/app.ts',
+          lineRange: { start: 4, end: 9 },
+        });
+        expect(openPathInMain).not.toHaveBeenCalled();
+      } else {
+        expect(openPathInMain).toHaveBeenCalledWith('src/app.ts', {
+          start: 4,
+          end: 9,
+        });
+        expect(openFilePreviewInRegion).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   test('a model refusal falls back to the route a preview had before', () => {
     openFilePreviewInRegion.mockReturnValueOnce({

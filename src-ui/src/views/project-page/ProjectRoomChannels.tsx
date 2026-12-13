@@ -31,6 +31,7 @@ import {
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import './ProjectRoomChannels.css';
 import { StatusChip } from '../../components/StatusChip';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 
 export type ProjectRoomChannels = ReturnType<typeof useProjectRoomChannels>;
 type Panel =
@@ -310,7 +311,9 @@ export function ProjectRoomChannelHeader({
               )}
             </h3>
             {current?.archivedAt && (
-              <StatusChip tone="neutral">Archived</StatusChip>
+              <StatusChip tone="neutral">
+                {WORK_STATUS_WORDS.archived}
+              </StatusChip>
             )}
             {settings.length > 0 && (
               <ActionOverflowMenu

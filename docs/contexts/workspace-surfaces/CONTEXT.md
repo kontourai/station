@@ -223,7 +223,8 @@ A human, agent, or system decision to approve, reject, or supersede a proposed c
 _Avoid_: review comment
 
 **Navigation restore**:
-Station's behavior of returning root navigation to the last project and layout.
+Station's behavior of returning root navigation to the last project and layout,
+remembered per saved Station along with the route a Station switch left.
 _Avoid_: raw route push for project layout navigation
 
 ## Relationships

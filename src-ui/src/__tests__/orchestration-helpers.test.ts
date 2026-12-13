@@ -7,6 +7,30 @@ import {
 } from '../hooks/orchestration/messageParts';
 
 describe('orchestration helpers', () => {
+  test('upsertTextPart rejoins an item interleaved with another item', () => {
+    let parts = upsertTextPart(undefined, 'text', 'Hel', 'a');
+    parts = upsertTextPart(parts, 'reasoning', 'one ', 'b');
+    parts = upsertTextPart(parts, 'text', 'lo', 'a');
+    parts = upsertTextPart(parts, 'reasoning', 'two', 'b');
+    expect(parts).toEqual([
+      { type: 'text', content: 'Hello', itemId: 'a' },
+      { type: 'reasoning', content: 'one two', itemId: 'b' },
+    ]);
+  });
+
+  test('upsertTextPart keeps order when the item id does not prove concurrency', () => {
+    let parts = upsertTextPart(undefined, 'text', 'Before ', 'm');
+    parts = upsertTextPart(parts, 'reasoning', 'thinking', 'm');
+    parts = upsertTextPart(parts, 'text', 'after', 'm');
+    expect(parts.map((p) => p.type)).toEqual(['text', 'reasoning', 'text']);
+    const noIds = upsertTextPart(
+      upsertTextPart(upsertTextPart(undefined, 'text', 'a'), 'reasoning', 'b'),
+      'text',
+      'c',
+    );
+    expect(noIds.map((p) => p.type)).toEqual(['text', 'reasoning', 'text']);
+  });
+
   test('upsertTextPart appends without mutating the original array', () => {
     const parts: ChatContentPart[] = [{ type: 'text', content: 'Hello' }];
 

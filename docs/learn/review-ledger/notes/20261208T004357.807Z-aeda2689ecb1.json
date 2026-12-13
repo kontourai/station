@@ -1,0 +1,7 @@
+{
+  "revision": "7f025de41963c7d59da4d4ec85cdda3f4049f024",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the merged Quit Station palette row against the desktop tray guide. The Windows and Linux desktop shortcut registers Quit Station with Ctrl+Q and the palette invokes its registry handler. The mounted test verified command dispatch. Native tray and packaged shell behavior were outside the test.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

@@ -15,6 +15,7 @@ import {
   useLaunchChat,
   type useOpenConversation,
 } from '../hooks/useActiveChatSessionLifecycle';
+import { OPEN_NEW_CHAT_EVENT } from '../lib/newChatIntent';
 import {
   requestTaskShaping,
   TASK_SHAPING_INSTRUCTION,
@@ -26,6 +27,7 @@ const host = vi.hoisted(() => ({
   send: vi.fn(),
   update: vi.fn(),
   navigate: vi.fn(),
+  setDockState: vi.fn(),
   open: vi.fn(),
   remove: vi.fn(),
   captureDraft: vi.fn(() => ({ isCurrent: (): boolean => true })),
@@ -56,11 +58,11 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({
     setActiveChat: host.navigate,
-    setDockState: vi.fn(),
+    setDockState: host.setDockState,
   }),
   useNavigation: () => ({
     setActiveChat: host.navigate,
-    setDockState: vi.fn(),
+    setDockState: host.setDockState,
   }),
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
@@ -95,9 +97,11 @@ vi.mock('../app-shell/chat-placement', () => ({
   showChatPageOrDock: (open: () => void) => open(),
 }));
 beforeEach(() => {
+  toastStore.dismissAll();
   host.launch.mockReset();
   host.send.mockReset();
   host.navigate.mockReset();
+  host.setDockState.mockReset();
   host.update.mockReset();
   host.open.mockReset();
   host.remove.mockReset();
@@ -118,6 +122,10 @@ test.each(['alpha', undefined])(
     window.addEventListener('station:open-new-chat', listener);
     render(<TaskShapingHost />);
     act(() => requestTaskShaping({ projectSlug }));
+    expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
+    expect(host.setDockState.mock.invocationCallOrder[0]).toBeLessThan(
+      listener.mock.invocationCallOrder[0]!,
+    );
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0][0]).toMatchObject({
       detail: {
@@ -130,6 +138,55 @@ test.each(['alpha', undefined])(
     window.removeEventListener('station:open-new-chat', listener);
   },
 );
+
+test.each([
+  ['another Project', { projectSlug: 'beta' }],
+  ['a source turn', { source: { sessionId: 'another-session' } }],
+] as const)(
+  'a cold Chat dock keeps its draft and gives feedback for %s',
+  async (_, distinctRequest) => {
+    render(<TaskShapingHost />);
+    act(() => {
+      requestTaskShaping({ projectSlug: 'alpha' });
+      requestTaskShaping({ projectSlug: 'alpha' });
+      expect(toastStore.getSnapshot()).toHaveLength(0);
+      requestTaskShaping(distinctRequest);
+    });
+    expect(host.setDockState).toHaveBeenCalledExactlyOnceWith(true, true);
+    expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
+      'Open Chat, then choose New Task again.',
+    ]);
+
+    const takeDraft = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    try {
+      await waitFor(() => expect(takeDraft).toHaveBeenCalledTimes(1));
+      expect(takeDraft.mock.calls[0][0]).toMatchObject({
+        detail: { taskShaping: true, selection: { context: 'alpha' } },
+      });
+    } finally {
+      window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    }
+  },
+);
+
+test('New Task does not deliver a cold draft after leaving its Project', async () => {
+  render(<TaskShapingHost />);
+  const origin = window.location.href;
+  act(() => requestTaskShaping({ projectSlug: 'alpha' }));
+  const takeDraft = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+  try {
+    window.history.replaceState(window.history.state, '', '/projects/other');
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    expect(takeDraft).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
+    window.history.replaceState(window.history.state, '', origin);
+  }
+});
 
 test('Turn into Task requests a composer-preserving send in the same conversation', async () => {
   host.chats = {

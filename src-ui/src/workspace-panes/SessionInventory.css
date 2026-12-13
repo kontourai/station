@@ -65,7 +65,7 @@
   inline-size: 100%;
   margin-block-end: 0.45rem;
   color: var(--text-tertiary);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   font-weight: 650;
 }
 
@@ -164,7 +164,7 @@
 .session-inventory__summary-grid button > span:first-child {
   min-inline-size: 0;
   color: var(--text-secondary);
-  font-size: 0.77rem;
+  font-size: var(--st-meta);
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -172,7 +172,7 @@
 .session-inventory__summary-grid strong {
   align-self: start;
   color: var(--text-primary);
-  font-size: 1.05rem;
+  font-size: var(--st-heading);
   font-variant-numeric: tabular-nums;
 }
 
@@ -187,7 +187,7 @@
   grid-column: 1 / -1;
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.82rem;
+  font-size: var(--st-body);
 }
 
 .session-inventory__navigation {
@@ -326,7 +326,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--success-text) 10%, transparent);
   color: var(--text-primary);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -354,10 +354,6 @@
   background: color-mix(in srgb, var(--bg-primary) 54%, var(--bg-secondary));
 }
 
-.session-inventory__empty-state[data-state="empty"] {
-  border-style: dashed;
-}
-
 .session-inventory__empty-state p,
 .session-inventory__gaps ul {
   margin: 0.35rem 0 0;
@@ -376,7 +372,7 @@
 .session-inventory__gaps h4 {
   margin: 0;
   color: var(--warning-text);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
 }
 
 .session-inventory__gaps ul {
@@ -512,7 +508,7 @@
 }
 
 .session-inventory__relation {
-  font-size: 0.84rem;
+  font-size: var(--st-body);
 }
 
 .session-inventory__item-actions {
@@ -587,7 +583,7 @@
   padding: 0.65rem 0 0.5rem;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 650;
 }
 

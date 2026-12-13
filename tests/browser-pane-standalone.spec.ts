@@ -221,7 +221,7 @@ for (const width of [390, 1440]) {
     );
     await page.goto(panePath(browserInstance));
     await expect(
-      page.getByText('Couldn’t load this pane', { exact: true }),
+      page.getByText("Couldn't load this pane", { exact: true }),
     ).toBeVisible();
     const retry = page.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeInViewport({ ratio: 1 });

@@ -1,0 +1,9 @@
+{
+  "revision": "bc0a5c1790688d9a7fa9e9030f543466093062b1",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the updated recovery guide link in the Settings preview catalog. Existing review scope and claims are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the updated recovery guide link in the Settings preview catalog. Existing review scope and claims are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

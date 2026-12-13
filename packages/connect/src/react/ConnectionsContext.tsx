@@ -309,6 +309,7 @@ export function ConnectionsProvider({
   prepareActiveConnection,
   retirePreparedConnection,
   nativeShell,
+  onActiveConnectionSelected,
 }: {
   children: React.ReactNode;
   store?: ConnectionStore;
@@ -338,6 +339,18 @@ export function ConnectionsProvider({
   /** Whether the host would accept removing this shared saved Station. */
   canRemoveSharedProfile?: (connectionId: string) => boolean;
   sharedProfilesVisibleToCli?: boolean;
+  /**
+   * Called synchronously when a selection made through this provider
+   * (`setActiveConnection`, `setApiBase`, `resetToDefault`) commits a
+   * different active connection, before the selecting caller resumes. Not
+   * called for changes the store derives on its own (an injected host
+   * connection appearing or going, a removal, another tab's selection), so a
+   * host can tell a person's switch from the connection settling.
+   */
+  onActiveConnectionSelected?: (selection: {
+    previousId: string | null;
+    id: string;
+  }) => void;
   /**
    * Optional host-owned preparation for a transient active-connection choice.
    * It must not persist a CLI/shared default. The provider awaits it before
@@ -389,6 +402,18 @@ export function ConnectionsProvider({
 
   const resolvedStore = store;
   const selectionEpoch = useRef(0);
+  const onSelectedRef = useRef(onActiveConnectionSelected);
+  onSelectedRef.current = onActiveConnectionSelected;
+  /** Runs `select`, then reports a changed active connection it committed. */
+  const reportSelection = useCallback(
+    (select: () => void) => {
+      const previousId = resolvedStore.getActive()?.id ?? null;
+      select();
+      const id = resolvedStore.getActive()?.id;
+      if (id && id !== previousId) onSelectedRef.current?.({ previousId, id });
+    },
+    [resolvedStore],
+  );
   const activation = useRef({
     activeConnectionId: resolvedStore.getActive()?.id ?? null,
     instanceId: randomCorrelationId(),
@@ -469,8 +494,10 @@ export function ConnectionsProvider({
       }
       if (beforeConnection?.brokerRoute && beforeConnection.id !== id)
         retirePreparedConnection?.(beforeConnection.id);
-      if (target?.brokerRoute) resolvedStore.setPreparedBrokerRouteActive(id);
-      else resolvedStore.setActive(id);
+      reportSelection(() => {
+        if (target?.brokerRoute) resolvedStore.setPreparedBrokerRouteActive(id);
+        else resolvedStore.setActive(id);
+      });
       return true;
     };
     const removeConnection = (id: string) => {
@@ -692,9 +719,11 @@ export function ConnectionsProvider({
         const active = resolvedStore.getActive();
         if (active?.brokerRoute) retirePreparedConnection?.(active.id);
         const existing = direct;
-        if (existing) {
-          resolvedStore.setActive(existing.id);
-        } else {
+        reportSelection(() => {
+          if (existing) {
+            resolvedStore.setActive(existing.id);
+            return;
+          }
           // #198: `ConnectionStore.add()` only auto-activates a *brand new*
           // connection when no connection was previously active — since
           // `makeDefaultStore` always seeds an active "Default" connection,
@@ -703,7 +732,7 @@ export function ConnectionsProvider({
           // override always wins, matching this hook's documented contract.
           const conn = resolvedStore.add('', url);
           resolvedStore.setActive(conn.id);
-        }
+        });
       },
       resetToDefault: () => {
         selectionEpoch.current += 1;
@@ -712,12 +741,14 @@ export function ConnectionsProvider({
         const existing = resolvedStore
           .getAll()
           .find((c) => c.url === defaultUrl && !c.brokerRoute);
-        if (existing) {
-          resolvedStore.setActive(existing.id);
-        } else {
+        reportSelection(() => {
+          if (existing) {
+            resolvedStore.setActive(existing.id);
+            return;
+          }
           const conn = resolvedStore.add('Default', defaultUrl);
           resolvedStore.setActive(conn.id);
-        }
+        });
       },
       isCustom: (activeConnection?.url ?? defaultUrl) !== defaultUrl,
     };
@@ -736,6 +767,7 @@ export function ConnectionsProvider({
     prepareActiveConnection,
     retirePreparedConnection,
     advanceActivation,
+    reportSelection,
   ]);
 
   return (

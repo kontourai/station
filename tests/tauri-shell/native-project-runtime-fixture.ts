@@ -7,7 +7,11 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApplicationChannelFetch } from '@kontourai/station-connect/application-channel';
-import { PUBLIC_DEVICE_PAIRING_REQUEST_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  type DevicePairingCodeRequestResponse,
+  MATCH_NUMBER_PATTERN,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import type {
   NativeDeviceBindingCandidateV1,
   NativeDeviceProofBindingReadbackV1,
@@ -195,6 +199,7 @@ export async function startNativeProjectRuntimeFixture(input: {
       path: string,
       method: string,
       body?: unknown,
+      expectedStatus?: number,
     ): Promise<T> => {
       const response = await fetch(stationBase + path, {
         method,
@@ -209,7 +214,9 @@ export async function startNativeProjectRuntimeFixture(input: {
       });
       const result = (await response.json()) as T;
       assert(
-        response.ok,
+        expectedStatus === undefined
+          ? response.ok
+          : response.status === expectedStatus,
         `Fixture operator operation failed (${response.status} ${path})`,
       );
       return result;
@@ -483,44 +490,66 @@ export async function startNativeProjectRuntimeFixture(input: {
         };
         assert(accountSession.principal.id);
         await fixture.verifyMembership(accountSession.principal.id);
-        const offer = await fixture.createBoundDeviceOffer();
-        const requested = await fetch(
-          stationBase + PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
-          {
-            method: 'POST',
-            headers: {
-              Origin: stationBase,
-              'Content-Type': 'application/json',
-              Cookie: cookie,
+        const requestPairing = async () => {
+          const offer = await fixture.createBoundDeviceOffer();
+          const requested = await fetch(
+            stationBase + PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+            {
+              method: 'POST',
+              headers: {
+                Origin: stationBase,
+                'Content-Type': 'application/json',
+                Cookie: cookie,
+              },
+              body: JSON.stringify({
+                offerId: offer.offerId,
+                proof: offer.challenge,
+                deviceName: `Native fixture ${clientInstanceId}`,
+                clientInstanceId,
+                showsMatchNumber: true,
+              }),
+              signal: AbortSignal.any([
+                input.signal,
+                AbortSignal.timeout(15_000),
+              ]),
+              redirect: 'error',
             },
-            body: JSON.stringify({
+          );
+          assert.equal(
+            requested.status,
+            202,
+            'Real account-bound pairing request failed',
+          );
+          const request =
+            (await requested.json()) as DevicePairingCodeRequestResponse;
+          assert.equal(request.status, 'pending');
+          assert.match(request.matchNumber, MATCH_NUMBER_PATTERN);
+          return {
+            matchNumber: request.matchNumber,
+            exchange: {
+              endpoint: stationBase,
+              expectedStationId: station.stationId,
               offerId: offer.offerId,
               proof: offer.challenge,
-              deviceName: `Native fixture ${clientInstanceId}`,
+              requestId: request.requestId,
               clientInstanceId,
-            }),
-            signal: AbortSignal.any([
-              input.signal,
-              AbortSignal.timeout(15_000),
-            ]),
-            redirect: 'error',
-          },
-        );
-        assert.equal(
-          requested.status,
-          202,
-          'Real account-bound pairing request failed',
-        );
-        const request = (await requested.json()) as { requestId: string };
-        assert(request.requestId);
-        await fixture.confirmBoundDevice(request.requestId);
-        return {
-          endpoint: stationBase,
-          expectedStationId: station.stationId,
-          offerId: offer.offerId,
-          proof: offer.challenge,
-          requestId: request.requestId,
+            },
+          };
         };
+        const approved = await requestPairing();
+        const denied = await requestPairing();
+        await fixture.confirmBoundDevice(
+          approved.exchange.requestId,
+          approved.matchNumber,
+        );
+        const refusal = await operatorRequest<{ error: string }>(
+          `/api/pairing/requests/${denied.exchange.requestId}/confirm`,
+          'POST',
+          { bindAccountIdentity: true, matchNumber: approved.matchNumber },
+          409,
+        );
+        assert.equal(refusal.error, 'match_number_mismatch');
+        return { approved: approved.exchange, denied: denied.exchange };
       },
       approveDeviceCandidate: (candidate: NativeDeviceBindingCandidateV1) =>
         bindingOperation('create', candidate),

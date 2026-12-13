@@ -158,6 +158,8 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     input: '',
     attachments: [],
     attachmentError: null,
+    refusedAttachments: [],
+    dismissRefusedAttachment: vi.fn(),
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,

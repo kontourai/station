@@ -1,0 +1,11 @@
+{
+  "revision": "b2a8b9fcab03f73ac0f64c89d874d4716c79e120",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the installed action through dispatch_server_control into run_service_action. It borrows the app handle and still invalidates ownership before each of four refreshes. The failed-probe guard is unchanged. The shell guide, desktop build guide and module map still distinguish source checks from native interaction evidence.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced the installed action through dispatch_server_control into run_service_action. It borrows the app handle and still invalidates ownership before each of four refreshes. The failed-probe guard is unchanged. The shell guide, desktop build guide and module map still distinguish source checks from native interaction evidence.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the installed action through dispatch_server_control into run_service_action. It borrows the app handle and still invalidates ownership before each of four refreshes. The failed-probe guard is unchanged. The shell guide, desktop build guide and module map still distinguish source checks from native interaction evidence.","inputs":["scripts/__tests__/startup-readiness-static.test.ts"]}
+  ]
+}

@@ -628,7 +628,7 @@ test('redacts Station detail errors that could disclose a private Project', asyn
   );
   renderPage();
 
-  expect(await screen.findByText('Could not load project')).toBeTruthy();
+  expect(await screen.findByText("Couldn't load project")).toBeTruthy();
   expect(
     screen.getByText('This Project is unavailable or your access has changed.'),
   ).toBeTruthy();
@@ -687,7 +687,7 @@ test('member pages through its authorized history, keeps rows on page failure, a
   );
   // Another failed read on this page offers a Retry too: ask the history's.
   const historyFailure = (
-    await screen.findByText('Couldn’t load more history.')
+    await screen.findByText("Couldn't load more history.")
   ).closest<HTMLElement>('[role="alert"]');
   fireEvent.click(
     within(historyFailure!).getByRole('button', { name: 'Retry' }),

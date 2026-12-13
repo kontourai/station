@@ -515,3 +515,40 @@ describe('AiSdkLLMProvider.createStream: station#4197 finish-chunk usage populat
     expect('totalTokens' in usage).toBe(false);
   });
 });
+
+describe('#5869: the text-only guard at the model call', () => {
+  test('on a stepped run a tool list refuses the call before any request; any other call is as before', async () => {
+    const { runSteppedTurn, SteppedEngineRefusedError } = await import(
+      '../../stepped-automation.js'
+    );
+    const provider = new TestLLMProvider({});
+    const call = async (tools?: unknown) => {
+      streamTextMock.mockReturnValueOnce(
+        fakeStreamTextResult({ finishReason: Promise.resolve('stop') }),
+      );
+      const chunks: unknown[] = [];
+      for await (const chunk of provider.createStream({
+        model: 'model-a',
+        messages: [{ role: 'user', content: 'hi' }],
+        ...(tools !== undefined ? { tools } : {}),
+      } as never))
+        chunks.push(chunk);
+      return chunks;
+    };
+    streamTextMock.mockClear();
+    // Not a stepped run's turn: the option is ignored, as it always was.
+    await call([{ name: 'shell' }]);
+    expect(streamTextMock).toHaveBeenCalledTimes(1);
+    expect(streamTextMock.mock.calls[0]![0]).not.toHaveProperty('tools');
+    // A stepped run's turn with no tool: sent.
+    await runSteppedTurn('text-only', () => call());
+    await runSteppedTurn('text-only', () => call([]));
+    expect(streamTextMock).toHaveBeenCalledTimes(3);
+    // A stepped run's turn that a tool list reached: refused, nothing sent.
+    await expect(
+      runSteppedTurn('text-only', () => call([{ name: 'shell' }])),
+    ).rejects.toBeInstanceOf(SteppedEngineRefusedError);
+    expect(streamTextMock).toHaveBeenCalledTimes(3);
+    streamTextMock.mockReset();
+  });
+});

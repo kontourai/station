@@ -156,7 +156,9 @@
 
     "src-desktop/src/native_http_transport.rs",
 
-    "src-ui/src/hooks/useConversationInbox.ts"
+    "src-ui/src/hooks/useConversationInbox.ts",
+
+    "src-ui/src/lib/nativeUpdateFeed.ts"
   ],
 
   "checks": [

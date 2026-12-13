@@ -80,7 +80,7 @@ const FAILURE_COPY: Record<
   'identity-mismatch': (host) => ({
     summary: `The Station at ${host} isn't the one this device paired with.`,
     action:
-      'It may have been reset or reinstalled. Pair again, or remove this connection.',
+      'It may have been reset or reinstalled. Connect again, or remove this connection.',
   }),
   'access-method-mismatch': (host) => ({
     summary: `Reached ${host} a different way than last time.`,

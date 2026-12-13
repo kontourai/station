@@ -1,11 +1,13 @@
 import { useNewChatDefaultCapability } from '@kontourai/station-sdk';
 import React, {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -14,7 +16,11 @@ import {
   useScopedProjectRunLocationsQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
-import { resolveStartContextFromProjectSlug } from '../../hooks/startContext';
+import {
+  resolveStartContextFromProjectSlug,
+  useWorktreeBaseRefresh,
+  worktreeBaseNoteForStation,
+} from '../../hooks/startContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
@@ -25,12 +31,14 @@ import {
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
   type NewChatHandoff,
+  type NewChatIntent,
   type NewChatStartBinding,
   type NewChatStartSelection,
+  openNewChatDraft,
+  type StartAutopilot,
   startBindingRefusal,
 } from '../../lib/newChatIntent';
 import type { ApprovalMode } from '../../utils/approvalMode';
@@ -62,10 +70,9 @@ import {
   withProjectRunLocations,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
-import { VISUAL_SKILLS_PREVIEW_ID } from '../skill-experiences/SkillExperiencePicker';
 import { describeReadFailure, SkeletonList } from '../state';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
-import { useFirstRunStart } from './first-run-start';
+import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
 
 // The pickers and setup guidance load on first use, outside Home's bundle.
 const StartPickerMenus = React.lazy(() =>
@@ -202,6 +209,7 @@ export function HomeStartComposer({
   compact = false,
   firstSession = false,
   chooseEngineFirst = false,
+  allowSetupHandoff = true,
   lede,
   projectSlug,
 }: {
@@ -213,12 +221,14 @@ export function HomeStartComposer({
    * so beside itself.
    */
   chooseEngineFirst?: boolean;
+  allowSetupHandoff?: boolean;
   /** What Station found, in one sentence under the first-run heading. */
   lede?: string;
   /** A Project page fixes its context without rebinding Home or the dock. */
   projectSlug?: string;
 }) {
   const { namespace, status } = useAuthorityPersistence();
+  const currentStationKey = useHomeAutopilotStation();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
   const dockDraftOpen = useDockNewChatDraftOpen();
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -226,9 +236,14 @@ export function HomeStartComposer({
   // Home keeps its own.
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
-  const visualSkillsEnabled = useSurfaceVisibilityFlags().has(
-    VISUAL_SKILLS_PREVIEW_ID,
-  );
+  useEffect(() => {
+    if (projectSlug || dockHoldsComposer) return;
+    // The first callback runs before the browser paints the mounted form.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(markHomeStartPainted);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [projectSlug, dockHoldsComposer]);
   const draftStore = useMemo(() => {
     if (!projectSlug) {
       if (status !== 'verified' || !namespace?.trim())
@@ -314,13 +329,22 @@ export function HomeStartComposer({
   const baseStart = useStartSelection(selection, context);
   // The Permissions chip's pick rides every selection this composer sends.
   const [approvalPick, setApprovalPick] = useState<ApprovalMode>();
+  const [autopilot, setAutopilot] = useState<StartAutopilot>();
+  const startAutopilot =
+    autopilot?.stationKey === currentStationKey ? autopilot : undefined;
   const start = {
     ...baseStart,
     startSelection: (
       ...args: Parameters<typeof baseStart.startSelection>
     ): NewChatStartSelection => {
       const chosen = baseStart.startSelection(...args);
-      return approvalPick ? { ...chosen, approvalMode: approvalPick } : chosen;
+      return {
+        ...chosen,
+        ...(approvalPick ? { approvalMode: approvalPick } : {}),
+        ...(startAutopilot && stationFor(args[0]) === 'current'
+          ? { autopilot: startAutopilot }
+          : {}),
+      };
     },
   };
   const [prompt, setPromptState] = useState('');
@@ -395,12 +419,15 @@ export function HomeStartComposer({
   const [feedback, setFeedback] = useState<string | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
-  useEffect(
-    () => () => {
+  const startScope = JSON.stringify([namespace, projectSlug]);
+  const currentStartScope = useRef(startScope);
+  currentStartScope.current = startScope;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   // First run: an engine that is installed but not signed in turns Start into
   // "Sign in and start". The chip shows that engine, and the message waits here
@@ -414,8 +441,12 @@ export function HomeStartComposer({
       viewModel.selectedProject?.defaultEnvironment,
     );
   // Asking for an engine comes first: there is no engine here to sign in to.
+  const pickedAgentNeedsSetup =
+    start.agentSource === 'picked' &&
+    start.agent &&
+    !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstSession && firstRun && !chooseEngineFirst
+    firstRun && !chooseEngineFirst && (firstSession || pickedAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -481,6 +512,7 @@ export function HomeStartComposer({
     const text = prompt;
     const files = startFiles;
     const sentPick = approvalPick;
+    const sentAutopilot = autopilot;
     const accepted = dispatchNewChatIntent({
       initialPrompt: text,
       ...(files.length ? { initialFiles: files } : {}),
@@ -496,6 +528,9 @@ export function HomeStartComposer({
           // unless a newer pick was made meanwhile.
           setApprovalPick((current) =>
             current === sentPick ? undefined : current,
+          );
+          setAutopilot((current) =>
+            current === sentAutopilot ? undefined : current,
           );
         }
       },
@@ -564,7 +599,24 @@ export function HomeStartComposer({
           selection.projectChatDefaultsUnavailable,
         approvalPick,
         approvalConnections: acpConnections,
-        onApprovalPick: setApprovalPick,
+        onApprovalPick: (mode) => {
+          setApprovalPick(mode);
+          setAutopilot(undefined);
+        },
+        autopilot:
+          currentStationKey && stationFor(agent) === 'current'
+            ? {
+                seconds: startAutopilot?.seconds,
+                onPick: (seconds) => {
+                  setApprovalPick(undefined);
+                  setAutopilot(
+                    seconds
+                      ? { stationKey: currentStationKey, seconds }
+                      : undefined,
+                  );
+                },
+              }
+            : undefined,
       };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
@@ -603,7 +655,8 @@ export function HomeStartComposer({
                 .join(' · ')
             : undefined,
       };
-  const noAgentToOffer = !agent && !defaultSelection?.missingPreferredAgentSlug;
+  const canHandOffSetup =
+    allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
   // Setup shows only for an Agent picked from the menu that cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
@@ -611,7 +664,19 @@ export function HomeStartComposer({
   // guidance does not repeat it.
   const setupAgents =
     agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
+  const worktreeBaseNoteFor = (target: typeof agent) =>
+    worktreeBaseNoteForStation(
+      selection.projectChatDefaults,
+      stationFor(target),
+    );
+  const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
+  const composerHidden = !projectSlug && dockHoldsComposer;
+  useWorktreeBaseRefresh(
+    !composerHidden && Boolean(worktreeBaseNote),
+    selection.refetchProjectChatDefaults,
+  );
   const canStart =
+    !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
     !loading &&
@@ -621,7 +686,7 @@ export function HomeStartComposer({
     !runtimeFetching &&
     !modelsFetching &&
     (Boolean(signInTarget) ||
-      (agent ? agentRunnability(agent).runnable : noAgentToOffer));
+      (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
   const { choosable: stationChoosable } = useStartStationChoice({
     environmentId: agent
@@ -637,6 +702,10 @@ export function HomeStartComposer({
    * was bound to; the dock checks it again before it starts the chat.
    */
   const startWith = (target: typeof agent, bound?: NewChatStartBinding) => {
+    if (worktreeBaseNoteFor(target)) {
+      if (bound) firstRun?.declineDefault();
+      return;
+    }
     if (inFlight.current) return;
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
@@ -645,7 +714,8 @@ export function HomeStartComposer({
     const sentText = prompt;
     const sentFiles = startFiles;
     const sentPick = approvalPick;
-    const accepted = dispatchNewChatIntent({
+    const sentAutopilot = autopilot;
+    const intent: NewChatIntent = {
       startWithDefault: true,
       initialPrompt: prompt,
       ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
@@ -696,16 +766,30 @@ export function HomeStartComposer({
           setApprovalPick((current) =>
             current === sentPick ? undefined : current,
           );
+          setAutopilot((current) =>
+            current === sentAutopilot ? undefined : current,
+          );
         }
       },
-    });
-    if (!accepted) {
-      noDock();
-      return;
-    }
+    };
+    const isCurrentStart = () =>
+      mounted.current && currentStartScope.current === startScope;
     inFlight.current = true;
     setPending(true);
     setNotice(null);
+    void openNewChatDraft(
+      intent,
+      () => setDockState(true),
+      undefined,
+      isCurrentStart,
+    ).then((accepted) => {
+      if (accepted) return;
+      inFlight.current = false;
+      if (bound) firstRun?.declineDefault();
+      if (!mounted.current) return;
+      setPending(false);
+      if (isCurrentStart()) noDock();
+    });
   };
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
@@ -798,7 +882,8 @@ export function HomeStartComposer({
     if (!pendingStart) return;
     void refreshSetupRef.current().catch(() => undefined);
   }, [pendingStart?.token, beat]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: startWith is a fresh closure each render; this runs once per pending start, when it can run.
+  const resumeStart = useEffectEvent(startWith);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: this runs once per pending start, when it can run.
   useEffect(() => {
     if (!pendingStart) return;
     if (refusal) {
@@ -828,7 +913,7 @@ export function HomeStartComposer({
         firstRun?.declineDefault();
         return;
       }
-      startWith(resumeAgent, held.binding);
+      resumeStart(resumeAgent, held.binding);
     })();
   }, [pendingStart, resumeReady, refusal]);
 
@@ -846,7 +931,7 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   const startSurface = (
-    <div hidden={!projectSlug && dockHoldsComposer}>
+    <div hidden={composerHidden}>
       <StartComposer
         compact={compact}
         heading={firstHeading}
@@ -855,6 +940,7 @@ export function HomeStartComposer({
         startBlockedReason={
           chooseEngineFirst ? 'Choose an engine above to start' : undefined
         }
+        startUnavailableReason={worktreeBaseNote}
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         hideLocation={firstSession && !stationChoosable}
@@ -898,16 +984,12 @@ export function HomeStartComposer({
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
         overflowActions={[
-          ...(visualSkillsEnabled
-            ? [
-                {
-                  key: 'skills',
-                  label: 'Use a visual skill',
-                  haspopup: 'dialog' as const,
-                  onSelect: () => handOff({ kind: 'skills' }),
-                },
-              ]
-            : []),
+          {
+            key: 'skills',
+            label: 'Use a visual skill',
+            haspopup: 'dialog' as const,
+            onSelect: () => handOff({ kind: 'skills' }),
+          },
           ...promptLinkActions,
         ]}
         canStart={canStart}

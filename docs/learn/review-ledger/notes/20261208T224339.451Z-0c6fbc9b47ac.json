@@ -1,0 +1,13 @@
+{
+  "revision": "29d682803d176f3035078e659e3c03f1caff5b69",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed shorter Personal Board tool descriptions against the live MCP listing and callbacks. Inspection still exposes revision, rules, issues, and candidate validation. The proposal description still directs the owner to Preview and Apply. The live tool-list and bound-tool checks measured each affected surface 258 bytes below its prior budget.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed shorter Personal Board tool descriptions against the live MCP listing and callbacks. Inspection still exposes revision, rules, issues, and candidate validation. The proposal description still directs the owner to Preview and Apply. The live tool-list and bound-tool checks measured each affected surface 258 bytes below its prior budget.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed shorter Personal Board tool descriptions against the live MCP listing and callbacks. Inspection still exposes revision, rules, issues, and candidate validation. The proposal description still directs the owner to Preview and Apply. The live tool-list and bound-tool checks measured each affected surface 258 bytes below its prior budget.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the independent exact diagnostic inventory against the new Coordinator request refusal. The pinned wire code remains invalid_client_observation with kind input_unsupported and manual retry disabled until the input is corrected.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type KeyboardEvent,
@@ -71,6 +72,8 @@ interface ConnectionListPanelProps {
   /** Host-owned id of the managed local Station when it stops with the app. */
   localStationOwnerId?: string;
   onScanQr: () => void;
+  /** False once a scan attempt found no camera, so no scan is offered. */
+  cameraFound?: boolean;
   onEnterPairingCode: () => void;
   enterPairingCodeRef?: Ref<HTMLButtonElement>;
   onPairPhone?: () => void;
@@ -270,7 +273,12 @@ function ConnectionRow({
     !isLocalServerDown &&
     dotStatus === 'connecting' &&
     !connectionNeedsAccessRequest(connection);
-  const rawMeta = connectionCardMeta(connection, isPendingApproval);
+  const pendingApproval = usePendingPairingApproval(connection.url);
+  const rawMeta = connectionCardMeta(
+    connection,
+    isPendingApproval,
+    pendingApproval?.matchNumber,
+  );
   // A row that needs access draws the menu's triangle, not a red or green dot,
   // and its one action is Request access, in the action slot. The Station in
   // use has no action slot, so its button stays in the meta line.
@@ -279,8 +287,8 @@ function ConnectionRow({
     pageNeedsAccess && rawMeta?.action === 'request-access';
   // The page drops the failure sentence the state word already says; a line
   // that carries an action (Request access, Pair again) stays with its button.
-  const meta = onPage && rawMeta && !rawMeta.action ? null : rawMeta;
-  const pendingApproval = usePendingPairingApproval(connection.url);
+  const meta =
+    onPage && rawMeta && !rawMeta.action && !isPendingApproval ? null : rawMeta;
 
   return (
     <div
@@ -748,6 +756,7 @@ export function ConnectionListPanel({
   onRestartInjectedConnection,
   localStationOwnerId,
   onScanQr,
+  cameraFound = true,
   onEnterPairingCode,
   enterPairingCodeRef,
   onPairPhone,
@@ -853,10 +862,10 @@ export function ConnectionListPanel({
                       : 'Remote access credential'}
                   {connection.credentialState === 'device-session' ? (
                     <span className="station-connect-edit__hint">
-                      This browser keeps its paired-device credential in a
-                      secure, HttpOnly cookie. Use the host's paired-device list
-                      to revoke it. Enter an operator credential below only as
-                      another direct connection method.
+                      This browser keeps its device credential in a secure,
+                      HttpOnly cookie. To end its access, remove it under
+                      Devices with access on the Station. Enter an operator
+                      credential below only as another direct connection method.
                     </span>
                   ) : connection.credentialState !== 'saved' ? (
                     <span className="station-connect-edit__hint">
@@ -990,7 +999,7 @@ export function ConnectionListPanel({
           >
             <h3>Connect to another computer</h3>
             <p>
-              {hasCameraApi()
+              {hasCameraApi() && cameraFound
                 ? 'Use its Station address, or a QR code or pairing code created there.'
                 : 'Use its Station address, or a pairing code created there.'}
             </p>
@@ -1001,13 +1010,13 @@ export function ConnectionListPanel({
             >
               {addStationLabel}
             </button>
-            {hasCameraApi() && (
+            {hasCameraApi() && cameraFound && (
               <button
                 type="button"
                 onClick={onScanQr}
                 className="station-connect-btn station-connect-btn--secondary"
               >
-                Scan a QR code
+                {PAIRING_LABELS.scanQrCode}
               </button>
             )}
             <button
@@ -1016,7 +1025,7 @@ export function ConnectionListPanel({
               onClick={onEnterPairingCode}
               className="station-connect-btn station-connect-btn--secondary"
             >
-              Enter a pairing code
+              {PAIRING_LABELS.enterPairingCode}
             </button>
             {discoveryAvailable && (
               <button
@@ -1067,7 +1076,7 @@ export function ConnectionListPanel({
               onClick={onViewDevices}
               className="station-connect-footer__devices"
             >
-              Paired devices
+              Devices with access
             </button>
           </section>
         )}

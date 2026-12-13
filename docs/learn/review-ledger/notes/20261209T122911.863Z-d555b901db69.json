@@ -1,0 +1,73 @@
+{
+  "revision": "458f5a6c240d1148956cd89eff3e9904339060ba",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the CommandPalette, Settings view and device store changes. Settings still owns the Chat control, the palette consumes the catalog projection and the device store validates the collapse setting.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced Switch agent from More, Setup and the model picker into the shared dialog. Its staged choice remains a next-Send intent when Stage chat Agent changes is enabled. Verified the expanded disclosure, busy reason and cancellation in the dialog/component and browser fixtures.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/ConversationHandoffDialog.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the revised More and Setup actions against the pane model. The selected chat remains the action owner, and the transcript continues supplying its fork source.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked Details and dock placements after the Worktree integration. Setup keeps its children mounted when the device preference hides them. The branch and worktree rows stay together.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced Return in chat through the Chat page, catalog and device store. Settings search and the command palette expose the row with Chat workspace enabled. The legacy panel uses the same option values, labels and hint. The generated registry adds the existing chatReturnBehavior device control with its scope and help.","inputs":["docs/design/settings-architecture.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the Return in chat row classification. It is a device preference under Chat, and the workspace preview enables the Settings entry.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the device import change. It validates the three Chat Details disclosure fields independently of connection and pairing settings.","inputs":["docs/guides/connections.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the command palette projection. The added preview condition applies to the Return in chat Settings command. Existing tray commands and chords follow their original paths.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the Return labels, shared hint and Settings discovery. The Return key policy and existing shortcut commands are preserved. The preview row writes the same device preference as the legacy panel.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive menu and Details changes on the shared surfaces. The 390 and 1440 Chromium captures exercise the menu, model picker, confirmation and inspector in both themes. The collapse control keeps the nested discard dialog mounted.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the device validation delta against theming. Validation of the new disclosure booleans is separate from the existing theme import fields.","inputs":["docs/guides/theming.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the device store change. Collapse validation runs at the existing import boundary. The UI still uses the host-owned discard API for a kept worktree.","inputs":["docs/patterns/backend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the existing device-validation and shared disclosure owners. Collapsing Setup hides its content and retains mounted goal and worktree state.","inputs":["docs/patterns/frontend.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Settings inventory change against the recorded campaign. The Return preference now has a preview-conditioned Chat catalog row and keeps its existing device scope.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced Mark done and switching through the existing work-state, handoff and staged-handoff endpoints. The menu consumes capability data and the picker reuses the existing dispatch paths.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Chat Dock settings entry and preview conditions. Chat Details collapse and Return behavior use device settings. No Station configuration key was added for these changes.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the palette consumer and its existing dependencies. It passes a UI preview choice to the Settings catalog. The Settings command executes the same destination navigation.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that both switch-entry shapes use the existing handoff or staging behavior for the selected preview. The dialog discloses recent context and resets before any dispatch. The Worktree merge retains the existing inspection and discard endpoints.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the new Return in chat catalog ID and Chat destination. The row has an addressable highlight and the preview condition is enforced in the view, search and palette. The generated build-wide registry lists the link as device scoped, and the live view handles preview availability.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Settings view delta. Return in chat changes the device preference only. Its new search and highlight entry leaves telemetry routing and choice controls alone.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the menu against the existing chat concepts. New chat from here targets a completed turn. Switch agent retains the chat and follows the staging preview for the next Send.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated the Chat workspace guide to explain immediate confirmation and next-Send staging. Verified the preview-on disclosure and cancellation in macOS Chromium and the staged action in the dialog fixture.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the ChatDock delta against the personal boards journey. Task shaping is now gated to a Project in the workspace menu. Open in Chats and the board action paths use their existing destinations.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the settings catalog, preview conditions and device-only disclosure validation. Settings search reaches Return in chat when Chat workspace is enabled and the Stage chat Agent changes row still describes the next-Send behavior.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the legacy settings markup against the prior panel and historical session goals captures. Return uses the same three values, labels, DOM order and hint through shared constants. Goal and event replay controls stay in their original places. The historical PNGs retain their original capture revision.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]}
+  ]
+}

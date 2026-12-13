@@ -63,6 +63,7 @@ export interface TranscriptSearchMatch {
   matchedEventId: string;
   role: 'user' | 'assistant';
   excerpt: string;
+  title?: string;
   projectSlug?: string;
   agentSlug?: string;
   engine?: string;
@@ -448,6 +449,7 @@ export function parseTranscriptReadResult(
         'matchedEventId',
         'role',
         'excerpt',
+        'title',
         'projectSlug',
         'agentSlug',
         'engine',
@@ -464,6 +466,9 @@ export function parseTranscriptReadResult(
       (row.role !== 'user' && row.role !== 'assistant') ||
       typeof row.excerpt !== 'string' ||
       Buffer.byteLength(row.excerpt) > 1024 ||
+      (row.title !== undefined &&
+        (typeof row.title !== 'string' ||
+          Buffer.byteLength(row.title) > 1024)) ||
       ['projectSlug', 'agentSlug', 'engine'].some(
         (key) => row[key] !== undefined && !boundedTaskText(row[key], 256),
       )

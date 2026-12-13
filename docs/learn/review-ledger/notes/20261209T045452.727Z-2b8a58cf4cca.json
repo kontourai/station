@@ -1,0 +1,7 @@
+{
+  "revision": "046b62ab4d262eab0d9da80a2f0881082f88baa2",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked docs/reference/sdk.md after changing fetchPeerCredentials in packages/sdk/src/query-domains/peerCredentials.ts from .json().catch() to try/catch with rethrowDeadline; exported signature and error behavior unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/peerCredentials.ts"]}
+  ]
+}

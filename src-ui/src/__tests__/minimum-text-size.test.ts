@@ -1,11 +1,18 @@
 /**
  * #4403: controls and labels are at least 12px; 11px is only for secondary
  * metadata such as timestamps and counts. This proves the stylesheet rule
- * (every declared size, and the legacy size tokens); the rendered sizes of the
- * audited chrome are measured in `minimum-text-size.browser.test.tsx`.
+ * (every declared size, and the type roles at the default Text size); the
+ * rendered sizes of the audited chrome are measured in
+ * `minimum-text-size.browser.test.tsx`.
+ *
+ * The floors are the design at the default Text size (100%). A person who picks
+ * 90% asks for smaller text on purpose, so labels and metadata scale with it
+ * (see "at the smallest offered Text size" below); the floors do not.
  */
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { TEXT_SIZE_STEPS } from '@kontourai/station-contracts/device-settings';
 import { describe, expect, test } from 'vitest';
 
 const SRC = resolve(import.meta.dirname, '..');
@@ -51,20 +58,24 @@ function cssFiles(dir: string, out: string[] = []): string[] {
 function tokenSizes(): Record<string, number> {
   const tokens = readFileSync(join(SRC, 'tokens.css'), 'utf8');
   const sizes: Record<string, number> = { '--k-text-xs': 11 };
-  // The legacy `--text-*` names alias the Station size roles (`--st-*`), and a
-  // role can be declared more than once (Compact redeclares some), so keep the
-  // smallest size any declaration gives: that is the floor a reader can see.
+  // A role can be declared more than once (Compact and the phone redeclare
+  // some), so keep the smallest size any declaration gives: that is the floor a
+  // reader can see. Roles are `calc(<size at 100%> * var(--st-font-scale))`; a
+  // few are a plain size (`--st-field-floor`).
   const keep = (name: string, size: number) => {
     sizes[name] = Math.min(sizes[name] ?? size, size);
   };
-  for (const match of tokens.matchAll(/(--(?:text|st)-[a-z0-9-]+):\s*(\d+)px/g))
+  for (const match of tokens.matchAll(
+    /(--st-[a-z0-9-]+):\s*(\d+(?:\.\d+)?)px/g,
+  ))
     keep(match[1], Number(match[2]));
   for (const match of tokens.matchAll(
-    /(--text-[a-z0-9]+):\s*var\(\s*(--st-[a-z0-9-]+)\s*\)/g,
-  )) {
-    const role = sizes[match[2]];
-    if (role !== undefined) keep(match[1], role);
-  }
+    /(--st-[a-z0-9-]+):\s*calc\(\s*(\d+(?:\.\d+)?)px\s*\*\s*var\(--st-font-scale\)\s*\)/g,
+  ))
+    keep(match[1], Number(match[2]));
+  // `--st-body` reads the density's base size times the scale.
+  for (const match of tokens.matchAll(/--st-body-base:\s*(\d+(?:\.\d+)?)px/g))
+    keep('--st-body', Number(match[1]));
   return sizes;
 }
 
@@ -122,11 +133,28 @@ function declarations() {
 }
 
 describe('minimum text size (#4403)', () => {
-  test('the legacy size tokens keep labels at 12px and metadata at 11px', () => {
+  test('the type roles keep labels at 12px and metadata at 11px at the default Text size', () => {
     const tokens = tokenSizes();
-    expect(tokens['--text-2xs']).toBeGreaterThanOrEqual(11);
-    expect(tokens['--text-xs']).toBeGreaterThanOrEqual(12);
-    expect(tokens['--text-sm']).toBeGreaterThanOrEqual(12);
+    // The list label is the metadata size; meta and body are the label size.
+    expect(tokens['--st-label']).toBeGreaterThanOrEqual(11);
+    expect(tokens['--st-meta']).toBeGreaterThanOrEqual(12);
+    expect(tokens['--st-body']).toBeGreaterThanOrEqual(12);
+  });
+
+  test("at the smallest offered Text size the roles scale exactly, so a smaller choice is the person's, not a floor breach", () => {
+    const tokens = tokenSizes();
+    const smallest = Math.min(...TEXT_SIZE_STEPS) / 100;
+    // 90% of 11px is 9.9px and of 12px is 10.8px: smaller than the floors by
+    // the person's own request. The floors are not enforced under a chosen
+    // scale because the scale is the point of the setting; the default is
+    // always at or above them, which the test above proves.
+    expect(tokens['--st-label'] * smallest).toBeGreaterThanOrEqual(9.9 - 1e-9);
+    expect(tokens['--st-meta'] * smallest).toBeGreaterThanOrEqual(10.8 - 1e-9);
+    // No offered step takes metadata under the smallest size a person could
+    // still read as text (10px, rounded).
+    expect(Math.round(tokens['--st-label'] * smallest)).toBeGreaterThanOrEqual(
+      10,
+    );
   });
 
   test('no stylesheet declares text under 11px', () => {

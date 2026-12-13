@@ -56,14 +56,20 @@ describe('orchestration transfer pre-push scope', () => {
   test('launches the gate with Node, hides Windows windows, and propagates failure', () => {
     const spawn = (command: string, args: string[], options: unknown) => {
       expect(command).toBe(process.execPath);
-      expect(args).toEqual(['scripts/orchestration-transfer-gate.mjs']);
+      expect(args).toEqual([
+        'scripts/orchestration-transfer-gate.mjs',
+        '--pre-push-verdict',
+      ]);
       expect(options).toEqual({ stdio: 'inherit', windowsHide: true });
       return { status: 17 };
     };
     expect(runOrchestrationTransferGate(spawn as never)).toBe(17);
-    expect(
-      runOrchestrationTransferGate((() => ({ status: null })) as never),
-    ).toBe(1);
+    expect(() =>
+      runOrchestrationTransferGate((() => ({
+        status: null,
+        signal: 'SIGTERM',
+      })) as never),
+    ).toThrow('Orchestration transfer did not complete: SIGTERM');
     expect(() =>
       runOrchestrationTransferGate((() => ({
         status: null,

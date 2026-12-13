@@ -4,7 +4,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { Count } from '../Count';
 import { StatusChip } from '../StatusChip';
-import { StatusPill } from '../StatusPill';
 import { Tag } from '../Tag';
 
 describe('StatusChip', () => {
@@ -50,13 +49,6 @@ describe('StatusChip', () => {
     expect(screen.getByText('Connected').className).toContain('--positive');
     expect(screen.getByText('3').className).toContain('--neutral');
   });
-
-  test('StatusPill is the same chip, so a screen that has not moved keeps its look', () => {
-    render(<StatusPill tone="positive">Signed in</StatusPill>);
-    expect(screen.getByText('Signed in').className).toBe(
-      'status-pill status-pill--positive',
-    );
-  });
 });
 
 describe('Tag and Count', () => {
@@ -71,7 +63,7 @@ describe('Tag and Count', () => {
         <Count value={3} className="nav__count" />
         <Count value="9+" attention />
         <Count value={12} quiet className="row__count" />
-        <Count value={4} quiet attention />
+        <Count value={4} quiet attention aria-hidden />
       </>,
     );
     expect(screen.getByText('3').className).toBe('count-pill nav__count');
@@ -85,5 +77,6 @@ describe('Tag and Count', () => {
     expect(screen.getByText('4').className).toBe(
       'count-pill count-pill--attention',
     );
+    expect(screen.getByText('4').getAttribute('aria-hidden')).toBe('true');
   });
 });

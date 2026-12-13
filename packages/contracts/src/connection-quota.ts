@@ -7,6 +7,8 @@ export interface ObservedQuotaValue<T> {
 }
 
 export interface ConnectionQuotaWindow {
+  /** Set only for a provider observation known to cover the whole account. */
+  scope?: 'account';
   id: string;
   usedPercent: number;
   observedAt: string;

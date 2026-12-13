@@ -1,0 +1,17 @@
+{
+  "revision": "633e171da112c64d53d808b179988ade4ba8aad4",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked Project admission, transport enforcement, source Ask and installed identity with the authenticated Tool Library route, native activation fixture and external session resolver. The ordinary attender reached the stream request and pending approval event. Disabled and replaced installations withdrew old delivery in local fixtures.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/services/plugins/tool-library-service.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the documented difference between a globally offered command and an Agent attachment against the command discovery paths and the real registry acquisition test. Publisher scope clears on acquisition, and a later local edit can offer it globally.","inputs":["docs/guides/commands.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-ui/src/utils/skill-command-catalog.ts","src-ui/src/views/agent-editor/AgentEditorCommandsTab.tsx"]},
+
+    {"path":"CONTEXT.md","note":"Checked the glossary terminology changes against the distinct Skill and MCP delivery paths referenced in this context. The mounted UI and runtime tests exercise Skills discovery and reviewed tool server delivery.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Compared the Extensions and Agent Runtime relationship with source-qualified skill acquisition and the real attachment and native and external delivery fixtures. They preserve the authored contribution and engine authority boundaries described here.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the cited action inventory after replacing the retired Skills action row. The shared frame and phone footer are exercised in the responsive browser fixture and product Skills test, and the static responsive action inventory passed.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","packages/sdk/src/queries.ts","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Compared the changed Skill service with the separate Skill Experience definition lookup and source-binding owners. Browse acquisition compares the original staged Skill Markdown, and its local command scope normalization preserves the separate experience identity and pinned package contract.","inputs":["docs/reference/skill-experiences.md","src-server/services/agents/skill-service.ts"]}
+  ]
+}

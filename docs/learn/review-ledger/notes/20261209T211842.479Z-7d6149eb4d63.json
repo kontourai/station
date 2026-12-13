@@ -1,0 +1,7 @@
+{
+  "revision": "908e7ee0eb4ef5d12d75c582258cabff78399a3b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Settings coverage after following the disclosure, Appearance and Customize routes as they render today. The same save and device controls, six-item membership and 44px phone checks remain in the browser suite.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

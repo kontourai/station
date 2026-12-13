@@ -72,6 +72,7 @@ const app = () => {
   mounted.route(
     '/',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) =>
         slug === 'simple'
           ? simpleProject

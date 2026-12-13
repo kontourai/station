@@ -7,6 +7,7 @@ import { execGit } from '../../utils/git-exec.js';
 import {
   type ReadRepository,
   readProjectRepository,
+  repositoryHasHeadCommit,
 } from './git-read-repository.js';
 import type { WorkspaceFilePreviewService } from './workspace-file-preview-service.js';
 
@@ -42,12 +43,6 @@ function exceededBuffer(error: unknown): boolean {
     error instanceof Error &&
     /maxBuffer/i.test(`${error.message} ${(error as { code?: unknown }).code}`)
   );
-}
-
-/** `execFile`-style deadline kill, as the coding routes classify it. */
-function gitTimedOut(error: unknown): boolean {
-  const failure = error as { killed?: unknown; signal?: unknown };
-  return failure?.killed === true || failure?.signal === 'SIGTERM';
 }
 
 /**
@@ -282,9 +277,12 @@ export class WorkspaceFileChangesService {
  * resolver admits a folder only as part of the work tree it reports.
  */
 async function diffAgainstHead(
-  { top, repoArgs }: ReadRepository,
+  repository: ReadRepository,
   target: string,
 ): Promise<WorkspaceFileChangesRead> {
+  if (!(await repositoryHasHeadCommit(repository, GIT_QUICK_TIMEOUT_MS)))
+    return { state: 'no-commits' };
+  const { top, repoArgs } = repository;
   const git = async (args: string[], maxBuffer?: number) =>
     (
       await execGit([...repoArgs, ...args], {
@@ -295,15 +293,6 @@ async function diffAgainstHead(
         ...(maxBuffer ? { maxBuffer } : {}),
       })
     ).stdout;
-  try {
-    await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']);
-  } catch (error) {
-    // `--quiet` makes "HEAD names no commit" exit 1 and say nothing; any
-    // other failure (a deadline, a broken repository, exit 128 with a
-    // message) is not "no commits yet" and is not labelled so.
-    if (!unbornHead(error)) throw error;
-    return { state: 'no-commits' };
-  }
   // `top` and `literal`: the path is the file's own name from the
   // repository root, never a glob a file name could smuggle in.
   const pathspec = `:(top,literal)${relative(top, target).split(sep).join('/')}`;
@@ -336,18 +325,4 @@ async function diffAgainstHead(
   return tracked.trim()
     ? { state: 'unchanged', base: 'HEAD' }
     : { state: 'not-found' };
-}
-
-/** `rev-parse --verify --quiet` finding no commit at HEAD: exit 1, silent. */
-function unbornHead(error: unknown): boolean {
-  const failure = error as {
-    code?: unknown;
-    stderr?: unknown;
-    killed?: unknown;
-  };
-  return (
-    !gitTimedOut(error) &&
-    failure?.code === 1 &&
-    (typeof failure.stderr !== 'string' || failure.stderr.trim() === '')
-  );
 }

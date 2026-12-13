@@ -1,14 +1,24 @@
 import {
   appHomeActive,
+  CONNECTION_ENV_MAX_ENTRIES,
+  CONNECTION_ENV_NAME_PATTERN,
+  CONNECTION_ENV_REFUSED_KEYS,
+  CONNECTION_ENV_VALUE_MAX_LENGTH,
+  isInertCredentialEnvName,
+  isRoutingConnectionEnvName,
+  NAMESPACE_SELECTOR_ENV,
   sanitizeConnectionConfigHome,
+  sanitizeConnectionEnvMap,
 } from '@kontourai/station-contracts/connection';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
-import { BOOT_INTERNAL_SECRET_ENV_KEYS } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
+import { connectionBinaryPath } from './engine-program.js';
 
 export {
   appHomeActive,
+  projectConnectionEnv,
   sanitizeConnectionConfigHome,
+  sanitizeConnectionEnvMap,
 } from '@kontourai/station-contracts/connection';
 
 /**
@@ -24,63 +34,96 @@ export {
  * here again.
  */
 
-/** POSIX-flavored env names only — what `putenv`-style consumers accept. */
-const CONNECTION_ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-/**
- * Station always owns the engine spawn tmp dir (archive#1908: every engine
- * child must use the reaped engine-spawn directory). A configured TMPDIR
- * would be inert at both spawn seams regardless — the claude SDK env and
- * the codex `spawnCodexProcess` env both merge it last — so it is refused
- * up front rather than silently ignored. POSIX scoping: this invariant is
- * carried by `TMPDIR`; on Windows the spawn envs read `TEMP`/`TMP` via
- * `os.tmpdir()`, which stay ambient (never Station-owned) with or without
- * this refusal.
- */
-const CONNECTION_ENV_REFUSED_KEYS = new Set<string>([
-  ...BOOT_INTERNAL_SECRET_ENV_KEYS,
-  'TMPDIR',
-]);
-
-const CONNECTION_ENV_MAX_ENTRIES = 64;
-const CONNECTION_ENV_VALUE_MAX_LENGTH = 32 * 1024;
-
-/**
- * Sanitizes `AgentConnectionSettings.config.env` into a plain string map.
- * Follows the module family's drop-never-throw convention (see
- * `sanitizeProvideSkills` / `useAppHome`): anything malformed is dropped,
- * never inferred, never fatal. Empty-string values are KEPT — masking an
- * inherited variable (e.g. `ANTHROPIC_API_KEY: ""` beside an
- * `ANTHROPIC_AUTH_TOKEN` proxy login) is a legitimate configuration.
- */
-export function sanitizeConnectionEnvMap(
-  value: unknown,
-): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-  const sanitized: Record<string, string> = {};
-  for (const [rawKey, rawVal] of Object.entries(
-    value as Record<string, unknown>,
-  )) {
-    if (
-      !CONNECTION_ENV_NAME_PATTERN.test(rawKey) ||
-      CONNECTION_ENV_REFUSED_KEYS.has(rawKey)
-    ) {
-      continue;
+/** Keep saved values bound to the connection's launch target. */
+export function restoreConnectionEnv(
+  incoming: Record<string, unknown>,
+  existing?: Record<string, unknown>,
+): Record<string, unknown> {
+  const { env, envConfigured, ...config } = incoming;
+  const saved = sanitizeConnectionEnvMap(existing?.env);
+  const names = new Set(Array.isArray(envConfigured) ? envConfigured : []);
+  const replacements = sanitizeConnectionEnvMap(env);
+  const retained: [string, string][] = [];
+  for (const name of names) {
+    if (typeof name === 'string' && Object.hasOwn(replacements, name)) continue;
+    if (typeof name !== 'string' || !Object.hasOwn(saved, name)) {
+      throw new Error(
+        'Saved environment values could not be restored. Enter them again or remove their configured names.',
+      );
     }
-    if (typeof rawVal !== 'string') continue;
-    if (rawVal.length > CONNECTION_ENV_VALUE_MAX_LENGTH) continue;
-    if (rawVal.includes('\u0000')) continue;
-    if (Object.keys(sanitized).length >= CONNECTION_ENV_MAX_ENTRIES) break;
-    sanitized[rawKey] = rawVal;
+    retained.push([name, saved[name]]);
   }
-  return sanitized;
+  const next = { ...replacements, ...Object.fromEntries(retained) };
+  if (Object.keys(next).length > CONNECTION_ENV_MAX_ENTRIES)
+    throw new Error('An engine can save up to 64 environment variables.');
+  const restored = Object.keys(next).length ? { ...config, env: next } : config;
+  if (
+    existing &&
+    retained.length &&
+    (loginTargetSettings(restored) !== loginTargetSettings(existing) ||
+      proxyConnectionId(restored) !== proxyConnectionId(existing) ||
+      (connectionBinaryPath(restored.binaryPath) ?? restored.binaryPath) !==
+        (connectionBinaryPath(existing.binaryPath) ?? existing.binaryPath) ||
+      hasCodeAffectingEnvEdit(env, saved) ||
+      removesRoutingEnv(saved, replacements, names))
+  ) {
+    throw new Error(
+      'Enter the environment values again when changing routing, execution settings, or the launch target.',
+    );
+  }
+  return restored;
 }
 
-/** The variables that name an engine's config home, wherever a connection saves them. */
-const NAMESPACE_SELECTOR_ENV =
-  /^(?:CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CODEX_HOME)$/i;
+function hasCodeAffectingEnvEdit(
+  env: unknown,
+  saved: Record<string, string>,
+): boolean {
+  return (
+    env !== null &&
+    typeof env === 'object' &&
+    !Array.isArray(env) &&
+    Object.entries(env).some(
+      ([name, value]) =>
+        !isInertCredentialEnvName(name) &&
+        (!Object.hasOwn(saved, name) || saved[name] !== value),
+    )
+  );
+}
+
+function removesRoutingEnv(
+  saved: Record<string, string>,
+  replacements: Record<string, string>,
+  names: ReadonlySet<unknown>,
+): boolean {
+  return Object.keys(saved).some(
+    (name) =>
+      isRoutingConnectionEnvName(name) &&
+      !names.has(name) &&
+      !Object.hasOwn(replacements, name),
+  );
+}
+
+export function connectionEnvChangesExecution(
+  incoming: Record<string, unknown> | undefined,
+  current: Record<string, unknown> | undefined,
+): boolean {
+  const saved = sanitizeConnectionEnvMap(current?.env);
+  const names = incoming?.envConfigured;
+  return (
+    hasCodeAffectingEnvEdit(incoming?.env, saved) ||
+    removesRoutingEnv(
+      saved,
+      sanitizeConnectionEnvMap(incoming?.env),
+      new Set(Array.isArray(names) ? names : []),
+    )
+  );
+}
+
+function proxyConnectionId(config: Record<string, unknown>): string {
+  return typeof config.proxyConnectionId === 'string'
+    ? config.proxyConnectionId.trim()
+    : '';
+}
 
 /**
  * Every saved setting that decides which credential namespace a default-account

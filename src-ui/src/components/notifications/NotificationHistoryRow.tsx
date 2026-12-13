@@ -1,9 +1,9 @@
 import { type ReactNode, useRef } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { type InboxMark, InboxMarkTile } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { RowMenu, type RowMenuItem } from './RowMenu';
@@ -15,6 +15,7 @@ export function NotificationHistoryRow({
   mark,
   updatedAt,
   primaryAction,
+  openAction,
   onManagementStart,
   children,
 }: {
@@ -24,6 +25,7 @@ export function NotificationHistoryRow({
   mark: InboxMark;
   updatedAt: string;
   primaryAction?: RowMenuItem;
+  openAction?: ReactNode;
   onManagementStart?: () => void;
   children: ReactNode;
 }) {
@@ -142,18 +144,21 @@ export function NotificationHistoryRow({
               </div>
             </div>
             {children}
-            {primaryAction && (
+            {(primaryAction || openAction) && (
               <div className="notification-history__footer-row">
-                <NoticeAction
-                  type="button"
-                  className="notification-history__action"
-                  disabled={primaryAction.disabled}
-                  onClick={(event) =>
-                    select(primaryAction, event.currentTarget)
-                  }
-                >
-                  {primaryAction.label}
-                </NoticeAction>
+                {openAction}
+                {primaryAction && (
+                  <NoticeAction
+                    type="button"
+                    className="notification-history__action"
+                    disabled={primaryAction.disabled}
+                    onClick={(event) =>
+                      select(primaryAction, event.currentTarget)
+                    }
+                  >
+                    {primaryAction.label}
+                  </NoticeAction>
+                )}
               </div>
             )}
           </div>

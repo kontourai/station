@@ -318,11 +318,11 @@ export const HEADING_SCAN_EXTENSIONS = ['.tsx'];
 /**
  * Keep a live canonical-header surface inside the scan roots so narrowing the
  * roots cannot silently remove the positive integration control. The original
- * Task surface now delegates its header to PageFrame; Agents retains the
- * SplitPaneLayout signal this scan owns.
+ * Task and Agents delegate their page headers to PageFrame. The Skills
+ * detail still renders DetailHeader.
  */
 export const HEADING_PINNED_SCOPE_INVENTORY = [
-  'src-ui/src/views/AgentsView.tsx',
+  'src-ui/src/views/SkillsView.tsx',
 ];
 
 /** A file already renders a canonical header (`DetailHeader`) or the list+detail shell. */

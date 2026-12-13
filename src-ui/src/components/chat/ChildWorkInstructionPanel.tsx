@@ -140,6 +140,7 @@ export function ChildWorkInstructionPanel({
   childId,
   turnId,
   running,
+  statusLabel,
   name,
   historyAvailable,
   composer,
@@ -150,6 +151,7 @@ export function ChildWorkInstructionPanel({
    */
   composer?: {
     run: ChildReplyRun;
+    result?: { label: string; text: string };
     canContinue: boolean;
     drafts?: ChildInstructionDrafts;
     onInstructions: (instructions: ChildTranscriptInstructions | null) => void;
@@ -158,6 +160,7 @@ export function ChildWorkInstructionPanel({
   childId: string;
   turnId?: string;
   running: boolean;
+  statusLabel?: string;
   name: string;
   historyAvailable: boolean;
 }) {
@@ -329,7 +332,7 @@ export function ChildWorkInstructionPanel({
         }
       },
       () => {
-        if (active) setMessage('Could not load the pending instruction.');
+        if (active) setMessage("Couldn't load the pending instruction.");
       },
     );
     return () => {
@@ -657,22 +660,18 @@ export function ChildWorkInstructionPanel({
     check: pendingPort?.check,
     discard: pendingPort?.discard,
   };
-  const identity = composer && (
-    <span className="child-instructions__identity">
-      {[
-        composer.run.engineLabel,
-        composer.run.model
-          ? modelIdentityLabel(composer.run.model)
-          : 'Model not reported',
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-    </span>
-  );
+  const identity =
+    composer &&
+    [
+      composer.run.engineLabel,
+      composer.run.model && modelIdentityLabel(composer.run.model),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const loadFailure = history.isError && (
     <ErrorState
       variant="compact"
-      title="Could not load instructions"
+      title="Couldn't load instructions"
       description={
         history.error ? describeStationFailure(history.error).body : undefined
       }
@@ -749,7 +748,9 @@ export function ChildWorkInstructionPanel({
     >
       {composer ? (
         <>
-          {!writable && identity}
+          {running && !writable && identity && (
+            <span className="child-instructions__identity">{identity}</span>
+          )}
           {/* Sent instructions are the transcript's messages; only a failed
               read of them is told here. */}
           {loadFailure}
@@ -787,7 +788,12 @@ export function ChildWorkInstructionPanel({
           port={pendingPort}
         />
       ) : !running ? (
-        <p>This subagent has finished.</p>
+        <p className="child-instructions__outcome">
+          <strong>{statusLabel ?? 'View only'}</strong>
+          {identity && (
+            <span className="child-instructions__identity">{identity}</span>
+          )}
+        </p>
       ) : !turnId ? (
         <p>This subagent cannot receive instructions.</p>
       ) : !canOperate || !mayContinue ? (
@@ -819,6 +825,8 @@ export function ChildWorkInstructionPanel({
                     ? uploads.replaceFile
                     : undefined,
                   attachmentError: uploads.error,
+                  refusedAttachments: uploads.refusedAttachments,
+                  onDismissRefusedAttachment: uploads.dismissRefusedAttachment,
                   sendBlockedReason: readingImages
                     ? 'Preparing image…'
                     : uploads.sendBlockedReason,
@@ -845,6 +853,12 @@ export function ChildWorkInstructionPanel({
               : undefined
           }
         />
+      )}
+      {!running && composer?.result && (
+        <details className="child-instructions__result">
+          <summary>{composer.result.label}</summary>
+          <p>{composer.result.text}</p>
+        </details>
       )}
       {!composer && message && <p role="status">{message}</p>}
     </section>

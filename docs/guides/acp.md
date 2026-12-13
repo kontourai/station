@@ -382,7 +382,9 @@ Do not re-document per-field shapes here — read them from the contract file di
 `extension.notification` events carry a namespaced, app-specific payload the canonical contract does not interpret (`namespace`, `type`, `payload: unknown` — ADR-0008: the canonical contract carries no app-specific semantics). For ACP/Kiro, Station renders two functional cases from Kiro's `_kiro.dev` namespace as ephemeral system messages in the transcript:
 
 - `_kiro.dev/mcp/oauth_request` → a clickable **Open authentication page** link to the supplied URL when an MCP server the engine depends on needs the user to sign in.
-- `_kiro.dev/compaction/status` / `_kiro.dev/clear/status` → a plain status line (`"Context compacted."` / `"History cleared."`).
+- `_kiro.dev/compaction/status` → kiro-cli 3.8.2's v2 engine sends `{sessionId, status: {type: "started"}, summary: null}`, then `{sessionId, status: {type: "completed"}, summary}` (observed, #5963). `started` shows one ephemeral line, `"Compacting context…"` (or the payload's `message`). `completed` removes it, and the adapter also publishes a Station-minted `kiro-acp/context-compacted` notification, which the transcript projection draws as the durable **Context compacted** marker. The summary is never rendered.
+- `_kiro.dev/clear/status` → `{sessionId}` with no status; one ephemeral `"History cleared."` line (or the payload's `message`).
+- An engine notification in a namespace Station mints markers under (`kiro-acp`, `codex-rollout`, `grok-session`, `station-workload`) is dropped with a warning, so an engine cannot draw a marker Station never observed.
 
 Cursor's `cursor/update_todos` notification is not rendered as a message: the adapter folds its todo list (`merge: true` updates entries by id, `merge: false` replaces the list) into the same typed Plan surface as `plan.updated`. Station's plan has no cancelled state, so a cancelled todo is left off the plan. A malformed or oversized update (over 200 todos, or 256 KiB of JSON) leaves the plan as it was. The binding's evidence is Cursor's published ACP contract (cursor.com/docs/cli/acp), not a live observation.
 
@@ -1265,9 +1267,26 @@ The ACP `kind` the runtime reports (`read`, `edit`, `execute`, `search`, …) ri
 
 ### Tool Approval (Runtime → User)
 
-When the runtime needs permission before running a tool, it calls back via `requestPermission`. Station's staged policy, the Agent's `autoApprove` patterns and a session grant can answer a plain call first; none of them, an approval-guardian allow included, answers a plan exit ([delivery boundary](../conformance/tool-policy-delivery.md)). Otherwise the adapter emits a `request.opened` canonical event (`requestType: 'approval'`, carrying the call's `toolCallId`, `rawInput` and ACP `toolKind`), the UI shows the approval prompt, and the resolved decision is sent back to the runtime via `respondToRequest` on the adapter, mapped to the offered ACP option: `allow_once`, `allow_always` for the session grant, or `reject_once`. When the runtime reports the call's programmatic `name`, the request carries it as `toolName`, Station records its session grant under that name (every later call of that tool is allowed without asking), and the button names it ("Allow all write calls for this session"). Without a name Station records no grant of its own: the decision is the runtime's `allow_always` rule, and the button says only "Allow for this session". The exception is a file edit on an OpenCode session Station governs (#3924): OpenCode's own "always" for an edit covers every later edit, so Station sends allow-once and keeps the grant itself, and the grant never covers an edit that must go to a person ([what the modes cannot govern](#what-ask-and-auto-cannot-govern-on-opencode)).
+When the runtime needs permission, it calls `requestPermission`. Station's
+staged policy and the Agent's `autoApprove` patterns can answer a plain call.
+An explicit Kiro request or plan exit goes to the person each time. The
+adapter publishes `request.opened` with the tool call and the choices
+supported for that request. See [tool policy delivery](../conformance/tool-policy-delivery.md).
 
-A request that is not addressed to a person and has an allow-once option also offers "Allow everything for this session" (`sessionGrantScope: 'all'`, marked `sessionGrantAll: true` on the request). An `all` answer without an allow-once option is rejected and the request stays open. The answered request is sent the agent's allow-once option, never allow-always, and Station keeps no tool grant for it; Station then answers every later request in the session with allow-once (a request offering only allow-always goes to a person), after the staged policy, `autoApprove` and the mode, and never answers a plan exit, a question, an OpenCode configuration edit that must go to a person, or a request in a delegated child that may not grant approvals. It is for a session that cannot run at full access, such as a confined automation task: it changes neither the session's confinement nor its approval mode, and a change of approval mode drops it.
+For a named tool that supports a session answer, Station remembers the grant
+under the programmatic tool name and sends `allow_once` to ACP. Later calls
+that match the grant also receive `allow_once` after Station's policy checks.
+An unnamed tool can qualify for the session-wide choice when ACP offers
+allow-once. A request that offers only allow-always can be denied in Station.
+OpenCode over ACP offers approval for the current call. Older unmarked ACP
+edit requests use the same one-call limit. See
+[what Ask and Auto cannot govern on OpenCode](#what-ask-and-auto-cannot-govern-on-opencode).
+
+**Allow everything for this session** uses `sessionGrantScope: 'all'`. The
+adapter marks eligible requests with `sessionGrantAll: true`. Station holds
+this grant for later eligible requests, with the existing approval posture
+and confinement. The grant ends when the Session ends or its mode changes.
+
 
 #### Which side decides which calls ask
 
@@ -1355,8 +1374,8 @@ Station reads the binary's `--version` to tell the two apart
   chats on an OpenCode connection run on the `opencode` engine. It drives 2.x
   over its own `opencode serve`, where Station verified the served API, and
   governs it through the session's permission rules. An edit of OpenCode's
-  own configuration asks you there under Ask and Auto, even after an
-  "allow for this session". Under Ask and Auto, OpenCode's own tool for moving
+  own configuration asks you there under Ask and Auto. OpenCode approval
+  prompts offer a decision for the current call. OpenCode's own tool for moving
   the chat to another folder is turned off, because OpenCode loads the new
   folder's plugins as it moves; a chat moved there anyway, into a folder whose
   OpenCode configuration runs code, is stopped with a warning. A chat started

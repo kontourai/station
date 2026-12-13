@@ -1,0 +1,9 @@
+{
+  "revision": "e4ce09467202f4beb5e23e596b7af58a4e865281",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Rechecked the authored Agent runtime path after creation and across reload. The classifier recognizes the editor's explicit built-in Station connection, while the shared matrix still treats unknown external connections conservatively. The reserved Station Assistant still uses its single built-in instance. Authored configuration, availability and accepted execution receipts remain distinct as documented.","inputs":["src-server/runtime/agents/agent-engine-classification.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rechecked the live model-agent journey and production draft route. Both viewport cases wait for the exact created Agent to become available, confirm the accepted request targets that Agent, and require the Ollama fixture reply. The no-provider repair remains a separate case.","inputs":["tests/agents-new-model-turn.spec.ts"]}
+  ]
+}

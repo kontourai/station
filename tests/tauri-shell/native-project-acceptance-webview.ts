@@ -14,7 +14,6 @@ import { invokeTauri } from '../../src-ui/src/platform/native/tauriInvoke';
 
 interface NativePairInput {
   readonly endpoint: string;
-  readonly profileName: string;
   readonly clientInstanceId: string;
   readonly expectedStationId: string;
   readonly offerId: string;
@@ -30,9 +29,8 @@ interface NativeStationProfileStore {
   }>;
 }
 
-/** Test-only runner. All credential exchange and persistence stay in the real host adapters. */
-export async function pairCurrentTauriDevice(input: NativePairInput) {
-  const result = await nativePairingExchangeTransport({
+function exchangeCurrentTauriDevice(input: NativePairInput) {
+  return nativePairingExchangeTransport({
     endpoint: input.endpoint,
     offerId: input.offerId,
     proof: input.proof,
@@ -40,6 +38,32 @@ export async function pairCurrentTauriDevice(input: NativePairInput) {
     clientInstanceId: input.clientInstanceId,
     operationId: randomCorrelationId(),
   });
+}
+
+export async function readNativePairingRefusal(input: NativePairInput) {
+  try {
+    await exchangeCurrentTauriDevice(input);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    const refusal = error as Error & {
+      status?: number;
+      code?: string;
+      reason?: string;
+    };
+    return {
+      status: refusal.status,
+      code: refusal.code,
+      ...(refusal.reason === undefined ? {} : { reason: refusal.reason }),
+    };
+  }
+  throw new Error('native_pairing_refusal_expected');
+}
+
+/** Test-only runner. All credential exchange and persistence stay in the real host adapters. */
+export async function pairCurrentTauriDevice(
+  input: NativePairInput & { readonly profileName: string },
+) {
+  const result = await exchangeCurrentTauriDevice(input);
   if (
     result.environmentId !== input.expectedStationId ||
     result.device.kind !== 'device' ||

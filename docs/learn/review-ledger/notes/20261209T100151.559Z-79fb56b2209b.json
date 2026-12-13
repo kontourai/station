@@ -1,0 +1,9 @@
+{
+  "revision": "3347f5e0c5e54ba0068b379d66e038cdaecc7cee",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Only change: desktopUpdateActionLabel is no longer exported (used only inside DesktopAppUpdateRow). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/DesktopAppUpdateRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only change: desktopUpdateActionLabel is no longer exported (used only inside DesktopAppUpdateRow). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/DesktopAppUpdateRow.tsx"]}
+  ]
+}

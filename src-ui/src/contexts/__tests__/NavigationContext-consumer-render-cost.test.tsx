@@ -96,6 +96,15 @@ const PROJECTS = [
 
 vi.mock('../ProjectsContext', () => ({
   useProjects: () => ({ projects: PROJECTS, isLoading: false }),
+  // The sidebar reads its held-or-failed state from the same projects read.
+  useProjectsRead: () => ({
+    data: PROJECTS,
+    error: null,
+    errorUpdatedAt: 0,
+    dataUpdatedAt: 1,
+    fetchStatus: 'idle',
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock('../AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../ActiveChatsContext', () => ({ useAllActiveChats: () => ({}) }));

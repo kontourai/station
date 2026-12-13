@@ -472,10 +472,7 @@ describe('subagent transcript cards', () => {
     _setApiBase('');
   });
 
-  // A settle carrying the cut-off fact, as an engine sub-agent producer would
-  // send it once one reports it (none does today; delegates reach the Agents
-  // list, not this card). The fold and the card read it at the spawning call.
-  // A child that finished whole keeps its check.
+  // The transcript renders the producer's terminal cut-off fact at the spawning call.
   test('a child whose settle says its reply was cut off reads Cut off with the warning mark, at the spawning call', async () => {
     windowEvents.current = [...spawningTurn(), settlesCutOff()];
     renderTranscript();
@@ -484,6 +481,11 @@ describe('subagent transcript cards', () => {
     expect(card.getAttribute('data-status')).toBe('cut-off');
     expect(within(card).getByText('Cut off')).toBeTruthy();
     expect(within(card).queryByText('Run finished')).toBeNull();
+    expect(
+      within(card)
+        .getByRole('button', { name: 'Open chat' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
     const status = card.querySelector('.subagent-card__status svg');
     expect(status?.outerHTML).toBe(renderToStaticMarkup(<WarningGlyph />));
     expect(status?.outerHTML).not.toBe(renderToStaticMarkup(<CheckGlyph />));
@@ -1267,7 +1269,7 @@ describe('subagent transcript cards', () => {
           selector: '.child-work-activity__name',
         }),
       ).toBeTruthy();
-      expect(within(card).getByText('Running')).toBeTruthy();
+      expect(within(card).getByText('Working')).toBeTruthy();
       expect(
         within(card).getByText('Reading the decision records'),
       ).toBeTruthy();
@@ -1295,7 +1297,18 @@ describe('subagent transcript cards', () => {
   test('the card follows the child to Completed with its elapsed time, result preview, and an inspectable transcript', async () => {
     windowEvents.current = [...spawningTurn(), progress()];
     const view = renderTranscript();
-    await findCard();
+    const runningCard = await findCard();
+    fireEvent.click(
+      within(runningCard).getByRole('button', { name: 'Open chat' }),
+    );
+    expect(openChild).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadId: THREAD,
+        childId: runningChild.childId,
+        running: true,
+      }),
+    );
+    openChild.mockClear();
     windowEvents.current = [
       ...windowEvents.current,
       ...settles(

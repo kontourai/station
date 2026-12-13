@@ -52,16 +52,6 @@
   grid-row: 1;
 }
 
-.inbox-row__task-kind {
-  grid-area: 1 / 2;
-  justify-self: end;
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  padding-inline: var(--k-space-1);
-  font-size: var(--k-text-sm);
-}
-
 .inbox-row--task-attention .inbox-row__status-column {
   grid-row: 2;
 }

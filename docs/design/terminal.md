@@ -127,7 +127,10 @@ phase 3 adds the Ghostty view.
 
 [TerminalGateway](../../src-server/services/terminal/terminal-gateway.ts) mounts
 `/api/terminal/socket` on the main API listener through the
-[Station Hono provider](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts).
+[Station Hono provider](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts),
+and on the opt-in [Wi-Fi listener](../guides/connections.md#accept-connections-from-this-wi-fi)
+only once it listens; `mount` returns its unmount, which that listener calls
+when it closes, so the gateway keeps nothing for a closed or never-bound one.
 Every connection, including loopback, must pass the existing first-frame auth
 protocol. The runtime sends its credential through the normal HTTP admission
 pipeline and retains that authenticated Request for per-operation checks.

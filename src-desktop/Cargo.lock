@@ -5036,8 +5036,10 @@ dependencies = [
 name = "tauri-plugin-station-discovery"
 version = "0.1.0"
 dependencies = [
+ "if-addrs",
  "mdns-sd",
  "serde",
+ "socket2",
  "tauri",
  "tauri-plugin",
 ]

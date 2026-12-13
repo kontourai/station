@@ -74,8 +74,9 @@ test('a touch swipe dismisses a toast, a short drag springs back, and the stack 
         raise: (message: string, tone: string) => void;
       };
       w.mount();
-      w.raise('Build finished', 'success');
+      // A phone shows one toast, the newest; the older one waits beneath it.
       w.raise('Couldn’t reach the engine', 'error');
+      w.raise('Build finished', 'success');
     });
     await page.getByTestId('toast-card').first().waitFor();
 
@@ -107,12 +108,14 @@ test('a touch swipe dismisses a toast, a short drag springs back, and the stack 
     const swipe = await touchDrag(cdp, page, 'Build finished', -200);
     await swipe.end();
     await expect.poll(() => swipe.card.count(), { timeout: 2_000 }).toBe(0);
-    expect(
-      await page
-        .getByTestId('toast-card')
-        .filter({ hasText: 'engine' })
-        .count(),
-    ).toBe(1);
+    // Dismissing the newest brings the one beneath it into the phone's slot.
+    await expect
+      .poll(
+        () =>
+          page.getByTestId('toast-card').filter({ hasText: 'engine' }).count(),
+        { timeout: 2_000 },
+      )
+      .toBe(1);
 
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await page.setViewportSize({ width: 1440, height: 900 });

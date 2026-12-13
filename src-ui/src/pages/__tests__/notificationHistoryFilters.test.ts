@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
+  isNotificationHistoryDateRangeValid,
   readNotificationHistoryFilters,
   writeNotificationHistoryFilters,
 } from '../notificationHistoryFilters';
@@ -45,6 +46,19 @@ describe('notification history filters', () => {
       from: '',
       to: '2026-08-11',
     });
+  });
+
+  test('puts two valid dates from a link in order, and keeps one date alone', () => {
+    const reversed = readNotificationHistoryFilters(
+      new URLSearchParams('from=2026-08-20&to=2026-08-10'),
+    );
+    expect(reversed.from).toBe('2026-08-10');
+    expect(reversed.to).toBe('2026-08-20');
+    expect(isNotificationHistoryDateRangeValid(reversed)).toBe(true);
+    const only = readNotificationHistoryFilters(
+      new URLSearchParams('from=2026-08-20'),
+    );
+    expect([only.from, only.to]).toEqual(['2026-08-20', '']);
   });
 
   test('writes filters without discarding unrelated navigation state', () => {

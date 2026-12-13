@@ -25,7 +25,10 @@ import {
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
 import { ChildChatNavigation } from '../components/chat-dock/ChildChatNavigation';
-import { childChatTarget } from '../components/chat-dock/ChildChatNavigationContext';
+import {
+  ChildChatOutlet,
+  childChatTarget,
+} from '../components/chat-dock/ChildChatNavigationContext';
 import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { childWorkGlobalStore } from '../contexts/child-work-global-store';
@@ -203,6 +206,7 @@ function reader() {
         >
           <ConversationConnectionProvider value={connection}>
             <ChildChatNavigation
+              dockOutlet
               rootKey="parent"
               title="Parent chat"
               initialChild={childChatTarget(child, connection)}
@@ -212,7 +216,7 @@ function reader() {
                 authorityKey: scope.authorityKey,
               }}
             >
-              <p>Parent</p>
+              <ChildChatOutlet />
             </ChildChatNavigation>
           </ConversationConnectionProvider>
         </AuthorityPersistenceContext.Provider>
@@ -338,7 +342,7 @@ test('a failed read of instructions offers Retry beside the composer', async () 
   const panel = await screen.findByRole('region', {
     name: 'Subagent instructions',
   });
-  expect(within(panel).getByText('Could not load instructions')).toBeTruthy();
+  expect(within(panel).getByText("Couldn't load instructions")).toBeTruthy();
   fireEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
   expect(state.refetch).toHaveBeenCalledOnce();
 });
@@ -398,6 +402,38 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
   await transcriptRows();
   await screen.findByRole('button', { name: 'Show later instructions' });
   await screen.findByRole('textbox', { name: 'Message' });
+  const activeReader = view.container.innerHTML;
+  view.unmount();
+  state.sessions = [
+    {
+      provider: 'codex',
+      threadId: 'parent',
+      childWork: {
+        children: {
+          observability: 'reported',
+          running: [],
+          settled: [
+            {
+              ...child,
+              status: 'failed',
+              result: {
+                source: 'provider-error',
+                summary: 'The build command exited early.',
+              },
+            },
+          ],
+        },
+      },
+    },
+  ];
+  const ended = reader();
+  await screen.findByText('Failed', {
+    selector: '.child-instructions__outcome strong',
+  });
+  const result = screen.getByText('Provider error');
+  expect(result.closest('details')?.textContent).toContain(
+    'The build command exited early.',
+  );
   const graph = createUiModuleGraph();
   const stylesheets = [
     ...graph.closure(
@@ -428,7 +464,7 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
           viewport: { width, height: 1500 },
         });
         await page.setContent(
-          `<!doctype html><html data-theme="${theme}"><head><style>${styles}</style></head><body style="margin:0"><main style="height:100dvh;display:flex;flex-direction:column">${view.container.innerHTML}</main></body></html>`,
+          `<!doctype html><html data-theme="${theme}"><head><style>${styles}</style></head><body style="margin:0"><main style="height:100dvh;display:flex;flex-direction:column">${activeReader}</main></body></html>`,
         );
         // Rows fade in: show each at rest.
         await page.evaluate(() => {
@@ -454,6 +490,30 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
         await page.screenshot({
           path: `${output}/child-instructions-${width}-${theme}.png`,
           fullPage: true,
+        });
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await page.evaluate((html) => {
+          document.documentElement.style.setProperty('--safe-bottom', '24px');
+          document.querySelector('main')!.innerHTML = html;
+          for (const animation of document.getAnimations())
+            if (animation.effect?.getComputedTiming().iterations !== Infinity)
+              animation.finish();
+        }, ended.container.innerHTML);
+        const footer = page.getByRole('region', {
+          name: 'Subagent instructions',
+        });
+        const box = await footer.boundingBox();
+        expect(box).toBeTruthy();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(
+          (page.viewportSize()?.height ?? 0) - 24,
+        );
+        await page.screenshot({
+          path: `${output}/settled-${width}-${theme}.png`,
         });
         await page.close();
       }

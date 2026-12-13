@@ -1,0 +1,9 @@
+{
+  "revision": "0dde39adabd58ba33fe0aa6efc288013462dc651",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the warm dock reveal, cold New Task draft ownership and retained Project scope. The pending request itself supplies the lifetime identity. Identical repeat clicks still coalesce and distinct requests receive retry feedback.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the warm dock reveal, cold New Task draft ownership and retained Project scope. The pending request itself supplies the lifetime identity. Identical repeat clicks still coalesce and distinct requests receive retry feedback.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]}
+  ]
+}

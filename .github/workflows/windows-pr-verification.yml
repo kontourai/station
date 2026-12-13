@@ -5,7 +5,9 @@ name: "PR: Windows"
 # read-only permissions, so fork PRs receive the same proof instead of a
 # skipped required check that GitHub would incorrectly count as success.
 #
-# The one skip is about WHEN, never WHO: on PR events a draft, and the
+# Job admission depends on readiness. Within the job a base-controlled
+# classifier defers UI-only and documentation PR work to the queue.
+# Specifically, on PR events a draft, and the
 # automation app's same-repository release PR (regenerated on every main
 # push), skip the floor. A draft can be neither merged nor queued. Marking
 # it ready (`ready_for_review`) runs the floor on that head, and later pushes
@@ -51,10 +53,26 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+
+      - id: feedback
+        name: Classify duplicate PR feedback
+        if: github.event_name == 'pull_request_target'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          classifier="$RUNNER_TEMP/feedback.mjs"
+          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
+             result=$(node "$classifier" --scope windows-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
+             [[ "$result" == 'relevant=false' ]]; then
+            echo 'Deferring duplicate feedback to the merge queue'
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          fi
 
       # The cargo compile later in this job is its longest step (202-276s) and
       # reads only the inputs classify-ci-change.mjs lists for `desktop-rust`.
@@ -96,15 +114,19 @@ jobs:
               ;;
           esac
 
-      - run: npm run dependencies:ci
+      - if: &portable github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false' || steps.rust_relevance.outputs.relevant != 'false'
+        run: npm run dependencies:ci
 
       - name: Verify verification policy contract
+        if: *portable
         run: npm run verification:policy:gate
 
       - name: Run bounded Windows portable floor
+        if: *portable
         run: npm run test:windows:portable
 
       - name: Verify desktop resource staging
+        if: *portable
         run: npm run test:focused -- scripts/__tests__/windows-resource-staging.test.ts scripts/__tests__/tauri-context.test.ts
 
       - name: Upload Windows portable verification evidence
@@ -168,4 +190,5 @@ jobs:
       # contributor's pre-push typecheck.
 
       - name: Run focused static ratchets
+        if: *portable
         run: npm run gate:naming && npm run gate:ui-contracts

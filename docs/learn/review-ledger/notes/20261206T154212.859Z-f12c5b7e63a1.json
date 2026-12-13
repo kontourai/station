@@ -1,0 +1,63 @@
+{
+  "revision": "9f00e26504af4223a2bd43eed318e21df815a48e",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Reviewed the exact Rust formatting diff. It restores module declaration order without changing either platform attribute, and wraps the existing Windows discovery registration without changing its callback. The cited native behaviors and authority remain the same. Both cargo fmt checks passed.","inputs":["src-desktop/src/lib.rs"]}
+  ]
+}

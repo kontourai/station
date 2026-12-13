@@ -1,7 +1,7 @@
 import { useFileSystemBrowseQuery } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
-import { FolderGlyph } from './icons/Glyph';
+import { DocumentGlyph, FolderGlyph } from './icons/Glyph';
 import { FolderBrowserModal } from './modals/FolderBrowserModal';
 import './PathAutocomplete.css';
 
@@ -77,12 +77,13 @@ const MAX_SUGGESTIONS = 8;
  * server's Windows drive-listing level. */
 const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
 
-function isBrowsablePathValue(value: string): boolean {
+function isBrowsablePathValue(value: string, includeFiles = false): boolean {
   return (
     value.startsWith('/') ||
     value.startsWith('~') ||
     value === '\\' ||
-    WINDOWS_DRIVE_PATH.test(value)
+    WINDOWS_DRIVE_PATH.test(value) ||
+    (includeFiles && value.startsWith('\\\\'))
   );
 }
 
@@ -96,8 +97,11 @@ function normalizeBrowseCandidate(candidate: string): string {
   return candidate;
 }
 
-function resolveBrowsePath(value: string): string | undefined {
-  if (!isBrowsablePathValue(value)) return undefined;
+function resolveBrowsePath(
+  value: string,
+  includeFiles = false,
+): string | undefined {
+  if (!isBrowsablePathValue(value, includeFiles)) return undefined;
 
   if (value === '~' || value === '/' || value === '\\') return value;
 
@@ -154,6 +158,7 @@ export function PathAutocomplete({
   onChange,
   onSubmit,
   onBlur,
+  onFileSelect,
   placeholder,
   disabled,
   className,
@@ -163,6 +168,7 @@ export function PathAutocomplete({
   browsable = false,
   browseLabel,
   gitTags = false,
+  includeFiles = false,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
 }: {
@@ -170,6 +176,7 @@ export function PathAutocomplete({
   onChange: (v: string) => void;
   onSubmit?: () => void;
   onBlur?: () => void;
+  onFileSelect?: (path: string) => void;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
@@ -190,6 +197,7 @@ export function PathAutocomplete({
    * "match" and "folder" tags that say nothing about the folder.
    */
   gitTags?: boolean;
+  includeFiles?: boolean;
   /** Set when the host has a field-level error to bind to this input. */
   'aria-invalid'?: boolean | undefined;
   'aria-describedby'?: string | undefined;
@@ -233,9 +241,9 @@ export function PathAutocomplete({
     input.scrollLeft = input.scrollWidth;
   }, [value]);
 
-  const shouldSuggest = isBrowsablePathValue(value);
+  const shouldSuggest = isBrowsablePathValue(value, includeFiles);
   const endsWithSlash = /[\\/]$/.test(value);
-  const browsePath = resolveBrowsePath(value);
+  const browsePath = resolveBrowsePath(value, includeFiles);
   const normalizedValue = normalizePathValue(value);
   const prefix = !shouldSuggest
     ? ''
@@ -260,6 +268,7 @@ export function PathAutocomplete({
       label: string;
       path: string;
       variant: 'exact' | 'directory';
+      isDirectory: boolean;
     }> = [];
     const seen = new Set<string>();
     const hasExactParentMatch =
@@ -285,12 +294,13 @@ export function PathAutocomplete({
               : ''
             : 'folder',
           variant: 'exact',
+          isDirectory: true,
         });
       }
     }
 
     for (const entry of data?.entries ?? []) {
-      if (!entry.isDirectory) continue;
+      if (!includeFiles && !entry.isDirectory) continue;
       // Prefix match (not substring): typing "de" must surface `dev`/`Desktop`
       // but never `.codex`/`.claude`, which only *contain* "de".
       if (prefix && !entry.name.toLowerCase().startsWith(prefix)) continue;
@@ -304,14 +314,17 @@ export function PathAutocomplete({
       items.push({
         path,
         label: entry.name,
-        badge: gitTags
-          ? entry.isGitRepository
-            ? 'Git'
-            : ''
-          : entry.name.toLowerCase() === prefix
-            ? 'folder'
-            : 'match',
+        badge: !entry.isDirectory
+          ? 'file'
+          : gitTags
+            ? entry.isGitRepository
+              ? 'Git'
+              : ''
+            : entry.name.toLowerCase() === prefix
+              ? 'folder'
+              : 'match',
         variant: 'directory',
+        isDirectory: entry.isDirectory,
       });
     }
 
@@ -332,6 +345,7 @@ export function PathAutocomplete({
     data?.entries,
     endsWithSlash,
     gitTags,
+    includeFiles,
     normalizedValue,
     prefix,
     shouldSuggest,
@@ -450,12 +464,16 @@ export function PathAutocomplete({
     setUserDismissed(false);
   }, [value]);
 
-  const pick = (path: string) => {
+  const pick = ({ path, isDirectory }: (typeof suggestions)[number]) => {
     pickingRef.current = true;
-    onChange(withTrailingSeparator(path));
+    onChange(isDirectory ? withTrailingSeparator(path) : path);
     setUserDismissed(false);
     setActive(true);
     inputRef.current?.focus();
+    if (!isDirectory) {
+      dismiss();
+      onFileSelect?.(path);
+    }
     if (pickingTimerRef.current) clearTimeout(pickingTimerRef.current);
     pickingTimerRef.current = setTimeout(() => {
       pickingRef.current = false;
@@ -513,32 +531,36 @@ export function PathAutocomplete({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIdx((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !includeFiles) {
       e.preventDefault();
       const exactSuggestion = suggestions.find(
         (suggestion) => suggestion.variant === 'exact',
       );
       if (exactSuggestion) {
-        pick(exactSuggestion.path);
+        pick(exactSuggestion);
       } else if (suggestions.length === 1) {
-        pick(suggestions[0].path);
+        pick(suggestions[0]);
       } else if (suggestions.length > 1) {
         setSelectedIdx((i) => (i + 1) % suggestions.length);
       }
     } else if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
       if (selectedIdx >= 0) {
         e.preventDefault();
-        pick(suggestions[selectedIdx].path);
+        pick(suggestions[selectedIdx]);
       } else {
         const exactSuggestion = suggestions.find(
-          (suggestion) => suggestion.variant === 'exact',
+          (suggestion) =>
+            suggestion.variant === 'exact' ||
+            (includeFiles &&
+              !suggestion.isDirectory &&
+              suggestion.path === normalizedValue),
         );
         if (exactSuggestion) {
           e.preventDefault();
-          pick(exactSuggestion.path);
-        } else if (suggestions.length === 1) {
+          pick(exactSuggestion);
+        } else if (suggestions.length === 1 && !includeFiles) {
           e.preventDefault();
-          pick(suggestions[0].path);
+          pick(suggestions[0]);
         } else {
           dismiss();
           onSubmit?.();
@@ -614,11 +636,14 @@ export function PathAutocomplete({
               className={`path-autocomplete__option${
                 i === selectedIdx ? ' path-autocomplete__option--selected' : ''
               }`}
-              onPointerDown={() => pick(suggestion.path)}
+              onPointerDown={() => pick(suggestion)}
+              onClick={(event) => {
+                if (includeFiles && event.detail === 0) pick(suggestion);
+              }}
               type="button"
             >
               <span className="path-autocomplete__icon">
-                <FolderGlyph />
+                {suggestion.isDirectory ? <FolderGlyph /> : <DocumentGlyph />}
               </span>
               <span className="path-autocomplete__content">
                 <span className="path-autocomplete__label-row">

@@ -884,6 +884,7 @@ function noteSessionPostureWarning(
   if (!shown)
     chatStore.addEphemeralMessage(chatKey, {
       role: 'system',
+      endsWhen: 'dismissed',
       content: message,
     });
   return true;

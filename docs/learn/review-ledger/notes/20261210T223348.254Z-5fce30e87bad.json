@@ -1,0 +1,11 @@
+{
+  "revision": "85907deb44cfbb3f7634873403bbace8b9440b85",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The focused runtime check showed the decorative card discarded its sources. The pin now claims the exact completion as a card field so the existing provenance acceptor retains the tool-call source and digest. The Session and destination authorization run as before.","inputs":["src-server/routes/board.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Matched the two visual preview entries to the region model order. The same renderer still handles both families and the placement authority remains in the region model.","inputs":["src-ui/src/regions/region-surface-panes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Matched the two visual preview entries to the region model order. The same renderer still handles both families and the placement authority remains in the region model.","inputs":["src-ui/src/regions/region-surface-panes.ts"]}
+  ]
+}

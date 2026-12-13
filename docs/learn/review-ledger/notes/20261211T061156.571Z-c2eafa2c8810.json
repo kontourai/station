@@ -1,0 +1,21 @@
+{
+  "revision": "32fd5feba65a0cff6976b83b0945aa9fc1efbc63",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the authorized model-picker write queue. The queue keeps its own last confirmed revision and uses it only when the current cache has that revision. A different revision returned by another device still conflicts with an edit based on an older snapshot.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the authorized model-picker write queue. The queue keeps its own last confirmed revision and uses it only when the current cache has that revision. A different revision returned by another device still conflicts with an edit based on an older snapshot.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the authorized model-picker write queue. The queue keeps its own last confirmed revision and uses it only when the current cache has that revision. A different revision returned by another device still conflicts with an edit based on an older snapshot.","inputs":["src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Providers detail breadcrumb and Back action. The Providers frame still focuses its breadcrumb after navigation from the overview and the originating row receives focus when the same history entry returns.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the Providers detail breadcrumb and Back action. The Providers frame still focuses its breadcrumb after navigation from the overview and the originating row receives focus when the same history entry returns.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the Providers detail breadcrumb and Back action. The Providers frame still focuses its breadcrumb after navigation from the overview and the originating row receives focus when the same history entry returns.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Providers detail breadcrumb and Back action. The Providers frame still focuses its breadcrumb after navigation from the overview and the originating row receives focus when the same history entry returns.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Providers detail breadcrumb and Back action. The Providers frame still focuses its breadcrumb after navigation from the overview and the originating row receives focus when the same history entry returns.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]}
+  ]
+}

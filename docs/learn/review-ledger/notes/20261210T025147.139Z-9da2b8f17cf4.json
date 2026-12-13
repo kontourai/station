@@ -1,0 +1,7 @@
+{
+  "revision": "6cc9df4246ebd3c45a5f9df55e5372bea94acf1b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the phone composer and attachment coverage entries. The upload cases keep both viewports and themes and still require zero dispatch while held followed by exactly one request with the staged file.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

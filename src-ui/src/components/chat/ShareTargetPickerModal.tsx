@@ -3,9 +3,8 @@ import {
   fetchAgentConversations,
 } from '@kontourai/station-sdk';
 import { useQueries } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
-import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { ShareTarget } from '../../hooks/useShareToConversation';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import type { FileAttachment } from '../../types';
@@ -14,6 +13,7 @@ import { readChatAttachmentFiles } from '../../utils/chatAttachments';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { contextGlyph } from '../chat-start/ContextPickerOptions';
+import { Dialog } from '../Dialog';
 import { ArrowLeftGlyph, NewChatGlyph } from '../icons/Glyph';
 import { LayoutIcon } from '../icons/LayoutIcon';
 import {
@@ -77,7 +77,7 @@ function ShareTargetProjectList({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load projects"
+        title="Couldn't load projects"
         action={
           <Button onClick={() => void projectsQuery.refetch()}>Retry</Button>
         }
@@ -139,23 +139,11 @@ export function ShareTargetPickerModal({
   attachmentCapabilities,
   onShareToConversation,
 }: ShareTargetPickerModalProps) {
-  const visualViewport = useMobileVisualViewport();
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [mode, setMode] = useState<'conversation' | 'new-chat'>('conversation');
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  // Escape closes the dialog. Without it the only dismissal paths were a
-  // pointer click on the backdrop and the Close button, so a keyboard user had
-  // no equivalent to the click-outside affordance.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const conversationQueries = useQueries({
     queries: agents.map((agent) => ({
@@ -251,136 +239,113 @@ export function ShareTargetPickerModal({
       : `Choose a conversation for ${shared}`;
 
   return (
-    // `presentation` on the backdrop: it is a click-catcher, not a control.
-    // The dismissal affordances a keyboard user needs are Escape (below) and
-    // the Close button inside the dialog, so the backdrop carries no semantics
-    // of its own.
-    // biome-ignore lint/a11y/noStaticElementInteractions: click-to-dismiss backdrop, not a control — Escape and the Close button are the keyboard paths
-    <div
-      className="modal-overlay responsive-surface-overlay"
-      style={visualViewport.style}
-      onClick={onClose}
-      role="presentation"
+    <Dialog
+      title="Share to…"
+      subtitle={subtitle}
+      closeLabel="Close share picker"
+      onClose={onClose}
+      initialFocusRef={searchRef}
+      initialFocusPolicy="always"
     >
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: propagation guard so a click inside the dialog does not reach the backdrop; not an action, so there is no keyboard equivalent */}
-      <div
-        className="modal-dialog responsive-surface-panel share-target-picker"
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-target-picker-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="modal-header">
-          <h3 id="share-target-picker-title">Share to…</h3>
-          <p className="share-target-picker__subtitle">{subtitle}</p>
-        </div>
-        <div className="modal-body share-target-picker__body">
-          <input
-            type="search"
-            className="share-target-picker__search"
-            placeholder={
-              mode === 'new-chat' ? 'Search projects…' : 'Search chats…'
-            }
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            // biome-ignore lint/a11y/noAutofocus: search-first picker focuses its filter on open.
-            autoFocus
-            aria-label={
-              mode === 'new-chat' ? 'Search projects' : 'Search chats'
-            }
-          />
-          {error && (
-            <div className="share-target-picker__error" role="alert">
-              {error}
-            </div>
-          )}
-          {mode === 'conversation' ? (
-            <button
-              type="button"
-              className="share-target-picker__item share-target-picker__new-chat"
-              disabled={pendingId !== null}
-              onClick={() => {
-                setMode('new-chat');
-                setSearch('');
-                setError(null);
-              }}
-            >
-              <span className="share-target-picker__item-title">
-                <NewChatGlyph />
-                New chat
-              </span>
-              <span className="share-target-picker__item-meta">
-                Start a chat in a project
-              </span>
-            </button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="share-target-picker__back"
-              onClick={() => {
-                setMode('conversation');
-                setSearch('');
-                setError(null);
-              }}
-            >
-              <ArrowLeftGlyph />
-              Conversations
-            </Button>
-          )}
-          <div className="share-target-picker__list">
-            {mode === 'new-chat' ? (
-              <ShareTargetProjectList
-                search={search}
-                onSelect={handleStartNewChat}
-              />
-            ) : isLoading ? (
-              <SkeletonList count={5} label="Loading chats" />
-            ) : filtered.length === 0 ? (
-              <Empty
-                variant="compact"
-                label={
-                  conversations.length === 0
-                    ? 'No chats yet'
-                    : 'No matching chats'
-                }
-                description={
-                  conversations.length === 0
-                    ? 'Start a chat to share images into it.'
-                    : undefined
-                }
-              />
-            ) : (
-              <ul className="share-target-picker__items">
-                {filtered.map((conversation) => (
-                  <li key={`${conversation.agentSlug}:${conversation.id}`}>
-                    <button
-                      type="button"
-                      className="share-target-picker__item"
-                      disabled={pendingId !== null}
-                      aria-busy={pendingId === conversation.id}
-                      onClick={() => void handleSelect(conversation)}
-                    >
-                      <span className="share-target-picker__item-title">
-                        {conversation.title || 'Untitled conversation'}
-                      </span>
-                      <span className="share-target-picker__item-meta">
-                        <span>{conversation.agentName}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {relativeTimeFromIso(conversation.updatedAt)}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+      <div className="share-target-picker__body">
+        <input
+          type="search"
+          className="share-target-picker__search"
+          placeholder={
+            mode === 'new-chat' ? 'Search projects…' : 'Search chats…'
+          }
+          ref={searchRef}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          aria-label={mode === 'new-chat' ? 'Search projects' : 'Search chats'}
+        />
+        {error && (
+          <div className="share-target-picker__error" role="alert">
+            {error}
           </div>
+        )}
+        {mode === 'conversation' ? (
+          <button
+            type="button"
+            className="share-target-picker__item share-target-picker__new-chat"
+            disabled={pendingId !== null}
+            onClick={() => {
+              setMode('new-chat');
+              setSearch('');
+              setError(null);
+            }}
+          >
+            <span className="share-target-picker__item-title">
+              <NewChatGlyph />
+              New chat
+            </span>
+            <span className="share-target-picker__item-meta">
+              Start a chat in a project
+            </span>
+          </button>
+        ) : (
+          <Button
+            variant="ghost"
+            className="share-target-picker__back"
+            onClick={() => {
+              setMode('conversation');
+              setSearch('');
+              setError(null);
+            }}
+          >
+            <ArrowLeftGlyph />
+            Conversations
+          </Button>
+        )}
+        <div className="share-target-picker__list">
+          {mode === 'new-chat' ? (
+            <ShareTargetProjectList
+              search={search}
+              onSelect={handleStartNewChat}
+            />
+          ) : isLoading ? (
+            <SkeletonList count={5} label="Loading chats" />
+          ) : filtered.length === 0 ? (
+            <Empty
+              variant="compact"
+              label={
+                conversations.length === 0
+                  ? 'No chats yet'
+                  : 'No matching chats'
+              }
+              description={
+                conversations.length === 0
+                  ? 'Start a chat to share images into it.'
+                  : undefined
+              }
+            />
+          ) : (
+            <ul className="share-target-picker__items">
+              {filtered.map((conversation) => (
+                <li key={`${conversation.agentSlug}:${conversation.id}`}>
+                  <button
+                    type="button"
+                    className="share-target-picker__item"
+                    disabled={pendingId !== null}
+                    aria-busy={pendingId === conversation.id}
+                    onClick={() => void handleSelect(conversation)}
+                  >
+                    <span className="share-target-picker__item-title">
+                      {conversation.title || 'Untitled conversation'}
+                    </span>
+                    <span className="share-target-picker__item-meta">
+                      <span>{conversation.agentName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{relativeTimeFromIso(conversation.updatedAt)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

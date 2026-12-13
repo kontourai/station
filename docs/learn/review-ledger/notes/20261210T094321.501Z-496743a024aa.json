@@ -1,0 +1,13 @@
+{
+  "revision": "96ad6f46408a31458a51e52cdd1209c7aace2f15",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked after merging main (#6075 matching number): the pairing panel's renamed labels (QR code, Phone's Camera app, Station app: Scan a QR code, Pairing code, Devices with access, remove), the Opens Station/Station Nightly line with Change, and focusOnOpen; no citing page still uses the old labels.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked after merging main (#6075 matching number): the pairing panel's renamed labels (QR code, Phone's Camera app, Station app: Scan a QR code, Pairing code, Devices with access, remove), the Opens Station/Station Nightly line with Change, and focusOnOpen; no citing page still uses the old labels.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after merging main (#6075 matching number): the pairing panel's renamed labels (QR code, Phone's Camera app, Station app: Scan a QR code, Pairing code, Devices with access, remove), the Opens Station/Station Nightly line with Change, and focusOnOpen; no citing page still uses the old labels.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked after merging main (#6075 matching number): the pairing panel's renamed labels (QR code, Phone's Camera app, Station app: Scan a QR code, Pairing code, Devices with access, remove), the Opens Station/Station Nightly line with Change, and focusOnOpen; no citing page still uses the old labels.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

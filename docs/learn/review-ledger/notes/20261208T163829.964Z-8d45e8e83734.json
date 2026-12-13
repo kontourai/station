@@ -1,0 +1,63 @@
+{
+  "revision": "bc6e134cbc7a97344f51308f2a1d4668f4cdeb57",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the named owners through route selection, cold hydration, and composer dispatch. The shared conversation body and chat actions remain the selection and model routing owners. The integration tests drive the built-in pane and the navigation store.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the chat workspace model chip and slash list against the chooser and runtime option controls. The slash list offers models served by the current engine and closes after selection. The popover keeps the current row visible for its options. Other engine rows direct the reader to start a chat. The default run setup uses the existing picker.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockActiveChatSync.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the UI preview visibility helper. Developer tools continue to contribute their device setting to the shared set. A Chats deep link waits only for the feature preview query before selecting its view.","inputs":["docs/design/developer-surface.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Followed the Chats pathname selection to the pane opener identity. Link retries and inspector changes keep the selected conversation as the related pane owner. The file and terminal tabs read the active chat workspace.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced a selected chat, a cold alias, a first draft start, a close, and phone Back through the navigation store. The centre pane retains the app toolbar. Files, Changes and Terminal use the selected chat workspace and removing the terminal view detaches the live shell.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the feature preview loading and resolved route gates. Preview visibility reads the settings-owned catalog. The model picker still navigates to the Engines settings destination.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Chats preview route outlet and its history writes. The route owns its conversation address and defers mounting during preview loading. Board ownership and its route and pane contracts follow their existing owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the changed cold hydration fixture against the required-slot route. The fixture exercises the built-in fallback and route history. The plugin pane descriptor, ownership, and failure replacement paths retain their existing contract.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the composer model filter and focus writes through the shared conversation body and chat actions. The new route commit selects the reader and the slash choice stays on the chat engine. Station connection and execution permission decisions remain with the same callers.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the optional terminal binding against request authentication and the existing operator scope check at the server terminal route. The binding selects a workspace only after Station applies those checks.","inputs":["docs/guides/deployment-authentication.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced Chats advertising and direct entry through the feature preview catalog, including the neutral waiting state and disabled destination. The server operations keep their existing authority.","inputs":["docs/guides/feature-previews.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the SDK link and its terminal adoption example. The updated argument keeps the existing default Project binding and can address a server-resolved thread with the same authenticated request.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the SDK terminal change against the lab journeys. The binding selector is part of the existing terminal request. The lab guest admission, browser origins, and encrypted channel framing use their existing interfaces.","inputs":["docs/guides/local-collaboration-lab.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the terminal binding change against paired chat boundaries. The inspector exposes a thread terminal for a local Project. Paired chat reads remain on their existing role and transport.","inputs":["docs/guides/machine-relationships.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the cold-route fixture and the required Chat slot. The integration test still drives the built-in pane and its error boundary. Contributions continue through their existing SDK and admission rules.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone header Back action and its route index, the compact status target, and the inline inspector close focus. The narrow inspector and model popover continue to use shared responsive dialog surfaces.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the App route outlet and startup path. The preview loading wait applies to direct Chats addresses. The push registrar and authenticated work notification routes retain their existing startup and navigation owners.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the terminal SDK option against the workspace package boundary. Consumers use the existing SDK public function. The Project binding remains its default and command execution still depends on the Station grant.","inputs":["docs/guides/workspace-packages.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the inspector terminal request to the existing Project terminal sessions route and its Station-owned binding resolver and caller checks. The conversation lookup still uses the existing point read, including its refusal and unavailable paths.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the composer preview changes against the existing Agent, model catalog and runtime option configuration. The configured preview still selects the presentation and a same-engine choice uses the existing override.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the terminal client signature, the server open schema, and the inspector caller. The existing adoption operation accepts an optional binding key and retains the Project binding by default. The Station resolves a thread workspace and atomically adopts or opens its shell. A view cleanup detaches its handle.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the terminal client payload change through the same terminal route, binding resolver and request admission. The binding key selects a Station-resolved workspace under the existing scope checks.","inputs":["docs/security/remote-access-threat-model.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked which Session and Conversation the Chats route names when it opens, resolves a link, or starts a draft. The display and terminal continue to follow the selected chat and its recorded Project workspace.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the default start and reply journeys against the Chats preview gate. The existing run setup remains the default path. The chart of first-run destinations and the route back stack retain their separate owners.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced route changes to the Chats outlet and shared pane. Boards still choose panes through their distinct surface owner, and their conversation target contract remains intact.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Chat workspace preview table against the route, shared header, inspector tabs and model popover. The independent Side chats toggle and the Settings entry points still match their descriptions.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the answer renderer and per-turn record menu. The preview condenses the visible answer metadata while leaving the underlying provenance and checkpoint actions with their existing owners.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK scope instructions against the terminal option and reference update. The client remains independent of Station UI internals.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced the preview composer from the shared conversation body through model selection. It keeps the current engine context and uses the canonical conversation action and navigation owners.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

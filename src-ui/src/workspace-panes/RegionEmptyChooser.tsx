@@ -7,15 +7,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  AgentGlyph,
-  DiffGlyph,
-  FolderGlyph,
-  HomeGlyph,
-  MessageGlyph,
-  PhoneGlyph,
-  TerminalGlyph,
-} from '../components/icons/Glyph';
+import { RegionSurfaceGlyph } from '../components/icons/RegionSurfaceGlyph';
 import { useRegionModel } from '../contexts/RegionModelContext';
 import { describeOpenInRegionRefusal } from '../contexts/useOpenInRegion';
 import { useMenuFocus } from '../hooks/useMenuFocus';
@@ -30,34 +22,6 @@ import {
   regionSurfacePane,
 } from '../regions/region-surface-panes';
 import './RegionEmptyChooser.css';
-
-/**
- * `RegisteredSurface.icon` → a glyph from the one factory (#1552 D1), for
- * every surface the registry can offer a dock region. The toolbar's
- * `SurfaceGlyph` covers three keys; this one covers the eight the registry
- * declares, so no row here reserves an empty slot. An unknown key still
- * renders nothing rather than a wrong glyph.
- */
-function SurfaceGlyph({ icon }: { icon: string }) {
-  switch (icon) {
-    case 'chat':
-      return <MessageGlyph />;
-    case 'agent':
-      return <AgentGlyph />;
-    case 'device':
-      return <PhoneGlyph />;
-    case 'terminal':
-      return <TerminalGlyph />;
-    case 'diff':
-      return <DiffGlyph />;
-    case 'files':
-      return <FolderGlyph />;
-    case 'home':
-      return <HomeGlyph />;
-    default:
-      return null;
-  }
-}
 
 /** The gap between the "+" and the panel it opens, above or below. */
 const GAP = 4;
@@ -169,7 +133,7 @@ function ChooserRowButton({
       }}
     >
       <span className="menu-row__glyph" aria-hidden="true">
-        <SurfaceGlyph icon={row.surface.icon} />
+        <RegionSurfaceGlyph icon={row.surface.icon} />
       </span>
       <span className="region-chooser__text">
         <span id={titleId} className="region-chooser__title">

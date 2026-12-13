@@ -22,6 +22,7 @@
  * could not read.
  */
 import { join } from 'node:path';
+import type { TaskWorktreeView } from '@kontourai/station-contracts/task-graph';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import {
   acquireFileMutationLockAsync,
@@ -36,25 +37,14 @@ const logger = createLogger({ name: 'task-worktree-store' });
 
 export const TASK_WORKTREE_STORE_FILE = 'task-worktrees.json';
 
-/**
- * Why a terminal Task's worktree was kept instead of removed. `policy`:
- * its cleanup policy keeps it. `uncommitted` / `unpushed`: removing it would
- * lose work. `session-running`: a Session in it has a running turn, and
- * finalization is retried when that turn ends. `failed`: finalization
- * could not complete (see `detail`).
- */
-export type TaskWorktreeKeptReason =
-  | 'policy'
-  | 'uncommitted'
-  | 'unpushed'
-  | 'session-running'
-  | 'unsafe-config'
-  | 'failed';
+export type TaskWorktreeKeptReason = NonNullable<
+  TaskWorktreeView['kept']
+>['reason'];
 
 export interface TaskWorktreeEntry {
   taskCreatedAt: string;
   worktree: WorktreeSessionMetadata;
-  kept?: { reason: TaskWorktreeKeptReason; at: string; detail?: string };
+  kept?: TaskWorktreeView['kept'];
 }
 
 interface TaskWorktreeStoreData {
@@ -79,7 +69,9 @@ const KEPT_REASONS: readonly TaskWorktreeKeptReason[] = [
   'policy',
   'uncommitted',
   'unpushed',
+  'branch-recreated',
   'session-running',
+  'checked-out-elsewhere',
   'unsafe-config',
   'failed',
 ];

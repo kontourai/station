@@ -1,0 +1,25 @@
+{
+  "revision": "7acc234d247ee949bfe4ded775b73819aa4e4f44",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the dock owns a pending start, the composer owns its draft, and the existing sender owns outbox custody. Shortcut grouping uses the existing registry.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked pending draft ownership, late accepted and refused notices, the shared send path, and approval reset. The isolated browser used scripted request fixtures at both widths. Every accepted worktree receipt still gates the next chat. Kept draft text now follows the dock scope used on dismissal, including when the draft was opened with a supplied Project.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that a pending start can send while the reader selects another chat in the same pane. The request and its result add no placement or pane relationship.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the responsive draft from the dock. The existing reader selection keeps control of the pane while a request is pending. Desktop returns focus to the fresh draft and phone waits for a tap.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the draft and chat list with the isolated browser at desktop and phone widths. The same overflow hosts the phone action. Acceptance does not focus the phone prompt.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the refusal and admission observers against the existing request. Ordinary chat uses the same envelope and endpoint. The comparison marker is client state.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the draft outcome through the existing Project, worktree and approval defaults. No configuration field or default source was added.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the draft and running chat remain separate surfaces in the same Project. Worktree assignment still comes from Station and a pending send does not own the reader.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the kept Project, Agent, model and effort against the draft. Files, context and the Full access choice reset on acceptance. The refusal fixtures keep the written text visible. Kept draft text now follows the dock scope used on dismissal, including when the draft was opened with a supplied Project.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the background send uses the same chat pane and leaves its open context under reader control. No board layout or saved placement changed.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

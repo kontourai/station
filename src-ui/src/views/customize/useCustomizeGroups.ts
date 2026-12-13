@@ -76,7 +76,7 @@ export function useCustomizeGroups({
       ? signals.count(connection)
       : entry.id === 'agents'
         ? (agents?.length ?? null)
-        : entry.id === 'guidance'
+        : entry.id === 'skills'
           ? Array.isArray(skills)
             ? skills.length
             : null

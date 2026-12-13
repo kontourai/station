@@ -1,0 +1,9 @@
+{
+  "revision": "dd8ef0010ff1f4781a4616fe74476489e28365e9",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked the changed kept-worktree read section against the terminal and integration guides. Their cited terminal and integration endpoint contracts retain their existing request, authorization, and response behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the changed kept-worktree read section against the terminal and integration guides. Their cited terminal and integration endpoint contracts retain their existing request, authorization, and response behavior.","inputs":["docs/reference/api.md"]}
+  ]
+}

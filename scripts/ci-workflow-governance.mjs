@@ -543,6 +543,12 @@ export const FAST_CHECKS_AGGREGATE_STEP_IF =
 export const HEAVY_CHECKS_RUN_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ needs.pr-admission.outputs.heavy != 'false' }}";
+export const BROWSER_FEEDBACK_IF =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
+export const QUEUE_SHARD_FAIL_FAST =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ github.event_name == 'merge_group' }}";
 export const HEAVY_CHECKS_DEFERRED_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ always() && needs.pr-admission.outputs.heavy == 'false' }}";
@@ -823,7 +829,7 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       'fast-checks-plan',
       ACTIONLINT_ARTIFACT_JOB,
     ]) ||
-    shard.strategy?.['fail-fast'] !== false ||
+    shard.strategy?.['fail-fast'] !== QUEUE_SHARD_FAIL_FAST ||
     matrix !== FAST_CHECKS_MATRIX
   )
     findings.push(
@@ -854,11 +860,11 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
   if (
     smoke.length !== 1 ||
     smoke[0].run !== 'npm run test:e2e:pr-smoke' ||
-    smoke[0].if !== HEAVY_CHECKS_RUN_IF ||
+    smoke[0].if !== BROWSER_FEEDBACK_IF ||
     smoke[0]['continue-on-error']
   )
     findings.push(
-      'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.',
+      'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
     );
   const lane = steps(statics).filter((step) => step?.run === 'npm run ci:fast');
   if (

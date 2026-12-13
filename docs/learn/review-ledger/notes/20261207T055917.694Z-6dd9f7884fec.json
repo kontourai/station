@@ -1,0 +1,9 @@
+{
+  "revision": "c715782c1a5096ccd28bf117862bcc8151b54068",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Reviewed the engine adoption and Engines grouping updates against the separate Agent, engine, transport, and provider responsibilities. Unavailable engines retain their persisted Agent identity, and the root context still routes setup details to the Agent Runtime context and glossary.","inputs":["CONTEXT.md","docs/contexts/agent-runtime/CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Reviewed the changed Agent Runtime context and glossary against the map. Native discovery and persisted Agent identity still belong to Agent Runtime, and the map still points to the owners of the updated terms and setup behavior.","inputs":["CONTEXT-MAP.md","docs/contexts/agent-runtime/CONTEXT.md","docs/glossary.md"]}
+  ]
+}

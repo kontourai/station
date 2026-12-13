@@ -1,0 +1,15 @@
+{
+  "revision": "d17d590f02f34ab742b1f0b5946da3ab79c43561",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the browser assertion against its rendered control. The test uses the exact current Header search or chat status action name and preserves the documented journey, fixture and coverage.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the browser assertion against its rendered control. The test uses the exact current Header search or chat status action name and preserves the documented journey, fixture and coverage.","inputs":["docs/conformance/tool-policy-delivery.md","tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the browser assertion against its rendered control. The test uses the exact current Header search or chat status action name and preserves the documented journey, fixture and coverage.","inputs":["docs/guides/browser-workspace.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the browser assertion against its rendered control. The test uses the exact current Header search or chat status action name and preserves the documented journey, fixture and coverage.","inputs":["docs/guides/responsive-ui.md","tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the browser assertion against its rendered control. The test uses the exact current Header search or chat status action name and preserves the documented journey, fixture and coverage.","inputs":["docs/testing/browser-smoke.md","tests/orchestration-chat-flow.spec.ts"]}
+  ]
+}

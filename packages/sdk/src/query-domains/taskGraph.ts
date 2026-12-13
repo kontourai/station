@@ -101,6 +101,8 @@ export type CreateTaskUserInputReferenceInput =
   };
 
 export type TaskDestinationQueryConfig = QueryConfig<TaskRecord[]> & {
+  /** Return at most this many recently updated Tasks (1–100). */
+  limit?: number;
   /** Captured host authority for the native execution-result destination picker. */
   requestScope?: ApiRequestScope;
 };
@@ -126,6 +128,7 @@ async function readApiResult<T>(response: Response): Promise<T> {
 export async function fetchTasks(
   input: {
     projectId?: string;
+    limit?: number;
     apiBase?: string;
     requestScope?: ApiRequestScope;
     signal?: AbortSignal;
@@ -133,6 +136,7 @@ export async function fetchTasks(
 ): Promise<TaskListRecord[]> {
   const params = new URLSearchParams();
   if (input.projectId) params.set('projectId', input.projectId);
+  if (input.limit !== undefined) params.set('limit', String(input.limit));
   const query = params.toString();
   if (input.requestScope) {
     if (!isApiRequestScope(input.requestScope))
@@ -441,17 +445,19 @@ export function useTasksQuery(
 ) {
   const scoped = isApiRequestScope(config?.requestScope);
   const query = useApiQueryRefetchingInvalidatedOnMount(
-    taskQueries.list(projectId, config?.requestScope).queryKey,
+    taskQueries.list(projectId, config?.requestScope, config?.limit).queryKey,
     (signal) =>
       fetchTasks({
         projectId,
+        limit: config?.limit,
         signal,
         ...(scoped ? { requestScope: config?.requestScope } : {}),
       }),
     {
       staleTime:
         config?.staleTime ??
-        taskQueries.list(projectId, config?.requestScope).staleTime,
+        taskQueries.list(projectId, config?.requestScope, config?.limit)
+          .staleTime,
       gcTime: config?.gcTime,
       refetchInterval: config?.refetchInterval,
       enabled: config?.requestScope

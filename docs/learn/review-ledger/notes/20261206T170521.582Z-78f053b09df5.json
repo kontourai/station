@@ -1,0 +1,7 @@
+{
+  "revision": "a832a8ee1052745618b629276992be0ca7a9e58b",
+
+  "notes": [
+    {"path":"docs/design/conversation-state.md","note":"Checked the conversation-state design’s historical ownership survey and current SessionAuthorization reference. Re-reading an identical persisted tenant binding leaves an in-flight search current. A changed binding, principal or owner still fences publication. The change adds no access to an ownerless session.","inputs":["src-server/services/orchestration/session-authorization.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "8b6610fe7a8c6e0fd1f19ca009061dec78df635a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Added the host-raised popover layer rule and default start alignment for anchored composer popovers; checked against ResponsiveDialogSurface, overlay-layer, index.css and control-surfaces.css and the live New automation Agent picker at desktop and phone widths in both themes.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "revision": "9787a720c809beccf501694cd1c170ace15fb9ae",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Traced the shared foreground catch path and the internal preview observers. Ordinary orchestration routing and delivery admission match the existing path.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the named start selection from the composer through the dock runner to the existing foreground sender. The runner owns sequence retirement while the sender retains delivery ownership.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the composer and messaging hooks for the observed start outcomes. The preview observer uses the existing Station response and adds no Agent UI operation.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the ordered worktree gate and the 30-second wait. Stop and closing the dock retire the sequence. A send already in progress stays under delivery checking, and an unsent held first message is reported as unsent.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/severalModelStart.ts","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the held-start and matching-authority conditions in the dock. Sign-in-held and remote Station starts use the ordinary single-start path.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the first composer handoff to the outbox and the fail-closed sequence behavior. An unanswered request can still finish under outbox custody, which the summary now describes as still checking.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked how the first chat is selected and where its inline status is displayed. Later chats open without taking selection. Closing the dock retires pending starts.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the start draft and the first chat note when a sequence retires. The note occupies the existing transcript surface and the ordinary toast shows the summary.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the same preview setting owns the offer and later starts. The runner uses in-memory state and creates ordinary chats without a stored group.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the slash-prefixed draft guard and the ordinary composer handoff. Slash command drafts remain single starts.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the original browser fixture assertions with the branch. The existing height assertion remains tied to the stylesheet fixture issue. The narrow chip case checks wrapping and reachable controls.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the preview observer against the existing Station HTTP error envelope and worktree receipt. The observed response stays an ordinary foreground result.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the existing defaults for offer eligibility and the receipt gate. The preview reads those settings and does not write configuration.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the named in-app start selection and the existing execution resolution receipt. The change adds no route field or stored group.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the interactive timeout import and the existing send options. The new observer stays inside the app hooks.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked ordered dispatch and the first ordinary composer request. Distinct conversation and turn IDs and the existing delivery envelope remain in use.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the offer guard for a selected visual skill and how the ordinary composer still receives its experience draft.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that each request is an ordinary chat. A worktree receipt still gates the next start, and a pending request keeps its usual delivery handling.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the documented picker path and separate billing against the preview offer. The first selected model uses the ordinary permissions and composer send.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the new runner uses the existing dock opener and leaves Project and board navigation in their existing scope.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the app hooks against the published foreground send contract. The preview uses the existing SDK timeout, response, and connection.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Compared the historical baseline with the preview-off evidence. The ordinary start keeps one Start action and its existing model choice.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Compared the historical single-start capture with preview-off evidence and the mounted preview test. Added-model chips only belong to the enabled eligible draft.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

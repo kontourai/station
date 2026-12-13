@@ -1015,28 +1015,53 @@ frames, microphone capture, and persistence still require runtime acceptance.
 
 ## Nearby Station discovery
 
-Windows registers the same `station-discovery` IPC provider and shared candidate
-panel. Its Rust browser uses `mdns-sd` 0.22.0, with private/link-local IPv4
+Windows and macOS register the same `station-discovery` IPC provider and shared candidate
+panel. Their shared Rust browser uses `mdns-sd` 0.22.0, with private/link-local IPv4
 interfaces, a five-second foreground scan, exact scan-ID cancellation, bounded
 results and confirmed daemon shutdown. The native host obtains `desktop-nearby`
 preview admission only from the selected host-authorized Station's exact origin;
 redirects are disabled and its credential never goes to an advertisement.
 Both `prepare` and `discover` fail closed while the default-off preview is
-disabled or unavailable. Each operation rechecks it; turning it off does not
+disabled or unavailable. The UI asks `prepare` only to decide visibility, each
+time Connect a Station or the Stations dialog opens; the journey checks that
+Nearby Stations is absent before the preview is enabled and appears after the
+dialog is reopened. Each operation rechecks it; turning it off does not
 retroactively extend or authorize another scan. HTTPS TXT publication remains a
 different preview and untrusted hints never authorize pairing or selection.
 
-Owners: [Windows browser and lifecycle](../../src-desktop/plugins/station-discovery/src/windows.rs),
+On macOS, its ignored `live_browse_finds_a_real_advertisement_and_confirms_shutdown`
+test browses a real `dns-sd -R` advertisement on this LAN and confirms both a full-window
+and a cancelled shutdown; it runs only on request, and the Local Network prompt
+is attributed to the app (or terminal) that launches it. It also requires the
+Local Network probe (one plain mDNS query sent before `ServiceDaemon::new()`) to
+send cleanly; a denied permission maps that send's EHOSTUNREACH, EPERM or EACCES
+to `permission-denied`, which a unit test covers with an injected send. A real
+denied prompt has not been observed.
+
+During a scan, the browser binds UDP 5353 with `SO_REUSEPORT` next to
+mDNSResponder. Multicast replies reach both sockets, but a unicast reply to port
+5353 (an answer to a question with the QU bit) is delivered to only one of them,
+so a Bonjour lookup that starts during the five-second window could miss a
+unicast answer and fall back to its next multicast query. On 2026-12-09, fresh
+`dns-sd -B` browses for `_raop._tcp`, `_googlecast._tcp` and `_hap._tcp` started
+1.5 seconds into a live scan found the same instances (2, 15 and 0) as the same
+browses after the scan, and `dns-sd -B`/`-L` for `_services._dns-sd._udp` and the
+test advertisement kept answering. That is one LAN with warm caches, not proof
+that contention cannot occur.
+
+Owners: [Windows and macOS browser and lifecycle](../../src-desktop/plugins/station-discovery/src/desktop.rs),
 [selected-controller admission](../../src-desktop/src/desktop_discovery.rs), and
 [manual Windows shell journey](../../tests/tauri-shell/native-nearby-discovery.e2e.ts).
 The journey uses an owned same-interface multicast advertisement separately
 from the remote host's supported Tailscale HTTPS ingress; a tailnet peer is not
 evidence of multicast reachability. Its [remote fixture](../../tests/tauri-shell/nearby-remote-host.ts)
 preserves existing Serve mappings and requires explicit operator approval.
-Send `{"action":"observe"}` first, then approve only its observed request with
-`{"action":"approve","requestId":"<observed requestId>"}`. The fixture restores
-its owned HTTPS listener on `stop`, stdin closure, SIGINT or SIGTERM; retain its
-exit status to distinguish completed cleanup from interruption.
+Send `{"action":"observe"}` first. Read the number in the requester's
+`nearby-pending-access.png` capture. Omit the grouping space when approving
+the observed request with
+`{"action":"approve","requestId":"<observed requestId>","matchNumber":"<six digits>"}`.
+The fixture restores its owned HTTPS listener on `stop`, stdin closure, SIGINT
+or SIGTERM. Retain its exit status to verify cleanup.
 This journey is an execution procedure, not a qualification receipt; record its
 actual artifact, revision, interaction results and cleanup outcome separately.
 
@@ -1045,7 +1070,9 @@ NsdManager for `_station._tcp.local.` services with TXT `v=1` and `transport`.
 It returns resolved private host/port hints and optional TXT `appOrigin`, never
 credentials or authenticated Station identity. With the default-off dynamic
 publication preview, the adapter prefers a valid canonical HTTPS DNS app hint
-while retaining private LAN endpoint validation and legacy LAN fallback.
+while retaining private LAN endpoint validation and legacy LAN fallback. A
+`transport=https` advertisement (a loopback-only host) is kept only with a valid
+`appOrigin` and never falls back to its LAN address and port.
 Android requires API 34 for resolver cancellation; earlier
 versions report unavailable. iOS declares the exact Bonjour service and local
 network usage description. A fixed declared service does not require the

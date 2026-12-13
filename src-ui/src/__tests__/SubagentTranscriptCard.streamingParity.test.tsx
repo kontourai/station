@@ -287,7 +287,7 @@ describe('subagent card streaming parity', () => {
       </TranscriptChildrenContext.Provider>,
     );
     const card = screen.getByTestId('subagent-card');
-    expect(within(card).getByText('Running')).toBeTruthy();
+    expect(within(card).getByText('Working')).toBeTruthy();
     const text = document.body.textContent ?? '';
     const cardAt = text.indexOf(card.textContent ?? '');
     expect(cardAt).toBeGreaterThan(text.indexOf(before));

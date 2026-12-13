@@ -1,6 +1,14 @@
 /** @vitest-environment jsdom */
 import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
+import {
+  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  REMOTE_AUTH_PROTOCOL_VERSION,
+  STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+  STATION_COMPAT_PROTOCOL_VERSION,
+} from '@kontourai/station-contracts/environment-security';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { PROJECT_MEMBER_ROLES } from '@kontourai/station-contracts/project-membership';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -80,6 +88,7 @@ let signInFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean;
 let previewFails: boolean;
+let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
 let pairingMode: 'none' | 'approve' | 'deny' | 'personal';
 let deviceReady: boolean;
@@ -107,6 +116,7 @@ beforeEach(() => {
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
+  offeredRole = 'viewer';
   provider = descriptor;
   pairingMode = 'none';
   deviceReady = false;
@@ -141,8 +151,8 @@ beforeEach(() => {
           : reply({
               projectName: 'Example Project',
               inviterName: 'Project owner',
-              role: 'viewer',
-              actions: ['view'],
+              role: offeredRole,
+              actions: PROJECT_MEMBER_ROLES[offeredRole],
               expiresAt: '2099-01-01T00:00:00.000Z',
               recipientEmail: null,
             });
@@ -187,6 +197,26 @@ beforeEach(() => {
               },
               grantsDeviceAccess: false,
             });
+      if (path === PUBLIC_STATION_HANDSHAKE_PATH && pairingMode !== 'none')
+        return Response.json({
+          schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+          environmentId: 'environment-account',
+          authentication: {
+            scheme: 'bearer',
+            protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          transports: {
+            http: REMOTE_AUTH_PROTOCOL_VERSION,
+            sse: REMOTE_AUTH_PROTOCOL_VERSION,
+            websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+          },
+          compatibility: {
+            serverVersion: '1.0.0',
+            protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
+            minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+          },
+          capabilities: { accessRequestMatchNumberV1: true },
+        });
       if (
         path === '/.well-known/station/v1/pairing/access-request' &&
         pairingMode !== 'none'
@@ -197,6 +227,7 @@ beforeEach(() => {
             offerId: 'account-offer',
             proof: 'account-proof',
             requestId: 'account-request',
+            matchNumber: '482913',
             expiresAt: Date.now() + 60_000,
             ...(pairingMode === 'personal'
               ? {}
@@ -371,6 +402,14 @@ describe('invitation entry through real account SDK requests', () => {
     mount();
     await screen.findByRole('heading', { name: 'Join Example Project' });
     expect(screen.getByText(/Project owner invited you/)).toBeTruthy();
+    expect(screen.getByText('Viewer')).toBeTruthy();
+    expect(
+      screen.getByText(/messages and files in Project rooms/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Manage members/)).toBeNull();
+    expect(
+      screen.getByText(/all published Tasks in this Project/),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
     expect(
       calls.find((call) => call.path.endsWith('/invitation-preview'))?.body,
@@ -379,6 +418,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(calls.some((call) => call.path.endsWith('/accept-invitation'))).toBe(
       false,
     );
+  });
+  test('previews admin responsibilities and separate compute access before sign-in', async () => {
+    offeredRole = 'admin';
+    mount();
+    await screen.findByRole('heading', { name: 'Join Example Project' });
+    expect(screen.getByText('Project admin')).toBeTruthy();
+    expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+    expect(screen.getByText(/separate compute access/)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Accept invitation' }),
+    ).toBeNull();
   });
   test('an invalid invitation shows a recovery state before account registration or acceptance', async () => {
     previewFails = true;
@@ -570,7 +620,10 @@ describe('invitation entry through real account SDK requests', () => {
     );
     expect(request).toBeDefined();
     expect(exchange).toBeDefined();
-    expect(request?.body).toMatchObject({ requireAccountBinding: true });
+    expect(request?.body).toMatchObject({
+      requireAccountBinding: true,
+      showsMatchNumber: true,
+    });
     expect(exchange?.body).toMatchObject({
       clientInstanceId: (request!.body as { clientInstanceId: string })
         .clientInstanceId,

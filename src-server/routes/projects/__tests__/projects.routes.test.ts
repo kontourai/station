@@ -391,8 +391,8 @@ describe('Project Routes', () => {
     }
   });
 
-  function createTempProjectHome() {
-    const dir = mkdtempSync(join(tmpdir(), 'station-project-routes-'));
+  function createTempProjectHome(base = tmpdir()) {
+    const dir = mkdtempSync(join(base, 'station-project-routes-'));
     tempDirs.push(dir);
     return dir;
   }
@@ -444,6 +444,8 @@ describe('Project Routes', () => {
       description: 'Shared workspace',
       workingDirectory,
       defaultProviderId: 'provider-a',
+      defaultApprovalMode: 'auto',
+      defaultApprovalModeSelection: 'last-used',
       position: 0,
       createdAt: '2026-08-01T00:00:00.000Z',
       updatedAt: '2026-08-01T00:00:00.000Z',
@@ -503,6 +505,8 @@ describe('Project Routes', () => {
           layoutCount: 1,
           hasKnowledge: true,
           defaultProviderId: 'provider-a',
+          defaultApprovalMode: 'auto',
+          defaultApprovalModeSelection: 'last-used',
           position: 0,
         },
         {
@@ -789,6 +793,26 @@ describe('Project Routes', () => {
         body: JSON.stringify(body),
       });
 
+    test('Project defaults refuse Station Control before writing and accept ordinary sources', async () => {
+      const { service, app } = await seeded();
+      const reserved = await put(app, {
+        toolDefaults: { mcpServers: ['station-control'] },
+      });
+      expect(reserved.status).toBe(400);
+      expect(await reserved.text()).toMatch(
+        /Station Control is provided by Station/,
+      );
+      expect(service.updateProject).not.toHaveBeenCalled();
+      expect(
+        (await put(app, { toolDefaults: { mcpServers: ['reports'] } })).status,
+      ).toBe(200);
+      expect(service.updateProject).toHaveBeenLastCalledWith(
+        'atlas',
+        { toolDefaults: { mcpServers: ['reports'] } },
+        expect.anything(),
+      );
+    });
+
     test('default Agent IDs are validated before writing; null explicitly clears the preference', async () => {
       const { service, app } = await seeded();
       expect((await put(app, { defaultAgent: 'bad/agent' })).status).toBe(400);
@@ -1033,21 +1057,32 @@ describe('Project Routes', () => {
         expect(chatDefaults).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({ slug: 'atlas' }),
-          { mayGrantFullAccess: false },
+          { mayGrantFullAccess: false, includeWorktreeBase: true },
         );
         expect((await app.request('/missing/chat-defaults')).status).toBe(404);
       });
 
       test('GET /:slug/chat-defaults answers an admitted member, not a refused one, and is 501 when not composed', async () => {
         const service = createMockProjectService();
+        const chatDefaults = vi.fn(
+          (
+            _c: unknown,
+            _project: unknown,
+            options: { includeWorktreeBase: boolean },
+          ) =>
+            ({
+              version: 'station.project-chat-defaults/v1',
+              ...(options.includeWorktreeBase
+                ? { worktreeBase: 'no-commits' }
+                : {}),
+            }) as any,
+        );
         const member = createProjectRoutes(
           service as any,
           createMockStorageAdapter() as any,
           '/tmp',
           {
-            chatDefaults: vi.fn(
-              () => ({ version: 'station.project-chat-defaults/v1' }) as any,
-            ),
+            chatDefaults,
             memberProjectAdmission: async () => ({
               scope: { localProjectId: 'id-1' } as any,
               actions: ['view'],
@@ -1061,7 +1096,16 @@ describe('Project Routes', () => {
         });
         // The start applies the Project layer to a member's chat too, so the
         // member reads what will apply.
-        expect((await member.request('/atlas/chat-defaults')).status).toBe(200);
+        const memberAnswer = await member.request('/atlas/chat-defaults');
+        expect(memberAnswer.status).toBe(200);
+        expect((await json(memberAnswer)).data).not.toHaveProperty(
+          'worktreeBase',
+        );
+        expect(chatDefaults).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ slug: 'atlas' }),
+          { mayGrantFullAccess: false, includeWorktreeBase: false },
+        );
         const refusedMember = createProjectRoutes(
           service as any,
           createMockStorageAdapter() as any,
@@ -1782,8 +1826,11 @@ describe('Project Routes', () => {
   });
 
   test('GET /:slug/panes derives Files and Diff context from the configured Project workspace', async () => {
-    const workspace = createTempProjectHome();
-    const gitWorkspace = createTempProjectHome();
+    // The runner may set TMPDIR inside the checkout. The non-Git workspace
+    // must live outside it, so the probe cannot find the worktree's .git.
+    const scratch = process.platform === 'win32' ? tmpdir() : '/tmp';
+    const workspace = createTempProjectHome(scratch);
+    const gitWorkspace = createTempProjectHome(scratch);
     mkdirSync(join(gitWorkspace, '.git'));
     const project = (workingDirectory?: string) => ({
       id: 'project-internal-id',

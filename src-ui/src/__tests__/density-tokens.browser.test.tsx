@@ -37,9 +37,9 @@ const probe = (name, size) => {
   element.textContent = name;
   document.getElementById('root').append(element);
 };
-probe('base', 'var(--text-base)');
+probe('base', 'var(--st-body)');
 probe('body', 'var(--k-text-sm)');
-probe('label', 'var(--text-xs)');
+probe('label', 'var(--st-meta)');
 const island = document.createElement('div');
 island.dataset.theme = 'light';
 island.dataset.probe = 'island';
@@ -86,8 +86,7 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
     expect(await measure('comfortable')).toMatchObject(comfortable);
     // An unknown value (a newer client's density) reads as the default.
     expect(await measure('roomy')).toMatchObject(comfortable);
-    // Compact is the kit's 12.5px body and keeps the 12px meta floor (DQ-V4):
-    // the legacy size names are aliases of the type roles.
+    // Compact is the kit's 12.5px body and keeps the 12px meta floor (DQ-V4).
     expect(await measure('compact')).toMatchObject({
       base: KIT_TEXT_SM,
       body: KIT_TEXT_SM,
@@ -113,8 +112,6 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
               '--st-space-page',
               '--st-card-pad',
               '--st-touch',
-              '--st-body',
-              '--st-meta',
             ].map((name) => [name, style.getPropertyValue(name).trim()]),
           );
         };
@@ -131,8 +128,6 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
       '--st-space-page': '32px',
       '--st-card-pad': '16px',
       '--st-touch': '44px',
-      '--st-body': '13px',
-      '--st-meta': '12px',
     };
     const compactRhythm = {
       '--st-row-y': '6px',
@@ -141,8 +136,6 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
       '--st-space-page': '24px',
       '--st-card-pad': '12px',
       '--st-touch': '44px',
-      '--st-body': '12.5px',
-      '--st-meta': '12px',
     };
     expect(await rhythm(null)).toEqual({
       root: comfortableRhythm,

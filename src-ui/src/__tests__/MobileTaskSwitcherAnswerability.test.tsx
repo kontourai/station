@@ -80,8 +80,8 @@ describe('MobileInboxPanel answerability basis', () => {
   // The ladder's own words, unshortened: the picker row says what the dock
   // row says for the same chat (one vocabulary, design round 2026-10).
   test.each([
-    { attention: 'answer' as const, label: 'Needs input' },
-    { attention: 'approval' as const, label: 'Needs approval' },
+    { attention: 'answer' as const, label: 'Needs you' },
+    { attention: 'approval' as const, label: 'Needs you' },
   ])(
     'shows $label only for its recorded attention kind',
     ({ attention, label }) => {
@@ -108,12 +108,12 @@ describe('MobileInboxPanel answerability basis', () => {
         .getByRole('status', { name: 'Loading chats and tasks' })
         .getAttribute('aria-busy'),
     ).toBe('true');
-    expect(screen.queryByText('No chats yet.')).toBeNull();
+    expect(screen.queryByText('No chats yet')).toBeNull();
   });
 
   test('claims the settled empty state only after pending clears', () => {
     renderSheet([]);
-    expect(screen.getByText('No chats yet.')).toBeTruthy();
+    expect(screen.getByText('No chats yet')).toBeTruthy();
   });
 
   test('a failed read offers retry instead of claiming the list is empty', () => {
@@ -132,7 +132,7 @@ describe('MobileInboxPanel answerability basis', () => {
         onOpenSession={vi.fn()}
       />,
     );
-    expect(screen.queryByText('No chats yet.')).toBeNull();
+    expect(screen.queryByText('No chats yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledOnce();
   });
@@ -166,9 +166,9 @@ describe('MobileInboxPanel answerability basis', () => {
     // word, "Running" (never "Active"), and it appears once.
     const row = screen.getByTestId('inbox-row');
     expect(
-      within(row).getByText('Running', { selector: '.inbox-row__word' }),
+      within(row).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
-    expect(within(row).getAllByText('Running')).toHaveLength(1);
+    expect(within(row).getAllByText('Working')).toHaveLength(1);
     expect(within(row).queryByText('Active')).toBeNull();
     expect(screen.getByRole('button', { name: /^Working/ })).toBeTruthy();
   });

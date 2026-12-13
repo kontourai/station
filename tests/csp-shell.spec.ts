@@ -10,6 +10,7 @@ import {
 } from '../packages/cli/src/commands/lifecycle';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { openStationsDialog } from './helpers/station-chrome';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 let uiServer: http.Server;
 let upstream: http.Server;
@@ -83,6 +84,12 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   });
   await page.route('**/api/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/api/attention') {
+      await route.fulfill({
+        json: { success: true, data: { items: [], pendingCount: 0 } },
+      });
+      return;
+    }
     if (pathname === '/api/system/status') {
       await route.fulfill({
         json: {
@@ -117,6 +124,7 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
     }
     await route.fulfill({ json: { success: true, data: [] } });
   });
+  await mockShellRecoveryStatus(page, uiOrigin);
   await page.route('**/config/app', (route) =>
     route.fulfill({ json: { success: true, data: {} } }),
   );

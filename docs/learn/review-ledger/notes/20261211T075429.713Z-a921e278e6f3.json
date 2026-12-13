@@ -1,0 +1,15 @@
+{
+  "revision": "69ebc19ebd225f76744b77a35e4420994dba7c11",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the chat Settings lazy boundary declares its pending UI. The settings shell still owns the entry.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The Settings row supplies the established lazy pending fallback. The device registration and write path remain as reviewed.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"The Chat settings anchor and registry route keep the same identifiers. Loading the Customize dialog uses the standard pending UI.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Settings change specifies the Customize loading fallback. Telemetry consent and publisher controls retain their callers.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"The More-menu lazy pending state applies to Customize. The provenance dialog still hosts answer sharing.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

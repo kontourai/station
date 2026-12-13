@@ -1,0 +1,67 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Binds the chat-station-tools preview and passes resolveAgentStationControl to the Claude adapter; checked each citing page: none enumerates the bound previews or the adapter option set, so no claim changes.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

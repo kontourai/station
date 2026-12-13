@@ -73,7 +73,7 @@ export function ConsoleBoardView({
     if (isError && projects.length === 0) {
       return (
         <ErrorState
-          title="Could not load projects"
+          title="Couldn't load projects"
           description={describeReadFailure(error)}
           action={
             <button type="button" onClick={() => refetch()}>

@@ -21,14 +21,22 @@ import {
 } from '../../providers/llm/bedrock-credentials.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
 import {
+  type ModelConnectionFailover,
+  wrapModelConnectionFailover,
+} from '../conversation/provider-failover.js';
+import {
+  bindRoutedModel,
+  bindRoutedModelResponse,
   directModelImplementationBinding,
   inheritDirectModelIdentity,
+  modelConnectionBinding,
   modelConnectionConfigurationDigest,
 } from './model-generation-identity.js';
 import { durableStrandsModel } from './strands-durable-model.js';
 
 export interface FrameworkModelOptions {
   providerConnection: ProviderConnectionConfig | null;
+  modelConnectionFailover?: ModelConnectionFailover;
   modelId: string;
   spec: Pick<AgentSpec, 'guardrails' | 'region'>;
   appConfig: Pick<AppConfig, 'defaultMaxOutputTokens' | 'region'>;
@@ -306,7 +314,8 @@ export function createVoltAgentManagedModel(
     // in both fields. Pre-resolving made `createBedrockProvider`'s own
     // resolution a no-op that always hit its first branch, so the env
     // fallback it advertises was unreachable from the only caller it has.
-    return durableLanguageModel(
+    const model = poolManagedModel(
+      options,
       createBedrockProvider({
         appConfig: {
           defaultModel: options.modelId,
@@ -322,7 +331,10 @@ export function createVoltAgentManagedModel(
             : undefined,
         auth: resolveBedrockAuth(options),
       }),
-      { layer: 'provider' },
+    );
+    return inheritDirectModelIdentity(
+      model,
+      durableLanguageModel(model, { layer: 'provider' }),
     );
   }
 
@@ -332,6 +344,9 @@ export function createVoltAgentManagedModel(
 export async function createStrandsManagedModel(
   options: FrameworkModelOptions,
 ): Promise<BedrockModel | VercelModel> {
+  const { modelConnectionFailover: _modelConnectionFailover, ...binding } =
+    options;
+  const bindingDigest = modelConnectionConfigurationDigest(binding);
   if (
     !options.providerConnection ||
     options.providerConnection.type === 'bedrock'
@@ -349,7 +364,7 @@ export async function createStrandsManagedModel(
     };
     return durableStrandsModel(
       new BedrockModel(bedrockOptions),
-      modelConnectionConfigurationDigest(options),
+      bindingDigest,
       {
         layer: 'provider',
         dispatch: (messages, streamOptions) =>
@@ -371,16 +386,58 @@ export async function createStrandsManagedModel(
       temperature: options.spec.guardrails?.temperature,
       topP: options.spec.guardrails?.topP,
     }),
-    modelConnectionConfigurationDigest(options),
+    bindingDigest,
   );
 }
 
 function createManagedLanguageModel(
   options: FrameworkModelOptions,
 ): LanguageModelV3 {
+  return durableStationLanguageModel(
+    poolManagedModel(options, buildRawManagedModel(options)),
+    'provider',
+  );
+}
+
+function poolManagedModel(
+  options: FrameworkModelOptions,
+  primary: LanguageModelV3,
+): LanguageModelV3 {
+  const { providerConnection, modelConnectionFailover } = options;
+  if (!providerConnection || !modelConnectionFailover) return primary;
+  return bindRoutedModel(
+    wrapModelConnectionFailover(
+      primary,
+      { connection: providerConnection, modelId: options.modelId },
+      modelConnectionFailover,
+      ({ connection, modelId }) =>
+        buildRawManagedModel({
+          ...options,
+          providerConnection: connection,
+          modelId,
+          spec: { ...options.spec, region: undefined },
+        }),
+      (response, { connection, modelId }) =>
+        bindRoutedModelResponse(
+          response,
+          modelConnectionBinding(connection, modelId),
+        ),
+    ),
+  );
+}
+
+function buildRawManagedModel(options: FrameworkModelOptions): LanguageModelV3 {
   const conn = options.providerConnection;
+  if (!conn || conn.type === 'bedrock') {
+    return buildRawAiSdkLanguageModel({
+      type: 'bedrock',
+      modelId: options.modelId,
+      region: bedrockRegionFor(options),
+      ...resolveBedrockAuth(options),
+    });
+  }
   const requestBodyDefaults = resolveModelRequestOptions(conn?.config);
-  return buildAiSdkLanguageModel({
+  return buildRawAiSdkLanguageModel({
     type: conn?.type ?? 'unknown',
     modelId: options.modelId,
     apiKey: resolveApiKey(conn),
@@ -409,17 +466,6 @@ export function resolveModelRequestOptions(
 export function createAiSdkManagedModel(
   options: FrameworkModelOptions,
 ): LanguageModelV3 {
-  if (
-    !options.providerConnection ||
-    options.providerConnection.type === 'bedrock'
-  ) {
-    return buildAiSdkLanguageModel({
-      type: 'bedrock',
-      modelId: options.modelId,
-      region: bedrockRegionFor(options),
-      ...resolveBedrockAuth(options),
-    });
-  }
   return createManagedLanguageModel(options);
 }
 

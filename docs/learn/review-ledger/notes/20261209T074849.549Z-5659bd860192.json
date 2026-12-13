@@ -1,0 +1,17 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"native-shell-verification.md changed only in its Nearby section (shared Windows/macOS browser and the ignored macOS live test). Checked citing pages: they reference other sections whose claims are unchanged.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}

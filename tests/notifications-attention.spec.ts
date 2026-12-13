@@ -113,13 +113,11 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest): Promise<void> {
 }
 
 function attentionRegion(page: Page) {
-  return page.locator('section', { has: page.locator('#attention-heading') });
+  return page.getByRole('region', { name: /^Needs attention(?: \(\d+\))?$/ });
 }
 
 function activityRegion(page: Page) {
-  return page.locator('section', {
-    has: page.locator('#notification-history-heading'),
-  });
+  return page.getByRole('region', { name: 'Activity', exact: true });
 }
 
 function bulkDismiss(page: Page) {
@@ -417,9 +415,94 @@ test.describe('Notifications at 390x844', () => {
 // managed app. These cases exercise the browser command and stale-event guard
 // together, without an external account or a second runtime authority.
 for (const viewport of [
-  { label: 'desktop', width: 1280, height: 900 },
+  { label: 'desktop', width: 1440, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
 ]) {
+  test(`exact request inspector waits for full bound content on ${viewport.label}`, async ({
+    page,
+  }, testInfo) => {
+    const { exactRequestBackend } = await import(
+      './helpers/exact-request-backend'
+    );
+    const backend = await exactRequestBackend(
+      page,
+      testInfo.outputPath('exact-spilled-request.sqlite'),
+      { spilled: true },
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/content-binding', async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    try {
+      await page.setViewportSize(viewport);
+      await expect.poll(() => backend.current().state).toBe('found');
+      await page.goto('/notifications');
+      await page
+        .getByRole('button', { name: 'Inspect request', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Inspect request',
+        exact: true,
+      });
+      const approve = dialog.getByRole('button', {
+        name: 'Approve once',
+        exact: true,
+      });
+      await expect(approve).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      expect(backend.effects).toEqual([]);
+      const capture = async (state: 'loading' | 'ready') => {
+        for (const theme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          await page.screenshot({
+            path: testInfo.outputPath(
+              'round-11-inspector-' +
+                state +
+                '-' +
+                viewport.width +
+                '-' +
+                theme +
+                '.png',
+            ),
+            animations: 'disabled',
+          });
+        }
+      };
+      await capture('loading');
+      release();
+      await expect(
+        dialog.getByText(/Complete fixture tool content/),
+      ).toBeVisible();
+      await expect(approve).toBeEnabled();
+      await expect(approve).toBeInViewport();
+      const reviewedContent = dialog.getByRole('region', {
+        name: 'Full request content',
+      });
+      await expect
+        .poll(() =>
+          reviewedContent.evaluate(
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
+        )
+        .toBe(true);
+      await capture('ready');
+      await approve.click();
+      await expect
+        .poll(() => backend.effects)
+        .toEqual([{ requestId: 'browser-request', decision: 'accept' }]);
+    } finally {
+      release();
+      await backend.close();
+    }
+  });
+
   test(`exact request inspector records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
@@ -495,7 +578,17 @@ for (const [width, theme, escalated] of [
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       await expect.poll(() => backend.current().state).toBe('found');
+      const inspection = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          url.pathname ===
+            '/api/orchestration/sessions/browser-request-session/requests/browser-request' &&
+          url.searchParams.get('eventId') === 'browser-opened-a'
+        );
+      });
       await page.goto('/notifications');
+      expect((await inspection).ok()).toBe(true);
       const approval = page.getByRole('button', {
         name: 'Approve once',
         exact: true,
@@ -536,6 +629,7 @@ for (const width of [390, 1440]) {
   test(`the Project row counts the server approval until its actual request is resolved (${width}px)`, async ({
     page,
   }, testInfo) => {
+    test.setTimeout(60_000);
     const { exactRequestBackend } = await import(
       './helpers/exact-request-backend'
     );

@@ -1,0 +1,179 @@
+{
+  "revision": "6926ecdb2477ab26e1c92c350d9dc904bf1b8d28",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked the collision view, checkpoint diff, and Undo request and refusal shapes against the mounted Session routes, captured caller scope, and restore confirmation. The diff requires current mutation authority on both sides of the read.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the added preview operations beside the canonical Session route history. The new section documents the gated workspace reads and reuses the existing checkpoint restore path.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the route delta around Session read and command boundaries. Checkpoint metadata retains its read gate. The preview patch requires a current principal and mutation permission before reading and again before delivery.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the fallback setup branch beside the operator and managed settings paths. App config checks the saved connection inventory for model capability, while keeping unchanged fallback values eligible for ordinary edits.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed configuration composition and the security-related callers. The runtime supplies the saved connection inventory to the existing config route, which validates model capability inside the operator-gated mutation.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed checkpoint diff output and SDK viewer compatibility. Git emits fixed a/ and b/ prefixes without color. The checkpoint identity, restore confirmation, and recovery paths retain their documented behavior.","inputs":["src-server/services/checkpoints/checkpoint-restore.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed checkpoint diff output and SDK viewer compatibility. Git emits fixed a/ and b/ prefixes without color. The checkpoint identity, restore confirmation, and recovery paths retain their documented behavior.","inputs":["src-server/services/checkpoints/checkpoint-restore.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed checkpoint diff output and SDK viewer compatibility. Git emits fixed a/ and b/ prefixes without color. The checkpoint identity, restore confirmation, and recovery paths retain their documented behavior.","inputs":["src-server/services/checkpoints/checkpoint-restore.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that Session detail keeps the same scoped collision read and presents it through the shared disclosure toggle. Opening the list presents the same overlapping file paths in the owning pane.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Reviewed the added config route cases alongside the existing telemetry and consent tests. The new cases cover failover setting authority, preview state, model capability, and unchanged settings.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the added config route cases alongside the existing telemetry and consent tests. The new cases cover failover setting authority, preview state, model capability, and unchanged settings.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced the added collision and checkpoint tests through the mounted route, real Git worktrees, and restore service. Settlement retains its existing verification and scope.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]}
+  ]
+}

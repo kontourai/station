@@ -5,7 +5,6 @@ import {
   useTrustBundlesQuery,
   useTrustReportQuery,
 } from '@kontourai/station-sdk';
-import { toneClass } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { surfaceClaimTone } from '../kontour/station-tones';
@@ -139,13 +138,14 @@ function ReportBody({ result }: { result: TrustReportResultVM }) {
     <>
       <div className="trust-panel__chips">
         {statuses.map(([status, count]) => (
-          <span
+          <StatusChip
             key={status}
-            className={`badge ${toneClass(surfaceClaimTone(status))} trust-panel__chip`}
+            tone={surfaceClaimTone(status)}
+            className="trust-panel__chip"
           >
             {formatStatusLabel(status)}
             <strong>{count}</strong>
-          </span>
+          </StatusChip>
         ))}
       </div>
       <ul className="trust-panel__claims">

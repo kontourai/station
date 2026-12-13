@@ -98,7 +98,6 @@ import { HeaderActions } from '../components/header/HeaderActions';
 function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
   const view = render(
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={showNotifications}
       showOverflow={false}
@@ -106,7 +105,6 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
       onCloseHelp={vi.fn()}
       onCloseNotifications={onClose}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
       onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
@@ -119,7 +117,6 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
   const rerenderWith = (next: boolean) =>
     view.rerender(
       <HeaderActions
-        helpPrompts={[]}
         showHelp={false}
         showNotifications={next}
         showOverflow={false}
@@ -127,7 +124,6 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
         onCloseHelp={vi.fn()}
         onCloseNotifications={onClose}
         onCloseOverflow={vi.fn()}
-        onHelpPrompt={vi.fn()}
         onOpenConnections={vi.fn()}
         onOpenStation={() => {}}
         onOpenProfile={vi.fn()}
@@ -156,10 +152,10 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     notifications = [
       {
         id: 'notif-1',
-        source: 'approval-inbox',
-        category: 'approval-request',
-        title: 'Approval needed',
-        body: 'Workspace Agent wants to use fs.read.',
+        source: 'scheduler',
+        category: 'job',
+        title: 'Automation finished',
+        body: 'The daily report is ready.',
         priority: 'high',
         status: 'delivered',
         actions: [],

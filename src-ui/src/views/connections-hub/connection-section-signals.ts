@@ -10,12 +10,9 @@
  * which item needs attention asks this one derivation.
  *
  * What raises a dot is only a failure Station recorded (see
- * `ConnectionHealth.needsAttention`): an engine that cannot start or whose
- * sign-in or install is unmet, a provider whose check failed or whose key is
- * missing, a tool server whose last probe failed. Turned off on purpose,
- * found but not connected, saved but untested and a search model not set up
- * are resting states and raise nothing. Agents and Skills record no
- * readiness, and Knowledge records none either, so they never raise one.
+ * `ConnectionHealth.needsAttention`): a failed engine check, unfinished setup
+ * on a person-added engine, a failed provider check or missing key, or a
+ * failed tool-server probe. A missing engine program is a resting state.
  */
 
 import type { IntegrationViewModel } from '@kontourai/station-sdk';
@@ -25,6 +22,7 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
+import { toolServerStatus } from '../integrations/toolServerStatus';
 import type { ProviderConnection } from '../provider-settings/types';
 import { filterModelProviders } from '../provider-settings/utils';
 import { useSubscriptionProviders } from '../providers/useSubscriptionProviders';
@@ -52,29 +50,19 @@ interface ConnectionSectionSignals {
  * purpose, and a probe that never ran is not a failure. Whether the failure
  * is a sign-in is the probe's own authorization record.
  */
-function toolProblem(item: IntegrationViewModel): ConnectionProblem | null {
-  const probe = item.probe;
-  if (item.enabled === false || !probe || probe.ok) return null;
+export function toolProblem(
+  item: IntegrationViewModel,
+): ConnectionProblem | null {
+  const status = toolServerStatus(item);
+  if (status.tone !== 'caution') return null;
   const name = item.displayName ?? item.id;
   const route = `/customize/tools/${encodeURIComponent(item.id)}`;
-  const state = probe.authorization?.state;
   const key = `tool:${item.id}`;
-  if (
-    state === 'never-authorized' ||
-    state === 'awaiting-operator-consent' ||
-    state === 'authorization-failed' ||
-    state === 'token-expired-refresh-failed'
-  )
+  if (status.action === 'Sign in' || status.action === 'Set up')
     return {
       key,
-      words: `${name} needs sign-in`,
-      fix: { label: 'Sign in', route },
-    };
-  if (state === 'client-id-required')
-    return {
-      key,
-      words: `${name} needs setup`,
-      fix: { label: 'Set up', route },
+      words: `${name} ${status.label.toLowerCase()}`,
+      fix: { label: status.action, route },
     };
   return {
     key,

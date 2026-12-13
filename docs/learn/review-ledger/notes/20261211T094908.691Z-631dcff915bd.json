@@ -1,0 +1,7 @@
+{
+  "revision": "d5700924281207f824429cf9a0a224df17254000",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the workspace diff contract against the shared renderer. The turn patch uses its checkpoint observation, and the line gutter opens the persisted comment thread without changing working tree diff reads.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]}
+  ]
+}

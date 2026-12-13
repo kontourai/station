@@ -172,7 +172,10 @@ describe('project contribution routes over the REAL auth path (execution offers 
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval);
+    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+    });
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -516,10 +519,15 @@ describe('project contribution routes over the REAL auth path (execution offers 
       },
       accountCandidateSessionId: 'fixture-session-1',
     });
-    h.pairing.confirmRequest(guestRequest.requestId, operatorApproval, {
-      principalId: `human:deployment:${issuer}:guest-user`,
-      kind: 'account',
-    });
+    h.pairing.confirmRequest(
+      guestRequest.requestId,
+      operatorApproval,
+      {
+        principalId: `human:deployment:${issuer}:guest-user`,
+        kind: 'account',
+      },
+      { matchNumber: guestRequest.matchNumber, mayDeny: true },
+    );
     const guest = h.pairing.exchange({
       offerId: guestOffer.offerId,
       proof: guestOffer.challenge,

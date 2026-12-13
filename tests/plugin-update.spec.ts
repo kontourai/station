@@ -481,12 +481,13 @@ test.describe('Plugin Update Flow', () => {
       .click();
     await page.locator('.plugins__install-input').fill('/tmp/network-kit');
     await page.locator('.plugins__install-btn').click();
+    const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(
-      page.getByRole('region', {
+      preview.getByRole('region', {
         name: 'Source verification for registry-dependency',
       }),
     ).toContainText('dependency-signing-key');
-    await page.getByRole('button', { name: 'Confirm Install' }).click();
+    await preview.getByRole('button', { name: 'Install', exact: true }).click();
 
     await expect(
       page.getByRole('heading', { name: 'Permission Request' }),
@@ -559,7 +560,9 @@ test.describe('Plugin Update Flow', () => {
     await page.getByRole('button', { name: 'Changelog (1)' }).click();
     await expect(page.getByText('Improve lifecycle hooks')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Remove' }).click();
+    // Remove sits in the header's overflow menu, in the danger ink.
+    await page.getByRole('button', { name: 'More plugin actions' }).click();
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
     await expect(page.getByText('Remove plugin')).toBeVisible();
     await page.locator('.plugins__confirm-delete').click();
     await expect(page.getByText('Removed lifecycle-plugin.')).toBeVisible();
@@ -600,7 +603,7 @@ test.describe('Plugin Update Flow', () => {
       .fill('/tmp/responsive-plugin');
     await page.locator('.plugins__install-btn').click();
 
-    const preview = page.getByRole('dialog', { name: 'Install Preview' });
+    const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(preview).toBeVisible();
     await setVisualViewport(page, 480, 12);
 
@@ -634,12 +637,17 @@ test.describe('Plugin Update Flow', () => {
     await expect(installDialog).toBeVisible();
     await installDialog.press('Escape');
     await expect(installDialog).toBeHidden();
+    await setVisualViewport(page, 844, 0);
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();
-    const removeTrigger = page.getByRole('button', { name: 'Remove' });
+    const removeTrigger = page.getByRole('button', {
+      name: 'More plugin actions',
+    });
     await removeTrigger.click();
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
     const confirm = page.getByRole('dialog', { name: 'Remove plugin' });
     await expect(confirm).toBeVisible();
+    await setVisualViewport(page, 480, 12);
     await expect(confirm).toBeFocused();
     for (const name of ['Cancel', 'Remove']) {
       const bounds = await confirm.getByRole('button', { name }).boundingBox();

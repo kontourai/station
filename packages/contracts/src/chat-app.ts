@@ -15,8 +15,15 @@ import {
   parseIntegrationActionStatus,
 } from './integration-status.js';
 
-export const CHAT_APP_IDS = ['discord', 'slack'] as const;
-export type ChatAppId = (typeof CHAT_APP_IDS)[number];
+export const BUILTIN_CHAT_APP_IDS = ['discord', 'slack'] as const;
+/** Compatibility alias for callers enumerating the built-in apps. */
+export const CHAT_APP_IDS = BUILTIN_CHAT_APP_IDS;
+export type BuiltinChatAppId = (typeof BUILTIN_CHAT_APP_IDS)[number];
+/** Canonical adapter identifier. Parsing its syntax does not establish registration. */
+export type ChatAppId = string;
+export const CHAT_CHANNEL_ADAPTER_VERSION = 1;
+const CHAT_APP_ID_SEGMENT =
+  /^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$/u;
 export const CHAT_APP_CAPABILITIES = [
   'notify',
   'start',
@@ -77,7 +84,7 @@ export type ChatChannelTarget =
   | { readonly kind: 'project'; readonly projectId: string }
   | { readonly kind: 'conversation'; readonly conversationId: string };
 
-/** Workspace is a Discord guild or Slack workspace. Binding writes are operator-owned. */
+/** Workspace identifies the adapter's external tenant. Binding writes are operator-owned. */
 export type ChatChannelBinding = {
   readonly id: string;
   readonly externalWorkspaceId: string;
@@ -227,6 +234,7 @@ function externalId(
 ): value is string {
   if (!id(value)) return false;
   if (app === 'discord') return /^[0-9]{17,20}$/u.test(value);
+  if (app !== 'slack') return true;
   if (kind === 'thread' || kind === 'message')
     return /^[0-9]+\.[0-9]+$/u.test(value);
   const prefix =
@@ -244,8 +252,17 @@ function code(value: unknown): value is string {
   );
 }
 
+function isChatAppId(value: unknown): value is ChatAppId {
+  if (!boundaryText(value, 129) || value === 'station') return false;
+  const segments = value.split(':');
+  return (
+    segments.length <= 2 &&
+    segments.every((segment) => CHAT_APP_ID_SEGMENT.test(segment))
+  );
+}
+
 export function parseChatAppId(value: unknown): ChatAppId | null {
-  return enumValue(value, CHAT_APP_IDS) ? value : null;
+  return isChatAppId(value) ? value : null;
 }
 
 export function parseChatAppCapabilityChip(
@@ -302,7 +319,7 @@ export function parseChatIdentityLink(value: unknown): ChatIdentityLink | null {
       'provenance',
       'revokedAt',
     ]) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     !externalId(value.app, 'user', value.externalUserId) ||
     (value.revokedAt !== undefined && !timestamp(value.revokedAt))
   )
@@ -388,7 +405,7 @@ export function parseChatChannelBinding(
       'provenance',
     ]) ||
     !id(value.id) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     !externalId(value.app, 'workspace', value.externalWorkspaceId) ||
     !externalId(value.app, 'channel', value.externalChannelId) ||
     (value.externalThreadId !== undefined &&
@@ -565,7 +582,7 @@ export function parseChatDeliveryLogEntry(
       ...optionalIds,
     ]) ||
     !id(value.id) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     !externalId(value.app, 'workspace', value.externalWorkspaceId) ||
     !externalId(value.app, 'channel', value.externalChannelId) ||
     !enumValue(value.direction, ['inbound', 'outbound']) ||
@@ -674,7 +691,7 @@ export function parseChatAppKillSwitch(
       'updatedByPrincipalId',
       'reason',
     ]) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     typeof value.disabled !== 'boolean' ||
     !timestamp(value.updatedAt) ||
     !id(value.updatedByPrincipalId) ||
@@ -704,7 +721,7 @@ export function parseChatLinkCode(value: unknown): ChatLinkCode | null {
       'expiresAt',
       'consumedAt',
     ]) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     !id(value.challengeId) ||
     !sha256(value.codeHash) ||
     !externalId(value.app, 'user', value.externalUserId) ||
@@ -751,7 +768,7 @@ export function parseChatLinkConfirmRequest(
 ): ChatLinkConfirmRequest | null {
   if (
     !closedRecord(value, ['app', 'challengeId', 'code']) ||
-    !enumValue(value.app, CHAT_APP_IDS) ||
+    !isChatAppId(value.app) ||
     !id(value.challengeId) ||
     !code(value.code)
   )

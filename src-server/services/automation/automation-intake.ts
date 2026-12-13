@@ -4,8 +4,8 @@
  * dispatch intent. Intake performs no provider calls; the action runtime
  * consumes the retained intent through the ledger's claim boundary.
  *
- * Matching is exact string equality over normalized fields only (design
- * section 3): no regex, glob, negation or expression form.
+ * Matching uses string equality over normalized fields. Only the base
+ * repository comparison ignores ASCII case.
  */
 
 import type {
@@ -25,6 +25,7 @@ import type {
   AutomationLedger,
   RuleDecisionCandidate,
 } from './automation-ledger.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 
 /** Every `where` entry holds; an array matches any member; empty never matches. */
 export function automationMatcherMatches(
@@ -37,6 +38,11 @@ export function automationMatcherMatches(
   return entries.every(([field, expected]) => {
     if (!Object.hasOwn(event.fields, field)) return false;
     const actual = event.fields[field];
+    // GitHub repository names ignore case; every other field is exact.
+    if (field === 'repository')
+      return typeof expected === 'string'
+        ? sameGitHubRepository(actual, expected)
+        : expected.some((name) => sameGitHubRepository(actual, name));
     return typeof expected === 'string'
       ? actual === expected
       : expected.includes(actual);

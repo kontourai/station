@@ -191,8 +191,19 @@ what is risky.
 - A `question` is open until `answer`, which stores the answer beside the
   question. `retire` withdraws any record with a required reason and keeps it
   in the history. `set` on an answered or retired key brings it back.
+- A question a stepped automation run wrote is marked as the run's own
+  (`TaskMemoryRecord.automation`: the run and the wait;
+  [Steps](automations.md#steps)). The mark is written only by the automation
+  runtime's own write, never read from a `task_record` or a person's write.
+  A marked question takes no ordinary write (`automation-question`), the
+  lead wake skips it, and the Task workspace shows the rule's choices as
+  buttons on it instead of the free-text answer. A question's key decides
+  none of this: one whose key merely looks like a step question's is an
+  ordinary question.
 - Live records are capped per kind: 40 active decisions, 20 open questions
-  and 30 active dead ends. A new key past the cap is refused with "supersede
+  and 30 active dead ends. A stepped automation run's own question has its
+  own slot (one per run) and is neither blocked by nor counted against the
+  20. A new key past the cap is refused with "supersede
   or retire one". Superseding a live key takes no new slot.
 - `importance` is `standing` (shown in every Task brief) or `on_topic`
   (counted in the brief, listed on request). Every kind defaults to
@@ -243,7 +254,7 @@ order:
    re-read at dispatch, the [tracker follow-ups](#tracker-follow-ups)
    recorded so far (when any were), and the Task document as written;
 2. the Task summary, in full, with its revision and author;
-3. standing decisions;
+3. standing decisions and answers a person chose to keep in future briefs;
 4. open questions, each with who asked;
 5. recent dead ends;
 6. a compact line per Session of the Task, from the same facts
@@ -255,8 +266,15 @@ order:
 7. what was left out, each line naming the call that fetches it;
 
 followed by the rules and, for a Task with a tracker item, the tracker
-guidance. `on_topic` records, answered questions and retired records appear
-only as counts.
+guidance. With the **Task answer handoff** preview enabled, a person can
+select **Include this answer in new Task sessions** when answering a question.
+The question and answer then compete for space alongside standing decisions.
+With the preview on, a Task conversation switching engines reads the current
+brief for its new session’s first turn. An explicit Task-context refresh uses
+its own retained snapshot. The optional Task room message attachment contains
+the Task document.
+Other answered questions, retired records and ordinary `on_topic` records
+appear as counts. The full record remains available through `all_records`.
 
 **Quoted data.** Everything that agents, people or a public tracker wrote is
 rendered as quoted lines, each prefixed `> `, under a line that says who
@@ -445,7 +463,9 @@ in Needs you and in the lead's next `get_task_brief`.
   `task_record` lets any Session that may write the Task's memory answer
   one, and nothing stops it. The answer's version records who answered, and
   the Task workspace shows it as "answered by Session X" (or the person).
-  The lead wake names the answering Session too.
+  The lead wake names the answering Session too. The one exception is a
+  stepped automation's own question (one the automation runtime wrote and
+  marked): no Session and no ordinary person write can answer or retire it.
 - **A candidate's id taken by another record is a dead end.** If a record
   not written by Task Learning already uses a version's knowledge-record
   id in its store, promote answers `409 task_learning_id_taken`, naming the

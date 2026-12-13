@@ -98,7 +98,7 @@
 
 .project-icon-picker__upload {
   border-style: dashed;
-  font-size: var(--text-xl);
+  font-size: var(--st-heading);
 }
 
 .project-icon-picker__glyph-label {

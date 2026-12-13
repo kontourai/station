@@ -1,0 +1,15 @@
+{
+  "path": "docs/design/opt-in-installation-analytics.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Proposed opt-in pseudonymous installation analytics, retaining identifier-free counts; separates download snapshots, activation, upgrade outcomes, consent, deletion and retention.",
+
+  "limits": "Proposal only. No new identifier, event contract, receiver, consent UI or collection mode is implemented or enabled.",
+
+  "sources": [],
+
+  "checks": []
+}

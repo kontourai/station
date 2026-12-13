@@ -1,0 +1,15 @@
+{
+  "revision": "6911c63fc3b2720807c64050aea23ace4060a890",
+
+  "notes": [
+    {"path":"examples/README.md","note":"Checked that the catalog links Ops Cockpit and that typecheck:examples registers its source and test project. All 34 examples pass static conformance and the Ops Cockpit project typechecks.","inputs":["examples/README.md","package.json#/scripts/typecheck:examples"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Checked both CLI build paths. The checkout package script invokes the repository bootstrap, and the standalone package uses the installed Station CLI. Built the checkout example and verified the public dependency boundary.","inputs":["examples/ops-cockpit/README.md","examples/ops-cockpit/package.json","examples/ops-cockpit/tsconfig.json"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the build and install steps against the public CLI and package script. The audit's legacy layout, consent and built-in composition boundaries still apply.","inputs":["examples/ops-cockpit/README.md"]},
+
+    {"path":"examples/README.md","note":"The typecheck chain covers Ops Cockpit's TypeScript project, including its tests. The existing Docs Snippets compiler entry and guide contract still apply.","inputs":["package.json#/scripts/typecheck:examples"]},
+
+    {"path":"examples/docs-snippets/README.md","note":"The typecheck chain covers Ops Cockpit's TypeScript project, including its tests. The existing Docs Snippets compiler entry and guide contract still apply.","inputs":["package.json#/scripts/typecheck:examples"]}
+  ]
+}

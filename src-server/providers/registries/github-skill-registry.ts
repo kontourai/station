@@ -444,10 +444,13 @@ export class GitHubSkillRegistryProvider implements ISkillRegistryProvider {
     return { success: true, message: `Removed ${id}` };
   }
 
-  async getContent(id: string): Promise<string | null> {
+  async getContent(
+    id: string,
+    options?: { original?: boolean },
+  ): Promise<string | null> {
     const skill = (await this.snapshot()).packages.get(id);
     if (!skill) return null;
-    return skill.formatCompatible
+    return !options?.original && skill.formatCompatible
       ? skill.body || skill.markdown
       : skill.markdown;
   }

@@ -1,0 +1,7 @@
+{
+  "revision": "f5c48515b00108ad20be8df6a75d9b73f13a5083",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"personal-boards.md only gained a plugin app Board paragraph and a public link; the design record's decisions (no new plugin contribution types, per-principal plugin projection, Boards as Layouts) still hold: a pane app is an ordinary personal Board built from an existing pane declaration.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

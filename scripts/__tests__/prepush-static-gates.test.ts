@@ -96,7 +96,7 @@ describe('scope decision', () => {
     const decision = decideStaticGateScope({
       baseSha: 'abc123',
       // Neither is text the vocabulary gate scans, nor a shared input.
-      changedPaths: ['docs/assets/diagram.png', 'pnpm-lock.yaml'],
+      changedPaths: ['docs/assets/diagram.png', 'docs/assets/diagram.webp'],
     });
     expect(decision.run).toBe(false);
     expect(decision.gates).toEqual([]);
@@ -117,6 +117,10 @@ describe('scope decision', () => {
   it('runs every gate when only an inventory or config outside the source roots changed', () => {
     for (const path of [
       'docs/ui/responsive-surfaces.json',
+      'docs/architecture/module-map.md',
+      'docs/architecture/modules/orchestration.md',
+      'config/protocol-schemas/acp-observed-schema.json',
+      'pnpm-lock.yaml',
       'biome.json',
       'src-desktop/tauri.conf.json',
     ]) {
@@ -225,7 +229,7 @@ describe('the gate list', () => {
         .map((line) => line.slice('ran '.length)),
     ).toEqual([...PREPUSH_STATIC_GATES]);
     expect(result.stderr).toContain(failureNote([failing]));
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(40);
   }, 30_000);
 
   it('the real CLI passes when every gate passes', () => {

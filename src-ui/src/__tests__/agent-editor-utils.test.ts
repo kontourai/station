@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { Tool } from '../types';
 import {
   buildAgentPayload,
+  buildAgentUpdatePayload,
+  cloneableAgentFields,
   formFromAgent,
 } from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
@@ -252,6 +254,83 @@ describe('agent-editor utils', () => {
       toolList,
     );
     expect(explicit.tools.autoApprove.sort()).toEqual(['github_find']);
+  });
+});
+
+describe('shared model policy in the Agent editor', () => {
+  const sharedTurns = {
+    version: 'station.agent-shared-turns/v1',
+    mode: 'model-only',
+    allowedModelIds: ['writer:latest', 'editor:7b'],
+  } as const;
+  const source = {
+    slug: 'writer',
+    name: 'Writer',
+    execution: { modelConnectionId: 'local-models', sharedTurns },
+  };
+
+  test('a rename skips execution while an approval edit preserves the exact saved allowlist', () => {
+    const saved = formFromAgent(source);
+    expect(
+      buildAgentUpdatePayload({ ...saved, name: 'Editor' }, saved),
+    ).toEqual({ name: 'Editor' });
+    const patch = buildAgentUpdatePayload(
+      {
+        ...saved,
+        execution: { ...saved.execution, approvalMode: 'ask' },
+      },
+      saved,
+    );
+    expect(patch).toMatchObject({
+      execution: { ...source.execution, approvalMode: 'ask' },
+      editorSave: { expectedSharedTurns: sharedTurns },
+    });
+  });
+
+  test.each([{}, { modelConnectionId: null, modelId: null }])(
+    'keeps a legacy display model out of the locked execution binding %j',
+    (binding) => {
+      const saved = formFromAgent({
+        ...source,
+        model: 'legacy',
+        execution: { ...binding, sharedTurns },
+      });
+      const patch = buildAgentUpdatePayload(
+        { ...saved, execution: { ...saved.execution, approvalMode: 'ask' } },
+        saved,
+      );
+      expect(JSON.parse(JSON.stringify(patch))).toEqual({
+        execution: { ...binding, sharedTurns, approvalMode: 'ask' },
+        editorSave: { expectedSharedTurns: sharedTurns },
+      });
+    },
+  );
+
+  test('marks an execution edit even when the editor loaded no policy', () => {
+    const saved = formFromAgent({ slug: 'writer' });
+    expect(
+      buildAgentUpdatePayload(
+        { ...saved, execution: { ...saved.execution, approvalMode: 'ask' } },
+        saved,
+      ),
+    ).toMatchObject({ editorSave: {} });
+  });
+
+  test('a clone, a new Agent seeded from an existing form and a connection alone grant no shared requests', () => {
+    expect(cloneableAgentFields(source).execution).not.toHaveProperty(
+      'sharedTurns',
+    );
+    expect(
+      buildAgentPayload(formFromAgent(source), { isCreating: true }).execution,
+    ).not.toHaveProperty('sharedTurns');
+    expect(
+      buildAgentPayload(
+        formFromAgent({
+          slug: 'writer',
+          execution: { modelConnectionId: 'local-models' },
+        }),
+      ).execution,
+    ).not.toHaveProperty('sharedTurns');
   });
 });
 

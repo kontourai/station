@@ -821,7 +821,14 @@ export function createTaskRoutes(
     // route seam without changing personal mode.
     const service = serviceForRequest(c.req.raw);
     if (!service) return c.json({ success: true, data: [] });
-    const tasks = service.listTasks(c.req.query('projectId'));
+    const rawLimit = c.req.query('limit');
+    if (rawLimit !== undefined && !/^(?:[1-9]\d?|100)$/.test(rawLimit))
+      return c.json(
+        { success: false, error: 'limit must be an integer from 1 to 100' },
+        400,
+      );
+    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+    const tasks = service.listTasks(c.req.query('projectId')).slice(0, limit);
     const workChats = await options.workChatConversations?.(c.req.raw, tasks);
     if (options.isRequestPrincipalCurrent?.(c.req.raw) === false)
       return hostedNotFound(c);
@@ -2832,6 +2839,13 @@ export function createTaskRoutes(
           : {}),
       });
       if (outcome.kind === 'forbidden') return fullAccessRefusal(c);
+      if (outcome.kind === 'failed' && outcome.worktreeRefusal) {
+        const { code, ...details } = outcome.worktreeRefusal;
+        return c.json(
+          { success: false, error: outcome.reason, code, details },
+          409,
+        );
+      }
       if (outcome.kind !== 'dispatched') throw new Error(outcome.reason);
       const data = outcome.result;
       return c.json({ success: true, data });

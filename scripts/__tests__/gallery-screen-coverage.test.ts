@@ -8,6 +8,7 @@ import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
 } from '../../tests/gallery-screen-sources.mjs';
+import { selectGalleryScreens } from '../gallery-pr-selection.mjs';
 import {
   galleryCoverage,
   isGalleryUiPath,
@@ -98,6 +99,24 @@ describe('ui module graph', () => {
 });
 
 describe('gallery screen sources', () => {
+  it('narrows only fully mapped PRs and widens mixed, deleted and shared paths', () => {
+    const paths = [
+      'src-ui/src/views/schedule/automation-page.css',
+      'docs/guides/testing.md',
+    ];
+    const selection = selectGalleryScreens(paths);
+    expect(selection).toContain('schedule');
+    expect(selection).not.toContain('home');
+    for (const path of [
+      'src-ui/src/main.tsx',
+      'src-ui/src/Deleted.tsx',
+      'package.json',
+      'tests/screenshots.spec.ts',
+    ]) {
+      expect(selectGalleryScreens([...paths, path]), path).toBeNull();
+    }
+  }, 60000);
+
   it('names entries the app actually loads from its HTML entry', () => {
     const graph = createUiModuleGraph(process.cwd());
     const reachable = graph.closure(['src-ui/index.html'], {
@@ -177,7 +196,9 @@ describe('gallery screen sources', () => {
   });
 
   it('routes UI source by import closure', () => {
-    expect(isGalleryUiPath('src-ui/src/views/ScheduleView.css')).toBe(true);
+    expect(
+      isGalleryUiPath('src-ui/src/views/schedule/automation-page.css'),
+    ).toBe(true);
     expect(
       isGalleryUiPath('packages/basis-pane/src/SessionInventory.tsx'),
     ).toBe(true);
@@ -185,13 +206,13 @@ describe('gallery screen sources', () => {
     expect(isGalleryUiPath('src-ui/src/lib/queryPersistence.ts')).toBe(false);
     const coverage = galleryCoverage({
       changedPaths: [
-        'src-ui/src/views/ScheduleView.css',
+        'src-ui/src/views/schedule/automation-page.css',
         'docs/guides/testing.md',
       ],
     });
     expect(coverage?.paths).toEqual([
       {
-        path: 'src-ui/src/views/ScheduleView.css',
+        path: 'src-ui/src/views/schedule/automation-page.css',
         scope: 'screens',
         screens: expect.arrayContaining(['schedule', 'overlay-add-job-modal']),
       },

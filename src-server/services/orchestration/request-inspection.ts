@@ -3,8 +3,14 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
+import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
-import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import {
+  inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
+} from '@kontourai/station-shared/input-request';
+import { approvalContentBinding } from './event-content-spill.js';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -57,7 +63,14 @@ type InspectedRequestFact =
   | Exclude<AttentionRequestInspection, { state: 'open' }>;
 
 export function inspectRequestEvent(
-  store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
+  store:
+    | Pick<
+        EventStore,
+        | 'readCurrentRequestEvent'
+        | 'boundToolStartedEvents'
+        | 'resolveCanonicalEventContent'
+      >
+    | undefined,
   reference: AttentionRequestReference,
   expectedProvider?: string,
 ): InspectedRequestFact {
@@ -114,21 +127,64 @@ export function inspectRequestEvent(
     !Number.isFinite(Date.parse(event.createdAt)) ||
     typeof event.title !== 'string' ||
     (event.description !== undefined &&
-      typeof event.description !== 'string') ||
+      typeof event.description !== 'string' &&
+      !isRuntimeEventContentRef(event.description)) ||
     (event.payload !== undefined &&
       (!event.payload ||
         typeof event.payload !== 'object' ||
         Array.isArray(event.payload)))
   )
     return unavailable();
+  const withoutOwnerOnlyChoices = approvalChoicesOutsideOwnerChat(
+    event.allowedDecisions,
+  );
+  const canLoadAllow =
+    withoutOwnerOnlyChoices === undefined ||
+    withoutOwnerOnlyChoices.some((choice) => choice.decision === 'accept');
+  let allowedDecisions = withoutOwnerOnlyChoices;
+  let approvalContentDigest: string | undefined;
+  if (canLoadAllow) {
+    try {
+      const binding = approvalContentBinding(event, (callIds) =>
+        store.boundToolStartedEvents(reference.threadId, callIds),
+      );
+      if (binding.required) {
+        approvalContentDigest = binding.viewedContentDigest;
+        allowedDecisions ??= approvalChoicesOutsideOwnerChat(
+          store.resolveCanonicalEventContent(event).allowedDecisions,
+        );
+      }
+    } catch {
+      return unavailable();
+    }
+  }
   return {
     state: 'open',
     reference,
+    ...(approvalContentDigest ? { approvalContentDigest } : {}),
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
+    ...(allowedDecisions
+      ? {
+          allowedDecisions: allowedDecisions
+            .filter(
+              (choice) =>
+                choice.decision === 'accept' || choice.decision === 'decline',
+            )
+            .map((choice) =>
+              choice.decision === 'accept'
+                ? { ...choice, label: 'Approve once' }
+                : choice,
+            ),
+        }
+      : {}),
+    ...(allowedDecisions &&
+    !allowedDecisions.some((choice) => choice.decision === 'accept')
+      ? { approvalOnceUnavailable: true as const }
+      : {}),
     ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }
@@ -160,6 +216,7 @@ export function readCurrentInputRequest(
   store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
   reference: AttentionRequestReference,
   provider?: string,
+  options?: { includeLink: boolean },
 ): RequestOpenedEvent | null {
   if (!store) return null;
   try {
@@ -179,7 +236,8 @@ export function readCurrentInputRequest(
       event.requestId !== reference.requestId ||
       event.provider !== current.event.provider ||
       (provider !== undefined && event.provider !== provider) ||
-      !inputRequestReference(event, reference.threadId)
+      (!inputRequestReference(event, reference.threadId) &&
+        !(options?.includeLink && inputRequestUrlFromRequestEvent(event)))
     )
       return null;
     return event;

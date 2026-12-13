@@ -1,8 +1,5 @@
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
-import {
-  describeProjectSlugConflict,
-  type ProjectStartIntent,
-} from '@kontourai/station-contracts/project';
+import type { ProjectStartIntent } from '@kontourai/station-contracts/project';
 import {
   applyProjectLayout,
   StationHttpError,
@@ -109,12 +106,14 @@ function wasCreating(creating: boolean, error: unknown): boolean {
  * one sentence for this draft's name. Any other 409 (a retained operation that
  * conflicts, a lost storage race) is not a statement about the name.
  */
-function isTakenNameRefusal(error: unknown, name: string): boolean {
-  return (
-    error instanceof StationHttpError &&
-    error.status === 409 &&
-    error.message === describeProjectSlugConflict(name.trim())
-  );
+function isTakenNameRefusal(error: unknown): boolean {
+  // The creation route answers a taken name with the slug it found taken as
+  // data. The words of the refusal are never read.
+  const data =
+    error instanceof StationHttpError && error.status === 409
+      ? (error.data as { takenSlug?: unknown } | undefined)
+      : undefined;
+  return typeof data?.takenSlug === 'string' && data.takenSlug.length > 0;
 }
 
 /**
@@ -415,7 +414,7 @@ export function useNewProjectSubmit({
         const nameConflict =
           verifySlugAvailability && (await verifySlugAvailability(draft));
         if (nameConflict) {
-          if (attemptedRequestId && isTakenNameRefusal(err, draft.name)) {
+          if (attemptedRequestId && isTakenNameRefusal(err)) {
             try {
               recovery.clear(attemptedRequestId);
             } catch (settleError) {
@@ -430,7 +429,7 @@ export function useNewProjectSubmit({
         // saved setup nothing can have been kept; with one, the saved request
         // is what answers whether it was created, so say no more than before.
         if (!attemptedRequestId) {
-          setError('Not created. Try again in a moment.');
+          setError('Not created.');
           return;
         }
       }

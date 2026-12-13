@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"deliveries polls now list the next due time from the source's current interval, matching the route.","inputs":["docs/reference/cli.md","src-server/routes/operations/automations.ts"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "b73d3e01a6d192bce05b384096a83f950c8dcd7f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"The rule edit route's episode schema now also accepts recurringTaskId and completeOnRecovery, which the contract, runtime and user guide (docs/user/automations.md) already define; the store still validates their pairing. These documents describe rule-update usage, modes and episodes without listing the editable episode fields, so their claims stand.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The rule edit route's episode schema now also accepts recurringTaskId and completeOnRecovery, which the contract, runtime and user guide (docs/user/automations.md) already define; the store still validates their pairing. These documents describe rule-update usage, modes and episodes without listing the editable episode fields, so their claims stand.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The rule edit route's episode schema now also accepts recurringTaskId and completeOnRecovery, which the contract, runtime and user guide (docs/user/automations.md) already define; the store still validates their pairing. These documents describe rule-update usage, modes and episodes without listing the editable episode fields, so their claims stand.","inputs":["src-server/routes/operations/automations.ts"]}
+  ]
+}

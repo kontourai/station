@@ -336,7 +336,9 @@ function selectSnapshotRows(
         (row) =>
           row.lastEventMethod === 'turn.completed' ||
           row.lastEventMethod === 'turn.aborted' ||
-          row.lastEventMethod === 'runtime.error',
+          (row.lastEventMethod === 'runtime.error' &&
+            (row.lifecycleState === undefined ||
+              row.lifecycleState === 'failed')),
       )
       .sort((left, right) =>
         (left.lastEventAt ?? '').localeCompare(right.lastEventAt ?? ''),
@@ -811,11 +813,9 @@ export function applyOrchestrationSnapshot(
       }
       for (const requestId of openIds) {
         if (approvalToasts.has(requestId)) continue;
-        const toastId = toastStore.show(
-          `Approval waiting for request ${requestId}`,
-          threadId,
-          0,
-        );
+        // The id is for the machine; the real toast that replaces this
+        // placeholder names what is being asked.
+        const toastId = toastStore.show('Approval waiting', threadId, 0);
         approvalToasts.set(requestId, toastId);
         placeholders.set(requestId, toastId);
       }

@@ -136,11 +136,13 @@ export function ConversationBoundaryDialogs({
           // A new dialog per fork source: no choice crosses turns.
           key={`${forkSource.id}\0${forkSource.turnId}`}
           title={
-            forkSource.followUp?.mode === 'regenerate'
-              ? 'Regenerate'
-              : forkSource.followUp
-                ? 'Edit and resend'
-                : 'Fork from here'
+            forkSource.relation === 'side-chat'
+              ? 'Open a side chat'
+              : forkSource.followUp?.mode === 'regenerate'
+                ? 'Regenerate'
+                : forkSource.followUp
+                  ? 'Edit and resend'
+                  : 'Fork from here'
           }
           sourceAgentId={forkSource.agentSlug}
           sourceModel={forkSource.model}
@@ -166,6 +168,7 @@ export function ConversationBoundaryDialogs({
           currentAgentId={handoffSession.agentSlug}
           onStage={handoffIsActive ? onStageAgentChange : undefined}
           executionPreset={handoffSource.executionPreset}
+          agentPreset={handoffSource.agentPreset}
           prepareDraft={
             handoffIsActive ? chatInput.prepareOutgoingText : undefined
           }
@@ -212,7 +215,7 @@ export function ConversationBoundaryDialogs({
             }
             // The engine picker has no trigger to return to: the composer.
             requestAnimationFrame(() => {
-              // The trigger can be gone (Run setup closed on a phone, or the
+              // The trigger can be gone (the composer settings closed on a phone, or the
               // engine picker has none): fall back to the composer.
               const trigger = handoffReturnFocusRef.current;
               (trigger?.isConnected
@@ -278,7 +281,7 @@ export function ConversationBoundaryDialogs({
             invalidate(conversationQueries.inventory().queryKey);
             setHandoffSource(null);
             requestAnimationFrame(() => {
-              // The trigger can be gone (Run setup closed on a phone, or the
+              // The trigger can be gone (the composer settings closed on a phone, or the
               // engine picker has none): fall back to the composer.
               const trigger = handoffReturnFocusRef.current;
               (trigger?.isConnected

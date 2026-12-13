@@ -3,8 +3,8 @@
  */
 
 /**
- * #4694: the visible palette entry, the guided empty-query list and the key
- * legend. The pill and the palette are mounted together and connected only
+ * #4694: the visible palette entry; navigation-22: the empty palette (Go to,
+ * Actions, Chats), its phone sheet and the footer's hints. The pill and the palette are mounted together and connected only
  * by the real `open-command-palette` window event, as in the app shell.
  * Touch emulation (a tapped, unfocused button) is covered in
  * `tests/command-palette.spec.ts`; here the explicit trigger is what proves
@@ -16,13 +16,41 @@ import {
   ConnectionsProvider,
 } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
 import {
   emptyQueryGroups,
   type PaletteCommand,
 } from '../components/command-palette-utils';
+
+const startup = vi.hoisted(() => ({
+  active: false,
+  onHandoff: undefined as (() => void) | undefined,
+}));
+
+vi.mock('../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (callback: () => void) => {
+    startup.onHandoff = callback;
+    return () => {
+      startup.onHandoff = undefined;
+    };
+  },
+}));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -46,6 +74,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useAgentsQuery: () => ({ data: sdkData.none }),
   useProjectsQuery: () => ({ data: sdkData.projects }),
   useSkillsQuery: () => ({ data: sdkData.none }),
+  usePersonalLayoutsQuery: () => ({ data: sdkData.none }),
   useMessageSearchQuery: () => ({ data: sdkData.messages }),
   usePluginsQuery: () => ({ data: sdkData.none }),
   useServerCapabilitiesQuery: () => ({ data: undefined }),
@@ -67,7 +96,8 @@ vi.mock('@kontourai/station-sdk/workspace-pane', () => ({
 
 const navigateMock = vi.fn();
 const setProjectMock = vi.fn();
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
     navigate: navigateMock,
     setProject: setProjectMock,
@@ -80,12 +110,16 @@ vi.mock('../contexts/NavigationContext', () => ({
   }),
 }));
 vi.mock('../contexts/RegionModelContext', () => ({}));
+vi.mock('../components/project-sidebar/pill-region-open', () => ({
+  useSidebarPillRegions: () => ({ regions: [], openInRegion: vi.fn() }),
+}));
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => vi.fn(),
   useShowSurfacePage: () => vi.fn(),
 }));
 
 let isMobileMock = false;
+let paletteShortcut: string | undefined;
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: isMobileMock }),
 }));
@@ -102,7 +136,7 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => {
   const registry = () => ({
     getDisplay: (id: string) =>
       id === 'command-palette'
-        ? actual.formatShortcutChord(['cmd'], 'k', true)
+        ? (paletteShortcut ?? actual.formatShortcutChord(['cmd'], 'k', true))
         : '',
     getAllShortcuts: () => [
       {
@@ -111,6 +145,13 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => {
         modifiers: ['cmd'],
         description: 'New chat',
         handler: newChat,
+      },
+      {
+        id: 'app.newLayout',
+        key: 'n',
+        modifiers: ['cmd'],
+        description: 'New project',
+        handler: vi.fn(),
       },
       {
         id: 'app.shortcuts',
@@ -138,17 +179,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { CommandPalette } from '../components/CommandPalette';
 import { CommandPaletteEntry } from '../components/header/CommandPaletteEntry';
 
-function stubFrame() {
-  const frame: { callback: FrameRequestCallback | null } = { callback: null };
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-    frame.callback = cb;
-    return 1;
-  });
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  return frame;
-}
-
-async function renderShell() {
+async function renderShell(chatWorkspace = false) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
     storage: {
@@ -165,10 +196,17 @@ async function renderShell() {
     render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <header>
-            <CommandPaletteEntry />
-          </header>
-          <CommandPalette />
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+              enabled: chatWorkspace,
+            }}
+          >
+            <header>
+              <CommandPaletteEntry />
+            </header>
+            <CommandPalette />
+          </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -198,6 +236,8 @@ const highlighted = () =>
 
 beforeEach(() => {
   isMobileMock = false;
+  paletteShortcut = undefined;
+  startup.active = false;
 });
 
 afterEach(() => {
@@ -209,80 +249,131 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
-  test('the pill opens the palette and Escape returns focus to it', async () => {
-    const frame = stubFrame();
+  test('focuses search when startup releases an already opened palette', async () => {
+    startup.active = true;
     await renderShell();
-    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
-    expect(pill.textContent).toContain('⌘K');
+    const pill = screen.getByRole('button', {
+      name: /^Search or run a command/,
+    });
+    fireEvent.click(pill);
+    const search = within(
+      screen.getByRole('dialog', { name: 'Command palette' }),
+    ).getByRole('combobox');
+
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
+  test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
+    await renderShell();
+    const pill = screen.getByRole('button', {
+      name: 'Search or run a command ⌘K',
+    });
+    expect(pill.textContent).toBe('Search or run a command ⌘K');
+    expect(pill.title).toBe('Search or run a command (⌘K)');
     expect(screen.queryByRole('dialog')).toBeNull();
 
     // A tap need not focus the button; nothing here focuses it.
     expect(document.activeElement).not.toBe(pill);
     fireEvent.click(pill);
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
-
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    act(() => {
-      frame.callback?.(0);
+    const search = within(dialog).getByRole('combobox');
+    const first = within(dialog).getByRole('button', {
+      name: 'Search tasks and messages',
     });
-    expect(document.activeElement).toBe(pill);
+    expect(document.activeElement).toBe(search);
+
+    const user = userEvent.setup();
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(first);
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(first);
+    await user.tab();
+    expect(document.activeElement).toBe(first);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(pill));
+  });
+
+  test('clearing the shortcut leaves the desktop action without a keycap', async () => {
+    paletteShortcut = 'Not set';
+    await renderShell();
+    const label = 'Search or run a command';
+    const pill = screen.getByRole('button', { name: label });
+    expect(pill.textContent).toBe(label);
+    expect(pill.title).toBe(label);
+    expect(pill.querySelector('kbd')).toBeNull();
   });
 
   test('on a phone it is a glyph-only control with the same name', async () => {
     isMobileMock = true;
     await renderShell();
-    const pill = screen.getByRole('button', { name: /^Search or jump to…/ });
+    const pill = screen.getByRole('button', {
+      name: 'Search or run a command',
+    });
     expect(pill.textContent).toBe('');
+    expect(pill.title).toBe('Search or run a command');
     fireEvent.click(pill);
     expect(
       screen.getByRole('dialog', { name: 'Command palette' }),
     ).toBeTruthy();
-    // No keyboard to learn shortcuts for: the shortcut list is not suggested.
-    const suggestions = groupRows('Suggestions');
-    expect(suggestions).toContain('New chat');
-    expect(suggestions).not.toContain('Show keyboard shortcuts');
+    // No keyboard to learn shortcuts for, and no footer to teach them: the
+    // palette is a one-column bottom sheet (navigation-22).
+    expect(groupRows('Actions')).toContain('New chat');
+    expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
+    // ...and no row shows a chord either: the keys are hidden together.
+    expect(document.querySelector('.command-palette__key')).toBeNull();
+    expect(document.querySelector('.command-palette--sheet')).not.toBeNull();
+    expect(
+      document.querySelector('.command-palette__group-rows--columns'),
+    ).toBeNull();
   });
 });
 
-describe('CommandPalette empty query (#4694)', () => {
-  test('shows Suggestions, Recent and Places, navigable in drawn order', async () => {
-    commandFrecencyStorage.record('project:alpha');
+describe('CommandPalette empty query (navigation-22)', () => {
+  test('shows Go to then Actions, in two columns, navigable in drawn order', async () => {
     await renderShell();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
+      screen.getByRole('button', { name: /^Search or run a command/ }),
     );
 
-    const labels = sectionLabels();
-    expect(labels.slice(0, 3)).toEqual(['Suggestions', 'Recent', 'Places']);
-    // The rest of the index stays browsable after the guided sections, and
-    // a row shown above is not repeated below.
-    expect(labels).toContain('Actions');
+    expect(sectionLabels()).toEqual(['Go to', 'Actions']);
+    // Go to and Actions run in two columns where there is room.
+    expect(
+      document.querySelectorAll('.command-palette__group-rows--columns'),
+    ).toHaveLength(2);
+    expect(groupRows('Go to')).toContain('Alpha');
+    // The rest of the index is found by typing: no Suggestions, Recent or
+    // Places, and no "Commands" group of every registered shortcut.
+    expect(sectionLabels()).not.toContain('Suggestions');
+    expect(sectionLabels()).not.toContain('Recent');
+    expect(sectionLabels()).not.toContain('Places');
+    expect(sectionLabels()).not.toContain('Commands');
     expect(
       screen
         .getAllByRole('option')
         .filter((option) => option.textContent?.startsWith('Alpha')),
     ).toHaveLength(1);
 
-    expect(groupRows('Suggestions')).toEqual([
-      'New chat',
-      'New Board',
-      'Show keyboard shortcuts',
-    ]);
     const listbox = screen.getByRole('listbox');
-    const suggestion = within(listbox).getByRole('option', {
+    const newChatRow = within(listbox).getByRole('option', {
       name: /New chat/,
     });
-    expect(suggestion.querySelector('kbd')?.textContent).toMatch(
+    expect(newChatRow.querySelector('kbd')?.textContent).toMatch(
       /^(⌘T|Ctrl\+T)$/,
     );
 
-    // The first row is the first suggestion; one step down is the Recent
-    // project, and Enter runs exactly the highlighted row.
-    expect(highlighted()).toContain('New chat');
+    // The first row is Home; ArrowDown walks the rows in the order drawn, and
+    // Enter runs exactly the highlighted row.
+    expect(highlighted()).toContain('Home');
     const dialog = screen.getByRole('dialog');
     let guard = 0;
-    while (!highlighted()?.startsWith('Alpha') && guard++ < 10) {
+    while (!highlighted()?.startsWith('Alpha') && guard++ < 40) {
       fireEvent.keyDown(dialog, { key: 'ArrowDown' });
     }
     expect(highlighted()).toMatch(/^Alpha/);
@@ -291,27 +382,56 @@ describe('CommandPalette empty query (#4694)', () => {
     expect(newChat).not.toHaveBeenCalled();
   });
 
-  test('a typed query replaces the guided sections', async () => {
-    await renderShell();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
-    );
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'alpha' },
-    });
-    expect(sectionLabels()).not.toContain('Suggestions');
-    expect(sectionLabels()).not.toContain('Places');
-  });
+  test.each([true, false])(
+    'a typed query replaces the empty groups with Chat workspace %s',
+    async (chatWorkspace) => {
+      await renderShell(chatWorkspace);
+      fireEvent.click(
+        screen.getByRole('button', { name: /^Search or run a command/ }),
+      );
+      expect(sectionLabels()).toContain('Go to');
+      expect(
+        screen.getByRole('button', {
+          name: 'Search tasks and messages',
+        }),
+      ).toBeTruthy();
 
-  test('shows the palette key legend', async () => {
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'alpha' },
+      });
+      const results = within(screen.getByRole('listbox'));
+      expect(results.getAllByRole('option')[0]).toBe(
+        results.getByRole('option', { name: /^Alpha/ }),
+      );
+      if (chatWorkspace) {
+        expect(
+          results.queryByRole('option', { name: /^Ask Station/ }),
+        ).toBeNull();
+      } else {
+        expect(results.getAllByRole('option').at(-1)?.textContent).toBe(
+          'Ask Station about “alpha”',
+        );
+      }
+      expect(sectionLabels()).toEqual([]);
+      expect(
+        document.querySelector('.command-palette__group-rows--columns'),
+      ).toBeNull();
+    },
+  );
+
+  test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();
     fireEvent.click(
-      screen.getByRole('button', { name: /^Search or jump to…/ }),
+      screen.getByRole('button', { name: /^Search or run a command/ }),
     );
     const legend = screen.getByRole('list', { name: 'Palette keys' });
     expect(legend.textContent).toContain('Move');
-    expect(legend.textContent).toContain('Open');
-    expect(legend.textContent).toContain('Esc');
+    expect(legend.textContent).toContain('Open beside');
+    expect(legend.textContent).toContain('for actions only');
+    // Esc is named once, on the search field.
+    expect(document.querySelector('.command-palette__key')?.textContent).toBe(
+      'esc',
+    );
   });
 });
 
@@ -324,62 +444,61 @@ describe('emptyQueryGroups', () => {
     ...extra,
   });
   const commands = [
-    command('command:dock.newChat', 'Commands'),
-    command('command:off', 'Commands', { disabled: true }),
-    command('action:new-board', 'Actions'),
-    command('nav:home', 'Navigation'),
-    command('nav:agents', 'Navigation'),
-    command('project:a', 'Projects'),
-    command('project:b', 'Projects'),
+    command('command:dock.newChat', 'Actions'),
+    command('command:app.newLayout', 'Actions'),
+    command('command:off', 'Actions', { disabled: true }),
+    command('action:add-provider', 'Actions'),
+    command('action:troubleshoot', 'Actions'),
+    command('nav:settings', 'Go to', { goToOrder: 140 }),
+    command('nav:home', 'Go to', { goToOrder: 10 }),
+    command('nav:developer', 'Go to'),
+    command('project:a', 'Go to', { goToOrder: 30 }),
+    command('project:b', 'Go to', { goToOrder: 30 }),
+    command('app:x', 'Go to', { goToOrder: 40 }),
+    command('chat:1', 'Chats'),
     command('message:x', 'Messages'),
   ];
 
-  test('orders sections, skips unavailable suggestions and lists each row once', () => {
-    const groups = emptyQueryGroups(
-      commands,
-      [
-        { commandId: 'project:a', count: 1, lastUsedAt: 1 },
-        { commandId: 'project:b', count: 1, lastUsedAt: 2 },
-        { commandId: 'nav:agents', count: 4, lastUsedAt: 3 },
-        { commandId: 'message:x', count: 1, lastUsedAt: 4 },
-        { commandId: 'gone', count: 1, lastUsedAt: 5 },
-      ],
-      ['command:off', 'command:dock.newChat', 'missing'],
-    );
+  test('orders Go to by place, leads Actions with the common ones, and lists each row once', () => {
     expect(
-      groups.map((group) => [group.label, group.commands.map((row) => row.id)]),
+      emptyQueryGroups(commands).map((group) => [
+        group.label,
+        group.commands.map((row) => row.id),
+      ]),
     ).toEqual([
-      ['Suggestions', ['command:dock.newChat']],
-      ['Recent', ['nav:agents', 'project:b', 'project:a']],
-      ['Places', ['nav:home']],
-      ['Commands', ['command:off']],
-      ['Actions', ['action:new-board']],
-      ['Messages', ['message:x']],
+      [
+        'Go to',
+        ['nav:home', 'project:a', 'project:b', 'app:x', 'nav:settings'],
+      ],
+      [
+        'Actions',
+        [
+          'command:dock.newChat',
+          'command:app.newLayout',
+          'action:add-provider',
+        ],
+      ],
+      ['Chats', ['chat:1']],
     ]);
   });
 
-  test('omits Recent without history and caps it at five', () => {
-    expect(
-      emptyQueryGroups(commands, []).map((group) => group.label),
-    ).not.toContain('Recent');
-    const many = Array.from({ length: 7 }, (_, index) =>
-      command(`project:${index}`, 'Projects'),
+  test('leaves out what is found by typing, and caps Chats at six', () => {
+    const rows = emptyQueryGroups(commands).flatMap((group) =>
+      group.commands.map((row) => row.id),
     );
-    const recent = emptyQueryGroups(
-      many,
-      many.map((row, index) => ({
-        commandId: row.id,
-        count: 1,
-        lastUsedAt: index,
-      })),
-      [],
-    ).find((group) => group.label === 'Recent');
-    expect(recent?.commands.map((row) => row.id)).toEqual([
-      'project:6',
-      'project:5',
-      'project:4',
-      'project:3',
-      'project:2',
-    ]);
+    expect(rows).not.toContain('nav:developer');
+    expect(rows).not.toContain('action:troubleshoot');
+    expect(rows).not.toContain('message:x');
+
+    const many = Array.from({ length: 9 }, (_, index) =>
+      command(`chat:${index}`, 'Chats'),
+    );
+    expect(
+      emptyQueryGroups(many).find((group) => group.label === 'Chats')?.commands,
+    ).toHaveLength(6);
+  });
+
+  test('is empty when there is nothing to list', () => {
+    expect(emptyQueryGroups([])).toEqual([]);
   });
 });

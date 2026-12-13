@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { deviceSettingsStub } from './device-settings-browser-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
@@ -17,8 +18,6 @@ const controls: Plugin = {
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      DeviceSettingsContext:
-        'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"});',
       KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
@@ -76,7 +75,7 @@ test('the composer’s context meter has a visible track and fill in the control
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `,
-    [controls],
+    [deviceSettingsStub, controls],
   );
   try {
     // Design tokens: the ring's track stroke is a token, unset without them.

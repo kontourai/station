@@ -1,0 +1,7 @@
+{
+  "revision": "73225ca8074583141469a3d235bfa7ea39326a79",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md and contracts.md changes are limited to the endpoint-check loopback rule and stale-answer handling; no glossary term or label changed.","inputs":["docs/glossary.md","docs/reference/connect.md","docs/reference/contracts.md"]}
+  ]
+}

@@ -34,8 +34,7 @@ describe('DestinationRegistry', () => {
     ).toEqual([
       'home',
       'agents',
-      'guidance-commands',
-      'guidance-skills',
+      'skills',
       'customize',
       'engines',
       'providers',
@@ -63,8 +62,7 @@ describe('DestinationRegistry', () => {
     ).toEqual([
       'home',
       'agents',
-      'guidance-commands',
-      'guidance-skills',
+      'skills',
       'customize',
       'engines',
       'providers',
@@ -84,6 +82,71 @@ describe('DestinationRegistry', () => {
       'settings-device',
       'profile',
     ]);
+  });
+
+  // navigation-22 2 and 3: Go to, listed against the registry and nothing
+  // else. The order is the design's; projects (30) and apps (40) are rows the
+  // palette adds from live data, so no destination may take their places.
+  test('Go to lists the design’s destinations in order, and no retired entry', () => {
+    const goTo = APP_DESTINATION_REGISTRY.getPalette(
+      new Set([DEVELOPER_TOOLS_FLAG]),
+    )
+      .filter((destination) => destination.palette?.goTo)
+      .sort((a, b) => a.palette!.goTo!.order - b.palette!.goTo!.order);
+
+    expect(goTo.map((destination) => destination.id)).toEqual([
+      'home',
+      'schedule',
+      'customize',
+      'agents',
+      'skills',
+      'engines',
+      'providers',
+      'tools',
+      'knowledge',
+      'station',
+      'plugins',
+      'settings',
+    ]);
+    expect(
+      goTo.map((destination) => destination.palette!.goTo!.order),
+    ).not.toEqual(expect.arrayContaining([30]));
+    expect(
+      goTo.map((destination) => destination.palette!.goTo!.order),
+    ).not.toEqual(expect.arrayContaining([40]));
+    // Retired or typed-only: none of these is a Go to row.
+    const ids = goTo.map((destination) => destination.id);
+    for (const retired of [
+      'registry',
+      'connections',
+      'computers',
+      'notifications',
+      'feature-previews',
+      'developer',
+      'monitoring',
+      'appearance',
+      'profile',
+    ]) {
+      expect(ids, `${retired} is not a Go to row`).not.toContain(retired);
+    }
+    // The routes are the design's: Discover is Apps, Customize's items are
+    // its own pages, and the Station page is /station.
+    expect(
+      Object.fromEntries(
+        goTo.map((destination) => [destination.id, destination.route]),
+      ),
+    ).toMatchObject({
+      home: '/',
+      schedule: '/automations',
+      customize: '/customize',
+      engines: '/customize/engines',
+      providers: '/customize/providers',
+      tools: '/customize/tools',
+      knowledge: '/customize/knowledge',
+      station: '/station',
+      plugins: '/apps',
+      settings: '/settings',
+    });
   });
 
   // #2059 acceptance: "Every removed destination remains reachable from the
@@ -122,7 +185,7 @@ describe('DestinationRegistry', () => {
     );
     for (const route of [
       '/agents',
-      '/guidance',
+      '/skills',
       // Connections was entered at its Engines section.
       '/customize/engines',
       // Plugins is Apps, which has no Customize item either.
@@ -186,12 +249,12 @@ describe('DestinationRegistry', () => {
         route: '/agents',
       },
       {
-        id: 'guidance',
+        id: 'skills',
         group: 'your-agents',
         order: 20,
         label: 'Skills',
         // Straight to the tab, so opening Skills is one history entry.
-        route: '/guidance?tab=skills',
+        route: '/skills',
       },
       {
         id: 'engines',
@@ -240,7 +303,7 @@ describe('DestinationRegistry', () => {
       ).map((entry) => entry.id),
     ).toEqual([
       'agents',
-      'guidance',
+      'skills',
       'engines',
       'providers',
       'tools',
@@ -255,7 +318,7 @@ describe('DestinationRegistry', () => {
       [{ type: 'customize' }, 'customize'],
       [{ type: 'agents' }, 'agents'],
       [{ type: 'agent-edit', slug: 'planner' }, 'agents'],
-      [{ type: 'guidance' }, 'guidance'],
+      [{ type: 'guidance' }, 'skills'],
       [{ type: 'connections-engines' }, 'engines'],
       [{ type: 'connections-engine-edit', id: 'claude' }, 'engines'],
       [{ type: 'connections-engine-new', providerId: 'custom' }, 'engines'],
@@ -708,15 +771,10 @@ describe('DestinationRegistry', () => {
     },
   );
 
-  // Playbooks are Skills. The palette entry that named the retired concept is
-  // gone; the one that replaced it keeps the retired words as KEYWORDS, so
-  // someone who learned "playbooks" still finds the surface while reading the
-  // one noun that survives.
-  // Palette membership (Commands in, Playbooks out) is the exact inventory
-  // above; this pins only what that inventory cannot see.
-  test('the retired Playbooks palette entry is replaced by Commands', () => {
-    const commands = APP_DESTINATION_REGISTRY.get('guidance-commands');
-    expect(commands?.label()).toBe('Commands');
-    expect(commands?.keywords).toContain('playbooks');
+  test('the retired palette names all lead to Skills', () => {
+    const skills = APP_DESTINATION_REGISTRY.get('skills');
+    expect(skills?.label()).toBe('Skills');
+    expect(skills?.keywords).toContain('playbooks');
+    expect(APP_DESTINATION_REGISTRY.get('guidance-commands')).toBe(skills);
   });
 });

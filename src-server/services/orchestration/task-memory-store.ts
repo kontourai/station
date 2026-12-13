@@ -26,6 +26,7 @@ import {
   type TaskMemoryAuthor,
   type TaskMemoryRecord,
   type TaskMemoryRefusal,
+  type TaskRecordAutomationMark,
   type TaskRecordImportance,
   type TaskRecordKind,
   type TaskRecordWrite,
@@ -46,6 +47,22 @@ interface WriteContext extends TaskMemoryIncarnation {
   /** The caller's authority, re-checked inside the write transaction. */
   readonly beforeCommit?: () => boolean;
 }
+
+/**
+ * The automation runtime's write of its own question (#5869). `mark` names
+ * the run and the wait; `write` asks, answers or retires that question.
+ */
+export interface AutomationQuestionWrite extends WriteContext {
+  readonly key: string;
+  readonly mark: TaskRecordAutomationMark;
+  readonly write:
+    | { readonly text: string }
+    | { readonly action: 'answer'; readonly text: string }
+    | { readonly action: 'retire'; readonly reason: string };
+}
+
+/** Open questions one automation run may have on a Task at once. */
+const AUTOMATION_QUESTION_SLOTS = 1;
 
 export type TaskSummaryUpdateResult =
   | {
@@ -213,6 +230,29 @@ export interface TaskMemoryStore {
   writeRecord(
     input: WriteContext & { readonly write: TaskRecordWrite },
   ): TaskRecordWriteResult;
+  /**
+   * #5869: an automation run's own question, written and marked as the
+   * run's ({@link TaskRecordAutomationMark}). This is the only write that
+   * sets the mark and the only one a marked question accepts; no route,
+   * tool or import calls it, only the automation runtime. It never touches
+   * a record it did not write. The question has its own slot (one open per
+   * run): it is neither blocked by nor counted against the ordinary cap on
+   * open questions, so a Task full of open questions still shows it.
+   */
+  writeAutomationQuestion(
+    input: AutomationQuestionWrite,
+  ): TaskRecordWriteResult;
+  /**
+   * #5869: open questions that automation runs wrote, across Tasks, oldest
+   * first, at most `limit`. The automation runtime reads it to close a
+   * question whose run has settled or moved on, separately from settling
+   * the run.
+   */
+  listOpenAutomationQuestions(limit?: number): {
+    projectId: string;
+    incarnation: TaskMemoryIncarnation;
+    record: TaskMemoryRecord;
+  }[];
   /** The newest version of every key, in the order keys were first set. */
   listRecords(input: TaskMemoryIncarnation): TaskMemoryRecord[];
   /** Every version of one record, oldest first. */
@@ -301,10 +341,13 @@ interface RecordRow {
   importance: TaskRecordImportance;
   text: string;
   answer: string | null;
+  keep_in_brief: number;
   reason: string | null;
   author_kind: 'session' | 'person';
   author_id: string;
   created_at: string;
+  automation_run_id: string | null;
+  automation_wait_id: string | null;
 }
 
 interface DismissalRow {
@@ -385,18 +428,35 @@ function recordFromRow(row: RecordRow): TaskMemoryRecord {
     state: row.state,
     importance: row.importance,
     text: row.text,
+    ...(row.keep_in_brief ? { keepInBrief: true as const } : {}),
     ...(row.answer !== null ? { answer: row.answer } : {}),
     ...(row.reason !== null ? { reason: row.reason } : {}),
     author: authorOf(row.author_kind, row.author_id),
     createdAt: row.created_at,
+    ...(row.automation_run_id !== null && row.automation_wait_id !== null
+      ? {
+          automation: {
+            runId: row.automation_run_id,
+            waitId: row.automation_wait_id,
+          },
+        }
+      : {}),
   };
 }
 
 const SUMMARY_COLUMNS =
   'task_id, revision, text, author_kind, author_id, created_at';
+/** Whether `v` is a question an automation run wrote (see `markOf`). */
+const AUTOMATION_MARK_OF_V = `FROM task_record_automation_marks m
+   WHERE v.kind = 'question' AND m.task_id = v.task_id
+     AND m.task_created_at = v.task_created_at AND m.record_key = v.record_key`;
 const RECORD_COLUMNS = `v.task_id, v.kind, v.record_key, v.version, v.action,
   v.state, v.importance, v.text, v.answer, v.reason, v.author_kind,
-  v.author_id, v.created_at`;
+  v.author_id, v.created_at, EXISTS (SELECT 1 FROM task_brief_answers a
+    WHERE a.task_id = v.task_id AND a.task_created_at = v.task_created_at
+      AND a.ordinal = v.ordinal) AS keep_in_brief,
+  (SELECT m.run_id ${AUTOMATION_MARK_OF_V}) AS automation_run_id,
+  (SELECT m.wait_id ${AUTOMATION_MARK_OF_V}) AS automation_wait_id`;
 /** The newest version of each key: the record itself. */
 const IS_CURRENT_VERSION = `v.version = (SELECT MAX(w.version)
     FROM task_record_versions w
@@ -421,6 +481,13 @@ export function createSqliteTaskMemoryStore(
   );
   db.exec(
     `CREATE TABLE IF NOT EXISTS task_question_wake_routes(client_turn_id TEXT PRIMARY KEY,task_id TEXT NOT NULL,task_created_at TEXT NOT NULL,record_key TEXT NOT NULL,version INTEGER NOT NULL,action TEXT NOT NULL,owner_user_id TEXT NOT NULL,conversation_id TEXT NOT NULL);`,
+  );
+  // #5869: which question records an automation run wrote. A row here, not
+  // the shape of a key, is what makes a question the run's own. Written only
+  // by `writeAutomationQuestion`, with the record's first version; a record
+  // without a row is an ordinary one, whatever its key.
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS task_record_automation_marks(task_id TEXT NOT NULL,task_created_at TEXT NOT NULL,record_key TEXT NOT NULL,run_id TEXT NOT NULL CHECK(length(run_id)=64),wait_id TEXT NOT NULL CHECK(length(wait_id)=32),PRIMARY KEY(task_id,task_created_at,record_key));`,
   );
 
   /** Runs `body` in one IMMEDIATE transaction after the authority re-check. */
@@ -476,6 +543,7 @@ export function createSqliteTaskMemoryStore(
     return row ? recordFromRow(row) : undefined;
   };
 
+  /** Live records of a kind that count against its cap: the ordinary ones. */
   const liveCount = (input: TaskMemoryIncarnation, kind: TaskRecordKind) =>
     Number(
       (
@@ -483,9 +551,50 @@ export function createSqliteTaskMemoryStore(
           .prepare(
             `SELECT COUNT(*) AS count FROM task_record_versions v
               WHERE v.task_id = ? AND v.task_created_at = ? AND v.kind = ?
-                AND v.state IN ('active', 'open') AND ${IS_CURRENT_VERSION}`,
+                AND v.state IN ('active', 'open') AND ${IS_CURRENT_VERSION}
+                AND NOT EXISTS (SELECT 1 ${AUTOMATION_MARK_OF_V})`,
           )
           .get(input.taskId, input.taskCreatedAt, kind) as { count: number }
+      ).count,
+    );
+
+  /** The mark on a question record, when an automation run wrote it. */
+  const markOf = (
+    input: TaskMemoryIncarnation,
+    key: string,
+  ): TaskRecordAutomationMark | undefined => {
+    const row = db
+      .prepare(
+        `SELECT run_id, wait_id FROM task_record_automation_marks
+          WHERE task_id = ? AND task_created_at = ? AND record_key = ?`,
+      )
+      .get(input.taskId, input.taskCreatedAt, key) as
+      | { run_id: string; wait_id: string }
+      | undefined;
+    return row ? { runId: row.run_id, waitId: row.wait_id } : undefined;
+  };
+
+  /** Open questions `runId` has on the Task under any key but `key`. */
+  const runOpenQuestions = (
+    input: TaskMemoryIncarnation,
+    runId: string,
+    key: string,
+  ) =>
+    Number(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS count FROM task_record_versions v
+               JOIN task_record_automation_marks m ON m.task_id = v.task_id
+                AND m.task_created_at = v.task_created_at
+                AND m.record_key = v.record_key
+              WHERE v.task_id = ? AND v.task_created_at = ?
+                AND v.kind = 'question' AND v.state = 'open'
+                AND ${IS_CURRENT_VERSION} AND m.run_id = ? AND v.record_key <> ?`,
+          )
+          .get(input.taskId, input.taskCreatedAt, runId, key) as {
+          count: number;
+        }
       ).count,
     );
 
@@ -502,6 +611,159 @@ export function createSqliteTaskMemoryStore(
         )
         .all(input.taskId, input.taskCreatedAt) as RecordRow[]
     ).map(recordFromRow);
+
+  /**
+   * Appends one version of a record. `mark` is set only by
+   * `writeAutomationQuestion`: with it the write is the automation
+   * runtime's own question, without it an ordinary record write.
+   */
+  const appendVersion = (
+    input: WriteContext,
+    write: TaskRecordWrite & { action: TaskMemoryRecord['action'] },
+    mark: TaskRecordAutomationMark | undefined,
+  ) =>
+    transact<TaskRecordWriteResult>(input.beforeCommit, () => {
+      const refuse = (refusal: TaskMemoryRefusal) => ({
+        commit: false,
+        value: { kind: 'refused' as const, refusal },
+      });
+      const previous = currentRecord(input, write.kind, write.key);
+      // #5869: a question an automation run wrote takes only that run's own
+      // writes for the same wait, and the run's write never takes over a
+      // record it did not write. The mark decides, never the key.
+      const marked =
+        write.kind === 'question' ? markOf(input, write.key) : undefined;
+      if (
+        mark
+          ? previous
+            ? marked?.runId !== mark.runId || marked.waitId !== mark.waitId
+            : marked !== undefined
+          : marked !== undefined
+      )
+        return refuse({ kind: 'automation-question' });
+      let next: Omit<TaskMemoryRecord, 'taskId' | 'author' | 'createdAt'>;
+      if (write.action === 'set') {
+        // A key that is not live takes a slot; superseding a live key does not.
+        if (!previous || !isLiveTaskRecord(previous)) {
+          // The run's question has its own slot, outside the ordinary cap.
+          const limit = mark ? AUTOMATION_QUESTION_SLOTS : caps[write.kind];
+          const used = mark
+            ? runOpenQuestions(input, mark.runId, write.key)
+            : liveCount(input, write.kind);
+          if (used >= limit)
+            return refuse({
+              kind: 'live-cap',
+              recordKind: write.kind,
+              limit,
+            });
+        }
+        next = {
+          kind: write.kind,
+          key: write.key,
+          version: (previous?.version ?? 0) + 1,
+          action: 'set',
+          state: write.kind === 'question' ? 'open' : 'active',
+          importance:
+            write.importance ??
+            previous?.importance ??
+            TASK_RECORD_DEFAULT_IMPORTANCE[write.kind],
+          text: write.text!,
+        };
+      } else if (!previous) {
+        return refuse({ kind: 'record-missing' });
+      } else if (write.action === 'answer') {
+        if (previous.state !== 'open')
+          return refuse({ kind: 'question-not-open', state: previous.state });
+        if (
+          write.expectedVersion !== undefined &&
+          previous.version !== write.expectedVersion
+        )
+          return refuse({ kind: 'question-version-changed' });
+        next = {
+          kind: write.kind,
+          key: write.key,
+          version: previous.version + 1,
+          action: 'answer',
+          state: 'answered',
+          importance: previous.importance,
+          text: previous.text,
+          answer: write.text!,
+          ...(write.keepInBrief ? { keepInBrief: true as const } : {}),
+        };
+      } else {
+        if (previous.state === 'retired')
+          return refuse({ kind: 'record-retired' });
+        next = {
+          kind: write.kind,
+          key: write.key,
+          version: previous.version + 1,
+          action: 'retire',
+          state: 'retired',
+          importance: previous.importance,
+          text: previous.text,
+          reason: write.reason!,
+        };
+      }
+      const record: TaskMemoryRecord = {
+        taskId: input.taskId,
+        ...next,
+        author: input.author,
+        createdAt: now().toISOString(),
+        ...(mark ? { automation: mark } : {}),
+      };
+      const ordinal =
+        Number(
+          (
+            db
+              .prepare(
+                `SELECT COALESCE(MAX(ordinal), 0) AS last
+                   FROM task_record_versions
+                  WHERE task_id = ? AND task_created_at = ?`,
+              )
+              .get(input.taskId, input.taskCreatedAt) as { last: number }
+          ).last,
+        ) + 1;
+      db.prepare(
+        `INSERT INTO task_record_versions (project_id, task_id,
+           task_created_at, ordinal, kind, record_key, version, action, state,
+           importance, text, answer, reason, author_kind, author_id,
+           created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        input.projectId,
+        input.taskId,
+        input.taskCreatedAt,
+        ordinal,
+        record.kind,
+        record.key,
+        record.version,
+        record.action,
+        record.state,
+        record.importance,
+        record.text,
+        record.answer ?? null,
+        record.reason ?? null,
+        input.author.kind,
+        authorId(input.author),
+        record.createdAt,
+      );
+      if (record.keepInBrief)
+        db.prepare(
+          'INSERT INTO task_brief_answers(task_id, task_created_at, ordinal) VALUES (?, ?, ?)',
+        ).run(input.taskId, input.taskCreatedAt, ordinal);
+      if (mark && !previous)
+        db.prepare(
+          `INSERT INTO task_record_automation_marks (task_id, task_created_at,
+             record_key, run_id, wait_id) VALUES (?, ?, ?, ?, ?)`,
+        ).run(
+          input.taskId,
+          input.taskCreatedAt,
+          write.key,
+          mark.runId,
+          mark.waitId,
+        );
+      return { commit: true, value: { kind: 'recorded', record } };
+    });
 
   /** Live records ordered by when their current version was written. */
   const liveByRecency = (input: TaskMemoryIncarnation) =>
@@ -680,6 +942,7 @@ export function createSqliteTaskMemoryStore(
           AND a.record_key=v.record_key AND a.version=v.version AND a.action=v.action
         LEFT JOIN task_question_wake_retries r ON r.task_id=v.task_id AND r.task_created_at=v.task_created_at AND r.record_key=v.record_key AND r.version=v.version AND r.action=v.action
         WHERE v.kind='question' AND (v.action='answer' OR (v.action='set' AND v.author_kind='session')) AND a.task_id IS NULL
+        AND NOT EXISTS (SELECT 1 ${AUTOMATION_MARK_OF_V})
         AND (r.next_at IS NULL OR r.next_at<=?) ORDER BY v.created_at,v.task_id,v.ordinal LIMIT ?`)
           .all(now().getTime(), bound) as (RecordRow & {
           task_created_at: string;
@@ -718,114 +981,66 @@ export function createSqliteTaskMemoryStore(
     writeRecord(input) {
       const checked = checkTaskRecordWrite(input.write);
       if (!checked.ok) return { kind: 'refused', refusal: checked.refusal };
-      const write = checked.write;
-      return transact<TaskRecordWriteResult>(input.beforeCommit, () => {
-        const refuse = (refusal: TaskMemoryRefusal) => ({
-          commit: false,
-          value: { kind: 'refused' as const, refusal },
-        });
-        const previous = currentRecord(input, write.kind, write.key);
-        let next: Omit<TaskMemoryRecord, 'taskId' | 'author' | 'createdAt'>;
-        if (write.action === 'set') {
-          // A key that is not live takes a slot; superseding a live key does not.
-          if (!previous || !isLiveTaskRecord(previous)) {
-            const limit = caps[write.kind];
-            if (liveCount(input, write.kind) >= limit)
-              return refuse({
-                kind: 'live-cap',
-                recordKind: write.kind,
-                limit,
-              });
-          }
-          next = {
-            kind: write.kind,
-            key: write.key,
-            version: (previous?.version ?? 0) + 1,
-            action: 'set',
-            state: write.kind === 'question' ? 'open' : 'active',
-            importance:
-              write.importance ??
-              previous?.importance ??
-              TASK_RECORD_DEFAULT_IMPORTANCE[write.kind],
-            text: write.text!,
-          };
-        } else if (!previous) {
-          return refuse({ kind: 'record-missing' });
-        } else if (write.action === 'answer') {
-          if (previous.state !== 'open')
-            return refuse({ kind: 'question-not-open', state: previous.state });
-          next = {
-            kind: write.kind,
-            key: write.key,
-            version: previous.version + 1,
-            action: 'answer',
-            state: 'answered',
-            importance: previous.importance,
-            text: previous.text,
-            answer: write.text!,
-          };
-        } else {
-          if (previous.state === 'retired')
-            return refuse({ kind: 'record-retired' });
-          next = {
-            kind: write.kind,
-            key: write.key,
-            version: previous.version + 1,
-            action: 'retire',
-            state: 'retired',
-            importance: previous.importance,
-            text: previous.text,
-            reason: write.reason!,
-          };
-        }
-        const record: TaskMemoryRecord = {
+      // Only the fields named here are read: nothing sent beside or inside
+      // the write can mark the record as an automation run's.
+      return appendVersion(
+        {
+          projectId: input.projectId,
           taskId: input.taskId,
-          ...next,
+          taskCreatedAt: input.taskCreatedAt,
           author: input.author,
-          createdAt: now().toISOString(),
-        };
-        const ordinal =
-          Number(
-            (
-              db
-                .prepare(
-                  `SELECT COALESCE(MAX(ordinal), 0) AS last
-                     FROM task_record_versions
-                    WHERE task_id = ? AND task_created_at = ?`,
-                )
-                .get(input.taskId, input.taskCreatedAt) as { last: number }
-            ).last,
-          ) + 1;
-        db.prepare(
-          `INSERT INTO task_record_versions (project_id, task_id,
-             task_created_at, ordinal, kind, record_key, version, action, state,
-             importance, text, answer, reason, author_kind, author_id,
-             created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(
-          input.projectId,
-          input.taskId,
-          input.taskCreatedAt,
-          ordinal,
-          record.kind,
-          record.key,
-          record.version,
-          record.action,
-          record.state,
-          record.importance,
-          record.text,
-          record.answer ?? null,
-          record.reason ?? null,
-          input.author.kind,
-          authorId(input.author),
-          record.createdAt,
-        );
-        return { commit: true, value: { kind: 'recorded', record } };
+          ...(input.beforeCommit ? { beforeCommit: input.beforeCommit } : {}),
+        },
+        checked.write,
+        undefined,
+      );
+    },
+
+    writeAutomationQuestion(input) {
+      if (
+        !/^[0-9a-f]{64}$/.test(input.mark.runId) ||
+        !/^[0-9a-f]{32}$/.test(input.mark.waitId)
+      )
+        throw new Error('An automation question names its run and wait.');
+      const checked = checkTaskRecordWrite({
+        kind: 'question',
+        key: input.key,
+        ...input.write,
+      });
+      if (!checked.ok) return { kind: 'refused', refusal: checked.refusal };
+      return appendVersion(input, checked.write, {
+        runId: input.mark.runId,
+        waitId: input.mark.waitId,
       });
     },
 
-    listRecords,
+    listOpenAutomationQuestions(limit = 256) {
+      const bound = Math.min(256, Math.max(1, Math.trunc(limit)));
+      return (
+        db
+          .prepare(
+            `SELECT ${RECORD_COLUMNS}, v.task_created_at, v.project_id
+               FROM task_record_versions v
+              WHERE v.kind = 'question' AND v.state = 'open'
+                AND ${IS_CURRENT_VERSION}
+                AND EXISTS (SELECT 1 ${AUTOMATION_MARK_OF_V})
+              ORDER BY v.created_at, v.task_id, v.ordinal LIMIT ?`,
+          )
+          .all(bound) as (RecordRow & {
+          task_created_at: string;
+          project_id: string;
+        })[]
+      ).map((row) => ({
+        projectId: row.project_id,
+        incarnation: {
+          taskId: row.task_id,
+          taskCreatedAt: row.task_created_at,
+        },
+        record: recordFromRow(row),
+      }));
+    },
 
+    listRecords,
     listRecordVersions(input) {
       return (
         db

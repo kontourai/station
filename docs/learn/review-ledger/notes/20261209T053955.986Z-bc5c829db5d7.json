@@ -1,0 +1,39 @@
+{
+  "revision": "407e8e889de2e1c4e487a0b5234e88aff62807a2",
+
+  "notes": [
+    {"path":"docs/reference/env-vars.md","note":"#6059 review follow-up: STATION_PUBLISH_ACTIVE_LOCAL row now says the sidecar's record replaces any existing record (the desktop holds the home-scoped registry claim first, so an existing record is a force-killed Station's leftover whose pid may be reused). Checked against active-local-publication.ts (no liveness check, publishActiveLocalStation default replace) and lib.rs claim flow (owner_for_host_claim / claimHostOwner never displacing a live owner). index.ts change only moves the publish call above the readiness comment.","inputs":["docs/reference/env-vars.md","src-server/index.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#6059 review follow-up: active-local-station entry now says publish replaces any existing record (preserveLiveOwner option removed); checked against packages/shared/src/active-local-station.ts, which is back to the original publish/remove/read behavior plus PUBLISH_ACTIVE_LOCAL_ENV and activeLocalApiBase.","inputs":["docs/reference/shared.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"#6059 review follow-up: the discovery publish call moved above the supervisor-readiness comment; order relative to shutdown handlers and the handshake is unchanged, so no citing page's claim changes.","inputs":["src-server/index.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"#6059 review follow-up: adds cases for createTailscaleCli fallThrough 'unavailable' (missing/not-executable fall through; non-zero and timeout return the real result). The Serve-check (inspectServePort) cases the citing pages rely on are unchanged and passing.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6059 review follow-up: adds cases for createTailscaleCli fallThrough 'unavailable' (missing/not-executable fall through; non-zero and timeout return the real result). The Serve-check (inspectServePort) cases the citing pages rely on are unchanged and passing.","inputs":["src-server/services/tailscale/__tests__/public-ingress-origin.test.ts"]}
+  ]
+}

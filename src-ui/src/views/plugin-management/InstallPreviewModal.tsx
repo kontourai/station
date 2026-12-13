@@ -1,4 +1,12 @@
-import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
+import {
+  type PluginLifecycleProposal,
+  permissionTier,
+} from '@kontourai/station-contracts/plugin';
+import {
+  useConversationsQuery,
+  usePluginAgentEnginesCapability,
+  usePluginRegistryAgentEnginesCapability,
+} from '@kontourai/station-sdk';
 import { type ReactNode, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
@@ -8,13 +16,70 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../../components/ResponsiveDialogSurface';
+import {
+  describePermission,
+  TIER_LABEL,
+} from '../../core/permission-vocabulary';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { compareProposalDigest } from '../../utils/pluginProposal';
+import {
+  type AppPlacement,
+  offersPlacement,
+  WhereItGoes,
+} from './appPlacement';
+import {
+  agentEnginesForInstall,
+  InstallPreviewAgentEngine,
+  initialAgentEngineChoices,
+} from './InstallPreviewAgentEngine';
+import { PermissionTierMeanings } from './PluginPermissionsSection';
 import { PluginRegistryTrustSection } from './PluginRegistryTrustSection';
 import { ReinstallDelta } from './ReinstallDelta';
 import type { PreviewData, ReinstallFromSource } from './types';
 
+type InstallPreviewModalProps = Omit<
+  Parameters<typeof InstallPreviewBody>[0],
+  'engineChoiceSupported'
+> & {
+  /**
+   * Which install the confirm sends: `source` (`POST /api/plugins/install`,
+   * the default) or `registry` (`POST /api/registry/plugins/install`, #6085).
+   * Each takes the engine choice behind its own capability flag.
+   */
+  installRoute?: 'source' | 'registry';
+};
+
 export function InstallPreviewModal({
+  installRoute = 'source',
+  ...props
+}: InstallPreviewModalProps) {
+  const offersEngine = props.previewData.components.some(
+    (component) => component.type === 'agent' && component.engine,
+  );
+  return offersEngine ? (
+    <InstallPreviewWithEngineChoice {...props} installRoute={installRoute} />
+  ) : (
+    <InstallPreviewBody {...props} engineChoiceSupported={false} />
+  );
+}
+
+/** #5995: asks the host whether it installs on the engine chosen here. */
+function InstallPreviewWithEngineChoice({
+  installRoute,
+  ...props
+}: Required<Pick<InstallPreviewModalProps, 'installRoute'>> &
+  Omit<InstallPreviewModalProps, 'installRoute'>) {
+  const source = usePluginAgentEnginesCapability(installRoute === 'source');
+  const registry = usePluginRegistryAgentEnginesCapability(
+    installRoute === 'registry',
+  );
+  const supported =
+    (installRoute === 'registry' ? registry : source).data === true;
+  return <InstallPreviewBody {...props} engineChoiceSupported={supported} />;
+}
+
+function InstallPreviewBody({
+  engineChoiceSupported,
   previewData,
   previewSkips,
   installPending,
@@ -37,15 +102,36 @@ export function InstallPreviewModal({
    */
   proposal?: PluginLifecycleProposal | null;
   extensionAccess?: ReactNode;
+  engineChoiceSupported: boolean;
   previewData: PreviewData;
   previewSkips: Set<string>;
   installPending: boolean;
   onClose: () => void;
   onToggleSkip: (key: string) => void;
-  onConfirm: (dataPolicy?: 'preserve' | 'retain-and-reset') => void;
+  /**
+   * `agentEngines`: #5995, the engine each contributed Agent runs on, sent
+   * only when the host installs on it (`pluginAgentEngines`, or
+   * `pluginRegistryAgentEngines` for a registry install).
+   * `placement`: #5462, where the person chose to put the app once it is
+   * installed ("Where it goes").
+   */
+  onConfirm: (
+    dataPolicy?: 'preserve' | 'retain-and-reset',
+    agentEngines?: Record<string, string | null>,
+    placement?: AppPlacement,
+  ) => void;
 }) {
   useDecisionSurface('plugin-install-preview');
   const [resetData, setResetData] = useState(false);
+  const [engines, setEngines] = useState(() =>
+    initialAgentEngineChoices(previewData.components),
+  );
+  // #5462: where the person chose to put the app. Undefined while the
+  // review does not ask, so the caller keeps its own flow.
+  const [placement, setPlacement] = useState<AppPlacement | undefined>();
+  const asksPlacement =
+    !reinstall && offersPlacement(previewData, previewSkips);
+  const requiredPermissions = previewData.permissions?.required ?? [];
   const hasBlockingConflict = previewData.components.some(
     (component) => component.skippable === false && !!component.conflict,
   );
@@ -59,7 +145,7 @@ export function InstallPreviewModal({
     >
       <div className="plugins__modal-header">
         <h3 id="install-preview-title" className="plugins__modal-title">
-          {reinstall ? 'Reinstall from source' : 'Install Preview'}
+          {reinstall ? 'Reinstall from source' : 'Install preview'}
         </h3>
         <ResponsiveDialogCloseButton
           onClick={onClose}
@@ -111,10 +197,15 @@ export function InstallPreviewModal({
             const key = `${component.type}:${component.id}`;
             const skippable = component.skippable !== false;
             const skipped = skippable && previewSkips.has(key);
+            const showEngine =
+              engineChoiceSupported &&
+              component.type === 'agent' &&
+              !!component.engine &&
+              !skipped;
             return (
               <div
                 key={key}
-                className={`plugins__registry-item${skipped ? ' plugins__registry-item--skipped' : ''}`}
+                className={`plugins__registry-item${skipped ? ' plugins__registry-item--skipped' : ''}${showEngine ? ' plugins__registry-item--engine' : ''}`}
               >
                 <div className="plugins__preview-label">
                   <Checkbox
@@ -130,13 +221,21 @@ export function InstallPreviewModal({
                       {component.type}
                     </span>
                     <span>{component.name || component.id}</span>
-                    {component.name && (
-                      <span className="plugins__preview-component-id">
-                        {component.id}
-                      </span>
-                    )}
                   </Checkbox>
                 </div>
+                {showEngine && (
+                  <InstallPreviewAgentEngine
+                    agentId={component.id}
+                    value={engines[component.id] ?? ''}
+                    disabled={installPending}
+                    onChange={(value) =>
+                      setEngines((current) => ({
+                        ...current,
+                        [component.id]: value,
+                      }))
+                    }
+                  />
+                )}
                 {component.conflict && (
                   <span className="plugins__preview-conflict-tag">
                     <WarningGlyph /> conflict
@@ -227,6 +326,42 @@ export function InstallPreviewModal({
             </div>
           </div>
         )}
+        {asksPlacement && (
+          <WhereItGoes
+            preview={previewData}
+            skips={previewSkips}
+            disabled={installPending}
+            onChange={setPlacement}
+          />
+        )}
+        {requiredPermissions.length > 0 && (
+          <section
+            className="plugins__preview-permissions"
+            aria-labelledby="install-preview-permissions"
+          >
+            <h4
+              id="install-preview-permissions"
+              className="plugins__preview-heading"
+            >
+              Permissions
+            </h4>
+            <ul className="plugins__preview-permission-list">
+              {requiredPermissions.map((permission) => (
+                <li key={permission}>
+                  <span
+                    className={`plugin-permissions__tier plugin-permissions__tier--${permissionTier(permission)}`}
+                  >
+                    {TIER_LABEL[permissionTier(permission)]}
+                  </span>{' '}
+                  {describePermission(permission)}
+                </li>
+              ))}
+            </ul>
+            <PermissionTierMeanings
+              tiers={requiredPermissions.map(permissionTier)}
+            />
+          </section>
+        )}
         {previewData.existingDataScope && (
           <div>
             <p>Existing plugin data will be preserved.</p>
@@ -250,13 +385,24 @@ export function InstallPreviewModal({
           <button
             type="button"
             className="plugins__install-btn"
-            onClick={() =>
-              onConfirm(
+            onClick={() => {
+              const dataPolicy =
                 previewData.existingDataScope && resetData
                   ? 'retain-and-reset'
-                  : 'preserve',
-              )
-            }
+                  : 'preserve';
+              const chosen = asksPlacement ? placement : undefined;
+              const engineChoice = engineChoiceSupported
+                ? agentEnginesForInstall(
+                    previewData.components,
+                    engines,
+                    previewSkips,
+                  )
+                : undefined;
+              if (chosen) onConfirm(dataPolicy, engineChoice, chosen);
+              else if (engineChoiceSupported)
+                onConfirm(dataPolicy, engineChoice);
+              else onConfirm(dataPolicy);
+            }}
             disabled={installPending || hasBlockingConflict}
           >
             {reinstall
@@ -268,8 +414,8 @@ export function InstallPreviewModal({
               : installPending
                 ? 'Installing…'
                 : resetData
-                  ? 'Confirm Install with New Data'
-                  : 'Confirm Install'}
+                  ? 'Install with new data'
+                  : 'Install'}
           </button>
         </ResponsiveSurfaceActions>
       </div>
@@ -285,6 +431,7 @@ function ProposalProvenance({
   previewDigest: string | undefined;
 }) {
   const comparison = compareProposalDigest(proposal, previewDigest);
+  const chatTitle = useAskingChatTitle(proposal);
   return (
     <div
       className="plugins__modal-message plugins__preview-proposal"
@@ -294,6 +441,7 @@ function ProposalProvenance({
         author={proposal.author}
         source={proposal.source}
         rationale={proposal.rationale}
+        chatTitle={chatTitle}
         testId="install-preview-proposal-summary"
       />
       {comparison === 'changed' && (
@@ -325,4 +473,28 @@ function unrecordedDigestSentence(proposal: PluginLifecycleProposal): string {
     default:
       return 'Station did not record the files when this was proposed, so it cannot tell whether they changed since.';
   }
+}
+
+/**
+ * #5462 (`apps-12` change 3): the title of the chat that asked, so the
+ * review names it. Read only for a conversation Station's runtime reported;
+ * undefined until it is found, and then the review names the conversation by
+ * its id as before.
+ */
+function useAskingChatTitle(
+  proposal: PluginLifecycleProposal,
+): string | undefined {
+  const { author } = proposal;
+  const vouched =
+    author.principal === 'agent' &&
+    author.reportedBy === 'runtime' &&
+    !!author.conversationId;
+  const chats = useConversationsQuery(vouched ? author.agentSlug : undefined);
+  if (!vouched) return undefined;
+  const found = (
+    chats.data as Array<{ id: string; title?: string }> | undefined
+  )
+    ?.find((chat) => chat.id === author.conversationId)
+    ?.title?.trim();
+  return found || undefined;
 }

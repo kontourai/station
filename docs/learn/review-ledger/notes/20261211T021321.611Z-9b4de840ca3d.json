@@ -1,0 +1,9 @@
+{
+  "revision": "9b0d174a24be7fc7de61355dbd3b01ed7eb7ab9f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Chats palette entry in the sidebar and its focus handoff to the selected chat. The existing working-chat focus owner can now move from the Search chats trigger to the composer after activation completes.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chats palette entry in the sidebar and its focus handoff to the selected chat. The existing working-chat focus owner can now move from the Search chats trigger to the composer after activation completes.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

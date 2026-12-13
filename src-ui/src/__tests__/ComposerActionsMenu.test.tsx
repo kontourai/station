@@ -235,3 +235,43 @@ describe('ComposerActionsMenu', () => {
     expect(item.textContent).toContain('Wait for the current turn to finish.');
   });
 });
+
+describe('ComposerActionsMenu side chat row (preview)', () => {
+  const open = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+
+  test('without a side chat action the menu has no side chat row', () => {
+    renderMenu({ onOpenHandoff: vi.fn() });
+    open();
+    expect(screen.queryByRole('menuitem', { name: /side chat/i })).toBeNull();
+  });
+
+  test('the row says what a side chat costs and starts one', () => {
+    const onSelect = vi.fn();
+    renderMenu({ sideChat: { onSelect } });
+    open();
+    const row = screen.getByRole('menuitem', { name: /Open a side chat/ });
+    // Visible text, not a tooltip: a phone has no hover.
+    expect(row.textContent).toContain('Re-reads this chat');
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('a chat with no completed turn shows the row disabled, with the reason in place of the cost', () => {
+    const onSelect = vi.fn();
+    renderMenu({
+      sideChat: {
+        onSelect,
+        disabledReason: 'No finished reply yet',
+      },
+    });
+    open();
+    const row = screen.getByRole('menuitem', { name: /Open a side chat/ });
+    expect((row as HTMLButtonElement).disabled).toBe(true);
+    expect(row.textContent).toContain('No finished reply yet');
+    expect(row.textContent).not.toContain('Re-reads this chat');
+    fireEvent.click(row);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});

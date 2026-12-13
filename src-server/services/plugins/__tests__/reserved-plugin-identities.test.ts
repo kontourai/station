@@ -106,9 +106,11 @@ describe('STATION_RESERVED_PLUGIN_IDENTITIES', () => {
       'home-role',
       'host-approvals',
       'install',
+      'operational-contributions',
       'preview',
       'recovery-backups',
       'reload',
+      'safe-mode',
       // #2323 S1: `POST /api/plugins/validate` checks a local plugin folder.
       'validate',
       'visibility',

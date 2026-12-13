@@ -12,10 +12,14 @@ export const ComposerChoiceSummary = createContext<
 >(null);
 
 /**
- * Closes the Run setup panel a choice sits in, for a choice that opens its
+ * Closes the composer settings panel a choice sits in, for a choice that opens its
  * own dialog where two stacked overlays would not fit (a phone).
  */
 export const ComposerRunSetupClose = createContext<(() => void) | null>(null);
+
+export const ComposerRunSetupTrigger = createContext<
+  RefObject<HTMLButtonElement | null> | undefined
+>(undefined);
 
 export const ComposerTextarea = createContext<
   RefObject<HTMLTextAreaElement | null> | undefined

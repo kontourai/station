@@ -29,6 +29,7 @@ import {
   createDefaultChatState,
   createEphemeralMessageState,
   defaultBackendMessages,
+  type EphemeralEnd,
   editQueuedMessageState,
   hydrateActiveChats,
   mergeChatUpdates,
@@ -38,6 +39,7 @@ import {
   removeQueuedMessageState,
   reorderQueuedMessageState,
   serializeActiveChats,
+  settleEphemeralMessages,
 } from './active-chats-state';
 
 import { backgroundTasksStore } from './background-tasks-store';
@@ -59,7 +61,17 @@ export class ActiveChatsStore {
   /** Ephemeral draft occurrence tokens; never persisted or reused after removal. */
   private draftRevisions = new Map<string, object>();
   private readonly storageKey: string;
-  private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** #6116: the Station (saved connection) whose chats `chats` holds. */
+  private stationOwner: string | null = null;
+  /** #6116: the chats put away for each other Station, and their unsent text. */
+  private readonly stationStashes = new Map<
+    string,
+    { serialized: string; inputs: Record<string, string> }
+  >();
+  private readonly storage:
+    | (Pick<Storage, 'getItem' | 'setItem'> &
+        Partial<Pick<Storage, 'removeItem'>>)
+    | null;
   private getBackendMessages: (
     agentSlug: string,
     conversationId: string,
@@ -121,6 +133,10 @@ export class ActiveChatsStore {
     try {
       const minimal = serializeActiveChats(this.chats);
       this.storage.setItem(this.storageKey, JSON.stringify(minimal));
+      // #6116: the owner travels with every list written, so the stored pair
+      // always agree, whichever write got through last.
+      if (this.stationOwner)
+        this.storage.setItem(this.ownerKey(), this.stationOwner);
       // A write got through: the run is over and a later failure is news
       // again, for every chat.
       this.storageFailureReportedFor.clear();
@@ -156,6 +172,99 @@ export class ActiveChatsStore {
       }
       if (notified) this.notify(false);
       return false;
+    }
+  }
+
+  /**
+   * #6116: open chats belong to the Station they were opened on: the saved
+   * connection active when they were. A host chat carries no Station
+   * identity of its own, so without this a chat opened on one Station was
+   * listed — title and all — on the next one.
+   *
+   * Called whenever the active connection changes, verified or not: an
+   * unreachable or older Station still renders the dock. Unchanged: nothing
+   * happens. The first owner in a tab adopts what it already holds (a reload,
+   * or chats saved before owners were recorded). A different owner puts the
+   * current chats away under the connection being left, without treating
+   * them as closed, and restores what the entering one had open, from the
+   * persisted form, so each re-opens against its Station rather than showing
+   * a turn as it stood when it was put away. Unsent text comes back too: a
+   * host chat's input is not persisted, and a switch never lost it before.
+   */
+  switchStation(owner: string): void {
+    const leaving = this.stationOwner ?? this.readStorage(this.ownerKey());
+    this.stationOwner = owner;
+    if (leaving === owner) return;
+    if (leaving !== null) {
+      this.flushPendingSave();
+      const inputs: Record<string, string> = {};
+      for (const [key, chat] of Object.entries(this.chats))
+        if (chat.input) inputs[key] = chat.input;
+      const outgoing = JSON.stringify(serializeActiveChats(this.chats));
+      // Kept in memory as well, so a refused write loses nothing this tab
+      // could still bring back.
+      this.stationStashes.set(leaving, { serialized: outgoing, inputs });
+      this.writeStorage(this.stationStashKey(leaving), outgoing);
+      const kept = this.stationStashes.get(owner);
+      this.stationStashes.delete(owner);
+      let restored: ActiveChatsMap = {};
+      try {
+        const stashed =
+          kept?.serialized ??
+          this.readStorage(this.stationStashKey(owner)) ??
+          undefined;
+        if (stashed)
+          restored = hydrateActiveChats(
+            JSON.parse(stashed) as Parameters<typeof hydrateActiveChats>[0],
+          );
+      } catch (error) {
+        log.api('Failed to restore open chats for this Station:', error);
+      }
+      for (const [key, chat] of Object.entries(restored))
+        if (!chat.input && kept?.inputs[key])
+          restored[key] = { ...chat, input: kept.inputs[key] };
+      this.chats = restored;
+      this.draftRevisions.clear();
+      this.storageFailureReportedFor.clear();
+      for (const [key, chat] of Object.entries(this.chats)) {
+        for (const id of [key, chat.conversationId, chat.currentSessionId])
+          if (id) backgroundTasksStore.retainChat(id, chat.stationBinding);
+      }
+      // Written now, not debounced: a reload inside the debounce window
+      // would otherwise find the leaving Station's chats under the entering
+      // owner. A refused write leaves the stored owner and list as they were,
+      // and the entering Station's stash in place, so a reload swaps again
+      // instead of adopting.
+      if (this.saveToStorage()) {
+        try {
+          this.storage?.removeItem?.(this.stationStashKey(owner));
+        } catch {}
+      }
+    } else this.writeStorage(this.ownerKey(), owner);
+    this.notify();
+  }
+
+  private ownerKey(): string {
+    return `${this.storageKey}.station`;
+  }
+
+  private stationStashKey(owner: string): string {
+    return `${this.storageKey}.station:${owner}`;
+  }
+
+  private readStorage(key: string): string | null {
+    try {
+      return this.storage?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStorage(key: string, value: string): void {
+    try {
+      this.storage?.setItem(key, value);
+    } catch (error) {
+      log.api('Failed to save open chats for this Station:', error);
     }
   }
 
@@ -581,7 +690,8 @@ export class ActiveChatsStore {
       current,
       updates,
     );
-    const next = this.withKnownActivity(chat);
+    // A turn-bound notice goes with the turn state it described.
+    const next = settleEphemeralMessages(this.withKnownActivity(chat));
     this.chats[targetSessionId!] = next;
     if (
       next.conversationId !== current.conversationId ||
@@ -663,7 +773,8 @@ export class ActiveChatsStore {
     if (!chat) return;
     const next = createEphemeralMessageState(
       chat,
-      { role: 'system', content },
+      // Both callers echo text that survives nowhere else.
+      { role: 'system', content, endsWhen: 'dismissed' },
       this.now,
       this.randomId,
       chatBelongsToStation(chat) ? this.getBackendMessages : () => [],
@@ -772,6 +883,8 @@ export class ActiveChatsStore {
     message: {
       role: 'user' | 'assistant' | 'system';
       content: string;
+      /** What ends this notice (`EphemeralEnd`); every producer names one. */
+      endsWhen: EphemeralEnd;
       attachments?: any[];
       action?: {
         label: string;
@@ -783,6 +896,7 @@ export class ActiveChatsStore {
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
       queuedRetry?: boolean;
       childWorkKey?: string;
+      extensionStatus?: 'compaction' | 'clear';
       backgroundTaskNotice?: BackgroundTaskNotice;
     },
   ) {

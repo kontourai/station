@@ -71,6 +71,7 @@ import {
 } from '../../../services/projects/git-directory-confinement.js';
 import {
   forgetRepositoryConfigListings,
+  RepositoryConfigRefusedError,
   readProjectRepository,
   serializeRepositoryConfig,
 } from '../../../services/projects/git-read-repository.js';
@@ -164,6 +165,7 @@ function app() {
   mounted.route(
     '/',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
       // Commit is the operator's act; these requests are the operator's.
       visibility: {
@@ -1816,18 +1818,26 @@ describe.skipIf(process.platform === 'win32')(
             else linkSync(external, pointer);
           }
         };
-        await expect(
-          new GitReviewWorkspaceSource(
-            { workspace: () => project },
-            join(root, 'review-workspaces'),
-          ).open({
-            kind: 'git-range',
-            projectSlug: 'acme',
-            baseRevision: base,
-            headRevision: head,
-          }),
-        ).rejects.toThrow('metadata could not be settled');
+        const source = new GitReviewWorkspaceSource(
+          { workspace: () => project },
+          join(root, 'review-workspaces'),
+          { maxWorkspaces: 1 },
+        );
+        const target = {
+          kind: 'git-range' as const,
+          projectSlug: 'acme',
+          baseRevision: base,
+          headRevision: head,
+        };
+        await expect(source.open(target)).rejects.toThrow(
+          'metadata could not be settled',
+        );
         expect(created).not.toBe('');
+        const capacity = source.open(target);
+        await expect(capacity).rejects.toThrow(created);
+        await expect(capacity).rejects.toThrow(
+          'Station could not verify the new review worktree’s Git record.',
+        );
         expect(existsSync(created)).toBe(true);
         expect(readFileSync(external, 'utf8')).toBe(original);
       },
@@ -1880,11 +1890,57 @@ describe.skipIf(process.platform === 'win32')(
       expect(readFileSync(join(workspace.root, '.git'), 'utf-8').trim()).toBe(
         `gitdir: ${join(project, '.git', 'worktrees', basename(workspace.root))}`,
       );
-      await workspace.close();
-      expect(existsSync(workspace.root)).toBe(false);
+      await expect(workspace.close()).rejects.toMatchObject({
+        name: 'ReviewWorkspaceCleanupError',
+        cause: expect.any(RepositoryConfigRefusedError),
+        message: expect.stringContaining(workspace.root),
+      });
+      expect(existsSync(workspace.root)).toBe(true);
+      expect(git(project, ['worktree', 'list', '--porcelain'])).toContain(
+        `worktree ${workspace.root}\n`,
+      );
+      expect(
+        existsSync(marker),
+        'the refused cleanup did not run the filter',
+      ).toBe(false);
       // Control: plain git checking a worktree out runs it.
       git(project, ['worktree', 'add', '-q', '--detach', join(root, 'plain')]);
       expect(existsSync(marker), 'control: plain git runs it').toBe(true);
+      writeFileSync(configPath, clean);
+      await workspace.close();
+      expect(existsSync(workspace.root)).toBe(false);
+    });
+
+    test('a review checkout that returns just before Git removal is kept', async () => {
+      repo(project, { 'a.txt': 'one\n' });
+      const base = git(project, ['rev-parse', 'HEAD']);
+      writeFileSync(join(project, 'a.txt'), 'two\n');
+      git(project, ['commit', '-q', '-am', 'second']);
+      const head = git(project, ['rev-parse', 'HEAD']);
+      const workspace = await new GitReviewWorkspaceSource(
+        { workspace: () => project },
+        join(root, 'review-workspaces'),
+      ).open({
+        kind: 'git-range',
+        projectSlug: 'acme',
+        baseRevision: base,
+        headRevision: head,
+      });
+      const offline = join(root, 'offline');
+      renameSync(workspace.root, offline);
+      hooks.beforeGit = (args) => {
+        if (args.includes('worktree') && args.includes('remove')) {
+          renameSync(offline, workspace.root);
+        }
+      };
+
+      await expect(workspace.close()).rejects.toThrow(
+        'The review worktree returned.',
+      );
+      expect(readFileSync(join(workspace.root, 'a.txt'), 'utf8')).toBe('two\n');
+      expect(git(project, ['worktree', 'list', '--porcelain'])).toContain(
+        `worktree ${workspace.root}\n`,
+      );
     });
 
     test('a checkpoint capture writes nothing into an outside repository', async () => {

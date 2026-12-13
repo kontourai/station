@@ -167,6 +167,7 @@ type LoadAgentToolsFixtureArgs = [
   Parameters<typeof loadAgentToolsImplementation>[8],
   Parameters<typeof loadAgentToolsImplementation>[9]?,
   Parameters<typeof loadAgentToolsImplementation>[11]?,
+  Parameters<typeof loadAgentToolsImplementation>[13]?,
 ];
 
 function loadAgentTools(...args: LoadAgentToolsFixtureArgs) {
@@ -184,6 +185,7 @@ function loadAgentTools(...args: LoadAgentToolsFixtureArgs) {
     createMCPToolProvenanceGeneration(),
     args[10],
     new MCPLocalConnectionCustody(),
+    args[11],
   );
 }
 
@@ -345,7 +347,7 @@ describe('Station-owned MCP manager', () => {
   test('refuses authored bindings for the exact built-in station-control child before transport', async () => {
     const resolver = { resolveForIntegration: vi.fn() };
     await loadAgentTools(
-      'agent-one',
+      'station',
       { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
       {
         loadIntegration: vi.fn().mockResolvedValue({
@@ -457,27 +459,32 @@ describe('Station-owned MCP manager', () => {
     expect(tools[0]).not.toHaveProperty('replay');
   });
 
-  test('#2377 slice D: the built-in station-control loads in-process, with no child, and a call outside a session turn is refused', async () => {
+  test('the runtime-owned Station Assistant loads Control in process and legacy alias attachments do not', async () => {
     const integrationMetadata = new Map<string, { toolCount?: number }>();
-    const tools = await loadAgentTools(
-      'agent-one',
+    const loadIntegration = vi.fn().mockResolvedValue({
+      id: 'station-control',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      args: [builtinStationControlServerPath()],
+    });
+    const args: LoadAgentToolsFixtureArgs = [
+      'default',
       { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
-      {
-        loadIntegration: vi.fn().mockResolvedValue({
-          id: 'station-control',
-          kind: 'mcp',
-          transport: 'stdio',
-          command: 'node',
-          args: [builtinStationControlServerPath()],
-        }),
-      } as any,
+      { loadIntegration } as any,
       new Map(),
       new Map(),
       integrationMetadata as never,
       new Map(),
       new Map(),
       { debug: vi.fn(), info: vi.fn(), error: vi.fn() },
-    );
+      undefined,
+      undefined,
+    ];
+    expect(await loadAgentTools(...args)).toEqual([]);
+    expect(loadIntegration).not.toHaveBeenCalled();
+    args[11] = true;
+    const tools = await loadAgentTools(...args);
 
     // Nothing connected: no child process, so no credential in any env.
     expect(connectMCP).not.toHaveBeenCalled();
@@ -534,7 +541,7 @@ describe('Station-owned MCP manager', () => {
       if (connects) connectMCP.mockResolvedValueOnce(catalog(args[0]!));
       const toolNameMapping = new Map<string, MCPToolNameMappingEntry>();
       await loadAgentTools(
-        'agent-one',
+        'station',
         { tools: { mcpServers: ['station-control'], available: ['*'] } } as any,
         {
           loadIntegration: vi.fn().mockResolvedValue({
@@ -875,6 +882,123 @@ describe('Station-owned MCP manager', () => {
     });
     expect(tools).toHaveLength(2);
     expect(connectMCP).not.toHaveBeenCalled();
+  });
+
+  test('an Agent listing the built-in station-browser loads without a failure, a status or a second copy (#5997)', async () => {
+    const logger = loggerSpy();
+    // A failure an earlier load recorded must not outlive this one.
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >([['station-browser', { connected: false, error: 'stale' }]]);
+    const integrationMetadata = new Map<
+      string,
+      { type: string; transport?: string; toolCount?: number }
+    >();
+    const notebook = createBuiltinVendedToolDef('notebook');
+    const loadIntegration = vi.fn(async (id: string) => {
+      if (id === 'notebook') return notebook;
+      // The real loader's answer for an id with no catalog entry.
+      throw new Error(`Tool '${id}' not found`);
+    });
+
+    const tools = await loadAgentTools(
+      'drops',
+      {
+        tools: {
+          mcpServers: ['notebook', 'station-browser'],
+          mcpMode: 'add',
+          available: ['*'],
+        },
+      } as any,
+      { loadIntegration, hasIntegration: vi.fn(async () => false) } as any,
+      new Map(),
+      connectionStatus,
+      integrationMetadata,
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(logger.error).not.toHaveBeenCalled();
+    // Nothing is recorded for the built-in, so the Agent's health does not
+    // report it as an unreachable integration.
+    expect(connectionStatus.has('station-browser')).toBe(false);
+    expect(integrationMetadata.has('station-browser')).toBe(false);
+    expect(connectionStatus.get('notebook')).toEqual({ connected: true });
+    // Station's own engine is not given the browser by listing it.
+    expect(tools.map((tool) => tool.name)).toEqual(['notebook']);
+    expect(connectMCP).not.toHaveBeenCalled();
+  });
+
+  test('a catalog integration reusing the station-browser id still loads and fails as itself (#5997)', async () => {
+    const logger = loggerSpy();
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >();
+
+    await loadAgentTools(
+      'drops',
+      { tools: { mcpServers: ['station-browser'], available: ['*'] } } as any,
+      {
+        loadIntegration: vi.fn().mockRejectedValue(new Error('corrupt')),
+        hasIntegration: vi.fn(async () => true),
+      } as any,
+      new Map(),
+      connectionStatus,
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(connectionStatus.get('station-browser')).toEqual({
+      connected: false,
+      error: unreachableIntegrationMessage('station-browser'),
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to load tool',
+      expect.objectContaining({ toolId: 'station-browser' }),
+    );
+  });
+
+  test('a stored integration under the reserved station-browser id loads as itself with a warning (#6087)', async () => {
+    const logger = loggerSpy();
+    const connectionStatus = new Map<
+      string,
+      { connected: boolean; error?: string }
+    >();
+
+    await loadAgentTools(
+      'drops',
+      {
+        tools: { mcpServers: ['notes', 'station-browser'], available: ['*'] },
+      } as any,
+      {
+        loadIntegration: vi.fn(async (id: string) => ({
+          id,
+          kind: 'mcp',
+          enabled: false,
+        })),
+        hasIntegration: vi.fn(async () => true),
+      } as any,
+      new Map(),
+      connectionStatus,
+      new Map(),
+      new Map(),
+      new Map(),
+      logger,
+    );
+
+    expect(connectionStatus.get('station-browser')).toEqual({
+      connected: false,
+    });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('reserved built-in id'),
+      { agent: 'drops', toolId: 'station-browser' },
+    );
   });
 
   test('writes a failure status for a load that threw before connecting, replacing a stale success (#1486)', async () => {

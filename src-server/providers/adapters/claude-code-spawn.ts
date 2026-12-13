@@ -14,7 +14,7 @@ import {
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
   assertEngineAllowedByManagedPolicy,
-  managedEngineBinaryPath,
+  managedEngineBinaryPathLocked,
   managedEngineLaunch,
   managedEngineLaunchRefusal,
 } from '../../security/managed-engine-limits.js';
@@ -121,7 +121,9 @@ export function managedClaudeLaunch(options: {
 }): Omit<ClaudeSpawnLaunch, 'cwd'> {
   // #4515: every Claude CLI the SDK starts comes through here.
   assertEngineAllowedByManagedPolicy('claude');
-  const pinned = managedEngineBinaryPath('claude');
+  // Only a locked pin is the program run. An unlocked one is a fallback behind
+  // the connection's own program, which the SDK is then handed instead.
+  const pinned = managedEngineBinaryPathLocked('claude');
   if (
     pinned !== undefined &&
     options.command !== pinned &&

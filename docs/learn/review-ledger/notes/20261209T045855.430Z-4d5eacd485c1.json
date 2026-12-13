@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"RegionChromeBar's bar click still collapses/opens the region and exempts its controls; the exemption now reads event.composedPath() so a control whose click re-renders its glyph stays exempt. useDockShellChrome restore keeps the dock open at its last open level; maximize/visibility claims here remain accurate.","inputs":["docs/design/placement.md","src-ui/src/hooks/useDockShellChrome.ts","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/__tests__/RegionChromeBar.test.tsx"]}
+  ]
+}

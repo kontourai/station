@@ -1,0 +1,39 @@
+{
+  "revision": "a531fb30e3620aa3db6f8cd25e31abd311a989f2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the landing-guide update against the module boundaries. The dequeue eligibility change is in repository automation, outside the Station runtime.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the development guide link and Linux workload budgets. The retry change applies to GitHub queue entries and has no service-supervisor dependency.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the actionlint digest delta against claim routing. The digest tracks the dequeue workflow after removal of the enqueue receipt job.","inputs":["docs/guides/delegation-attempt-claims.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the trusted-base dequeue checkout and split tokens. Removing the receipt job retains base-policy execution and the app token for queue writes.","inputs":["docs/guides/dependency-security.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the dequeue rules and tests for pending checks, late cancellations, draft opt-out, app-armed exclusion, and the one-time busy skip.","inputs":["docs/guides/development.md",".github/workflows/landing-automation.yml","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the landing actionlint digest delta against the transfer authority rules. The exact landing workflow policy is the only gate policy changed in this round.","inputs":["docs/guides/home-transfer-controller.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the retry paragraph against dequeue eligibility and fixtures for draft, app intent and busy iOS work. Build iOS remains a required check on the next candidate.","inputs":["docs/guides/mobile-release.md"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked runner routing against the landing workflow digest change. Dequeue remains on GitHub-hosted Ubuntu and probes only active merge-group iOS runs.","inputs":["docs/guides/private-runner-partition.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the actionlint digest delta against the product-law runner and evidence rules. The digest update covers the existing dequeue workflow after receipt removal.","inputs":["docs/guides/product-law-authoring.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the landing digest delta against release-ring actionlint guidance. The release workflow gate and release artifact checks keep their existing inputs.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the GitHub enqueue actor, dequeue delivery binding, app-authored attempt marker, and decline reporting against the command fixtures and historical replay.","inputs":["docs/guides/releasing.md",".github/workflows/landing-automation.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/actionlint-gate.mjs","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the actionlint digest update against tooling ownership. Landing keeps the existing workflow and dequeue script entrypoints.","inputs":["docs/guides/repository-layout.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the workflow inventory and candidate evidence rules. A dequeue retry reruns the required checks, and the iOS workflow stays the verification owner.","inputs":["docs/guides/testing.md","docs/guides/development.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the landing workflow digest delta against Work Board authority and projection. The gate edit is scoped to the GitHub dequeue workflow.","inputs":["docs/guides/work-board-security.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the actionlint digest diff against the workspace and managed installation guidance. The changed rule is the trusted landing workflow policy.","inputs":["docs/guides/workspace-packages.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the linked development guide section. The landing retry edits leave the referenced Linux service workload budget guidance intact.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the development guide link against the server lifecycle and security route. The changed section covers GitHub landing automation.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

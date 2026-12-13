@@ -1,0 +1,11 @@
+{
+  "revision": "a832a8ee1052745618b629276992be0ca7a9e58b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Rechecked the bounded recent Task and conversation inventory hooks, exact message inspector and search entry points. Read-only inventory selection now revalidates its conversation through the captured host scope, then opens the resolved current Session in the same surface used by Home.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the read-only chat action with the existing Session reader and conversation-open resolution. A chat title resolves its current Session; a matched message still resolves its recorded Session and event. The scoped message worker keeps a valid generation across repeated identical tenant bindings.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the preview header, Project and shortcut paths through the actual work result actions. Read-only chat title results open the resolved current Session while Read matched message opens the exact event and Back restores the search.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/search/GlobalFind.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

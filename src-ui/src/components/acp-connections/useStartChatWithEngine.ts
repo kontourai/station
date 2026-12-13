@@ -84,9 +84,7 @@ export function useStartChatWithEngine() {
     const timer = setTimeout(() => {
       setWaiting(null);
       setPending(false);
-      setNotice(
-        `${waiting.engineName}'s Agent is still starting. Try again in a moment.`,
-      );
+      setNotice(`${waiting.engineName}'s Agent is still starting.`);
     }, START_CHAT_AGENT_WAIT_MS);
     return () => {
       clearInterval(refresh);

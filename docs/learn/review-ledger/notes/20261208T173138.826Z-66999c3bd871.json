@@ -1,0 +1,175 @@
+{
+  "revision": "4d00e6eaf43fd19c81c3f5dd2eeaee41290a40b5",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the Private Memory steps against the merged Settings labels, owner-only dispatch, current-file status, reconfirmation, and the existing Station tool policy. The updated directory scan guidance documents the separate Project Knowledge index.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Private Memory preview row against its personal-host and verified-owner gates and the engine list in the knowledge guide. Preserved the new context preview rows and nearby-device location from main.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the personal preview binding, owner and Project checks at delivery, and the workspace lookup used by recall. Browser, sharing, enrollment, and device step-up use their existing route authorization. The operator screenshots depict sign-in and step-up through those routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Followed confirmed memory into model input on the first verified-owner turn and checked its exclusion from durable intent, replay context, delegated sends, and stepped automation. Approval inspection reads the exact stored request, which the walkthrough still demonstrates.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Private Memory row against the bound preview and the knowledge guide. It names eligible local engines, the owner requirement, off-by-default behavior, and the personal-host availability rule.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Private Memory row against the bound preview and the knowledge guide. It names eligible local engines, the owner requirement, off-by-default behavior, and the personal-host availability rule.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the canonical-store and derived-index decision against the workspace anchor and preview changes. Recall and briefing still read the canonical owner-private store.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked chat preparation against the API reference. The confirmed brief receives an already-captured Project workspace coordinate. The request fields and result shape follow the existing API.","inputs":["src-server/routes/chat/chat-request-preparation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]}
+  ]
+}

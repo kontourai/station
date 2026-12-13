@@ -22,8 +22,10 @@ import {
   reconcilePluginEngineConnections,
 } from '../../domain/agent-registry.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
+import { registerApiDocs } from '../../openapi/runtime.js';
 import type { ProviderSessionStartInput } from '../../providers/adapter-shape.js';
 import type { AcpAdapterOptions } from '../../providers/adapters/acp-adapter.js';
 import {
@@ -62,6 +64,7 @@ import type { AttachedSessionSource } from '../../providers/sessions/attached-se
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
+import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
   createRuntimeNativeForkReadAdmissionDomain,
@@ -81,6 +84,7 @@ import { ApprovalGuardianService } from '../../services/approvals/approval-guard
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { createGuardianConversationReader } from '../../services/approvals/guardian-conversation.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
 import { configurePlatformMutationGate } from '../../services/evidence/platform-mutation-gate.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
@@ -282,6 +286,11 @@ export interface InitializeRuntimeDeps {
   hostImagesPreview?: FeaturePreviewSelector;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
+  /** Station tools from chat: a running Session gains its Agent's Station Control. */
+  chatStationToolsPreview?: FeaturePreviewSelector;
+  stationAgentPromptPolicy?: ConstructorParameters<
+    typeof VoltAgentFramework
+  >[0];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
   /** #5068: a Project's coordinator effort, while its preview is on. */
@@ -492,7 +501,7 @@ export async function initializeRuntime(
       ? new (
           await import('../frameworks/strands-adapter.js')
         ).StrandsFramework()
-      : new VoltAgentFramework();
+      : new VoltAgentFramework(deps.stationAgentPromptPolicy);
 
   logger.info('App config loaded', {
     region: appConfig.region,
@@ -687,6 +696,8 @@ export async function initializeRuntime(
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
+    toolServerInstanceId: (id) =>
+      readIntegrationInstanceId(configLoader.getProjectHomeDir(), id),
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
     resolveSkillDir: async (id) => {
@@ -925,6 +936,11 @@ export async function initializeRuntime(
     workflowSidecarService: new WorkflowSidecarService({ logger }),
     resolveSessionAgent,
     coordinatorEnabled,
+    chatStationToolsEnabled: () =>
+      deps.chatStationToolsPreview?.select({
+        enabled: () => true,
+        disabled: () => false,
+      }) === true,
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         orchestrationEventStore.conversationForSession(threadId)
@@ -1243,6 +1259,7 @@ export async function initializeRuntime(
             provenanceGeneration!,
             deps.integrationSecretResolver,
             deps.mcpCustody,
+            true,
           ),
         guardTools: deps.guardDefaultAgentTools,
         activeAgents: activeAgents as any,
@@ -1328,8 +1345,7 @@ export async function initializeRuntime(
       routes.triggers();
       routes.mcp();
       routes.a2a();
-      routes.ui();
-      routes.doc();
+      registerApiDocs(app);
       // archive#2000: inspect Hono's live registration list only after both
       // Station and VoltAgent framework surfaces have mounted. A missing
       // capability entry is a startup error, never an implicit public route.
@@ -1348,8 +1364,15 @@ export async function initializeRuntime(
   void serverStartup.catch(() => {});
   let serverStartInvoked = false;
   const discovery = lanDiscoveryFor(configLoader);
+  const lanListeners = lanListenersFor(configLoader);
+  await lanListeners.configure(appConfig);
   await discovery.configure(appConfig);
-  const createServer = stationHonoServer(serverConfig, undefined, discovery);
+  const createServer = stationHonoServer(
+    serverConfig,
+    undefined,
+    discovery,
+    lanListeners,
+  );
   const trackedServerFactory: ServerProviderFactory = (serverDeps) => {
     const provider = createServer(serverDeps);
     return {
@@ -1465,7 +1488,16 @@ export async function initializeRuntime(
             deps.environmentSecurityService.identifyDevice(credential) !== null,
         }),
     limiter: new RuntimeAuthFailureLimiter(),
-    browserOrigins: stationOriginPolicy({ port, host }),
+    // Station's own origins decide the loopback socket, and the operator's
+    // added addresses are read from the same store the HTTP gate reads, so a
+    // page on one is refused at the upgrade for a loopback or an off-host
+    // peer alike, and an address added later applies at once.
+    browserOrigins: stationOriginPolicy({
+      port,
+      host,
+      pairingOnly: () =>
+        allowedAddressStoreFor(configLoader.getProjectHomeDir()).origins(),
+    }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
   // Keep external history scans off the initial readiness path (archive#1997).

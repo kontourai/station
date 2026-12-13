@@ -68,12 +68,17 @@ async function port() {
       };
     },
   });
-  const place = async (threadId: string, payload: ThreadInboxPayload) => {
+  const place = async (
+    threadId: string,
+    payload: ThreadInboxPayload,
+    sameSessionOnly?: true,
+  ) => {
     await start({
       conversationId: CONVERSATION,
       threadId,
       payload,
       clientTurnId: 'key-1',
+      ...(sameSessionOnly ? { sameSessionOnly } : {}),
     });
     return continued.at(-1)!;
   };
@@ -106,6 +111,33 @@ describe('conversation inbox start port (#4512)', () => {
       clientOrigin: origin({ kind: 'internal' }),
     });
     expect(placed.input.dispatchOrigin).toBe('unknown');
+  });
+
+  test('#5869: an entry pinned to its Session is continued with that pin and may start no Session', async () => {
+    const { place } = await port();
+    const pinned = await place(
+      BOUND_SESSION,
+      {
+        message: 'step two',
+        actor,
+        clientOrigin: origin({ kind: 'internal' }),
+        expectedInboxSessionId: BOUND_SESSION,
+      },
+      true,
+    );
+    expect(pinned.input).toMatchObject({
+      expectedInboxSessionId: BOUND_SESSION,
+      sameSessionOnly: true,
+      inboxPlacement: true,
+    });
+    // An ordinary entry carries neither.
+    const ordinary = await place(BOUND_SESSION, {
+      message: 'wake',
+      actor,
+      clientOrigin: origin({ kind: 'internal' }),
+    });
+    expect(ordinary.input.expectedInboxSessionId).toBeUndefined();
+    expect(ordinary.input.sameSessionOnly).toBeUndefined();
   });
 
   test("a person's queued follow-up is interactive even on a Task-bound Session", async () => {

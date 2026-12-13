@@ -1,0 +1,9 @@
+{
+  "revision": "60cdc55536a53cb7f8b340507235915ee5e70c65",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The Knowledge connection view's raw-fetch check now uses the proof's existing hasRawFetchCall, as a dozen other checks do, so a query's refetch() no longer reads as a raw fetch. The testing guide describes the proof and its fail-closed test in general terms and names no per-view rule; it still holds.","inputs":["scripts/proof-repo-guardrails.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Added the Knowledge connection view to the rows proving a raw fetch is still caught where a refetch is allowed. The testing guide's description of the fail-closed test is unchanged.","inputs":["scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts"]}
+  ]
+}
