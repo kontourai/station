@@ -27,6 +27,7 @@
 import { spawnSync } from 'node:child_process';
 import { changedPathsSince } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
+import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { npmInvocation } from './lib/npm-cli.mjs';
 import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
@@ -129,11 +130,11 @@ export const BARREL_FAILURE_NOTE = [
   '',
 ].join('\n');
 
-function main() {
+async function main() {
   const baseSha = resolveRef(BASE_REF);
   const decision = decideSdkBarrelScope({
     baseSha,
-    changedPaths: baseSha ? changedPathsSince(BASE_REF) : [],
+    changedPaths: baseSha ? changedPathsSince(baseSha) : [],
   });
 
   if (!decision.run) {
@@ -142,9 +143,13 @@ function main() {
   }
 
   console.log(`SDK barrel: checking — ${decision.reason}.`);
+  if (!(await holdHeavyCheckSlotForProcess('pre-push:sdk-barrel'))) {
+    process.exitCode = 1;
+    return;
+  }
   const status = runBarrelTest();
   if (status === PREPUSH_FINDING_EXIT) console.error(BARREL_FAILURE_NOTE);
   process.exitCode = status;
 }
 
-if (invokedDirectly(import.meta.url)) main();
+if (invokedDirectly(import.meta.url)) await main();

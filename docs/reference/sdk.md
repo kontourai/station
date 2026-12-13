@@ -2975,6 +2975,11 @@ Accepts `{ projectSlug, workingDir }`, not a bare path. Disabled unless both
 fields are nonempty. The request carries both to `/api/coding/git/status`;
 the server owns Project/path admission. A response with `success: false`
 currently becomes `null`, so that value is not proof of a clean repository.
+The status endpoint accepts `compareProjectBase=1` for an optional
+`projectBase` comparison to the Project repository's locally recorded
+`origin` default branch. The response identifies the exact ref and reports
+ahead and behind separately from the upstream counts. An unresolved comparison
+returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
 

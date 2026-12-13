@@ -20,7 +20,6 @@ import {
 } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { AgentsWorkspacePane } from '../../workspace-panes/AgentsWorkspacePane';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
@@ -54,7 +53,6 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
-import { ContinueInProjectDialog } from './ContinueInProjectDialog';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
@@ -301,7 +299,6 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatRenameDialog } from './ChatRenameDialog';
 import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
@@ -494,6 +491,10 @@ const loadAgentsSheet = () =>
   import('../status/ChatAgentsSheet').then((module) => ({
     default: module.ChatAgentsSheet,
   }));
+const loadRunningWork = () =>
+  import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
+    default: module.AgentsWorkspacePane,
+  }));
 
 /**
  * The session context card (inline beside the transcript) and its sheet
@@ -534,6 +535,16 @@ const loadChatsSplit = () =>
 const loadMobileInboxPanel = () =>
   import('./MobileInboxPanel').then((module) => ({
     default: module.MobileInboxPanel,
+  }));
+
+const loadChatRenameDialog = () =>
+  import('./ChatRenameDialog').then((module) => ({
+    default: module.ChatRenameDialog,
+  }));
+
+const loadContinueInProject = () =>
+  import('./ContinueInProjectDialog').then((module) => ({
+    default: module.ContinueInProjectDialog,
   }));
 
 const loadDockStartComposer = () =>
@@ -3458,8 +3469,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       executionOnCurrentStation,
       options,
     );
-    if (sessionId && selection.permissions)
-      updateChat(sessionId, selection.permissions);
+    if (sessionId && (selection.permissions || selection.workspaceMode))
+      updateChat(sessionId, {
+        ...selection.permissions,
+        startWorkspaceMode: selection.workspaceMode,
+      });
     return {
       sessionId,
       agentSlug: agent.slug,
@@ -7432,9 +7446,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   runningWork:
                                     activeSessionId &&
                                     backgroundTasksRunningCount > 0 ? (
-                                      <AgentsWorkspacePane
-                                        station={conversationConnection}
-                                        runningFor={activeSessionId}
+                                      <LazyBoundary
+                                        load={loadRunningWork}
+                                        surface={{
+                                          id: 'running-work',
+                                          label: 'running work',
+                                        }}
+                                        pending={null}
+                                        componentProps={{
+                                          station: conversationConnection,
+                                          runningFor: activeSessionId,
+                                        }}
                                       />
                                     ) : undefined,
                                 },
@@ -7544,16 +7566,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {chatWorkspace &&
               renameTrigger &&
               activeSession?.conversationId && (
-                <ChatRenameDialog
+                <LazyBoundary
                   key={activeSession.conversationId}
-                  conversationId={activeSession.conversationId}
-                  agentSlug={activeSession.agentSlug}
-                  title={activeSession.title}
-                  returnFocusTarget={renameTrigger}
-                  onRename={(title) =>
-                    handleTitleUpdate(activeSession.id, title)
-                  }
-                  onClose={() => setRenameTrigger(null)}
+                  load={loadChatRenameDialog}
+                  surface={{ id: 'rename-chat', label: 'Rename chat' }}
+                  componentProps={{
+                    conversationId: activeSession.conversationId,
+                    agentSlug: activeSession.agentSlug,
+                    title: activeSession.title,
+                    returnFocusTarget: renameTrigger,
+                    onRename: (title) =>
+                      handleTitleUpdate(activeSession.id, title),
+                    onClose: () => setRenameTrigger(null),
+                  }}
+                  pending={null}
                 />
               )}
 
@@ -7770,11 +7796,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
             <ShareIntakeController />
             {continueInProject && (
-              <ContinueInProjectDialog
-                conversation={continueInProject.conversation}
-                sourceOwnerKey={continueInProject.ownerKey}
-                sourceProjectSlug={continueInProject.sourceProjectSlug}
-                onClose={() => setContinueInProject(null)}
+              <LazyBoundary
+                load={loadContinueInProject}
+                surface={{
+                  id: 'continue-in-project',
+                  label: 'Save to Project',
+                }}
+                componentProps={{
+                  conversation: continueInProject.conversation,
+                  sourceOwnerKey: continueInProject.ownerKey,
+                  sourceProjectSlug: continueInProject.sourceProjectSlug,
+                  onClose: () => setContinueInProject(null),
+                }}
+                pending={null}
               />
             )}
           </MarkdownLinkContext.Provider>

@@ -57,20 +57,23 @@ export function ReadFailure({
  * merely pending. A 14px mark leads the line (a clock, or a broken signal while
  * offline), so the state reads by shape as well as by ink.
  */
-export function HeldReadNote({
-  since,
-  failed = false,
-  retrying = false,
-  onRefresh,
-  className,
-}: {
+interface HeldReadNoteProps {
   /** When the held answer arrived (`dataUpdatedAt`). */
   since: number;
   failed?: boolean;
   retrying?: boolean;
   onRefresh?: () => void;
   className?: string;
-}) {
+}
+
+export function HeldReadNote({
+  since,
+  failed = false,
+  retrying = false,
+  onRefresh,
+  className,
+  onHide,
+}: HeldReadNoteProps & { onHide?: () => void }) {
   const online = useOnline();
   const time = since > 0 ? messageTime(since, Date.now()) : '';
   if (online && !failed) return null;
@@ -103,6 +106,11 @@ export function HeldReadNote({
           onClick={onRefresh}
         >
           Refresh
+        </Button>
+      )}
+      {onHide && (
+        <Button variant="ghost" size="sm" onClick={onHide}>
+          Hide until it changes
         </Button>
       )}
     </div>

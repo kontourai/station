@@ -12,15 +12,20 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { PageFrame } from '../components/page-frame';
 import type { AgentData } from '../contexts/AgentsContext';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { AgentsListPage } from '../views/agent-editor/AgentsListPage';
+
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const state = vi.hoisted(() => ({
   query: {
     data: undefined as AgentData[] | undefined,
     isSuccess: true,
     isLoading: false,
+    dataUpdatedAt: 1,
     isError: false,
     catalogState: undefined as 'reconciling' | undefined,
     refetch: vi.fn(),
@@ -106,6 +111,7 @@ beforeEach(() => {
     data: undefined,
     isSuccess: true,
     isError: false,
+    dataUpdatedAt: 1,
     catalogState: undefined,
   });
   state.query.refetch.mockClear();
@@ -189,4 +195,37 @@ test('Runs on shows the external engine without an ignored legacy model', () => 
     within(row).getByText(/Fixture Claude · Claude subscription/),
   ).toBeTruthy();
   expect(within(row).queryByText(/Inactive legacy model/)).toBeNull();
+});
+
+test('restores a hidden refresh warning when the retained Agents read changes', () => {
+  state.query.isError = true;
+  state.query.isSuccess = false;
+  const ui = () => (
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'agents-warning-test',
+          observation: null,
+        }}
+      >
+        <PageFrame spec={{ title: 'Agents' }} routeIdentity="agents">
+          <AgentsListPage agents={[writer]} onNew={vi.fn()} onCopy={vi.fn()} />
+        </PageFrame>
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
+  );
+  const { rerender } = render(ui());
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Hide until it changes' }),
+  );
+  expect(screen.queryByText("Couldn't refresh agents")).toBeNull();
+  const showAgain = { name: 'Show again: Agents could not be refreshed' };
+  expect(screen.getByRole('button', showAgain)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Writer' })).toBeTruthy();
+  state.query.dataUpdatedAt += 1;
+  rerender(ui());
+  expect(screen.getByText("Couldn't refresh agents")).toBeTruthy();
+  expect(screen.queryByRole('button', showAgain)).toBeNull();
 });

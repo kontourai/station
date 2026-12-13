@@ -3,16 +3,36 @@
    token-scoping rule at the top of src-ui/src/index.css. */
 
 .share-answer {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
 
-/* Quiet text-weight control (archive#2652 redesign) — sits in the turn
-   footer beside the provenance disclosure at the same visual weight. */
+.share-answer__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.share-answer__row > .share-answer__status {
+  flex: 1 1 12rem;
+}
+
+.share-answer__row > .button {
+  min-block-size: 44px;
+}
+
+.share-answer__row > .button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Pairing recovery actions. */
 .share-answer__button {
-  align-self: flex-start;
+  align-self: flex-end;
+  min-block-size: 44px;
   padding: 2px var(--k-space-1);
   border: 0;
   border-radius: var(--k-radius-sm);
