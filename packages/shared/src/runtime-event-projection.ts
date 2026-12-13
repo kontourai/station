@@ -1099,7 +1099,71 @@ function createRuntimeMessageProjection(
     }
   };
 
+  let waitingClaudeTurn: string | undefined;
+  const displacedClaudeTurns = new Set<string>();
   const append = (ev: CanonicalRuntimeEvent) => {
+    if (ev.provider === 'claude') {
+      const key = turnKey(ev.threadId, ev.turnId);
+      if (
+        ev.method === 'turn.started' &&
+        ev.inputKind !== 'steer' &&
+        key !== turnKey(turnSessionId, turnIdentity)
+      ) {
+        // #6120 could start another turn while the previous notice's turn
+        // was still empty. Only infer displacement within this replay range.
+        if (waitingClaudeTurn && turnSessionId === ev.threadId)
+          displacedClaudeTurns.add(waitingClaudeTurn);
+        waitingClaudeTurn =
+          ev.eventId?.startsWith('attached:claude:') &&
+          isProviderTriggeredTurn(ev) &&
+          ev.prompt === undefined &&
+          !options.partialTurnStartEventIds?.has(ev.eventId)
+            ? key
+            : undefined;
+      } else if (ev.method === 'turn.completed' && key) {
+        if (
+          displacedClaudeTurns.has(key) ||
+          (ev.eventId?.startsWith('attached:claude:') &&
+            ev.metadata?.claudeProviderDisplaced === true)
+        ) {
+          displacedClaudeTurns.add(key);
+          if (key === turnKey(turnSessionId, turnIdentity)) {
+            waitingClaudeTurn = undefined;
+            emitAssistantTurn();
+          }
+          return;
+        }
+        if (key === waitingClaudeTurn) waitingClaudeTurn = undefined;
+        if (ev.eventId?.startsWith('attached:claude:')) {
+          const currentKey = turnKey(turnSessionId, turnIdentity);
+          const rowIndex = assistantMessageIndexByTurn.get(key);
+          if (
+            !turnOpen ||
+            (currentKey ? currentKey !== key : rowIndex !== undefined)
+          ) {
+            // A duration can follow the next prompt. Settle its emitted reply
+            // in place, or omit it if the reply is outside this window.
+            const row =
+              !standingUnresolved && rowIndex !== undefined
+                ? messages[rowIndex]
+                : undefined;
+            if (row?.parts.length) {
+              row.metadata = {
+                ...row.metadata,
+                answerEligible: true,
+                ...(options.markEndedTurns ? { turnEnded: 'completed' } : {}),
+              };
+            }
+            return;
+          }
+        }
+      } else if (
+        key === waitingClaudeTurn &&
+        ev.method !== 'extension.notification'
+      ) {
+        waitingClaudeTurn = undefined;
+      }
+    }
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||

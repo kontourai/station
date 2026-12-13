@@ -52,7 +52,7 @@ export function claudeTaskNotification(
       : undefined;
   // Older transcripts only identify the notice by its standalone wrapper.
   const isNotice =
-    typeof kind !== 'string' || kind.length === 0
+    origin === undefined
       ? typeof content === 'string' &&
         content.trimStart().startsWith('<task-notification>') &&
         content.trimEnd().endsWith('</task-notification>')

@@ -17,11 +17,13 @@ import {
 import { lazy } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { DeferredCapabilityBoundary } from '../components/DeferredCapabilityBoundary';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   StationDetailsHost,
   WorkspaceStationState,
 } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import {
   BANNER_IDS,
   BANNER_PRIORITY,
@@ -34,7 +36,8 @@ const connection = vi.hoisted(() => ({
   status: 'connected' as 'connected' | 'connecting' | 'error',
 }));
 
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnectionStatus: () => ({ status: connection.status }),
   useConnections: () => ({
     apiBase: 'https://station.test',
@@ -313,19 +316,30 @@ describe('DeferredCapabilityBoundary', () => {
     const load = vi.fn().mockRejectedValue(new Error('broken bundle'));
 
     render(
-      <>
-        <DeferredCapabilityBoundary
-          id="connection-recovery"
-          copy={copy}
-          load={load}
-        />
-        <WorkspaceStationState />
-        <StationDetailsHost />
-      </>,
+      <HiddenWarningsPreviewContext.Provider value>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'capability-error-test',
+            observation: null,
+          }}
+        >
+          <DeferredCapabilityBoundary
+            id="connection-recovery"
+            copy={copy}
+            load={load}
+          />
+          <WorkspaceStationState />
+          <StationDetailsHost />
+        </AuthorityPersistenceContext.Provider>
+      </HiddenWarningsPreviewContext.Provider>,
     );
 
     await waitFor(() => expect(bannerStore.getSnapshot()).toHaveLength(1));
     expect(load).toHaveBeenCalledTimes(2);
+    expect(
+      bannerStore.getSnapshot()[0]?.actions?.map(({ label }) => label),
+    ).toEqual(['Reload Station']);
     expect(bannerStore.getSnapshot()[0]?.badge).toBe(copy.failureTitle);
     fireEvent.click(screen.getByRole('button', { name: 'Review Station' }));
     expect(

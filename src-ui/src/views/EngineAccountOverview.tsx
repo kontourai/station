@@ -42,7 +42,11 @@ import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusR
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
-import { formatDuration, relativeTimeAgoFromIso } from '../utils/relativeTime';
+import {
+  clockTime,
+  formatDuration,
+  relativeTimeAgoFromIso,
+} from '../utils/relativeTime';
 import { describeStationFailure } from '../utils/stationFailure';
 import { subscriptionName } from './providers/provider-rows';
 import './EngineAccountOverview.css';
@@ -502,13 +506,15 @@ function AccountLimits({
             onRetry={refresh}
             retrying={usage.isFetching}
           >
-            Couldn’t refresh the allowance.
+            {`${accountName}'s allowance couldn't be read. Showing its last reading, from ${clockTime(Date.parse(lastReading.fetchedAt), now)}.`}
             {reason && <span> {reason}</span>}
           </WarningNote>
         )}
-        <p className="engine-account-card__note">
-          Last reading · {relativeTimeAgoFromIso(lastReading.fetchedAt, now)}
-        </p>
+        {hidden && (
+          <p className="engine-account-card__note">
+            Last reading · {clockTime(Date.parse(lastReading.fetchedAt), now)}
+          </p>
+        )}
         <AccountWindows windows={lastReading.windows} now={now} />
       </>
     );
