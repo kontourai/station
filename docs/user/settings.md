@@ -214,7 +214,7 @@ reply ends with a line saying where your message went:
 To act on a recent answer to your own request, choose **Propose Task**
 under the answer in `#general`. Enter a title, edit **First message** to
 keep only what the Agent needs, then choose **Save proposal**. The card
-stays with that answer. Expand **First message** to check the saved text.
+stays with that answer. Expand the Task title to check the saved text.
 Choose **Start** separately, even if **Start without asking** is on.
 The Agent that answered gets the Task. Mentioning a pull request in this
 proposal gives it no extra permission.

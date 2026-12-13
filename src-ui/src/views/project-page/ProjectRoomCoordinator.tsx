@@ -82,13 +82,14 @@ function CoordinatorTaskRow({
   return (
     <li className="room-coordinator-card__row">
       <div className="room-coordinator-card__main">
-        <span className="room-coordinator-card__title">{task.title}</span>
-        <span className="room-coordinator-card__meta">
-          {task.agentLabel} · {placementLabel(task)}
-          {task.mayOpenPullRequest ? ' · May open a pull request' : ''}
-        </span>
         <details className="room-coordinator-card__note">
-          <summary>First message</summary>
+          <summary>
+            <span className="room-coordinator-card__title">{task.title}</span>
+            <span className="room-coordinator-card__meta">
+              {task.agentLabel} · {placementLabel(task)}
+              {task.mayOpenPullRequest ? ' · May open a pull request' : ''}
+            </span>
+          </summary>
           <div className="room-coordinator-card__prompt">{task.prompt}</div>
         </details>
         {task.refusal && (

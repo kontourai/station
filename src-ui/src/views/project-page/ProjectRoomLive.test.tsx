@@ -415,6 +415,10 @@ test('only the requester can review an answer, save a linked card and choose Sta
     },
   ]);
   expect(agentCalls).toEqual([]);
+  fireEvent.click(within(list).getByText('Review login'));
+  expect(
+    within(list).getByText('Check the redirect.').closest('details')?.open,
+  ).toBe(true);
 });
 
 test('the Agent working row appears and clears with the request record', async () => {
