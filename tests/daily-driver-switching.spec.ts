@@ -1060,13 +1060,21 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       }).toPass({ timeout: 10_000 });
       return item;
     };
-    await more.click();
-    const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
-    await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
-    await expect(blockedSwitch).toHaveAccessibleDescription(
+    const replyPicker = modelPicker(page);
+    await page
+      .locator('#chat-dock')
+      .getByRole('button', { name: /^Agent & model: Claude Runtime,/ })
+      .click();
+    await replyPicker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await expect(
+      replyPicker.getByRole('button', { name: /GPT-5 Codex/ }),
+    ).toBeDisabled();
+    await expect(replyPicker).toContainText(
       'Wait for the current turn to finish.',
     );
-    await page.keyboard.press('Escape');
+    await replyPicker.press('Escape');
 
     const reply = 'The migration can run in two steps.';
     await completeDispatchedTurn(page, {
