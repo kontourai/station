@@ -324,8 +324,8 @@ or causal cost savings. Those remain separate acceptance observations.
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. They predate
-the formatted source time and the shared dialog layout: the Learning source dialog
-in them shows the raw timestamp.
+the formatted source time, shared dialog layout and **Review proposal** step.
+Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 
