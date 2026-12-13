@@ -3,6 +3,7 @@
  */
 
 import {
+  automationTargetConversationId,
   SCHEDULER_JOB_NAME_TAKEN,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
@@ -291,6 +292,18 @@ export function createSchedulerRoutes(
       job: SchedulerJob,
       run: import('@kontourai/station-contracts/scheduler').SchedulerLogEntry,
     ) => boolean;
+    /**
+     * #5869: whether this request is a held automation chat's own Agent and
+     * a job whose runs land in `targetConversationId` (undefined: a new
+     * Session each run) would start work outside its chat and delegates.
+     * Then adding, editing, enabling or running it is refused.
+     */
+    heldCallerStartsOutside?: (
+      c: Context,
+      targetConversationId: string | undefined,
+    ) => boolean;
+    /** The refusal for {@link heldCallerStartsOutside}. */
+    heldStartRefusal?: (c: Context) => Response;
   } = {},
 ) {
   const app = new Hono();
@@ -306,6 +319,18 @@ export function createSchedulerRoutes(
     );
   const jobNotFound = (c: Context) =>
     c.json({ success: false, error: 'Job not found' }, 404);
+  /** #5869: a held chat's Agent starts no work outside its chat. */
+  const heldStart = (
+    c: Context,
+    target: SchedulerAutomationTarget | null | undefined,
+  ) =>
+    options.heldCallerStartsOutside?.(
+      c,
+      automationTargetConversationId(target ?? undefined),
+    ) === true
+      ? (options.heldStartRefusal?.(c) ??
+        c.json({ success: false, error: 'Job not found' }, 404))
+      : undefined;
   const findJobByName = async (name: string) =>
     (await schedulerService.listJobs()).find((job) => job.name === name);
 
@@ -663,6 +688,8 @@ export function createSchedulerRoutes(
             },
             400,
           );
+        const held = heldStart(c, body.target);
+        if (held) return held;
         const approval =
           proposalId === undefined
             ? undefined
@@ -804,6 +831,14 @@ export function createSchedulerRoutes(
         edit: opts,
       });
       if (job instanceof Response) return job;
+      // The target the job will have: the edit's, else the stored one.
+      const held = heldStart(
+        c,
+        opts.target === undefined
+          ? job.target
+          : (opts.target as SchedulerAutomationTarget | null),
+      );
+      if (held) return held;
       const admitted = admitTarget(
         c,
         options.admitAutomationTarget,
@@ -833,6 +868,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const held = heldStart(c, job.target);
+      if (held) return held;
       observeSchedulerManagement('run_job');
       // An optional request key: the same key again is the same run. Only the
       // key and the job's own id are read; nothing else in the body matters.
@@ -972,6 +1009,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const held = heldStart(c, job.target);
+      if (held) return held;
       observeSchedulerManagement('enable_job');
       await schedulerService.enableJob(name, job);
       return c.json({ success: true });

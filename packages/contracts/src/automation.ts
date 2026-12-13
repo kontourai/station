@@ -260,6 +260,10 @@ export const AUTOMATION_CHAT_HELD_READ_MESSAGE =
 export const AUTOMATION_CHAT_HELD_SEND_MESSAGE =
   'This chat is part of an automation rule’s run, and its approval applies only here, so its Agent can’t send work into another chat.';
 
+/** The same refusal, given to a held chat's own Agent that asked to start or schedule work outside it. */
+export const AUTOMATION_CHAT_HELD_START_MESSAGE =
+  'This chat is part of an automation rule’s run, and its approval applies only here, so its Agent can’t start or schedule work outside it.';
+
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(
   type: GitHubNewItemEventType,

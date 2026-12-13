@@ -2,6 +2,7 @@ import {
   AUTOMATION_CHAT_HELD_CODE,
   AUTOMATION_CHAT_HELD_READ_MESSAGE,
   AUTOMATION_CHAT_HELD_SEND_MESSAGE,
+  AUTOMATION_CHAT_HELD_START_MESSAGE,
 } from '@kontourai/station-contracts/automation';
 import type { Context } from 'hono';
 import { stationControlRequestAuthority } from '../security/station-control-request-authority.js';
@@ -49,6 +50,43 @@ export function automationChatSendsOutside(
   return (
     authority?.kind === 'caller' &&
     hold.sendsOutside(authority.caller, targetId)
+  );
+}
+
+/**
+ * #5869: whether this request is a held chat's own Agent starting work that
+ * runs outside its chat and delegates: a job or review that starts a new
+ * Session (`targetConversationId` undefined), or a job whose runs land in
+ * another conversation. One rule for `add_job`, `update_job`, `enable_job`,
+ * `run_job` and `run_independent_review`.
+ */
+export function automationChatCallerStartsOutside(
+  hold:
+    | Pick<AutomationChatHoldReader, 'callerHeld' | 'sendsOutside'>
+    | undefined,
+  request: Request,
+  targetConversationId: string | undefined,
+): boolean {
+  if (!hold) return false;
+  const authority = stationControlRequestAuthority(request);
+  if (authority?.kind !== 'caller') return false;
+  if (!hold.callerHeld(authority.caller)) return false;
+  return (
+    targetConversationId === undefined ||
+    hold.sendsOutside(authority.caller, targetConversationId)
+  );
+}
+
+/** The typed refusal a held chat's own Agent receives for starting work outside it. */
+export function automationChatHeldStartRefusal(c: Context) {
+  return c.json(
+    {
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_START_MESSAGE,
+      persisted: false,
+    },
+    403,
   );
 }
 

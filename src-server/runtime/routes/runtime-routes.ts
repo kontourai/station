@@ -63,7 +63,11 @@ import {
   findCliBinaryAsync,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
-import { automationChatHeldFromRequest } from '../../routes/automation-chat-held-refusal.js';
+import {
+  automationChatCallerStartsOutside,
+  automationChatHeldFromRequest,
+  automationChatHeldStartRefusal,
+} from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
 import { createDeviceAgentRoutes } from '../../routes/device-agent.js';
@@ -13535,6 +13539,15 @@ export function configureRuntimeRoutes(
     '/api/projects/:slug/reviews',
     createReviewEvidenceRoutes(reviewEvidence, {
       readAccess: reviewReadAccess,
+      // #5869: a review starts reviewer Sessions whose receipts any Project
+      // reader lists, so a held automation chat's Agent requests none.
+      heldCallerStartsOutside: (c) =>
+        automationChatCallerStartsOutside(
+          automationChatHold,
+          c.req.raw,
+          undefined,
+        ),
+      heldStartRefusal: automationChatHeldStartRefusal,
       taskContext: async (c, request) => {
         if (isHostedTenantExecutionRequired()) return undefined;
         const authority = stationControlRequestAuthority(c.req.raw);
@@ -15730,6 +15743,14 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
+      // #5869: a held automation chat's Agent schedules no work outside it.
+      heldCallerStartsOutside: (c, target) =>
+        automationChatCallerStartsOutside(
+          automationChatHold,
+          c.req.raw,
+          target,
+        ),
+      heldStartRefusal: automationChatHeldStartRefusal,
       ...(scheduledConversationRuns
         ? { admitAutomationTarget: agentSchedule.admitAutomationTarget }
         : {}),
