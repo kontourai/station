@@ -4549,9 +4549,12 @@ an Agent turn without that host callback.
 
 ### `AuthStatusBadge`
 
-Reads `useAuth()` and displays that provider's status, with a confirmation UI
-for its `renew` callback. It renders nothing while loading or when the provider
-is missing/`none`. This is the configured provider's auth status, not a Device
+Reads `useAuth()` and displays that provider's status. Activating the badge
+loads the confirmation dialog. Cancel and Escape close the dialog and return
+focus to the badge. **Open terminal** invokes the provider's `renew` callback.
+If the dialog fails to load, the badge shows a reload instruction. It renders
+nothing while provider status is loading or when the provider is missing or
+`none`. This is the configured provider's auth status, not a Device
 grant, account session or Project-membership verdict.
 
 ### `FullScreenError`

@@ -11326,6 +11326,8 @@ export function configureRuntimeRoutes(
     },
   });
   if (projectLibrary) {
+    context.app.use('/api/projects/:slug/library', primeRoomRequestPrincipal);
+    context.app.use('/api/projects/:slug/library/*', primeRoomRequestPrincipal);
     context.app.route(
       '/api/projects',
       createProjectLibraryRoutes(projectLibrary.project),

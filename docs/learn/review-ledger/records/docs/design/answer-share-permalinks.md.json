@@ -40,7 +40,13 @@
 
     "src-ui/src/views/share/SharedAnswerView.tsx",
 
-    "src-ui/src/views/share/share-token.ts"
+    "src-ui/src/views/share/share-token.ts",
+
+    "src-ui/src/components/chat/ShareAnswerButton.css",
+
+    "src-ui/src/views/settings/AnswerSharesSection.css",
+
+    "src-ui/src/views/share/SharedAnswerView.css"
   ],
 
   "checks": [

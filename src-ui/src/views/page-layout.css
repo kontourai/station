@@ -39,7 +39,13 @@
 /* ── Mobile responsive ── */
 @media (max-width: 768px), (pointer: coarse),
   (max-height: 540px) and (pointer: coarse) {
+  .page-frame__body {
+    --touch-target-min: var(--st-touch);
+  }
+
+  .page-frame__body :is(input.control, select.control),
   .page-select-wrap__value.control {
+    min-height: var(--touch-target-min, var(--st-touch));
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 

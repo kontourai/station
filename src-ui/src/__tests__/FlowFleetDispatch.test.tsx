@@ -341,6 +341,9 @@ test.skipIf(!browserAvailable)(
             const box = select.getBoundingClientRect();
             return {
               lines: rects.length,
+              matchesSelect:
+                getComputedStyle(node).fontSize ===
+                getComputedStyle(select).fontSize,
               contained: rects.every(
                 (line) =>
                   line.left >= box.left &&
@@ -356,6 +359,7 @@ test.skipIf(!browserAvailable)(
             };
           });
           expect(labelLayout).toMatchObject({
+            matchesSelect: true,
             contained: true,
             clickable: true,
           });

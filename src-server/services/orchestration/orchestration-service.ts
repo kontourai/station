@@ -6346,8 +6346,11 @@ export class OrchestrationService {
     // ONE timestamp for the whole read: this list is a single observation of
     // this process's state, not one observation per row.
     const observedAt = new Date().toISOString();
+    // This build already read the durable visibility marker. Start metadata
+    // cannot supply it: sessionVisibility is reserved and stripped on read.
     const canList = (threadId: string): boolean =>
-      !this.isEphemeralSession(threadId) &&
+      !this.hasLiveEphemeralMarker(threadId) &&
+      !persistedByThread.get(threadId)?.ephemeral &&
       this.sessionAuthz.canReadSession(threadId, authority);
     const selected =
       options.selectThreadIds?.(
@@ -19141,6 +19144,13 @@ export class OrchestrationService {
       this.observeCascadeStops(session.threadId);
   }
 
+  private hasLiveEphemeralMarker(threadId: string): boolean {
+    return (
+      this.ephemeralSessionThreads.has(threadId) ||
+      this.sessionReadModel.get(threadId)?.ephemeral === true
+    );
+  }
+
   /**
    * A webhook turn's receipt and canonical events remain durable, but the
    * session is deliberately excluded from ordinary user-facing inventories.
@@ -19152,8 +19162,7 @@ export class OrchestrationService {
    * its notifications must not be marked as the card's to announce.
    */
   isEphemeralSession(threadId: string): boolean {
-    if (this.ephemeralSessionThreads.has(threadId)) return true;
-    if (this.sessionReadModel.get(threadId)?.ephemeral === true) return true;
+    if (this.hasLiveEphemeralMarker(threadId)) return true;
     if (this.options.eventStore?.readSessionByThread(threadId)?.ephemeral)
       return true;
     return (

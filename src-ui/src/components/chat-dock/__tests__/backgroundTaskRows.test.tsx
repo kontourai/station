@@ -222,7 +222,9 @@ describe('TaskRow', () => {
       'Run finished',
     ]);
     expect(chips[0]?.classList.contains('status-pill--caution')).toBe(true);
-    const marks = container.querySelectorAll('.work-status-mark');
+    const marks = container.querySelectorAll(
+      '.work-status [data-kind="cut-off"]',
+    );
     expect(marks).toHaveLength(1);
     expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(
       renderToStaticMarkup(<WarningGlyph />),
@@ -901,9 +903,9 @@ describe('cards from the real stores', () => {
         (chip) => chip.textContent,
       );
     expect(chips()).toEqual(['Cut off']);
-    expect(view.container.querySelectorAll('.work-status-mark')).toHaveLength(
-      1,
-    );
+    expect(
+      view.container.querySelectorAll('.work-status [data-kind="cut-off"]'),
+    ).toHaveLength(1);
 
     view.unmount();
     live({
@@ -924,9 +926,9 @@ describe('cards from the real stores', () => {
         (chip) => chip.textContent,
       ),
     ).toEqual(['Run finished']);
-    expect(after.container.querySelectorAll('.work-status-mark')).toHaveLength(
-      0,
-    );
+    expect(
+      after.container.querySelectorAll('.work-status [data-kind="cut-off"]'),
+    ).toHaveLength(0);
   });
 
   test('a missing delegate is retained as uncertain recent activity rather than a finished result', () => {

@@ -67,6 +67,11 @@
   border: 0;
 }
 
+.project-tasks-section__view-toggle > button {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+}
+
 .project-tasks-section__assignments {
   padding-inline: var(--k-space-3);
   border-block-end: 1px solid var(--k-line);
@@ -74,7 +79,7 @@
 }
 
 .project-tasks-section__assignments > .disclosure-toggle {
-  min-height: 44px;
+  min-height: var(--st-touch);
   font-weight: 600;
 }
 
