@@ -1055,13 +1055,14 @@ verified issuer and immutable subject; reusing an operator's provider label for
 a different issuer cannot inherit an old account. UserInfo must identify the
 same subject as the verified ID token, following [OIDC Core UserInfo validation](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse). Equal emails never link accounts automatically.
 
-Discovery runs at account-provider startup. If discovery returns a failure or
-an issuer mismatch, the optional provider becomes unavailable and its
-start/callback endpoints refuse, while local username/password login can start.
-A stalled discovery request delays the whole account provider: this path has
-no Station-owned discovery deadline. Optional OIDC therefore does not yet have
-independent startup availability. Restart after repairing issuer configuration
-or connectivity. Existing Station sessions use Station's current local
+At startup, Station checks up to four configured issuers in parallel. Each
+discovery request has a five-second timeout. If a lookup times out, fails or
+returns the wrong issuer, the sign-in page marks that choice unavailable.
+Station refuses its sign-in and callback requests. Local passwords and the
+other working providers remain available after startup. Repair the issuer or
+connection and restart Station to check again.
+
+Existing Station sessions use Station's current local
 account/session revocation state; disabling an account at the external IdP does
 not itself revoke an already established Station session. Operators can disable
 or revoke it through Station's account administration.

@@ -264,7 +264,7 @@ function sheetMarkup(
 /**
  * The panel plays a short entrance (a translate), and a transform in flight
  * moves every descendant's measured box. Wait for the finite animations to
- * finish; the waiting-on-you pulse repeats forever and only changes opacity.
+ * finish. The status marks must stay still in either motion setting.
  */
 async function settle(pg: import('@playwright/test').Page): Promise<void> {
   await pg.evaluate(() =>
@@ -1335,7 +1335,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('only a waiting-on-you icon moves, and reduced motion stills it', async () => {
+  test('Inbox status icons stay still in both motion settings', async () => {
     const markup = panelMarkup();
     const animations = async (reducedMotion: 'reduce' | 'no-preference') => {
       const pg = await browser.newPage({
@@ -1365,23 +1365,16 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         await pg.close();
       }
     };
-    expect(await animations('no-preference')).toEqual({
-      approval: ['inbox-row-attention-pulse'],
-      running: [],
-      idle: [],
-      failed: [],
-      snoozed: [],
-      earlier: [],
-    });
-    // The global reset caps every animation at one near-instant iteration.
-    expect(await animations('reduce')).toEqual({
+    const still = {
       approval: [],
       running: [],
       idle: [],
       failed: [],
       snoozed: [],
       earlier: [],
-    });
+    };
+    expect(await animations('no-preference')).toEqual(still);
+    expect(await animations('reduce')).toEqual(still);
   });
 
   /** Every touch-chrome action is 44x44, inside its row's box (the picker

@@ -1,0 +1,11 @@
+{
+  "revision": "fb4f0bccffab459b089b356b59f4384b3540867d",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the new OpenTelemetry 2.12.1 resources, sdk-metrics and core snapshots and the Strands and VoltAgent edges. The older 0.203 and 0.204 exporters still resolve core 2.0.1 and 2.1.0. Managed install and lifecycle verification passed without policy changes. The candidate and 358b42a876df produced identical failing audit:policy reports for tar, ws and expired records. This patch leaves those findings open.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked telemetry.ts and telemetry-sdk.cts against the installed packages. Station uses resources and sdk-metrics 2.12.1 for its explicit resource and reader. NodeSDK 0.223.0 still loads resources 2.12.0 with environment, process and host detectors by default. The conditional collector and installation hash disclosures still apply. The rendered inventory matches the document. This review does not establish the complete exported payload.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the otel-observability row in privacy-inventory.ts with the generated Play disclosure and checked the saved and environment endpoint paths in telemetry-configuration.ts and telemetry.ts. The 2.12.1 pair leaves the destination and conditional export unchanged. NodeSDK still enables host, environment and process detection by default. The rendered inventory matches. No device or store submission was tested.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

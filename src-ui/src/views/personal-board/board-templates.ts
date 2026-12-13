@@ -4,6 +4,8 @@ import type {
 } from '@kontourai/station-contracts/personal-board';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+
 export const SECTION_KINDS = [
   {
     kind: 'tasks',
@@ -12,7 +14,7 @@ export const SECTION_KINDS = [
   },
   {
     kind: 'attention',
-    label: 'Needs attention',
+    label: WORK_STATUS_WORDS.needsYou,
     description: 'Approvals, questions and other pending items.',
   },
   {
