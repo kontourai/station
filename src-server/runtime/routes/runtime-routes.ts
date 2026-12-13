@@ -3972,9 +3972,13 @@ export function configureRuntimeRoutes(
         }
       : {}),
   });
-  if (automationChatHold && context.automationChatHoldForBrief)
-    context.automationChatHoldForBrief.current = (target, viewer) =>
-      automationChatHold.heldFrom(target, { sessionId: viewer });
+  // With no orchestration store there is no Session to hold, so the binding
+  // says so; left unbound, the brief would withhold every other Session.
+  if (context.automationChatHoldForBrief)
+    context.automationChatHoldForBrief.current = automationChatHold
+      ? (target, viewer) =>
+          automationChatHold.heldFrom(target, { sessionId: viewer })
+      : () => false;
   context.orchestrationService.bindMandatoryTaskContextVerifier(
     (sessionId, digest) =>
       taskBriefSource.assertMandatoryContextCurrent(sessionId, digest),

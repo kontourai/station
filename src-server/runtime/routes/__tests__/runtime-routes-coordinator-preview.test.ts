@@ -93,6 +93,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       previewEnabled?: boolean;
       /** Session facts the real support services read. */
       orchestration?: Record<string, unknown>;
+      /** The dispatch brief's late binding to the held chat (#5869). */
+      briefHold?: { current?: (target: string, viewer: string) => boolean };
     } = {},
   ) {
     const homeDir =
@@ -141,6 +143,9 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       appConfig: {},
       eventBus: bus,
       featurePreviews: registry,
+      ...(options.briefHold
+        ? { automationChatHoldForBrief: options.briefHold }
+        : {}),
       coordinatorSessionPreview: registry.bind({
         id: 'coordinator-session',
         label: 'Coordinator chat',
@@ -485,5 +490,23 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       ['worker-held', ''],
       ['worker-plain', 'Plain worker failed'],
     ]);
+  });
+
+  // #5869: the routes fill the dispatch brief's binding with the hold.
+  test('the routes bind the dispatch brief to the held chat', async () => {
+    const briefHold: {
+      current?: (target: string, viewer: string) => boolean;
+    } = {};
+    const { store } = await setup({ briefHold });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    expect(briefHold.current).toBeTypeOf('function');
+    expect(briefHold.current!('worker-held', 'worker-plain')).toBe(true);
+    expect(briefHold.current!('worker-plain', 'worker-held')).toBe(false);
+    expect(briefHold.current!('worker-held', 'worker-held')).toBe(false);
   });
 });

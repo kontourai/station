@@ -102,6 +102,10 @@ import {
 } from '../learning-review-runtime.js';
 import { createCanonicalTaskSourceReader } from '../task-source-read-authority.js';
 import {
+  type AutomationChatHoldForBrief,
+  briefWithholds,
+} from './automation-chat-hold-for-brief.js';
+import {
   createNativeDeviceProofRuntime,
   type NativeApplicationConnectorConfiguration,
   type NativeDeviceProofRuntime,
@@ -1405,11 +1409,10 @@ export class StationRuntime {
   /**
    * #5869: whether a Session is a held automation chat kept from another
    * Session's Agent. The routes compose the hold after the dispatcher, so
-   * they fill this in; until then no line of a dispatch brief is withheld.
+   * they fill this in; until then every other Session's last turn is
+   * withheld from a dispatch brief (`briefWithholds`).
    */
-  private readonly automationChatHoldForBrief: {
-    current?: (targetSessionId: string, viewerSessionId: string) => boolean;
-  } = {};
+  private readonly automationChatHoldForBrief: AutomationChatHoldForBrief = {};
   private readonly taskFollowUps = new TaskFollowUpStoreHolder(() =>
     taskFollowUpStorePath(this.configLoader.getProjectHomeDir()),
   );
@@ -5461,8 +5464,11 @@ export class StationRuntime {
                   followUps: this.taskFollowUps,
                   logger: this.logger,
                   heldFrom: (target, viewer) =>
-                    this.automationChatHoldForBrief.current?.(target, viewer) ??
-                    false,
+                    briefWithholds(
+                      this.automationChatHoldForBrief,
+                      target,
+                      viewer,
+                    ),
                 }),
                 // #4005: an engine-started Task Session runs as the Task's
                 // Agent, resolved through the foreground `/chat` resolver so
