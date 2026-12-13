@@ -1353,6 +1353,14 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
     .click();
 }
 
+function desktopChatsRecovery(page: Page) {
+  const inbox = page.getByRole('complementary', { name: 'Chats' });
+  const refreshError = inbox.getByText("Couldn't refresh your chats", {
+    exact: true,
+  });
+  return { inbox, refreshError };
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1619,10 +1627,8 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         },
       );
       try {
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeVisible();
-        const inbox = page.getByRole('complementary', { name: 'Chats' });
+        const { inbox, refreshError } = desktopChatsRecovery(page);
+        await expect(refreshError).toBeVisible();
         // The failed read's Retry is the inbox's refresh (#5029).
         await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
         const refreshing = inbox.getByRole('button', {
@@ -1641,9 +1647,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         }
         expect(inventoryReads).toBe(1);
         releaseInventory();
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeHidden();
+        await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
         await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
           0,
@@ -1841,21 +1845,16 @@ function overlayDockProjectMismatchHooks(
           }),
         ).toBeVisible();
         if ((page.viewportSize()?.width ?? 0) > 600) {
+          const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', {
-                name: 'Browse all conversations',
-                exact: true,
-              }),
+            inbox.getByRole('button', {
+              name: 'Browse all conversations',
+              exact: true,
+            }),
           ).toBeVisible();
+          await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            page.getByText('Couldn’t refresh the chats.', { exact: true }),
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Retry', exact: true }),
           ).toBeVisible();
         }
         return;
