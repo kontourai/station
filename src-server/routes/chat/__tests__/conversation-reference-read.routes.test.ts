@@ -380,7 +380,7 @@ describe('read_conversation of a chat an automation rule started', () => {
       success: false,
       code: 'automation_chat_held',
       error:
-        'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.',
+        'That chat is part of an automation rule’s run, and its approval applies only there, so another chat’s Agent can’t read it or send it work.',
     },
   };
 

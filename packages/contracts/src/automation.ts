@@ -254,11 +254,11 @@ export const AUTOMATION_CHAT_HELD_MESSAGE =
 
 /** The same refusal, given to another chat's Agent that asked to read it or send it work. */
 export const AUTOMATION_CHAT_HELD_READ_MESSAGE =
-  'An automation rule started that chat, and its approval applies only there, so another chat’s Agent can’t read it or send it work.';
+  'That chat is part of an automation rule’s run, and its approval applies only there, so another chat’s Agent can’t read it or send it work.';
 
 /** The same refusal, given to a held chat's own Agent that sent work into another chat. */
 export const AUTOMATION_CHAT_HELD_SEND_MESSAGE =
-  'An automation rule started this chat, and its approval applies only here, so its Agent can’t send work into another chat.';
+  'This chat is part of an automation rule’s run, and its approval applies only here, so its Agent can’t send work into another chat.';
 
 /** The fields an event of this new item type must carry. */
 export function githubNewItemRequiredFields(
