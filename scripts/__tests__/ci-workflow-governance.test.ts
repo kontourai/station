@@ -3,6 +3,7 @@ import { JSON_SCHEMA, load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import { FAST_CHECKS_JOB_TIMEOUT_MINUTES } from '../actionlint-gate.mjs';
 import {
+  BROWSER_FEEDBACK_IF,
   collectCiWorkflowGovernanceFindings,
   collectPrimaryCiWorkflowTriggerFindings,
   collectRequiredBrowserSmokeFindings,
@@ -26,6 +27,7 @@ import {
   HEAVY_CHECKS_DEFERRED_RUN,
   HEAVY_CHECKS_RAN_RUN,
   HEAVY_CHECKS_RUN_IF,
+  QUEUE_SHARD_FAIL_FAST,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
   REQUIRED_FAST_CHECKS_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
@@ -91,7 +93,7 @@ jobs:
     needs: [pr-admission, fast-checks-plan, actionlint-artifact]
     if: ${FAST_CHECKS_SHARD_IF}
     strategy:
-      fail-fast: false
+      fail-fast: ${QUEUE_SHARD_FAIL_FAST}
       matrix:
         shard: ${FAST_CHECKS_MATRIX}
     steps:
@@ -113,7 +115,7 @@ jobs:
           STATION_CI_FAST_SCOPE: statics
         run: npm run ci:fast
       - name: Verify critical browser journeys before merge
-        if: ${HEAVY_CHECKS_RUN_IF}
+        if: ${BROWSER_FEEDBACK_IF}
         run: npm run test:e2e:pr-smoke
       - name: Upload bounded fast-feedback diagnostics
         continue-on-error: true
@@ -682,7 +684,7 @@ describe('required browser evidence cannot silently disappear', () => {
     );
   });
   const executesOnce =
-    'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.';
+    'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.';
   const admitsPlan =
     'Required fast-checks-plan must admit PR and merge candidates without swallowing failures.';
   test.each([
@@ -717,7 +719,7 @@ describe('required browser evidence cannot silently disappear', () => {
       'conditional skip',
       (text: string) =>
         text.replace(
-          `if: ${HEAVY_CHECKS_RUN_IF}\n        run: npm run test:e2e:pr-smoke`,
+          `if: ${BROWSER_FEEDBACK_IF}\n        run: npm run test:e2e:pr-smoke`,
           'if: false\n        run: npm run test:e2e:pr-smoke',
         ),
       executesOnce,
@@ -843,7 +845,7 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'fail-fast shards',
-      'fail-fast: false',
+      `fail-fast: ${QUEUE_SHARD_FAIL_FAST}`,
       'fail-fast: true',
       'fast-checks-shard must run the planned matrix after the plan without swallowing failures.',
     ],

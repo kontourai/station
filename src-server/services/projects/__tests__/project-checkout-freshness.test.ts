@@ -83,6 +83,7 @@ describe('project checkout freshness', () => {
       staleBecause: [],
       branch: 'main',
       upstream: 'origin/main',
+      upstreamCommit: git(checkout, ['rev-parse', 'origin/main']),
       behind: 0,
       ahead: 0,
       thresholds: THRESHOLDS,

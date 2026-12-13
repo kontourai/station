@@ -22,6 +22,7 @@ import { InlineLink } from '../InlineLink';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
+import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsageViewChart } from './UsageViewChart';
 import {
   defaultUsageView,
@@ -358,6 +359,14 @@ function UsageViewResults({
     requireRequestScope: true,
   });
   const data = scope.isCurrent() && !rollup.error ? rollup.data : undefined;
+  const enginesRollup = useUsageRollupQuery(
+    { ...query, groupBy: 'provider' },
+    {
+      requestScope: scope,
+      requireRequestScope: true,
+      enabled: Boolean(data?.rows.length),
+    },
+  );
   const providers = [
     ...new Set(
       data?.coverage.flatMap(
@@ -414,20 +423,7 @@ function UsageViewResults({
         }
       />
     );
-  if (config.splitBy && providerSplit.error)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn't load the engine split"
-        action={
-          <Button size="sm" onClick={() => void providerSplit.refetch()}>
-            Retry
-          </Button>
-        }
-      />
-    );
-  if (!data || (config.splitBy && providerSplit.isLoading))
-    return <SkeletonBlock count={1} label="Loading usage view" />;
+  if (!data) return <SkeletonBlock count={1} label="Loading usage view" />;
   if (!data.rows.length)
     return (
       <Empty
@@ -441,31 +437,61 @@ function UsageViewResults({
 
   const grouping = groupLabels[config.groupBy];
   const isSplit = config.splitBy && config.groupBy !== 'provider';
-  const split = isSplit ? (providerSplit.data ?? []) : [];
+  const split =
+    isSplit && !providerSplit.error ? (providerSplit.data ?? []) : [];
   const isPartial =
     !data.coverage.length ||
     data.coverage.some((source) => source.state !== 'complete');
+  const engineRows = !enginesRollup.error
+    ? enginesRollup.data?.rows
+    : undefined;
+  const outsideRows = engineRows?.filter(
+    (row) => engineDisplayLabel(row.provider) !== 'Station',
+  );
   const rows = data.rows.map((row) => {
-    const parts = split.flatMap(({ provider, rows }, color) => {
+    const parts = split.flatMap(({ provider, rows }) => {
       const result = rows.find((candidate) => candidate.key === row.key);
-      return result ? [{ provider, color, row: result }] : [];
+      return result ? [{ provider, row: result }] : [];
     });
     const completeSplit =
       parts.reduce((count, part) => count + part.row.receiptCount, 0) ===
       row.receiptCount;
     return { row, parts: completeSplit ? parts : [] };
   });
-  const partialSplit = isSplit && rows.some(({ parts }) => !parts.length);
+  const partialSplit =
+    isSplit &&
+    !providerSplit.isLoading &&
+    !providerSplit.error &&
+    rows.some(({ parts }) => !parts.length);
   const text = (row: UsageRollupRow) =>
     formatUsageValue(usageRowValue(row, config.measure), config.measure);
   const title = `${usageMeasures[config.measure]} by ${grouping.toLowerCase()}`;
   return (
     <>
       {isPartial && <p>Usage coverage is incomplete.</p>}
+      {isSplit && providerSplit.error && (
+        <ErrorState
+          variant="compact"
+          title="Couldn't load the engine split"
+          action={
+            <Button size="sm" onClick={() => void providerSplit.refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      )}
+      {isSplit && providerSplit.isLoading && (
+        <SkeletonBlock count={1} label="Loading engine split" />
+      )}
       {partialSplit && <p>Some usage could not be split by engine.</p>}
       <UsageSummary
         rows={data.rows}
-        projectRows={projectsRollup.data?.rows}
+        engineRows={engineRows}
+        enginesLoading={enginesRollup.isLoading}
+        outsideRows={outsideRows}
+        projectRows={
+          !projectsRollup.error ? projectsRollup.data?.rows : undefined
+        }
         projectStatus={
           projectsRollup.error ? (
             <ErrorState
@@ -537,11 +563,11 @@ function UsageViewResults({
           </h3>
           {split.length > 0 && (
             <ul className="usage-views__legend" aria-label="Engines">
-              {split.map(({ provider }, color) => (
+              {split.map(({ provider }) => (
                 <li key={provider}>
                   <span
                     className="usage-chart__bar"
-                    data-color={color % 4}
+                    data-series={provider}
                     aria-hidden="true"
                   />
                   {engineDisplayLabel(provider) ?? provider}
@@ -557,7 +583,6 @@ function UsageViewResults({
               const segments = parts.map((part) => ({
                 key: part.provider,
                 value: usageRowValue(part.row, config.measure) ?? 0,
-                color: part.color,
               }));
               const matches =
                 value !== undefined &&
@@ -583,39 +608,65 @@ function UsageViewResults({
           />
         </>
       )}
+      {enginesRollup.error ? (
+        <ErrorState
+          variant="compact"
+          title="Outside engine usage is unavailable"
+          action={
+            <Button size="sm" onClick={() => void enginesRollup.refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : outsideRows ? (
+        <OutsideEngineUsage
+          rows={outsideRows}
+          query={{
+            days: query.days,
+            projectSlug: query.projectSlug,
+            localOnly: true,
+            pageSize: query.pageSize,
+          }}
+          scope={scope}
+          showEstimates={showEstimates}
+        />
+      ) : (
+        <SkeletonBlock count={1} label="Loading outside engine usage" />
+      )}
     </>
   );
 }
 
-function usageCostSource(
-  row: UsageRollupRow,
-  showEstimates: boolean,
-  singleEngine: boolean,
-): string {
-  const sources: string[] = [];
-  if (row.reportedCostBuckets?.length || row.reportedCost) {
-    const engine = singleEngine
-      ? (engineDisplayLabel(row.provider) ?? row.provider)
-      : undefined;
-    sources.push(engine ? `Reported by ${engine}` : 'Reported by engines');
+function tokenTotals(rows: readonly UsageRollupRow[]) {
+  let tokens: number | undefined;
+  let receipts = 0;
+  for (const row of rows) {
+    const value = usageRowValue(row, 'tokens');
+    if (value !== undefined) tokens = (tokens ?? 0) + value;
+    receipts += row.receiptCount;
   }
-  if (
-    showEstimates &&
-    (row.estimatedCostBuckets?.length || row.estimatedCost)
-  ) {
-    sources.push('Station estimate · API prices');
-  }
-  return sources.join(' · ') || '—';
+  return { tokens, receipts };
 }
+
+const percent = new Intl.NumberFormat(undefined, {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
 
 function UsageSummary({
   rows,
+  engineRows,
+  enginesLoading,
+  outsideRows,
   projectRows,
   projectStatus,
   days,
   showEstimates,
 }: {
   rows: UsageRollupRow[];
+  engineRows?: UsageRollupRow[];
+  enginesLoading: boolean;
+  outsideRows?: UsageRollupRow[];
   projectRows?: UsageRollupRow[];
   projectStatus?: ReactNode;
   days: UsageViewDefinition['days'];
@@ -624,10 +675,12 @@ function UsageSummary({
   const { projects } = useProjects();
   const reported = new Map<string, number>();
   const estimated = new Map<string, number>();
-  let tokens: number | undefined;
+  const { tokens, receipts } = tokenTotals(rows);
+  const engineTotals = engineRows && tokenTotals(engineRows);
+  const outsideTokens = outsideRows && tokenTotals(outsideRows).tokens;
+  const projectTotals = projectRows && tokenTotals(projectRows);
+
   for (const row of rows) {
-    const value = usageRowValue(row, 'tokens');
-    if (value !== undefined) tokens = (tokens ?? 0) + value;
     for (const [totals, buckets] of [
       [
         reported,
@@ -653,6 +706,33 @@ function UsageSummary({
       ? { slug: row.projectSlug, tokens: value }
       : top;
   }, undefined);
+  const tokenDetail =
+    tokens &&
+    engineTotals?.tokens === tokens &&
+    engineTotals.receipts === receipts
+      ? outsideTokens === tokens
+        ? 'All reported tokens on outside engines'
+        : outsideTokens
+          ? `${percent.format(outsideTokens / tokens)} of reported tokens on outside engines`
+          : 'All reported tokens on Station'
+      : enginesLoading
+        ? 'Loading engine share…'
+        : 'Engine share unavailable';
+  const projectShare =
+    tokens &&
+    busiest &&
+    projectTotals?.tokens === tokens &&
+    projectTotals.receipts === receipts
+      ? `${percent.format(busiest.tokens / tokens)} of reported tokens`
+      : 'Project share unavailable';
+  const costDetail = [
+    reported.size ? 'Reported cost' : undefined,
+    showEstimates && estimated.size
+      ? 'Station estimate at API prices'
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const cost = formatCostBuckets(
     Array.from(reported, ([currency, amount]) => ({ currency, amount })),
     Array.from(estimated, ([currency, amount]) => ({ currency, amount })),
@@ -663,10 +743,14 @@ function UsageSummary({
       <div>
         <dt>Tokens, {days} days</dt>
         <dd>{tokens?.toLocaleString() ?? 'Not reported'}</dd>
+        <dd className="usage-views__summary-detail">{tokenDetail}</dd>
       </div>
       <div>
         <dt>Cost, {days} days</dt>
         <dd>{cost ?? 'Not reported'}</dd>
+        {costDetail && (
+          <dd className="usage-views__summary-detail">{costDetail}</dd>
+        )}
       </div>
       <div>
         <dt>Busiest project</dt>
@@ -677,6 +761,9 @@ function UsageSummary({
                   ?.name ?? busiest.slug)
               : 'Not reported')}
         </dd>
+        {!projectStatus && busiest && (
+          <dd className="usage-views__summary-detail">{projectShare}</dd>
+        )}
       </div>
     </dl>
   );

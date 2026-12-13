@@ -12,8 +12,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionBannerSource } from '../components/notifications/ConnectionBannerSource';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { bannerStore } from '../contexts/banner-store';
 import { toastStore } from '../contexts/ToastContext';
 import {
@@ -21,6 +23,7 @@ import {
   setStreamConnectionState,
 } from '../hooks/orchestration/streamConnectionState';
 import type { PlatformProfile } from '../platform/PlatformProfileContext';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const connectionStatus = {
   status: 'error' as 'error' | 'connected',
@@ -176,10 +179,17 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
   );
 
   it.each([
+    'mixed-content',
+    'invalid-endpoint',
     'identity-mismatch',
+    'access-method-mismatch',
+    'authentication-failed',
+    'access-scope-refused',
+    'relay-authority-unavailable',
+    'access-check-unavailable',
+    'client-protocol-unsupported',
     'origin-not-allowed',
     'unexpected-response',
-    'mixed-content',
   ] as const)(
     'banners %s on the first probe, because it needs a decision',
     async (reason) => {
@@ -193,11 +203,14 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         url: 'https://station.example.test',
       };
 
-      renderChrome();
+      renderWarningChrome();
 
       await waitFor(() =>
         expect(screen.queryByText('No additional Station notices.')).toBeNull(),
       );
+      expect(
+        screen.queryByRole('button', { name: 'Hide until it changes' }),
+      ).toBeNull();
     },
   );
 
@@ -419,7 +432,7 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
   it('renders the version-mismatch banner, with no retry affordance', async () => {
     connectionStatus.reason = 'unsupported-capability-version';
 
-    renderChrome();
+    renderWarningChrome();
 
     await waitFor(() =>
       expect(
@@ -431,6 +444,9 @@ describe('ConnectionBannerSource → Station details — version drift', () => {
         screen.getByRole('dialog', { name: 'Station details' }).textContent,
       ).toMatch(/Upgrade Station on the host machine/),
     );
+    expect(
+      screen.queryByRole('button', { name: 'Hide until it changes' }),
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try now' })).toBeNull();
     expect(
       screen.queryByText(/isn't the one this device paired with/),
@@ -986,3 +1002,42 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   view.rerender(tree());
   expect(toastStore.getSnapshot()).toHaveLength(0);
 });
+
+function renderWarningChrome(preview = true) {
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'connection-warning-test',
+          observation: null,
+        }}
+      >
+        <HiddenWarningsPreviewContext.Provider value={preview}>
+          <ConnectionBannerSource />
+          <StationDetailsHost />
+          <HiddenWarnings />
+        </HiddenWarningsPreviewContext.Provider>
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>,
+  );
+  act(openStationDetails);
+  return view;
+}
+
+it.each([false, true])(
+  'keeps reconnect progress out of Station details with the warning preview %s',
+  async (preview) => {
+    connectionStatus.status = 'connected';
+    setStreamConnectionState(
+      'https://station.example.test',
+      'interrupted',
+      Date.now() - 5_000,
+    );
+    renderWarningChrome(preview);
+    expect(
+      await screen.findByText('No additional Station notices.'),
+    ).toBeTruthy();
+  },
+);
