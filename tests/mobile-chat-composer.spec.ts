@@ -274,7 +274,7 @@ async function openComposer(
   if (agentSlug === 'claude') {
     const composer = page.locator('.chat-input').filter({ has: textarea });
     await expect(
-      await composerModelTrigger(
+      composerModelTrigger(
         composer,
         'Agent & model: Claude, Selected Test Model',
       ),
@@ -6714,35 +6714,24 @@ for (const width of [320, 390, 1280]) {
       const activeComposer = textarea.locator(
         'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " chat-input ")][1]',
       );
-      const agent = await runSetupControl(activeComposer, (panel) =>
-        panel.getByRole('button', {
-          name: /^Agent: Claude/,
-        }),
+      const model = composerModelTrigger(
+        activeComposer,
+        'Agent & model: Claude, Selected Test Model',
       );
-      const model = await runSetupControl(activeComposer, (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Claude, Selected Test Model',
-          exact: true,
-        }),
-      );
-      await expect(agent.locator('.chat-input__agent-name')).toHaveText(
-        'Claude',
-      );
-      await expect(agent).toHaveCSS('opacity', '1');
-      await expect(model.locator('.chat-input__model-name')).toHaveText(
+      await expect(model.locator('.agent-model-trigger__model')).toHaveText(
         'Selected Test Model',
       );
-      await expect(model).toHaveAccessibleDescription('(agent default)');
-      const bounds = (await page
-        .getByRole('dialog', {
-          name: 'Run settings',
-          exact: true,
-        })
-        .boundingBox())!;
-      const approval = await runSetupControl(page, (panel) =>
-        panel.getByRole('button', { name: /^Approval mode:/ }),
-      );
-      for (const control of [agent, model, approval]) {
+      await expect(model).toHaveAccessibleDescription(/agent default/i);
+      await model.click();
+      const picker = modelPicker(page);
+      const bounds = (await picker.boundingBox())!;
+      const agent = picker.getByRole('button', { name: 'Claude', exact: true });
+      const selected = picker.getByRole('button', {
+        name: 'Selected Test Model',
+        exact: true,
+      });
+      await expect(selected).toHaveAttribute('aria-current', 'true');
+      for (const control of [agent, selected]) {
         const box = (await control.boundingBox())!;
         expect(box.height).toBeGreaterThanOrEqual(width < 769 ? 44 : 32);
         expect(box.x).toBeGreaterThanOrEqual(bounds.x);
@@ -6751,7 +6740,7 @@ for (const width of [320, 390, 1280]) {
         );
         expect(await contrastRatio(control)).toBeGreaterThanOrEqual(4.5);
       }
-      await closeRunSetup(page);
+      await picker.press('Escape');
       if (width < 768) await drafts.click();
       const clear = page.getByRole(width < 768 ? 'menuitem' : 'button', {
         name: 'Clear message',
@@ -6776,15 +6765,9 @@ for (const width of [320, 390, 1280]) {
       await page.locator('.chat-input').screenshot({
         path: testInfo.outputPath(`composer-${width}-${theme}.png`),
       });
-      await (
-        await composerModelTrigger(
-          activeComposer,
-          'Agent & model: Claude, Selected Test Model',
-        )
-      ).click();
-      const picker = modelPicker(page);
+      await model.click();
       await expect(picker).toBeVisible();
-      await picker.getByRole('button', { name: 'Close model picker' }).click();
+      await page.keyboard.press('Escape');
       await expect(picker).toBeHidden();
       // A pointer-opened picker returns focus to the draft that was active.
       await expect(textarea).toBeFocused();
