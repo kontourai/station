@@ -2229,11 +2229,15 @@ request version, once. A review request with recorded evidence offers
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

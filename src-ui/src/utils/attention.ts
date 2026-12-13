@@ -3,6 +3,7 @@ import {
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { sessionFailureClassification } from '@kontourai/station-contracts/provider-failure';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -12,6 +13,7 @@ import type {
 } from '@kontourai/station-sdk';
 import { notificationCategoryLabel } from './notificationLabels';
 import { describeProviderDefaultFailure } from './providerDefaultFailure';
+import { clockTime } from './relativeTime';
 import { NO_FAILURE_DETAIL_RECORDED } from './sessionFailure';
 
 /**
@@ -274,6 +276,37 @@ export function explainSessionFailure(
     details: item.body,
     action: { label: provider.actionLabel, href: provider.actionHref },
   };
+}
+
+/** Provider limits whose recorded retry instant is worth showing as a reset. */
+const RESET_FAILURE_KINDS = new Set(['quota_exhausted', 'rate_limited']);
+
+/**
+ * Short facts a failed-session row shows under its cause: when a usage or
+ * rate limit resets, read only from the provider's own retry instant (never
+ * parsed from the message), and how many times this chat has failed when
+ * earlier Sessions' failures were folded into this one.
+ */
+export function sessionFailureFacts(
+  item: SessionFailedAttentionItem,
+  now: number,
+): string[] {
+  const facts: string[] = [];
+  const failure = sessionFailureClassification(item.failure);
+  const retryAt = failure?.retryAfter ? Date.parse(failure.retryAfter) : NaN;
+  if (
+    failure &&
+    RESET_FAILURE_KINDS.has(failure.kind) &&
+    Number.isFinite(retryAt)
+  ) {
+    facts.push(
+      `${retryAt <= now ? 'Reset' : 'Resets'} ${clockTime(retryAt, now)}`,
+    );
+  }
+  if (item.earlierFailureCount && item.earlierFailureCount > 0) {
+    facts.push(`Failed ${item.earlierFailureCount + 1} times in this chat`);
+  }
+  return facts;
 }
 
 /**

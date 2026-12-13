@@ -29,6 +29,7 @@ import {
   ACKNOWLEDGE_ATTENTION_ACTION,
   DISMISS_NOTIFICATION_ACTION,
 } from './notificationRowActions';
+import { SessionFailureFacts } from './SessionFailureFacts';
 
 export function AttentionHistoryItem({
   item,
@@ -175,6 +176,10 @@ export function AttentionHistoryItem({
           >
             {failure?.cause}
           </div>
+          <SessionFailureFacts
+            item={item}
+            className="notification-history__detail"
+          />
           {failure?.details && (
             <details
               className="notification-history__raw"

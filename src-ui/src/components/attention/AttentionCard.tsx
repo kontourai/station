@@ -90,6 +90,7 @@ import {
   ACKNOWLEDGE_ATTENTION_ACTION,
   DISMISS_NOTIFICATION_ACTION,
 } from './notificationRowActions';
+import { SessionFailureFacts } from './SessionFailureFacts';
 
 /** Recorded on a decision taken from the inbox. See `proposedChangeDecision`. */
 const INBOX_DECISION_SURFACE = 'notifications';
@@ -269,6 +270,7 @@ function SessionFailedDetail({
       >
         {cause}
       </div>
+      <SessionFailureFacts item={item} className="attention-item__detail" />
       {details && (
         <details className="attention-item__raw" data-testid="attention-raw">
           <summary>Details</summary>
