@@ -250,6 +250,21 @@ export class DeviceLab {
     this.slots.set(s.id, s);
     this.schedule();
   }
+  private pruneQueue(slot: Slot, remove?: string, clear = false) {
+    const before = slot.queue;
+    const now = Date.now();
+    slot.queue = before.filter(
+      (q) =>
+        !clear &&
+        q.project !== remove &&
+        q.until > now &&
+        this.projectExists(q.project),
+    );
+    if (!slot.lease && slot.queue[0] && slot.queue[0] !== before[0])
+      slot.queue[0].until = now + claimMs;
+    return slot.queue.length !== before.length;
+  }
+
   private async release(s: Slot) {
     const lease = s.lease;
     if (!lease) return;
@@ -262,6 +277,7 @@ export class DeviceLab {
       await this.save(s);
       throw new LabError('cleanup');
     }
+    this.pruneQueue(s);
     delete s.lease;
     this.recovered.delete(s.id);
     if (s.queue[0]) s.queue[0].until = Date.now() + claimMs;
@@ -383,7 +399,7 @@ export class DeviceLab {
           requireLab(slot.grants.length < 100, 'limit');
           slot.grants.push(project);
         } else {
-          slot.queue = slot.queue.filter((q) => q.project !== project);
+          this.pruneQueue(slot, project);
           if (slot.lease?.project === project) return this.release(slot);
         }
         return this.save(slot);
@@ -396,6 +412,7 @@ export class DeviceLab {
             slot.lease.id === command.reservation,
         );
         // Unknown remote outcomes require a human check. No provider work is replayed.
+        this.pruneQueue(slot);
         delete slot.lease;
         this.recovered.delete(slot.id);
         if (slot.queue[0]) slot.queue[0].until = Date.now() + claimMs;
@@ -414,11 +431,10 @@ export class DeviceLab {
           allowed &&
           this.policy.enabled.includes(slot.account.provider),
       );
+      if (this.pruneQueue(slot)) await this.save(slot);
       const position = slot.queue.findIndex((q) => q.project === project);
       if (command.kind === 'leave') {
-        slot.queue = slot.queue.filter((q) => q.project !== project);
-        if (!slot.lease && position === 0 && slot.queue[0])
-          slot.queue[0].until = Date.now() + claimMs;
+        this.pruneQueue(slot, project);
         return this.save(slot);
       }
       if (command.kind === 'queue') {
@@ -500,18 +516,12 @@ export class DeviceLab {
         if (this.writes.has(slot.id) || (!slot.lease && !slot.queue.length))
           return;
         await this.exclusive(slot.id, async () => {
-          const { account, lease, queue } = slot;
+          const { account, lease } = slot;
           const off =
             this.stopping ||
             !this.enabled() ||
             !this.policy.enabled.includes(account.provider);
-          slot.queue = queue.filter(
-            (q) =>
-              !off && q.until > Date.now() && this.projectExists(q.project),
-          );
-          if (!lease && slot.queue[0] !== queue[0] && slot.queue[0])
-            slot.queue[0].until = Date.now() + claimMs;
-          if (slot.queue.length !== queue.length) await this.save(slot);
+          if (this.pruneQueue(slot, undefined, off)) await this.save(slot);
           if (!lease || lease.state === 'blocked') return;
           if (!this.live(slot)) return this.release(slot);
           if (account.provider === 'local' && this.driver.watching) {

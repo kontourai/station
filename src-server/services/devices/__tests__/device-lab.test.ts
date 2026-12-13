@@ -112,6 +112,30 @@ test('one winner, a FIFO claim without automatic start, a new identity and stale
   expect(lab.grants('beta')).toEqual([]);
   await expect(run(a, reserve)).rejects.toThrow('limit');
 });
+test('revoking the first claim starts a fresh two-minute window for the next Project', async () => {
+  const { run, slot, lab, reserve } = await setup();
+  const c = { operator: false, project: 'gamma' };
+  const d = { operator: false, project: 'delta' };
+  for (const actor of [c, d])
+    await run(
+      { ...actor, operator: true },
+      { kind: 'grant', slot, enabled: true },
+    );
+  await run(a, reserve);
+  for (const actor of [b, c, d]) await run(actor, { kind: 'queue', slot });
+  const reservation = lab.view(a, []).slots[0]!.reservation!.id;
+  await run(a, { kind: 'return', slot, reservation });
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 90_000);
+  await run({ ...b, operator: true }, { kind: 'grant', slot, enabled: false });
+  clock.mockReturnValue(now + 121_000);
+  await expect(run(d, reserve)).rejects.toThrow('busy');
+  clock.mockReturnValue(now + 211_000);
+  await expect(run(c, reserve)).rejects.toThrow('busy');
+  await run(d, reserve);
+  expect(lab.grants('delta')).toHaveLength(1);
+});
+
 test('revokes access immediately on disable and quarantines a failed reset until a successful retry', async () => {
   const { run, lab, driver, slot, reserve, disable } = await setup();
   await run(a, reserve);

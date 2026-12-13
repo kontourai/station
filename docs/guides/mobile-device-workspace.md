@@ -249,8 +249,9 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device stage,
-closing its tab, or hiding its visible region requests a host-qualified float.
+With the preview on and a chat floater available, closing the Device tab or
+hiding its visible region requests a float for that host. Choosing **Close**
+in the device controls dismisses the view without requesting a float.
 The floater still checks current access and session availability.
 
 ## Capture a device Screen to a Task
