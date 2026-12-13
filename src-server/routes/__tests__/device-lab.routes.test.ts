@@ -168,3 +168,30 @@ test('operator opt-in lets an admin add BYOK with no shares and choose a separat
   expect((await op({ kind: 'grant', slot, enabled: false })).status).toBe(200);
   expect(driver.release).toHaveBeenCalledOnce();
 });
+
+test('provider failures cannot include private error details in a reservation response', async () => {
+  const { request, enable, driver } = setup();
+  enable();
+  const op = (body: unknown) => request('operator', 'alpha', body);
+  const admin = (body: unknown) => request('admin-id-alpha', 'alpha', body);
+  await op({
+    kind: 'policy',
+    provider: 'browserstack',
+    enabled: true,
+    gateway: '',
+  });
+  const response = await admin({ kind: 'connect', owner: 'project', account });
+  const { data } = (await response.json()) as {
+    data: { slots: { id: string }[] };
+  };
+  driver.create.mockRejectedValueOnce(new Error(secret));
+  const failed = await admin({
+    kind: 'reserve',
+    minutes: 5,
+    slot: data.slots[0]!.id,
+    confirmCharge: true,
+  });
+  expect(driver.create).toHaveBeenCalledOnce();
+  expect(failed.status).toBe(409);
+  expect(await failed.json()).toEqual({ success: false, code: 'start' });
+});

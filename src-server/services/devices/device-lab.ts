@@ -61,9 +61,25 @@ interface Policy {
   enabled: DeviceLabProvider[];
   gateway: string;
 }
-export class LabError extends Error {}
+type LabErrorCode =
+  | 'denied'
+  | 'busy'
+  | 'cleanup'
+  | 'gateway'
+  | 'limit'
+  | 'invalid'
+  | 'confirm'
+  | 'start';
+export class LabError extends Error {
+  constructor(readonly code: LabErrorCode) {
+    super(code);
+  }
+}
 const day = () => new Date().toISOString().slice(0, 10);
-function requireLab(value: unknown, code = 'denied'): asserts value {
+function requireLab(
+  value: unknown,
+  code: LabErrorCode = 'denied',
+): asserts value {
   if (!value) throw new LabError(code);
 }
 const claimMs = 120_000;

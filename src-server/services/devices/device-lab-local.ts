@@ -15,7 +15,12 @@ function run(file: string, args: string[], input = '') {
     const child = execFile(
       file,
       args,
-      { timeout: 45_000, maxBuffer: 2_097_152, env: deviceHubEnvironment() },
+      {
+        windowsHide: true,
+        timeout: 45_000,
+        maxBuffer: 2_097_152,
+        env: deviceHubEnvironment(),
+      },
       (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
     );
     child.stdin?.on('error', () => {

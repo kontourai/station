@@ -196,8 +196,8 @@ export function createDeviceLabRoutes(
     } catch (error) {
       if (error instanceof LabError)
         return c.json(
-          { success: false, code: error.message },
-          error.message === 'denied' ? 403 : 409,
+          { success: false, code: error.code },
+          error.code === 'denied' ? 403 : 409,
         );
       return c.json({ success: false, code: 'provider-unavailable' }, 502);
     }
