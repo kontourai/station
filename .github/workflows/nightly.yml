@@ -65,6 +65,8 @@ jobs:
     if: ${{ needs.test-gate.outputs.source_sha == github.sha }}
     permissions: { contents: read }
     uses: ./.github/workflows/station-weight.yml
+    with:
+      advisory: true
 
   fleet-staging:
     name: 3 · Stage portable fleet evidence

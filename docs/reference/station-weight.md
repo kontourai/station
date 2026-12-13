@@ -19,8 +19,9 @@ decomposes what reached it, and the
 [Station weight](../../.github/workflows/station-weight.yml) runs on selected
 branch pushes in this repository that touch runtime, engine, workload,
 supervisor, launcher, dependency or benchmark code. It also runs on `v*`
-tags and when the Nightly source gate selects the event SHA for publication. Manual dispatch is available. Publishing jobs
-do not depend on the result. Look for the latest measured commit on the
+tags and when the Nightly source gate selects the event SHA for publication. Manual dispatch is available.
+Nightly treats failures as advisory to keep delivery health separate.
+Branch, tag and standalone manual runs fail on missing or over-budget evidence. Look for the latest measured commit on the
 PR branch. Forks and subsequent unrelated pushes get no automatic run.
 
 Open the Actions summary for startup, idle CPU, memory at rest and with five

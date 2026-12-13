@@ -3,6 +3,11 @@ name: "Performance: Station weight"
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      advisory:
+        description: Keep a measurement failure separate from Nightly delivery health.
+        type: boolean
+        default: false
   push:
     tags: ['v*']
     # Same-repository branch pushes put evidence on the candidate SHA before
@@ -31,6 +36,8 @@ jobs:
   measure:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # A failed Nightly run after its source gate counts as a delivery incident.
+    continue-on-error: ${{ inputs.advisory == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,3 +62,6 @@ jobs:
           path: ${{ runner.temp }}/weight-summary.json
           if-no-files-found: error
           retention-days: 90
+      - name: Distinguish missing evidence from a delivery failure
+        if: ${{ failure() && inputs.advisory == true }}
+        run: echo "::warning::Station weight failed. Inspect the measurement job before drawing performance conclusions."
