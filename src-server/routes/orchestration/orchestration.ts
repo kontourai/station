@@ -261,7 +261,6 @@ import type {
   PeerDelegationRecovery,
   PeerDispatchAttempt,
   PeerDispatchRequest,
-  PeerDispatchReservation,
 } from '../../services/orchestration/peer-delegation-recovery.js';
 import type { SessionInventoryAppReadModule } from '../../services/orchestration/session-inventory-app-read-module.js';
 import type { SessionInventoryModule } from '../../services/orchestration/session-inventory-module.js';
@@ -313,6 +312,7 @@ import {
 } from '../../telemetry/metrics.js';
 import {
   type DelegatedTaskInterruptResult,
+  type DelegateTaskInput,
   matchFollowUpTargetBinding,
   PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
@@ -1670,7 +1670,7 @@ interface DelegateTaskRequest {
   clientTurnId?: string;
   createRequestIntent?: unknown;
   delegationAttemptId?: string;
-  peerAttemptRecovery?: PeerDispatchReservation;
+  peerAttemptRecovery?: DelegateTaskInput['peerAttemptRecovery'];
   /**
    * #485: the verified delegation-kind device grant behind the CURRENT
    * request, resolved by the runtime from the middleware-owned principal
@@ -5508,8 +5508,15 @@ export function createOrchestrationRoutes(
         body.target.environment?.kind === 'saved'
           ? body.target.environment.id
           : undefined;
+      const managedPreparation =
+        body.target.workspace?.kind === 'project-portable-prepared' &&
+        body.attemptId === undefined;
       const canRecoverPeer =
         !!senderRequest &&
+        (!managedPreparation ||
+          (authority?.kind === 'caller' &&
+            authority.boundOperator &&
+            stationControlRequestCurrent(c.req.raw))) &&
         !roomRequest &&
         !body.attemptId &&
         portableIntent &&
@@ -5524,11 +5531,7 @@ export function createOrchestrationRoutes(
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
       // A prepared receiver must claim an attempt before checking the source.
       // A verified sender may reserve that id on behalf of its calling Task.
-      if (
-        body.target.workspace?.kind === 'project-portable-prepared' &&
-        body.attemptId === undefined &&
-        !shouldRecoverPeer
-      )
+      if (managedPreparation && !shouldRecoverPeer)
         return c.json(
           {
             success: false,
@@ -5542,6 +5545,7 @@ export function createOrchestrationRoutes(
       const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
         shouldRecoverPeer && senderRequest
           ? {
+              ...(existingAttempt ? { existingAttempt } : {}),
               reserve(binding) {
                 if (!peerRecovery)
                   throw new Error(
@@ -5688,7 +5692,11 @@ export function createOrchestrationRoutes(
                 authorizeReceiverExecution,
                 inboundDeviceKind: deps.resolveInboundDeviceKind?.(c),
                 isRequestAuthorityCurrent: () =>
-                  deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
+                  deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+                  (!managedPreparation ||
+                    (stationControlRequestCurrent(c.req.raw) &&
+                      (!!existingAttempt ||
+                        deps.peerDelegationRecoveryEnabled?.() === true))),
               }
             : {}),
         });

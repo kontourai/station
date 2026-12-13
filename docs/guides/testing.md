@@ -3454,6 +3454,26 @@ the real text and grades its tool calls, for example
 `ANTHROPIC_API_KEY` and is never run by CI or hooks; CI runs only the graders'
 tests. Compare a change with a baseline run of `main` on the same model.
 
+### Share one answer with an unpaired reader
+
+```bash
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
+```
+
+The [answer-sharing journey](../../tests/answer-share-live.spec.ts) starts
+an isolated Station and a local model fixture. It sends a prompt from Home,
+shares the reply from Chat and opens the link in a separate Chromium context.
+It checks that copying again leaves one link in Settings. The reader gets
+plain text and limited provenance without the prompt or agent instructions.
+The reader cannot list or revoke shares. The operator revokes the link in
+Settings and the reader reopens it in the original tab. A separate API link
+to the same turn opens in that tab and expires while Settings remains open.
+Check both the Expired row and the refused read without changing the clock.
+
+This covers new reads on one host. Revocation cannot recall an answer already
+delivered. The [service tests](../../src-server/services/share/__tests__/answer-share-service.test.ts)
+cover tool payloads and restricted references that the local reply lacks.
+
 ### Task-first Home and root readiness
 
 The `/` route is a deliberate Home surface. Its focused unit lane is:

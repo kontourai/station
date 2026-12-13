@@ -328,6 +328,8 @@
 
     "scripts/bench/server-scenario-sustained.mjs",
 
+    "tests/answer-share-live.spec.ts",
+
     "scripts/gallery-main-attribution.mjs",
 
     "scripts/check-queue-failure.mjs",
