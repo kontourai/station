@@ -402,6 +402,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/nightly-gallery.yml',
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
+      '.github/workflows/daily-driver.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
