@@ -375,7 +375,11 @@ use instead, because an idle server needs none of them and each costs memory
 once loaded. The server build fails if the bundle statically imports any of
 those packages, or any subpath of one, again
 ([deny list](../../scripts/lib/server-static-imports.mjs)).
-The build also fails on a static import of the `@kontourai/flow-agents` root,
+The build also rejects static imports of `@kontourai/flow` and
+`@kontourai/flow/gate-evaluation-reader`. Both load the Flow run engine.
+Station loads them when a Flow operation needs them. Routes can still import
+`@kontourai/flow/gate-evaluation-contract` at startup to validate references.
+The same check rejects a static import of the `@kontourai/flow-agents` root,
 which re-exports the whole package. Its narrow subpaths may still be imported
 statically; the ones only async callers need are loaded on first use
 ([loaders](../../src-server/services/evidence/load-flow-agents.ts)).
