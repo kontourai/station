@@ -80,6 +80,7 @@ import {
   NEXT_ORIENTATION,
 } from './device/DeviceImmersiveActions';
 import { useDeviceSetupDialog } from './device/DeviceSetupEntry';
+import { DeviceThumbnail } from './device/DeviceThumbnail';
 import type { DeviceToolsView } from './device/DeviceToolsDrawer';
 import {
   type DevicePaneSelection,
@@ -869,11 +870,10 @@ function DeviceGroup({
               pending.device.deviceId === device.deviceId;
             return (
               <li className="device-pane__row" key={id}>
-                <span className="device-pane__row-name">{device.name}</span>
-                <span className="device-pane__row-meta">
+                <DeviceThumbnail device={device}>
                   {osLabel(device)} · {device.booted ? 'Running' : 'Stopped'}
                   {inSession ? ' · Open in a session' : ''}
-                </span>
+                </DeviceThumbnail>
                 {/* D12: every listed device is one this caller may start
                     (the operator, or an admin it is shared with). */}
                 <div className="device-pane__row-actions">

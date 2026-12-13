@@ -5,6 +5,7 @@ import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import { DeviceThumbnail } from './DeviceThumbnail';
 import {
   useDeviceShareAction,
   useDeviceShares,
@@ -90,11 +91,13 @@ export function DeviceShares({
             : device.deviceId;
         if (!shareKey)
           return (
-            <li key={key} className="device-setup__platform">
-              <strong>{device.name}</strong>
-              <span>
+            <li
+              key={key}
+              className="device-setup__platform device-setup__share"
+            >
+              <DeviceThumbnail device={device}>
                 Sharing status unknown. Station couldn’t identify this emulator.
-              </span>
+              </DeviceThumbnail>
               <Button
                 size="sm"
                 pending={avds.isFetching}
@@ -147,13 +150,12 @@ function DeviceShareRow({
   const available = entries.filter((entry) => !sharedWith.includes(entry));
   const [project, setProject] = useState('');
   return (
-    <li className="device-setup__platform">
-      <strong>{device.name}</strong>
-      <span className="device-setup__muted">
+    <li className="device-setup__platform device-setup__share">
+      <DeviceThumbnail device={device}>
         {sharedWith.length === 0
           ? 'Not shared with any Project.'
           : `Shared with ${sharedWith.map((entry) => entry.projectSlug).join(', ')}.`}
-      </span>
+      </DeviceThumbnail>
       <div className="device-setup__status">
         {sharedWith.map((entry) => (
           <Button

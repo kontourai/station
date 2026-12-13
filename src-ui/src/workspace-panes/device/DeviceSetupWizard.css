@@ -146,3 +146,22 @@
   padding: var(--k-space-1);
   text-align: left;
 }
+
+.device-setup__share {
+  align-items: center;
+  flex-flow: row wrap;
+  gap: var(--k-space-2);
+}
+
+.device-setup__share .device-thumbnail {
+  flex: 1 1 11rem;
+}
+
+.device-setup__share .device-setup__status {
+  max-width: 100%;
+}
+
+.device-setup__share select {
+  max-width: 100%;
+  min-height: 44px;
+}
