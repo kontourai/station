@@ -12,8 +12,6 @@ import { scheduleForJob } from '../../components/scheduler/scheduleValue';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
-import { useIsMobile } from '../../hooks/useIsMobile';
-import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 import { runInstant } from '../../utils/runTime';

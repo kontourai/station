@@ -33,7 +33,6 @@ import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCa
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
 import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
-import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -1146,7 +1145,6 @@ const approvalSurfaces = [
   'terminal prompt',
   'station operate',
   'inbox',
-  'bell',
 ] as const;
 
 // Expected response behavior, independent of the declaration lookup.
@@ -1442,8 +1440,7 @@ test.each(
         );
         break;
       }
-      case 'inbox':
-      case 'bell': {
+      case 'inbox': {
         const notification: Notification = {
           id: 'matrix-notification',
           source: 'approval-inbox',
@@ -1460,33 +1457,22 @@ test.each(
           },
         };
         render(
-          surface === 'inbox' ? (
-            <AttentionCard
-              item={{
-                id: 'matrix-approval',
-                kind: 'approval',
-                source: {
-                  notificationId: notification.id,
-                  notificationSource: notification.source,
-                },
-                title: notification.title,
-                createdAt: notification.createdAt,
-                updatedAt: notification.updatedAt,
-                actions: notification.actions ?? [],
-                allowedDecisions: event.allowedDecisions,
-                openHref: '/?chat=matrix-thread',
-              }}
-            />
-          ) : (
-            <NotificationHistoryItem
-              notification={notification}
-              isActionPending={false}
-              isDismissPending={false}
-              onAction={vi.fn()}
-              onDismiss={vi.fn()}
-              onOpen={vi.fn()}
-            />
-          ),
+          <AttentionCard
+            item={{
+              id: 'matrix-approval',
+              kind: 'approval',
+              source: {
+                notificationId: notification.id,
+                notificationSource: notification.source,
+              },
+              title: notification.title,
+              createdAt: notification.createdAt,
+              updatedAt: notification.updatedAt,
+              actions: notification.actions ?? [],
+              allowedDecisions: event.allowedDecisions,
+              openHref: '/?chat=matrix-thread',
+            }}
+          />,
         );
         offered = screen
           .queryAllByRole('button', { name: /^(Allow|Deny)/ })
