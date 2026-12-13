@@ -41,10 +41,14 @@ export function TaskShapingHost() {
 
   const start = useEffectEvent(async (request: TaskShapingRequest) => {
     if (pending.current) return;
-    const { projectSlug, source } = request;
+    const { projectSlug, source, initialPrompt } = request;
     const openingDraft = pendingDraft.current;
     if (openingDraft) {
-      if (source || projectSlug !== openingDraft.projectSlug)
+      if (
+        source ||
+        projectSlug !== openingDraft.projectSlug ||
+        initialPrompt !== openingDraft.initialPrompt
+      )
         toastStore.show(RETRY_NEW_TASK);
       return;
     }
@@ -60,9 +64,7 @@ export function TaskShapingHost() {
         const opened = await openNewChatDraft(
           {
             taskShaping: true,
-            ...(request.initialPrompt
-              ? { initialPrompt: request.initialPrompt }
-              : {}),
+            initialPrompt,
             selection: { context: projectSlug ?? '__global__' },
           },
           undefined,

@@ -19,6 +19,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { ErrorState } from '../state';
+import { TaskProposalDetails } from './TaskProposalDetails';
 import './TaskShaping.css';
 
 export function TaskProposalCard({
@@ -162,17 +163,7 @@ export function TaskProposalCard({
           ? 'Task proposal · Accepted'
           : 'Task proposal · Review before creating'}
       </span>
-      <h3>{proposal.title}</h3>
-      <h4>Goal</h4>
-      <p>{proposal.goal}</p>
-      <h4>Done when</h4>
-      <ul>
-        {proposal.doneWhen.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-      <h4>Suggested first step</h4>
-      <p>{proposal.firstStep}</p>
+      <TaskProposalDetails proposal={proposal} />
       {!taskId && issueRef && (
         <div>
           {mismatch && (

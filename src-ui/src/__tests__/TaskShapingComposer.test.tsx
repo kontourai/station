@@ -141,14 +141,22 @@ test.each(['alpha', undefined])(
 
 test.each([
   ['another Project', { projectSlug: 'beta' }],
+  [
+    'another issue in the same Project',
+    { projectSlug: 'alpha', initialPrompt: 'Shape issue 42' },
+  ],
   ['a source turn', { source: { sessionId: 'another-session' } }],
 ] as const)(
   'a cold Chat dock keeps its draft and gives feedback for %s',
   async (_, distinctRequest) => {
     render(<TaskShapingHost />);
     act(() => {
-      requestTaskShaping({ projectSlug: 'alpha' });
-      requestTaskShaping({ projectSlug: 'alpha' });
+      const original = {
+        projectSlug: 'alpha',
+        initialPrompt: 'Shape issue 41',
+      };
+      requestTaskShaping(original);
+      requestTaskShaping({ ...original });
       expect(toastStore.getSnapshot()).toHaveLength(0);
       requestTaskShaping(distinctRequest);
     });
@@ -162,7 +170,11 @@ test.each([
     try {
       await waitFor(() => expect(takeDraft).toHaveBeenCalledTimes(1));
       expect(takeDraft.mock.calls[0][0]).toMatchObject({
-        detail: { taskShaping: true, selection: { context: 'alpha' } },
+        detail: {
+          taskShaping: true,
+          selection: { context: 'alpha' },
+          initialPrompt: 'Shape issue 41',
+        },
       });
     } finally {
       window.removeEventListener(OPEN_NEW_CHAT_EVENT, takeDraft);
