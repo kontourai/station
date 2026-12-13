@@ -32,7 +32,7 @@
 .turn-footer__unavailable-note {
   display: block;
   padding: 8px 10px;
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
@@ -66,7 +66,7 @@
   width: 100%;
   padding: var(--k-space-2) var(--k-space-3);
   text-align: left;
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
   cursor: default;
 }
 
