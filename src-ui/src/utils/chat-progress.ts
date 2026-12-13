@@ -31,6 +31,10 @@ export function formatToolName(value: unknown): string {
     return 'tool';
   }
   const trimmed = value.trim();
+  // Codex dynamic tools arrive without a server. Label them without
+  // treating a bare name as a Station publication.
+  if (trimmed === 'html_preview') return 'static PNG preview';
+  if (trimmed === 'html_render') return 'interactive HTML publishing';
   if (!isProgrammaticToolName(trimmed)) return trimmed.replace(/\s+/g, ' ');
   return trimmed.replace(/_+/g, ' ').replace(/\s+/g, ' ');
 }
