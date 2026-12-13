@@ -987,7 +987,7 @@ test('Task answer avatar follows the exact dispatched profile, never the partici
   const profile = within(
     await screen.findByRole('dialog', { name: 'Agent profile' }),
   );
-  expect(profile.getByText('Checks updates')).toBeTruthy();
+  await profile.findByText('Checks updates');
   expect(profile.getByText('Availability unknown')).toBeTruthy();
   expect(profile.getByText('Amy')).toBeTruthy();
   expect(
