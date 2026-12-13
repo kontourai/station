@@ -41,6 +41,18 @@ import { formatContextWindow } from '../session/SessionModelPicker';
 import { Empty, SkeletonList } from '../state';
 
 const COLLECTIONS = Symbol();
+const PROVIDER_BADGES: Readonly<Record<string, string>> = {
+  anthropic: 'AN',
+  bedrock: 'BR',
+  cliproxy: 'CP',
+  codex: 'CO',
+  opencode: 'OC',
+  'zai-coding-plan': 'ZA',
+};
+
+function providerBadge(provider: string) {
+  return PROVIDER_BADGES[provider] ?? provider.slice(0, 2).toUpperCase();
+}
 type RailSelection = string | typeof COLLECTIONS;
 
 export interface AgentModelChoice {
@@ -242,7 +254,7 @@ export function AgentModelPicker({
           <ModelIcon model={model} />
           {badge && (
             <small aria-hidden="true" title={badge}>
-              {badge === 'cliproxy' ? 'CP' : badge.slice(0, 2).toUpperCase()}
+              {providerBadge(badge)}
             </small>
           )}
           <span>{model.name}</span>
