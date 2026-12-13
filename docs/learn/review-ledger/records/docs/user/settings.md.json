@@ -184,7 +184,13 @@
 
     "src-ui/src/contexts/station-history.ts",
 
-    "src-ui/src/components/header/NavigationHistoryControls.tsx"
+    "src-ui/src/components/header/NavigationHistoryControls.tsx",
+
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx"
   ],
 
   "checks": [
