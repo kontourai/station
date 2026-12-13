@@ -1,0 +1,7 @@
+{
+  "revision": "3eb18c20a278195df70eefa6c90b5ac4ff57ac6d",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the shorter descriptions against the approval rules. Codex still names automatic reviewer decisions and workspace sandboxing. OpenCode keeps the grant requirement, Auto fallback, plan edit limits and remaining prompts. Claude still names personal and trusted workspace rules. Antigravity retains its own defaults. The selector and approval behavior are unchanged.","inputs":["src-ui/src/utils/approvalModeDescription.ts"]}
+  ]
+}
