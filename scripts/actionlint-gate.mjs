@@ -2826,6 +2826,10 @@ function fastChecksShardingFindings(file, jobs) {
         { name: undefined, run: 'npm run dependencies:ci' },
         FAST_CHECKS_SHARD_ZSH_STEP,
         CHANGED_SET_CHROMIUM_STEP,
+        {
+          name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
         { name: 'Run fast-checks shard', run: FAST_CHECKS_SHARD_RUN },
       ],
     );
@@ -3309,6 +3313,14 @@ function primaryCiRouterFindings(file, document) {
           // convention, #3453; bounded retry, #3517).
           name: CHANGED_SET_CHROMIUM_STEP.name,
           run: CHANGED_SET_CHROMIUM_STEP.run,
+        },
+        {
+          name: 'Classify duplicate PR feedback',
+          run: 'classifier="$RUNNER_TEMP/feedback.mjs"\nif git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&\n   result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&\n   [[ "$result" == \'relevant=false\' ]]; then\n  echo \'Deferring duplicate feedback to the merge queue\'\n  echo \'relevant=false\' >> "$GITHUB_OUTPUT"\nfi\n',
+        },
+        {
+          name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
         },
         { name: 'Run fast CI lane', run: 'npm run ci:fast' },
         // #1540: these exact commands run on the same isolated, read-only

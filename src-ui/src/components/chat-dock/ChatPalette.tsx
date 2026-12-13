@@ -174,11 +174,11 @@ export function ChatPalette({
           {loadError && (
             <ErrorState
               variant="compact"
-              title="Couldn't load chats"
+              title="Couldn't load your chats"
               action={
                 retry && (
                   <Button size="sm" onClick={retry}>
-                    Retry
+                    Try again
                   </Button>
                 )
               }

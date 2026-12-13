@@ -332,10 +332,37 @@ writer exercises SQLite and serving-worker freshness. Live engine dispatch,
 event delivery to subscribers and browser interactions need separate evidence.
 
 For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
-one second between 10 ms probe ticks, including the gap to sampling. Report
-the count alongside `elapsedMs`. A short sample cannot establish an hourly
-rate. For an hour or more of comparable observations, divide the total count
-by total observed hours.
+one second between 10 ms probe ticks, including the gap to sampling.
+`stallsPerHour` is null until that phase has an hour of observations. For a
+completed phase at or above an hour, the runner divides the count by the
+actual observed hours (`elapsedMs / 3600000`).
+
+To observe an hour of concurrent streaming, use a quiet host.
+
+```sh
+npm run perf:server-scenario -- --busy --stream-seconds=3600
+```
+
+Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
+read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
+these flags idle lasts 60 seconds and streaming ends after the original batch.
+
+`--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
+The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
+continuous serving-worker probe across successive 120-round batches. Each
+batch starts a new writer and a distinct turn. It checks every committed
+delta through the HTTP window before accepting the batch, finishing the
+last batch even if it crosses the requested duration. The observation includes
+writer setup, final reads and probe settlement. Existing request, probe and
+writer deadlines still apply. Compare the pooled `handshakeMs.p99` with the
+target below 1,000 ms (#5739). For each purpose, subtract `afterStreaming`
+from `afterSustained` and divide the read delta by elapsed seconds to get
+reads per second. Compare reuse and refresh deltas over the same interval.
+
+Check `outcome` first. A failed request or incomplete batch fails the run.
+`sustained` records the requested duration, the last verified `observedMs`,
+`completedBatches` and any `pendingBatch`. Retain failed receipts and report
+missing time separately. Only completed runs supply qualification evidence.
 
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
@@ -1128,6 +1155,18 @@ cannot adopt the switch by itself: a `skipped` required check passes, so the
 source policy must also hold the head until that check has run (see the
 decision script's header).
 
+The browser step also defers PRs confined to docs, changesets and UI or
+shared test sources. Its base-controlled classifier defaults to running.
+The merge group runs the full smoke before it can pass.
+
+On merge groups alone, a failed shard stops its matrix siblings. Before
+running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
+checks the public jobs API once. A completed failure of first paint, the
+diff, the plan or statics on this run, attempt and commit stops the job
+with an error. Inspect that original failure first. An unavailable result
+continues verification. A stopped job cannot supply a passing receipt.
+Independent workflows keep their own verdicts.
+
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
 reconciles that result for the newest applicable exact-head source run, keeping
@@ -1310,16 +1349,21 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   to a file at its ceiling, remove or extract at least as many lines. An
   extraction into newly written code still uses the default ceilings.
   The gate compares proposed ceilings with the common ancestor of the branch
-  and `origin/main` once that ancestor has enforcement enabled. A
-  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
   If the log says the comparison was skipped, fetch `origin/main` and
   enough history to resolve the common ancestor.
 
 Stage file renames and moved code so Git and the scanner can see their new
-paths. A Git-detected rename carries the file ceiling over, and a uniquely
-identified function can carry its ceiling to another file when its old
-definition is removed. Run the update command to record the new paths. In
-enforced mode those moves inherit the previous ceilings.
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory
@@ -1563,8 +1607,12 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every pull request and every synthesized merge-queue candidate runs that
-bounded floor as the stable
+Every synthesized merge-queue candidate runs that bounded floor. On ready
+PRs, the base classifier can defer the duplicate Windows work for changes
+confined to docs, changesets and TypeScript or CSS in UI components, views
+and UI tests. This requires both a negative Windows classification and a
+negative Rust classification. Unknown inputs run the floor. The stable job
+still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
 SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
@@ -2012,8 +2060,16 @@ Gallery check. Never refresh from a broken capture or a different renderer.
 The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
-complete is reported separately and must not be re-baselined. The check compares
-each composed PR against the composed baseline; landings that compose after a
+complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
+of screens loading the changed UI components and styles using the
+`gate:for` import graph. Capture, comparison and product assertions share
+the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
+selection, a failed selector and the `full-checks` label use all screens.
+A targeted failure stays red because main attribution requires a complete
+capture. Nightly captures all screens. A computed import the graph cannot
+follow can leave an affected screen out until Nightly.
+
+The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
 `main`. Exact pixels are advisory visual evidence, not a required exact-pixel merge gate;
 the product assertions below fail the job. Read the live `main` ruleset: when Gallery is absent from required contexts,

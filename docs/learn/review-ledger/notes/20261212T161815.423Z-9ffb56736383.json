@@ -1,0 +1,11 @@
+{
+  "revision": "fe3b152a68f1f00bcf7516cb601dc5132bc97e74",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed tray and browser handoff. The session gate owns one main landmark through module loading, confirmation and refusal. Launch, pairing and recovery share in-flight tracking. Only the latest check can publish an answer. Destinations, session exchange, retry conditions and activation are unchanged.","inputs":["src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed browser and CLI launch behavior and cross-references. Moving the landmark to the outer session gate keeps the same host, fixed destination, confirmation copy, tab selection, fragment exchange and override refusal. No change to pairing, permissions, service operations or ordinary browser links.","inputs":["src-ui/src/components/LocalManagementLaunch.tsx"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed browser and CLI launch behavior and cross-references. Moving the landmark to the outer session gate keeps the same host, fixed destination, confirmation copy, tab selection, fragment exchange and override refusal. No change to pairing, permissions, service operations or ordinary browser links.","inputs":["src-ui/src/components/LocalManagementLaunch.tsx"]}
+  ]
+}
