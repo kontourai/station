@@ -100,6 +100,8 @@ describe('UI build input detection', () => {
       'src-server/routes/operations/insights.ts',
       'docs/src-ui/notes.md',
       'src-uix/thing.ts',
+      'src-ui/AGENTS.md',
+      'src-ui/src/__tests__/Home.test.tsx',
       'packages/sdk/README.md',
       'packages/contracts/package.json',
       '',
@@ -237,7 +239,7 @@ describe.skipIf(process.platform === 'win32')(
       }).trim();
     }
 
-    function fixture({ failBaseBuild = false } = {}) {
+    function fixture({ failBaseBuild = false, preflight = false } = {}) {
       const root = realpathSync(makeTempDir('station-ui-delta-real-'));
       const repo = join(root, 'repo');
       const bin = join(root, 'bin');
@@ -265,6 +267,9 @@ describe.skipIf(process.platform === 'win32')(
           '#!/bin/sh',
           `printf '%s|%s|%s|%s\\n' "$(pwd -P)" "$STATION_UI_BUNDLE_BUDGET" "$STATION_BUILD_UI_DIR" "$*" >> ${JSON.stringify(log)}`,
           'case "$*" in',
+          '  *ui:first-paint*)',
+          '    test -s "$4/index.html" && test -s "$5/index.html" || exit 42',
+          '    exit 1 ;;',
           '  *build:ui*)',
           ...(failBaseBuild
             ? [
@@ -288,6 +293,7 @@ describe.skipIf(process.platform === 'win32')(
         env: {
           ...process.env,
           PATH: `${bin}:${process.env.PATH ?? ''}`,
+          GITHUB_EVENT_NAME: preflight ? 'pull_request_target' : '',
           RUNNER_TEMP: runnerTemp,
           STATION_UI_BUNDLE_DELTA_BASE: baseSha,
           GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
@@ -345,6 +351,23 @@ describe.skipIf(process.platform === 'win32')(
       expect(git(repo, ['worktree', 'list', '--porcelain'])).not.toContain(
         baseRoot,
       );
+    });
+
+    it('probes the two existing builds in order and reports growth without hiding the bundle delta', () => {
+      const { repo, result, calls, baseRoot } = fixture({ preflight: true });
+      expect(result.status, result.stderr).toBe(0);
+      expect(calls.slice(4).map(({ args }) => args)).toEqual([
+        'run install:playwright:ci',
+        'run ui:first-paint -- ' +
+          join(baseRoot, 'dist-ui-delta') +
+          ' ' +
+          join(repo, 'dist-ui-delta'),
+      ]);
+      expect(result.stdout).toMatch(
+        /::warning title=Cold Home preflight::.*exited 1/,
+      );
+      expect(result.stdout).toContain('UI entry bundle: JS +');
+      expect(existsSync(baseRoot)).toBe(false);
     });
 
     it('removes the base worktree and reports why when the base build fails', () => {
