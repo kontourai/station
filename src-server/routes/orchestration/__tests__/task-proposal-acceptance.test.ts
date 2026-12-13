@@ -95,6 +95,27 @@ async function fixture(
   });
   const read = vi.fn(async () => outcome);
   const app = createTaskRoutes(service, {
+    resolveProviderWorkItem: async () => undefined,
+    githubIssueImport: {
+      enabled: () => true,
+      operator: () => true,
+      repository: async () => ({ owner: 'acme', name: 'widgets' }),
+      reader: {
+        searchOpenIssues: vi.fn(),
+        observeWorkItem: async (workItemRef) => ({
+          status: 'observed',
+          observation: {
+            workItemRef,
+            url: 'https://github.com/acme/widgets/issues/42',
+            state: 'open',
+            title: 'Installer progress',
+            labels: [],
+            observedAt: '2026-12-12T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+        }),
+      },
+    },
     taskDispatcher: { dispatch: vi.fn() },
     readAuthorityForRequest: () =>
       sessionReadAuthorityFromRequest('owner', undefined, undefined),
@@ -105,7 +126,13 @@ async function fixture(
       ? {}
       : { proposalBriefRefusal: (text) => room.proposalBriefRefusal(text) }),
   });
-  const accept = (changes: Partial<typeof input> & { agentId?: string } = {}) =>
+  const accept = (
+    changes: Partial<typeof input> & {
+      agentId?: string;
+      githubIssueImport?: true;
+      workItemRef?: string;
+    } = {},
+  ) =>
     app.request('/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -518,3 +545,60 @@ test('re-accepting an accepted proposal while the revision ledger is full return
     }),
   ).toMatchObject({ text: brief });
 }, 300_000);
+
+test('an approved interview keeps the verified issue and its exact chat turn together', async () => {
+  const goal =
+    'Show progress.\nSource: https://github.com/acme/widgets/issues/42';
+  const { accept, service } = await fixture(
+    {},
+    {
+      status: 'found',
+      sessionId: 'shaping-session',
+      turnId: 'shaping-turn',
+      projectSlug: 'alpha',
+      message: {
+        id: 'answer',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'text',
+            text: proposalAnswer.replace(
+              'Show progress.',
+              JSON.stringify(goal).slice(1, -1),
+            ),
+          },
+        ],
+      },
+    },
+  );
+  const changes = {
+    description: goal,
+    proposalBrief: brief.replace('Show progress.', goal),
+    githubIssueImport: true as const,
+    workItemRef: 'github:acme/widgets#42',
+  };
+  expect(
+    (await accept({ ...changes, workItemRef: 'github:acme/widgets#77' }))
+      .status,
+  ).toBe(422);
+  expect(service.listTasks()).toHaveLength(0);
+  const result = await accept(changes);
+  expect(result.status, await result.clone().text()).toBe(201);
+  expect((await accept(changes)).status).toBe(201);
+  expect(service.listTasks()).toMatchObject([
+    {
+      workItemRef: changes.workItemRef,
+      description: goal,
+      sourceProvider: 'github',
+      status: 'todo',
+    },
+  ]);
+  expect(service.readSessionRelations('shaping-session').links).toContainEqual(
+    expect.objectContaining({
+      metadata: expect.objectContaining({
+        shapingTurnId: 'shaping-turn',
+        proposalBriefSaved: true,
+      }),
+    }),
+  );
+});

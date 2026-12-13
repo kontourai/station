@@ -2,6 +2,8 @@ export const TASK_SHAPING_INSTRUCTION = `Help shape this idea or conversation in
 When ready, return one fenced block labelled station-task-proposal containing JSON with exactly these fields: title (a concise string), goal (a string), doneWhen (a nonempty array of checklist strings), firstStep (a string). Keep the complete brief under 5000 characters, which a Task document can hold, and the title under 240 characters. Explain uncertainties in your reply. This is Station's chat proposal format, not proof of a Builder Kit run or gate.`;
 
 export interface TaskShapingRequest {
+  /** A draft only. The person reviews it before sending. */
+  initialPrompt?: string;
   projectSlug?: string;
   source?: {
     sessionId: string;

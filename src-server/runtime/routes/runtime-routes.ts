@@ -6509,8 +6509,29 @@ export function configureRuntimeRoutes(
       resolveProjectWorkspace: resolveWorkspacePath,
     }),
   );
-  // One board aggregate for the Tasks board route and for Start Task, which
-  // accepts only a ref the Project's board lists (#4003).
+  const issuePreview =
+    !hostedTenantRegistry && !isHostedTenantExecutionRequired()
+      ? context.featurePreviews.bind({
+          id: 'github-issue-import',
+          label: 'GitHub issue import',
+          description:
+            'Browse open issues with this Station’s GitHub login. Add one to the backlog or shape it in chat.',
+        })
+      : undefined;
+  const githubIssueImport = issuePreview
+    ? {
+        enabled: () =>
+          issuePreview.select({ enabled: () => true, disabled: () => false }),
+        operator: (request: Request) =>
+          isOperatorInPersonNotAgent(request) &&
+          isRequestPrincipalCurrent(request),
+        repository: (projectId: string) =>
+          resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
+        reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
+      }
+    : undefined;
+  // The ordinary Start Task path still requires the Project's board to
+  // list the ref (#4003). Explicit imports use the origin check above.
   const workItemProviderService =
     context.workItemProviderService ??
     new WorkItemProviderService(
@@ -6801,6 +6822,7 @@ export function configureRuntimeRoutes(
           }
         : {}),
       workItemObserver,
+      githubIssueImport,
       resolveProviderWorkItem: async ({ projectId, workItemRef }) => {
         const workingDirectory = resolveWorkspacePath(projectId);
         if (!workingDirectory) return undefined;
@@ -13837,6 +13859,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/projects/:slug/work-items',
     createWorkItemRoutes(workItemProviderService, {
+      githubIssueImport,
       getWorkspacePath: resolveWorkspacePath,
       // Mode only: work items are refused when hosted, whoever asks.
       getSessionReadAuthority: readAuthorityForRequest,

@@ -468,3 +468,23 @@ test('a promptless shaping launch retains mode for the first typed turn', async 
   });
   expect(host.send).not.toHaveBeenCalled();
 });
+
+test('opens the issue interview as an editable Project draft without sending it', () => {
+  const listener = vi.fn((event: Event) => event.preventDefault());
+  window.addEventListener(OPEN_NEW_CHAT_EVENT, listener, { once: true });
+  render(<TaskShapingHost />);
+  act(() =>
+    requestTaskShaping({
+      projectSlug: 'alpha',
+      initialPrompt: 'Validate https://github.com/acme/widgets/issues/42',
+    }),
+  );
+  expect(listener.mock.calls[0][0]).toMatchObject({
+    detail: {
+      taskShaping: true,
+      initialPrompt: 'Validate https://github.com/acme/widgets/issues/42',
+      selection: { context: 'alpha' },
+    },
+  });
+  expect(host.send).not.toHaveBeenCalled();
+});

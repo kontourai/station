@@ -38,6 +38,10 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
 }));
 
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(['github-issue-import']),
+}));
+
 const proposal: TaskProposal = {
   title: 'Show installer progress',
   goal: 'People can see which step is running.',
@@ -336,4 +340,37 @@ test('a Task created without its brief can be opened, with no retry promised (#4
   expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
   expect(host.navigate).toHaveBeenCalledWith('/tasks/created-task');
+});
+
+test('the reviewed source can be linked or explicitly left out on approval', async () => {
+  const item = {
+    ...proposal,
+    goal: proposal.goal + '\nSource: https://github.com/acme/widgets/issues/42',
+  };
+  const card = (turnId: string) => (
+    <TaskProposalCard
+      proposal={item}
+      sessionId="shape-session"
+      turnId={turnId}
+      projectId="alpha"
+    />
+  );
+  const view = render(card('turn-one'));
+  expect(
+    screen.getByLabelText('Link this Task to acme/widgets#42'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText('Create Task'));
+  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(1));
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      workItemRef: 'github:acme/widgets#42',
+      githubIssueImport: true,
+    }),
+  );
+  view.unmount();
+  render(card('turn-two'));
+  fireEvent.click(screen.getByLabelText('Link this Task to acme/widgets#42'));
+  fireEvent.click(screen.getByText('Create Task'));
+  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(2));
+  expect(host.create.mock.calls[1][0]).not.toHaveProperty('workItemRef');
 });

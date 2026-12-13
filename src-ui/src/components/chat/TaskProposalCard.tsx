@@ -2,6 +2,7 @@ import {
   type TaskProposal,
   taskProposalBrief,
 } from '@kontourai/station-contracts/task-graph';
+import { proposalGitHubIssueRef } from '@kontourai/station-contracts/work-item-provider';
 import {
   StationHttpError,
   taskQueries,
@@ -13,6 +14,8 @@ import { useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import './TaskShaping.css';
 
@@ -30,6 +33,10 @@ export function TaskProposalCard({
   conversationId?: string;
 }) {
   const create = useCreateTaskMutation();
+  const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
+  const issueRef =
+    importEnabled && projectId ? proposalGitHubIssueRef(proposal.goal) : null;
+  const [linkIssue, setLinkIssue] = useState(true);
   const queryClient = useQueryClient();
   const { navigate } = useNavigation();
   const { projects } = useProjects();
@@ -71,6 +78,9 @@ export function TaskProposalCard({
         proposalBrief: brief,
         createdBy: 'user',
         shapingSource: { sessionId, turnId },
+        ...(issueRef && linkIssue
+          ? { githubIssueImport: true as const, workItemRef: issueRef }
+          : {}),
       });
       setAcceptedId(task.id);
       for (const [key, chat] of Object.entries(
@@ -93,6 +103,24 @@ export function TaskProposalCard({
       });
       navigate(`/tasks/${encodeURIComponent(task.id)}`);
     } catch (error) {
+      if (
+        error instanceof StationHttpError &&
+        error.code === 'work_item_has_open_task'
+      ) {
+        setFailure(
+          'This issue has an open Task. Open it from the Project’s Tasks.',
+        );
+        return;
+      }
+      if (
+        issueRef &&
+        linkIssue &&
+        error instanceof StationHttpError &&
+        [403, 404, 422].includes(error.status)
+      ) {
+        setFailure(describeStationFailure(error).body);
+        return;
+      }
       // A capacity refusal after the Task was created names it (#4007):
       // offer to open it rather than a retry that cannot succeed.
       const createdTaskId =
@@ -134,6 +162,17 @@ export function TaskProposalCard({
       </ul>
       <h4>Suggested first step</h4>
       <p>{proposal.firstStep}</p>
+      {!taskId && issueRef && (
+        <label>
+          <input
+            type="checkbox"
+            checked={linkIssue}
+            disabled={create.isPending}
+            onChange={(event) => setLinkIssue(event.target.checked)}
+          />
+          Link this Task to {issueRef.slice(7)}
+        </label>
+      )}
       {!projectId && (
         <label>
           Project

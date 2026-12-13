@@ -1657,6 +1657,42 @@ is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
+### Bring an issue into your backlog
+
+On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
+Feature previews**. Open a local **Project → Tasks → Import issue**. The
+Station operator can browse open issues from the Project’s GitHub origin
+using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
+
+Search by words, issue number, or a plain GitHub issue URL. Try `label:P1` or
+**Assigned to me**. **Save search** keeps the query on this device for this
+Project and account. Choose a result to review its description.
+
+- **Add to backlog** creates a Task with the issue link, description excerpt
+  and recent comments. It starts no agent. **Open Task** returns to work
+  already linked to that issue.
+- **Grill me** asks for one decision at a time. **Validate** checks the
+  problem and looks for duplicates. **Break into Tasks** asks for an order
+  and dependencies so you can pick a first slice.
+- Choose **Prepare prompt**, edit the draft, then send it. The draft includes
+  the link. If the agent cannot read it, supply the relevant details yourself.
+  Review the goal, checklist and first step. Check the proposed source link
+  before **Create Task**. Ask for a revised proposal if the source is missing
+  or wrong. Only one open Task can use the issue as its primary source.
+- To keep a second link, choose **Attach as a reference to an existing Task**.
+  This leaves the Task’s primary issue unchanged.
+
+For another tracker, paste a plain HTTPS link without a query or fragment.
+You can attach it or prepare a draft. Add the issue details yourself.
+Station does not fetch or sync Linear or Jira through this preview.
+
+Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
+preview can bring new comments and check results into the Task brief.
+For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
+can also review a list of work with you in `#general`.
+
+### Work with a linked Task
+
 On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.

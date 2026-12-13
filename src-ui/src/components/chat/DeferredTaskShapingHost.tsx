@@ -60,6 +60,9 @@ export function TaskShapingHost() {
         const opened = await openNewChatDraft(
           {
             taskShaping: true,
+            ...(request.initialPrompt
+              ? { initialPrompt: request.initialPrompt }
+              : {}),
             selection: { context: projectSlug ?? '__global__' },
           },
           undefined,
