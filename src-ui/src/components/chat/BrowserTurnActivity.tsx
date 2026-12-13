@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
-import { toolPartSettleableBy } from '../../hooks/orchestration/messageParts';
 import { useStreamingContent } from '../../hooks/useStreamingContent';
 import type { ChatMessage } from '../../types';
 import { LazyBoundary } from '../LazyBoundary';
 import { useBrowserActivityScope } from './BrowserActivityContext';
-import { browserCallSessionId } from './browser-activity-calls';
+import {
+  browserCallSessionId,
+  browserCallSettledBy,
+} from './browser-activity-calls';
 import {
   BrowserTurnContext,
   type BrowserTurnIndex,
@@ -88,63 +90,31 @@ function EnabledBrowserTurnActivity({
         if (!session || !identity) continue;
         const key = browserTurnKey(thread, turn, session);
         let group = groups.get(key);
-        if (!group)
-          groups.set(
-            key,
-            (group = {
-              thread,
-              turn,
-              session,
-              calls: new Map(),
-              owners: new Map(),
-              ambiguous: false,
-            }),
-          );
-        // Match the producer's open/unresolved-to-terminal settlement rule.
+        if (!group) {
+          group = {
+            thread,
+            turn,
+            session,
+            calls: new Map(),
+            owners: new Map(),
+            ambiguous: false,
+          };
+          groups.set(key, group);
+        }
         if (typeof part.sourceEventId === 'string') {
           for (const [oldKey, old] of group.calls) {
-            if (oldKey === identity || old.toolCallId !== part.toolCallId)
-              continue;
-            if (
-              toolPartSettleableBy(
-                {
-                  type: 'tool-invocation',
-                  toolCallId: old.toolCallId,
-                  sourceEventId:
-                    typeof old.sourceEventId === 'string'
-                      ? old.sourceEventId
-                      : undefined,
-                  state: typeof old.state === 'string' ? old.state : undefined,
-                },
-                part.toolCallId!,
-                part.sourceEventId,
-              )
-            ) {
+            if (oldKey !== identity && browserCallSettledBy(old, part)) {
               group.calls.delete(oldKey);
               group.owners.delete(oldKey);
             }
           }
-        }
-        if (typeof part.sourceEventId !== 'string') {
-          const terminal = [...group.calls.entries()].find(
-            ([, existing]) =>
-              existing.toolCallId === part.toolCallId &&
-              typeof existing.sourceEventId === 'string' &&
-              toolPartSettleableBy(
-                {
-                  type: 'tool-invocation',
-                  toolCallId: part.toolCallId,
-                  state:
-                    typeof part.state === 'string' ? part.state : undefined,
-                },
-                part.toolCallId!,
-                existing.sourceEventId,
-              ),
-          );
-          if (terminal) {
-            group.owners.set(identity, 'superseded');
-            continue;
-          }
+        } else if (
+          [...group.calls.values()].some((existing) =>
+            browserCallSettledBy(part, existing),
+          )
+        ) {
+          group.owners.set(identity, 'superseded');
+          continue;
         }
         const previous = group.calls.get(identity);
         if (
