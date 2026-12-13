@@ -24,7 +24,7 @@ Concrete execution plans that expand roadmap phases or major initiatives into im
 - [remote-delegation-recovery.md](remote-delegation-recovery.md) — Recover remote delegation across Station restarts
 - [shared-work-delivery.md](shared-work-delivery.md) — Shared work delivery ledger
 - [task-experience-follow-through.md](task-experience-follow-through.md) — Task experience follow-through
-- [task-tracker-sync-upstream-gaps.md](task-tracker-sync-upstream-gaps.md) — Task tracker sync: published-contract gaps
+- [task-tracker-sync-upstream-gaps.md](task-tracker-sync-upstream-gaps.md) — Task tracker sync and published provider support
 - [ui-style-consistency.md](ui-style-consistency.md) — Station UI style audit
 - [whole-app-ux-campaign.md](whole-app-ux-campaign.md) — Whole-app UX campaign
 <!-- docs-index:end -->

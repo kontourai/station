@@ -14,6 +14,39 @@ decomposes what reached it, and the
 [budgets](../../scripts/bench/station-weight-budgets.mjs) compare against the
 [baseline](../../scripts/bench/station-weight-baseline.json).
 
+## Hosted evidence
+
+[Station weight](../../.github/workflows/station-weight.yml) runs on selected
+branch pushes in this repository that touch runtime, engine, workload,
+supervisor, launcher, dependency or benchmark code. It also runs on `v*`
+tags and when the Nightly source gate selects the event SHA for publication. Manual dispatch is available.
+Nightly treats failures as advisory to keep delivery health separate.
+Branch, tag and standalone manual runs fail on missing or over-budget evidence. Look for the latest measured commit on the
+PR branch. Forks and subsequent unrelated pushes get no automatic run.
+
+Open the Actions summary for startup, idle CPU, memory at rest and with five
+sessions, Claude's share, and the extra text on three paired turns. The
+[reporter](../../scripts/bench/station-weight-report.mjs) checks the four
+first-request budgets, both instruction markers, complete samples and zero
+bytes left after shutdown. It refuses a dirty or mismatched revision.
+Hosted memory and CPU are diagnostic. Compare like workloads on like hosts
+with the same fingerprint and memory basis. The local three-session baseline does not apply.
+
+Only the numeric summary and measurement metadata are retained for 90 days.
+Keep raw output private because it can contain prompts and local paths.
+These are stubbed engine requests measured in bytes. A desktop benchmark
+with live agents is needed for typing latency, token counts and an ADEMark score.
+
+To reproduce from a clean checkout, use the Node version in `.nvmrc` with
+`npx` alongside `node`. The isolated launcher drops other tool directories
+from your shell's `PATH`. Choose an empty output directory.
+
+```sh
+out=".kontourai/weight/$(git rev-parse HEAD)"
+npm run perf:station-weight -- --report-only --sessions=5 --multi-turn --out="$out"
+node scripts/bench/station-weight-report.mjs "$out/result.json" "$out/summary.json" "$(git rev-parse HEAD)"
+```
+
 ## What a run does
 
 1. Requires a clean tree (`--allow-dirty` is diagnostic only and recorded).
@@ -489,7 +522,7 @@ can let a run pass.
 - One run is one sample on one host. Launch timing in particular swings with
   host load (`host.loadStart`/`loadEnd` are recorded). Compare several runs
   before claiming a change.
-- `npm run perf:station-weight` is not a per-PR hosted check. Its end-to-end
+- Alongside the selected branch measurements, the end-to-end
   test, `scripts/__tests__/station-weight.end-to-end.process.test.ts`, is
   process-heavy, so the full-regression workflow runs it on `ubuntu-24.04`
   from main qualification (every push to `main` and every 6 hours). There it

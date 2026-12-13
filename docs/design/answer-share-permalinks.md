@@ -88,9 +88,12 @@ logs, proxy logs, and `Referer` headers on any outbound click. The standalone
 page reads it client-side, immediately `history.replaceState`s it out of the
 address bar, retains it in page-lifetime memory, and presents it in the body of
 `POST /.well-known/station/v1/share/view`.
-The page's explicit Reload action restores the fragment before reloading;
-ordinary browser refresh after scrubbing loses the token. Scrubbing reduces
-exposure; it is not a guarantee about browser history, caches or earlier captures.
+Opening a link in the same tab replaces the previous token and clears the
+answer while Station checks access again. The reader ignores late responses
+for the previous link. An incomplete fragment clears the previous token too.
+The page's explicit Reload action restores the fragment before reloading.
+An ordinary browser refresh after scrubbing loses the token. Browser history,
+caches and earlier captures may still contain sensitive data.
 
 **The origin is composed by the CLIENT, never the server** (security review
 H-2). The first cut had the mint route build the permalink from
@@ -288,14 +291,18 @@ idempotent and does not move the recorded moment.
   is reported **inline and stays on screen** — not in a toast, because the token
   exists exactly once and a self-dismissing notification could take the only
   copy of a capability with it. A failed clipboard write is never reported as a
-  copy.
+  copy. **Copy link** retries the same URL while the disclosure is open. The
+  sender sees who can read the answer even on loopback. The local address
+  affects reachability. The token remains a bearer credential.
 - **Request pairing**: when sharing requires this browser to pair, request
   access from the Provenance dialog. The status points to **Devices with
   access** for approval and asks the person to share again afterwards. The
   six-digit number sits below that status for whoever approves to enter.
-- **Manage**: Settings → Privacy & sharing → *Shared answers*, listing every share with
-  its live/revoked/expired state in a sentence, and a two-click inline revoke
-  (`PairedDeviceList`'s idiom). The list never shows a token or its digest.
+- **Manage** links in Settings → Privacy & sharing → *Shared answers*.
+  Match the link by its short record ID. Settings checks server state again
+  at the next expiry. Each row shows Live, Revoked or Expired. Expand the turn to check its
+  full identifier. Only live links offer **Revoke**, then **Confirm**.
+  The list never shows a token or its digest.
 
 ## 8. Out of scope for v1, and recorded residuals
 

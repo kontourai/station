@@ -61,8 +61,27 @@ protocol. The sender records the request key, parent conversation, intent
 digest, selected Environment,
 and a fingerprint of the peer connection before forwarding. It mints an
 attempt ID for this record. A repeat of the same request key uses the
-original record without sending a second create. Changed intent or destination
-requires a separate operator decision. A storage refusal starts no remote work.
+original record without sending a second create. The caller must still be
+authorized. With the original saved connection and identical request,
+the sender can identify that attempt even while the receiver is offline.
+Changing the connection grant, destination or intent prevents this lookup. A storage refusal starts no remote work.
+
+For a new task at a specific revision, a Station Control session bound to the
+personal Station operator can call `delegate_task` with the paired
+`environmentId`, `agent`, `prompt`, a unique `clientTurnId` and
+`preparedProject: { portableProjectId, resourceId, commit }`. Supply a full
+lowercase Git commit ID. The receiver must already offer that resource and
+have the matching checkout. Omit local workspace, session, navigation and
+appearance options. Station chooses the attempt ID. A guest account or an
+unbound caller cannot request this placement.
+
+After an uncertain response, check **Overview → Remote delegations** on the
+calling Task while the preview is enabled. If the tool loses its local reply,
+the result includes the original `clientTurnId` and `environmentId`. The
+remote Task may already exist. Keep that key with the original request and
+avoid starting it again under a new key. The
+[CLI's prepared request](../reference/cli.md#require-a-source-version-before-execution)
+requires its own attempt ID and uses the explicit lookup protocol.
 
 A confirmed reply can arm result delivery to the recorded parent. After a lost
 reply or restart, the sender looks up the original attempt using the same peer

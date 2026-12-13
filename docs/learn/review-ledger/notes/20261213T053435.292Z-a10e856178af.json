@@ -1,0 +1,53 @@
+{
+  "revision": "bff63b18fc92c4ac1ba5b4f6b082955a576fb476",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Verified that the status reader reports unsupported for GitHub automatic tracker changes and for Linear and Jira actions. Auth and generic repository permission results remain separate.","inputs":["docs/reference/api.md","src-server/services/integrations/integration-status-service.ts","src-server/routes/integrations/__tests__/integration-status-routes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked exact merge observations through the kept PR reader, GitHub transport and Task graph tests. Unsupported or absent observation permits detail fallback. An unavailable answer cannot establish a merge.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/src/pull-request-provider.ts","src-server/services/pull-requests/github-pull-request-provider.ts","src-server/services/pull-requests/pull-request-identity-read.ts","src-server/services/projects/task-close-out.ts","src-server/services/projects/__tests__/task-close-out.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the live action probe and route tests for missing account connections. Pasted links grant no permissions, and changing a Task cannot update a tracker through this reader.","inputs":["docs/guides/connections.md","src-server/routes/integrations/__tests__/integration-status-routes.test.ts","src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Recorded the new Flow Agents pin and checked the lazy observer import. Older version notes describe their own dates. Existing boot imports and Flow 6 composition are preserved.","inputs":["docs/strategy/kontour-integration-surface.md","package.json#/dependencies/@kontourai~1flow-agents","src-server/services/pull-requests/github-pull-request-provider.ts","scripts/__tests__/flow-major-composition.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task close-out ownership. The provider can supply verified merge evidence. The graph retains lifecycle and lock decisions and the conversation refresh remains the trigger.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the status probe correction. Terminal, authentication, SDK and API integration routing and response envelopes are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the status probe correction. Terminal, authentication, SDK and API integration routing and response envelopes are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the provider addition. The optional method leaves provider registration, contract imports, Task statuses and SDK boundaries unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the provider addition. The optional method leaves provider registration, contract imports, Task statuses and SDK boundaries unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the provider addition. The optional method leaves provider registration, contract imports, Task statuses and SDK boundaries unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed account binding limits for tracker capabilities. Machine enrollment, route ownership and trust semantics are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Compared published Flow Agents composition and server import paths. The new observer loads only at reconciliation. The desktop boot prohibition, packaging rules and earlier Survey review scope are unchanged.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared published Flow Agents composition and server import paths. The new observer loads only at reconciliation. The desktop boot prohibition, packaging rules and earlier Survey review scope are unchanged.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Compared published Flow Agents composition and server import paths. The new observer loads only at reconciliation. The desktop boot prohibition, packaging rules and earlier Survey review scope are unchanged.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked that only the Flow Agents version pin changed. SDK exports, hooks and plugin extension boundaries remain intact.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that only the Flow Agents version pin changed. SDK exports, hooks and plugin extension boundaries remain intact.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/reference/contracts.md","note":"The published Flow Agents pin advances with the root. Contract exports and subpath resolution are unchanged.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional observer and merge evidence shape. Native identity is required on a merged result. Unavailable evidence leaves the Task open.","inputs":["packages/contracts/src/pull-request-provider.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked the viewer dependency and package composition test. The example continues to use the public trust exports and reads the same project files.","inputs":["examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the GitHub sign-in probe with unavailable write-back, and verified the account binding explanation for Linear and Jira. No additional permissions are implied.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the GitHub sign-in probe with unavailable write-back, and verified the account binding explanation for Linear and Jira. No additional permissions are implied.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked actual route answers for signed-in GitHub actions and both disconnected trackers. Probe diagnostics and optional account data remain bounded.","inputs":["src-server/routes/integrations/__tests__/integration-status-routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked actual route answers for signed-in GitHub actions and both disconnected trackers. Probe diagnostics and optional account data remain bounded.","inputs":["src-server/routes/integrations/__tests__/integration-status-routes.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped topics with the provider and connection guidance. Retrieval, search, topic identity and attribution are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

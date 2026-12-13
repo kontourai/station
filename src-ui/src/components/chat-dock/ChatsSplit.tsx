@@ -25,6 +25,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   // Use the rendered order, including reordered sections and expanded families.
   // Only chat rows carry a lane. Activate their existing primary action.
   const move = (direction: -1 | 1, needsYou = false) => {
+    if (!open) return false;
     const buttons = Array.from(
       listRef.current?.querySelectorAll<HTMLButtonElement>(
         '[data-lane] > .inbox-row__open',
@@ -93,15 +94,24 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
         <ChatDockInboxPanel {...props} />
       </div>
       <div className="chats-split__footer">
-        {showKeys && open && previous && next && (
-          <span>
-            <kbd>{previous}</kbd> <kbd>{next}</kbd> Move between chats
-          </span>
-        )}
-        {showKeys && open && needsYou && (
-          <span>
-            <kbd>{needsYou}</kbd> Next that needs you
-          </span>
+        {showKeys && open && (
+          <>
+            {previous && previous !== 'Not set' && (
+              <span>
+                <kbd>{previous}</kbd> Previous chat
+              </span>
+            )}
+            {next && next !== 'Not set' && (
+              <span>
+                <kbd>{next}</kbd> Next chat
+              </span>
+            )}
+            {needsYou && needsYou !== 'Not set' && (
+              <span>
+                <kbd>{needsYou}</kbd> Next that needs you
+              </span>
+            )}
+          </>
         )}
         <Button
           ref={toggleRef}
@@ -110,8 +120,12 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
           aria-expanded={open}
           onClick={toggle}
         >
-          {open ? 'Hide chats' : 'Show chats'}{' '}
-          {showKeys && shortcut && <kbd>{shortcut}</kbd>}
+          {showKeys && shortcut && shortcut !== 'Not set' && (
+            <>
+              <kbd>{shortcut}</kbd>{' '}
+            </>
+          )}
+          {open ? 'Hide chats' : 'Show chats'}
         </Button>
       </div>
     </div>

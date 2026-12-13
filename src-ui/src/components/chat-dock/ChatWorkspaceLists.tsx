@@ -295,7 +295,6 @@ export function ChatWorkspaceLists({
                   <Button
                     variant="ghost"
                     className="chat-sidebar-toolbar__search"
-                    aria-label="Search chats"
                     aria-haspopup="dialog"
                     aria-expanded={paletteOpen}
                     aria-controls={paletteOpen ? paletteId : undefined}
@@ -327,11 +326,11 @@ export function ChatWorkspaceLists({
                 {loadError && (
                   <ErrorState
                     variant="compact"
-                    title="Couldn't load chats"
+                    title="Couldn't load your chats"
                     action={
                       retry && (
                         <Button size="sm" onClick={retry}>
-                          Retry
+                          Try again
                         </Button>
                       )
                     }
