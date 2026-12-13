@@ -174,4 +174,52 @@ describe('pairedDevicePrincipal matches the request resolver', () => {
     expect(principal.id).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
     expect(principal.id).toBe(pairedDevicePrincipal(peer.device, undefined).id);
   });
+
+  // #5869 (K6): a forwarded request could only act for a person if its
+  // delegation Device carried a person binding. Station refuses to approve
+  // one, even for a request made over the tailnet, and the exchanged Device
+  // carries none, so forwarded requests need no hold after the owner read.
+  test('a delegation Device is never tied to a person, even when requested over the tailnet', () => {
+    const { pairing } = setup();
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('delegation'),
+      kind: 'delegation',
+    });
+    const request = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Source Station',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'housemate@github' },
+    });
+    expect(() =>
+      pairing.confirmRequest(
+        request.requestId,
+        { kind: 'presented-credential' },
+        { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' },
+        { matchNumber: request.matchNumber, mayDeny: true },
+      ),
+    ).toThrow(expect.objectContaining({ code: 'invalid_request' }));
+    pairing.confirmRequest(
+      request.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
+    const peer = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    expect(peer.device.kind).toBe('delegation');
+    expect(peer.device.principalBinding).toBeUndefined();
+    expect(
+      pairing.identifyDevice(peer.credential)?.principalBinding,
+    ).toBeUndefined();
+    expect(pairedDevicePrincipal(peer.device, undefined).id).not.toBe(
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+    );
+  });
 });
