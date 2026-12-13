@@ -17,13 +17,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { ErrorState } from '../../components/state';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { AccessSection } from '../project-settings/AccessSection';
-import { ReviewTaskAudience } from './TaskAudienceDialog';
+import type { TaskAudienceProps } from './TaskAudienceDialog';
 
 export function ProjectTaskSharingControl({
   slug,
@@ -328,4 +329,28 @@ function expectation(
         },
       }
     : { project: publication.project, task: publication.task };
+}
+
+const loadTaskAudienceDialog = () => import('./TaskAudienceDialog');
+
+function ReviewTaskAudience(props: TaskAudienceProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="primary"
+        pending={props.pending}
+        onClick={() => setOpen(true)}
+      >
+        Review audience
+      </Button>
+      {open && (
+        <LazyBoundary
+          load={loadTaskAudienceDialog}
+          componentProps={{ ...props, close: () => setOpen(false) }}
+          pending={<SkeletonBlock label="Loading audience review" />}
+        />
+      )}
+    </>
+  );
 }

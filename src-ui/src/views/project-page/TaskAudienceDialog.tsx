@@ -6,7 +6,6 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { getProjectAccess } from '@kontourai/station-sdk/project-access';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
@@ -15,7 +14,7 @@ import {
 } from '../../components/people/InvitationScope';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 
-interface AudienceProps {
+export interface TaskAudienceProps {
   authority: ApiRequestScope;
   expected: ProjectSharedTaskPublicationExpectation;
   title: string;
@@ -23,30 +22,14 @@ interface AudienceProps {
   publish(review: ProjectTaskShareReview): Promise<void>;
 }
 
-export function ReviewTaskAudience(props: AudienceProps) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button
-        variant="primary"
-        pending={props.pending}
-        onClick={() => setOpen(true)}
-      >
-        Review audience
-      </Button>
-      {open && <TaskAudienceDialog {...props} close={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function TaskAudienceDialog({
+export default function TaskAudienceDialog({
   authority,
   expected,
   title,
   pending,
   publish,
   close,
-}: AudienceProps & { close(): void }) {
+}: TaskAudienceProps & { close(): void }) {
   const { project } = expected;
   const audience = useQuery({
     queryKey: [
