@@ -10,7 +10,6 @@
 }
 
 .chat-model-popover__footer {
-  order: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
