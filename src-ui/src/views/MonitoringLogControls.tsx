@@ -1,3 +1,4 @@
+import { Input } from '@kontourai/ui/react';
 import type { KeyboardEvent } from 'react';
 import { EVENT_TYPE_GROUPS } from './monitoring-utils';
 
@@ -53,9 +54,10 @@ export function MonitoringLogControls(props: MonitoringLogControlsProps) {
         </div>
 
         <div className="search-wrapper">
-          <input
+          <Input
             type="text"
-            placeholder="Search logs... (try: agent:name or conversation:id)"
+            aria-label="Search logs"
+            placeholder="Search logs or filter by agent:name"
             value={props.searchQuery}
             onChange={(event) => props.onSearchQueryChange(event.target.value)}
             onKeyDown={props.onSearchKeyDown}
@@ -68,6 +70,7 @@ export function MonitoringLogControls(props: MonitoringLogControlsProps) {
               className="search-clear"
               onClick={() => props.onSearchQueryChange('')}
               title="Clear search"
+              aria-label="Clear search"
             >
               ×
             </button>

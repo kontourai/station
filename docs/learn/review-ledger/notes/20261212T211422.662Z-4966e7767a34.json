@@ -1,0 +1,23 @@
+{
+  "revision": "5c99cb5cb120c6f4acb6c08c34040183ee73d22f",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the expanded extended-test recipe against each testing route. The same-tab checks use a real link and server expiry, the operator saves the appearance setting, and reader media emulation stays separate. No policy or routing changes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Traced address and audience warnings, link record IDs and server state at expiry. A new fragment clears old content, including on a malformed replacement. A late response cannot replace the new result. Copying the existing link requires the disclosure to stay open.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/settings/AnswerSharesSection.tsx","src-ui/src/views/share/SharedAnswerView.tsx","src-ui/src/views/share/share-token.ts"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Traced address and audience warnings, link record IDs and server state at expiry. A new fragment clears old content, including on a malformed replacement. A late response cannot replace the new result. Copying the existing link requires the disclosure to stay open.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/settings/AnswerSharesSection.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the paired operator, fresh reader context and same tab reopening flow. The expiration case opens a second live grant for the same turn and keeps Settings open until the server reports expiry.","inputs":["docs/guides/testing.md","tests/answer-share-live.spec.ts"]}
+  ]
+}

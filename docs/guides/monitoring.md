@@ -1124,7 +1124,10 @@ turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
 close the current turn. A person prompt or a background task notice that starts
 a new turn flushes any remaining usage for the previous turn. Consecutive notices
-reuse a provider turn that is still waiting for content.
+reuse a provider turn that is still waiting for content. A person prompt closes
+a waiting provider turn without recording usage for it. The bounded cursor
+remembers that displacement so a late duration for that turn cannot complete
+it again.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This
