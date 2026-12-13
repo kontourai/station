@@ -972,6 +972,8 @@ export interface TaskRemoteDelegations {
 }
 
 export interface SessionRelations {
+  /** Original issue requested in the first shaping prompt, when visible to the operator. */
+  shapingIssueRef?: string;
   sessionId: string;
   links: RelationGraphLink[];
 }

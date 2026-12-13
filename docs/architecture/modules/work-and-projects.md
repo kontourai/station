@@ -295,6 +295,10 @@ request `GET /api/projects/:slug/work-items?githubIssues=…&page=1`.
 resolves the Project’s GitHub origin and limits reads to open issues there.
 The [Project dialog](../../../src-ui/src/views/project-page/GitHubIssueImport.tsx)
 opens a draft, attaches an external reference or starts a backlog Task.
+[Refinement instructions](../../../src-ui/src/views/project-page/IssueRefinement.tsx)
+are editable per draft or saved on this device for an account and Project.
+Session relations recover the original issue from the opening of the
+first person-authored prompt without reading the entire transcript.
 Direct imports and accepted proposals explicitly select this source with
 `githubIssueImport: true` and recheck the issue without a cached answer.
 They use the same verified provenance as the board path below. Import

@@ -6527,6 +6527,8 @@ export function configureRuntimeRoutes(
           isRequestPrincipalCurrent(request),
         repository: (projectId: string) =>
           resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
+        firstPrompt: (sessionId: string) =>
+          context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
         reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
       }
     : undefined;

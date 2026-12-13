@@ -7,12 +7,28 @@ import type { Context } from 'hono';
 import type { GitHubWorkItemObserver } from '../../services/work-item-providers/github-work-item-observer.js';
 
 export interface GitHubIssueImport {
+  firstPrompt?: (sessionId: string) => string | undefined;
   enabled: () => boolean;
   operator: (request: Request) => boolean;
   repository: (
     projectId: string,
   ) => Promise<{ owner: string; name: string } | undefined>;
   reader: Pick<GitHubWorkItemObserver, 'observeWorkItem' | 'searchOpenIssues'>;
+}
+
+// Import opens a new chat. Read the person's saved opening line, independently
+// of later replies, transcript pagination or the agent's choice of source.
+export function shapingIssueRef(
+  source: GitHubIssueImport | undefined,
+  request: Request,
+  sessionId: string,
+) {
+  if (!source?.enabled() || !source.operator(request)) return;
+  const prompt = source.firstPrompt?.(sessionId);
+  const url = prompt?.match(
+    /^Help me turn (\S+) into a Station backlog Task\.(?:\r?\n|$)/,
+  )?.[1];
+  return url ? (workItemRefFromGitHubIssueUrl(url) ?? undefined) : undefined;
 }
 
 /** Both browsing and accepting use the current host-side Project binding.

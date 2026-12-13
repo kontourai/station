@@ -5539,7 +5539,9 @@ Exported from the SDK root and query barrel; see
   `githubIssues` means the host did not offer import. Ordinary provider reads
   keep their original response and polling behavior.
 - Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
-  or when accepting a shaping proposal that names that issue. The host rechecks
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
   the Project origin and current open issue. Normal board starts still require
   ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call

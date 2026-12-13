@@ -1275,9 +1275,12 @@ The response contains `providers: []` and `githubIssues` with `repository`,
 
 Set `githubIssueImport: true` on either create request below to use a
 fresh read of an open issue in that repository in place of board membership.
-On `POST /api/tasks` this also requires a matching, verified shaping proposal
-with a single `Source: https://github.com/owner/repo/issues/42` line in the
-goal naming the requested issue. The accepted proposal supplies the brief.
+On `POST /api/tasks` this requires a verified shaping proposal. For the
+operator, `GET /api/tasks/sessions/:sessionId/relations` can return
+`shapingIssueRef` from the first person-authored prompt in that Session.
+When present, only that issue can be imported from this proposal. Otherwise
+the goal must have one `Source: https://github.com/owner/repo/issues/42`
+line naming the requested issue. The accepted proposal supplies the brief.
 The preview is checked at request time. It returns `404` when disabled,
 `403` for a non-operator, `422` for an ineligible issue or missing GitHub
 origin, and `503` for an unavailable tracker. A successful import records

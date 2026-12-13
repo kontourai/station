@@ -1671,14 +1671,20 @@ Project and account. Choose a result to review its description.
 - **Add to backlog** creates a Task with the issue link, description excerpt
   and recent comments. It starts no agent. **Open Task** returns to work
   already linked to that issue.
-- **Grill me** asks for one decision at a time. **Validate** checks the
-  problem and looks for duplicates. **Break into Tasks** asks for an order
-  and dependencies so you can pick a first slice.
-- Choose **Prepare prompt**, edit the draft, then send it. The draft includes
-  the link. If the agent cannot read it, supply the relevant details yourself.
-  Review the goal, checklist and first step. Check the proposed source link
-  before **Create Task**. Ask for a revised proposal if the source is missing
-  or wrong. Only one open Task can use the issue as its primary source.
+- **Discuss in chat** opens an editable draft. Keep the opening line to
+  remember the issue in this chat. When you send the draft, the agent
+  checks the issue and Project, recommends a next step and explains why.
+  It can ask a question, check for duplicates, suggest a first slice or
+  recommend dropping the idea. Supply the details if it cannot read the link.
+- **Customize how the agent helps** lets you change those instructions,
+  remove them or add your own. You can reuse short, text-only saved prompts.
+  **Save for this Project** keeps your choices for this account on this device.
+  To undo them, choose **Restore defaults** and save again.
+- Review the goal, checklist and first step. If the proposal omits the
+  original issue or names a different one, choose whether to link the original
+  or create without a link. Ask for a correction if the brief itself is wrong.
+  Only **Create Task** accepts a proposal. One open Task can use the issue
+  as its primary source.
 - To keep a second link, choose **Attach as a reference to an existing Task**.
   This leaves the Task’s primary issue unchanged.
 

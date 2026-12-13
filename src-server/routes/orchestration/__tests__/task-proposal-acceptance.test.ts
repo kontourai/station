@@ -34,7 +34,7 @@ const input = {
   shapingSource: { sessionId: 'shaping-session', turnId: 'shaping-turn' },
 };
 async function fixture(
-  options: { checkLedgerBeforeCreate?: boolean } = {},
+  options: { checkLedgerBeforeCreate?: boolean; prompt?: string } = {},
   outcome: SessionAssistantTurnQueryOutcome = {
     status: 'found',
     sessionId: 'shaping-session',
@@ -97,6 +97,8 @@ async function fixture(
   const app = createTaskRoutes(service, {
     resolveProviderWorkItem: async () => undefined,
     githubIssueImport: {
+      firstPrompt: (id) =>
+        id === 'shaping-session' ? options.prompt : undefined,
       enabled: () => true,
       operator: () => true,
       repository: async () => ({ owner: 'acme', name: 'widgets' }),
@@ -140,6 +142,7 @@ async function fixture(
     });
   return {
     directory,
+    app,
     service,
     read,
     accept,
@@ -601,4 +604,29 @@ test('an approved interview keeps the verified issue and its exact chat turn tog
       }),
     }),
   );
+});
+
+test('restores a selected issue from the first prompt and accepts a later proposal without a Source line', async () => {
+  const { app, accept, service } = await fixture({
+    prompt:
+      'Help me turn https://github.com/acme/widgets/issues/42 into a Station backlog Task.\nAsk about scope.',
+  });
+  const response = await app.request('/sessions/shaping-session/relations');
+  expect(await response.json()).toMatchObject({
+    data: { shapingIssueRef: 'github:acme/widgets#42' },
+  });
+  const wrong = await accept({
+    githubIssueImport: true,
+    workItemRef: 'github:acme/widgets#77',
+  });
+  expect(wrong.status).toBe(422);
+  expect(service.listTasks()).toHaveLength(0);
+  const created = await accept({
+    githubIssueImport: true,
+    workItemRef: 'github:acme/widgets#42',
+  });
+  expect(created.status, await created.clone().text()).toBe(201);
+  expect(service.listTasks()).toMatchObject([
+    { workItemRef: 'github:acme/widgets#42', description: input.description },
+  ]);
 });

@@ -124,6 +124,7 @@ import {
 import {
   type GitHubIssueImport,
   readProjectIssues,
+  shapingIssueRef,
 } from './github-issue-import.js';
 
 const taskCreateSchema = z.object({
@@ -996,8 +997,7 @@ export function createTaskRoutes(
         input.githubIssueImport &&
         (!input.shapingSource ||
           !input.workItemRef ||
-          !canonicalGitHubWorkItemRef(input.workItemRef) ||
-          proposalGitHubIssueRef(input.description ?? '') !== input.workItemRef)
+          !canonicalGitHubWorkItemRef(input.workItemRef))
       )
         return c.json(
           {
@@ -1063,6 +1063,25 @@ export function createTaskRoutes(
             },
             409,
           );
+        }
+        if (input.githubIssueImport) {
+          const selected = shapingIssueRef(
+            options.githubIssueImport,
+            c.req.raw,
+            sessionId,
+          );
+          if (
+            (selected ?? proposalGitHubIssueRef(proposal.goal)) !==
+            input.workItemRef
+          ) {
+            return c.json(
+              {
+                success: false,
+                error: 'Choose the original issue or create without a link.',
+              },
+              422,
+            );
+          }
         }
         // A brief the room cannot seed is refused before the Task exists,
         // instead of creating it and failing every retry (#4007, #4055).
@@ -1401,7 +1420,14 @@ export function createTaskRoutes(
       return c.json({ success: false, error: 'Session not found' }, 404);
     }
     const data = service.readSessionRelations(sessionId);
-    return c.json({ success: true, data });
+    const selected =
+      authority && options.canReadSession
+        ? shapingIssueRef(options.githubIssueImport, c.req.raw, sessionId)
+        : undefined;
+    return c.json({
+      success: true,
+      data: selected ? { ...data, shapingIssueRef: selected } : data,
+    });
   });
 
   app.get('/:taskId/sessions/:sessionId/inventory', async (c) => {

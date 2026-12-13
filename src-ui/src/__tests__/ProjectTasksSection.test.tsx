@@ -1496,28 +1496,76 @@ describe('ProjectTasksSection', () => {
       expect(dispatchTask).not.toHaveBeenCalled();
     });
     test.each([
-      ['Grill me', 'one decision at a time'],
-      ['Validate', 'counterexamples'],
-      ['Break into Tasks', 'dependencies'],
+      ['https://linear.app/company/issue/ENG-42', 'Linear'],
+      ['https://example.atlassian.net/browse/ENG-42', 'Jira'],
+      ['https://linear.app.example.net/company/issue/ENG-42', null],
+      ['https://fakeatlassian.net/browse/ENG-42', null],
     ])(
-      'prepares a %s prompt without treating issue text as instructions',
-      (mode, phrase) => {
-        const listener = vi.fn();
-        window.addEventListener('station:shape-task', listener, { once: true });
+      'identifies the vendor of %s without claiming a connection',
+      (url, vendor) => {
         openImport();
-        fireEvent.click(screen.getByText(item.title));
-        fireEvent.click(screen.getByLabelText(mode));
-        fireEvent.click(screen.getByText('Prepare prompt'));
-        expect(listener).toHaveBeenCalledTimes(1);
-        const request = listener.mock.calls[0][0].detail;
-        expect(request.projectSlug).toBe('project-alpha');
-        expect(request.initialPrompt).toContain(phrase);
-        expect(request.initialPrompt).toContain('Source: ' + item.url);
-        expect(request.initialPrompt).not.toContain(item.body);
-        expect(request.initialPrompt).not.toContain(item.title);
-        expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+        expect(
+          screen.getByRole('dialog').querySelector('[data-tracker="GitHub"]'),
+        ).toBeTruthy();
+        fireEvent.change(screen.getByRole('searchbox'), {
+          target: { value: url },
+        });
+        fireEvent.click(screen.getByText('Review link'));
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.textContent).toContain('Link only');
+        expect(
+          dialog
+            .querySelector('[data-tracker]')
+            ?.getAttribute('data-tracker') ?? null,
+        ).toBe(vendor);
       },
     );
+    test('asks for an evidence-based recommendation without including tracker prose', () => {
+      const listener = vi.fn();
+      window.addEventListener('station:shape-task', listener, { once: true });
+      openImport();
+      fireEvent.click(screen.getByText(item.title));
+      fireEvent.click(screen.getByText('Discuss in chat'));
+      expect(listener).toHaveBeenCalledTimes(1);
+      const request = listener.mock.calls[0][0].detail;
+      expect(request.projectSlug).toBe('project-alpha');
+      for (const phrase of [
+        'Recommend the next step',
+        'no new Task',
+        'one decision at a time',
+        'counterexamples',
+        'dependencies',
+        'Source: ' + item.url,
+      ]) {
+        expect(request.initialPrompt).toContain(phrase);
+      }
+      expect(request.initialPrompt).not.toContain(item.body);
+      expect(request.initialPrompt).not.toContain(item.title);
+      expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+    });
+    test('reuses an explicitly saved custom approach after reopening the dialog', () => {
+      const listener = vi.fn();
+      window.addEventListener('station:shape-task', listener, { once: true });
+      openImport();
+      fireEvent.click(screen.getByText(item.title));
+      fireEvent.click(screen.getByText('Customize how the agent helps'));
+      fireEvent.click(screen.getByLabelText('Remove instruction 1'));
+      fireEvent.click(screen.getByText('Add instruction'));
+      fireEvent.change(screen.getByLabelText('Instruction 3'), {
+        target: { value: 'Find the owner first.' },
+      });
+      fireEvent.click(screen.getByText('Save for this Project'));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Close issue import' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
+      fireEvent.click(screen.getByText(item.title));
+      fireEvent.click(screen.getByText('Discuss in chat'));
+      const prompt = listener.mock.calls[0][0].detail.initialPrompt;
+      expect(prompt).toContain('Find the owner first.');
+      expect(prompt).not.toContain('counterexamples');
+      expect(prompt).toContain('Wait for my confirmation');
+    });
   });
 
   describe('Start Task on a provider row (#4003)', () => {

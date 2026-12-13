@@ -13,6 +13,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 
 const queryClient = new QueryClient();
 const host = vi.hoisted(() => ({
+  source: undefined as string | undefined,
   create: vi.fn(),
   navigate: vi.fn(),
   links: [] as {
@@ -28,7 +29,9 @@ const host = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useQueryClient: () => queryClient,
-  useSessionRelationsQuery: () => ({ data: { links: host.links } }),
+  useSessionRelationsQuery: () => ({
+    data: { links: host.links, shapingIssueRef: host.source },
+  }),
   useCreateTaskMutation: () => ({ mutateAsync: host.create, isPending: false }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
@@ -66,6 +69,7 @@ const acceptedTask: TaskRecord = {
 };
 let remoteCatalog: TaskRecord[] = [];
 beforeEach(() => {
+  host.source = undefined;
   host.links = [];
   remoteCatalog = [];
 
@@ -374,3 +378,32 @@ test('the reviewed source can be linked or explicitly left out on approval', asy
   await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(2));
   expect(host.create.mock.calls[1][0]).not.toHaveProperty('workItemRef');
 });
+
+test.each(['', '\nSource: https://github.com/acme/widgets/issues/77'])(
+  'requires an explicit choice when the saved issue differs from the proposal %s',
+  async (suffix) => {
+    host.source = 'github:acme/widgets#42';
+    render(
+      <TaskProposalCard
+        proposal={{ ...proposal, goal: proposal.goal + suffix }}
+        sessionId="shape-session"
+        turnId="later"
+        projectId="alpha"
+      />,
+    );
+    const create = screen.getByRole('button', {
+      name: 'Create Task',
+    }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Link this Task to acme/widgets#42'));
+    fireEvent.click(create);
+    await waitFor(() =>
+      expect(host.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workItemRef: host.source,
+          githubIssueImport: true,
+        }),
+      ),
+    );
+  },
+);

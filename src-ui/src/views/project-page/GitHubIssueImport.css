@@ -4,15 +4,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.issue-import
-  :is(
-    form,
-    nav,
-    fieldset,
-    label,
-    .issue-import__filters,
-    .issue-import__labels
-  ) {
+.issue-import :is(form, nav, .issue-import__filters, .issue-import__labels) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -50,7 +42,7 @@
   min-width: 0;
 }
 .issue-import__row .tag {
-  max-width: 28%;
+  max-width: 36%;
   white-space: normal;
   height: auto;
   min-height: var(--k-space-5);
@@ -63,20 +55,11 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
 }
-.issue-import fieldset {
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
 .issue-import :is(h3, p) {
   margin: 0;
 }
 .issue-import p {
   color: var(--k-text-muted);
-}
-.issue-import label {
-  min-height: 44px;
-  cursor: pointer;
 }
 .issue-import summary {
   cursor: pointer;
@@ -92,4 +75,22 @@
 }
 .issue-import a {
   color: var(--k-action);
+}
+.issue-import__step {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.issue-import__step textarea {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  font: inherit;
+  field-sizing: content;
+  min-height: 5lh;
+  max-height: 12lh;
+  resize: vertical;
+}
+.issue-import__step .button {
+  min-height: 44px;
 }

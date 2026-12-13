@@ -17,6 +17,7 @@ import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { TrackerBrand } from '../icons/TrackerBrand';
 import './TaskShaping.css';
 
 export function TaskProposalCard({
@@ -34,15 +35,24 @@ export function TaskProposalCard({
 }) {
   const create = useCreateTaskMutation();
   const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
-  const issueRef =
-    importEnabled && projectId ? proposalGitHubIssueRef(proposal.goal) : null;
-  const [linkIssue, setLinkIssue] = useState(true);
+  const relations = useSessionRelationsQuery(sessionId);
+  const proposed = proposalGitHubIssueRef(proposal.goal);
+  const original = relations.data?.shapingIssueRef;
+  const issueRef = importEnabled && projectId ? (original ?? proposed) : null;
+  const mismatch = !!issueRef && issueRef !== proposed;
+  const [choice, setChoice] = useState<{ key: string; link: boolean }>();
+  const choiceKey = JSON.stringify([sessionId, turnId, issueRef, proposed]);
+  const linkIssue =
+    choice?.key === choiceKey ? choice.link : mismatch ? undefined : true;
+  const needsSource =
+    importEnabled &&
+    !!projectId &&
+    (!relations.data || !!relations.error || linkIssue === undefined);
   const queryClient = useQueryClient();
   const { navigate } = useNavigation();
   const { projects } = useProjects();
   const [selectedProject, setSelectedProject] = useState(projectId ?? '');
   const [acceptedId, setAcceptedId] = useState<string>();
-  const relations = useSessionRelationsQuery(sessionId);
   const priorId = relations.data?.links.find(
     (link) =>
       link.sourceType === 'task' &&
@@ -61,7 +71,7 @@ export function TaskProposalCard({
       navigate(`/tasks/${encodeURIComponent(taskId)}`);
       return;
     }
-    if (!selectedProject) return;
+    if (!selectedProject || needsSource) return;
     setFailure(undefined);
     const brief = taskProposalBrief(proposal);
     if (brief.length > 12_000) {
@@ -163,15 +173,45 @@ export function TaskProposalCard({
       <h4>Suggested first step</h4>
       <p>{proposal.firstStep}</p>
       {!taskId && issueRef && (
-        <label>
-          <input
-            type="checkbox"
-            checked={linkIssue}
-            disabled={create.isPending}
-            onChange={(event) => setLinkIssue(event.target.checked)}
-          />
-          Link this Task to {issueRef.slice(7)}
-        </label>
+        <div>
+          {mismatch && (
+            <p>
+              {proposed
+                ? 'The proposal names a different issue.'
+                : 'The proposal omits the original issue.'}{' '}
+              Choose how to save this Task.
+            </p>
+          )}
+          <label>
+            <input
+              type={mismatch ? 'radio' : 'checkbox'}
+              checked={linkIssue === true}
+              disabled={create.isPending}
+              onChange={(event) =>
+                setChoice({ key: choiceKey, link: event.target.checked })
+              }
+            />
+            <TrackerBrand name="GitHub" markOnly /> Link this Task to{' '}
+            {issueRef.slice(7)}
+          </label>
+          {mismatch && (
+            <label>
+              <input
+                type="radio"
+                checked={linkIssue === false}
+                disabled={create.isPending}
+                onChange={() => setChoice({ key: choiceKey, link: false })}
+              />{' '}
+              Create without an issue link
+            </label>
+          )}
+        </div>
+      )}
+      {!taskId && importEnabled && projectId && !!relations.error && (
+        <p role="alert">
+          Couldn’t check the original issue.{' '}
+          <Button onClick={() => void relations.refetch()}>Retry</Button>
+        </p>
       )}
       {!projectId && (
         <label>
@@ -197,7 +237,7 @@ export function TaskProposalCard({
       {failure && <p role="alert">{failure}</p>}
       <Button
         variant="primary"
-        disabled={!selectedProject && !taskId}
+        disabled={(!selectedProject || needsSource) && !taskId}
         pending={create.isPending}
         pendingLabel="Creating Task…"
         onClick={() => void accept()}

@@ -563,7 +563,11 @@ Project’s GitHub origin independently of the Flow Agents ready queue.
 Both direct import and approved chat proposals recheck the exact issue,
 operator and current preview. These Tasks retain their verified source when
 the preview is turned off. The separate follow-up preview governs polling.
-A pasted non-GitHub link can be used in a draft or as a secondary reference.
+The first person-authored prompt can identify the original issue across
+turns. If the proposal omits or changes it, the operator decides whether
+to use the original or leave the Task unlinked. The brief still matches
+the accepted answer. A pasted non-GitHub link can be used in a draft or
+as a secondary reference. A vendor icon alone establishes no tracker access.
 
 The project Tasks board already lists read-only provider items
 (`ProviderWorkItem`). **Start Task** on such a row creates a Task with the
