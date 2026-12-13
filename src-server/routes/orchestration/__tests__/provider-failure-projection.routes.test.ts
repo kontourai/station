@@ -264,7 +264,17 @@ describe('failure classification HTTP projections', () => {
 const makeTempDir = trackTempDirs();
 
 describe('foreground patch comment delivery', () => {
-  it.each(['accepted', 'refused', 'removed', 'partial'] as const)(
+  it.each([
+    'accepted',
+    'same-send handoff',
+    'refused',
+    'removed',
+    'partial',
+    'refused lineage member',
+    'accepting Session outside lineage',
+    'member leaves lineage while waiting',
+    'member loses authority while waiting',
+  ] as const)(
     'records sentWith only after acceptance of an intact comment block (%s)',
     async (outcome) => {
       const home = makeTempDir('patch-comment-send-');
@@ -289,14 +299,50 @@ describe('foreground patch comment delivery', () => {
       expect(
         service.canUserMutateSession(body.conversationId, owner, undefined),
       ).toBe(true);
-      service.seedSessionRecord({
-        threadId: executionSessionId,
-        provider: 'claude',
-        ownerUserId: owner,
-      });
+      const refusedSessionId = `${body.conversationId}:refused`;
+      const reserve = (
+        predecessorSessionId: string,
+        proposedSessionId: string,
+        ownerUserId: string,
+      ) => {
+        eventStore.reserveNextConversationSession({
+          conversationId: body.conversationId,
+          predecessorSessionId,
+          proposedSessionId,
+          createdAt: '2026-12-11T00:00:00.000Z',
+        });
+        service.seedSessionRecord({
+          threadId: proposedSessionId,
+          provider: 'claude',
+          ownerUserId,
+        });
+      };
+      const reserveHandoff = () =>
+        reserve(
+          outcome === 'refused lineage member'
+            ? refusedSessionId
+            : body.conversationId,
+          executionSessionId,
+          owner,
+        );
+      if (outcome === 'refused lineage member') {
+        reserve(body.conversationId, refusedSessionId, 'other-owner');
+        expect(
+          service.canUserMutateSession(refusedSessionId, owner, undefined),
+        ).toBe(false);
+      }
+      if (outcome === 'accepting Session outside lineage') {
+        service.seedSessionRecord({
+          threadId: executionSessionId,
+          provider: 'claude',
+          ownerUserId: owner,
+        });
+      } else if (outcome !== 'same-send handoff') {
+        reserveHandoff();
+      }
       const scope = {
         tenantId: null,
-        threadId: executionSessionId,
+        threadId: body.conversationId,
         turnId: 'reviewed-turn',
       };
       const observation = {
@@ -305,21 +351,65 @@ describe('foreground patch comment delivery', () => {
         revision: 'a'.repeat(64),
       };
       const store = new TurnPatchComments(home);
-      const comment = await store.create(
-        scope,
-        observation,
-        {
-          revision: observation.revision,
-          filePath: 'readme.md',
-          side: 'additions',
-          lineNumber: 1,
-          body: 'Review the new wording.',
-        },
-        owner,
-        () => true,
+      const createComment = async (threadId: string, body: string) => {
+        const comment = await store.create(
+          { ...scope, threadId },
+          observation,
+          {
+            revision: observation.revision,
+            filePath: 'readme.md',
+            side: 'additions',
+            lineNumber: 1,
+            body,
+          },
+          owner,
+          () => true,
+        );
+        if (!comment) throw new Error('Patch comment fixture was not stored');
+        return comment;
+      };
+      const comment = await createComment(
+        scope.threadId,
+        'Review the new wording.',
       );
-      if (!comment) throw new Error('Patch comment fixture was not stored');
-      const readComment = () => store.list(scope, observation.revision)[0];
+      const refusedComment =
+        outcome === 'refused lineage member'
+          ? await createComment(
+              refusedSessionId,
+              'Review the intermediate wording.',
+            )
+          : undefined;
+      const acceptingComment = refusedComment
+        ? await createComment(executionSessionId, 'Review the final wording.')
+        : undefined;
+      const readComment = (threadId: string = scope.threadId) =>
+        store.list({ ...scope, threadId }, observation.revision)[0];
+      if (
+        outcome === 'member leaves lineage while waiting' ||
+        outcome === 'member loses authority while waiting'
+      ) {
+        const markSent = store.markSent.bind(store);
+        const members = service.conversationSessionIds.bind(service);
+        const canMutate = service.canUserMutateSession.bind(service);
+        vi.spyOn(store, 'markSent').mockImplementationOnce((...args) => {
+          expect(args[0].threadId).toBe(scope.threadId);
+          const pending = markSent(...args);
+          // The route passed its initial gate. The writer is awaiting the
+          // actual file lock when the new authorization facts become visible.
+          if (outcome === 'member leaves lineage while waiting') {
+            vi.spyOn(service, 'conversationSessionIds').mockImplementation(
+              (id) =>
+                members(id).filter((threadId) => threadId !== scope.threadId),
+            );
+          } else {
+            vi.spyOn(service, 'canUserMutateSession').mockImplementation(
+              (threadId, ...args) =>
+                threadId !== scope.threadId && canMutate(threadId, ...args),
+            );
+          }
+          return pending;
+        });
+      }
       let signalDispatch!: () => void;
       const dispatched = new Promise<void>((resolve) => {
         signalDispatch = resolve;
@@ -355,6 +445,7 @@ describe('foreground patch comment delivery', () => {
             signalDispatch();
             await dispatchReleased;
             if (outcome === 'refused') throw new ProviderSessionStartingError();
+            if (outcome === 'same-send handoff') reserveHandoff();
             return {
               conversationId: body.conversationId,
               sessionId: executionSessionId,
@@ -376,7 +467,9 @@ describe('foreground patch comment delivery', () => {
           },
         }),
       );
-      const context = turnPatchCommentContext(comment);
+      const context = [comment, refusedComment, acceptingComment]
+        .flatMap((entry) => (entry ? [turnPatchCommentContext(entry)] : []))
+        .join('\n\n');
       const message =
         outcome === 'removed'
           ? 'Send without context.'
@@ -404,10 +497,22 @@ describe('foreground patch comment delivery', () => {
       }
       expect((await response).status).toBe(outcome === 'refused' ? 400 : 200);
       expect(readComment()).toEqual(
-        outcome === 'accepted'
+        outcome === 'accepted' ||
+          outcome === 'same-send handoff' ||
+          refusedComment
           ? { ...comment, sentWith: body.clientTurnId }
           : comment,
       );
+      if (refusedComment) {
+        expect(service.conversationSessionIds(body.conversationId)).toContain(
+          refusedSessionId,
+        );
+        expect(readComment(refusedSessionId)).toEqual(refusedComment);
+        expect(readComment(executionSessionId)).toEqual({
+          ...acceptingComment,
+          sentWith: body.clientTurnId,
+        });
+      }
     },
   );
 });

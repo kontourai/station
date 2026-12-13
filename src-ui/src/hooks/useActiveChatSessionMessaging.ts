@@ -1351,6 +1351,7 @@ export function useSendMessage(
           dispatchPossiblyQueuedForeground,
           dispatchQueuedForeground,
           publishConversationInboxReceipt,
+          refreshPatchReviews,
         } = await import('../lib/composerForegroundDispatch');
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
@@ -1501,18 +1502,15 @@ export function useSendMessage(
           : offerInbox
             ? await dispatchPossiblyQueuedForeground(dispatchInput)
             : undefined;
-        const refreshPatchComments = (executionSessionId: string) => {
-          if (!content.includes('Patch comment ') || !requestScope?.isCurrent())
-            return;
-          void queryClient.invalidateQueries({
-            queryKey: [
-              'turn-checkpoint-diff',
-              apiBase,
-              requestScope.authorityKey,
-              executionSessionId,
-            ],
-          });
-        };
+        const refreshPatchComments = (executionSessionId: string) =>
+          refreshPatchReviews(
+            queryClient,
+            requestScope,
+            apiBase,
+            content,
+            executionSessionId,
+            currentState?.messages,
+          );
         if (queuedResult?.outcome === 'queued') {
           refreshPatchComments(
             currentState?.currentSessionId ?? sentConversationId,
