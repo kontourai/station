@@ -332,10 +332,37 @@ writer exercises SQLite and serving-worker freshness. Live engine dispatch,
 event delivery to subscribers and browser interactions need separate evidence.
 
 For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
-one second between 10 ms probe ticks, including the gap to sampling. Report
-the count alongside `elapsedMs`. A short sample cannot establish an hourly
-rate. For an hour or more of comparable observations, divide the total count
-by total observed hours.
+one second between 10 ms probe ticks, including the gap to sampling.
+`stallsPerHour` is null until that phase has an hour of observations. For a
+completed phase at or above an hour, the runner divides the count by the
+actual observed hours (`elapsedMs / 3600000`).
+
+To observe an hour of concurrent streaming, use a quiet host.
+
+```sh
+npm run perf:server-scenario -- --busy --stream-seconds=3600
+```
+
+Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
+read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
+these flags idle lasts 60 seconds and streaming ends after the original batch.
+
+`--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
+The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
+continuous serving-worker probe across successive 120-round batches. Each
+batch starts a new writer and a distinct turn. It checks every committed
+delta through the HTTP window before accepting the batch, finishing the
+last batch even if it crosses the requested duration. The observation includes
+writer setup, final reads and probe settlement. Existing request, probe and
+writer deadlines still apply. Compare the pooled `handshakeMs.p99` with the
+target below 1,000 ms (#5739). For each purpose, subtract `afterStreaming`
+from `afterSustained` and divide the read delta by elapsed seconds to get
+reads per second. Compare reuse and refresh deltas over the same interval.
+
+Check `outcome` first. A failed request or incomplete batch fails the run.
+`sustained` records the requested duration, the last verified `observedMs`,
+`completedBatches` and any `pendingBatch`. Retain failed receipts and report
+missing time separately. Only completed runs supply qualification evidence.
 
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
@@ -1310,16 +1337,21 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   to a file at its ceiling, remove or extract at least as many lines. An
   extraction into newly written code still uses the default ceilings.
   The gate compares proposed ceilings with the common ancestor of the branch
-  and `origin/main` once that ancestor has enforcement enabled. A
-  `Baseline` row flags a proposed ceiling above what the ancestor permits.
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
   If the log says the comparison was skipped, fetch `origin/main` and
   enough history to resolve the common ancestor.
 
 Stage file renames and moved code so Git and the scanner can see their new
-paths. A Git-detected rename carries the file ceiling over, and a uniquely
-identified function can carry its ceiling to another file when its old
-definition is removed. Run the update command to record the new paths. In
-enforced mode those moves inherit the previous ceilings.
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
 
 The owner enables enforcement in a follow-up PR when the queue is ready.
 Merge current `origin/main`, run the update command while still in advisory

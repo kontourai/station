@@ -102,8 +102,11 @@ these opt-ins are absent.
 Without these variables, the Station operator can turn the same configuration
 on in **Settings → System → Project sharing with local accounts**
 ([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
-Feature Preview: turn on **Project sharing setting** (`project-sharing-setting`)
-in **Settings → Feature previews** first. While the preview is off
+Feature Preview. When accounts are off, select **Show setup** under
+**Accounts and sign-in**. This enables **Project sharing setting**
+(`project-sharing-setting`), also available in **Settings → Advanced →
+Feature previews**. Select a sign-in address and choose **Review change**,
+then **Open review** to confirm the restart separately. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 

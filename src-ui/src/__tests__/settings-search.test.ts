@@ -41,6 +41,18 @@ describe('settings catalog search', () => {
     ).toEqual([{ id: 'station-routes', scope: 'station' }]);
   });
 
+  test.each([
+    'username and password',
+    'social login',
+    'passkey',
+    'OIDC',
+    'Project sharing',
+  ])('%s finds the Station sign-in controls', (term) => {
+    expect(matchingSettingsRows(term).map(({ id }) => id)).toContain(
+      'local-accounts',
+    );
+  });
+
   test('every catalog title finds its own exact row', () => {
     for (const entry of SETTINGS_CATALOG) {
       // Explicitly admit every conditional row for this search contract.

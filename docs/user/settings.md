@@ -26,7 +26,6 @@ on this device. On small screens the list is read-only. See the
 
 Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
-Accounts and sign-in describes any access restriction on the connected Station.
 The usage disclosure lists what the Station reports for each sharing choice.
 
 Use **Settings → Chat → Show estimated costs** to control estimated amounts
@@ -121,6 +120,32 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
 
 The preview is not offered on a hosted Station, and linked issues are not
 considered.
+
+## Let people sign in to your Station
+
+Working alone? Leave accounts off. To invite people without a mail service,
+search Settings for **password** and open **Accounts and sign-in**.
+
+1. Select **Show setup** to enable the **Project sharing setting** preview.
+   This reveals the controls. Your Station stays private.
+2. Turn on **Project sharing with local accounts** and choose an HTTPS address
+   your guests can reach. A localhost address works only on this computer.
+3. Select **Review change**, then **Open review**. Confirm the restart on
+   the separate page. Wait for **On**. If saving stays unconfirmed, select
+   **Check again** to check whether Station saved the change.
+4. Open **Project settings → People and access** and invite someone. They
+   choose a username and password, sign in and accept the invitation. Approve
+   their browser separately. A Project invitation covers that Project's
+   published work, including future publications.
+
+If the deployment controls sign-in, open **Configuration** to see which settings
+the operator manages on the server.
+
+**Sign-in methods** shows what the Station offers. To add passkeys, turn on
+**Member passkeys** in **Advanced → Feature previews**. To offer a work or
+social account, the operator can [configure an OpenID Connect provider](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
+If a provider shows **Unavailable**, someone who already has a local password
+can still use it. Matching email addresses do not join accounts.
 
 ## Project settings
 
@@ -334,7 +359,7 @@ removed, or kept for a stated reason
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
 | `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Personal resolution state syncs across devices. Turning it off preserves saved choices and restores turn-based grouping; no provider cost. |
-| `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to allowance warnings on engine account pages. | Choices apply to this Station and signed-in person on this device. |
+| `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. |
 | `appearance-studio` | Appearance studio | Adds visual background and styling controls, saved themes, portable theme files and inline chat proposal previews. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
@@ -438,12 +463,15 @@ and Slack bindings are pending.
 For **Crash-durable Station Agent**, an output-limit message means you should start a new turn to continue. Recovery replay for finished turns (completed, failed or cancelled) expires after seven days; this cleanup does not delete conversation history.
 
 With **Hide warnings until they change** enabled, choose **Hide until it
-changes** on an allowance warning from an engine's account page. The
-last reading stays labeled if Station has one. The choice is saved on this
-device for the signed-in person and Station. Each device grant has its own
-hidden choices. Changing its granted scopes brings the warnings back.
-A changed allowance warning reappears after a successful reading. Use **Settings → Notifications →
-Hidden warnings → Show again** to bring it back sooner.
+changes** on a supported warning. For example, you can hide a stale checkout
+warning while you work. The warning returns when Station observes a change
+in the checkout. When you hide an allowance warning, the last reading stays
+labeled if Station has one.
+
+Station saves the choice on this device for the signed-in person and Station.
+Each device grant has its own hidden choices. Changing its granted scopes
+brings the warnings back. To bring one back sooner, use
+**Settings → Notifications → Hidden warnings → Show again**.
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
 Feature previews**, then open a Task and choose **Review**, after Conversation.

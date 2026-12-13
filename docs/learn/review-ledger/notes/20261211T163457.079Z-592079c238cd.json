@@ -1,0 +1,15 @@
+{
+  "revision": "8ff73fcd0a2bbcad479fa4e783bc4bddbff819cf",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer suggestion, Help and Inbox callers. The new AnchoredMenu placement still resolves the capsule and visual viewport. Input-owned selection and the Help launch policy remain with their callers.","inputs":["docs/design/chat-composer.md","src-ui/src/components/AutocompleteSelector.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuSurface.tsx","src-ui/src/hooks/useAnchoredPopup.tsx","src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed Station switcher invocation, selection and dismissal in HeaderActions and StationSwitcherMenu. The saved Station order, health and credential decisions continue to come from the same owners.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared menu and composer positioning paths. Help returns focus to the profile button on desktop and the drawer toggle on mobile in the isolated browser check. Preserved the Station switcher filter, initial focus choice and nested menu name.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/hooks/useMenuFocus.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the HeaderActions change against the historical Stations manager evidence. The Help loading surface is now shared. The historical screenshots and manager trigger behavior are outside that edit.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the file mention and Inbox examples against their callers. File mentions still retain textarea focus and use the existing candidate selector and insertion path. Inbox action labels come from the same action builder.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat/FileMentionAutocomplete.tsx"]}
+  ]
+}
