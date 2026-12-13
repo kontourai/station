@@ -219,6 +219,7 @@ describe('Devices with access', () => {
       );
     refresh();
     fireEvent.click(setup()!);
+    await screen.findByLabelText('Connection name');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy pairing command' }),
     );
@@ -241,6 +242,10 @@ describe('Devices with access', () => {
       screen.queryByRole('button', { name: 'Copy pairing command' }),
     ).toBeNull();
     fireEvent.change(name, { target: { value: 'editor' } });
+    fireEvent.click(setup()!);
+    expect(screen.queryByLabelText('Connection name')).toBeNull();
+    fireEvent.click(setup()!);
+    expect(await screen.findByDisplayValue('editor')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'JSON configuration' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
     expect(JSON.parse(state.copy.mock.lastCall?.[0])).toEqual({
@@ -267,6 +272,7 @@ describe('Devices with access', () => {
     state.base = 'https://other.example.test';
     refresh();
     fireEvent.click(setup()!);
+    await screen.findByLabelText('Connection name');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy pairing command' }),
     );
