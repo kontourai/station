@@ -27,7 +27,7 @@ export function AccountSignInMethods({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load sign-in methods"
+        title="Couldn't load sign-in methods"
         retrying={methods.isFetching}
         onRetry={() => void methods.refetch()}
       />

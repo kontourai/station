@@ -59,7 +59,7 @@ function SignInSetup() {
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load sign-in setup"
+        title="Couldn't load sign-in setup"
         onRetry={() => void previews.refetch()}
         retrying={previews.isFetching}
       />
