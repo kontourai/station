@@ -735,6 +735,28 @@ Tasks section summarize their linked and kept pull requests. The
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title.
 
+On a personal Station, enable **Work map** in
+[Feature previews](settings.md#feature-previews). In a Project's Overview,
+open **Work map** and select a Task to see its subtasks. Choose **Open Task
+room** for the conversation or **Plan** for the brief. On narrow screens use
+**Back to list** to return to the same filters. A Task's Overview also offers
+the map with that Task selected.
+
+- Choose **All work** and group by **Tracker item** to see references alongside
+  ready GitHub issues from the Project's configured board. **Start Task**
+  explicitly requests a Task for an offered issue. Browsing leaves it alone.
+  A Jira or Linear URL is a reference only. Station does not sync those boards.
+- Choose **Pull requests** and group by repository or PR stack. The map uses
+  local observations. Refresh reads Station again. Open the PR for a current
+  review when status is unavailable or old.
+- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
+  in the map. Review the next action before saving. The owner and resume text
+  are private notes. They neither assign work nor send a message.
+- In **Notifications**, open **Work map** for **Needs attention** across
+  Projects. Choose **Notifications** inside the map to opt into alerts or a
+  daily summary. Completed reminders remain in activity. Open the item under
+  **All work** to edit or reopen one.
+
 The Project conversation list shows its channels and Task rooms. If one of those
 lists is temporarily unavailable, retry that list from the Project page.
 

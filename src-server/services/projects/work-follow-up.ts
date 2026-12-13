@@ -1,0 +1,347 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  type WorkCommitment,
+  type WorkEdit,
+  type WorkSettings,
+  type WorkSnapshot,
+  type WorkSource,
+  workSignal,
+} from '@kontourai/station-contracts/work-follow-up';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { z } from 'zod/v3';
+import { JsonFileStore } from '../infra/json-store.js';
+import type { NotificationService } from '../notifications/notification-service.js';
+import { projectWork, sameSource, type WorkInputs } from './work-map.js';
+
+const id = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/^\P{Cc}+$/u);
+const fields = z
+  .object({
+    next: z.string().trim().min(1).max(500),
+    owner: z.string().trim().min(1).max(100),
+    resume: z.string().trim().min(1).max(200),
+    tracker: z.string().trim().min(1).max(500).optional(),
+    due: z.string().datetime().optional(),
+  })
+  .strict();
+const source = z
+  .object({
+    task: z
+      .object({ taskId: id, taskCreatedAt: z.string().datetime() })
+      .strict()
+      .optional(),
+    sessionId: id.optional(),
+    turnId: id.optional(),
+    messageId: id.optional(),
+    pull: z
+      .object({
+        provider: id,
+        host: id,
+        repository: z.object({ owner: id, name: id }).strict(),
+        ref: id,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (s) =>
+      (s.task || s.sessionId) &&
+      (!s.turnId || s.sessionId) &&
+      (!s.messageId || s.turnId),
+  );
+const settings = z
+  .object({
+    revision: z.number().int().nonnegative(),
+    digestHour: z.number().int().min(0).max(23).nullable(),
+    alerts: z.boolean(),
+  })
+  .strict();
+export const workEdit = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('create'),
+      source,
+      fields,
+      id: z.string().uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('update'),
+      revision: z.number().int().positive(),
+      id: z.string().uuid(),
+      fields,
+      complete: z.boolean(),
+    })
+    .strict(),
+  settings.extend({ kind: z.literal('settings') }),
+]);
+const schema = z.object({
+  version: z.literal(1),
+  settings,
+  records: z.array(
+    z.object({
+      source,
+      id: z.string().uuid(),
+      history: z
+        .array(
+          fields.extend({ at: z.string().datetime(), complete: z.boolean() }),
+        )
+        .nonempty(),
+    }),
+  ),
+  digest: z.string().optional(),
+  alerts: z.array(z.string()),
+  generation: z.number().int().nonnegative().default(0),
+});
+interface State {
+  version: 1;
+  settings: WorkSettings;
+  records: WorkCommitment[];
+  digest?: string;
+  alerts: string[];
+  generation: number;
+}
+const limit = 8 * 1024 * 1024;
+export class WorkEditError extends Error {}
+export class WorkFollowUp {
+  private file: JsonFileStore<State>;
+  private running = false;
+  private lastTick?: number;
+  constructor(
+    private readonly deps: {
+      home: string;
+      enabled(): boolean;
+      owner(request: Request): boolean;
+      inputs(request?: Request, extra?: string): WorkInputs;
+      hasTurn(sessionId: string, turnId: string): boolean;
+    },
+  ) {
+    this.file = new JsonFileStore<State>(
+      join(deps.home, 'work-follow-up.json'),
+      {
+        version: 1,
+        records: [],
+        settings: { revision: 0, digestHour: null, alerts: false },
+        alerts: [],
+        generation: 0,
+      },
+      { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes: limit },
+    );
+  }
+  enabled() {
+    return this.deps.enabled();
+  }
+  allowed(request: Request) {
+    return (
+      !request.signal.aborted && this.enabled() && this.deps.owner(request)
+    );
+  }
+  private state() {
+    return this.file.read((text) => schema.parse(JSON.parse(text)));
+  }
+  private async lock<T>(change: (state: State) => T) {
+    mkdirSync(this.deps.home, { recursive: true });
+    const release = await acquireFileMutationLockAsync(
+      join(this.deps.home, 'work-follow-up.json.mutation'),
+    );
+    try {
+      const state = this.state();
+      const result = change(state);
+      if (Buffer.byteLength(JSON.stringify(state, null, 2)) >= limit)
+        throw new WorkEditError('Work history is full.');
+      this.file.write(state);
+      return result;
+    } finally {
+      await release();
+    }
+  }
+  read(request: Request): WorkSnapshot {
+    if (!this.allowed(request)) throw new WorkEditError('Access changed.');
+    const state = this.state();
+    const { items, feedbackEnabled } = projectWork(
+      this.deps.inputs(request),
+      state.records,
+    );
+    return {
+      items,
+      feedbackEnabled,
+      settings: state.settings,
+      asOf: new Date().toISOString(),
+    };
+  }
+  private verify(request: Request, source: WorkSource) {
+    const { items, sessions } = projectWork(
+      this.deps.inputs(request, source.sessionId),
+      [],
+      source.sessionId,
+    );
+    if (
+      source.sessionId &&
+      (!sessions.has(source.sessionId) ||
+        (source.turnId && !this.deps.hasTurn(source.sessionId, source.turnId)))
+    )
+      throw new WorkEditError('Chat changed. Reopen the source.');
+    if (
+      (source.task || source.pull) &&
+      !items.some((i) => sameSource(source, i))
+    )
+      throw new WorkEditError('Source changed. Reopen the item.');
+  }
+  async save(request: Request, edit: WorkEdit) {
+    return this.lock((state) => {
+      if (!this.allowed(request)) throw new WorkEditError('Access changed.');
+      if (edit.kind === 'settings') {
+        if (edit.revision !== state.settings.revision)
+          throw new WorkEditError('Settings changed. Refresh and try again.');
+        state.settings = {
+          revision: edit.revision + 1,
+          digestHour: edit.digestHour,
+          alerts: edit.alerts,
+        };
+        return;
+      }
+      const existing = state.records.find((r) => r.id === edit.id);
+      const at = new Date().toISOString();
+      if (edit.kind === 'create') {
+        if (existing) {
+          const first = existing.history[0];
+          if (
+            isDeepStrictEqual(existing.source, edit.source) &&
+            first &&
+            isDeepStrictEqual(first, {
+              ...edit.fields,
+              at: first.at,
+              complete: false,
+            })
+          )
+            return;
+          throw new WorkEditError('This follow-up already exists.');
+        }
+        this.verify(request, edit.source);
+        state.records.push({
+          id: edit.id,
+          source: edit.source,
+          history: [{ ...edit.fields, at, complete: false }],
+        });
+      } else {
+        if (!existing || existing.history.length !== edit.revision)
+          throw new WorkEditError(
+            'This follow-up changed. Refresh before editing.',
+          );
+        existing.history.push({ ...edit.fields, complete: edit.complete, at });
+      }
+    });
+  }
+  /** Run on the Station scheduler. No agent, transcript or forge access. */
+  async tick(
+    now: number,
+    signal: AbortSignal,
+    notify: Pick<NotificationService, 'scheduleEnveloped'>,
+  ) {
+    if (
+      signal.aborted ||
+      this.running ||
+      !this.enabled() ||
+      (this.lastTick !== undefined && now - this.lastTick < 60_000)
+    )
+      return;
+    this.running = true;
+    try {
+      this.lastTick = now;
+      const state = this.state();
+      const { settings } = state;
+      const day = new Date(now).toISOString().slice(0, 10);
+      const digest =
+        settings.digestHour !== null &&
+        new Date(now).getUTCHours() >= settings.digestHour &&
+        state.digest !== day;
+      if (!settings.alerts && !digest) return;
+      const { items } = projectWork(this.deps.inputs(), state.records);
+      const attention = items.flatMap((i) => {
+        const status = workSignal(i, now);
+        return status.state === 'attention' ? [{ i, status }] : [];
+      });
+      const alerts = settings.alerts
+        ? attention
+            .flatMap(({ i, status }) =>
+              status.urgent
+                ? [
+                    createHash('sha256')
+                      .update(
+                        JSON.stringify([
+                          i.key,
+                          status.reason,
+                          i.pulls.map((p) => p.snapshot?.head),
+                          i.commitments.map((c) => c.history.length),
+                        ]),
+                      )
+                      .digest('hex'),
+                  ]
+                : [],
+            )
+            .sort()
+        : [];
+      const previous = new Set(state.alerts);
+      const fresh = alerts.filter((key) => !previous.has(key));
+      if (!digest && isDeepStrictEqual(state.alerts, alerts)) return;
+      const current = () =>
+        !signal.aborted &&
+        this.enabled() &&
+        this.state().settings.revision === settings.revision;
+      if (!current()) return;
+      if (fresh.length || digest) {
+        const count = digest ? attention.length : fresh.length;
+        const tag = digest
+          ? day
+          : createHash('sha256')
+              .update(JSON.stringify([state.generation, fresh]))
+              .digest('hex');
+        await notify.scheduleEnveloped(
+          'work-follow-up',
+          {
+            category: 'work-follow-up',
+            title: digest ? 'Daily work summary' : 'Work needs attention',
+            body: count
+              ? count +
+                ' ' +
+                (count === 1 ? 'item needs' : 'items need') +
+                ' attention. Open Work map in Notifications.'
+              : 'No items need attention.',
+            dedupeTag: `work-follow-up:${tag}`,
+          },
+          {
+            v: 1,
+            source: { kind: 'system', subsystem: 'work-follow-up' },
+            audience: { kind: 'owner' },
+            urgency: fresh.length ? 'attention' : 'info',
+            interrupt: fresh.length ? 'default' : 'silent',
+            target: { kind: 'path', path: '/notifications' },
+          },
+        );
+      }
+      if (!current()) return;
+      await this.lock((live) => {
+        if (
+          !signal.aborted &&
+          this.enabled() &&
+          live.settings.revision === settings.revision
+        ) {
+          if (!isDeepStrictEqual(live.alerts, alerts)) live.generation++;
+          live.alerts = alerts;
+          if (digest) live.digest = day;
+        }
+      });
+    } finally {
+      this.running = false;
+    }
+  }
+}

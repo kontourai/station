@@ -956,6 +956,7 @@ function MessageBubbleComponent({
               (!isLastMessage || !activeSession.isThinking)
                 ? {
                     sessionId: answerSessionId,
+                    messageId: msg.id,
                     turnId: msg.turnId,
                     excerpt: textContent,
                     projectId: activeSession.projectSlug,

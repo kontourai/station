@@ -88,6 +88,7 @@ import { createSourceGrantApprovalRoutes } from '../../routes/operations/source-
 import { createSourceGrantExportRoutes } from '../../routes/operations/source-grant-export.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createTaskReviewCaptureRoutes } from '../../routes/orchestration/task-review-captures.js';
+import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
 import { createProjectMembershipRoutes } from '../../routes/projects/project-membership-routes.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
@@ -348,6 +349,7 @@ import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
+import { bindWorkFollowUp } from './runtime-work-follow-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
 import { runtimeToolLibraryDependencies } from './tool-library-runtime.js';
 
@@ -13015,6 +13017,22 @@ export function configureRuntimeRoutes(
       readerOf: (request) => (id) => canReadConversation(request, id),
     },
   });
+  const workFollowUp = isPersonalHost
+    ? bindWorkFollowUp(context, {
+        current: isRequestPrincipalCurrent,
+        taskReadable: canonicalTaskSourceMayRead,
+        authority: conversationReadAuthorityForRequest,
+        links: conversationPullRequestLinks,
+        feedback: pullRequestFeedback,
+        coordination: delegationResults,
+        resolutions: conversationWorkStateStore,
+      })
+    : undefined;
+  if (workFollowUp)
+    context.app.route(
+      '/api/pull-request-feedback/work-map',
+      createWorkFollowUpRoutes(workFollowUp),
+    );
   if (pullRequestFeedback)
     context.app.route(
       '/api/pull-request-feedback',
@@ -15329,6 +15347,7 @@ export function configureRuntimeRoutes(
   } = configureRuntimeSupportServices(context, flowRunService, {
     threadInbox: () => threadInbox,
     pullRequestFeedback,
+    workFollowUp,
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,

@@ -1,0 +1,166 @@
+.work-map {
+  min-width: 0;
+  padding-block: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+.work-columns {
+  flex-direction: row-reverse;
+  margin-block-start: var(--k-space-3);
+  border-block: var(--k-border-thin) solid var(--k-line);
+}
+.work-reader,
+.work-list {
+  min-inline-size: 0;
+  max-block-size: min(70dvh, 52rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--k-space-2);
+}
+.work-list {
+  width: 100%;
+}
+.work-columns:has([data-companion-content]) {
+  min-block-size: min(64dvh, 42rem);
+}
+.work-reader {
+  width: 50%;
+  border-inline-start: var(--k-border-thin) solid var(--k-line);
+  padding: var(--k-space-4);
+}
+.work-map .work-back {
+  margin-block-end: var(--k-space-3);
+}
+.work-actions,
+.work-preferences[open] {
+  display: flex;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.work-map > .work-actions {
+  align-items: end;
+}
+.work-map label,
+.work-editor label,
+.work-editor,
+.work-detail,
+.work-note,
+.work-detail section {
+  display: grid;
+  min-width: 0;
+  gap: var(--k-space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.work-detail,
+.work-editor {
+  gap: var(--k-space-4);
+}
+.work-detail section,
+.work-detail details {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+  padding-block-start: var(--k-space-3);
+  justify-items: start;
+}
+.work-map :is(h3, h4, ol, ul, p) {
+  margin: 0;
+}
+.work-map :is(ol, ul) {
+  list-style: none;
+  padding: 0;
+}
+.work-map :is(small, time),
+.work-editor small {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.work-list h4 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--k-panel);
+  padding: var(--k-space-2);
+}
+.work-map input[type="search"],
+.work-editor :is(input, textarea) {
+  font: inherit;
+  color: inherit;
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-control);
+  padding: var(--k-space-2);
+}
+.work-map .work-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--k-space-2);
+  text-align: start;
+  flex-wrap: wrap;
+  min-block-size: 44px;
+  block-size: auto;
+  padding: var(--k-space-3);
+}
+.work-row > span:first-child {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.work-map button,
+.work-editor :is(input, textarea),
+.work-map :is(select, input) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.work-map button {
+  height: auto;
+}
+.work-map .work-row[aria-current],
+.work-note[data-highlight="true"] {
+  background: color-mix(in srgb, var(--k-brand) 9%, transparent);
+  border-inline-start: var(--k-border-thick) solid var(--k-brand);
+}
+.work-note {
+  padding: var(--k-space-2);
+  justify-items: start;
+}
+.work-map summary {
+  cursor: pointer;
+  padding-block: var(--k-space-2);
+}
+.work-map .work-trail {
+  margin-inline-start: var(--k-space-2);
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+}
+.work-trail li {
+  position: relative;
+  padding: var(--k-space-2) var(--k-space-3);
+}
+.work-trail li::before {
+  content: "";
+  position: absolute;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  background: var(--k-brand);
+  border-radius: 50%;
+  inset-inline-start: calc(-0.5 * var(--k-space-2));
+  top: var(--k-space-4);
+}
+.work-actions label {
+  flex: 1 1 9rem;
+}
+.work-map :is(button, input, select, summary, a),
+.work-editor :is(input, button, textarea) {
+  min-height: 44px;
+}
+.work-map a {
+  display: inline-flex;
+  align-items: center;
+}
+.work-branch li[data-subtask="true"] {
+  margin-inline-start: var(--k-space-4);
+  padding-inline-start: var(--k-space-2);
+  border-inline-start: var(--k-border-thick) solid var(--k-line-strong);
+}

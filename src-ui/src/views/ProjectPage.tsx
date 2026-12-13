@@ -27,6 +27,7 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -71,6 +72,7 @@ import './ProjectPage.css';
 
 // Epic #2323 S2: the plugin-start offer (its eligibility query included)
 // loads after first paint, off the entry bundle.
+const loadWorkMap = () => import('./work-follow-up/WorkFollowUpEntry');
 const loadProjectPluginStartGate = () =>
   import('./project-page/ProjectPluginStartGate').then((module) => ({
     default: module.ProjectPluginStartGate,
@@ -244,6 +246,7 @@ function ProjectOperatorPage({
   // is its own full screen; one breakpoint, `MOBILE_MEDIA_QUERY`.
   const phone = useIsMobile();
   const projectCoordination = useProjectCoordinationPreview();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const roomScreen = phone && destination === 'room';
   const pageRef = useRef<HTMLDivElement>(null);
   const { openFromList } = useListScrollMemory(
@@ -469,6 +472,13 @@ function ProjectOperatorPage({
                     onManageSources={() => selectDestination('sources')}
                   />
                 </>
+              )}
+              {workMap && destination === 'overview' && (
+                <LazyBoundary
+                  load={loadWorkMap}
+                  componentProps={{ slug }}
+                  pending={null}
+                />
               )}
               <ProjectOverviewSection
                 slug={slug}

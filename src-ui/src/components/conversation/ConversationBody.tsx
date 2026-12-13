@@ -118,6 +118,7 @@ import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { FollowUpEnabled } from '../../views/work-follow-up/WorkMap';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -2352,87 +2353,99 @@ function LiveConversationBody({
         </EmptyTranscriptStatus>
       )}
       {displayedTranscriptMessages.length > 0 && (
-        <BoundBrowserActivityProvider
-          enabled={visibilityFlags.has('inline-browser-activity')}
-          apiBase={apiBase}
-          requestScope={mentionRequestScope}
-          routeKind={station?.routeKind}
-          readOnly={Boolean(activeSession.replay || connectionRecord?.readOnly)}
-          session={activeSession}
+        <FollowUpEnabled.Provider
+          value={
+            visibilityFlags.has('work-follow-up') &&
+            !activeSession.replay &&
+            !connectionRecord?.readOnly
+          }
         >
-          <LazyBoundary
-            load={loadChatMessageList}
-            pending={CHAT_MESSAGE_LIST_PENDING}
-            shareAcrossMounts
-            componentProps={{
-              activeSession: renderedSession,
-              recordAgents: agents,
-              suppressStreamingRow: transcript.openTurnProjected,
-              fontSize: chatFontSize,
-              layoutHeight: dockHeight,
-              scrollControlsTarget,
-              composerLayoutReservationRef,
-              pendingSteerRef: setPendingSteerTarget,
-              showReasoning,
-              showToolDetails,
-              renderOverride,
-              renderAfterMessage,
-              emptyState: historyFailureNotice,
-              historyNotice: historyElisionNotice,
-              transcriptFooter: settled ? (
-                <SettledConversationFooter
-                  conversationId={settledConversationId}
-                />
-              ) : undefined,
-              hasOlderMessages: transcript.enabled && transcript.hasMore,
-              // #2316: the pending-approvals strip derives from the window's
-              // events inside the lazily loaded list.
-              approvalEvents: transcript.enabled
-                ? transcript.events
-                : undefined,
-              approvalEventsSettled: transcript.settled,
-              // A cached paint offers no answer until its re-read lands.
-              approvalsHeld: transcript.revalidating === true,
-              historyLoading: transcript.loading,
-              // The status pill owns turn activity for a live chat.
-              suppressActivity: statusInPill || Boolean(streamStatus),
-              statusShownElsewhere: statusInPill,
-              // The stall notice presents the silence.
-              progressSilenceShownElsewhere: Boolean(
-                turnProgressSilence && turnInFlight,
-              ),
-              onLoadOlder: transcript.loadOlder,
-              onLoadTurn: transcript.loadTurn,
-              readerPositionKey: transcript.readerPositionKey,
-              readerHistory: !transcript.enabled
-                ? 'disabled'
-                : transcript.settled &&
-                    !transcript.revalidating &&
-                    !transcript.loading &&
-                    !transcript.catchingUp
-                  ? 'ready'
-                  : 'waiting',
-              onReaderPlaceChange: transcript.enabled
-                ? transcript.setReaderPlace
-                : undefined,
-              onOpenBackgroundTasks,
-              liveStatusUnavailable: activeSession.replay
-                ? observationUnavailable
-                : (workObservation?.unavailable(
-                    activeSession.conversationId ?? activeSession.id,
-                  ) ?? observationUnavailable),
-              accountableHuman,
-              owner,
-              onQuote: quoteMessage,
-              onForkFromTurn: forkFromTurn,
-              onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
-              onResendFromMessage: resendFromMessage,
-              // The dock's header gear opens ChatSettingsPanel, which carries the
-              // Summarize entry point (#3310).
-              hasSettingsEntryPoint: true,
-            }}
-          />
-        </BoundBrowserActivityProvider>
+          <BoundBrowserActivityProvider
+            enabled={visibilityFlags.has('inline-browser-activity')}
+            apiBase={apiBase}
+            requestScope={mentionRequestScope}
+            routeKind={station?.routeKind}
+            readOnly={Boolean(
+              activeSession.replay || connectionRecord?.readOnly,
+            )}
+            session={activeSession}
+          >
+            <LazyBoundary
+              load={loadChatMessageList}
+              pending={CHAT_MESSAGE_LIST_PENDING}
+              shareAcrossMounts
+              componentProps={{
+                activeSession: renderedSession,
+                recordAgents: agents,
+                suppressStreamingRow: transcript.openTurnProjected,
+                fontSize: chatFontSize,
+                layoutHeight: dockHeight,
+                scrollControlsTarget,
+                composerLayoutReservationRef,
+                pendingSteerRef: setPendingSteerTarget,
+                showReasoning,
+                showToolDetails,
+                renderOverride,
+                renderAfterMessage,
+                emptyState: historyFailureNotice,
+                historyNotice: historyElisionNotice,
+                transcriptFooter: settled ? (
+                  <SettledConversationFooter
+                    conversationId={settledConversationId}
+                  />
+                ) : undefined,
+                hasOlderMessages: transcript.enabled && transcript.hasMore,
+                // #2316: the pending-approvals strip derives from the window's
+                // events inside the lazily loaded list.
+                approvalEvents: transcript.enabled
+                  ? transcript.events
+                  : undefined,
+                approvalEventsSettled: transcript.settled,
+                // A cached paint offers no answer until its re-read lands.
+                approvalsHeld: transcript.revalidating === true,
+                historyLoading: transcript.loading,
+                // The status pill owns turn activity for a live chat.
+                suppressActivity: statusInPill || Boolean(streamStatus),
+                statusShownElsewhere: statusInPill,
+                // The stall notice presents the silence.
+                progressSilenceShownElsewhere: Boolean(
+                  turnProgressSilence && turnInFlight,
+                ),
+                onLoadOlder: transcript.loadOlder,
+                onLoadTurn: transcript.loadTurn,
+                readerPositionKey: transcript.readerPositionKey,
+                readerHistory: !transcript.enabled
+                  ? 'disabled'
+                  : transcript.settled &&
+                      !transcript.revalidating &&
+                      !transcript.loading &&
+                      !transcript.catchingUp
+                    ? 'ready'
+                    : 'waiting',
+                onReaderPlaceChange: transcript.enabled
+                  ? transcript.setReaderPlace
+                  : undefined,
+                onOpenBackgroundTasks,
+                liveStatusUnavailable: activeSession.replay
+                  ? observationUnavailable
+                  : (workObservation?.unavailable(
+                      activeSession.conversationId ?? activeSession.id,
+                    ) ?? observationUnavailable),
+                accountableHuman,
+                owner,
+                onQuote: quoteMessage,
+                onForkFromTurn: forkFromTurn,
+                onNewChatFromMessage: onNewChat
+                  ? newChatFromMessage
+                  : undefined,
+                onResendFromMessage: resendFromMessage,
+                // The dock's header gear opens ChatSettingsPanel, which carries the
+                // Summarize entry point (#3310).
+                hasSettingsEntryPoint: true,
+              }}
+            />
+          </BoundBrowserActivityProvider>
+        </FollowUpEnabled.Provider>
       )}
       {streamStatus && !statusInPill && streamStatus.kind !== 'restored' && (
         <div

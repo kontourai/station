@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-13",
+  "reviewBy": "2027-01-27",
+  "promotionCriteria": "Verify disabled reads and notices, restart recovery, owner isolation, bounded reads, and project, Task and global navigation on phones and desktops before promotion.",
+  "extensions": []
+}

@@ -12,6 +12,7 @@ import {
   attentionDoneKey,
   offerAttentionMarkedDone,
 } from '../components/attention/markAttentionDone';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { NotificationSection } from '../components/notifications/NotificationSection';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
@@ -29,6 +30,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import {
   attentionKindLabel,
   countPendingAttention,
@@ -76,10 +78,12 @@ const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
 
 const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
 
+const loadWorkMap = () => import('../views/work-follow-up/WorkFollowUpEntry');
 export function NotificationsPage() {
   const { navigate } = useNavigation();
   const { apiBase } = useApiBase();
   const inbox = useAttentionInbox();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const [showDismissConfirm, setShowDismissConfirm] = useState(false);
   const [filters, setFilters] = useState(() =>
     readNotificationHistoryFilters(new URLSearchParams(window.location.search)),
@@ -381,6 +385,9 @@ export function NotificationsPage() {
             navigate('/settings', { view: 'notifications' })
           }
         />
+        {workMap && (
+          <LazyBoundary load={loadWorkMap} componentProps={{}} pending={null} />
+        )}
         {inbox.pendingCount === 0 &&
         inbox.notifications.length === 0 &&
         // A snoozed item still has a row to lift its snooze from.
@@ -403,8 +410,12 @@ export function NotificationsPage() {
             empty={
               <Empty
                 variant="prominent"
-                label="All caught up"
-                description="Nothing needs your attention right now."
+                label={workMap ? 'No notifications' : 'All caught up'}
+                description={
+                  workMap
+                    ? 'No pending notifications or requests.'
+                    : 'Nothing needs your attention right now.'
+                }
               />
             }
           />

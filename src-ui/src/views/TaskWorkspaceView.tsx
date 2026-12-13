@@ -42,6 +42,7 @@ import {
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -105,6 +106,7 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
+
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -119,6 +121,7 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
+const loadWorkMap = () => import('./work-follow-up/WorkFollowUpEntry');
 const LazyTaskBasisWorkspacePane = lazy(() =>
   import('../workspace-panes/BasisWorkspacePane').then(
     ({ BasisWorkspacePane }) => ({ default: BasisWorkspacePane }),
@@ -662,9 +665,8 @@ function TaskWorkspaceContent({
   const integrations = references.filter(
     (reference) => reference.kind === 'external',
   );
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -899,6 +901,18 @@ function TaskWorkspaceContent({
         <TaskRelationships task={graph.task} kind="children" />
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
+          {flags.has('work-follow-up') && tab === 'Overview' && (
+            <LazyBoundary
+              load={loadWorkMap}
+              pending={null}
+              componentProps={{
+                task: {
+                  taskId: graph.task.id,
+                  taskCreatedAt: graph.task.createdAt,
+                },
+              }}
+            />
+          )}
           <TaskPullRequestWatchPanel task={graph.task} />
         </div>
       </div>
