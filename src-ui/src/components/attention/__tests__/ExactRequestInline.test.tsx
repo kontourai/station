@@ -458,14 +458,27 @@ describe('an approval answered away from a chat an automation rule started (#586
     expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
   });
 
-  // A continuation or a delegate of a rule's chat has an ordinary Session
-  // id, so every chat is asked; Station's answer decides.
-  test('a chat with an ordinary Session id is asked, and shows the mark Station gives', async () => {
+  // Away from its chat, a row asks only about a Task's Session or a later
+  // Session of that conversation, so a list does not cost a read per row.
+  test('a chat with no Task is never asked about a hold', async () => {
     const holdReads = stubStation(true, reference);
     wrap(<ExactRequestInline reference={reference} conversationRow />);
+    await screen.findByRole('button', { name: 'Approve once' });
+    await act(async () => {});
+    expect(holdReads).toEqual([]);
+    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
+  });
+
+  test("a later Session of a rule's chat is asked, and shows the mark", async () => {
+    const continuation = {
+      ...ruleReference,
+      threadId: 'task-rule-task-1:session:0b8f2a7e-5c1d-4e7a-9f3b-2d6c8e1a4b5f',
+    };
+    const holdReads = stubStation(true, continuation);
+    wrap(<ExactRequestInline reference={continuation} conversationRow />);
     expect(await screen.findByTestId('automation-chat-marker')).toBeTruthy();
     expect(holdReads).toEqual([
-      'https://station.test/api/orchestration/sessions/session-a/automation-hold',
+      `https://station.test/api/orchestration/sessions/${encodeURIComponent(continuation.threadId)}/automation-hold`,
     ]);
   });
 });

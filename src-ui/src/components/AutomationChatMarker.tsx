@@ -56,7 +56,13 @@ export function AutomationRequestMarker({
 }) {
   const { held } = useAutomationChatHold(
     authority?.isCurrent() ? threadId : undefined,
-    authority ? { apiBase: authority.apiBase, requestScope: authority } : {},
+    authority
+      ? {
+          apiBase: authority.apiBase,
+          requestScope: authority,
+          taskChatsOnly: true,
+        }
+      : { taskChatsOnly: true },
   );
   return <AutomationChatMarker held={held} />;
 }

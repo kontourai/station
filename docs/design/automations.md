@@ -250,7 +250,11 @@ A person in the app and Station's own server code are never refused.
 `GET /api/orchestration/sessions/:threadId/automation-hold` returns
 `{ held }` for a Session the caller can read. The client asks for the
 Session on screen whatever its id, since a continuation or a delegate has
-an ordinary id. Where the chat's state shows (the dock's header and the
+an ordinary id. A request answered away from its chat (an inbox row, the
+attention card, a notification, the request details) asks only about a
+Task's Session or a later Session of that conversation, so a list does not
+cost a read per row; a delegate's request there shows no note, and Station
+still refuses what the hold refuses. Where the chat's state shows (the dock's header and the
 Task view), a held chat carries the **Automation chat** chip with one
 reason, `AUTOMATION_CHAT_HELD_REASON`. The refused actions stay in their
 menus, disabled, with that reason.

@@ -1,4 +1,5 @@
 import type { AutomationChatHold } from '@kontourai/station-contracts/automation';
+import { isTaskSessionIdShape } from '@kontourai/station-contracts/task-graph';
 import { resolveApiBase } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -23,6 +24,14 @@ export function useAutomationNewItemsEnabled(): boolean {
 const NOT_HELD: AutomationChatHold = { held: false };
 
 /**
+ * A Task's dispatched Session, or a later Session of that conversation
+ * (`<root>:session:<id>`): the Sessions a rule starts and continues in.
+ */
+function taskChatSession(sessionId: string): boolean {
+  return isTaskSessionIdShape(sessionId.split(':session:')[0] ?? sessionId);
+}
+
+/**
  * #5869: whether the chat's own Station holds one of its Sessions: no fork,
  * side chat, edit and resend, new chat, New Task, Add to Task, share,
  * another Agent, another engine or a reset. Asked for every Session, whatever
@@ -30,15 +39,24 @@ const NOT_HELD: AutomationChatHold = { held: false };
  * The server refuses the same actions whatever any preview says; this read
  * only keeps the menus to what it allows. Until it answers, or if it fails,
  * nothing is withheld and the server's refusal explains itself.
+ *
+ * `taskChatsOnly` is for a list of requests answered away from their chats,
+ * where asking about every row's chat would cost a read per row: only a
+ * Task's Session and its later Sessions are asked about, so a held chat's
+ * delegate shows no note there. Station still refuses what the hold
+ * refuses.
  */
 export function useAutomationChatHold(
   sessionId: string | undefined,
   connection: {
     apiBase?: string;
     requestScope?: ApiRequestScope;
+    taskChatsOnly?: boolean;
   },
 ): AutomationChatHold {
-  const { apiBase, requestScope } = connection;
+  const { apiBase, requestScope, taskChatsOnly = false } = connection;
+  const asked =
+    sessionId !== undefined && (!taskChatsOnly || taskChatSession(sessionId));
   const hold = useQuery({
     queryKey: [
       'automation-chat-hold',
@@ -46,7 +64,7 @@ export function useAutomationChatHold(
       requestScope?.authorityKey ?? null,
       sessionId,
     ],
-    enabled: sessionId !== undefined,
+    enabled: asked,
     staleTime: 60_000,
     queryFn: async ({ signal }) =>
       readSessionAutomationHold(await resolveApiBase(apiBase), sessionId!, {
@@ -54,7 +72,7 @@ export function useAutomationChatHold(
         signal,
       }),
   });
-  return (sessionId !== undefined ? hold.data : undefined) ?? NOT_HELD;
+  return (asked ? hold.data : undefined) ?? NOT_HELD;
 }
 
 /**
