@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { MonitorGlyph } from '../components/icons/Glyph';
-import { ErrorState } from '../components/state';
+import { ErrorState, Skeleton } from '../components/state';
 import { captureStationConnectionAuthority } from '../connections/station-connection-authority';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
@@ -79,13 +79,13 @@ function StationRow({
         ? 'Check on switch'
         : observation.isError
           ? 'Unavailable'
-          : (observation.data ?? 'Checking…');
+          : observation.data;
   return (
     <li className="account-line">
       <MonitorGlyph />
       <div>
         <strong>{connection.name}</strong>
-        <small>{role}</small>
+        {role ? <small>{role}</small> : <Skeleton variant="line" />}
       </div>
       <Button
         size="sm"
@@ -133,7 +133,7 @@ export function StationPicker({ section }: { section: 'usage' | 'access' }) {
           })
           .catch(() =>
             setError(
-              `Could not switch to ${connection.name}. Check Connections in the header.`,
+              `Could not switch to ${connection.name}. Check the connection in the header.`,
             ),
           )
           .finally(() => setPending(false));
@@ -146,7 +146,7 @@ export function StationPicker({ section }: { section: 'usage' | 'access' }) {
       className="account-stations"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Your Stations ({connections.length})</summary>
+      <summary>Switch between Stations ({connections.length})</summary>
       <p>Switching changes the active Station throughout the app.</p>
       {error && <ErrorState variant="compact" title={error} />}
       {open && (

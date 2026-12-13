@@ -65,7 +65,7 @@ function show(section: 'access' | 'usage') {
     </QueryClientProvider>,
   );
   expect(state.observe).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText(/Your Stations/));
+  fireEvent.click(screen.getByText(/Switch between Stations/));
   return screen.findByRole('button', { name: 'Switch to Studio' });
 }
 test.each(['access', 'usage'] as const)(

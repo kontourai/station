@@ -669,7 +669,7 @@ initials or emoji, and the time zone for usage refresh times. Turn the switch of
 The preview loads reports on demand and stores saved layouts in this browser.
 It grants no additional permissions.
 
-With more than one saved Station, expand **Your Stations** in **Access & permissions**
+With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
 or **Usage & insights**. Each saved Station reports its own role when available.
 Choose **Switch** to change the active Station throughout the app and reopen
 the same page there. Check the Station name before managing people, devices,
