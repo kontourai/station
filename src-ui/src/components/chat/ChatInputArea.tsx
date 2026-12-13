@@ -834,6 +834,11 @@ function ChatInputAreaContent({
     modelReturnDraft.current = null;
     onModelClose?.();
   };
+  useEffect(() => {
+    setPendingModel(undefined);
+    setInitialModelFocus('search');
+    modelReturnDraft.current = null;
+  }, [sessionId]);
   const currentAgentSlug = modelAgentSlug ?? agentLabel ?? '';
   const selectModel = (choice: AgentModelChoice, keepOpen: boolean) => {
     if (

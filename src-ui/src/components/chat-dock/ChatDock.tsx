@@ -5318,6 +5318,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             }
           : undefined,
         onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
+        modelBlockedReason: conversationCanMutate
+          ? undefined
+          : switchBlockedReason,
       }
     : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;

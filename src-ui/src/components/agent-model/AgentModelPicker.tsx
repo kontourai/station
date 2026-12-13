@@ -221,6 +221,15 @@ export function AgentModelPicker({
           ref={selected ? selectedRef : undefined}
           variant="ghost"
           aria-current={selected}
+          aria-label={[
+            model.name,
+            rail === COLLECTIONS
+              ? entries.find((entry) => entry.slug === owner)?.name
+              : undefined,
+            model.unavailableReason,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           data-model-row=""
           disabled={model.available === false}
           onClick={() => choose(model, true)}
@@ -307,6 +316,7 @@ export function AgentModelPicker({
   return (
     <ResponsiveDialogSurface
       layer="popover"
+      panelAttributes={{ 'data-agent-model-picker': '' }}
       ariaLabel={AGENT_MODEL_LABEL}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget ?? anchorRef.current}

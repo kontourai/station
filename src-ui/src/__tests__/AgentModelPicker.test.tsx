@@ -209,7 +209,9 @@ test('favorites and recent can browse across agents and expose hidden rows on de
   });
   expect(screen.queryByRole('button', { name: 'Alternate model' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Show 1 hidden' }));
-  expect(screen.getByRole('button', { name: /Alternate model Codex/ })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: /Alternate model Codex/ }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Kiro' }));
   expect(screen.getAllByText('Install Kiro first.').length).toBeGreaterThan(0);
 });
@@ -224,7 +226,7 @@ test('approval entry gives focus to the footer control', () => {
 test('the model number shortcut owns the key only while the picker is open', () => {
   const { onSelect, onSwitchChat } = mount();
   const press = () =>
-    fireEvent.keyDown(document.body, {
+    fireEvent.keyDown(document.activeElement ?? document.body, {
       key: '1',
       metaKey: /MAC/i.test(navigator.platform),
       ctrlKey: !/MAC/i.test(navigator.platform),

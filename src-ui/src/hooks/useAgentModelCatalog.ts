@@ -214,7 +214,9 @@ export function agentModelSections(entry: AgentModelEntry) {
   >();
   for (const model of entry.models) {
     const provider = model.catalogRoute?.providerId ?? model.providerId ?? '';
-    const key = JSON.stringify([model.executionAgentId, provider]);
+    const key = model.executionAgentId
+      ? JSON.stringify(['engine', model.executionAgentId])
+      : JSON.stringify(['provider', provider]);
     const label = model.executionAgentId
       ? (model.engineName ?? entry.name)
       : (model.catalogRoute?.providerId ?? model.providerName ?? provider);
