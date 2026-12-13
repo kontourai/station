@@ -2,7 +2,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
-  min-inline-size: 0;
+  min-inline-size: var(--touch-target-min, 44px);
+  max-inline-size: 100%;
   min-block-size: var(--touch-target-min, 44px);
 }
 
