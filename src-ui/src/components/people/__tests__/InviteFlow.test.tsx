@@ -248,14 +248,7 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
   const { invitationOrigin: _origin, ...withoutSignIn } = view;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url) =>
-      Response.json({
-        success: true,
-        data: String(url).endsWith('/api/feature-previews')
-          ? [{ id: 'project-sharing-setting', enabled: true }]
-          : withoutSignIn,
-      }),
-    ),
+    vi.fn(async () => Response.json({ success: true, data: withoutSignIn })),
   );
   renderAccess();
   const create = await screen.findByRole('button', {
@@ -269,6 +262,7 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
   fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
+    highlight: 'local-accounts',
   });
   expect(posts).toHaveLength(0);
 });

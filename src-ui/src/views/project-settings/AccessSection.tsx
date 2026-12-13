@@ -1,5 +1,4 @@
 import './project-access.css';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   StationHttpError,
@@ -68,69 +67,38 @@ export function AccessSection({
   );
 }
 
-function useSharingSetup() {
+function SharingSetupButton({ address = false }: { address?: boolean }) {
   const { navigate } = useNavigationActions();
-  const authority = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery(
-    authority?.apiBase,
-    undefined,
-    authority,
+  return (
+    <Button
+      variant="ghost"
+      tone="link"
+      onClick={() =>
+        navigate('/settings', { view: 'system', highlight: 'local-accounts' })
+      }
+    >
+      {address ? 'Sign-in address' : 'Sharing setup'}
+    </Button>
   );
-  const needsPreview =
-    Array.isArray(previews.data) &&
-    previews.data.some(
-      (item) => item.id === 'project-sharing-setting' && !item.enabled,
-    );
-  return {
-    pending: previews.isPending,
-    needsPreview,
-    open: () =>
-      navigate(
-        '/settings',
-        needsPreview
-          ? { view: 'feature-previews', highlight: 'feature-previews' }
-          : { view: 'system' },
-      ),
-  };
 }
 
 export function SharingAddressAction() {
-  const setup = useSharingSetup();
   return (
     <div className="project-access__local">
       <div>
         <strong>This computer only</strong>
-        <p>
-          {setup.needsPreview
-            ? 'Enable Project sharing setting to change the sign-in address.'
-            : 'Change the sign-in address for remote guests.'}
-        </p>
+        <p>Guests on other devices need a reachable HTTPS address.</p>
       </div>
-      <Button
-        variant="ghost"
-        tone="link"
-        disabled={setup.pending}
-        onClick={setup.open}
-      >
-        {setup.needsPreview ? 'Feature previews' : 'Sign-in address'}
-      </Button>
+      <SharingSetupButton address />
     </div>
   );
 }
 
 function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
   const { navigate } = useNavigationActions();
-  const setup = useSharingSetup();
   return (
     <ResponsiveSurfaceActions className="project-access__setup-actions">
-      <Button
-        variant="ghost"
-        tone="link"
-        disabled={setup.pending}
-        onClick={setup.open}
-      >
-        {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
-      </Button>
+      <SharingSetupButton />
       {refresh ?? (
         <Button onClick={() => navigate('/notifications')}>
           Browser requests
@@ -292,7 +260,7 @@ function AccessPanel({
         <AccessFrame>
           <Empty
             label="Set up this Station for invitations"
-            description="Turn on Project sharing setting, then choose a sign-in address in System."
+            description="Choose how guests sign in and which address they can use."
           />
           <StationSharingActions
             refresh={

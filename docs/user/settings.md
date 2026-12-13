@@ -124,7 +124,8 @@ considered.
 ## Let people sign in to your Station
 
 Working alone? Leave accounts off. To invite people without a mail service,
-search Settings for **password** and open **Accounts and sign-in**.
+choose **Sharing setup** in **Project settings → People and access**.
+You can also search Settings for **password** and open **Accounts and sign-in**.
 
 1. Select **Show setup** to enable the **Project sharing setting** preview.
    This reveals the controls. Your Station stays private.

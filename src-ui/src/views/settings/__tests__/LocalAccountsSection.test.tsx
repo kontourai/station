@@ -302,6 +302,39 @@ test('an operator can reveal setup from Accounts without enabling sign-in or sha
   expect(screen.queryByRole('radio')).toBeNull();
 });
 
+test('a configured operator can reveal the sign-in address while the preview is off', async () => {
+  previews.data = [
+    {
+      id: 'project-sharing-setting',
+      label: 'Project sharing setting',
+      description: 'Show setup',
+      enabled: false,
+    },
+  ];
+  const requests = vi.fn(async (url: string) =>
+    url.endsWith('/api/operator/accounts')
+      ? reply(view)
+      : new Response(null, { status: 503 }),
+  );
+  vi.stubGlobal('fetch', requests);
+  mount();
+  const setup = await screen.findByRole('button', { name: 'Show setup' });
+  expect(screen.getByText('Sign-in address')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'More actions for Collaborator' }),
+  ).toBeTruthy();
+  fireEvent.click(setup);
+  expect(previews.mutate).toHaveBeenCalledWith(
+    { id: 'project-sharing-setting', enabled: true },
+    expect.anything(),
+  );
+  expect(
+    requests.mock.calls.some(([url]) =>
+      url.endsWith('/api/operator/account-sharing'),
+    ),
+  ).toBe(false);
+});
+
 test('the operator sees the sign-in choices advertised to members and can retry without losing account controls', async () => {
   let ready = false;
   const requests = vi.fn(async (url: string) => {

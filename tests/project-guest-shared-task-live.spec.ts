@@ -166,7 +166,7 @@ async function reviewInvitation(
       ).toBeVisible();
       await expectEndAction(
         inviteDialog.getByRole('button', {
-          name: 'Feature previews',
+          name: 'Sign-in address',
           exact: true,
         }),
       );
@@ -555,7 +555,7 @@ test.describe
         );
         await expectEndAction(
           sharing.getByRole('button', {
-            name: 'Feature previews',
+            name: 'Sign-in address',
             exact: true,
           }),
         );

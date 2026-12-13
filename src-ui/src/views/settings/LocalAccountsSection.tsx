@@ -49,7 +49,7 @@ export function LocalAccountsSection() {
     </div>
   );
 }
-function SignInSetup() {
+function SignInSetup({ configured }: { configured: boolean }) {
   const previews = useFeaturePreviewsQuery();
   const preview = previews.data?.find(
     ({ id }) => id === ACCOUNT_SHARING_PREVIEW_ID,
@@ -64,16 +64,18 @@ function SignInSetup() {
         retrying={previews.isFetching}
       />
     );
-  if (!preview) return <p>Local accounts are off on this Station.</p>;
+  if (!preview)
+    return configured ? null : <p>Local accounts are off on this Station.</p>;
   if (preview.enabled) return null;
   return (
     <PreviewRow
       preview={{
         ...preview,
-        description:
-          'Turn on the setup preview for username and password sign-in.',
+        description: configured
+          ? 'Check which address guests can use.'
+          : 'Turn on the setup preview for username and password sign-in.',
       }}
-      title="Invite people to Projects"
+      title={configured ? 'Sign-in address' : 'Invite people to Projects'}
       enableLabel="Show setup"
       matches
       readPreviews={() => previews.refetch()}
@@ -137,6 +139,9 @@ function AccountControls({
   return (
     <>
       <AccountSharingSection />
+      {query.isSuccess && (
+        <SignInSetup configured={query.data.kind !== 'none'} />
+      )}
       {query.isSuccess && query.data.kind === 'local' && (
         <AccountSignInMethods authority={authority} />
       )}
@@ -158,9 +163,7 @@ function AccountControls({
             retrying={query.isFetching}
           />
         )
-      ) : query.data.kind === 'none' ? (
-        <SignInSetup />
-      ) : query.data.kind === 'external' ? (
+      ) : query.data.kind === 'none' ? null : query.data.kind === 'external' ? (
         <p>
           Accounts are managed by {query.data.provider}. Manage their sign-in
           and recovery with that provider.
