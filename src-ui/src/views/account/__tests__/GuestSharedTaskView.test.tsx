@@ -184,9 +184,7 @@ test('opens only the clicked shared Task human history and document', async () =
   expect(screen.queryByRole('button', { name: 'Shared planning' })).toBeNull();
   expect(screen.getByText('@Planner')).toBeTruthy();
   expect(screen.queryByText(/\*\*@Planner/)).toBeNull();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   expect(await screen.findByText('Second page message')).toBeTruthy();
   expect(
     screen.getAllByText('Project member', { selector: 'strong' }),
@@ -315,6 +313,80 @@ test('a different Project’s writable room cannot authorize a guest reply', asy
   expect(
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),
   ).toBeNull();
+});
+
+test('only new shared messages signal activity on the Brief without taking the reply draft', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let throughSeq = 1;
+  const first = history('Existing message');
+  const records = [...first.records];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      return success({
+        ...first,
+        records,
+        checkpoint: { ...first.checkpoint, throughSeq },
+      });
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  const field = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  await waitFor(() => expect(stream).toBeDefined());
+  field.focus();
+  fireEvent.change(field, { target: { value: 'Private draft' } });
+  const signal = () =>
+    stream.enqueue(new TextEncoder().encode('event: changed\ndata: {}\n\n'));
+  throughSeq++;
+  signal();
+  await waitFor(() =>
+    expect(
+      client.getQueriesData({
+        queryKey: ['guest-shared-task-history'],
+      })[0]?.[1],
+    ).toMatchObject({
+      pages: [{ checkpoint: { throughSeq } }],
+    }),
+  );
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  throughSeq++;
+  records.push({
+    ...history('New shared message').records[0]!,
+    sequence: throughSeq,
+  });
+  signal();
+  const chat = await screen.findByRole('tab', {
+    name: 'Chat, needs attention',
+  });
+  expect(screen.queryByText('New shared message')).toBeNull();
+  expect(document.activeElement).toBe(field);
+  expect(screen.getByDisplayValue('Private draft')).toBe(field);
+  fireEvent.click(chat);
+  expect(await screen.findByText('New shared message')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
 });
 
 test('a live Brief update preserves focus and draft until access is withdrawn', async () => {
@@ -868,9 +940,7 @@ test('guest keeps admitted rows on a page failure and Retry uses the same cursor
   expect(
     await screen.findByText('decision', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(screen.getByRole('list').textContent).toContain('Retained decision');
   expect(await screen.findByText('Next decision')).toBeTruthy();

@@ -337,6 +337,23 @@ link with a Task bookmark. The passing run checks both destinations separately.
 The local HTTP suite also refused a new request after removal without starting
 model work. Browser visibility alone cannot prove that refusal.
 
+## Check independent reading
+
+Use the [guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+below. Inspect the matching `reading-<width>-<theme>` and
+`reading-jump-<width>-<theme>` captures. Keep the reply draft selected
+while the operator sends. Compare the reader’s place before and after
+choosing **New messages**. Check the other reader independently.
+A change to the Brief or a private event alone must leave Chat unmarked.
+On the Brief, a dot on **Chat** signals a new shared message. In Chat,
+**Load more messages** advances through longer histories in order.
+Only loaded messages can trigger a jump.
+
+This position belongs to the current visit on this browser. Reloading
+starts another visit. See [guest acceptance](../reference/project-task-room-collaboration-acceptance.md)
+for the two-account checks. These leave following another person and
+recovery of unsent drafts across reloads unverified.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
