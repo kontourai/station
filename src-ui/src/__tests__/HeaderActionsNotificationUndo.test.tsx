@@ -157,8 +157,9 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     notifications = [
       {
         id: 'notif-1',
-        source: 'scheduler',
-        category: 'job',
+        source: 'turn-completion',
+        category: 'turn-completed',
+        completionRevision: 3,
         title: 'Automation finished',
         body: 'The daily report is ready.',
         priority: 'high',
