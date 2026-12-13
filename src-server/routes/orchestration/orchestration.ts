@@ -2909,6 +2909,17 @@ export function createOrchestrationRoutes(
         id !== undefined && automationChatSendsOutside(hold, c.req.raw, id),
     );
   };
+  /**
+   * #5869: a write about a Session's turn (an assessment or a narrative).
+   * Another chat's Agent is refused a held chat it can read; a held chat's
+   * own Agent writes nothing outside its chat and delegates.
+   */
+  const heldTurnWriteRefusal = (c: Context) => {
+    if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
+    if (heldCallerSendsOutside(c, false, [param(c, 'threadId')]))
+      return automationChatHeldSendRefusal(c);
+    return undefined;
+  };
   const readClientObservation = (
     c: Context,
     raw: unknown,
@@ -8766,6 +8777,8 @@ export function createOrchestrationRoutes(
         deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
       )
         return c.json({ success: false, error: 'Narrative not found' }, 404);
+      const held = heldTurnWriteRefusal(c);
+      if (held) return held;
       try {
         return c.json({
           success: true,
@@ -8803,6 +8816,8 @@ export function createOrchestrationRoutes(
         deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
       )
         return c.json({ success: false, error: 'Narrative not found' }, 404);
+      const held = heldTurnWriteRefusal(c);
+      if (held) return held;
       try {
         return c.json({
           success: true,
@@ -8835,6 +8850,8 @@ export function createOrchestrationRoutes(
       const module = deps.answerAssessmentModule;
       if (!module || deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
         return c.json({ success: false, error: 'Assessment not found' }, 404);
+      const held = heldTurnWriteRefusal(c);
+      if (held) return held;
       try {
         const data = await module.publish(
           param(c, 'threadId'),
@@ -8865,6 +8882,8 @@ export function createOrchestrationRoutes(
       const module = deps.answerAssessmentModule;
       if (!module || deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
         return c.json({ success: false, error: 'Assessment not found' }, 404);
+      const held = heldTurnWriteRefusal(c);
+      if (held) return held;
       try {
         const data = await module.remove(
           param(c, 'threadId'),

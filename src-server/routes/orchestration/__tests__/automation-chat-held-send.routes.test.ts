@@ -6,6 +6,7 @@
  * never come through this route: the automation runtime places them through
  * the conversation's inbox in process (`runPlacement`).
  */
+import { STATION_FLOW_AGENTS_PROJECT_NARRATIVE_OWNER } from '@kontourai/station-contracts/answer-narrative-binding';
 import { AUTOMATION_CHAT_HELD_CODE } from '@kontourai/station-contracts/automation';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
@@ -58,6 +59,14 @@ function app(authority: StationControlRequestAuthority | undefined) {
     conversationId: 'continued',
     providerTurnId: 'turn-1',
   }));
+  const answerAssessmentModule = {
+    publish: vi.fn(async () => ({ revision: 1 })),
+    remove: vi.fn(async () => ({ revision: 2 })),
+  };
+  const answerNarrativeBindingModule = {
+    publish: vi.fn(async () => ({ revision: 1 })),
+    remove: vi.fn(async () => ({ revision: 2 })),
+  };
   // Every caller here may read every chat: any refusal is the hold's.
   const routes = createOrchestrationRoutes(
     {
@@ -70,6 +79,9 @@ function app(authority: StationControlRequestAuthority | undefined) {
       resolvePrincipal: () => principal,
       executeForegroundMessage: executeForegroundMessage as never,
       continueForegroundMessage: continueForegroundMessage as never,
+      answerAssessmentModule: answerAssessmentModule as never,
+      answerNarrativeBindingModule: answerNarrativeBindingModule as never,
+      isRequestPrincipalCurrent: () => true,
       automationChatHold: createAutomationChatHold({
         conversationForSession: (id) =>
           SESSIONS[id] ? { conversationId: SESSIONS[id] } : undefined,
@@ -108,8 +120,61 @@ function app(authority: StationControlRequestAuthority | undefined) {
         clientTurnId: `continue-${conversationId}`,
       }),
     });
+  const assessment = (method: 'PUT' | 'DELETE') =>
+    method === 'PUT'
+      ? {
+          expectedAnswer: {},
+          publicationId: 'publication-1',
+          bundle: {},
+          claimId: 'claim-1',
+          expectedRevision: 0,
+        }
+      : { expectedRevision: 1 };
+  const narrative = (method: 'PUT' | 'DELETE', sessionId: string) =>
+    method === 'PUT'
+      ? {
+          expectedAnswer: {
+            version: 'station-answer-binding/v1',
+            sessionId,
+            turnId: 'turn-1',
+            answer: {
+              authority: '@kontourai/thread',
+              schemaVersion: '1.2.0',
+              kind: 'assistant-message',
+              standing: 'observed',
+              threadId: sessionId,
+              messageId: 'message-1',
+            },
+          },
+          publicationId: 'publication-1',
+          expectedRevision: 0,
+          ownerId: STATION_FLOW_AGENTS_PROJECT_NARRATIVE_OWNER,
+          narrativeRef: {
+            schemaVersion: 'grounded-narrative-ref/v1',
+            narrativeId: 'narrative-1',
+            envelopeSha256: 'a'.repeat(64),
+          },
+        }
+      : { expectedRevision: 1 };
+  const assess = (
+    sessionId: string,
+    method: 'PUT' | 'DELETE',
+    kind: 'assessment' | 'narrative' = 'assessment',
+  ) =>
+    host.request(`/sessions/${sessionId}/turns/turn-1/${kind}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        kind === 'assessment'
+          ? assessment(method)
+          : narrative(method, sessionId),
+      ),
+    });
   return {
     send,
+    assess,
+    answerAssessmentModule,
+    answerNarrativeBindingModule,
     executeForegroundMessage,
     continueChat,
     continueForegroundMessage,
@@ -190,4 +255,52 @@ describe('send_message continuing a held automation chat (#5869)', () => {
       expect(continueForegroundMessage).toHaveBeenCalledOnce();
     }
   });
+});
+
+describe('an assessment or narrative of a turn and a held automation chat (#5869)', () => {
+  test.each([
+    ['PUT', 'assessment'],
+    ['DELETE', 'assessment'],
+    ['PUT', 'narrative'],
+    ['DELETE', 'narrative'],
+  ] as const)(
+    '%s %s: a held chat’s own Agent writes none outside its chat, and another chat’s Agent none on the held chat',
+    async (method, kind) => {
+      const write = (h: ReturnType<typeof app>) => {
+        const module =
+          kind === 'assessment'
+            ? h.answerAssessmentModule
+            : h.answerNarrativeBindingModule;
+        return method === 'PUT' ? module.publish : module.remove;
+      };
+      const held = app(caller(agent('task-rule-task-1', 'held')));
+      const outward = await held.assess('task-person-task-1', method, kind);
+      expect(outward.status).toBe(403);
+      expect(await outward.json()).toMatchObject({
+        code: AUTOMATION_CHAT_HELD_CODE,
+      });
+      expect(write(held)).not.toHaveBeenCalled();
+      // Its own chat is its own.
+      expect((await held.assess('task-rule-task-1', method, kind)).status).toBe(
+        200,
+      );
+      expect(write(held)).toHaveBeenCalledOnce();
+
+      const other = app(caller(agent('other-session', 'other-conv')));
+      const inward = await other.assess('task-rule-task-1', method, kind);
+      expect(inward.status).toBe(403);
+      expect(write(other)).not.toHaveBeenCalled();
+      expect(
+        (await other.assess('task-person-task-1', method, kind)).status,
+      ).toBe(200);
+
+      // A person and Station's own server code are not refused.
+      for (const authority of [undefined, { kind: 'server' } as const]) {
+        const h = app(authority);
+        expect((await h.assess('task-rule-task-1', method, kind)).status).toBe(
+          200,
+        );
+      }
+    },
+  );
 });
