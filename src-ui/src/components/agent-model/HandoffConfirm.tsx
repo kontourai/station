@@ -48,7 +48,11 @@ export function HandoffConfirm({
       {!run.onStage &&
         run.targetModels.some(
           (model) => model.id === run.modelId && model.capabilities,
-        ) && <p>Use Details to set runtime options for the new session.</p>}
+        ) && (
+          <p>
+            Set model options in <strong>Details</strong>.
+          </p>
+        )}
       {(state.feedback || state.preconditionReason) && (
         <p role="status">{state.feedback ?? state.preconditionReason}</p>
       )}
