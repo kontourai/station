@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
@@ -15,6 +15,11 @@ import {
 import type { HostConfiguredChatChannelAdapter } from '../chat-channel-adapter-registry.js';
 
 const makeTempDir = trackTempDirs();
+const stores: EventStore[] = [];
+afterEach(() => {
+  for (const store of stores.splice(0)) store.close();
+});
+
 const plugin = 'review-status';
 const app = 'review-status:buzz';
 const permission = 'chat.channels.register';
@@ -67,7 +72,7 @@ async function fixture({ channelOnly = false } = {}) {
   const contentDigest = computePluginContentDigest(plugins, plugin);
   if (!contentDigest) throw new Error('Missing fixture digest');
   const store = new EventStore(join(homeDir, 'events.sqlite'));
-  onTestFinished(() => store.close());
+  stores.push(store);
   const previews = new FeaturePreviewRegistry(
     homeDir,
     createLogger({ name: 'buzz-test' }),
