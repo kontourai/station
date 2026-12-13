@@ -138,6 +138,7 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 
   fireEvent.click(screen.getByLabelText('Require a verified email address'));
+  expect(screen.getByText(/A local username alone/)).toBeTruthy();
   // A required email that is still empty holds the form back.
   expect(create.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Email address'), {

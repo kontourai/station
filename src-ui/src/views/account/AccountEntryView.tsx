@@ -191,6 +191,22 @@ export function AccountEntryView({
   const passkey = useMutation({ gcTime: 0, mutationFn: runPasskeyCeremony });
   const busy = mutation.isPending || passkey.isPending;
   const login = descriptor.data?.login;
+  const requiredEmail = invitationView?.recipientEmail;
+  const needsVerifiedEmail =
+    requiredEmail && login?.kind === 'username-password';
+  const preferExternal =
+    needsVerifiedEmail &&
+    descriptor.data?.externalLogins?.some(
+      (provider) => provider.available !== false,
+    );
+  const wrongAccount =
+    requiredEmail &&
+    session.data &&
+    !session.data.contacts.some(
+      ({ kind, value }) =>
+        kind === 'email' &&
+        value.trim().toLowerCase() === requiredEmail.trim().toLowerCase(),
+    );
   const createAndSignIn = !!invitation && login?.kind === 'username-password';
   const endpoint = (operation: string) =>
     descriptor.data?.endpoints.find(
@@ -342,7 +358,10 @@ export function AccountEntryView({
             'Use this Station’s configured sign-in method.',
           );
         const path = mode === 'register' ? login.signUpPath : login.signInPath;
-        if (!path || (mode === 'register' && !invitation))
+        if (
+          !path ||
+          (mode === 'register' && (!invitation || needsVerifiedEmail))
+        )
           throw new StationUiError(
             'Open your Project invitation to create an account.',
           );
@@ -492,7 +511,10 @@ export function AccountEntryView({
   const passkeyMode =
     mode === 'sign-in' && passkeyPath('passkey-sign-in')
       ? 'sign-in'
-      : mode === 'register' && invitation && passkeyPath('passkey-register')
+      : mode === 'register' &&
+          invitation &&
+          !needsVerifiedEmail &&
+          passkeyPath('passkey-register')
         ? 'register'
         : mode === 'reset' && passkeyPath('passkey-recover')
           ? 'recover'
@@ -581,10 +603,14 @@ export function AccountEntryView({
                   {formatDateTime(invitationView.expiresAt)}
                 </time>
               </p>
-              {invitationView.recipientEmail && (
+              {requiredEmail && (
                 <p>
-                  Use an account with the verified email{' '}
-                  <strong>{invitationView.recipientEmail}</strong>.
+                  {wrongAccount
+                    ? 'Switch to an account verified for '
+                    : 'Use an account verified for '}
+                  <strong>
+                    <bdi>{requiredEmail}</bdi>
+                  </strong>
                 </p>
               )}
             </div>
@@ -658,7 +684,9 @@ export function AccountEntryView({
                   ))}
                 </div>
               )}
-              {invitation ? (
+              {invitation && wrongAccount ? (
+                <div className="account-entry__actions">{signOutButton}</div>
+              ) : invitation ? (
                 <>
                   <div className="account-entry__actions">
                     {signOutButton}
@@ -728,6 +756,16 @@ export function AccountEntryView({
           ) : login?.kind === 'email-password' ||
             login?.kind === 'username-password' ? (
             <>
+              {needsVerifiedEmail &&
+                (preferExternal ? (
+                  <div className="account-entry__actions">
+                    {externalChoices}
+                  </div>
+                ) : (
+                  <p className="account-entry__help">
+                    No verified account? Ask the sender which account to use.
+                  </p>
+                ))}
               <form
                 className="account-entry__credentials"
                 onSubmit={(event) => {
@@ -736,6 +774,7 @@ export function AccountEntryView({
                 }}
               >
                 {invitation &&
+                  !needsVerifiedEmail &&
                   login.signUpPath &&
                   (mode === 'sign-in' || mode === 'register') && (
                     <fieldset
@@ -896,7 +935,7 @@ export function AccountEntryView({
                     Forgot password?
                   </Button>
                 )}
-                {externalChoices}
+                {!preferExternal && externalChoices}
               </div>
             </>
           ) : externalChoices?.length ? (
