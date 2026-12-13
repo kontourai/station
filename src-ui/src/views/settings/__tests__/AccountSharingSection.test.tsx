@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AccountSharingSection } from '../AccountSharingSection';
+import { LocalAccountsSection } from '../LocalAccountsSection';
 
 const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
@@ -52,7 +53,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-function mount() {
+function mount(accounts = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -60,6 +61,7 @@ function mount() {
   return render(
     <QueryClientProvider client={client}>
       <AccountSharingSection />
+      {accounts && <LocalAccountsSection />}
     </QueryClientProvider>,
   );
 }
@@ -229,6 +231,88 @@ test('bounds pending-commit refresh while retaining an unresolved pending hint',
   await act(() => vi.advanceTimersByTimeAsync(45_000));
   expect(fetch).toHaveBeenCalledTimes(reads);
 });
+
+test.each([
+  ['enable', off, on],
+  ['disable', on, off],
+] as const)(
+  'refreshes the neighboring accounts caller only after the server confirms %s',
+  async (_label, initial, changed) => {
+    let current = initial;
+    let accountsEnabled = initial.active.localAccounts;
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith('/api/operator/accounts')
+        ? reply(
+            accountsEnabled
+              ? { kind: 'local', accounts: [] }
+              : { kind: 'none' },
+          )
+        : reply(current),
+    );
+    vi.stubGlobal('fetch', fetch);
+    mount(true);
+    const initialText = initial.active.localAccounts
+      ? /No accounts yet/
+      : /Local accounts are not enabled/;
+    const changedText = changed.active.localAccounts
+      ? /No accounts yet/
+      : /Local accounts are not enabled/;
+    expect(await screen.findByText(initialText)).toBeTruthy();
+    const client = clients[clients.length - 1];
+    const sharingKey = [
+      'operator-account-sharing',
+      host.apiBase,
+      host.authorityKey,
+    ];
+    const otherAuthority = [
+      'operator-accounts',
+      host.apiBase,
+      'another-operator',
+    ];
+    const otherStation = [
+      'operator-accounts',
+      'https://other.example.test',
+      host.authorityKey,
+    ];
+    const accountsSubquery = [
+      'operator-accounts',
+      host.apiBase,
+      host.authorityKey,
+      'detail',
+    ];
+    for (const key of [otherAuthority, otherStation, accountsSubquery])
+      client.setQueryData(key, { kind: 'none' });
+    const accountReads = () =>
+      fetch.mock.calls.filter(([url]) => url.endsWith('/api/operator/accounts'))
+        .length;
+    expect(accountReads()).toBe(1);
+
+    accountsEnabled = changed.active.localAccounts;
+    current = {
+      ...initial,
+      pending: { choice: changed.stored ?? { enabled: false }, ready: true },
+    };
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    expect(accountReads()).toBe(1);
+    expect(screen.getByText(initialText)).toBeTruthy();
+
+    current = changed;
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    expect(await screen.findByText(changedText)).toBeTruthy();
+    expect(screen.queryByText(initialText)).toBeNull();
+    expect(accountReads()).toBe(2);
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    expect(accountReads()).toBe(2);
+    for (const key of [otherAuthority, otherStation, accountsSubquery])
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  },
+);
 
 test('reports an uncertain publication while Station restarts', async () => {
   vi.stubGlobal(

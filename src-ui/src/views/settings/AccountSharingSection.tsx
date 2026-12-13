@@ -10,7 +10,7 @@ import {
   getAccountSharingSetting,
 } from '@kontourai/station-sdk/local-accounts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
@@ -155,6 +155,25 @@ function SharingControls({
   const [uncertain, setUncertain] = useState(false);
 
   const view = query.data;
+  const observedActiveChoice = useRef<AccountSharingChoice | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    if (!view) return;
+    const active = activeChoice(view);
+    const previous = observedActiveChoice.current;
+    observedActiveChoice.current = active;
+    if (previous && !sameChoice(previous, active)) {
+      void client.invalidateQueries({
+        queryKey: [
+          'operator-accounts',
+          authority.apiBase,
+          authority.authorityKey,
+        ],
+        exact: true,
+      });
+    }
+  }, [view, client, authority.apiBase, authority.authorityKey]);
   if (
     confirmation &&
     view &&
