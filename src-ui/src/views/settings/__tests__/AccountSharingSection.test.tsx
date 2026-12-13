@@ -23,9 +23,9 @@ const review = vi.hoisted(() => ({
   close: vi.fn(),
   mode: vi.fn<() => 'native' | 'browser'>(() => 'browser'),
 }));
-vi.mock('../../../platform/native/requesterConsent', () => ({
-  prepareRequesterConsentReview: () => review,
-  requesterConsentReviewMode: () => review.mode(),
+vi.mock('../../../platform/native/accountSharingConsent', () => ({
+  prepareAccountSharingConsentReview: () => review,
+  accountSharingConsentReviewMode: () => review.mode(),
 }));
 const previews = vi.hoisted(() => ({
   data: [{ id: 'project-sharing-setting', enabled: true }] as

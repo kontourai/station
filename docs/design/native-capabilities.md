@@ -245,8 +245,11 @@ A physical device remains **NOT_VERIFIED**.
 
 ### Requester consent for analytics and Project sharing
 
-[The requester adapter](../../src-ui/src/platform/native/requesterConsent.ts)
-selects the browser popup or native requester-session path. Browser review opens
+[The analytics requester adapter](../../src-ui/src/platform/native/requesterConsent.ts)
+and [the sharing adapter](../../src-ui/src/platform/native/accountSharingConsent.ts)
+select the browser popup or native requester-session path. Sharing presentation
+stays private to the lazy Settings feature, avoiding a shared Home preload
+with analytics; both use the same native platform adapter. Browser review opens
 from the user's action, detaches its opener, and uses the separate consent
 origin. Native review uses the host's existing consent-dialog capability; that
 capability alone grants no decision authority.

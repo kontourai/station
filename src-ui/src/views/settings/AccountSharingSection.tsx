@@ -22,9 +22,9 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
-  prepareRequesterConsentReview,
-  requesterConsentReviewMode,
-} from '../../platform/native/requesterConsent';
+  accountSharingConsentReviewMode,
+  prepareAccountSharingConsentReview,
+} from '../../platform/native/accountSharingConsent';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 /** How often to look again while the Station restarts into a change. */
@@ -307,7 +307,7 @@ function SharingControls({
 
   async function reviewConfirmation() {
     if (!confirmation || reviewing) return;
-    const surface = prepareRequesterConsentReview();
+    const surface = prepareAccountSharingConsentReview();
     if (!surface) {
       setError('Allow pop-ups to open the confirmation page.');
       return;
@@ -571,7 +571,7 @@ function SharingControls({
       )}
       {confirmation && (
         <p className="settings__field-hint" role="status">
-          {requesterConsentReviewMode() === 'native' ? (
+          {accountSharingConsentReviewMode() === 'native' ? (
             <Button
               disabled={reviewing}
               onClick={() => void reviewConfirmation()}
