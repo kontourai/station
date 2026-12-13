@@ -69,10 +69,10 @@ body. If a file or pane-host prompt fails to load, its dialog
 offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
 the invoking control when it is still present.
 
-The modal-family ceiling dropped from 10 to 4. Chat settings, text prompts,
-and independent review moved onto `Dialog`. Add machine, Import skills, and
-Editor add already used `Dialog` and moved their local body classes onto the
-shared body.
+The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
+three. New Chat, New Project and the Session picker still use modal class
+families. Chat settings, text prompts and independent review use `Dialog`.
+Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.
