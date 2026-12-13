@@ -354,9 +354,16 @@ test.each([390, 1440])(
         ),
       ).toBe(true);
     }
-    const videos = page.locator('article video');
-    await browserExpect(videos).toHaveCount(2);
-    for (const video of await videos.all()) {
+    // The walkthrough recordings have distinct lengths documented in media.json.
+    const clips = [
+      ['connections-tour.webm', 5.8],
+      ['inspect-request.webm', 9.92],
+    ] as const;
+    await browserExpect(page.locator('article video')).toHaveCount(
+      clips.length,
+    );
+    for (const [file, seconds] of clips) {
+      const video = page.locator(`article video[src$="/${file}"]`);
       await video.scrollIntoViewIfNeeded();
       expect(
         await video.evaluate((element: CaptureVideo) => ({
@@ -371,14 +378,14 @@ test.each([390, 1440])(
           video.evaluate((element: CaptureVideo) => element.currentTime),
         )
         .toBeGreaterThan(0);
-      expect(
-        await video.evaluate(
-          (element: CaptureVideo) =>
-            element.duration > 10 &&
-            element.videoWidth > 0 &&
-            element.error === null,
-        ),
-      ).toBe(true);
+      const playback = await video.evaluate((element: CaptureVideo) => ({
+        duration: element.duration,
+        width: element.videoWidth,
+        hasError: element.error !== null,
+      }));
+      expect(playback.hasError, file).toBe(false);
+      expect(playback.width, file).toBeGreaterThan(0);
+      expect(playback.duration, file).toBeCloseTo(seconds, 2);
       await video.evaluate((element: CaptureVideo) => element.pause());
     }
     expect(
