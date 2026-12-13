@@ -365,10 +365,12 @@ test.each([false, true])(
     mount(<Tray denied={denied} />);
     if (denied) {
       await screen.findByText('This chat can’t answer the request right now.');
-      expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
       expect(posts).toHaveLength(0);
     } else {
-      const approve = await screen.findByRole('button', { name: 'Allow once' });
+      const approve = await screen.findByRole('button', {
+        name: 'Approve once',
+      });
       await waitFor(() =>
         expect((approve as HTMLButtonElement).disabled).toBe(false),
       );
@@ -526,7 +528,7 @@ test('two Station approval parents with colliding request ids inspect and answer
   await screen.findByText('Station B request');
   const rows = screen.getAllByTestId('exact-request-inline');
   for (const [index, row] of rows.entries()) {
-    const approve = within(row).getByRole('button', { name: 'Allow once' });
+    const approve = within(row).getByRole('button', { name: 'Approve once' });
     await waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );
