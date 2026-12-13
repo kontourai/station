@@ -1575,7 +1575,9 @@ test.each([true, false])(
       );
     expect(fresh).toHaveLength(2);
     for (const row of fresh)
-      expect(within(row).getByRole('button', { name: 'Allow once' })).toBeTruthy();
+      expect(
+        within(row).getByRole('button', { name: 'Allow once' }),
+      ).toBeTruthy();
     expect(page.queryByText('Allowed.')).toBeNull();
     expect(writes).toEqual([{ ...peerDecision, method: 'POST' }]);
   },
