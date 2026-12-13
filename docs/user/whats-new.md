@@ -2,6 +2,36 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-13
+
+Nightly desktop `0.2.0-nightly.20261213` · Nightly for Android `0.2.0-nightly.20261213` · Nightly npm package `0.13.0-nightly.20261213.49060830276`
+
+[`cbef60f`](https://github.com/kontourai/station/commit/cbef60fd7f8a740c9dbedfd23502a04cfc3884ab)
+
+### Features
+
+- [#6340](https://github.com/kontourai/station/pull/6340) feat(mcp): scope project activity and public catalog reads to OAuth grants
+- [#6310](https://github.com/kontourai/station/pull/6310) feat(fleet): separate task access from Station switching and show host storage
+- [#6319](https://github.com/kontourai/station/pull/6319) feat(station): manage local servers from the terminal, browser and tray and curate Swagger
+- [#6315](https://github.com/kontourai/station/pull/6315) feat(chat): jump to new messages and review changes by file
+- [#6311](https://github.com/kontourai/station/pull/6311) feat(settings): find previews by name and enabled status
+- [#6302](https://github.com/kontourai/station/pull/6302) feat(ui): add desktop Back and Forward preview
+
+### Fixes
+
+- [#6346](https://github.com/kontourai/station/pull/6346) fix(chat): show Project remote base distance in Details (UI refresh closeout)
+- [#6338](https://github.com/kontourai/station/pull/6338) fix(ui): close alert ratchet and Chat workspace copy gaps (UI refresh closeout)
+- [#6339](https://github.com/kontourai/station/pull/6339) fix(mcp): accept server addresses and guide sign-in before agent attachment
+- [#6333](https://github.com/kontourai/station/pull/6333) fix(ui): complete Monitoring Usage board (UI refresh closeout)
+- [#6328](https://github.com/kontourai/station/pull/6328) fix: preserve source size ceilings across function moves (UI refresh closeout)
+- [#6258](https://github.com/kontourai/station/pull/6258) fix(ui): hide warnings until the fact changes (UI refresh closeout)
+- [#6331](https://github.com/kontourai/station/pull/6331) fix(ui): keep one main landmark during local Station management
+- [#6327](https://github.com/kontourai/station/pull/6327) fix(chat): return to the right message and retry incomplete history
+- [#6325](https://github.com/kontourai/station/pull/6325) fix(station): keep browser management local and allow offline restart cancellation
+- [#6323](https://github.com/kontourai/station/pull/6323) fix(ui): match Station switcher and toolbar text to their accessible names
+- [#6321](https://github.com/kontourai/station/pull/6321) fix(sharing): show Project access before inviting someone from a Task
+- [#6322](https://github.com/kontourai/station/pull/6322) fix(agents): preserve saved shared models across editor changes
+
 ## 2026-12-12
 
 Nightly desktop `0.2.0-nightly.20261212` · Nightly for Android `0.2.0-nightly.20261212`
@@ -246,23 +276,3 @@ Nightly desktop `0.2.0-nightly.20261209` · Nightly for Android `0.2.0-nightly.2
 - [#6005](https://github.com/kontourai/station/pull/6005) fix(agents): treat a listed built-in station-browser as already present
 - [#6002](https://github.com/kontourai/station/pull/6002) fix(ci): retry a source-evidence read after HTTP 500, and stop a guardrail taking refetch() for a raw fetch
 - [#6004](https://github.com/kontourai/station/pull/6004) fix(plugins): show a pane's name without its id in the install preview
-
-## 2026-12-08
-
-Nightly desktop `0.2.0-nightly.20261208.1` · Nightly for Android `0.2.0-nightly.20261208.1` · Nightly npm package `0.13.0-nightly.20261208.48158708937`
-
-[`d7a1d3b`](https://github.com/kontourai/station/commit/d7a1d3b38e319f7b99a6cddfe81ea1cdb46d4d0b)
-
-### Features
-
-- [#5988](https://github.com/kontourai/station/pull/5988) feat(architecture): split module maps and pin guardrails
-- [#5948](https://github.com/kontourai/station/pull/5948) feat(first-release): Phase 2 part 2: Station access, providers and engines, Knowledge and palette, model routing
-- [#5986](https://github.com/kontourai/station/pull/5986) feat(station-agent): stabilize prompt caching and preview context diagnostics
-- [#5985](https://github.com/kontourai/station/pull/5985) feat(automation): a rule can run in steps and wait for the operator between them, on engines that answer in text, behind a preview (#5869)
-- [#5979](https://github.com/kontourai/station/pull/5979) feat(chat): open a side chat from a chat's menu, nested under its parent in History, behind a preview (#5865)
-
-### Fixes
-
-- [#6003](https://github.com/kontourai/station/pull/6003) fix(plugins): skip Station's storage folders when scanning plugin prompt files
-- [#5991](https://github.com/kontourai/station/pull/5991) fix(worktrees): a conversation's worktree and branch are kept when its Session exits (#5957)
-- [#5992](https://github.com/kontourai/station/pull/5992) fix(ui): a jump behind a dialog closes it, and Back and Forward pass a closed dialog's entry (#5965, #5976)
