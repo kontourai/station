@@ -2042,6 +2042,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/answer-share-live.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Share answer',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      'An isolated Station shares a local model answer with an unpaired browser. The reader sees plain text and limited provenance, loses access after revocation in Settings, and sees a distinct expiry notice for a short-lived link.',
+    exceptions: [],
+  },
+  {
     path: 'tests/basis-answer-lifecycle.spec.ts',
     bucket: 'extended',
     surface: 'Basis / exact answer retention',
