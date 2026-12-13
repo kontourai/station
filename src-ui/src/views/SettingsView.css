@@ -1272,6 +1272,12 @@
   justify-content: flex-end;
   margin-inline-start: auto;
 }
+.account-sharing__review {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 44px;
+}
 .local-accounts input[readonly] {
   width: 100%;
   min-height: 44px;

@@ -131,12 +131,15 @@ search Settings for **password** and open **Accounts and sign-in**.
 2. Turn on **Project sharing with local accounts** and choose an HTTPS address
    your guests can reach. A localhost address works only on this computer.
 3. Select **Review change**, then **Open review**. Confirm the restart on
-   the separate page. If the deployment controls sign-in, open **Configuration**
-   to see which settings the operator manages on the server.
+   the separate page. Wait for **On**. If saving stays unconfirmed, select
+   **Check again** to check whether Station saved the change.
 4. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
    published work, including future publications.
+
+If the deployment controls sign-in, open **Configuration** to see which settings
+the operator manages on the server.
 
 **Sign-in methods** shows what the Station offers. To add passkeys, turn on
 **Member passkeys** in **Advanced → Feature previews**. To offer a work or

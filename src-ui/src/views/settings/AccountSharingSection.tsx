@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ExternalLinkGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -76,6 +77,15 @@ function sameChoice(a: AccountSharingChoice, b: AccountSharingChoice) {
     : !b.enabled;
 }
 
+// The new generation can serve Settings before it commits its startup
+// choice. A matching staged choice needs a recheck, not another restart.
+function isCommitting(view?: AccountSharingSettingView) {
+  return (
+    !!view?.pending?.ready &&
+    sameChoice(view.pending.choice, activeChoice(view))
+  );
+}
+
 function SharingControls({
   authority,
 }: {
@@ -106,6 +116,7 @@ function SharingControls({
     );
     return () => window.clearTimeout(timeout);
   }, [confirmation]);
+  const [commitDelayed, setCommitDelayed] = useState(false);
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
@@ -117,7 +128,10 @@ function SharingControls({
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
-    refetchInterval: restarting || confirmation ? RESTART_POLL_MS : false,
+    refetchInterval: ({ state }) =>
+      restarting || confirmation || (!commitDelayed && isCommitting(state.data))
+        ? RESTART_POLL_MS
+        : false,
   });
   const mutation = useMutation({
     gcTime: 0,
@@ -131,6 +145,15 @@ function SharingControls({
   const [uncertain, setUncertain] = useState(false);
 
   const view = query.data;
+  const committing = isCommitting(view);
+  useEffect(() => {
+    if (!committing) {
+      setCommitDelayed(false);
+      return;
+    }
+    const timeout = window.setTimeout(() => setCommitDelayed(true), 30_000);
+    return () => window.clearTimeout(timeout);
+  }, [committing]);
   const localAccounts = view?.active.localAccounts;
   const previous = useRef(localAccounts);
   useEffect(() => {
@@ -228,7 +251,8 @@ function SharingControls({
   const locked = view.source === 'deployment';
   const active = activeChoice(view);
   const choice = confirmation?.choice ?? restarting?.choice ?? draft ?? active;
-  const busy = !!confirmation || !!restarting || mutation.isPending;
+  const busy =
+    !!confirmation || !!restarting || committing || mutation.isPending;
   const selectable = view.origins.filter((option) => !option.unavailable);
   // Turning it on again preselects the last stored address, if still offered.
   const storedOrigin = view.stored?.enabled
@@ -245,7 +269,15 @@ function SharingControls({
     '';
   const changed = !sameChoice(choice, active);
   const canRestart = view.restart === 'supervised';
-  const statusBadge = confirmation ? (
+  const statusBadge = committing ? (
+    commitDelayed ? (
+      <StatusChip tone="caution">Unconfirmed</StatusChip>
+    ) : (
+      <StatusChip tone="active" running>
+        Saving
+      </StatusChip>
+    )
+  ) : confirmation ? (
     <StatusChip tone="caution">Awaiting review</StatusChip>
   ) : restarting ? (
     <StatusChip tone="active" running>
@@ -386,7 +418,21 @@ function SharingControls({
           {view.lastApply.reason}
         </p>
       )}
-      {view.pending && !restarting && (
+      {committing && commitDelayed && (
+        <ErrorState
+          title="Save unconfirmed"
+          description="The change is active, but Station could not confirm it will survive a restart."
+          action={
+            <Button
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Check again
+            </Button>
+          }
+        />
+      )}
+      {view.pending && !committing && !restarting && !confirmation && (
         <p className="settings__field-hint" role="status">
           {view.pending.ready
             ? 'A previous change is still pending. Restart Station to finish applying it.'
@@ -394,16 +440,21 @@ function SharingControls({
         </p>
       )}
       {confirmation && (
-        <p className="settings__field-hint" role="status">
-          <a
-            href={confirmation.reviewUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open review
-          </a>{' '}
-          in a new tab to confirm the restart.
-        </p>
+        <ActionRow
+          className="account-sharing__actions"
+          overflowLabel="Sign-in setup actions"
+          primary={
+            <a
+              className="account-sharing__review"
+              href={confirmation.reviewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-description="Confirm the restart in a new tab."
+            >
+              Open review <ExternalLinkGlyph />
+            </a>
+          }
+        />
       )}
       {uncertain && (
         <p className="settings__field-hint" role="status">
