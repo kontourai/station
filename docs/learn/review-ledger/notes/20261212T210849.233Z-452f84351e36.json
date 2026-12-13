@@ -1,0 +1,7 @@
+{
+  "revision": "09e4675ad5e8212d82e99ba146a69c0f48d5d48e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the exact panel matcher reused by the literal-role and component-style checks. It recognizes the two frame locations and permits one explicit role per frame. The SDK control proves that a second panel or another component in the same file remains subject to the check.","inputs":["scripts/lib/literal-dialog-ratchet.mjs"]}
+  ]
+}

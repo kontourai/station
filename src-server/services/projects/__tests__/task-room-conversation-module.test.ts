@@ -1422,6 +1422,50 @@ test('an unavailable completed answer stays blocked while other Sessions recover
   }
 });
 
+test('a delivered answer becoming unreadable neither blocks its thread nor hides a later reply', async () => {
+  const f = await fixture(false);
+  try {
+    const sessionId = await requestAgent(f);
+    await f.complete(sessionId, 'turn-1', 'Delivered answer');
+    await f.conversation.reconcile(f.task.id);
+    const answers = async () =>
+      (await f.history())
+        .filter((entry) => entry.correlationId === `room-answer:${sessionId}`)
+        .map((entry) => entry.causationId);
+    expect(await answers()).toEqual(['turn-1']);
+
+    const queries = f.sessions.sessionQueries;
+    const read = queries.readAssistantTurn.bind(queries);
+    vi.spyOn(queries, 'readAssistantTurn').mockImplementation(
+      (query, authority) =>
+        query.turnId === 'turn-1'
+          ? Promise.resolve({ status: 'unavailable' as const })
+          : read(query, authority),
+    );
+    await f.conversation.reconcile(f.task.id);
+    expect.soft(await f.agentCount()).toBe(0);
+
+    const reply = await f.post(`/delegations/${sessionId}/continue`, {
+      message: 'Follow up',
+      taskRoomReply: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId: 'follow-up',
+      },
+    });
+    expect(reply.status, await reply.clone().text()).toBe(200);
+    await f.complete(sessionId, 'turn-2', 'Follow-up answer');
+    await f.conversation.reconcile(f.task.id);
+    await f.conversation.reconcile(f.task.id);
+    expect(await answers()).toEqual(['turn-1', 'turn-2']);
+    expect(await f.agentCount()).toBe(0);
+    expect(f.adapter.turns).toHaveLength(2);
+  } finally {
+    vi.restoreAllMocks();
+    await f.close();
+  }
+});
+
 test('canonical initial answers remain readable without a reply journal, while corrupt journals fail closed', async () => {
   const f = await fixture(false);
   try {

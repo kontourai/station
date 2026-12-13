@@ -1,8 +1,8 @@
 import { MS_PER_HOUR, MS_PER_MINUTE } from '@kontourai/station-contracts/time';
-import { useCallback, useState } from 'react';
-import { useAuth } from '../hooks';
+import { type MouseEvent, useState } from 'react';
+import { useAuth } from '../hooks/context';
+import type { AuthRenewalDialog } from './AuthRenewalDialog';
 import './AuthStatusBadge.css';
-import { useDialogFocusTrap } from './useDialogFocusTrap';
 
 export function AuthStatusBadge({
   inline,
@@ -12,15 +12,21 @@ export function AuthStatusBadge({
   expanded?: boolean;
 }) {
   const { status, expiresAt, renew, isRenewing, provider } = useAuth();
-  const [showConfirm, setShowConfirm] = useState(false);
-  const closeConfirm = useCallback(() => setShowConfirm(false), []);
-  // `aria-modal` on the dialog below only tells the truth if focus actually
-  // moves into it and stays there while it is open.
-  const confirmDialogRef = useDialogFocusTrap<HTMLDivElement>({
-    active: showConfirm,
-    onEscape: closeConfirm,
-  });
-
+  const [confirmation, setConfirmation] = useState<{
+    Dialog: typeof AuthRenewalDialog;
+    trigger: HTMLButtonElement;
+  } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const openConfirmation = (event: MouseEvent<HTMLButtonElement>) => {
+    if (inline && !expanded) event.stopPropagation();
+    const trigger = event.currentTarget;
+    setLoadFailed(false);
+    void import('./AuthRenewalDialog').then(
+      ({ AuthRenewalDialog: Dialog }) => setConfirmation({ Dialog, trigger }),
+      () => setLoadFailed(true),
+    );
+  };
+  const closeConfirmation = () => setConfirmation(null);
   if (status === 'loading') return null;
   if (!provider || provider === 'none') return null;
 
@@ -46,67 +52,19 @@ export function AuthStatusBadge({
   const label =
     status === 'valid' || status === 'expiring' ? timeLeft() : status;
 
-  const handleRenew = () => {
-    setShowConfirm(false);
-    renew();
-  };
-
-  const confirmModal = showConfirm && (
-    // biome-ignore lint/a11y: Backdrop click dismissal has an equivalent keyboard path — the dialog's Escape handler; the backdrop itself must not enter the tab order.
-    <div
-      className="auth-badge-modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeConfirm();
-      }}
-    >
-      <div
-        ref={confirmDialogRef}
-        className="auth-badge-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-badge-modal-title"
-      >
-        <h3 id="auth-badge-modal-title" className="auth-badge-modal__title">
-          Renew Authentication
-        </h3>
-        <p className="auth-badge-modal__text">
-          This will attempt to renew your authentication.
-          {provider ? ` Provider: ${provider}` : ''}
-        </p>
-        <div className="auth-badge-modal__actions">
-          <button
-            type="button"
-            onClick={() => setShowConfirm(false)}
-            className="auth-badge-modal__cancel"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleRenew}
-            disabled={isRenewing}
-            className="auth-badge-modal__confirm"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <title>Open terminal</title>
-              <polyline points="4 17 10 11 4 5" />
-              <line x1="12" y1="19" x2="20" y2="19" />
-            </svg>
-            Open Terminal
-          </button>
-        </div>
-      </div>
-    </div>
+  const dialog = confirmation && (
+    <confirmation.Dialog
+      provider={provider}
+      isRenewing={isRenewing}
+      onClose={closeConfirmation}
+      onRenew={renew}
+      returnFocusTarget={confirmation.trigger}
+    />
+  );
+  const loadError = loadFailed && (
+    <span role="status">
+      Could not open authentication renewal. Reload and try again.
+    </span>
   );
 
   if (expanded) {
@@ -114,7 +72,7 @@ export function AuthStatusBadge({
       <>
         <button
           type="button"
-          onClick={() => setShowConfirm(true)}
+          onClick={openConfirmation}
           disabled={isRenewing}
           className="auth-badge auth-badge--expanded"
           style={{
@@ -139,7 +97,8 @@ export function AuthStatusBadge({
               ? `expires ${expiresAt?.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
               : status || 'click to renew'}
         </button>
-        {confirmModal}
+        {dialog}
+        {loadError}
       </>
     );
   }
@@ -151,10 +110,7 @@ export function AuthStatusBadge({
           type="button"
           className="auth-badge auth-badge--inline"
           style={{ color }}
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowConfirm(true);
-          }}
+          onClick={openConfirmation}
           title={
             status === 'valid'
               ? `Auth valid — ${timeLeft()} remaining`
@@ -164,7 +120,8 @@ export function AuthStatusBadge({
           {dot}
           <span>{label}</span>
         </button>
-        {confirmModal}
+        {dialog}
+        {loadError}
       </>
     );
   }
@@ -173,7 +130,7 @@ export function AuthStatusBadge({
     <>
       <button
         type="button"
-        onClick={() => setShowConfirm(true)}
+        onClick={openConfirmation}
         disabled={isRenewing}
         title={
           status === 'valid'
@@ -197,7 +154,8 @@ export function AuthStatusBadge({
         )}
         <span style={{ color }}>{label}</span>
       </button>
-      {confirmModal}
+      {dialog}
+      {loadError}
     </>
   );
 }

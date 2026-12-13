@@ -1,0 +1,15 @@
+{
+  "revision": "b78e728ac4b31ab271ae7644f1273f0bd96dfb8f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked registration and dispatch against the hidden and visible dock fixtures. Close tab retains its saved chord, default and conflict information while hidden. Only a visible Chat handles the shortcut. Browser focus and native fallback are unchanged.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked registration and dispatch against the hidden and visible dock fixtures. Close tab retains its saved chord, default and conflict information while hidden. Only a visible Chat handles the shortcut. Browser focus and native fallback are unchanged.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked registration and dispatch against the hidden and visible dock fixtures. Close tab retains its saved chord, default and conflict information while hidden. Only a visible Chat handles the shortcut. Browser focus and native fallback are unchanged.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked registration and dispatch against the hidden and visible dock fixtures. Close tab retains its saved chord, default and conflict information while hidden. Only a visible Chat handles the shortcut. Browser focus and native fallback are unchanged.","inputs":["src-ui/src/hooks/useChatDockKeyboardShortcuts.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked registration and dispatch against the hidden and visible dock fixtures. Close tab retains its saved chord, default and conflict information while hidden. Only a visible Chat handles the shortcut. Browser focus and native fallback are unchanged.","inputs":["src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx"]}
+  ]
+}

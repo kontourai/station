@@ -313,19 +313,32 @@ describe('#2316 inline approval card', () => {
   });
 
   test('Review all lists approvals and questions, and the bulk answer goes only to approvals', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('max-width: 768px'),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
     const permissionId = 'req-review-permission';
     const permission = runtimeEvent({
       method: 'request.opened',
       requestId: permissionId,
       requestType: 'permission',
-      title: 'Allow file write',
-      payload: { toolName: 'Write', toolInput: { file_path: 'notes.md' } },
+      title: 'Allow file read',
+      createdAt: new Date(Date.now() - 65_000).toISOString(),
+      payload: {
+        toolName: 'Bash',
+        toolInput: { command: 'cat notes.md' },
+        sessionGrantAll: true,
+      },
     });
     const question = runtimeEvent({
       method: 'request.opened',
       requestId: 'req-review-question',
       requestType: 'input',
-      title: 'Which branch?',
+      title: 'Choose deployment branch',
       payload: {
         inputRequest: {
           schema: 'station.input-request/v1',
@@ -346,7 +359,7 @@ describe('#2316 inline approval card', () => {
         },
       },
     });
-    windowEvents.current.push(permission, question);
+    windowEvents.current.push(permission);
     setClientCredentialResolver(() => ({
       origin: API_BASE,
       requestAuthority: requestScope,
@@ -358,7 +371,10 @@ describe('#2316 inline approval card', () => {
       }),
     );
     try {
-      renderCard(chatSession(), true);
+      const mounted = renderCard(
+        chatSession({ agentName: 'Reviewer', projectName: 'Station' }),
+        true,
+      );
       const review = await screen.findByRole('button', {
         name: '1 of 2 · Review all',
       });
@@ -370,7 +386,49 @@ describe('#2316 inline approval card', () => {
       const sheet = await screen.findByRole('dialog', {
         name: 'Approvals (2)',
       });
-      expect(await within(sheet).findByText('Which branch?')).toBeTruthy();
+      expect(
+        within(sheet).getByText('Plugin authoring · Station'),
+      ).toBeTruthy();
+      expect(within(sheet).getByText('Reviewer · 1m')).toBeTruthy();
+      expect(
+        within(sheet).getByText(
+          '“For this session” offers these 2, or everything. Grants end with the session.',
+          { exact: true },
+        ),
+      ).toBeTruthy();
+      expect(
+        within(sheet).queryByText(/Questions are never answered in bulk/),
+      ).toBeNull();
+      fireEvent.click(
+        within(sheet).getByRole('button', {
+          name: 'For this session',
+        }),
+      );
+      expect(
+        await screen.findByRole('menuitem', {
+          name: 'Allow these tools for this session',
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('menuitem', {
+          name: 'Allow everything for this session',
+        }),
+      ).toBeTruthy();
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      });
+      windowEvents.current.push(question);
+      mounted.rerender();
+      expect(
+        within(sheet).getByText(/Grants end with the session/),
+      ).toBeTruthy();
+      const questionRow = await within(sheet).findByText(
+        'Reviewer also asked a question · Choose deployment branch · Answer',
+      );
+      expect(questionRow.closest('details')?.open).toBe(false);
+      expect(
+        within(sheet).getByText(/Questions are never answered in bulk/),
+      ).toBeTruthy();
       expect(within(sheet).getAllByRole('checkbox')).toHaveLength(2);
       const allowAll = within(sheet).getByRole('button', {
         name: 'Allow all 2 once',
@@ -395,9 +453,16 @@ describe('#2316 inline approval card', () => {
       expect(
         within(sheet).queryByRole('button', { name: /Allow all/ }),
       ).toBeNull();
-      fireEvent.change(within(sheet).getByRole('textbox', { name: /Branch/ }), {
-        target: { value: 'main' },
-      });
+      const details = questionRow.closest('details');
+      if (!details) throw new Error('Question disclosure is missing');
+      // jsdom does not perform the native summary activation.
+      details.open = true;
+      fireEvent.change(
+        await within(sheet).findByRole('textbox', { name: /Branch/ }),
+        {
+          target: { value: 'main' },
+        },
+      );
       fireEvent.click(within(sheet).getByRole('button', { name: 'Send' }));
       await waitFor(() =>
         expect(

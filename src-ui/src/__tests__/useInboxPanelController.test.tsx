@@ -33,6 +33,16 @@ import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
+vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'dock.openConversation' ? 'Ctrl+O' : '',
+  }),
+}));
+
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
   id,
@@ -380,6 +390,17 @@ test('the palette exposes the saved Station scope and its filtered results', asy
   expect(
     palette.queryByRole('option', { name: /first selection/i }),
   ).toBeNull();
+});
+
+test('the sidebar search button includes its visible shortcut in its accessible name', async () => {
+  mount('shared', async () => true);
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  );
+  const search = await sidebar.findByRole('button', {
+    name: /^Search chats\s*Ctrl\+O$/,
+  });
+  expect(within(search).getByText('Ctrl+O')).toBeTruthy();
 });
 
 test('the sidebar status filter persists into the phone Chats panel', async () => {

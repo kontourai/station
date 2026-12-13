@@ -496,8 +496,16 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "overlay-toast": ["src-ui/src/views/HomeView.tsx"],
-    "overlay-toast-action": ["src-ui/src/views/HomeView.tsx"],
+    "overlay-toast": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
+    "overlay-toast-action": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
     "mobile-chat-dock-header-320": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
