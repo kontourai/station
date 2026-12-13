@@ -347,6 +347,9 @@ The Station held two Projects, one private and one with a published Task.
 
 | Step | Observed |
 | --- | --- |
+| Open a verified-email invitation while signed in under a different local username | The browser offered **Sign out** and withheld **Accept invitation**. Signing out and reloading kept the invitation. |
+| Check the sign-in choices at 390 and 1440 px, in both themes | Keycloak appeared first. Keyboard and touch opened and closed **Other sign-in methods**. The form offered no new username registration. |
+| Decline Keycloak consent, then retry | The browser returned to the same invitation. No membership appeared. The same link still worked. |
 | Sign in from an invitation at 390 px | A verified email matched the invitation. The membership list stayed empty until **Accept invitation**. |
 | Accept as Viewer | No Task title appeared before the browser request and matching six-digit approval on the host. The published Task then appeared. The private Project stayed hidden. |
 | Sign out and open the saved Task at 1440 px | With the browser callback and discovery fixes alone, Keycloak returned to the Project list. With the saved-link fix, keyboard sign-in restored the identical URL and the selected Task content loaded. |

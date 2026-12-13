@@ -845,9 +845,10 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
-On a local username and password invitation, choose **Existing account** or
-**Create an account**. Choose **Create account** to sign in with the new
-username, or **Passkey** if offered. Check the signed-in account, Project and
+If the invitation names an email address, sign in with an account verified
+for that address. For an unrestricted link on a Station with local accounts,
+choose **Existing account** or **Create an account**. To register, choose
+**Create account** or **Passkey** if offered. Check the account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
 **Sign out** and use the invited account. Email verification and external
 sign-in follow the provider's own steps.

@@ -872,35 +872,48 @@ describe('invitation entry through real account SDK requests', () => {
     },
   );
 
-  test('switching accounts keeps the restricted invitation until a verified address matches', async () => {
-    recipientEmail = 'invitee@example.test';
-    signedIn = true;
-    sessionAccount = { ...account, contacts: [] };
-    mount();
-    await screen.findByText(/Switch to an account verified for/);
-    expect(
-      screen.queryByRole('button', { name: 'Accept invitation' }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    await screen.findByRole('button', { name: 'Create an account' });
-    sessionAccount = {
-      ...account,
-      contacts: [{ ...account.contacts[0]!, value: 'Invitee@Example.test' }],
-    };
-    await enterCredentials();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    const accept = await screen.findByRole('button', {
-      name: 'Accept invitation',
-    });
-    expect(calls.some((call) => call.path.endsWith('/accept-invitation'))).toBe(
-      false,
-    );
-    fireEvent.click(accept);
-    await screen.findByRole('heading', { name: 'You joined the Project' });
-    expect(
-      calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
-    ).toEqual({ token: invitation });
-  });
+  test.each(['missing', 'different'])(
+    'switching accounts keeps the invitation when the verified email is %s',
+    async (contact) => {
+      recipientEmail = 'invitee@example.test';
+      signedIn = true;
+      sessionAccount = {
+        ...account,
+        principal: humanPrincipal('deployment', 'other', 'Other person'),
+        contacts:
+          contact === 'missing'
+            ? []
+            : [{ ...account.contacts[0]!, value: 'other@example.test' }],
+      };
+      mount();
+      await screen.findByText(/Switch to an account verified for/);
+      expect(screen.getByText('Other person')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Accept invitation' }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+      await screen.findByRole('button', { name: 'Create an account' });
+      sessionAccount = {
+        ...account,
+        contacts: [{ ...account.contacts[0]!, value: 'Invitee@Example.test' }],
+      };
+      await enterCredentials();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      const accept = await screen.findByRole('button', {
+        name: 'Accept invitation',
+      });
+      expect(screen.queryByText('Other person')).toBeNull();
+      expect(screen.getByText('Invited person')).toBeTruthy();
+      expect(
+        calls.some((call) => call.path.endsWith('/accept-invitation')),
+      ).toBe(false);
+      fireEvent.click(accept);
+      await screen.findByRole('heading', { name: 'You joined the Project' });
+      expect(
+        calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
+      ).toEqual({ token: invitation });
+    },
+  );
 
   test('sign-in leaves acceptance explicit and never uses ambient operator credentials', async () => {
     mount();
