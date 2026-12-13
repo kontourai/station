@@ -28,6 +28,8 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
@@ -762,7 +764,12 @@ export function ProjectTasksSection({
               />
             </>
           ) : (
-            <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
+            <IconButton
+              aria-label="Refresh Tasks"
+              onClick={() => void refetchTasks()}
+            >
+              <RefreshGlyph />
+            </IconButton>
           )}
           {canImport && (
             <Button

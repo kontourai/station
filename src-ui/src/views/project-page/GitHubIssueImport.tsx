@@ -5,6 +5,7 @@ import {
   workItemRefKey,
 } from '@kontourai/station-contracts/work-item-provider';
 import { useWorkItemsQuery } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -341,23 +342,18 @@ export function GitHubIssueImport({
               />
             )}
             <div className="issue-import__filters">
-              <Button size="sm" active={!search.query} onClick={() => find('')}>
-                Open issues
-              </Button>
-              <Button
-                size="sm"
-                active={search.query === 'assignee:@me'}
-                onClick={() => find('assignee:@me')}
+              <Select
+                aria-label="Issue filter"
+                value={search.query}
+                onChange={(event) => find(event.target.value)}
               >
-                Assigned to me
-              </Button>
-              <Button
-                size="sm"
-                active={search.query === 'label:bug'}
-                onClick={() => find('label:bug')}
-              >
-                Bugs
-              </Button>
+                <option value="">Open issues</option>
+                <option value="assignee:@me">Assigned to me</option>
+                <option value="label:bug">Bugs</option>
+                {!['', 'assignee:@me', 'label:bug'].includes(search.query) && (
+                  <option value={search.query}>Custom search</option>
+                )}
+              </Select>
             </div>
             <p>
               Search GitHub or paste a link from another tracker to work through
@@ -398,7 +394,10 @@ export function GitHubIssueImport({
                   </p>
                 )}
                 {!data.items.length && (
-                  <Empty variant="compact" label="No open issues found" />
+                  <Empty
+                    variant="compact"
+                    label="Try a different search for open issues."
+                  />
                 )}
                 <ul>
                   {data.items.map((item) => (

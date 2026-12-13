@@ -1394,7 +1394,9 @@ describe('ProjectTasksSection', () => {
     });
     test('saves a filter, recalls it after closing, and removes it', () => {
       openImport();
-      fireEvent.click(screen.getByText('Bugs'));
+      fireEvent.change(screen.getByLabelText('Issue filter'), {
+        target: { value: 'label:bug' },
+      });
       fireEvent.click(screen.getByText('Save search'));
       fireEvent.click(
         screen.getByRole('button', { name: 'Close issue import' }),
