@@ -1928,6 +1928,7 @@ describe('CI verification workflow contracts', () => {
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
       CAPTURE: `\${{ steps.capture.outcome }}`,
       NODE_BIN: `\${{ steps.compose.outputs.node }}`,
+      SCREENS: `\${{ steps.capture.outputs.screens }}`,
     });
     expect(attribution?.run).toContain('export GIT_NO_REPLACE_OBJECTS=1');
     // gallery-pr-composition.test.ts proves the replace-ref, base-checkout
@@ -2066,7 +2067,7 @@ describe('CI verification workflow contracts', () => {
     expect(paths).toContain('test-results/');
   });
 
-  it('reports the UI bundle delta in its own non-blocking, PR-only job (#1703)', () => {
+  it('reports the UI bundle delta in a PR-only job and forwards only the confirmed regression signal (#1703)', () => {
     type Step = {
       name?: string;
       run?: string;
@@ -2086,6 +2087,12 @@ describe('CI verification workflow contracts', () => {
       >;
     };
     const job = document.jobs['ui-bundle-delta'];
+    expect(job).toMatchObject({
+      outputs: { regression: `\${{ steps.delta.outputs.regression }}` },
+    });
+    expect(
+      job.steps.find((step) => step.name === 'Report UI entry bundle delta'),
+    ).toMatchObject({ id: 'delta' });
     expect(job.if).toBe(
       "${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}",
     );
@@ -2199,7 +2206,27 @@ describe('CI verification workflow contracts', () => {
       'fast-checks-plan',
       'fast-checks-shard',
       'fast-checks-statics',
+      'ui-bundle-delta',
     ]);
+    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
+      const steps = jobs[id].steps ?? [];
+      const guards = steps.filter(
+        (step) => step.run === 'node scripts/check-queue-failure.mjs',
+      );
+      const shard = id === 'fast-checks-shard';
+      expect(guards).toHaveLength(shard ? 2 : 3);
+      for (const guard of guards)
+        expect(guard.if).toBe("github.event_name == 'merge_group'");
+      expect(steps.indexOf(guards[0])).toBeLessThan(
+        steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+      );
+      const run = steps.findIndex(
+        (step) =>
+          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
+      );
+      expect(steps.indexOf(guards[1])).toBe(run - 1);
+      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
+    }
     // TRANSITIONAL legacy path (#2709): detection comes before any candidate
     // command, exposes its answer as the job output the shards and the
     // aggregator read, and gates the legacy lane against the plan steps.

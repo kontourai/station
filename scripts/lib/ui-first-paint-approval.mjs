@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { invokedDirectly } from './module-entry.mjs';
 
 export const FIRST_PAINT_APPROVAL_LABEL = 'first-paint-approved';
 const queueRef =
@@ -123,7 +124,8 @@ function approvedHead(reviews, maintainers, pullHead) {
 }
 
 export async function readFirstPaintApproval(env, git) {
-  if (env.GITHUB_EVENT_NAME !== 'merge_group') return false;
+  const pr = env.GITHUB_EVENT_NAME === 'pull_request_target';
+  if (!pr && env.GITHUB_EVENT_NAME !== 'merge_group') return false;
   const maintainers = new Set(
     (env.STATION_FIRST_PAINT_APPROVERS ?? '')
       .toLowerCase()
@@ -135,14 +137,17 @@ export async function readFirstPaintApproval(env, git) {
   // Merge-group payloads identify the candidate but contain no PR labels.
   const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
   const queueHead = env.GITHUB_SHA;
-  const number = firstPaintApprovalSource(event, queueHead, (base, head) =>
-    Number(git(['rev-list', '--count', `${base}..${head}`])),
-  );
-  if (number === null) return false;
+  const number = pr
+    ? event.pull_request?.number
+    : firstPaintApprovalSource(event, queueHead, (base, head) =>
+        Number(git(['rev-list', '--count', `${base}..${head}`])),
+      );
+  if (!Number.isSafeInteger(number) || number < 1) return false;
 
   const { data: pull } = await githubRest(`pulls/${number}`, env);
   const pullHead = pull.head?.sha;
   if (
+    (pr && event.pull_request.head?.sha !== pullHead) ||
     pull.number !== number ||
     pull.state !== 'open' ||
     pull.base?.ref !== 'main' ||
@@ -159,5 +164,21 @@ export async function readFirstPaintApproval(env, git) {
   const reviews = await allGitHubRecords(`pulls/${number}/reviews`, env);
   if (!approvedHead(reviews, maintainers, pullHead)) return false;
 
-  return isQueuedHead(number, pullHead, event.merge_group, env);
+  return pr || isQueuedHead(number, pullHead, event.merge_group, env);
+}
+
+// Only the trusted admission job provides the token and approver list on PRs.
+// A missing or unreadable approval can never excuse a measured regression.
+if (
+  invokedDirectly(import.meta.url) &&
+  process.env.GITHUB_EVENT_NAME === 'pull_request_target'
+) {
+  try {
+    if (await readFirstPaintApproval(process.env))
+      appendFileSync(process.env.GITHUB_OUTPUT, 'approved=true\n');
+  } catch (error) {
+    console.log(
+      `::warning::Cannot confirm first-paint approval. ${error.message}`,
+    );
+  }
 }

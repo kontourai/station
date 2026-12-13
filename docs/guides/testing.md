@@ -1179,13 +1179,20 @@ The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
 The merge group runs the full smoke before it can pass.
 
-On merge groups alone, a failed shard stops its matrix siblings. Before
-running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
-checks the public jobs API once. A completed failure of first paint, the
+On merge groups alone, a failed shard stops its matrix siblings.
+The shards and statics check the public jobs API with
+`scripts/check-queue-failure.mjs` before setup and again before their main
+work. Statics also checks before browser smoke. A completed failure of first paint, the
 diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
-Independent workflows keep their own verdicts.
+Only shards that started upload receipts. Any missing required receipt
+still fails verification. Independent workflows keep their own verdicts.
+
+On a merge group, `Merge-queue regression` checks the diff, integration plan
+and aggregate, then uses the trusted queue base to publish source status on
+the same runner. The separate workflow-run reconciler can recover a missed
+publication. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -2008,7 +2015,8 @@ composed capture fails, the job captures the failing screens again on the bare
 base, from a worktree of it, and judges both with the base's
 `scripts/gallery-main-attribution.mjs` and findings judge. The job passes with a
 warning naming that `main` commit only when the composed capture is complete
-(a full selection that recorded every expected screen), every failure also fails
+(every expected screen for a full run, or exactly the workflow's requested
+screens in both the selection and the records for a targeted run), every failure also fails
 on `main` the same way, and the screens that rendered still pass the
 report-only comparison's integrity checks. "The same way" is the screen and
 finding identity and, for a screen that did not render or whose audit threw,
