@@ -5,6 +5,10 @@ interface RequesterReviewSurface {
   close(): void;
 }
 
+export function requesterConsentReviewMode(): 'native' | 'browser' {
+  return hasTauriRuntime() ? 'native' : 'browser';
+}
+
 /** Browser activation is synchronous; native requester authority stays host-held. */
 export function prepareRequesterConsentReview(): RequesterReviewSurface | null {
   if (hasTauriRuntime()) {

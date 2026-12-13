@@ -114,6 +114,13 @@ force, so turning the preview off never signs invited people out.
   refreshes for up to 30 seconds to observe the startup commit clearing it.
   If it remains pending, the existing recovery hint stays visible; this refresh
   does not request another restart or change the stored choice.
+  A lost review or apply reply is treated as uncertain: Settings checks the
+  server for up to 60 seconds before restoring an unconfirmed draft. A retry
+  first rechecks active and pending state to avoid submitting a late-applied
+  choice again. Restart watching uses the same bound. An unused confirmation
+  expires at its server-issued deadline; an opened review gets a bounded
+  reconciliation window because its decision might still be in flight.
+  The app action names the OS dialog; browsers open the separate review page.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts
