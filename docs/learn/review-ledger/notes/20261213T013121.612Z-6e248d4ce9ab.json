@@ -1,0 +1,25 @@
+{
+  "revision": "89f7228442731023cba5f97ab4fa0c2fc33c1ef4",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the personal and Project sharing entry points. Sign-in through a configured provider can now retain a member link. The README makes no provider-specific claim.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced local-account-provider through deployment authentication to the browser account entry. The change adds an optional login response field to that existing provider. No new module or public path.","inputs":["docs/architecture/module-map.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced Station-controlled callbacks, the empty begin body, the SDK account operation, account entry and the tab continuation parser. The three changed tests cover the HTTP issuer, mounted begin, and bounded one-use restoration. Local Chromium with Keycloak returned to the Project list before the fix and opened the exact published Task afterward. Revocation removed it on reload. No public social provider or remote HTTPS qualification.","inputs":["docs/guides/deployment-authentication.md","src-server/services/identity/local-account-provider.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The authentication adapter link and provider ownership remain accurate. A return reference adds no adapter requirements, new permission or hosted service.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the isolated lab against the browser approval and account policy. The selected Task still required matching-number approval, with no automatic Device grant.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The account route remains distinct from enrollment. The callback carries no Device credential and the same browser still required host approval.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the local account disclosure with provider exchanges and the tab continuation. Only the random sign-in reference returns to Station. The selection stays in tab storage for a bounded return. The deployment guide now documents this. No new provider collection, telemetry or analytics.","inputs":["docs/privacy-policy.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked operator-managed account data and the browser-only reference. No Play app input, provider payload containing Project selection, or inventory declaration changed.","inputs":["docs/reference/play-data-safety.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the account-authentication exception, provider state and one-time selection. No new endpoint, user-controlled redirect, trust grant or exposure of the personal catalogue. The loopback check does not extend production OIDC qualification.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/identity/local-account-provider.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Optional invitation sign-in and acceptance remain separate. The linked deployment guide covers same-tab return and how to reopen the link after expiry. Solo launch stays independent.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}
