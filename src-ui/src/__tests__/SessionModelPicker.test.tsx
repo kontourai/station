@@ -133,24 +133,6 @@ function modelChoices(group = screen.getByRole('group', { name: /^Models$/ })) {
 }
 
 describe('SessionModelPicker', () => {
-  test('places footer actions after the model list in keyboard order', () => {
-    renderPicker({
-      pickerFooter: <button type="button">Footer action</button>,
-    });
-    const search = screen.getByRole('searchbox', { name: 'Search models' });
-    const footer = screen.getByRole('button', { name: 'Footer action' });
-
-    expect(
-      search.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    for (const model of modelChoices()) {
-      expect(
-        model.compareDocumentPosition(footer) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
-  });
-
   test('keeps direct and engine routes distinct for the same model and provider', () => {
     renderPicker({
       currentModel: 'shared',

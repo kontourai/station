@@ -37,6 +37,7 @@ import {
 
 interface ConversationHandoffDialogProps {
   agentPreset?: string;
+  modelPreset?: string;
   apiBase: string;
   conversationId: string;
   sessionId: string;
@@ -106,6 +107,7 @@ export function ConversationHandoffDialog({
   sessionId,
   currentAgentId,
   agentPreset,
+  modelPreset,
   executionPreset,
   projectSlug,
   agents,
@@ -193,7 +195,7 @@ export function ConversationHandoffDialog({
     ? selection.defaultEffectiveModelForAgent(executionTarget).id
     : undefined;
   const [modelId, setModelId] = useState<string | undefined>(
-    restoredIntent?.modelId ?? executionPreset?.modelId,
+    restoredIntent?.modelId ?? executionPreset?.modelId ?? modelPreset,
   );
   const [modelOptions, setModelOptions] = useState<Record<string, unknown>>(
     restoredIntent?.modelOptions ?? {},

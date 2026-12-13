@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { type RefObject, useId } from 'react';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import type { AdvertisedAcpMode } from '../../utils/acpSessionMode';
@@ -26,8 +26,6 @@ export function AcpSessionModeSheet({
   onClose,
   onSelect,
 }: AcpSessionModeSheetProps) {
-  useDecisionSurface('acp-session-mode');
-  const { acpModeAboveCeiling } = useManagedApprovalCeiling();
   return (
     <ResponsiveDialogSurface
       layer="popover"
@@ -45,14 +43,47 @@ export function AcpSessionModeSheet({
         closeLabel="Close session mode picker"
         onClose={onClose}
       />
+      <AcpSessionModeFields
+        modes={modes}
+        currentModeId={currentModeId}
+        pendingName={pendingName}
+        appliesOnSend
+        onSelect={(mode) => {
+          onSelect(mode);
+          onClose();
+        }}
+      />
+    </ResponsiveDialogSurface>
+  );
+}
+
+export function AcpSessionModeFields({
+  modes,
+  currentModeId,
+  pendingName,
+  appliesOnSend,
+  onSelect,
+}: Pick<
+  AcpSessionModeSheetProps,
+  'modes' | 'currentModeId' | 'pendingName' | 'onSelect'
+> & { appliesOnSend?: boolean }) {
+  useDecisionSurface('acp-session-mode');
+  const name = useId();
+  const { acpModeAboveCeiling } = useManagedApprovalCeiling();
+  return (
+    <>
       <div className="composer-mode-sheet__notes">
         {modes.some((mode) => acpModeAboveCeiling(mode.id)) && (
           <ManagedApprovalCeilingNote className="composer-mode-sheet__confirm-body" />
         )}
         <p className="composer-mode-sheet__confirm-body">
-          {pendingName
-            ? `Station will request ${pendingName} on your next send.`
-            : 'Station requests a new mode when you send your next message.'}
+          {appliesOnSend
+            ? pendingName
+              ? `Station will request ${pendingName} on your next send.`
+              : 'Station requests a new mode when you send your next message.'
+            : pendingName
+              ? `Requested: ${pendingName}`
+              : 'Changes apply to this session immediately.'}
         </p>
       </div>
       <div role="radiogroup" aria-label="Session mode">
@@ -70,16 +101,15 @@ export function AcpSessionModeSheet({
             >
               <input
                 type="radio"
-                name="acp-session-mode-option"
+                name={name}
                 value={mode.id}
                 checked={isSelected}
                 aria-checked={isSelected}
-                disabled={managed}
+                disabled={managed || Boolean(pendingName && !appliesOnSend)}
                 className="composer-mode-sheet__option-input"
                 onChange={() => {
                   if (managed) return;
                   if (mode.id !== currentModeId) onSelect(mode.id);
-                  onClose();
                 }}
               />
               <span className="composer-mode-sheet__option-body">
@@ -102,6 +132,6 @@ export function AcpSessionModeSheet({
           );
         })}
       </div>
-    </ResponsiveDialogSurface>
+    </>
   );
 }

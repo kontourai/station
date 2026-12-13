@@ -1,0 +1,62 @@
+import type { ReactNode, Ref } from 'react';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
+import { BrandIcon } from '../icons/BrandIcon';
+import { AgentGlyph, EngineGlyph } from '../icons/Glyph';
+import './AgentModelPicker.css';
+
+export function AgentModelChip({
+  buttonRef,
+  agentMark,
+  engineId,
+  model,
+  effort,
+  label,
+  description,
+  safety,
+  open,
+  disabled,
+  onOpen,
+}: {
+  buttonRef: Ref<HTMLButtonElement>;
+  agentMark?: ReactNode;
+  engineId?: string;
+  model: string;
+  effort?: string;
+  label: string;
+  description?: string;
+  safety?: string;
+  open: boolean;
+  disabled?: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      ref={buttonRef}
+      className="choice-trigger agent-model-chip"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={label || AGENT_MODEL_LABEL}
+      aria-description={
+        [description, safety].filter(Boolean).join(' ') || undefined
+      }
+      disabled={disabled}
+      onClick={onOpen}
+    >
+      <span aria-hidden="true" className="agent-model-chip__marks">
+        {agentMark ?? <AgentGlyph />}
+        {engineId && (
+          <BrandIcon
+            name=""
+            engineId={engineId}
+            size={16}
+            fallback={<EngineGlyph />}
+          />
+        )}
+        {safety && <span className="agent-model-chip__safety">⚠</span>}
+      </span>
+      <span className="agent-model-chip__model">{model}</span>
+      {effort && <span className="agent-model-chip__effort">{effort}</span>}
+    </button>
+  );
+}

@@ -190,3 +190,48 @@ export function useAgentModelCatalog({
     return { modelConnectionForAgent, modelsForAgent, executionModelsForAgent };
   }, [agents, agentConnections, modelConnections, acpConnections]);
 }
+
+export interface AgentModelEntry {
+  slug: string;
+  name: string;
+  engineId?: string;
+  icon?: string;
+  engineDefault?: boolean;
+  available?: boolean;
+  unavailableReason?: string;
+  unavailableFix?: AgentData['unavailableFix'];
+  models: readonly SelectableModel[];
+}
+
+export function agentModelSections(entry: AgentModelEntry) {
+  const sections = new Map<
+    string,
+    {
+      key: string;
+      label: string;
+      models: SelectableModel[];
+    }
+  >();
+  for (const model of entry.models) {
+    const provider = model.catalogRoute?.providerId ?? model.providerId ?? '';
+    const key = JSON.stringify([model.executionAgentId, provider]);
+    const label = model.executionAgentId
+      ? (model.engineName ?? entry.name)
+      : (model.catalogRoute?.providerId ?? model.providerName ?? provider);
+    const section = sections.get(key);
+    if (section) section.models.push(model);
+    else sections.set(key, { key, label, models: [model] });
+  }
+  return [...sections.values()];
+}
+
+export function orderAgentModelEntries(
+  entries: readonly AgentModelEntry[],
+  defaultAgentSlug?: string,
+) {
+  return [...entries].sort(
+    (a, b) =>
+      Number(b.engineDefault === true) - Number(a.engineDefault === true) ||
+      Number(b.slug === defaultAgentSlug) - Number(a.slug === defaultAgentSlug),
+  );
+}

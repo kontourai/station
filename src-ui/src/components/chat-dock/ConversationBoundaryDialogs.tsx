@@ -169,6 +169,7 @@ export function ConversationBoundaryDialogs({
           onStage={handoffIsActive ? onStageAgentChange : undefined}
           executionPreset={handoffSource.executionPreset}
           agentPreset={handoffSource.agentPreset}
+          modelPreset={handoffSource.modelPreset}
           prepareDraft={
             handoffIsActive ? chatInput.prepareOutgoingText : undefined
           }

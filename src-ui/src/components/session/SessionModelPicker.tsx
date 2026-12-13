@@ -505,6 +505,7 @@ export function SessionModelPicker({
       hostTitleId={hostTitleId}
     >
       {agentControl}
+      {pickerFooter}
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
@@ -763,7 +764,6 @@ export function SessionModelPicker({
           )}
         </>
       )}
-      {pickerFooter}
     </ModelPickerDialogFrame>
   );
 }

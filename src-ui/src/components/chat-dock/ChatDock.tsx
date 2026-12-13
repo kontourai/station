@@ -12,7 +12,9 @@ import {
   useAuthorityPersistence,
   useClientBootstrapReadiness,
 } from '../../contexts/AuthorityPersistenceContext';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
+import { readPendingHandoffIntent } from '../../hooks/useConversationHandoffRun';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   type ContinuedConversation,
@@ -21,7 +23,11 @@ import {
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
-import { selectChatReadyAgents } from '../agent-selection-policy';
+import { HandoffConfirm } from '../agent-model/HandoffConfirm';
+import {
+  projectAgentScopeAllows,
+  selectChatReadyAgents,
+} from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
@@ -54,6 +60,11 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { ContinueInProjectDialog } from './ContinueInProjectDialog';
+import {
+  acceptConversationHandoffUiState,
+  beginConversationHandoffUiState,
+  refuseConversationHandoffUiState,
+} from './conversationHandoffUiState';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
@@ -3047,24 +3058,202 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     report: (message) => showToast(message, 'error'),
   });
+  const switchBlockedReason = !conversationCanMutate
+    ? 'This chat can’t switch agents right now.'
+    : stagedAgentChange.pending
+      ? 'Check the pending agent change first.'
+      : stagedAgentChange.previewChecking
+        ? 'Checking agent change settings…'
+        : handoffDisabledReason;
   const modelAgentChoices =
-    chatWorkspace &&
-    conversationCanMutate &&
-    activeSession &&
-    !handoffDisabledReason &&
-    !stagedAgentChange.previewChecking &&
-    !stagedAgentChange.pending
+    activeSession && hostConversation
       ? {
-          agents: selectChatReadyAgents({
-            agents: conversationAgents,
-            agentConnections: executionSelection.agentConnections,
-            selectedProjectSlug: activeSession.projectSlug,
-            selectedProjectAgentFilter:
-              executionSelection.selectedProjectConfig?.agents,
-          }),
-          onSelect: (agent: AgentData) => {
-            chatInput.handleModelClose();
-            openConversationHandoff(chatInput.textareaRef.current, agent.slug);
+          agents: () =>
+            conversationAgents
+              .filter((candidate) =>
+                projectAgentScopeAllows(
+                  activeSession.projectSlug,
+                  executionSelection.selectedProjectConfig?.agents,
+                  candidate,
+                ),
+              )
+              .map((candidate) => ({
+                ...candidate,
+                models: executionSelection
+                  .executionModelsForAgent(candidate)
+                  .map((model) =>
+                    switchBlockedReason
+                      ? {
+                          ...model,
+                          available: false,
+                          unavailableReason: switchBlockedReason,
+                        }
+                      : model,
+                  ),
+              })),
+          defaultAgentSlug: executionSelection.newChatDefaultSlug,
+          renderConfirmation: (
+            choice:
+              | import('../agent-model/AgentModelPicker').AgentModelChoice
+              | undefined,
+            { cancel, close }: { cancel: () => void; close: () => void },
+          ) => {
+            const conversationId = activeSession.conversationId;
+            if (!conversationId || !conversationCanMutate) return null;
+            if (!choice) {
+              if (!readPendingHandoffIntent(apiBase, conversationId))
+                return null;
+              return (
+                <>
+                  <p role="status">The last switch hasn't finished.</p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      close();
+                      openConversationHandoff(chatInput.textareaRef.current);
+                    }}
+                  >
+                    Details
+                  </Button>
+                </>
+              );
+            }
+            const candidates = selectChatReadyAgents({
+              agents: conversationAgents,
+              agentConnections: executionSelection.agentConnections,
+              selectedProjectSlug: activeSession.projectSlug,
+              selectedProjectAgentFilter:
+                executionSelection.selectedProjectConfig?.agents,
+            });
+            const target = conversationAgents.find(
+              (entry) => entry.slug === choice.agentSlug,
+            );
+            const executionAgentId = choice.model.executionAgentId;
+            const executionTarget = executionAgentId
+              ? conversationAgents.find(
+                  (entry) => entry.slug === executionAgentId,
+                )
+              : target;
+            const executionPreset =
+              choice.agentSlug === activeSession.agentSlug || executionAgentId
+                ? { executionAgentId, modelId: choice.model.id }
+                : undefined;
+            const sessionId = activeSession.id;
+            return (
+              <HandoffConfirm
+                key={JSON.stringify([
+                  conversationId,
+                  choice.agentSlug,
+                  executionAgentId,
+                  choice.model.providerId,
+                  choice.model.id,
+                ])}
+                onCancel={cancel}
+                onDetails={() => {
+                  close();
+                  if (choice.agentSlug === activeSession.agentSlug) {
+                    conversationBoundaryDialogs.openExecutionHandoff(
+                      choice.model,
+                      chatInput.textareaRef.current,
+                    );
+                  } else {
+                    openConversationHandoff(
+                      chatInput.textareaRef.current,
+                      choice.agentSlug,
+                      choice.model,
+                    );
+                  }
+                }}
+                run={{
+                  apiBase,
+                  conversationId,
+                  sessionId,
+                  projectSlug: activeSession.projectSlug,
+                  initialMessage: chatInput.input,
+                  draftQuotes: chatInput.quotes,
+                  prepareDraft: chatInput.prepareOutgoingText,
+                  hasAttachments: chatInput.attachments.length > 0,
+                  busyTurnId:
+                    activeChatsStore.getSnapshot()[sessionId]
+                      ?.pendingClientTurnId,
+                  blockedReason: switchBlockedReason,
+                  executionPreset,
+                  executionAgentId,
+                  targetId: choice.agentSlug,
+                  target,
+                  executionTarget,
+                  candidates,
+                  targetModels: target
+                    ? executionSelection
+                        .executionModelsForAgent(target)
+                        .filter(
+                          (route) =>
+                            route.executionAgentId === executionAgentId &&
+                            route.available !== false,
+                        )
+                    : [],
+                  targetName: target?.name ?? 'This agent',
+                  engineLabel:
+                    choice.model.engineName ??
+                    executionTarget?.engineDisplayName,
+                  modelId: choice.model.id,
+                  modelOptions: {},
+                  onStage:
+                    stagedAgentChange.enabled && !switchBlockedReason
+                      ? (agent, binding, modelId, resetEngine) =>
+                          stagedAgentChange.stage(
+                            agent,
+                            binding,
+                            modelId ?? choice.model.id,
+                            resetEngine,
+                          )
+                      : undefined,
+                  onDispatchStarted: (input) =>
+                    updateChat(
+                      sessionId,
+                      beginConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        { ...input, now: Date.now() },
+                      ),
+                    ),
+                  onDefiniteFailure: (clientTurnId) =>
+                    updateChat(
+                      sessionId,
+                      refuseConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        clientTurnId,
+                      ),
+                    ),
+                  onAccepted: ({
+                    receipt,
+                    target,
+                    clearsComposer,
+                    sentQuotes,
+                  }) => {
+                    updateChat(
+                      sessionId,
+                      acceptConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        target,
+                        receipt,
+                        conversationAgents.find(
+                          (entry) =>
+                            entry.slug === receipt.target.executionAgentId,
+                        ),
+                      ),
+                    );
+                    if (clearsComposer) {
+                      chatInput.handleClearInput();
+                      chatDraftsStore.consumeQuotes(sessionId, sentQuotes);
+                    }
+                    invalidate(orchestrationQueries.sessions().queryKey);
+                    invalidate(conversationQueries.inventory().queryKey);
+                    close();
+                  },
+                  onClose: close,
+                }}
+              />
+            );
           },
         }
       : undefined;
@@ -4910,14 +5099,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const hideSummary = useDismissSessionSummaryMutation();
   const restoreSummary = useShowSessionSummaryMutation();
+  const openReplyModelPicker = () => {
+    selectInspectorTab(null);
+    setDockState(true, isMobile || isDockMaximized);
+    setMobileInboxOpen(false);
+    chatInput.openModelForExecution();
+  };
   const switchAgent = workspaceConversation
     ? {
         disabledReason: stagedAgentChange.pending
           ? 'Check the pending Agent change first.'
           : stagedAgentChange.previewChecking
             ? 'Checking Agent change settings…'
-            : handoffDisabledReason,
-        onSelect: () => openConversationHandoff(sessionContextChipRef.current),
+            : !conversationCanMutate
+              ? switchBlockedReason
+              : undefined,
+        onSelect: openReplyModelPicker,
       }
     : undefined;
   if (workspaceConversation) {
@@ -5120,13 +5317,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               onOpen: selectChatsRouteChat,
             }
           : undefined,
-        onOpenModel:
-          conversationCanMutate && chatInput.canModelSelect
-            ? () => {
-                selectInspectorTab(null);
-                chatInput.handleModelOpen();
-              }
-            : undefined,
+        onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
       }
     : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
@@ -7277,7 +7468,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   stagedAgentChange={stagedComposer}
                                   modelAgentChoices={modelAgentChoices}
                                   executionModels={
-                                    !chatWorkspace &&
                                     stagedAgentChange.enabled &&
                                     executionProfile?.executionDefault &&
                                     executionProfile.execution

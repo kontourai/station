@@ -431,15 +431,15 @@ connection. Returning to an earlier Session of the selected Agent can resume
 its engine context when Station verifies the original binding and engine
 support.
 
-With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
-panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
-for changes within this chat and shows thinking effort on the selected model.
-To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
+The reply composer opens **Agent & model** directly. Browse agents and their
+provider sections, or open **Favorites** to find favorites and recent models
+from every agent. Selecting a model on this chat's route keeps the picker open.
+A different route asks for confirmation in the footer. **Details** opens the
+handoff dialog with the selected target. When a turn or queued message blocks
+the switch, the choice shows the reason.
 
-New chat, the default reply composer and the handoff dialog use the shared model picker.
-Their catalogs prefer the executing engine's models; another engine's profile
-aliases are not offered. Handoff runtime settings are retained with the exact
-request when a lost response requires a safe retry.
+New chat and the handoff dialog use the existing model picker. Handoff runtime
+settings stay with the exact request when a lost response requires a safe retry.
 On an engine override, **Use Agent defaults** returns to the authored engine and
 model through that handoff when the switch is open. Whenever it is not, the
 picker's reset is disabled with the reason (the open resolution's refusal reads
@@ -1552,7 +1552,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   profile).
   An engine's advertised Mode (OpenCode's build or plan agent)
   is a separate picker beside it. In an existing chat, the picker stages the
-  request for the next send even when the model is engine-selected. The chip
+  request on the live session even when the model is engine-selected. The picker
   shows it as pending until the engine reports the mode. If the model picker
   is available only at start, the composer offers the model and its advertised
   thinking effort when starting a new chat. While Station
@@ -2035,19 +2035,10 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
-**Favorites**, **Recent**, **All** and search use the agent’s engine
-catalog. The picker also offers provider filters when that catalog has models
-from multiple providers. Saved favorites on other engines stay available in
-those engines’ pickers. Agent choices open the existing handoff flow.
-
-With the preview off, the same picker uses the regular catalog. The model control’s
-accessible name lists the Agent, model and chosen effort. The accessible
-description gives the source and explains when selection is unavailable.
-
-**Effort** lists the levels the selected model reports. **Speed** appears
-when there are multiple service tiers. If the model reports a Fast mode
-toggle instead, it is available with either preview setting.
+The reply composer's **Agent & model** picker is available with either Chat
+workspace setting. Within an agent, search covers its provider sections.
+**Favorites** also searches models from other agents. Choose a model on a
+different route to see how the chat will switch before confirming.
 
 ## Inbox shelves and conversation resolution
 

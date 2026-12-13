@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { useRef, useState } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { AgentModelPicker } from '../components/agent-model/AgentModelPicker';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import {
+  type AgentModelEntry,
+  agentModelSections,
+  orderAgentModelEntries,
+} from '../hooks/useAgentModelCatalog';
+import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
+import { deviceSettingsStore } from '../lib/device-settings-store';
+import { updateModelPickerPreferences } from '../settings/modelPickerPreferences';
+import { modelChoiceKey } from '../settings/modelPickerSelection';
+import type { SelectableModel } from '../utils/modelCapabilities';
+
+const main: SelectableModel = {
+  id: 'main',
+  name: 'Main model',
+  providerId: 'local',
+  capabilities: {
+    supportsEffort: true,
+    supportedEffortLevels: ['low', 'high'],
+    supportsFastMode: true,
+    supportsAdaptiveThinking: true,
+    supportsAutoMode: true,
+    contextWindow: 100_000,
+  },
+};
+const alternate: SelectableModel = {
+  id: 'alternate',
+  name: 'Alternate model',
+  providerId: 'local',
+  catalogRoute: { providerId: 'cliproxy', modelId: 'alternate' },
+};
+const remote: SelectableModel = {
+  id: 'main',
+  name: 'Remote model',
+  providerId: 'local',
+  environmentId: 'other',
+};
+const entries: AgentModelEntry[] = [
+  { slug: 'station', name: 'Station Assistant', models: [remote] },
+  {
+    slug: 'codex',
+    name: 'Codex',
+    engineDefault: true,
+    models: [main, alternate],
+  },
+  {
+    slug: 'kiro',
+    name: 'Kiro',
+    engineDefault: true,
+    models: [],
+    available: false,
+    unavailableReason: 'Install Kiro first.',
+  },
+];
+
+beforeEach(() => {
+  localStorage.clear();
+  deviceSettingsStore.reloadFromStorage();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function mount(
+  overrides: Partial<React.ComponentProps<typeof AgentModelPicker>> = {},
+) {
+  const onSelect = vi.fn();
+  const onRuntimeOptionChange = vi.fn();
+  const onSwitchChat = vi.fn();
+  function DockShortcut() {
+    useKeyboardShortcut(
+      'dock.session1',
+      '1',
+      ['cmd'],
+      'First chat',
+      onSwitchChat,
+    );
+    return null;
+  }
+  function Harness() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(true);
+    return (
+      <KeyboardShortcutsProvider>
+        <DockShortcut />
+        <button ref={anchor} type="button" onClick={() => setOpen(true)}>
+          Open picker
+        </button>
+        {open && (
+          <AgentModelPicker
+            entries={entries}
+            agentSlug="codex"
+            modelKey={modelChoiceKey(main)}
+            anchorRef={anchor}
+            onClose={() => setOpen(false)}
+            onSelect={onSelect}
+            approvals={<button type="button">Approvals</button>}
+            onRuntimeOptionChange={onRuntimeOptionChange}
+            {...overrides}
+          />
+        )}
+      </KeyboardShortcutsProvider>
+    );
+  }
+  render(<Harness />);
+  return { onSelect, onRuntimeOptionChange, onSwitchChat };
+}
+
+test('puts coding agents ahead of Station Assistant and keeps override routes in a separate section', () => {
+  expect(
+    orderAgentModelEntries(entries, 'kiro').map((entry) => entry.slug),
+  ).toEqual(['kiro', 'codex', 'station']);
+  const codex = entries[1]!;
+  const switched = {
+    ...main,
+    executionAgentId: 'claude',
+    engineName: 'Claude Code',
+  };
+  expect(
+    agentModelSections({ ...codex, models: [...codex.models, switched] }).map(
+      (section) => section.label,
+    ),
+  ).toEqual(['local', 'cliproxy', 'Claude Code']);
+  expect(modelChoiceKey(main)).not.toEqual(modelChoiceKey(remote));
+});
+
+test('tab order follows rail, search, models, options and footer', () => {
+  const { onRuntimeOptionChange } = mount();
+  const dialog = screen.getByRole('dialog', { name: 'Agent & model' });
+  const rail = within(dialog).getByRole('navigation', { name: 'Agents' });
+  const search = within(dialog).getByRole('searchbox');
+  const model = within(dialog).getByRole('button', { name: 'Main model' });
+  const effort = within(dialog).getByRole('radio', { name: 'High' });
+  const fast = within(dialog).getByRole('checkbox', { name: 'Fast mode' });
+  const approvals = within(dialog).getByRole('button', { name: 'Approvals' });
+  const inOrder = [rail, search, model, effort, fast, approvals];
+  for (let i = 1; i < inOrder.length; i++) {
+    expect(
+      inOrder[i - 1]?.compareDocumentPosition(inOrder[i]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+  fireEvent.click(effort);
+  expect(onRuntimeOptionChange).toHaveBeenCalledWith('effort', 'high');
+  fireEvent.click(fast);
+  expect(onRuntimeOptionChange).toHaveBeenCalledWith('fastMode', true);
+  expect(within(dialog).getByText(/100k/)).toBeTruthy();
+  expect(
+    within(dialog).getByRole('checkbox', { name: 'Adaptive thinking' }),
+  ).toBeTruthy();
+  expect(
+    within(dialog).getByRole('checkbox', { name: 'Auto mode' }),
+  ).toBeTruthy();
+});
+
+test('same-route pointer selection stays open and Enter requests close', () => {
+  const { onSelect } = mount();
+  const alternateRow = screen.getByRole('button', {
+    name: 'Alternate model',
+  });
+  fireEvent.click(alternateRow);
+  expect(onSelect).toHaveBeenLastCalledWith(
+    { agentSlug: 'codex', model: alternate },
+    { keepOpen: true },
+  );
+  fireEvent.keyDown(alternateRow, { key: 'Enter' });
+  expect(onSelect).toHaveBeenLastCalledWith(
+    { agentSlug: 'codex', model: alternate },
+    { keepOpen: false },
+  );
+});
+
+test('favorites and recent can browse across agents and expose hidden rows on demand', () => {
+  updateModelPickerPreferences((current) => ({
+    ...current,
+    favorites: [modelChoiceKey(remote)],
+    recents: [modelChoiceKey(main)],
+    hidden: [modelChoiceKey(alternate)],
+  }));
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: /Favorites/ }));
+  expect(
+    screen.getByRole('button', { name: /Remote model Station Assistant/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Main model Codex/ })).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'Alternate' },
+  });
+  expect(screen.queryByRole('button', { name: 'Alternate model' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show 1 hidden' }));
+  expect(screen.getByRole('button', { name: /Alternate model Codex/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Kiro' }));
+  expect(screen.getAllByText('Install Kiro first.').length).toBeGreaterThan(0);
+});
+
+test('approval entry gives focus to the footer control', () => {
+  mount({ initialFocus: 'approvals' });
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Approvals' }),
+  );
+});
+
+test('the model number shortcut owns the key only while the picker is open', () => {
+  const { onSelect, onSwitchChat } = mount();
+  const press = () =>
+    fireEvent.keyDown(document.body, {
+      key: '1',
+      metaKey: /MAC/i.test(navigator.platform),
+      ctrlKey: !/MAC/i.test(navigator.platform),
+    });
+  press();
+  expect(onSelect).toHaveBeenCalledWith(
+    { agentSlug: 'codex', model: main },
+    { keepOpen: false },
+  );
+  expect(onSwitchChat).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Agent & model' }), {
+    key: 'Escape',
+  });
+  expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  press();
+  expect(onSwitchChat).toHaveBeenCalledOnce();
+});

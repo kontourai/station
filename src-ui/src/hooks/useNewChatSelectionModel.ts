@@ -51,6 +51,8 @@ import {
   useAgentModelCatalog,
 } from './useAgentModelCatalog';
 
+export type { ACPSelectionConnection } from './useAgentModelCatalog';
+
 export {
   acpCatalogModelOptions,
   stationEligibleModels,

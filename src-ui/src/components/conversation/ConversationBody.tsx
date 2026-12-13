@@ -36,7 +36,7 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { conversationAccessFor } from '../../connections/station-connection';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
-import { type AgentData, useAgents } from '../../contexts/AgentsContext';
+import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -119,6 +119,7 @@ import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import type { ChatInputArea } from '../chat/ChatInputArea';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -360,8 +361,11 @@ export interface ConversationBodyProps {
   secondaryActions?: ComposerActionsMenuProps;
   onOpenAgentHandoff?: () => void;
   modelAgentChoices?: {
-    agents: readonly AgentData[];
-    onSelect: (agent: AgentData) => void;
+    agents: () => readonly import('../../hooks/useAgentModelCatalog').AgentModelEntry[];
+    defaultAgentSlug?: string;
+    renderConfirmation?: NonNullable<
+      React.ComponentProps<typeof ChatInputArea>['renderModelConfirmation']
+    >;
   };
   agentHandoffTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenBackgroundTasks?: () => void;
@@ -1757,7 +1761,7 @@ function LiveConversationBody({
     ?.filter(
       (model) =>
         model.executionAgentId === activeSession.executionAgentId ||
-        (onExecutionModelSelect && model.available !== false),
+        onExecutionModelSelect !== undefined,
     )
     .map((model) =>
       model.executionAgentId === activeSession.executionAgentId
@@ -1779,7 +1783,7 @@ function LiveConversationBody({
           : model,
     );
   const scopedPickerModels =
-    chatWorkspace || (activeSession.agentSlug && availableModels.length > 0)
+    activeSession.agentSlug && availableModels.length > 0
       ? [
           ...availableModels.map((model) => ({
             ...model,
@@ -3501,45 +3505,34 @@ function LiveConversationBody({
             pickerModels={
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
-            modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentControl={
-              chatWorkspace && (
-                <fieldset className="chat-model-popover__agents">
-                  <legend className="sr-only">Agent</legend>
-                  {modelAgentChoices?.agents.length ? (
-                    modelAgentChoices.agents.map((candidate) => (
-                      <Button
-                        key={candidate.slug}
-                        variant="secondary"
-                        aria-pressed={
-                          candidate.slug ===
-                          (stagedSelection?.agent.slug ??
-                            activeSession.agentSlug)
-                        }
-                        onClick={() => {
-                          if (
-                            candidate.slug ===
-                            (stagedSelection?.agent.slug ??
-                              activeSession.agentSlug)
-                          )
-                            return;
-                          modelAgentChoices.onSelect(candidate);
-                        }}
-                      >
-                        {candidate.name}
-                      </Button>
-                    ))
-                  ) : (
-                    <span>
-                      {agent?.name ??
-                        activeSession.agentName ??
-                        activeSession.agentSlug}
-                    </span>
-                  )}
-                </fieldset>
-              )
+            modelAgentSlug={
+              stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
-            onModelOpenEngines={() => navigate('/customize/engines')}
+            modelAgents={() => [
+              {
+                ...agent,
+                slug: stagedSelection?.agent.slug ?? activeSession.agentSlug,
+                name:
+                  stagedSelection?.agent.name ??
+                  agent?.name ??
+                  activeSession.agentName ??
+                  activeSession.agentSlug,
+                models:
+                  stagedAgentChange?.models ??
+                  scopedPickerModels ??
+                  pickerModels ??
+                  availableModels,
+              },
+              ...(modelAgentChoices
+                ?.agents()
+                .filter(
+                  (entry) =>
+                    entry.slug !==
+                    (stagedSelection?.agent.slug ?? activeSession.agentSlug),
+                ) ?? []),
+            ]}
+            defaultModelAgentSlug={modelAgentChoices?.defaultAgentSlug}
+            renderModelConfirmation={modelAgentChoices?.renderConfirmation}
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3674,15 +3667,12 @@ function LiveConversationBody({
                 return;
               }
               if (model.executionAgentId !== activeSession.executionAgentId) {
-                if (
-                  onExecutionModelSelect &&
-                  (!chatWorkspace || !engineChangeBlockedReason)
-                ) {
+                if (onExecutionModelSelect && !engineChangeBlockedReason) {
                   chatInput.handleModelClose();
                   onExecutionModelSelect(model);
                   return;
                 }
-                if (chatWorkspace) return;
+                return;
               }
               if (chatInput.canModelSelect) {
                 chatInput.handleModelSelect(model, keepPickerOpen);
@@ -3709,9 +3699,7 @@ function LiveConversationBody({
             }
             onModelClose={chatInput.handleModelClose}
             onModelOpen={
-              chatWorkspace || stagedAgentChange || hasExecutionAlternatives
-                ? chatInput.openModelForExecution
-                : chatInput.handleModelOpen
+              chatInput.openModelForExecution ?? chatInput.handleModelOpen
             }
             onModelRuntimeOptionChange={
               stagedAgentChange?.changeOption ??

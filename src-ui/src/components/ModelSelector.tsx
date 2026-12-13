@@ -3,6 +3,7 @@ import { useModels } from '../contexts/ModelsContext';
 import { useModelPickerPreferences } from '../settings/modelPickerPreferences';
 import {
   chooseModelRoute,
+  modelChoiceKey,
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
 import type { SelectableModel } from '../utils/modelCapabilities';
@@ -63,7 +64,11 @@ export function ModelSelectorAutocomplete({
   const items = useMemo(
     () =>
       visibleModelChoices(models, preferences, query).map((model) => ({
-        id: `${model.providerId ?? 'current'}:${model.id}`,
+        id: JSON.stringify([
+          model.agentSlug,
+          model.executionAgentId,
+          modelChoiceKey(model),
+        ]),
         title: model.name,
         description: [
           model.engineName,

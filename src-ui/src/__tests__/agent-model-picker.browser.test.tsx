@@ -1,0 +1,96 @@
+import { expect, test } from 'vitest';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+const fixture = `
+  import React, {useRef, useState} from 'react';
+  import {createRoot} from 'react-dom/client';
+  import {AgentModelPicker} from './src-ui/src/components/agent-model/AgentModelPicker';
+  import {modelChoiceKey} from './src-ui/src/settings/modelPickerSelection';
+  import './src-ui/src/components/control-surfaces.css';
+  import './src-ui/src/components/agent-model/AgentModelPicker.css';
+
+  const models = Array.from({length:150},(_, index) => ({
+    id: 'model-' + (index + 1),
+    name: 'Model ' + (index + 1),
+    capabilities: {supportsEffort:true,supportedEffortLevels:['low','high']},
+  }));
+  function Page() {
+    const anchor = useRef(null);
+    const [selected, setSelected] = useState(models[148]);
+    const [open, setOpen] = useState(false);
+    const width = Number(new URL(location.href).searchParams.get('width')) || 900;
+    return <div data-popover-boundary="" style={{width,position:'fixed',bottom:20,left:20}}>
+      <button ref={anchor} onClick={() => setOpen(true)}>Open picker</button>
+      {open && <AgentModelPicker
+        entries={[{slug:'codex',name:'Codex',models},{slug:'claude',name:'Claude Code',models:[]}]}
+        agentSlug="codex" modelKey={modelChoiceKey(selected)} anchorRef={anchor}
+        approvals={<button type="button">Approvals</button>}
+        onClose={() => setOpen(false)} onSelect={({model}) => setSelected(model)}
+        onRuntimeOptionChange={() => {}}
+      />}
+    </div>;
+  }
+  createRoot(document.getElementById('root')).render(<Page />);
+`;
+
+test('desktop opening scrolls to the selected model and arrow navigation reaches row 150', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await page.getByRole('button', { name: 'Open picker' }).click();
+    const picker = page.getByRole('dialog', { name: 'Agent & model' });
+    const row = picker.getByRole('button', { name: 'Model 149', exact: true });
+    await expect
+      .poll(async () =>
+        row.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const panel = element
+            .closest('[role=group]')!
+            .getBoundingClientRect();
+          return rect.top >= panel.top && rect.bottom <= panel.bottom;
+        }),
+      )
+      .toBe(true);
+    await row.focus();
+    await page.keyboard.press('ArrowDown');
+    expect(
+      await picker
+        .getByRole('button', { name: 'Model 150', exact: true })
+        .evaluate((element) => element === document.activeElement),
+    ).toBe(true);
+    await picker.getByRole('searchbox').fill('Model 150');
+    expect(await picker.locator('[data-model-row]').count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test.each([360, 390, 412])(
+  'phone %ipx opens the options page and returns to models',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
+      viewport: { width, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    try {
+      await page.getByRole('button', { name: 'Open picker' }).tap();
+      const picker = page.getByRole('dialog', { name: 'Agent & model' });
+      const options = picker.getByRole('button', { name: 'Options ›' });
+      await options.waitFor();
+      expect((await options.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await options.tap();
+      await picker.getByRole('group', { name: 'Effort' }).waitFor();
+      await picker.getByRole('button', { name: '‹ Models' }).tap();
+      await picker.getByRole('searchbox').waitFor();
+      expect(
+        await picker.getByRole('button', { name: 'Approvals' }).isVisible(),
+      ).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
