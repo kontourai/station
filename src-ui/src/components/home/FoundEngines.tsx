@@ -249,11 +249,7 @@ export function FoundEngines({
     !found.error &&
     sentence !== null &&
     !rows.some(isDefault);
-  const separator = (
-    <span className="home-found__dot" aria-hidden="true">
-      ·
-    </span>
-  );
+  const canChange = !nothingInstalled && choice.canChange;
   return (
     <section
       className="home-found"
@@ -309,54 +305,51 @@ export function FoundEngines({
       ) : null}
       <nav className="home-found__links" aria-label="Next steps">
         {nothingInstalled ? (
-          <>
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={nothingInstalled.onCheckAgain}
+            disabled={nothingInstalled.checking}
+          >
+            {nothingInstalled.checking
+              ? 'Checking…'
+              : 'Already installed one? Check again'}
+          </Button>
+        ) : (
+          <Button variant="ghost" tone="link" onClick={onAddProject}>
+            Add a project
+          </Button>
+        )}
+        <span className="home-found__dot" aria-hidden="true">
+          ·
+        </span>
+        <Button variant="ghost" tone="link" onClick={onConnectElse}>
+          {nothingInstalled
+            ? 'See every engine Station supports'
+            : 'Connect something else'}
+        </Button>
+      </nav>
+      {(sayDefault || canChange) && (
+        <div className="home-found__default">
+          {sayDefault && (
+            <span data-testid="home-found-default">
+              <NewChatDefaultWords segments={sentence} />
+            </span>
+          )}
+          {canChange && (
             <Button
               variant="ghost"
               tone="link"
-              onClick={nothingInstalled.onCheckAgain}
-              disabled={nothingInstalled.checking}
+              ref={changeDefault}
+              aria-expanded={changingDefault}
+              onClick={() => setChangingDefault((open) => !open)}
             >
-              {nothingInstalled.checking
-                ? 'Checking…'
-                : 'Already installed one? Check again'}
+              Change default
             </Button>
-            {separator}
-            <Button variant="ghost" tone="link" onClick={onConnectElse}>
-              See every engine Station supports
-            </Button>
-          </>
-        ) : (
-          <>
-            {choice.canChange && (
-              <>
-                <Button
-                  variant="ghost"
-                  tone="link"
-                  ref={changeDefault}
-                  aria-expanded={changingDefault}
-                  onClick={() => setChangingDefault((open) => !open)}
-                >
-                  Change default
-                </Button>
-                {separator}
-              </>
-            )}
-            <Button variant="ghost" tone="link" onClick={onAddProject}>
-              Add a project
-            </Button>
-            {separator}
-            <Button variant="ghost" tone="link" onClick={onConnectElse}>
-              Connect something else
-            </Button>
-          </>
-        )}
-      </nav>
-      {sayDefault && (
-        <p className="home-found__default" data-testid="home-found-default">
-          <NewChatDefaultWords segments={sentence} />
-        </p>
+          )}
+        </div>
       )}
-      {changingDefault && choice.canChange && (
+      {changingDefault && canChange && (
         <div className="home-found__chooser">
           <NewChatDefaultChooser
             onClose={() => setChangingDefault(false)}

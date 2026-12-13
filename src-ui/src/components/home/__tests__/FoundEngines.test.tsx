@@ -728,20 +728,25 @@ describe('Home — Change default', () => {
       .getAllByRole('listitem')
       .find((row) => row.textContent?.includes('Default for new chats'));
 
-  test('the third link sits first, in the links row, and opens the chooser in place under the links', () => {
+  test('keeps setup actions together and opens the default chooser beneath its trigger', () => {
     twoReadyEngines();
     render(<Harness />);
     const links = screen.getByRole('navigation', { name: 'Next steps' });
     expect(
       Array.from(links.querySelectorAll('button')).map((b) => b.textContent),
-    ).toEqual(['Change default', 'Add a project', 'Connect something else']);
+    ).toEqual(['Add a project', 'Connect something else']);
     expect(screen.queryByLabelText('New chats start on')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
-    const select = screen.getByLabelText('New chats start on');
-    // In place: the chooser follows the links in the same section.
+    const change = screen.getByRole('button', { name: 'Change default' });
     expect(
-      links.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING,
+      links.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(change);
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+    const select = screen.getByLabelText('New chats start on');
+    expect(
+      change.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(links.closest('section')?.contains(select)).toBe(true);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();

@@ -1086,12 +1086,11 @@ in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
-**Add a project** and **Connect something else** go on from there. **Change
-default** is a third link, shown only once Station has recorded a default for new
-chats and at least one Agent can be chosen. It opens the same "New chats start
-on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent runs on one of the listed engines the **Default for new chats** tag moves
-to its row. A default with no listed row to carry the tag (Station's own
+Use **Add a project** or **Connect something else** to continue setup.
+Below these links, **Change default** appears once Station has saved a default
+and you have at least one Agent to choose from. It opens the same **New chats
+start on** picker as Customize. Choosing an Agent saves it and moves the
+**Default for new chats** tag to its engine’s row. A default with no listed row to carry the tag (Station's own
 assistant, for example) is named under the links instead as "New chats start on"
 and its name, with ", which can't start right now" when it cannot start. While the
 list is loading or could not be read, Home says nothing about the default.
