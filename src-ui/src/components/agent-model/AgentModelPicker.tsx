@@ -82,6 +82,8 @@ function moveFocus(event: KeyboardEvent<HTMLElement>, selector: string) {
 export function AgentModelPicker({
   entries,
   agentSlug,
+  layer = 'popover',
+  environment,
   defaultAgentSlug,
   modelKey,
   executionAgentId,
@@ -102,11 +104,13 @@ export function AgentModelPicker({
 }: {
   entries: readonly AgentModelEntry[];
   agentSlug: string;
+  layer?: 'dialog' | 'popover';
+  environment?: ReactNode;
   defaultAgentSlug?: string;
   modelKey?: string;
   executionAgentId?: string;
   runtimeOptions?: Record<string, unknown>;
-  anchorRef: RefObject<HTMLButtonElement | null>;
+  anchorRef: RefObject<HTMLElement | null>;
   returnFocusTarget?: HTMLElement | null;
   initialFocus?: 'search' | 'approvals';
   loading?: boolean;
@@ -345,7 +349,7 @@ export function AgentModelPicker({
   );
   return (
     <ResponsiveDialogSurface
-      layer="popover"
+      layer={layer}
       panelRef={panelRef}
       panelAttributes={{
         'data-agent-model-picker': '',
@@ -373,6 +377,7 @@ export function AgentModelPicker({
           Done
         </Button>
       </header>
+      {environment}
       <div
         className="agent-model-picker__body"
         data-options={hasOptions}
