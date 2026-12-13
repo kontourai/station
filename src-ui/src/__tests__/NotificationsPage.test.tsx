@@ -1470,10 +1470,10 @@ test.each([true, false])(
     const bell = within(
       document.querySelector('.notification-history') as HTMLElement,
     );
-    expect(bell.getAllByRole('button', { name: 'Allow' })).toHaveLength(2);
+    expect(bell.getAllByRole('button', { name: 'Allow once' })).toHaveLength(2);
     fireEvent.click(
       within(page.getAllByTestId('attention-item')[0]).getByRole('button', {
-        name: 'Allow',
+        name: 'Allow once',
       }),
     );
     await bell.findByText('Allowed.');
@@ -1519,7 +1519,7 @@ test.each([true, false])(
     view.completeAttentionRead({ items: [enriched, other], pendingCount: 2 });
     expect(page.getByText('Allowed.')).toBeTruthy();
     expect(bell.getByText('Allowed.')).toBeTruthy();
-    expect(bell.getAllByRole('button', { name: 'Allow' })).toHaveLength(1);
+    expect(bell.getAllByRole('button', { name: 'Allow once' })).toHaveLength(1);
     expect(bell.getByText(other.title)).toBeTruthy();
 
     const sparse = observePeerRequestInstance(
@@ -1575,7 +1575,7 @@ test.each([true, false])(
       );
     expect(fresh).toHaveLength(2);
     for (const row of fresh)
-      expect(within(row).getByRole('button', { name: 'Allow' })).toBeTruthy();
+      expect(within(row).getByRole('button', { name: 'Allow once' })).toBeTruthy();
     expect(page.queryByText('Allowed.')).toBeNull();
     expect(writes).toEqual([{ ...peerDecision, method: 'POST' }]);
   },
@@ -2045,7 +2045,7 @@ test.each(settledStatuses)(
     expect(
       updates.getByRole('link', { name: 'Open chat' }).getAttribute('href'),
     ).toContain('pending-chat');
-    expect(updates.queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(updates.queryByRole('button', { name: 'Allow once' })).toBeNull();
     expect(updates.getByText('Nightly checks failed')).toBeTruthy();
     expect(
       updates
