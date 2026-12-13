@@ -1,0 +1,25 @@
+{
+  "revision": "85a3095950f87dfd0dba6893af6466adce37130e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The preview gates direct Workspace rendering on both start surfaces. The model and location behavior matches the documented composer flow, and preview-off learning captures omit the control.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the preview-scoped model sizing with real control markup in Chromium and source-watch captures. The Right, Bottom, and narrow Home layouts preserve Attach, Workspace, the model label, and its caret. The default preview-off styling still matches the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the preview-scoped model sizing with real control markup in Chromium and source-watch captures. The Right, Bottom, and narrow Home layouts preserve Attach, Workspace, the model label, and its caret. The default preview-off styling still matches the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified the preview-scoped model sizing with real control markup in Chromium and source-watch captures. The Right, Bottom, and narrow Home layouts preserve Attach, Workspace, the model label, and its caret. The default preview-off styling still matches the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}
