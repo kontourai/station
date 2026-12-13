@@ -226,7 +226,7 @@ describe('the Customize list', () => {
     ).toEqual([
       ['Overview', '/customize'],
       ['Agents', '/agents'],
-      ['Skills', '/guidance?tab=skills'],
+      ['Skills', '/skills'],
       ['Engines', '/customize/engines'],
       ['Providers', '/customize/providers'],
       ['Tools', '/customize/tools'],

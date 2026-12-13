@@ -11,6 +11,7 @@ import {
   LIVE_NOTIFICATION_STATUSES,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -154,6 +155,7 @@ const inspected = {
   state: 'open',
   reference,
   requestType: 'approval',
+  allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
   provider: 'codex',
   title: 'Review the build',
   decisionBody: command,
@@ -358,7 +360,7 @@ test.each([
     );
     const view = mount();
     expect(await screen.findByText(command)).toBeTruthy();
-    const approve = screen.getByRole('button', { name: 'Allow once' });
+    const approve = screen.getByRole('button', { name: 'Approve once' });
     fireEvent.click(approve);
     fireEvent.click(approve);
     expect(await screen.findByText('Allowed once.')).toBeTruthy();
@@ -384,7 +386,7 @@ test.each([
       item.kind === 'approval' ? 'Needs approval' : 'Waiting on you';
     expect(within(decided).queryByText(pendingLabel)).toBeNull();
     expect(within(rows[1]).getByText('Which report?')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
 
     view.setOpen(false);
     view.setOpen(true);
@@ -429,7 +431,9 @@ test.each(['attention', 'Updates'] as const)(
       ),
     );
     const view = mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approve once' }),
+    );
     await screen.findByText('Allowed once.');
     const dropRequest = () => {
       attention = { items: [question()], pendingCount: 1, needsYouCount: 1 };
@@ -448,7 +452,7 @@ test.each(['attention', 'Updates'] as const)(
         within(receipt).queryByRole('button', { name: 'Deny' }),
       ).toBeNull();
       expect(
-        within(receipt).queryByRole('button', { name: 'Allow once' }),
+        within(receipt).queryByRole('button', { name: 'Approve once' }),
       ).toBeNull();
       expect(within(next).getByText('Which report?')).toBeTruthy();
       expect(
@@ -515,7 +519,7 @@ test.each(['approval', 'review_pending'] as const)(
     );
     const view = mount();
     expect(
-      await screen.findByRole('button', { name: 'Allow once' }),
+      await screen.findByRole('button', { name: 'Approve once' }),
     ).toBeTruthy();
     settled = true;
     notifications = [
@@ -530,7 +534,7 @@ test.each(['approval', 'review_pending'] as const)(
       },
     ];
     view.setOpen(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve once' }));
     expect(
       await screen.findByText("Couldn't confirm the decision"),
     ).toBeTruthy();
@@ -549,7 +553,7 @@ test.each(['approval', 'review_pending'] as const)(
     expect(
       await screen.findByText('This request has already been resolved.'),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(writes).toHaveLength(1);
     expect(screen.queryByText('Allowed once.')).toBeNull();
@@ -656,7 +660,7 @@ test.each([
     mount();
     if (evidence) await screen.findByText(evidence);
     else await screen.findByRole('button', { name: 'Deny' });
-    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Allow for this session' }),
     ).toBeNull();
@@ -683,7 +687,9 @@ test('the bell offers no session grant for an exact approval or a registry tool-
   );
   mount();
   const exact = within(screen.getAllByTestId('attention-item')[0]);
-  expect(await exact.findByRole('button', { name: 'Allow once' })).toBeTruthy();
+  expect(
+    await exact.findByRole('button', { name: 'Approve once' }),
+  ).toBeTruthy();
   expect(
     exact.queryByRole('button', { name: 'Allow for this session' }),
   ).toBeNull();
@@ -704,7 +710,7 @@ test('a successful envelope without a confirmed receipt cannot claim a decision'
     ),
   );
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve once' }));
   expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
   expect(screen.queryByText('Allowed once.')).toBeNull();
 });
@@ -720,7 +726,7 @@ test('a pending or refused inspection has no decision controls', async () => {
     vi.fn(() => pending),
   );
   mount();
-  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
   release(
     Response.json(
       { success: false, error: 'Request unavailable' },
@@ -755,7 +761,7 @@ test('a lost response followed by a resolution in another view never claims a de
     }),
   );
   const view = mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve once' }));
   expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
   view.setOpen(false);
   resolved = true;

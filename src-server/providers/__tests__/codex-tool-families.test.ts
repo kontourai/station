@@ -224,12 +224,8 @@ function credentialOf(params: { config?: Record<string, unknown> }) {
 }
 
 function resolverFor(h: ReturnType<typeof harness>, codexBound = false) {
-  return createSessionAgentResolver({
-    loadAgentSpec: async (): Promise<AgentSpec> => ({
-      name: 'Ops Agent',
-      prompt: '',
-      tools: { mcpServers: ['station-control'] },
-    }),
+  const resolve = createSessionAgentResolver({
+    loadAgentSpec: async () => null,
     resolveToolServer: async (id) =>
       id === 'station-control'
         ? ({
@@ -242,6 +238,13 @@ function resolverFor(h: ReturnType<typeof harness>, codexBound = false) {
     codexToolFamiliesAdmitted: (threadId) =>
       h.adapter.toolFamiliesAdmitted(threadId),
   });
+  const spec: AgentSpec = {
+    name: 'Station',
+    prompt: '',
+    tools: { mcpServers: ['station-control'] },
+  };
+  return (input: ProviderSessionStartInput) =>
+    resolve(input, { agentId: 'station', spec });
 }
 
 function firstTurnText(input: ProviderSessionStartInput): string {
@@ -261,7 +264,7 @@ describe('admission for a new Codex Session', () => {
       threadId: 'families-on',
       cwd: tmpdir(),
       provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
+      metadata: { agentSlug: 'station' },
     });
     expect(firstTurnText(resolved)).toContain('list_tool_families');
     const { params, session } = await h.start(resolved, 'native-on');
@@ -301,7 +304,7 @@ describe('admission for a new Codex Session', () => {
         threadId: 'families-off',
         cwd: tmpdir(),
         provider: 'codex',
-        metadata: { agentSlug: 'ops-agent' },
+        metadata: { agentSlug: 'station' },
       });
       expect(firstTurnText(resolved)).not.toContain('list_tool_families');
       const { params, session } = await h.start(resolved, 'native-off');
@@ -354,7 +357,7 @@ describe('admission for a new Codex Session', () => {
       threadId: 'families-shared',
       cwd: tmpdir(),
       provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
+      metadata: { agentSlug: 'station' },
     });
     expect(firstTurnText(resolved)).toContain('list_tool_families');
     // The shim switches and the version answer expires before the engine
@@ -405,7 +408,7 @@ describe('admission for a new Codex Session', () => {
       threadId: 'families-switch',
       cwd: tmpdir(),
       provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
+      metadata: { agentSlug: 'station' },
     });
     const { params } = await h.start(resolved, 'native-switch');
     const token = credentialOf(params)!;
@@ -429,7 +432,7 @@ describe('admission for a new Codex Session', () => {
       threadId: 'families-bound',
       cwd: tmpdir(),
       provider: 'codex',
-      metadata: { agentSlug: 'ops-agent' },
+      metadata: { agentSlug: 'station' },
     });
     expect(firstTurnText(resolved)).not.toContain('list_tool_families');
     const { params, session } = await h.start(resolved, 'native-bound');

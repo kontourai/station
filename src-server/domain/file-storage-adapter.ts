@@ -168,6 +168,7 @@ export class FileStorageAdapter implements IStorageAdapter {
             ? { position: config.position }
             : {}),
           ...(config.lifecycle ? { lifecycle: config.lifecycle } : {}),
+          ...(config.agents !== undefined ? { agents: config.agents } : {}),
         } satisfies ProjectMetadata,
       ];
     });

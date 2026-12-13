@@ -4,8 +4,10 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
 import {
   hasRuntimeEventContentRefs,
+  isRuntimeEventContentRef,
   requestBoundCallIds,
 } from '@kontourai/station-contracts/runtime-event-content';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
@@ -16,6 +18,7 @@ import {
 } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import { approvalContentBinding } from './event-content-spill.js';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -137,8 +140,12 @@ ${JSON.stringify(toolInput, null, 2)}`;
 
 export function inspectRequestEvent(
   store:
-    | (Pick<EventStore, 'readCurrentRequestEvent'> &
-        Partial<Pick<EventStore, 'boundToolStartedEvents'>>)
+    | Pick<
+        EventStore,
+        | 'readCurrentRequestEvent'
+        | 'boundToolStartedEvents'
+        | 'resolveCanonicalEventContent'
+      >
     | undefined,
   reference: AttentionRequestReference,
   expectedProvider?: string,
@@ -196,7 +203,8 @@ export function inspectRequestEvent(
     !Number.isFinite(Date.parse(event.createdAt)) ||
     typeof event.title !== 'string' ||
     (event.description !== undefined &&
-      typeof event.description !== 'string') ||
+      typeof event.description !== 'string' &&
+      !isRuntimeEventContentRef(event.description)) ||
     (event.payload !== undefined &&
       (!event.payload ||
         typeof event.payload !== 'object' ||
@@ -209,15 +217,57 @@ export function inspectRequestEvent(
       ? { boundToolStartedEvents: store.boundToolStartedEvents.bind(store) }
       : undefined,
   );
+  const withoutOwnerOnlyChoices = approvalChoicesOutsideOwnerChat(
+    event.allowedDecisions,
+  );
+  const canLoadAllow =
+    withoutOwnerOnlyChoices === undefined ||
+    withoutOwnerOnlyChoices.some((choice) => choice.decision === 'accept');
+  let allowedDecisions = withoutOwnerOnlyChoices;
+  let approvalContentDigest: string | undefined;
+  if (canLoadAllow) {
+    try {
+      const binding = approvalContentBinding(event, (callIds) =>
+        store.boundToolStartedEvents(reference.threadId, callIds),
+      );
+      if (binding.required) {
+        approvalContentDigest = binding.viewedContentDigest;
+        allowedDecisions ??= approvalChoicesOutsideOwnerChat(
+          store.resolveCanonicalEventContent(event).allowedDecisions,
+        );
+      }
+    } catch {
+      return unavailable();
+    }
+  }
   return {
     state: 'open',
     reference,
+    ...(approvalContentDigest ? { approvalContentDigest } : {}),
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
     ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
+    ...(allowedDecisions
+      ? {
+          allowedDecisions: allowedDecisions
+            .filter(
+              (choice) =>
+                choice.decision === 'accept' || choice.decision === 'decline',
+            )
+            .map((choice) =>
+              choice.decision === 'accept'
+                ? { ...choice, label: 'Approve once' }
+                : choice,
+            ),
+        }
+      : {}),
+    ...(allowedDecisions &&
+    !allowedDecisions.some((choice) => choice.decision === 'accept')
+      ? { approvalOnceUnavailable: true as const }
+      : {}),
     ...(isCardAnsweredRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }

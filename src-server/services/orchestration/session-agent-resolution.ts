@@ -39,6 +39,7 @@ import {
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   CapabilityDeliveryCapability,
   CapabilityUndelivered,
@@ -78,7 +79,10 @@ import { stationControlToolCatalog } from '../../tools/station-control-mcp-serve
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
 import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
-import { ToolLibraryRefusal } from '../plugins/tool-library-service.js';
+import {
+  guardUnreviewedToolGrants,
+  ToolLibraryRefusal,
+} from '../plugins/tool-library-service.js';
 import { withProjectToolDefaults } from '../projects/project-tools.js';
 
 export { sessionAgentStartUnavailableReason } from './session-agent-start-policy.js';
@@ -96,6 +100,7 @@ interface SessionAgentResolverOptions {
   loadAgentSpec: (slug: string) => Promise<AgentSpec | null>;
   /** Resolve a Station tool-server id (`ToolDef.id`, kind 'mcp'); `null` when unknown. */
   resolveToolServer: (id: string) => Promise<ToolDef | null>;
+  toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
   resolveSkillDir: (id: string) => Promise<string | null>;
   logger?: { warn?: (message: string, ...args: unknown[]) => void };
@@ -510,6 +515,17 @@ export function createSessionAgentResolver(
           'The selected Agent definition changed before execution; select it again',
         );
       }
+      if (
+        slug !== 'station' &&
+        authored?.tools?.mcpServers?.includes('station-control')
+      ) {
+        authored.tools = {
+          ...authored.tools,
+          mcpServers: authored.tools.mcpServers.filter(
+            (id) => id !== 'station-control',
+          ),
+        };
+      }
       let spec = captured
         ? authored
         : withBuiltinStationAgentCapabilities(slug, authored);
@@ -533,16 +549,14 @@ export function createSessionAgentResolver(
           );
         return input;
       }
-      if (
-        spec.tools?.askBeforeUse?.length &&
-        !['station-agent', 'claude'].includes(input.provider)
-      ) {
-        throw new ToolApprovalDeliveryError(
-          'This engine cannot enforce the Agent’s Ask me tool rules.',
-        );
-      }
-
       if (!channels) {
+        if (
+          spec.tools?.askBeforeUse?.length &&
+          input.provider !== 'station-agent'
+        )
+          throw new ToolApprovalDeliveryError(
+            `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
+          );
         if (
           input.provider === 'station-agent' &&
           !spec.execution?.agentConnectionId
@@ -556,10 +570,26 @@ export function createSessionAgentResolver(
       try {
         if (options.resolveProjectToolServers) {
           const projectServers = await options.resolveProjectToolServers(input);
-          for (const id of projectServers) coordinatorAdded.delete(id);
+          for (const id of projectServers) {
+            if (id !== 'station-control') coordinatorAdded.delete(id);
+          }
           spec = withProjectToolDefaults(spec, projectServers);
         }
-        await options.validateProjectTools?.(slug, spec, input);
+        // The designated session supplies its own Control capability. Project
+        // source policy still covers all other servers in the launch inventory.
+        const projectSpec =
+          coordinatorAdded.has('station-control') && spec.tools
+            ? {
+                ...spec,
+                tools: {
+                  ...spec.tools,
+                  mcpServers: (spec.tools.mcpServers ?? []).filter(
+                    (id) => id !== 'station-control',
+                  ),
+                },
+              }
+            : spec;
+        await options.validateProjectTools?.(slug, projectSpec, input);
       } catch (error) {
         if (error instanceof ToolLibraryRefusal) throw error;
         throw new ToolLibraryRefusal(
@@ -567,6 +597,26 @@ export function createSessionAgentResolver(
           'Project tool permissions could not be verified. Try again after restoring the Project and its policy.',
         );
       }
+      if (spec.tools) {
+        spec = {
+          ...spec,
+          tools: guardUnreviewedToolGrants(
+            spec.tools,
+            (spec.tools.mcpServers ?? []).filter(
+              (id) => id !== 'station-control',
+            ),
+          ),
+        };
+      }
+      if (
+        spec.tools?.askBeforeUse?.length &&
+        !['station-agent', 'claude'].includes(input.provider)
+      ) {
+        throw new ToolApprovalDeliveryError(
+          `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
+        );
+      }
+
       const definition: ResolvedAgentDefinition = { slug };
       const report: SessionCapabilityDeliveryMetadata = { agentSlug: slug };
 
@@ -656,6 +706,12 @@ export function createSessionAgentResolver(
             async (id) => {
               const toolDef = await resolveToolServer(id);
               if (!toolDef) return { ok: false, reason: 'not-found' };
+              const reviewed = spec.tools?.mcpServerInstances?.[id];
+              if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
+                throw new ToolLibraryRefusal(
+                  'conflict',
+                  'The tool server changed. Review it again before starting a chat.',
+                );
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&
@@ -724,6 +780,9 @@ export function createSessionAgentResolver(
                     : {}),
                   ...(coordinatorAdded.has(id)
                     ? { coordinatorGeneration }
+                    : {}),
+                  ...(reviewed && toolDef.id === id
+                    ? { wildcardReviewed: true as const }
                     : {}),
                   displayName: toolDef.displayName,
                   transport: toolDef.transport,

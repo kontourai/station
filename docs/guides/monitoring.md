@@ -963,7 +963,7 @@ caller purpose from a closed vocabulary
 which consumers drive its rate (#4992). Each read records:
 
 - `station.orchestration.session_read_model.reads`, by `purpose` and `scope`
-  (`all`, or `threads` for a `threadIds` read)
+  (`all`, or `threads` when a caller selects threads or asks for a limited list)
 - `station.orchestration.session_read_model.duration` (ms), by `purpose` and
   `phase`. `total` includes the awaited adapter session sync; `build` is the
   synchronous fold that holds the main thread.

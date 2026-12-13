@@ -1,0 +1,13 @@
+{
+  "revision": "1804abddbd5652088dfd700d494f1ccb3aa16f87",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Rechecked the shortened UI scope against its navigation, dirty-state, remote query and browser-evidence owners. Confirmed the Cold Home command, merge-queue check and approved increase route.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the compact UI scope against theming, frontend patterns and the paired agent instruction import. Its ownership, runtime claims and browser verification guidance remain accurate.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the compact UI scope against theming, frontend patterns and the paired agent instruction import. Its ownership, runtime claims and browser verification guidance remain accurate.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Reviewed the compact UI scope against theming, frontend patterns and the paired agent instruction import. Its ownership, runtime claims and browser verification guidance remain accurate.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

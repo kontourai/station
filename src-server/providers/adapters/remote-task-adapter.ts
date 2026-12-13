@@ -17,6 +17,7 @@
  * and reports the task's status as progress, so a quiet vendor never reads as
  * a stalled turn.
  */
+
 import crypto from 'node:crypto';
 import {
   engineConnectionId,
@@ -24,6 +25,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { REMOTE_TASK_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
+  ENGINE_APPROVAL_DECISIONS,
   MODEL_NOT_ADVERTISED_CODE,
   type ProviderSession,
 } from '@kontourai/station-contracts/provider';
@@ -47,10 +49,12 @@ import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from '../../services/remote-task-engines/remote-task-error.js';
 import type { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
   PersonAuthoredTurnRequiredError,
-  type ProviderAdapterMetadata,
-  type ProviderAdapterShape,
   type ProviderInterruptTurnResult,
   type ProviderSendTurnInput,
   type ProviderSessionStartInput,
@@ -251,7 +255,8 @@ function summaryLine(
 
 export class RemoteTaskAdapter implements ProviderAdapterShape {
   readonly provider = REMOTE_TASK_PROVIDER;
-  readonly metadata: ProviderAdapterMetadata = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['remote-task'],
     displayName: 'Remote task engines',
     description:
       "Cloud coding agents that work on the vendor's machines. Prompts and repository code leave this computer.",

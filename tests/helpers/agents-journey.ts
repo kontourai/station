@@ -5,6 +5,7 @@ import {
   type AuthenticatedE2ERequest,
   test as authenticatedTest,
 } from './authenticated-request';
+import { closeFixtureServer, startOllamaFixture } from './ollama-fixture';
 
 /**
  * Shared seeding and locators for the redone Agents surfaces
@@ -18,17 +19,6 @@ import {
  * derivation, so the specs that consume this helper are all classified
  * `shared-instance-exclusive` in `tests/e2e-manifest.mjs`.
  */
-
-/** DESIGN.md §2 band labels, as `src-ui/src/components/agent-provenance.ts` spells them. */
-export const ENGINE_BAND_LABEL = 'AI apps';
-export const AUTHORED_BAND_LABEL = 'Your agents';
-
-/**
- * The four verbs `agentFixLabel` can speak. A row renders exactly one of them
- * or none (it is Ready); a fifth verb anywhere is the defect this list exists
- * to catch.
- */
-export const FIX_VERBS = ['Enable', 'Connect', 'Set up', 'Edit agent'] as const;
 
 export interface SeededAgent {
   slug: string;
@@ -66,6 +56,55 @@ export async function seedAgent(
     `seeding agent ${input.slug} failed with HTTP ${response.status()}`,
   ).toBe(true);
   return { slug: input.slug, name: input.name };
+}
+
+export async function seedAgentEditorProvider(
+  request: AuthenticatedE2ERequest,
+) {
+  const modelConnectionId = 'agents-editor-fixture';
+  const fixture = await startOllamaFixture('fixture-model:latest');
+  const close = async () => {
+    try {
+      await request.delete(`/api/connections/${modelConnectionId}`);
+    } finally {
+      await closeFixtureServer(fixture.server);
+    }
+  };
+  try {
+    const response = await request.post('/api/connections', {
+      data: {
+        id: modelConnectionId,
+        kind: 'model',
+        type: 'ollama',
+        name: 'Fixture provider',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl: fixture.origin },
+        status: 'ready',
+        prerequisites: [],
+      },
+    });
+    expect(
+      response.ok(),
+      `seeding the agent editor provider returned ${response.status()}`,
+    ).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const inventory = await request.get('/api/connections/models');
+          const { data } = (await inventory.json()) as {
+            data: Array<{ id: string; status: string }>;
+          };
+          return data.find((row) => row.id === modelConnectionId)?.status;
+        },
+        { timeout: 20_000 },
+      )
+      .toBe('ready');
+    return { modelConnectionId, modelId: fixture.model, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 export async function deleteAgent(
@@ -278,18 +317,18 @@ export const testWithReadyEngine = authenticatedTest.extend<{
 /** The rail row for `name`, as one `.split-pane__item-row` (row + trailing). */
 export function agentRow(page: Page, name: string): Locator {
   return page
-    .locator('.split-pane__item-row')
-    .filter({ has: page.locator('.split-pane__item', { hasText: name }) });
+    .locator('.agents-list .page-row')
+    .filter({ has: page.getByRole('link', { name, exact: true }) });
 }
 
 /** The row's ONE server-derived state word (`AgentReadinessCell` part="status"). */
 export function agentRowStatus(page: Page, name: string): Locator {
-  return agentRow(page, name).locator('.agent-readiness__status');
+  return agentRow(page, name).locator('.status-pill');
 }
 
 /** The row's trailing action cell: Chat when Ready, otherwise the one repair. */
 export function agentRowAction(page: Page, name: string): Locator {
-  return agentRow(page, name).locator('.split-pane__item-trailing button');
+  return agentRow(page, name).locator('.page-row__control button');
 }
 
 /**
@@ -298,31 +337,23 @@ export function agentRowAction(page: Page, name: string): Locator {
  * content, so a spec that starts asserting too early measures the skeleton.
  */
 export async function waitForAgentsRail(page: Page): Promise<void> {
-  await page.waitForSelector('.split-pane', { timeout: 20_000 });
-  await expect(page.locator('.split-pane__item').first()).toBeVisible({
+  await expect(page.locator('.agents-list .page-row').first()).toBeVisible({
     timeout: 20_000,
   });
 }
 
-/**
- * DESIGN.md §4 beat one: the three starting points. Named so a spec reads as
- * the journey rather than as a regex.
- */
-export function startingPoint(
-  page: Page,
-  which: 'model' | 'cli' | 'copy',
-): Locator {
-  const label = {
-    model: /^Use a provider/,
-    cli: /^Use a connected engine/,
-    copy: /^Copy an existing agent/,
-  }[which];
-  return page.getByRole('button', { name: label });
+export async function openAgentCreationEngine(page: Page, engineId: string) {
+  const dialog = page.getByRole('dialog', { name: 'New agent' });
+  await dialog
+    .getByRole('button', { name: 'Change' })
+    .click({ timeout: 20_000 });
+  await dialog.getByLabel('Engine', { exact: true }).selectOption(engineId);
 }
 
-/** The one primary action in the editor's DetailHeader while creating. */
 export function createButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Create agent' });
+  return page
+    .getByRole('dialog', { name: 'New agent' })
+    .getByRole('button', { name: 'Create', exact: true });
 }
 
 /**

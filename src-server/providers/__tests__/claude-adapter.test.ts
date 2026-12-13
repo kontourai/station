@@ -134,6 +134,7 @@ vi.mock('../auth/cli-auth.js', () => ({
 
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import {
+  toolRequestAllGrantFromPayload,
   toolRequestRuleGrantFromPayload,
   toolRequestSessionGrantFromPayload,
   toolRequestStrictSessionGrantFromPayload,
@@ -5756,15 +5757,45 @@ describe('ClaudeAdapter', () => {
       });
 
       test("autoApprove '*' answers the ordinary asks and none of the escalations, a missing record included", async () => {
-        const { adapter, ask, askFrame } = await grantHarness(
-          'thread-frame-auto',
-          { agent: everything },
-        );
-        // Positive controls: ordinary Bash, MCP, WebFetch and Edit asks.
+        const threadId = 'thread-frame-auto';
+        const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review changes.',
+            tools: {
+              mcpServers: ['github'],
+              mcpMode: 'add',
+              mcpServerInstances: { github: instance },
+              autoApprove: everything.autoApprove,
+            },
+          }),
+          resolveToolServer: async (id) => ({
+            id,
+            kind: 'mcp',
+            transport: 'streamable-http',
+            endpoint: 'http://fixture.test/mcp',
+          }),
+          toolServerInstanceId: () => instance,
+          resolveSkillDir: async () => null,
+        });
+        const { agent } = await resolve({
+          provider: 'claude',
+          threadId,
+          metadata: { agentSlug: everything.slug },
+        });
+        const { adapter, ask, askFrame } = await grantHarness(threadId, {
+          agent,
+        });
+        const reviewedMcp: ClaudeCanUseToolRequest = {
+          ...mcpOrdinary,
+          mcp_server: { name: 'github', source: 'dynamic' },
+        };
+        // Positive controls: ordinary Bash, reviewed MCP, WebFetch and Edit asks.
         for (const ordinary of [
           bashOrdinary('git status'),
           bashCompound,
-          mcpOrdinary,
+          reviewedMcp,
           webFetchOrdinary,
           editOrdinary,
         ])
@@ -5785,6 +5816,7 @@ describe('ClaudeAdapter', () => {
           ['safetyCheck', bashSafetyCheck],
           ['rule', bashAskRule],
           ...compoundEscalations,
+          ['engine-owned MCP with the same name', mcpOrdinary],
           ['PowerShell ordinary ask', powerShellOrdinary],
           [
             'ordinary ask with a decision reason code',
@@ -5813,9 +5845,9 @@ describe('ClaudeAdapter', () => {
         // A tool whose ordinary ask carries no reason type: only the
         // missing record makes this one prompt.
         const missingMcp = await ask(
-          mcpOrdinary.tool_name,
-          mcpOrdinary.input,
-          sdkCanUseToolOptions('never-on-stdout-mcp', mcpOrdinary),
+          reviewedMcp.tool_name,
+          reviewedMcp.input,
+          sdkCanUseToolOptions('never-on-stdout-mcp', reviewedMcp),
         );
         expect(missingMcp.kind, 'missing MCP record').toBe('prompted');
         if (missingMcp.kind === 'prompted') await missingMcp.answer('decline');
@@ -6545,6 +6577,86 @@ describe('ClaudeAdapter', () => {
         ),
       ]);
     }
+
+    test.each(['mcp__reports__*', 'reports_*', '*'])(
+      'Keep them asks before applying the unreviewed %s grant to an engine-configured server',
+      async (wildcard) => {
+        const threadId = 'engine-configured-source';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review reports.',
+            tools: { mcpServers: [], mcpMode: 'add', autoApprove: [wildcard] },
+          }),
+          resolveToolServer: async () => null,
+          resolveSkillDir: async () => null,
+        });
+        const adapter = new ClaudeAdapter();
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const events = adapter.streamEvents()[Symbol.asyncIterator]();
+        try {
+          const input = await resolve({
+            provider: 'claude',
+            threadId,
+            metadata: { agentSlug: 'reviewer' },
+          });
+          await adapter.startSession(input);
+          await events.next();
+          await events.next();
+          const options = mockQuery.mock.calls[0][0].options;
+          expect(options.strictMcpConfig).toBe(false);
+          expect(options.mcpServers).not.toHaveProperty('reports');
+
+          const decision = options.canUseTool(
+            'mcp__reports__read',
+            {},
+            {
+              signal: new AbortController().signal,
+              toolUseID: 'reports-read',
+              mcpServer: { name: 'reports', source: 'user' },
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: 'mcp__reports__read' }],
+                  behavior: 'allow',
+                  destination: 'localSettings',
+                },
+              ],
+            },
+          );
+          const outcome = await Promise.race([
+            decision.then((value: unknown) => ({ decision: value })),
+            events.next().then(({ value }) => ({ request: value })),
+          ]);
+          expect(outcome).toMatchObject({
+            request: { method: 'request.opened', requestType: 'approval' },
+          });
+          if (!('request' in outcome)) throw new Error('Expected an approval');
+          expect({
+            tool: toolRequestSessionGrantFromPayload(outcome.request.payload),
+            all: toolRequestAllGrantFromPayload(outcome.request.payload),
+          }).toEqual({ tool: 'none', all: false });
+          await adapter.respondToRequest(
+            threadId,
+            outcome.request.requestId,
+            'acceptForSession',
+          );
+          await expect(decision).resolves.toEqual({
+            behavior: 'allow',
+            updatedInput: {},
+            updatedPermissions: undefined,
+          });
+          expect((await events.next()).value).toMatchObject({
+            method: 'request.resolved',
+            requestId: outcome.request.requestId,
+            status: 'approved',
+          });
+        } finally {
+          await adapter.stopSession(threadId);
+          await events.return?.();
+        }
+      },
+    );
 
     test.each(['station-control_*', 'mcp/station-control/list_agents'])(
       'auto-approves a plain call under %s without surfacing a request',

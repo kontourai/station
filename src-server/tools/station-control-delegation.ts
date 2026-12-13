@@ -33,6 +33,11 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -99,6 +104,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { type ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
 import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
@@ -1752,6 +1758,9 @@ export interface DelegatedTaskSnapshot {
   transitionReason?: string;
   pendingRequest?: {
     id: string;
+    singleCallApproval?: true;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     title?: string;
     type?: string;
     /**
@@ -4203,7 +4212,7 @@ export function snapshotFor(options: {
             ...(typeof pendingRequest.eventId === 'string'
               ? { eventId: pendingRequest.eventId }
               : {}),
-            ...pendingRequestBody(pendingRequest),
+            ...pendingRequestPresentation(pendingRequest),
             // The TARGET Station's own observation, forwarded as-is. Never
             // re-derived here: this process holds neither that environment's
             // adapter registry nor its thread attachments (ADR 0012).
@@ -4218,17 +4227,40 @@ export function snapshotFor(options: {
 }
 
 /**
- * The presented question text of an open request — the same
- * `presentOpenRequest` wording a local attention item shows — when the
- * request carries a known type. Bounded by that presentation.
+ * The open request's shared presentation and adapter-supplied approval scope.
  */
-function pendingRequestBody(event: Record<string, unknown>): {
+function pendingRequestPresentation(
+  event: Record<string, unknown>,
+): ToolApprovalChoiceLimits & {
   body?: string;
+  allowedDecisions?: AllowedApprovalDecision[];
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
-  return body ? { body } : {};
+  const allowedDecisions = approvalChoicesOutsideOwnerChat(
+    readAllowedApprovalDecisions(event.allowedDecisions),
+  )?.filter(
+    (choice) =>
+      choice.decision === 'cancel' ||
+      (!choice.requiresApprovalMode && !choice.sessionGrantScope),
+  );
+  return {
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(body ? { body } : {}),
+    ...(allowedDecisions
+      ? {
+          ...(!allowedDecisions.some(
+            ({ decision }) => decision === 'acceptForSession',
+          )
+            ? { singleCallApproval: true as const }
+            : {}),
+          ...(!allowedDecisions.some(({ decision }) => decision === 'accept')
+            ? { approvalOnceUnavailable: true as const }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -5282,6 +5314,9 @@ function peerPendingRequestOf(
   const request = snapshot.pendingRequest;
   if (!request || typeof request.id !== 'string' || !request.id.trim())
     return null;
+  const allowedDecisions = readAllowedApprovalDecisions(
+    request.allowedDecisions,
+  );
   const eventId =
     typeof request.eventId === 'string' && request.eventId.trim()
       ? request.eventId
@@ -5298,6 +5333,10 @@ function peerPendingRequestOf(
     ...(typeof request.body === 'string' ? { body: request.body } : {}),
     ...(typeof request.callerCanRespond === 'boolean'
       ? { callerCanRespond: request.callerCanRespond }
+      : {}),
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(request.approvalOnceUnavailable === true
+      ? { approvalOnceUnavailable: true as const }
       : {}),
   };
 }
@@ -5604,6 +5643,14 @@ export async function continueDelegatedTask(
   };
 }
 
+function requireDelegatedApprovalChoice(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  decision: RespondToDelegatedTaskRequestInput['decision'],
+): void {
+  if (!choices?.some((choice) => choice.decision === decision))
+    throw new Error('Open the request in Station to use its current choices.');
+}
+
 /** Resolve one currently open provider request through the task's binding. */
 export async function respondToDelegatedTaskRequest(
   input: RespondToDelegatedTaskRequestInput,
@@ -5628,14 +5675,14 @@ export async function respondToDelegatedTaskRequest(
         'receiver_execution_forwarding_refused',
         RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_forwarding_refused,
       );
-    if (
-      input.isRequestAuthorityCurrent &&
-      input.isRequestAuthorityCurrent() !== true
-    )
-      throw new ReceiverExecutionRefusal(
-        'receiver_execution_authority_changed',
-        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
-      );
+    const checkSender = () => {
+      if (input.isRequestAuthorityCurrent?.() === false)
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    };
+    checkSender();
     // A decision goes only to the paired Station this Station recorded as
     // hosting the task: a body naming another environment is refused before
     // any outbound request, so a request id is never decided elsewhere.
@@ -5647,6 +5694,25 @@ export async function respondToDelegatedTaskRequest(
       );
       if (!hosted) throw new Error(PEER_RESPOND_ENVIRONMENT_MISMATCH_MESSAGE);
     }
+    const statusPath = `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}`;
+    const statusQuery = new URLSearchParams(relayQuery(selectedTarget));
+    const observed = await getCanonical<DelegatedTaskSnapshot>(
+      selectedTarget,
+      statusQuery.size ? `${statusPath}?${statusQuery}` : statusPath,
+      'The selected Station could not read the delegated task',
+    ).catch((error: unknown) => {
+      if (error instanceof CanonicalDelegationReadError && error.status === 404)
+        return undefined;
+      throw error;
+    });
+    const pending = observed?.pendingRequest;
+    requireDelegatedApprovalChoice(
+      pending?.id === input.requestId
+        ? readAllowedApprovalDecisions(pending.allowedDecisions)
+        : undefined,
+      input.decision,
+    );
+    checkSender();
     // Same follow-up poster as the continue path — a receiver's closed
     // portable refusal keeps its code/403 here too.
     const handle = normalizeDelegatedIdentity(
@@ -5690,18 +5756,24 @@ export async function respondToDelegatedTaskRequest(
     input,
   );
   const events = loaded.detail.events ?? [];
-  const requestIsOpen = events.some(
-    (event) =>
-      event.method === 'request.opened' && event.requestId === input.requestId,
-  );
+  const readRequest = [...events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'request.opened' &&
+        event.requestId === input.requestId,
+    );
   const requestWasResolved = events.some(
     (event) =>
       event.method === 'request.resolved' &&
       event.requestId === input.requestId,
   );
-  if (!requestIsOpen || requestWasResolved) {
+  if (!readRequest || requestWasResolved)
     throw new Error('Delegated task request is not open');
-  }
+  requireDelegatedApprovalChoice(
+    pendingRequestPresentation(readRequest).allowedDecisions,
+    input.decision,
+  );
   // docs/design/event-content-spill.md: the server defines what an allow
   // must load (the request and the tool calls bound to it) and the digest
   // its gate checks. This tool fetches that binding and echoes its digest
@@ -5729,13 +5801,6 @@ export async function respondToDelegatedTaskRequest(
             loaded.target.requestOptions,
           ),
         ).catch(() => undefined);
-  const readRequest = [...events]
-    .reverse()
-    .find(
-      (event) =>
-        event.method === 'request.opened' &&
-        event.requestId === input.requestId,
-    );
   const readRequestEventId =
     typeof readRequest?.eventId === 'string' ? readRequest.eventId : undefined;
   const contentBinding = binding?.required

@@ -44,12 +44,16 @@ export function ToolsSection({
         description: 'This configured integration is unavailable.',
         enabled: false,
       })),
-  ].filter((item) => item.id !== 'station-knowledge');
+  ].filter(
+    (item) =>
+      item.id !== 'station-knowledge' &&
+      (item.id !== 'station-control' || selected.has(item.id)),
+  );
   const setServers = (id: string, enabled: boolean) =>
     setForm((current) => {
       if (!current) return current;
       const ids = new Set(current.toolDefaults?.mcpServers ?? []);
-      if (enabled) ids.add(id);
+      if (enabled && id !== 'station-control') ids.add(id);
       else ids.delete(id);
       return {
         ...current,

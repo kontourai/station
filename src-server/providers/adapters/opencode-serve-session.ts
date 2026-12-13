@@ -3155,7 +3155,9 @@ export class OpenCodeNativeSession {
           rawInput: { action, resources },
           ...(action === 'edit' ? { toolKind: 'edit' } : {}),
           // This session honours `sessionGrantScope: 'all'`.
-          ...(needsPerson ? {} : { sessionGrantAll: true }),
+          ...(needsPerson
+            ? { singleCallApproval: true }
+            : { sessionGrantAll: true }),
           ...(own
             ? {}
             : {

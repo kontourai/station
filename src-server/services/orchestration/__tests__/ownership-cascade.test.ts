@@ -527,6 +527,28 @@ test('Stop traverses verified descendants bottom-up and excludes claimed and bac
         status: 'running',
       });
     }
+    const parentActivity = store
+      .ownedSessionActivities(['parent'])
+      .get('parent');
+    const childActivity = store.ownedSessionActivities(['child']).get('child');
+    const readFacts = vi.mocked(cancellationFence.readCascadeSessionFacts);
+    readFacts.mockClear();
+    const activity = store.ownedSessionActivities([
+      'parent',
+      ...Array.from({ length: 499 }, (_, index) => `unrelated-${index}`),
+      'child',
+    ]);
+    expect(activity.get('parent')).toEqual(parentActivity);
+    expect(activity.get('child')).toEqual(childActivity);
+    expect(readFacts.mock.calls.flatMap(([, ids]) => [...ids])).toEqual(
+      expect.arrayContaining(['child', 'grandchild']),
+    );
+    expect(
+      readFacts.mock.calls
+        .flatMap(([, ids]) => [...ids])
+        .filter((id) => id === 'grandchild'),
+    ).toHaveLength(1);
+
     await service.dispatch({ type: 'stopSession', threadId: 'parent' });
     expect(order).toEqual(['grandchild', 'child', 'parent']);
     expect([...running]).toEqual(['claimed', 'background']);

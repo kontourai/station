@@ -268,7 +268,9 @@ create/edit constrained agents bound to the exact local Project ID. Owners can
 narrow the default all-shared-sources policy. Operators install sources;
 Project admins request missing permitted sources through a durable Inbox item.
 Operator installation approval does not widen a selected Project policy.
-Personal OAuth remains owned by the requesting principal and Project.
+Personal OAuth remains owned by the requesting principal and Project. **Give to
+agents** checks current Project authority and tool-source policy. The attachment
+references the installed instance and starts with Ask for that source.
 
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator

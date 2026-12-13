@@ -53,29 +53,6 @@ p.automation-page__muted {
   margin: var(--k-space-2) 0 0;
 }
 
-.automation-page__next {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--k-space-2);
-  margin: var(--k-space-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.automation-page__next li {
-  display: grid;
-  min-width: 0;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  font-size: var(--k-text-sm);
-}
-
-.automation-page__next-day {
-  font-weight: 600;
-}
-
 .automation-page__prompt {
   margin: 0;
   padding: var(--k-space-3) var(--k-space-4);

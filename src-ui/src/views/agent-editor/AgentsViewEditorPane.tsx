@@ -1,61 +1,45 @@
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
-import { type Dispatch, type SetStateAction, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useState } from 'react';
+import type { AgentPageTab } from '../../app-shell/agent-routes';
 import {
   type AgentFixRoute,
-  AgentReadinessCell,
   agentFixRoute,
 } from '../../components/AgentReadinessCell';
 import type { AgentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
-import { EngineChip } from '../../components/badges/EngineChip';
-import { DetailHeader } from '../../components/DetailHeader';
-import { AgentIcon } from '../../components/icons/AgentIcon';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-} from '../../components/ResponsiveDialogSurface';
+import { WriteOutcome } from '../../components/WriteOutcome';
 import type { AgentData } from '../../contexts/AgentsContext';
+import type { WriteState } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { NavigationView, Tool } from '../../types';
-import { agentEngineDescriptor } from '../../utils/engine';
 import { AgentAddModal } from '../AgentAddModal';
 import { AgentEditorForm, type AgentFormData } from '../AgentEditorForm';
 import type { EngineKind } from './AgentEditorEngineSelection';
 import {
-  AgentEditorCopySourcePicker,
   AgentEditorLoadFailureState,
   AgentEditorLoadingState,
   AgentEditorNotFoundState,
   AgentEditorNotSetUpState,
-  AgentEditorStartingPoints,
 } from './AgentEditorStateViews';
+import { AgentOverview } from './AgentOverview';
+import { AgentPage } from './AgentPage';
 
 interface AgentsViewEditorPaneProps {
+  tab?: AgentPageTab;
   isLoading: boolean;
   notFound: boolean;
   loadError: string | null;
   error: string | null;
-  isCreating: boolean;
-  /** §4 beat two: a starting point has been chosen and the form is shown. */
-  startingPointChosen: boolean;
-  copyPicking: boolean;
-  onCopyPicking: (picking: boolean) => void;
-  onStartWithModel: () => void;
-  onStartWithCli: () => void;
-  onCopyAgent: (agent: AgentData) => void;
   onDuplicate: (agent: AgentData) => void;
   onFixAgent: (agent: AgentData, route: AgentFixRoute) => void;
   engineKind: EngineKind;
   onEngineKindChange: (kind: EngineKind) => void;
   stationConnectionId: string;
-  /** §4: Create stays disabled until the chosen engine is Ready. */
-  createBlocked: boolean;
-  promptIsRequired: boolean;
   createdNotice: string | null;
   onChat: () => void;
-  agents: AgentData[];
   selectedSlug: string | null;
   selectedAgent?: AgentData;
   isAcp: boolean;
@@ -63,6 +47,10 @@ interface AgentsViewEditorPaneProps {
   locked: boolean;
   isLocked: boolean;
   dirty: boolean;
+  unsavedCount: number;
+  saveState: WriteState;
+  onCheckSave: () => void;
+  onDiscard: () => void;
   isSaving: boolean;
   validationErrors: Record<string, string>;
   availableTools: Tool[];
@@ -97,27 +85,18 @@ interface AgentsViewEditorPaneProps {
 }
 
 export function AgentsViewEditorPane({
+  tab,
   isLoading,
   notFound,
   loadError,
   error,
-  isCreating,
-  startingPointChosen,
-  copyPicking,
-  onCopyPicking,
-  onStartWithModel,
-  onStartWithCli,
-  onCopyAgent,
   onDuplicate,
   onFixAgent,
   engineKind,
   onEngineKindChange,
   stationConnectionId,
-  createBlocked,
-  promptIsRequired,
   createdNotice,
   onChat,
-  agents,
   selectedSlug,
   selectedAgent,
   isAcp,
@@ -125,6 +104,10 @@ export function AgentsViewEditorPane({
   locked,
   isLocked,
   dirty,
+  unsavedCount,
+  saveState,
+  onCheckSave,
+  onDiscard,
   isSaving,
   validationErrors,
   availableTools,
@@ -153,8 +136,7 @@ export function AgentsViewEditorPane({
   onRetryActivation,
 }: AgentsViewEditorPaneProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showOverflow, setShowOverflow] = useState(false);
-  const overflowTriggerRef = useRef<HTMLButtonElement>(null);
+  const [addingTools, setAddingTools] = useState(false);
   const [addModalType, setAddModalType] = useState<'skills' | null>(null);
   const { data: agentConnections = [] } = useEngineConnectionsQuery();
   // archive#4521: the mobile footer is the ONE save affordance on a
@@ -164,12 +146,6 @@ export function AgentsViewEditorPane({
   // footer's visibility on (`MOBILE_MEDIA_QUERY` mirrors the CSS literal).
   const isMobile = useIsMobile();
 
-  // §4 beat one stands in for the form. The header Create button submits the
-  // form, so hide it while a picker is shown — otherwise it validates an
-  // empty (hidden) form and silently no-ops, reading as a dead button.
-  const showStartingPoints = isCreating && !startingPointChosen && !copyPicking;
-  const showCopyPicker = isCreating && copyPicking;
-  const showPicker = showStartingPoints || showCopyPicker;
   const validationMessages = Object.values(validationErrors);
   const notRunnable =
     selectedRunnability && !selectedRunnability.runnable
@@ -223,177 +199,6 @@ export function AgentsViewEditorPane({
         />
       ) : (
         <div className="agent-inline-editor">
-          <DetailHeader
-            title={isCreating ? 'New agent' : form.name || selectedSlug || ''}
-            icon={
-              !isCreating && selectedAgent ? (
-                <AgentIcon
-                  agent={selectedAgent as any}
-                  size="medium"
-                  className="editor-icon-preview"
-                />
-              ) : undefined
-            }
-            badge={
-              isAcp
-                ? {
-                    label: selectedAgent?.connectionName ?? 'Engine',
-                    variant: 'muted' as const,
-                  }
-                : isPlugin
-                  ? {
-                      label: selectedAgent?.plugin ?? 'Plugin',
-                      variant: 'info' as const,
-                    }
-                  : undefined
-            }
-            titleAccessory={
-              !isCreating && selectedAgent ? (
-                <>
-                  <EngineChip engine={agentEngineDescriptor(selectedAgent)} />
-                  {/* archive#4521: `compact` — never a pane-local decision
-                      about which states get a header chip (that was the
-                      "two surfaces deciding one thing" defect this
-                      replaced) — asks AgentReadinessCell for whatever short,
-                      chip-native label it currently has for this agent
-                      (`agentReadinessCompactState`), which is why a new
-                      short-label case added there reaches here with no
-                      change on this side. */}
-                  <AgentReadinessCell
-                    agent={selectedAgent}
-                    part="status"
-                    compact
-                  />
-                </>
-              ) : undefined
-            }
-            mobileFooter={
-              // archive#4521: gated on the SAME `isMobile` (mirrors
-              // `MOBILE_MEDIA_QUERY`, DetailHeader.css's own
-              // `.detail-header__mobile-footer` breakpoint) as the header
-              // row's Save button below, rather than always mounting this
-              // and leaving CSS alone to hide it — two mounted Save buttons
-              // is exactly the bug this closes, whichever one the stylesheet
-              // was supposed to hide.
-              isMobile && !isAcp && !showPicker ? (
-                <>
-                  <button
-                    type="button"
-                    className="editor-btn"
-                    onClick={onDeselect}
-                  >
-                    Cancel
-                  </button>
-                  {/* archive#4521: this bar is the mobile surface's
-                      ONE save affordance now that the header row's own
-                      button is desktop-only (below) — so it carries the same
-                      dirty indicator and Create/Save wording that row used
-                      to, rather than a plainer stand-in nobody would notice
-                      differs. */}
-                  <AgentSaveButton
-                    dirty={dirty}
-                    isSaving={isSaving}
-                    isCreating={isCreating}
-                    disabled={isSaving || locked || createBlocked}
-                    onSave={onSave}
-                  />
-                </>
-              ) : undefined
-            }
-          >
-            {/* §4: the agent the user just made is one click from a chat,
-                and so is any other Ready agent — the same predicate the list
-                row and the picker use. */}
-            {!isCreating && selectedRunnability?.runnable && (
-              <button type="button" className="editor-btn" onClick={onChat}>
-                Chat
-              </button>
-            )}
-            {!isCreating && selectedSlug && selectedAgent && !isAcp && (
-              <>
-                <button
-                  ref={overflowTriggerRef}
-                  type="button"
-                  className="editor-btn"
-                  aria-haspopup="menu"
-                  aria-expanded={showOverflow}
-                  onClick={() => setShowOverflow(true)}
-                >
-                  More actions
-                </button>
-                {showOverflow && (
-                  <ResponsiveDialogSurface
-                    layer="popover"
-                    ariaLabel="Agent actions"
-                    onClose={() => setShowOverflow(false)}
-                    historyMode="entry"
-                    returnFocusTarget={overflowTriggerRef.current}
-                    anchorRef={overflowTriggerRef}
-                    // archive#4521: `anchorRef` alone only measures
-                    // the trigger — a consuming surface still has to spend
-                    // that measurement (see `ResponsiveDialogSurface`'s own
-                    // docblock). With no overlay/panel classes this popover
-                    // got neither the composer's anchored geometry nor the
-                    // `Dialog` primitive's centered one — an inert
-                    // `[data-anchored]` nobody read, floating whole document
-                    // flow with no `position` at all. The trigger sits in
-                    // the sticky HEADER, not a bottom bar, so this opens
-                    // DOWNWARD from the anchor's bottom edge — the same
-                    // top-anchored fix archive#1303 made for the Background tasks
-                    // panel (`agent-actions-overlay`/`agent-actions-panel`,
-                    // editor-layout.css).
-                    overlayClassName="agent-actions-overlay"
-                    panelClassName="agent-actions-panel"
-                  >
-                    <ResponsiveDialogHeader
-                      title="Agent actions"
-                      closeLabel="Close agent actions"
-                      onClose={() => setShowOverflow(false)}
-                    />
-                    <div role="menu" className="composer-actions-menu__list">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="composer-actions-menu__item"
-                        onClick={() => {
-                          setShowOverflow(false);
-                          onDuplicate(selectedAgent);
-                        }}
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="composer-actions-menu__item"
-                        disabled={locked}
-                        onClick={() => {
-                          setShowOverflow(false);
-                          setShowDeleteModal(true);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </ResponsiveDialogSurface>
-                )}
-              </>
-            )}
-            {/* archive#4521: the mobile footer above is this
-                surface's save affordance below the mobile breakpoint — this
-                header-row button rendering unconditionally there is what
-                put two Save controls on screen at once. */}
-            {!isAcp && !showPicker && !isMobile && (
-              <AgentSaveButton
-                dirty={dirty}
-                isSaving={isSaving}
-                isCreating={isCreating}
-                disabled={isSaving || locked || createBlocked}
-                onSave={onSave}
-              />
-            )}
-          </DetailHeader>
-
           {error && (
             <div className="agent-editor__error-banner" role="alert">
               {error}
@@ -512,7 +317,7 @@ export function AgentsViewEditorPane({
             and the list row use, with the one repair that addresses a
             connection-level cause.
 */}
-          {notRunnable && !isCreating && (
+          {notRunnable && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
                 <InfoGlyph /> Not set up: {notRunnable.reason}
@@ -560,45 +365,110 @@ export function AgentsViewEditorPane({
           )}
 
           <div className="agent-inline-editor__body">
-            {showStartingPoints ? (
-              <AgentEditorStartingPoints
-                onStartModel={onStartWithModel}
-                onStartCli={onStartWithCli}
-                onCopy={() => onCopyPicking(true)}
-                copyDisabled={agents.length === 0}
-              />
-            ) : showCopyPicker ? (
-              <AgentEditorCopySourcePicker
-                agents={agents}
-                onPick={onCopyAgent}
-                onBack={() => onCopyPicking(false)}
-                onFix={onFixAgent}
-              />
-            ) : (
-              <AgentEditorForm
+            {selectedAgent ? (
+              <AgentPage
+                agent={selectedAgent}
                 form={form}
                 setForm={setForm}
-                engineKind={engineKind}
-                onEngineKindChange={onEngineKindChange}
-                stationConnectionId={stationConnectionId}
-                isCreating={isCreating}
+                tab={tab}
                 locked={locked}
-                isPlugin={isPlugin}
-                isLocked={isLocked}
-                validationErrors={validationErrors}
-                promptIsRequired={promptIsRequired}
-                availableTools={availableTools}
-                availableSkills={availableSkills}
-                integrationTools={integrationTools}
-                appConfig={appConfig}
-                enrich={enrich}
-                isEnriching={isEnriching}
-                onNavigate={onNavigate}
-                onOpenAddModal={(type) => setAddModalType(type)}
-                agentConnections={agentConnections}
-                authoredCommands={selectedAgent?.commands}
-              />
-            )}
+                dirty={dirty}
+                outcome={
+                  <WriteOutcome state={saveState} onCheck={onCheckSave} />
+                }
+                saveRefusal={
+                  saveState.kind === 'refused' ? saveState.said : undefined
+                }
+                sectionAction={(active) =>
+                  locked ? undefined : active === 'skills' ? (
+                    <Button onClick={() => setAddModalType('skills')}>
+                      Add skill
+                    </Button>
+                  ) : active === 'tools' &&
+                    ['claude', 'station'].includes(
+                      resolveEngineCapabilityMatrix(
+                        form.execution.agentConnectionId,
+                        agentConnections.find(
+                          (row) => row.id === form.execution.agentConnectionId,
+                        ),
+                      ).engineId,
+                    ) ? (
+                    <Button onClick={() => setAddingTools(true)}>
+                      Add tool server
+                    </Button>
+                  ) : undefined
+                }
+                save={
+                  !isAcp && dirty ? (
+                    <>
+                      {!isMobile && <span>{unsavedCount} unsaved</span>}
+                      <Button onClick={onDiscard} disabled={isSaving}>
+                        Discard
+                      </Button>
+                      <Button
+                        variant="primary"
+                        className="agent-editor__save-btn"
+                        disabled={
+                          locked || isSaving || saveState.kind === 'unconfirmed'
+                        }
+                        onClick={onSave}
+                      >
+                        Save
+                      </Button>
+                    </>
+                  ) : undefined
+                }
+                onChat={selectedRunnability?.runnable ? onChat : undefined}
+                onDuplicate={
+                  isAcp ? undefined : () => onDuplicate(selectedAgent)
+                }
+                onDelete={
+                  locked || selectedAgent.slug === 'station'
+                    ? undefined
+                    : () => setShowDeleteModal(true)
+                }
+              >
+                {(active, tabs) =>
+                  active === 'overview' ? (
+                    <AgentOverview
+                      agent={selectedAgent}
+                      form={form}
+                      skills={availableSkills}
+                      tabs={tabs}
+                    />
+                  ) : (
+                    <AgentEditorForm
+                      tab={active}
+                      pinnedSkillAdd={isMobile}
+                      addingTools={addingTools}
+                      onCloseToolAdd={() => setAddingTools(false)}
+                      agent={selectedAgent}
+                      form={form}
+                      setForm={setForm}
+                      engineKind={engineKind}
+                      onEngineKindChange={onEngineKindChange}
+                      stationConnectionId={stationConnectionId}
+                      isCreating={false}
+                      locked={locked}
+                      isPlugin={isPlugin}
+                      isLocked={isLocked}
+                      validationErrors={validationErrors}
+                      promptIsRequired={false}
+                      availableTools={availableTools}
+                      availableSkills={availableSkills}
+                      integrationTools={integrationTools}
+                      appConfig={appConfig}
+                      enrich={enrich}
+                      isEnriching={isEnriching}
+                      onNavigate={onNavigate}
+                      onOpenAddModal={(type) => setAddModalType(type)}
+                      agentConnections={agentConnections}
+                      authoredCommands={selectedAgent?.commands}
+                    />
+                  )
+                }
+              </AgentPage>
+            ) : null}
           </div>
         </div>
       )}
@@ -623,41 +493,5 @@ export function AgentsViewEditorPane({
         />
       )}
     </>
-  );
-}
-
-/**
- * The one Save for an agent, built once: it sits in the mobile footer on a
- * phone and in the header everywhere else, never both.
- */
-function AgentSaveButton({
-  dirty,
-  isSaving,
-  isCreating,
-  disabled,
-  onSave,
-}: {
-  dirty: boolean;
-  isSaving: boolean;
-  isCreating: boolean;
-  disabled: boolean;
-  onSave: () => void;
-}) {
-  return (
-    <Button
-      variant="primary"
-      className="agent-editor__save-btn"
-      onClick={onSave}
-      disabled={disabled}
-    >
-      {dirty && !isSaving && (
-        <span
-          className="agent-inline-editor__dirty-dot"
-          role="img"
-          aria-label="Unsaved changes"
-        />
-      )}
-      {isSaving ? 'Saving…' : isCreating ? 'Create agent' : 'Save changes'}
-    </Button>
   );
 }

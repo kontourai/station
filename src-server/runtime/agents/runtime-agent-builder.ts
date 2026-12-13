@@ -33,6 +33,7 @@ interface RuntimeAgentBuilderContext {
     additions?: readonly string[],
   ) => void;
   agentSlug: string;
+  runtimeOwnedStation?: boolean;
   appConfig: AppConfig;
   configLoader: ConfigLoader;
   framework: IAgentFramework;
@@ -227,6 +228,7 @@ export async function prepareRuntimeAgentInstance(
       serverPort: context.serverPort,
       integrationSecretResolver: context.integrationSecretResolver,
       guardTools: context.guardTools,
+      runtimeOwnedStation: context.runtimeOwnedStation,
     },
   );
 

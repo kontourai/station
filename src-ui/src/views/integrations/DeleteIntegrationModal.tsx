@@ -12,9 +12,9 @@ export function DeleteIntegrationModal({
   return (
     <ConfirmModal
       isOpen
-      title="Delete tool server"
-      message={`Delete “${integrationName}”? This cannot be undone.`}
-      confirmLabel="Delete"
+      title="Remove tool server"
+      message={`Remove “${integrationName}”? Agents that use it lose access to its tools.`}
+      confirmLabel="Remove"
       variant="danger"
       role="alertdialog"
       onCancel={onCancel}

@@ -1,6 +1,10 @@
-import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import type {
+  AttentionRequestInspection,
+  AttentionRequestReference,
+} from '@kontourai/station-contracts/attention';
 import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
+import { loadApprovalContent } from '@kontourai/station-sdk/runtime-event-content';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -48,8 +52,9 @@ export function useExactRequestDecision(
 ) {
   const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
+  const inspectionKey = answer.inspectionKey(reference, authority);
   const inspection = useApiQuery(
-    [...answer.inspectionKey(reference, authority)],
+    [...inspectionKey],
     (signal) => answer.inspect(reference, authority, signal),
     {
       enabled: current,
@@ -76,9 +81,61 @@ export function useExactRequestDecision(
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
   const [checking, setChecking] = useState(false);
-  const [inspectionBase, inspectionAuthority] = answer
-    .inspectionKey(reference, authority)
-    .slice(1, 3);
+  const [inspectionBase, inspectionAuthority] = inspectionKey.slice(1, 3);
+  const open = query.data?.state === 'open' ? query.data : undefined;
+  const digest = open?.approvalContentDigest;
+  const content = useApiQuery(
+    [
+      'exact-approval-content',
+      inspectionBase,
+      inspectionAuthority,
+      reference.threadId,
+      reference.requestId,
+      reference.requestEventId,
+      digest ?? null,
+    ],
+    (signal) =>
+      loadApprovalContent(
+        inspectionBase,
+        reference.threadId,
+        reference.requestId,
+        { requestScope: authority, signal },
+      ),
+    { enabled: current && !!digest && open?.canRespond === true, retry: false },
+  );
+  const loadedContent =
+    digest &&
+    content.isSuccess &&
+    !content.isFetching &&
+    content.data.binding.requestEventId === reference.requestEventId &&
+    content.data.viewedContentDigest === digest
+      ? content.data
+      : undefined;
+  const canApprove = digest === undefined || loadedContent !== undefined;
+  const currentContentMatches = () => {
+    const latest =
+      queryClient.getQueryData<AttentionRequestInspection>(inspectionKey);
+    return (
+      canApprove &&
+      latest?.state === 'open' &&
+      latest.approvalContentDigest === digest
+    );
+  };
+  const contentPreview =
+    loadedContent && loadedContent.request.method === 'request.opened'
+      ? JSON.stringify(
+          {
+            description: loadedContent.request.description,
+            request: loadedContent.request.payload,
+            toolArguments: loadedContent.bound.flatMap((event) =>
+              event.method === 'tool.started' ? [event.arguments] : [],
+            ),
+          },
+          null,
+          2,
+        )
+      : undefined;
+
   const mutationKey = [
     'attention-request-response',
     inspectionBase,
@@ -169,8 +226,15 @@ export function useExactRequestDecision(
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
+      if (decision === 'accept' && !currentContentMatches())
+        throw new Error('Load the full request before allowing it.');
       const publishDecision = captureDecision(instanceKey, authority);
-      const result = await answer.exact(reference, decision, authority);
+      const result = await answer.exact(
+        reference,
+        decision,
+        authority,
+        decision === 'accept' ? loadedContent?.viewedContentDigest : undefined,
+      );
       if (
         requireConfirmedReceipt &&
         !isAcceptedRequestReceipt(result.receipt, reference.threadId)
@@ -233,7 +297,11 @@ export function useExactRequestDecision(
       !answer.answerAllowed ||
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
-      query.data.requiresAnswers
+      query.data.requiresAnswers ||
+      (decision === 'accept' && !currentContentMatches()) ||
+      !query.data.allowedDecisions?.some(
+        (choice) => choice.decision === decision,
+      )
     )
       return;
     inFlight.current = true;
@@ -288,6 +356,9 @@ export function useExactRequestDecision(
   return {
     attempted,
     canDecide,
+    canApprove,
+    contentPreview,
+    contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,
     checking,
     current,
@@ -315,6 +386,9 @@ export function RequestInspectionDialog({
   const answer = useApprovalAnswering(authority.apiBase);
   const {
     attempted,
+    canApprove,
+    contentPreview,
+    contentUnavailable,
     capacityReached,
     checking,
     current,
@@ -378,6 +452,20 @@ export function RequestInspectionDialog({
             {result.body ? (
               <p className="request-inspection-detail">{result.body}</p>
             ) : null}
+            {contentPreview ? (
+              <section
+                className="request-inspection-full-content"
+                aria-label="Full request content"
+              >
+                <pre>{contentPreview}</pre>
+              </section>
+            ) : result.approvalContentDigest && !canApprove ? (
+              <p role="status">
+                {contentUnavailable
+                  ? 'Open the chat to load the full request.'
+                  : 'Loading the full request…'}
+              </p>
+            ) : null}
             <details>
               <summary>Request identity</summary>
               <dl className="request-inspection-identity">
@@ -408,20 +496,27 @@ export function RequestInspectionDialog({
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
-                <Button
-                  variant="secondary"
-                  disabled={response.isPending || response.isError}
-                  onClick={() => decide('decline')}
-                >
-                  Deny
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={response.isPending || response.isError}
-                  onClick={() => decide('accept')}
-                >
-                  Allow once
-                </Button>
+                {(result.allowedDecisions ?? [])
+                  .slice()
+                  .reverse()
+                  .map((choice) => {
+                    const kind = choice.decision;
+                    if (kind !== 'accept' && kind !== 'decline') return null;
+                    return (
+                      <Button
+                        key={kind}
+                        variant={kind === 'accept' ? 'primary' : 'secondary'}
+                        disabled={
+                          response.isPending ||
+                          response.isError ||
+                          (kind === 'accept' && !canApprove)
+                        }
+                        onClick={() => decide(kind)}
+                      >
+                        {choice.label}
+                      </Button>
+                    );
+                  })}
               </ResponsiveSurfaceActions>
             )}
           </>

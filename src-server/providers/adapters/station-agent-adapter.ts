@@ -13,7 +13,10 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   RELAY_PRE_EFFECT_REFUSAL_CODES,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
-import { stripReservedOrchestrationMetadata } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_APPROVAL_DECISIONS,
+  stripReservedOrchestrationMetadata,
+} from '@kontourai/station-contracts/provider';
 import type { ProviderRuntimeErrorEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type ApprovalStatus,
@@ -99,8 +102,11 @@ import {
   INTERNAL_TENANT_HEADER,
 } from '../../utils/internal-api-token.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
-  type ProviderAdapterShape,
   type ProviderSendTurnInput,
   type ProviderSession,
   type ProviderSessionStartInput,
@@ -928,6 +934,7 @@ export function mapStationAgentStreamEvent(options: {
 export class StationAgentAdapter implements ProviderAdapterShape {
   readonly provider = PROVIDER;
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['station-agent'],
     // #2880: Station's own engine consumes the decision in-process.
     approvalAcknowledgement: 'in-process' as const,
     displayName: 'Station',
@@ -965,7 +972,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, StationAgentSessionRecord>();

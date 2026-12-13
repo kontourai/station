@@ -34,12 +34,12 @@
     {
       "path": "docs/learn/media/connections-models.png",
       "kind": "image",
-      "digest": "c104e7d0d0251a50957dc40a2f70774bb316425c806322603f1d015bc59e680c",
-      "alt": "The Models page shows the settings for an example local model connection.",
-      "caption": "Inspect a model connection.",
-      "scenario": "Connections \u2192 Models",
-      "evidence": "Actual UI with sample API responses and display name. Ready is fixture data; no connection or model test ran. Historical capture: predates current intent-first labels and the credential/charge disclosure before Create; see the current Connections guide. Capture identity retained. It does not show the guided engine proxy controls or Check connection action added later. It also predates the inset Connections tab frame and in-pane Add engine journey; it is retained as historical, not current-appearance evidence. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance.",
-      "capturedRevision": "bb07a2df88272a983e6e1c94dd27ca2480faef51",
+      "digest": "d5afa9e77700e58c166dcb20fd37b40a376c8a840c1918cf9a9c2dace6e2d1e4",
+      "alt": "Provider details for an example local connection.",
+      "caption": "Inspect the address and check status for a saved local provider.",
+      "scenario": "Customize \u2192 Providers \u2192 saved provider",
+      "evidence": "Mounted Station browser UI at 1440 \u00d7 900 in dark theme with sample API responses. Ready is fixture data, and Last check reads Not checked. No provider request or credential entry.",
+      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
       "documents": [
         "docs/guides/connections.md",
         "docs/learn/walkthroughs.md",
@@ -78,14 +78,15 @@
     {
       "path": "docs/learn/media/connections-tour.webm",
       "kind": "video",
-      "digest": "8630aae682bb9a47e2b2794ecbc44335c24afdef0967d5840d143fec75cf3bb2",
-      "alt": "Browse the example model and engine settings.",
-      "caption": "Browse Models and Engines without testing or invoking a provider.",
-      "scenario": "Connections \u2192 Models and Engines",
-      "evidence": "13.76-second silent recording of actual Models/Engines navigation, with controlled connection GET fixtures and sample display name only. Pauses on configuration/setup states; no provider test/login/inference. Temporal trim removes initial loading; raw capture digest and interval retained. Historical capture: predates current intent-first labels and the credential/charge disclosure before Create; see the current Connections guide. Capture identity retained. It does not show the guided engine proxy controls or Check connection action added later. It also predates the inset Connections tab frame and in-pane Add engine journey; it is retained as historical, not current-appearance evidence. Historical navigation chrome: captured before the Quiet tree workspace map. This illustrates the stated central feature, not current sidebar/header appearance.",
-      "capturedRevision": "f56c28a44bb777b192e033a82c5474ceb54482ad",
+      "digest": "fd2bdecdba2f3005c8de6a63665ae3a553b8ba9582d36748cd20338d39750cb2",
+      "alt": "Browse Providers, inspect an example provider and open Engines.",
+      "caption": "View the Providers list, a saved local provider and the Engines overview.",
+      "scenario": "Customize \u2192 Providers and Engines",
+      "evidence": "5.8-second silent Chromium recording of mounted Station UI at 1440 \u00d7 900 in dark theme with sample API responses. The Engines overview has no connected engines. No setup, provider check, sign-in or inference.",
+      "capturedRevision": "e08bc99c524cba3458cda8bf0b3339db540fdaae",
       "documents": [
-        "docs/guides/connections.md"
+        "docs/guides/connections.md",
+        "docs/learn/walkthroughs.md"
       ]
     },
     {
@@ -171,12 +172,12 @@
     {
       "path": "docs/learn/media/oauth-mcp-sign-in-comparison.png",
       "kind": "image",
-      "digest": "a3ac9eae47a4bee11e2573381d587087ab7349243e13ac71fef15b31a6a308f8",
+      "digest": "0c97cf1b5924a8989ae513feec958f819047fb07f0ad2aba6192ed3a69c7386d",
       "alt": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
       "caption": "The Workspace MCP sign-in panel identifies the shared Station account and offers editable scopes.",
-      "scenario": "OAuth MCP engine setup",
-      "evidence": "EXECUTED: captured in Chrome at 1800 \u00d7 1009 in dark mode from an isolated source Station with a neutral Workspace MCP integration and a local OAuth fixture. Entered workspace.read and checked the Sign in button after scrolling it into view. Cropped to the tool editor. This capture ends before sign-in.",
-      "capturedRevision": "e740af7c1e1bee1dde0f90522ee27bf49d8647ec",
+      "scenario": "Customize \u2192 Tools \u2192 shared account sign-in",
+      "evidence": "Mounted Station browser UI in Chromium dark theme with sample API responses and a neutral Workspace MCP fixture. The image is cropped to the sign-in controls. It shows the shared Station account and the suggested workspace.read scope before sign-in. No credentials or OAuth flow.",
+      "capturedRevision": "be5485fae7b47fa5d73c0d9010c22101ca4073cd",
       "documents": [
         "docs/guides/connections.md"
       ]

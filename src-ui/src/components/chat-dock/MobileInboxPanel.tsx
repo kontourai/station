@@ -10,6 +10,7 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
+import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -26,7 +27,6 @@ import {
   HeldReadNote,
   SkeletonList,
 } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';

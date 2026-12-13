@@ -12,6 +12,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -792,6 +793,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           threadId: 'thread-alpha',
           method: 'request.opened',
           requestId: 'req-cached',
+          allowedDecisions: approvalDecisions(),
           requestType: 'approval',
           title: 'Allow Bash',
           payload: { toolName: 'Bash', toolCallId: 'sub-call', agentId: 'a1' },

@@ -18,6 +18,7 @@ import type {
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
+  EngineApprovalDecisions,
   EngineId,
   ModelLaunchCapabilities,
   ProviderContinuityCapabilities,
@@ -388,6 +389,8 @@ export interface ProviderAdapterMetadata {
    * narrower.
    */
   sessionGrantScopes?: readonly ('rule' | 'all')[];
+  /** Approval actions the adapter can offer on its runtime requests. */
+  approvalDecisions?: EngineApprovalDecisions;
   /**
    * #5869: declared only by an adapter whose engine may run an automation
    * rule in steps, with the ground it qualifies on (`stepped-automation.ts`).
@@ -536,6 +539,10 @@ export function isProviderInterruptTurnResult(
       return false;
   }
 }
+
+export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
+  approvalDecisions: EngineApprovalDecisions;
+};
 
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */

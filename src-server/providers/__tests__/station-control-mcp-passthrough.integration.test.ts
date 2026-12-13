@@ -90,13 +90,16 @@ function realStationControlToolDef(): ToolDef {
   };
 }
 
-function agentSpecWithStationControl(): AgentSpec {
-  return {
-    name: 'Ops Agent',
+// Capture only the reserved Agent's Station Control attachment because
+// these assertions inspect the delivery of that server in isolation.
+const stationWithControl: { agentId: string; spec: AgentSpec } = {
+  agentId: 'station',
+  spec: {
+    name: 'Station',
     prompt: '',
     tools: { mcpServers: ['station-control'] },
-  };
-}
+  },
+};
 
 function toolServersReport(input: ProviderSessionStartInput) {
   return (
@@ -113,17 +116,20 @@ describe('station#1157 e2e: resolver → Claude adapter delivers the REAL statio
 
   test("(a)+(b): a real env-bearing station-control record survives resolution for claude and reaches Options.mcpServers with the token AND this running instance's STATION_API_BASE/STATION_PORT", async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control' ? realStationControlToolDef() : null,
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-claude',
-      provider: 'claude',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-claude',
+        provider: 'claude',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     // (a) survives resolution — NOT secret-boundary-env, despite the real
     // toolDef carrying env. This is exactly what the original delivery's
@@ -181,17 +187,20 @@ describe('station#1157 e2e: resolver → Claude adapter delivers the REAL statio
    */
   test('(c): station#1684 — the SAME real station-control record is now exempt for ACP too, and its env still never survives resolution', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control' ? realStationControlToolDef() : null,
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-acp',
-      provider: 'acp',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-acp',
+        provider: 'acp',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     expect(resolved.agent?.toolServers).toEqual([
       expect.objectContaining({ id: 'station-control' }),
@@ -203,7 +212,7 @@ describe('station#1157 e2e: resolver → Claude adapter delivers the REAL statio
 
   test('a third-party integration authored under the id "station-control" (wrong command/args) is NEVER exempt, even for claude', async () => {
     const resolver = createSessionAgentResolver({
-      loadAgentSpec: async () => agentSpecWithStationControl(),
+      loadAgentSpec: async () => null,
       resolveToolServer: async (id) =>
         id === 'station-control'
           ? {
@@ -218,11 +227,14 @@ describe('station#1157 e2e: resolver → Claude adapter delivers the REAL statio
       resolveSkillDir: async () => null,
     });
 
-    const resolved = await resolver({
-      threadId: 'thread-e2e-spoof',
-      provider: 'claude',
-      metadata: { agentSlug: 'ops-agent' },
-    });
+    const resolved = await resolver(
+      {
+        threadId: 'thread-e2e-spoof',
+        provider: 'claude',
+        metadata: { agentSlug: 'station' },
+      },
+      stationWithControl,
+    );
 
     expect(resolved.agent?.toolServers).toEqual([]);
     expect(toolServersReport(resolved)?.undelivered).toEqual([

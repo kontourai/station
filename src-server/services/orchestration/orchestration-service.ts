@@ -69,6 +69,10 @@ import {
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
 import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
+import {
   type LearningReviewRevisionRef,
   parseLearningContextContributions,
 } from '@kontourai/station-contracts/learning-review';
@@ -442,6 +446,7 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
+import { publishApprovalDecisions } from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -1671,7 +1676,9 @@ function samePeerPendingRequest(
     a.eventId === b.eventId &&
     a.threadId === b.threadId &&
     a.body === b.body &&
-    a.callerCanRespond === b.callerCanRespond
+    a.callerCanRespond === b.callerCanRespond &&
+    a.approvalOnceUnavailable === b.approvalOnceUnavailable &&
+    JSON.stringify(a.allowedDecisions) === JSON.stringify(b.allowedDecisions)
   );
 }
 
@@ -1684,6 +1691,8 @@ export interface PeerReportedPendingRequest {
   threadId?: string;
   body?: string;
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** Every peer delegation Activity record's thread id starts with this. */
@@ -6090,6 +6099,9 @@ export class OrchestrationService {
       );
     const id = idRefused ? undefined : rawId;
     const reported = input.pendingRequest;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      reported?.allowedDecisions,
+    );
     const title = reported?.title?.trim();
     const body = reported?.body?.trim();
     // The binding pair is stored only whole and within bounds; a cut id
@@ -6127,6 +6139,10 @@ export class OrchestrationService {
             : {}),
           ...(typeof reported?.callerCanRespond === 'boolean'
             ? { callerCanRespond: reported.callerCanRespond }
+            : {}),
+          ...(allowedDecisions ? { allowedDecisions } : {}),
+          ...(reported?.approvalOnceUnavailable === true
+            ? { approvalOnceUnavailable: true as const }
             : {}),
           observedAt: new Date().toISOString(),
         }
@@ -6278,7 +6294,12 @@ export class OrchestrationService {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
         purpose: options.purpose,
-        scope: options.threadIds || options.selectThreadIds ? 'threads' : 'all',
+        scope:
+          options.threadIds ||
+          options.selectThreadIds ||
+          options.newestLimit !== undefined
+            ? 'threads'
+            : 'all',
         totalMs: endedAt - startedAt,
         buildMs: endedAt - buildStartedAt,
         ...sample,
@@ -6328,10 +6349,18 @@ export class OrchestrationService {
         (threadId) => threadIds.has(threadId) && canList(threadId),
       ) ?? options.threadIds;
     const only = selected ? new Set(selected) : undefined;
-    const readableThreadIds = [...threadIds].filter(
+    let readableThreadIds = [...threadIds].filter(
       (threadId) => (!only || only.has(threadId)) && canList(threadId),
     );
     const readableThreadSet = new Set(readableThreadIds);
+    if (options.newestLimit !== undefined) {
+      const createdAt = (threadId: string) =>
+        (this.sessionReadModel.get(threadId) ??
+          persistedByThread.get(threadId))!.createdAt;
+      readableThreadIds = readableThreadIds
+        .sort((a, b) => createdAt(a).localeCompare(createdAt(b)))
+        .slice(-options.newestLimit);
+    }
     sample.threadsConsidered = readableThreadIds.length;
     // archive#4466: batched over every readable thread in a fixed number of
     // SQL round trips instead of one `listSessionProjectionEvents` +
@@ -14004,6 +14033,28 @@ export class OrchestrationService {
               'request_content_not_loaded',
               'Load the full request before allowing it.',
             );
+          const allowedDecisions =
+            contentRequest?.allowedDecisions ??
+            (contentRequest &&
+            binding?.required &&
+            contentStore &&
+            command.viewedContentDigest === binding.viewedContentDigest
+              ? contentStore.resolveCanonicalEventContent(contentRequest)
+                  .allowedDecisions
+              : undefined);
+          if (
+            allowedDecisions &&
+            !allowedDecisions.some(
+              (choice) =>
+                choice.decision === command.decision &&
+                (choice.decision === 'cancel' ||
+                  choice.sessionGrantScope === command.sessionGrantScope),
+            )
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Open the request to review its current choices.',
+            );
           const inputForm = inputRequestFromRequestEvent(
             currentQuestionRequest?.state === 'found' &&
               currentQuestionRequest.event.payload.method === 'request.opened'
@@ -16187,7 +16238,7 @@ export class OrchestrationService {
             );
             continue;
           }
-          event = withoutUndeclaredAllGrant(
+          event = withDeclaredApprovalLimits(
             adapter,
             event,
             this.options.logger,
@@ -17314,7 +17365,8 @@ export class OrchestrationService {
       : current.event.payload;
     return (
       opened.method === 'request.opened' &&
-      toolRequestSessionGrantFromPayload(opened.payload) === 'edit-mode'
+      toolRequestSessionGrantFromPayload(opened.payload, opened.provider) ===
+        'edit-mode'
     );
   }
 
@@ -18016,6 +18068,7 @@ export class OrchestrationService {
           method: 'request.opened',
           requestType: 'approval',
           title: 'Allow this server log query?',
+          approvalOrigin: 'server-log',
           payload: { toolName: 'read_logs' },
           description,
         })
@@ -19560,8 +19613,9 @@ export class OrchestrationService {
     // The SAFE wrapper (B4): a sanitizer exception must never drop this
     // event or crash the adapter stream — it logs and forces every claiming
     // block unattested instead.
-    event = safeSanitizeUIBlockEventProvenance(event, (message, meta) =>
-      this.options.logger.warn(message, meta),
+    event = safeSanitizeUIBlockEventProvenance(
+      publishApprovalDecisions(event),
+      (message, meta) => this.options.logger.warn(message, meta),
     );
     let declined = false;
     if (this.discardedDraftThreads.has(event.threadId)) {
@@ -21446,24 +21500,35 @@ function adoptionConfinement(grant: unknown): AdoptionConfinement {
  * before the event is stored, so no surface offers a grant the adapter would
  * narrow to the per-tool one.
  */
-function withoutUndeclaredAllGrant(
+function withDeclaredApprovalLimits(
   adapter: ProviderAdapterShape,
   event: CanonicalRuntimeEvent,
   logger: { warn(message: string, meta?: Record<string, unknown>): void },
 ): CanonicalRuntimeEvent {
   if (event.method !== 'request.opened') return event;
+  if (event.approvalOrigin !== undefined) {
+    const { approvalOrigin: _adapterOrigin, ...opening } = event;
+    event = opening;
+  }
+  const declared = adapter.metadata.approvalDecisions;
   const offered = event.payload;
-  if (
-    !offered ||
-    !Object.hasOwn(offered, 'sessionGrantAll') ||
-    adapter.metadata.sessionGrantScopes?.includes('all')
-  )
+  const stripAll =
+    offered?.sessionGrantAll === true &&
+    !adapter.metadata.sessionGrantScopes?.includes('all');
+  if (!stripAll && (!declared || (declared.once && declared.session)))
     return event;
   const payload = { ...offered };
-  delete payload.sessionGrantAll;
-  logger.warn('Ignored a session-wide grant offer from an adapter without it', {
-    provider: adapter.provider,
-    threadId: event.threadId,
-  });
+  if (declared && !declared.once) payload.approvalOnceUnavailable = true;
+  if (declared && !declared.session) payload.singleCallApproval = true;
+  if (stripAll) {
+    delete payload.sessionGrantAll;
+    logger.warn(
+      'Ignored a session-wide grant offer from an adapter without it',
+      {
+        provider: adapter.provider,
+        threadId: event.threadId,
+      },
+    );
+  }
   return { ...event, payload };
 }

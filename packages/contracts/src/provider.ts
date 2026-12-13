@@ -742,6 +742,49 @@ export const ACP_FAMILY_ENGINE_IDS: readonly string[] = [
   PROVIDER_OPENCODE,
 ];
 
+/**
+ * User-facing approval actions implemented by the Station adapter. Native
+ * protocol options alone do not establish a Station grant.
+ */
+export interface EngineApprovalDecisions {
+  once: boolean;
+  session: false | 'tool' | 'matching';
+  always: boolean;
+}
+
+export const ENGINE_APPROVAL_DECISIONS = {
+  acp: { once: true, session: 'tool', always: false },
+  kiro: { once: true, session: 'tool', always: false },
+  bedrock: { once: true, session: false, always: false },
+  claude: { once: true, session: 'tool', always: false },
+  codex: { once: true, session: 'tool', always: false },
+  'copilot-sdk': { once: true, session: false, always: false },
+  muse: { once: true, session: 'tool', always: false },
+  ollama: { once: false, session: false, always: false },
+  opencode: { once: true, session: false, always: false },
+  'remote-task': { once: false, session: false, always: false },
+  'station-agent': { once: true, session: false, always: false },
+} as const satisfies Record<string, EngineApprovalDecisions>;
+
+const APPROVAL_DECISIONS_BY_ENGINE = new Map<string, EngineApprovalDecisions>(
+  Object.entries(ENGINE_APPROVAL_DECISIONS),
+);
+
+const UNDECLARED_APPROVAL_DECISIONS: EngineApprovalDecisions = {
+  once: true,
+  session: false,
+  always: false,
+};
+
+/** Older or third-party adapters can still answer the current request. */
+export function engineApprovalDecisions(
+  engine: string,
+): EngineApprovalDecisions {
+  return (
+    APPROVAL_DECISIONS_BY_ENGINE.get(engine) ?? UNDECLARED_APPROVAL_DECISIONS
+  );
+}
+
 /** Whether `engine` runs saved ACP connection records ({@link ACP_FAMILY_ENGINE_IDS}). */
 export function isAcpFamilyEngine(engine: string | undefined | null): boolean {
   return typeof engine === 'string' && ACP_FAMILY_ENGINE_IDS.includes(engine);
@@ -1384,6 +1427,8 @@ export interface ResolvedAgentToolServer {
   command?: string;
   args?: string[];
   endpoint?: string;
+  /** Station verified this Agent's saved review against the delivered source instance. */
+  wildcardReviewed?: true;
   /** Exact MCP names selected for this server; absent means all. */
   allowedTools?: string[];
   disabledTools?: string[];

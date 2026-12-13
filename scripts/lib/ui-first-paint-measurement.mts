@@ -32,6 +32,8 @@ export interface FirstPaintSample extends FirstPaintCost {
   }[];
 }
 
+export const FIRST_PAINT_PAIR_COUNT = 7;
+
 export interface FirstPaintPair {
   base: FirstPaintSample;
   candidate: FirstPaintSample;
@@ -151,7 +153,7 @@ export function loadFirstPaintAssetSizes(directory: string) {
   };
 }
 
-function measureMajority(
+function countStarts(
   samples: readonly FirstPaintSample[],
   sizeOf: ReturnType<typeof loadFirstPaintAssetSizes>,
 ) {
@@ -176,18 +178,7 @@ function measureMajority(
       frequencies.set(key, entry);
     }
   }
-  const assets = [...frequencies.values()];
-  const threshold = Math.floor(samples.length / 2) + 1;
-  const majority = assets.filter(({ starts }) => starts >= threshold);
-  return {
-    requests: majority.length,
-    encodedBytes: majority.reduce(
-      (total, { normalizedBytes }) => total + normalizedBytes,
-      0,
-    ),
-    assets,
-    frequencies,
-  };
+  return frequencies;
 }
 
 export function compareFirstPaint(
@@ -195,52 +186,71 @@ export function compareFirstPaint(
   baseSizeOf: ReturnType<typeof loadFirstPaintAssetSizes>,
   candidateSizeOf: ReturnType<typeof loadFirstPaintAssetSizes>,
 ) {
-  if (!pairs.length)
-    throw new Error('First-paint comparison requires complete pairs');
-  const { frequencies: baseAssets, ...base } = measureMajority(
+  if (pairs.length !== FIRST_PAINT_PAIR_COUNT)
+    throw new Error(
+      `First-paint comparison requires ${FIRST_PAINT_PAIR_COUNT} complete pairs`,
+    );
+  const baseAssets = countStarts(
     pairs.map(({ base }) => base),
     baseSizeOf,
   );
-  const { frequencies: candidateAssets, ...candidate } = measureMajority(
+  const candidateAssets = countStarts(
     pairs.map(({ candidate }) => candidate),
     candidateSizeOf,
   );
+  const base = {
+    requests: 0,
+    encodedBytes: 0,
+    assets: [...baseAssets.values()],
+  };
+  const candidate = {
+    requests: 0,
+    encodedBytes: 0,
+    assets: [...candidateAssets.values()],
+  };
+  const threshold = FIRST_PAINT_PAIR_COUNT - 1;
+  const assets = [];
+  const ambiguousAssets = [];
+  for (const [key, { identity, occurrence }] of new Map([
+    ...baseAssets,
+    ...candidateAssets,
+  ])) {
+    const baseAsset = baseAssets.get(key);
+    const candidateAsset = candidateAssets.get(key);
+    const baseStarts = baseAsset?.starts ?? 0;
+    const candidateStarts = candidateAsset?.starts ?? 0;
+    const starts = { identity, occurrence, baseStarts, candidateStarts };
+    if (
+      [baseStarts, candidateStarts].some(
+        (count) => count >= 2 && count < threshold,
+      )
+    ) {
+      ambiguousAssets.push(starts);
+      continue;
+    }
+    const baseBytes =
+      baseAsset && baseStarts >= threshold ? baseAsset.normalizedBytes : 0;
+    const candidateBytes =
+      candidateAsset && candidateStarts >= threshold
+        ? candidateAsset.normalizedBytes
+        : 0;
+    base.requests += Number(baseStarts >= threshold);
+    candidate.requests += Number(candidateStarts >= threshold);
+    base.encodedBytes += baseBytes;
+    candidate.encodedBytes += candidateBytes;
+    if (baseBytes !== candidateBytes)
+      assets.push({ ...starts, baseBytes, candidateBytes });
+  }
   const delta = {
     requests: candidate.requests - base.requests,
     encodedBytes: candidate.encodedBytes - base.encodedBytes,
   };
-  const threshold = Math.floor(pairs.length / 2) + 1;
-  const assets = [];
-  for (const key of new Set([
-    ...baseAssets.keys(),
-    ...candidateAssets.keys(),
-  ])) {
-    const baseAsset = baseAssets.get(key);
-    const candidateAsset = candidateAssets.get(key);
-    const baseBytes =
-      baseAsset && baseAsset.starts >= threshold
-        ? baseAsset.normalizedBytes
-        : 0;
-    const candidateBytes =
-      candidateAsset && candidateAsset.starts >= threshold
-        ? candidateAsset.normalizedBytes
-        : 0;
-    if (baseBytes === candidateBytes) continue;
-    const { identity, occurrence } = (baseAsset ?? candidateAsset)!;
-    assets.push({
-      identity,
-      occurrence,
-      baseStarts: baseAsset?.starts ?? 0,
-      candidateStarts: candidateAsset?.starts ?? 0,
-      baseBytes,
-      candidateBytes,
-    });
-  }
   return {
     base,
     candidate,
     delta,
     assets,
+    ambiguousAssets,
     threshold,
     ok: delta.requests <= 0 && delta.encodedBytes <= 0,
   };

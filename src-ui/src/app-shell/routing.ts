@@ -11,6 +11,7 @@ import {
   parseStationPath,
   stationSectionPath,
 } from '../views/station/station-sections';
+import { agentPagePath, isAgentPageTab } from './agent-routes';
 import { boardPath, parseBoardPath } from './board-route';
 import { APP_DESTINATION_REGISTRY } from './destination-registry';
 
@@ -151,6 +152,31 @@ export function getLegacyPathRedirect(path: string): string | null {
     return withParams(INBOX_PATH, keepParams(alertKeys));
   }
 
+  if (
+    pathname === '/registry/integrations' ||
+    pathname.startsWith('/registry/integrations/')
+  )
+    return '/customize/tools/new?from=list';
+  if (
+    pathname === '/registry/skills' ||
+    pathname.startsWith('/registry/skills/')
+  )
+    return '/skills?tab=browse';
+  const legacySkills = pathname.match(
+    /^\/(guidance|prompts|playbooks|manage\/prompts|commands)(?:\/(.*))?$/,
+  );
+  if (legacySkills) {
+    const params = new URLSearchParams(search);
+    if (
+      legacySkills[1] === 'commands' ||
+      params.get('tab') === 'commands' ||
+      params.get('filter') === 'commands'
+    )
+      params.set('filter', 'command');
+    if (params.get('tab') !== 'browse') params.delete('tab');
+    const selection = legacySkills[2] ? `/${legacySkills[2]}` : '';
+    return `/skills${selection}${params.size ? `?${params}` : ''}`;
+  }
   const canonicalConnection = canonicalConnectionPath(pathname);
   if (canonicalConnection && canonicalConnection !== pathname) {
     return preserveSearch(canonicalConnection);
@@ -177,11 +203,7 @@ export function getLegacyPathRedirect(path: string): string | null {
     return `${target}${canonicalSearch ? `?${canonicalSearch}` : ''}`;
   }
 
-  const redirectPrefix = (
-    legacyPrefix: string,
-    canonicalPrefix: string,
-    canonicalSearch?: string,
-  ) => {
+  const redirectPrefix = (legacyPrefix: string, canonicalPrefix: string) => {
     if (pathname !== legacyPrefix && !pathname.startsWith(`${legacyPrefix}/`)) {
       return null;
     }
@@ -189,12 +211,7 @@ export function getLegacyPathRedirect(path: string): string | null {
     // no second redirect.
     const rawSuffix = pathname.slice(legacyPrefix.length);
     const suffix = rawSuffix === '/' ? '' : rawSuffix;
-    const params = new URLSearchParams(canonicalSearch);
-    for (const [key, value] of new URLSearchParams(search)) {
-      params.append(key, value);
-    }
-    const mergedSearch = params.toString();
-    return `${canonicalPrefix}${suffix}${mergedSearch ? `?${mergedSearch}` : ''}`;
+    return preserveSearch(`${canonicalPrefix}${suffix}`);
   };
 
   // Registry is not a place. Each catalogue page that remains (skills, tool
@@ -248,9 +265,7 @@ export function getLegacyPathRedirect(path: string): string | null {
       `/customize/tools/${pathname.slice('/developer/mcp/'.length)}`,
     );
   }
-  const legacyAgentPath = pathname.match(
-    /^\/agents\/([^/]+)\/(?:tools|workflows)$/,
-  );
+  const legacyAgentPath = pathname.match(/^\/agents\/([^/]+)\/workflows$/);
   if (legacyAgentPath) {
     return preserveSearch(`/agents/${legacyAgentPath[1]}`);
   }
@@ -258,12 +273,8 @@ export function getLegacyPathRedirect(path: string): string | null {
   const prefixRedirects = [
     // Playbooks are Skills. The retired paths land on the surface that
     // absorbed them rather than on a tab that no longer exists.
-    ['/prompts', '/guidance', 'tab=skills'],
-    ['/playbooks', '/guidance', 'tab=skills'],
-    ['/skills', '/guidance', 'tab=skills'],
     ['/integrations', '/customize/tools'],
     ['/manage/agents', '/agents'],
-    ['/manage/prompts', '/guidance', 'tab=skills'],
     ['/manage/plugins', '/apps/library'],
     // Plugins and the Registry's Plugins catalogue are Apps' Library and
     // Discover; an installed plugin's link keeps its name.
@@ -271,16 +282,8 @@ export function getLegacyPathRedirect(path: string): string | null {
     ['/manage/integrations', '/customize/tools'],
     ['/manage/providers', '/customize/providers'],
   ] as const;
-  for (const [
-    legacyPrefix,
-    canonicalPrefix,
-    canonicalSearch,
-  ] of prefixRedirects) {
-    const redirect = redirectPrefix(
-      legacyPrefix,
-      canonicalPrefix,
-      canonicalSearch,
-    );
+  for (const [legacyPrefix, canonicalPrefix] of prefixRedirects) {
+    const redirect = redirectPrefix(legacyPrefix, canonicalPrefix);
     if (redirect) return redirect;
   }
 
@@ -347,8 +350,6 @@ export function decodeUrlSelection(
  * nor any tab renders no catalogue.
  */
 const CATALOGUE_PAGE_TABS = [
-  'skills',
-  'integrations',
   'layouts',
   'kits',
 ] as const satisfies readonly RegistryCatalogTab[];
@@ -388,34 +389,35 @@ export function resolveViewFromPath(
   }
 
   if (path.startsWith('/agents/')) {
-    // Preserve the historically accepted trailing-slash spelling while the
-    // registry owns the canonical exact route.
     if (path === '/agents/') return { type: 'agents' };
-    if (path === '/agents/new') {
-      return { type: 'agent-new' };
-    }
-    if (path.endsWith('/edit')) {
-      const slug = path.split('/')[2];
-      return { type: 'agent-edit', slug };
-    }
-    if (path !== '/agents') {
-      const slug = path.split('/')[2];
-      if (slug) {
-        return { type: 'agent-edit', slug };
-      }
-    }
-    return { type: 'not-found', path };
+    const [encodedSlug, segment, ...extra] = path
+      .slice('/agents/'.length)
+      .replace(/\/$/, '')
+      .split('/');
+    const slug = decodeUrlSelection(encodedSlug);
+    if (!slug || extra.length > 0) return { type: 'not-found', path };
+    if (slug === 'new')
+      return segment ? { type: 'not-found', path } : { type: 'agent-new' };
+    if (!segment || segment === 'edit') return { type: 'agent-edit', slug };
+    return isAgentPageTab(segment)
+      ? { type: 'agent-edit', slug, tab: segment }
+      : { type: 'not-found', path };
   }
 
-  if (path === '/guidance' || path.startsWith('/guidance/')) {
+  if (path === '/skills' || path.startsWith('/skills/')) {
     const params = new URLSearchParams(search);
     const tab = params.get('tab');
     const filter = params.get('filter');
     const selectedId = decodeUrlSelection(path.split('/')[2]);
     return {
       type: 'guidance',
-      ...(tab === 'skills' || tab === 'commands' ? { tab } : {}),
-      ...(filter === 'commands' ? { filter } : {}),
+      tab: tab === 'browse' ? 'browse' : 'skills',
+      ...(filter === 'command' ||
+      filter === 'written' ||
+      filter === 'added' ||
+      filter === 'apps'
+        ? { filter }
+        : {}),
       ...(selectedId ? { selectedId } : {}),
     };
   }
@@ -689,8 +691,12 @@ export function getPathForView(view: NavigationView): string | null {
     }
     case 'agents':
       return '/agents';
-    case 'guidance':
-      return `/guidance${view.selectedId ? `/${encodeURIComponent(view.selectedId)}` : ''}${view.tab ? `?tab=${view.tab}${view.filter ? `&filter=${view.filter}` : ''}` : ''}`;
+    case 'guidance': {
+      const query = new URLSearchParams();
+      if (view.tab === 'browse') query.set('tab', 'browse');
+      if (view.filter) query.set('filter', view.filter);
+      return `/skills${view.selectedId ? `/${encodeURIComponent(view.selectedId)}` : ''}${query.size ? `?${query}` : ''}`;
+    }
     case 'apps':
       return `/apps/${view.tab}`;
     case 'registry':
@@ -738,7 +744,7 @@ export function getPathForView(view: NavigationView): string | null {
     case 'agent-new':
       return '/agents/new';
     case 'agent-edit':
-      return `/agents/${view.slug}`;
+      return agentPagePath(view.slug, view.tab);
     case 'project-new':
       return '/projects/new';
     case 'task':
@@ -793,7 +799,6 @@ export function getParentView(view: NavigationView): NavigationView | null {
     // Top-level destinations: nothing above them to go up to.
     case 'agents':
     case 'customize':
-    case 'guidance':
     case 'apps':
     case 'developer':
     case 'schedule':
@@ -801,6 +806,10 @@ export function getParentView(view: NavigationView): NavigationView | null {
     case 'profile':
     case 'appearance':
       return null;
+    case 'guidance':
+      return view.selectedId
+        ? { type: 'guidance', filter: view.filter }
+        : { type: 'customize' };
     case 'agent-edit':
     case 'agent-new':
       return { type: 'agents' };
@@ -858,11 +867,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     // Customize › Tools, or Apps › Discover for layouts and kits, which have
     // no opener of their own on a direct load.
     case 'registry':
-      return view.tab === 'skills'
-        ? { type: 'guidance', tab: 'skills' }
-        : view.tab === 'integrations'
-          ? { type: 'connections-tools' }
-          : { type: 'apps', tab: 'discover' };
+      return { type: 'apps', tab: 'discover' };
     default:
       return null;
   }

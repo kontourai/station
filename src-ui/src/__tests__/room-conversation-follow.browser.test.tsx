@@ -48,10 +48,22 @@ const readerRow = (page: Page) =>
     return node
       ? {
           id: node.dataset.chatMessageKey,
-          offset: Math.round(node.getBoundingClientRect().top - top),
+          offset: node.getBoundingClientRect().top - top,
         }
       : null;
   });
+async function expectReaderAt(
+  page: Page,
+  anchor: NonNullable<Awaited<ReturnType<typeof readerRow>>>,
+) {
+  const current = await readerRow(page);
+  expect(current?.id).toBe(anchor.id);
+  // Browser scroll positions can snap to the nearest CSS pixel.
+  expect(
+    Math.abs((current?.offset ?? Infinity) - anchor.offset),
+  ).toBeLessThanOrEqual(1);
+}
+
 /** The rows that carry a New marker, by message id. */
 const unreadMarkers = (page: Page) =>
   scroller(page).evaluate((element) =>
@@ -104,12 +116,12 @@ test.each([
       await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(400);
       await settle(page);
       const before = await readerRow(page);
-      expect(before).not.toBeNull();
+      if (!before) throw new Error('No visible message after scrolling');
 
       // New messages arrive: the reader does not move; the count shows.
       await call(page, 'append', 3);
       await settle(page);
-      expect(await readerRow(page)).toEqual(before);
+      await expectReaderAt(page, before);
       await page
         .getByRole('button', { name: '3 new messages', exact: true })
         .waitFor();
@@ -118,7 +130,7 @@ test.each([
       await call(page, 'prepend', 30);
       await settle(page);
       await settle(page);
-      expect(await readerRow(page)).toEqual(before);
+      await expectReaderAt(page, before);
 
       // Momentum: a scroll long after the last input still moves the
       // reader's place, so the next arrival keeps them where they ended up.
@@ -128,11 +140,13 @@ test.each([
       });
       await settle(page);
       const drifted = await readerRow(page);
-      expect(drifted).not.toEqual(before);
+      if (!drifted)
+        throw new Error('No visible message after the second scroll');
+      expect(drifted.id).not.toBe(before.id);
       await call(page, 'append', 1);
       await settle(page);
       await settle(page);
-      expect(await readerRow(page)).toEqual(drifted);
+      await expectReaderAt(page, drifted);
 
       // Jump to latest returns to the end and clears the count.
       await page

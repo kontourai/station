@@ -1,13 +1,13 @@
-import {
-  observePeerRequestInstance,
-  requestInstanceKey,
-} from '@kontourai/station-contracts/attention-request-instance';
 // @vitest-environment jsdom
 
 import type {
   AttentionItem,
   AttentionProjection,
 } from '@kontourai/station-contracts/attention';
+import {
+  observePeerRequestInstance,
+  requestInstanceKey,
+} from '@kontourai/station-contracts/attention-request-instance';
 import {
   NOTIFICATION_STATUSES,
   type Notification,
@@ -18,6 +18,7 @@ import {
   setClientCredentialResolver,
   useClearNotificationActivityMutation,
 } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -755,7 +756,7 @@ test('an accepted exact approval recovers with controls and its link after omiss
   );
   const unavailable = 'That approval request is no longer available.';
 
-  fireEvent.click(await page.findByRole('button', { name: 'Allow once' }));
+  fireEvent.click(await page.findByRole('button', { name: 'Approve once' }));
   await bell.findByText('Allowed once.');
   view.completeAttentionRead({ ...attention, items: [] });
   expect(page.getByText(unavailable)).toBeTruthy();
@@ -765,7 +766,7 @@ test('an accepted exact approval recovers with controls and its link after omiss
   view.refresh();
   expect(page.queryByText(unavailable)).toBeNull();
   expect(
-    await screen.findAllByRole('button', { name: 'Allow once' }),
+    await screen.findAllByRole('button', { name: 'Approve once' }),
   ).toHaveLength(2);
   expect(screen.getAllByRole('button', { name: 'Deny' })).toHaveLength(2);
 });
@@ -805,7 +806,7 @@ test('a snoozed decision receipt keeps its Open chat link in place of Wake now',
   const row = { ...approval('paused'), requestReference: lifecycleReference };
   attention = { items: [row], pendingCount: 1 };
   const view = mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve once' }));
   await screen.findByText('Allowed once.');
   view.completeAttentionRead({
     items: [{ ...row, snoozedUntil: later }],
@@ -827,7 +828,7 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
   attention.items = [row];
   const view = mount(true);
   expect(
-    await screen.findAllByRole('button', { name: 'Allow once' }),
+    await screen.findAllByRole('button', { name: 'Approve once' }),
   ).toHaveLength(2);
   const legacy = {
     ...lifecycleMirror,
@@ -856,7 +857,7 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
   ];
   view.refresh();
   expect(
-    await screen.findAllByRole('button', { name: 'Allow once' }),
+    await screen.findAllByRole('button', { name: 'Approve once' }),
   ).toHaveLength(2);
   expect(screen.queryByText(legacy.title)).toBeNull();
   expect(
@@ -927,6 +928,7 @@ const matrixRequests = [
         taskId: 'fixture-task',
         ...lifecycleReference,
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
         callerCanRespond: true,
       },
     },
@@ -944,6 +946,7 @@ const matrixRequests = [
         taskId: 'fixture-task',
         requestId: lifecycleReference.requestId,
         requestType: 'approval',
+        allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
         callerCanRespond: true,
       },
     },
@@ -1164,6 +1167,7 @@ function matrixServer(
             state: 'open',
             reference: requestReference,
             requestType: 'approval',
+            allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
             provider: 'codex',
             title: 'Inspect report',
             decisionBody: 'cat reports/weekly.txt',
@@ -2082,7 +2086,7 @@ test.each(
       expect(screen.getByRole('alert').textContent).toContain(
         'alpha (Review sessions unreadable)',
       );
-    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(screen.queryByText('Review the completed change')).toBeNull();
     expect(

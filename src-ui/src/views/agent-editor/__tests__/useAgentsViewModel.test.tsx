@@ -15,21 +15,9 @@
  * is why no skill could be attached to anything on a fresh home.
  */
 
-import {
-  act,
-  fireEvent,
-  render as renderComponent,
-  renderHook,
-  screen,
-  waitFor,
-} from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../../../contexts/AgentsContext';
-import {
-  OPEN_NEW_CHAT_EVENT,
-  readNewChatIntent,
-} from '../../../lib/newChatIntent';
 
 const state = {
   agents: [] as AgentData[],
@@ -98,7 +86,9 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  StationHttpError: (await original<typeof import('@kontourai/station-sdk')>())
+    .StationHttpError,
   useEngineConnectionsQuery: () => ({ data: CONNECTIONS }),
   useModelConnectionsQuery: () => ({ data: MODEL_CONNECTIONS }),
   useAgentQuery: () => ({
@@ -251,71 +241,8 @@ test('a pending tools query does not prevent fresh agent detail from becoming ed
   expect(result.current.form.name).toBe('Writer');
 });
 
-test.each(['connection-broken', 'cli-missing'] as const)(
-  '%s repair from the Agents row opens its specific engine connection',
-  (kind) => {
-    state.agents = [
-      agent({
-        slug: 'opencode',
-        name: 'OpenCode',
-        available: false,
-        unavailableReason: 'OpenCode initialization timed out.',
-        unavailableFix: { kind, target: 'oc/work laptop' },
-        execution: { agentConnectionId: 'oc/work laptop' },
-      }),
-    ];
-    const { result } = render();
-    renderComponent(result.current.listItems[0].trailing);
-    fireEvent.click(screen.getByRole('button', { name: /^Set up OpenCode/ }));
-    expect(navigate).toHaveBeenCalledWith(
-      '/customize/engines/oc%2Fwork%20laptop',
-    );
-  },
-);
-
-test('Chat on a project-owned Agent carries its identity and project through the dock parser', () => {
-  state.agents = [
-    agent({
-      slug: 'project-helper',
-      name: 'Project Helper',
-      project: 'demo',
-      available: true,
-    }),
-  ];
-  const { result } = render();
-  const received: ReturnType<typeof readNewChatIntent>[] = [];
-  const listener = (event: Event) => {
-    received.push(readNewChatIntent(event));
-    event.preventDefault();
-  };
-  window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
-  try {
-    renderComponent(<>{result.current.listItems[0].trailing}</>);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Chat with Project Helper' }),
-    );
-    expect(received[0]?.selection).toEqual({
-      context: 'demo',
-      agentSlug: 'project-helper',
-    });
-  } finally {
-    window.removeEventListener(OPEN_NEW_CHAT_EVENT, listener);
-  }
-});
-
-describe('AC5 — a created Agent is in the list and selected, with no reload', () => {
-  test('shows the authored-agent empty state beneath engine-only rows', () => {
-    state.agents = [
-      agent({ slug: 'codex', name: 'Codex', engineDefault: true }),
-    ];
-    const { result } = render();
-    expect(renderToStaticMarkup(result.current.emptyContent)).toContain(
-      'No agents of your own yet',
-    );
-    expect(result.current.listItems).toHaveLength(1);
-  });
-
-  test('an explicitly broken provider blocks Create and keyboard save', async () => {
+describe('creating and opening an agent', () => {
+  test('an explicitly broken provider refuses Create with an actionable error', async () => {
     MODEL_CONNECTIONS.push({
       id: 'broken-model',
       kind: 'model',
@@ -329,7 +256,6 @@ describe('AC5 — a created Agent is in the list and selected, with no reload', 
     const { result } = render();
     act(() => {
       result.current.handleNew();
-      result.current.handleStartWithModel();
       result.current.setForm((form) => ({
         ...form,
         slug: 'writer',
@@ -342,11 +268,13 @@ describe('AC5 — a created Agent is in the list and selected, with no reload', 
       }));
     });
 
-    expect(result.current.createBlocked).toBe(true);
     await act(async () => {
       await result.current.handleSave();
     });
     expect(createAgent).not.toHaveBeenCalled();
+    expect(result.current.error).toBe(
+      'Choose a ready engine or provider under Runs on.',
+    );
   });
 
   test('the created slug comes from the response, not the typed form', async () => {
@@ -385,67 +313,6 @@ describe('AC5 — a created Agent is in the list and selected, with no reload', 
       }),
     );
   });
-
-  test('the refreshed catalog renders the new row without a reload', async () => {
-    const { result, rerender } = render();
-    expect(result.current.listItems).toHaveLength(0);
-    // What the create mutation's `['agents']` invalidation delivers.
-    state.agents = [
-      agent({ slug: 'writer', name: 'Writer', engineId: 'station' }),
-    ];
-    rerender();
-    await waitFor(() =>
-      expect(result.current.listItems.map((item) => item.id)).toEqual([
-        'writer',
-      ]),
-    );
-  });
-});
-
-/**
- * archive#3741: the required marker and the Create gate read one derivation
- * of "this engine needs an authored prompt", so a field can never be unmarked
- * and still refuse — nor marked and then accepted as empty.
- */
-describe('the prompt requirement is one view-model derivation (archive#3741)', () => {
-  test.each([
-    ["Station's engine", 'model', 'helper', true],
-    [
-      "the reserved station Agent on Station's engine",
-      'model',
-      'station',
-      false,
-    ],
-    ['an engine that delivers its own prompt (Claude)', 'cli', 'helper', false],
-  ] as const)(
-    '%s: the marker and the Create gate agree',
-    (_label, start, slug, required) => {
-      const { result } = render();
-      act(() => {
-        result.current.handleNew();
-        if (start === 'model') result.current.handleStartWithModel();
-        else result.current.handleStartWithCli();
-        result.current.setForm((form) => ({
-          ...form,
-          slug,
-          name: 'Helper',
-          prompt: '',
-          execution: {
-            ...form.execution,
-            ...(start === 'cli' ? { agentConnectionId: 'claude' } : {}),
-          },
-        }));
-      });
-
-      expect(result.current.promptIsRequired).toBe(required);
-      expect(result.current.createBlocked).toBe(required);
-
-      act(() => {
-        result.current.setForm((form) => ({ ...form, prompt: 'Be helpful.' }));
-      });
-      expect(result.current.createBlocked).toBe(false);
-    },
-  );
 });
 
 describe('AC5 — a tools read that lands mid-activation is a wait, not an error', () => {
@@ -983,8 +850,6 @@ describe('persisted detail remains authoritative while the collection reconciles
     expect(result.current.dirty).toBe(true);
     select.mockClear();
 
-    act(() => result.current.handleSelect('agent-b'));
-    expect(select).toHaveBeenCalledExactlyOnceWith('agent-b');
     act(() => result.current.handleNew());
     expect(select).toHaveBeenLastCalledWith('new');
     // Still the loaded record until the navigation is admitted.
@@ -1327,9 +1192,10 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       await result.current.handleSave();
     });
 
-    expect(result.current.error).toBe(
-      'Change the built-in Agent engine in Settings, then save your changes again.',
-    );
+    expect(result.current.saveState).toMatchObject({
+      kind: 'refused',
+      said: 'Change the built-in Agent engine in Settings, then save your changes again.',
+    });
   });
 
   // #2708 A-3a: a save refused by the validation middleware, as the REAL
@@ -1356,7 +1222,10 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       await result.current.handleSave();
     });
 
-    expect(result.current.error).toBe('Name must not be empty.');
+    expect(result.current.saveState).toMatchObject({
+      kind: 'refused',
+      said: 'Name must not be empty.',
+    });
   });
 
   test('a refused delete shows the reason from the real agent fetcher', async () => {
@@ -1391,6 +1260,7 @@ async function realValidationRefusal(
       JSON.stringify({
         success: false,
         error: 'Validation failed',
+        persisted: false,
         details: { formErrors: [], fieldErrors: { [field]: [reason] } },
       }),
       { status: 400, headers: { 'content-type': 'application/json' } },

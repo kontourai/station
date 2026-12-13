@@ -66,6 +66,10 @@ the top, so the screen underneath still shows. Its body reads at body size in
 the page's ink. A dialog that wants another phone shape owns it in its own
 sheet class.
 
+Use `startFull` on a dismissible `Dialog` whose phone form should open at full
+height with its footer visible. Its body scrolls within the docked sheet.
+[Initial Full height stylesheet](../../src-ui/src/components/ResponsiveDialogSurface.css).
+
 The `Dialog` body is a keyboard stop only while its content overflows it, so a
 short confirmation tabs through its own controls and a long body can still be
 scrolled from the keyboard. It follows the content as it changes, including a
@@ -553,7 +557,9 @@ labelled actions. A `PageRow` takes the same chip in its
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),
-which the dock header's More menu also uses. It is placed from measured
+which the dock header's More menu also uses. A creation menu can use its
+primary caret trigger, as **New skill** does. The page header gives that
+trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its

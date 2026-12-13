@@ -195,11 +195,12 @@ function ExactRequestDecisionRow({
   const openRequest = result?.state === 'open' ? result : undefined;
   const evidence = conversationRow
     ? openRequest?.body
-    : openRequest?.decisionBody;
+    : (decision.contentPreview ?? openRequest?.decisionBody);
   const command =
     typeof evidence === 'string' && evidence.trim() ? evidence : undefined;
   const canShowDecision =
     openRequest?.canRespond &&
+    !!openRequest.allowedDecisions?.length &&
     !openRequest.requiresAnswers &&
     answer.answerAllowed;
   return (
@@ -290,7 +291,15 @@ function ExactDecisionControls({
   }, [expanded]);
   const body: InputRequestDecisionBody = {
     kind: 'decision',
-    options: command ? [DENY, ALLOW_ONCE] : [DENY],
+    options: (detail.allowedDecisions ?? []).flatMap(
+      (choice): InputRequestDecisionBody['options'] => {
+        if (choice.decision === 'decline')
+          return [{ ...DENY, label: choice.label }];
+        if (choice.decision === 'accept' && command)
+          return [{ ...ALLOW_ONCE, label: choice.label }];
+        return [];
+      },
+    ),
   };
   return (
     <>
@@ -351,12 +360,13 @@ function ExactDecisionControls({
               chosen={
                 decision.response.variables === 'decline' ? 'deny' : 'once'
               }
-              allowOnceDisabled={clamped && !expanded}
+              allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
               onChoose={(choice) => {
                 if (choice === 'deny') onDecision('decline');
                 const shown = commandRef.current;
                 if (
                   choice === 'once' &&
+                  decision.canApprove &&
                   command &&
                   shown &&
                   (expanded || shown.scrollHeight <= shown.clientHeight)

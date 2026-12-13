@@ -144,58 +144,93 @@ describe('cold Home comparison', () => {
       sizeOf,
     );
 
-  it('charges an identity at four starts and ignores a three-start boundary asset', () => {
-    const base = sample(['/entry-12345678.js', 100]);
-    const candidate = sample(['/entry-abcdefab.js', 100]);
-    const boundary = ['/boundary.js', 20] as const;
-    const result = summarize(
-      Array(7).fill(base),
-      Array.from({ length: 7 }, (_, i) =>
-        i < 3 ? sample(['/entry-abcdefab.js', 100], [...boundary]) : candidate,
-      ),
-    );
-    expect(result.ok).toBe(true);
+  it('excludes a 3-to-6 start swing seen on identical hosted builds', () => {
+    const samples = (starts: number) =>
+      Array.from({ length: 7 }, (_, index) =>
+        index < starts
+          ? sample(['/entry.js', 100], ['/outboundQueueLease.js', 588])
+          : sample(['/entry.js', 100]),
+      );
+    const result = summarize(samples(3), samples(6));
     expect(result.delta).toEqual({ requests: 0, encodedBytes: 0 });
-    expect(
-      result.candidate.assets.find(
-        ({ identity }) => identity === '/boundary.js',
-      )?.starts,
-    ).toBe(3);
-
-    const regressed = summarize(
-      Array(7).fill(base),
-      Array.from({ length: 7 }, (_, i) =>
-        i < 4 ? sample(['/entry-abcdefab.js', 100], [...boundary]) : candidate,
-      ),
-    );
-    expect(regressed.ok).toBe(false);
-    expect(regressed.delta).toEqual({ requests: 1, encodedBytes: 20 });
-    expect(regressed.assets).toEqual([
+    expect(result.ok).toBe(true);
+    expect(result.ambiguousAssets).toEqual([
       {
-        identity: '/boundary.js',
+        identity: '/outboundQueueLease.js',
         occurrence: 1,
-        baseStarts: 0,
-        candidateStarts: 4,
-        baseBytes: 0,
-        candidateBytes: 20,
+        baseStarts: 3,
+        candidateStarts: 6,
       },
     ]);
   });
 
-  it('charges a repeated early request only if the repeat also reaches the threshold', () => {
+  it.each([2, 5])(
+    'reports a candidate-only ambiguous asset at %i starts and excludes its cost',
+    (starts) => {
+      const result = summarize(
+        Array(7).fill(sample(['/entry-12345678.js', 100])),
+        Array.from({ length: 7 }, (_, index) =>
+          index < starts
+            ? sample(['/entry-abcdefab.js', 100], ['/boundary.js', 20])
+            : sample(['/entry-abcdefab.js', 100]),
+        ),
+      );
+      expect(result.ok).toBe(true);
+      expect(result.delta).toEqual({ requests: 0, encodedBytes: 0 });
+      expect(result.ambiguousAssets).toEqual([
+        {
+          identity: '/boundary.js',
+          occurrence: 1,
+          baseStarts: 0,
+          candidateStarts: starts,
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    [0, 7, 1],
+    [1, 6, 1],
+    [6, 1, -1],
+  ])(
+    'charges a clear %i-to-%i change in early starts',
+    (baseStarts, candidateStarts, delta) => {
+      const samples = (starts: number) =>
+        Array.from({ length: 7 }, (_, index) =>
+          index < starts
+            ? sample(['/entry.js', 100], ['/early.js', 20])
+            : sample(['/entry.js', 100]),
+        );
+      const result = summarize(samples(baseStarts), samples(candidateStarts));
+      expect(result.ok).toBe(delta <= 0);
+      expect(result.delta).toEqual({
+        requests: delta,
+        encodedBytes: 20 * delta,
+      });
+      expect(result.ambiguousAssets).toEqual([]);
+      expect(result.assets).toEqual([
+        {
+          identity: '/early.js',
+          occurrence: 1,
+          baseStarts,
+          candidateStarts,
+          baseBytes: delta === -1 ? 20 : 0,
+          candidateBytes: delta === 1 ? 20 : 0,
+        },
+      ]);
+    },
+  );
+
+  it('charges a repeat request independently when it starts early in six samples', () => {
     const base = sample(['/entry.js', 100]);
     const repeated = sample(['/entry.js', 100], ['/entry.js', 100]);
     const result = summarize(Array(7).fill(base), [
       base,
-      repeated,
-      repeated,
-      repeated,
-      base,
-      repeated,
-      base,
+      ...Array(6).fill(repeated),
     ]);
     expect(result.ok).toBe(false);
     expect(result.delta).toEqual({ requests: 1, encodedBytes: 100 });
+    expect(result.assets[0]?.occurrence).toBe(2);
   });
 
   it('fails on bytes alone when the same number of requests starts', () => {
@@ -207,9 +242,10 @@ describe('cold Home comparison', () => {
     expect(result.delta).toEqual({ requests: 0, encodedBytes: 1 });
   });
 
-  it('requires at least one pair', () => {
-    expect(() => compareFirstPaint([], sizeOf, sizeOf)).toThrow(
-      'complete pairs',
+  it('rejects an incomplete set of seven pairs', () => {
+    const entry = sample(['/entry.js', 100]);
+    expect(() => summarize(Array(6).fill(entry), Array(6).fill(entry))).toThrow(
+      '7 complete pairs',
     );
   });
 });

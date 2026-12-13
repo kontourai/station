@@ -4309,6 +4309,8 @@ describe('CodexAdapter', () => {
     await flushIo();
     const opened = await nextEvent(iterator, 'request.opened');
 
+    expect(opened.payload).toMatchObject({ approvalOnceUnavailable: true });
+
     await adapter.respondToRequest(
       'thread-elicitation-data',
       opened.requestId,

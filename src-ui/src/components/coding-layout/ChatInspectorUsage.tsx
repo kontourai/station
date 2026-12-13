@@ -74,7 +74,7 @@ export function ChatInspectorUsage({
           <dd>
             {weeklyRemaining === undefined
               ? 'Not reported'
-              : `${weeklyRemaining}% left`}
+              : `${weeklyRemaining}% week left`}
           </dd>
         </div>
       </dl>

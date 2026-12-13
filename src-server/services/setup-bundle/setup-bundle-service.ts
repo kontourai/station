@@ -754,10 +754,13 @@ export class SetupBundleService {
         !!existing,
         reason,
         () =>
-          scheduler.createJob(
-            { name, ...update, target, createdBy: creator },
-            { initiallyDisabled: true },
-          ),
+          scheduler.createJob({
+            name,
+            ...update,
+            target,
+            createdBy: creator,
+            enabled: false,
+          }),
         () =>
           scheduler.editJob(
             name,

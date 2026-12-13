@@ -182,6 +182,8 @@ export type ChatContentPart = {
   approvalToolName?: string;
   /** #2915: see `MessagePart.approvalSessionGrant`. */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: import('@kontourai/station-contracts/input-request').AllowedApprovalDecision[];
   /** See `MessagePart.approvalServerGrant`. */
   approvalServerGrant?: ToolRequestServerGrant;
   /** See `MessagePart.approvalRuleGrant`. */

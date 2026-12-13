@@ -2,6 +2,7 @@ import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/mode
 import {
   type Notification,
   notificationSessionHref,
+  publishedNotificationActions,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
 import { useNotificationActionMutation } from '@kontourai/station-sdk';
@@ -91,7 +92,7 @@ export function NotificationHistoryItem({
     typeof rawLink === 'string' && parseOpenTarget(rawLink)
       ? rawLink
       : undefined;
-  const declaredAction = notification.actions?.[0];
+  const declaredAction = publishedNotificationActions(notification)[0];
   const scheduler =
     notification.source === 'scheduler' &&
     ['job-failure', 'external-monitor', 'scheduler-unhealthy'].includes(

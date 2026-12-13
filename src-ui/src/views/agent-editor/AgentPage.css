@@ -1,0 +1,116 @@
+.agent-page__panel:focus,
+.agent-page__panel [tabindex="-1"]:focus,
+.agent-page__mobile-actions:focus,
+.agent-page__mobile-actions [tabindex="-1"]:focus {
+  outline: none;
+}
+
+.agent-page__save-refusal {
+  border-radius: var(--st-radius-card);
+  background: var(--st-danger-soft);
+  color: var(--st-on-soft);
+}
+
+.agent-page__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.agent-page__name > span {
+  overflow-wrap: anywhere;
+}
+
+.agent-page__rename {
+  min-inline-size: var(--touch-target-min, 0px);
+}
+
+.agent-inline-editor .editor__lock-btn {
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.agent-page__name > input {
+  width: min(100%, 22rem);
+  font: inherit;
+}
+
+.editor-icon-row > .control--input {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-page__summary {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-overview__parts {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--k-space-2) var(--k-space-3);
+}
+
+.agent-overview .agent-overview__parts > .page-row {
+  padding-block: var(--k-space-2);
+  border: 0;
+}
+
+.agent-overview__part-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.agent-page__tool-row--mobile .page-row__aside,
+.agent-page__tool-row--mobile .page-row__control,
+.agent-page__tool-row--mobile .segmented,
+.agent-page__tool-posture--mobile,
+.agent-page__tool-posture--mobile select {
+  width: 100%;
+}
+
+.agent-create__start {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.agent-create__start .segmented__option {
+  min-inline-size: max-content;
+}
+
+.agent-create-overlay--mobile.responsive-surface-overlay {
+  padding: 0;
+}
+
+.agent-create--mobile.station-dialog {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+.agent-overview__action {
+  font-size: var(--k-text-sm);
+}
+
+.agent-page__tool-action.inline-link {
+  font-size: var(--k-text-sm);
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.agent-page__tool-action:disabled {
+  color: var(--k-text-muted);
+  cursor: default;
+}
+
+.agent-page__tool-action + .agent-page__tool-action {
+  margin-inline-start: var(--k-space-3);
+}

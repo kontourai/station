@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-contracts/http';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Locator } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { openCodingView } from './helpers/coding-stack';
@@ -422,6 +423,7 @@ test.describe('Orchestration Chat Flow', () => {
         method: 'request.opened',
         requestId: 'req-1',
         requestType: 'permission',
+        allowedDecisions: approvalDecisions({ singleCallApproval: true }),
         title: 'Approve permissions',
         description: 'Needs network access',
         payload: {
@@ -729,6 +731,9 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: requestEventId,
           requestId,
           requestType: 'permission',
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow for this session',
+          }),
           title: 'Approve command',
           payload: {
             toolName: 'shell_exec',
@@ -985,6 +990,9 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: requestEventId,
           requestId,
           requestType: 'permission',
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow for this session',
+          }),
           title: 'Approve command',
           payload: {
             toolName: 'shell_exec',
@@ -1169,6 +1177,7 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: 'evt-req-rtl',
           requestId: 'req-rtl',
           requestType: 'approval',
+          allowedDecisions: approvalDecisions({ singleCallApproval: true }),
           title: 'Approve command',
           payload: {
             toolName: 'Bash',

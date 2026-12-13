@@ -27,6 +27,7 @@ import {
   type useChatInspectorLineage,
 } from './ChatInspectorLineage';
 import { ChatInspectorUsage } from './ChatInspectorUsage';
+import { useWorkingTreeLineCounts } from './DiffPanel';
 
 export interface ChatInspectorData {
   conversationId: string;
@@ -37,6 +38,7 @@ export interface ChatInspectorData {
   station?: StationConnection;
   agent?: string;
   engine?: string;
+  provider?: string;
   model?: string;
   effort?: string;
   where?: string;
@@ -119,13 +121,18 @@ function Running({
   data,
   details,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   onOpenChanges: () => void;
 }) {
   const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
+  const counts = useWorkingTreeLineCounts(
+    git?.isRepo && git.changes.length ? checkout : undefined,
+  );
   const facts = [
     ['Agent', data.agent],
     ['Engine', data.engine && (engineDisplayLabel(data.engine) ?? data.engine)],
@@ -153,6 +160,7 @@ function Running({
         <Button size="sm" variant="ghost" onClick={onOpenChanges}>
           {git.changes.length} changed{' '}
           {git.changes.length === 1 ? 'file' : 'files'}
+          {counts && ` · +${counts.additions} −${counts.deletions}`}
         </Button>
       )}
     </>
@@ -176,9 +184,33 @@ function Checks({ conversationId }: { conversationId?: string }) {
     return <Empty variant="compact" label="Nothing linked yet" />;
   return (
     <ul className="chat-inspector__list">
-      {links.data.links.map((link) => (
-        <li key={linkKey(link)}>{linkedPullRequestDescription(link)}</li>
-      ))}
+      {links.data.links.map((link) => {
+        const status =
+          link.status.state === 'current' ? link.status : undefined;
+        const url = status?.url;
+        return (
+          <li key={linkKey(link)}>
+            <span>{linkedPullRequestDescription(link)}</span>
+            {status?.changedFiles !== undefined &&
+              status.additions !== undefined &&
+              status.deletions !== undefined && (
+                <span>
+                  {' · '}
+                  {status.changedFiles} files +{status.additions} −
+                  {status.deletions}
+                </span>
+              )}
+            {url && /^https?:\/\//i.test(url) && (
+              <>
+                {' · '}
+                <a href={url} target="_blank" rel="noreferrer">
+                  Open pull request #{link.ref}
+                </a>
+              </>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -188,7 +220,9 @@ export function ChatInspectorDetails({
   details,
   history,
   onOpenChanges,
+  checkout,
 }: {
+  checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   history: ReturnType<typeof useChatInspectorLineage>;
@@ -205,7 +239,12 @@ export function ChatInspectorDetails({
   );
   const sections = {
     running: (
-      <Running data={data} details={details} onOpenChanges={onOpenChanges} />
+      <Running
+        data={data}
+        details={details}
+        checkout={checkout}
+        onOpenChanges={onOpenChanges}
+      />
     ),
     lineage: <InspectorLineage lineage={data.lineage} history={history} />,
     usage:

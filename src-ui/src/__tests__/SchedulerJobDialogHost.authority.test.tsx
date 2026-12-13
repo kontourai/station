@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SchedulerJobDialogHost } from '../components/scheduler/SchedulerJobDialogHost';
 import { bannerStore } from '../contexts/banner-store';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { schedulerJobDialogStore } from '../contexts/scheduler-job-dialog-store';
 
@@ -40,6 +41,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   // A host that has not advertised chat automations: the form's file run.
   useScheduledConversationTargetCapability: () => ({ data: false }),
   useSchedulerJobDisplayNameCapability: () => ({ data: true }),
+  useProjectsQuery: () => ({ data: [], isSuccess: true }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useAgentsQuery: () => ({
     data: inputs.agents,
     isSuccess: true,
@@ -111,8 +114,10 @@ afterEach(() => {
 
 test('changing captured authority closes the mounted draft and does not reopen it', async () => {
   schedulerJobDialogStore.open({ authority: inputs.authority });
-  const view = render(<SchedulerJobDialogHost />);
-  fireEvent.change(screen.getByLabelText('Name'), {
+  const view = render(<SchedulerJobDialogHost />, {
+    wrapper: NavigationProvider,
+  });
+  fireEvent.change(await screen.findByLabelText('Name'), {
     target: { value: 'private draft' },
   });
   inputs.authority = { ...inputs.authority, authorityKey: 'b' };
@@ -130,8 +135,10 @@ test('a late save callback from the old mounted form cannot close a newer draft'
     authority: inputs.authority,
     prefill: { name: 'old', prompt: 'old instructions' },
   });
-  render(<SchedulerJobDialogHost />);
-  fireEvent.click(screen.getByRole('button', { name: 'Create automation' }));
+  render(<SchedulerJobDialogHost />, { wrapper: NavigationProvider });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Create automation' }),
+  );
   expect(inputs.add).toHaveBeenCalledOnce();
   const oldSuccess = inputs.add.mock.calls[0]?.[1].onSuccess;
   act(() =>
@@ -145,7 +152,7 @@ test('a late save callback from the old mounted form cannot close a newer draft'
   // before the newer draft is checked.
   await act(async () => oldSuccess());
   expect(screen.getByLabelText('Name')).toHaveProperty('value', 'new');
-  expect(screen.getByLabelText('Instructions')).toHaveProperty(
+  expect(screen.getByLabelText('What should it do?')).toHaveProperty(
     'value',
     'new instructions',
   );
@@ -166,12 +173,14 @@ test('editing broken A stays in repair while ready B exists, then restores A and
     enabled: true,
   };
   schedulerJobDialogStore.open({ authority: inputs.authority, job });
-  const view = render(<SchedulerJobDialogHost />);
-  fireEvent.change(screen.getByLabelText('Instructions'), {
+  const view = render(<SchedulerJobDialogHost />, {
+    wrapper: NavigationProvider,
+  });
+  fireEvent.change(await screen.findByLabelText('What should it do?'), {
     target: { value: 'edited instructions' },
   });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+    await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
     expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
@@ -188,14 +197,14 @@ test('editing broken A stays in repair while ready B exists, then restores A and
   expect(inputs.refetch).not.toHaveBeenCalled();
   inputs.reconciling = false;
   view.rerender(<SchedulerJobDialogHost />);
-  await screen.findByRole('button', { name: 'Save Changes' });
+  await screen.findByRole('button', { name: 'Save changes' });
   expect(navigationStore.getSnapshot().pathname).toBe('/automations');
-  expect(screen.getByLabelText('Instructions')).toHaveProperty(
+  expect(screen.getByLabelText('What should it do?')).toHaveProperty(
     'value',
     'edited instructions',
   );
   expect(screen.getByRole('button', { name: /Agent A/ })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(inputs.edit.mock.calls[0]?.[0]).toEqual({
     target: 'edit-a',
     prompt: 'edited instructions',
@@ -208,9 +217,11 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
     authority: inputs.authority,
     prefill: { name: 'new-a', prompt: 'retained instructions' },
   });
-  const view = render(<SchedulerJobDialogHost />);
+  const view = render(<SchedulerJobDialogHost />, {
+    wrapper: NavigationProvider,
+  });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+    await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
   );
   await waitFor(() =>
     expect(navigationStore.getSnapshot().pathname).toBe('/customize/providers'),
@@ -228,7 +239,7 @@ test('a reconciling final read refreshes unchanged snapshots until a current cat
   expect(
     screen.getByRole('button', { name: 'Create automation' }),
   ).toHaveProperty('disabled', true);
-  expect(screen.getByLabelText('Instructions')).toHaveProperty(
+  expect(screen.getByLabelText('What should it do?')).toHaveProperty(
     'value',
     'retained instructions',
   );
@@ -276,16 +287,16 @@ test('an edit cannot save while its setup destination is waiting for navigation 
     enabled: true,
   };
   schedulerJobDialogStore.open({ authority: inputs.authority, job });
-  render(<SchedulerJobDialogHost />);
+  render(<SchedulerJobDialogHost />, { wrapper: NavigationProvider });
   const unregister = navigationStore.registerNavigationGuard(
     Symbol('hold setup'),
     () => {},
   );
   try {
     fireEvent.click(
-      screen.getByRole('button', { name: 'Repair this agent’s setup' }),
+      await screen.findByRole('button', { name: 'Repair this agent’s setup' }),
     );
-    const save = screen.getByRole('button', { name: 'Save Changes' });
+    const save = screen.getByRole('button', { name: 'Save changes' });
     expect((save as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(save);
     expect(inputs.edit).not.toHaveBeenCalled();

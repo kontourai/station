@@ -14,6 +14,7 @@ import type { BoardReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type {
+  AllowedApprovalDecision,
   InputRequestForm,
   InputRequestRecord,
   InputRequestUrl,
@@ -34,6 +35,7 @@ import type {
   ToolRequestServerGrant,
   ToolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
+import type { AgentPageTab } from './app-shell/agent-routes';
 import type { ChatStationBindingV1 } from './connections/station-connection';
 import type {
   ChatActivityHint,
@@ -288,6 +290,8 @@ export interface ChatMessage {
     approvalToolName?: string;
     /** #2915: see `MessagePart.approvalSessionGrant`. */
     approvalSessionGrant?: ToolRequestSessionGrant;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     /** See `MessagePart.approvalServerGrant`. */
     approvalServerGrant?: ToolRequestServerGrant;
     /** See `MessagePart.approvalRuleGrant`. */
@@ -627,6 +631,8 @@ export type StationSection =
   | 'stations'
   | 'saved';
 
+export type SkillFilter = 'written' | 'added' | 'apps' | 'command';
+
 export type NavigationView =
   | { type: 'home' }
   | { type: 'chats'; chatId?: string; usage?: true }
@@ -635,15 +641,13 @@ export type NavigationView =
   | {
       type: 'agent-edit';
       slug: string;
-      initialTab?: 'basic' | 'tools' | 'commands' | 'skills' | 'connection';
+      tab?: AgentPageTab;
     }
   | {
       type: 'guidance';
-      tab?: 'skills' | 'commands';
-      /** Narrows the Skills list; see `views/guidance-tab.ts`. */
-      filter?: 'commands';
+      tab?: 'skills' | 'browse';
+      filter?: SkillFilter;
       selectedId?: string;
-      redirectFromAlias?: boolean;
     }
   /** The Customize page's landing. Its items keep their own view types. */
   | { type: 'customize' }

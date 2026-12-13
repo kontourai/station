@@ -1,0 +1,13 @@
+/* Initial Full height until the gesture measures the panel. */
+.responsive-surface-overlay[data-sheet-start-full] > .responsive-surface-panel {
+  height: calc(
+    var(--responsive-visual-viewport-height) -
+    var(--safe-top) -
+    var(--k-space-4)
+  ) !important;
+  max-height: calc(
+    var(--responsive-visual-viewport-height) -
+    var(--safe-top) -
+    var(--k-space-4)
+  ) !important;
+}

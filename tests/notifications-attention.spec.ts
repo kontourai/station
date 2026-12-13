@@ -203,7 +203,7 @@ test.describe('Inbox with persisted Station updates', () => {
 
 async function allowAfterReading(scope: Page | Locator) {
   const approval = scope.getByRole('button', {
-    name: 'Allow once',
+    name: 'Approve once',
     exact: true,
   });
   const expand = scope.getByRole('button', { name: 'Show all', exact: true });
@@ -220,9 +220,58 @@ async function allowAfterReading(scope: Page | Locator) {
 // managed app. These cases exercise the browser command and stale-event guard
 // together, without an external account or a second runtime authority.
 for (const viewport of [
-  { label: 'desktop', width: 1280, height: 900 },
+  { label: 'desktop', width: 1440, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
 ]) {
+  test(`inline exact request waits for full bound content on ${viewport.label}`, async ({
+    page,
+  }, testInfo) => {
+    const { exactRequestBackend } = await import(
+      './helpers/exact-request-backend'
+    );
+    const backend = await exactRequestBackend(
+      page,
+      testInfo.outputPath('exact-spilled-request.sqlite'),
+      { spilled: true },
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/content-binding', async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    try {
+      await page.setViewportSize(viewport);
+      await expect.poll(() => backend.current().state).toBe('found');
+      await page.goto('/inbox');
+      const request = page.getByTestId('exact-request-inline');
+      const approve = request.getByRole('button', {
+        name: 'Approve once',
+        exact: true,
+      });
+      await expect(approve).toBeHidden();
+      await expect(request.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      expect(backend.effects).toEqual([]);
+
+      release();
+      await expect(
+        request.getByText(/Complete fixture tool content/),
+      ).toBeVisible();
+      const showAll = request.getByRole('button', { name: 'Show all' });
+      if (await showAll.isVisible()) await showAll.click();
+      await expect(approve).toBeEnabled();
+      await approve.click();
+      await expect
+        .poll(() => backend.effects)
+        .toEqual([{ requestId: 'browser-request', decision: 'accept' }]);
+    } finally {
+      release();
+      await backend.close();
+    }
+  });
+
   test(`the inline exact request records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {

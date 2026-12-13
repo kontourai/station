@@ -1,8 +1,10 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useState } from 'react';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import { EngineMcpStatusPanel } from '../conversation-stats/EngineMcpStatusPanel';
+import { LockGlyph } from '../icons/Glyph';
 import {
   ChatInspectorAccount,
   type ChatInspectorData,
@@ -18,12 +20,20 @@ export function ChatInspectorSetup({
   const [copyStatus, setCopyStatus] = useState('');
   const configuration = details.details;
   const directory = details.workspace?.directory;
+  const git = details.gitStatus;
+  const provider = data.provider ?? data.engine;
+  const accountAudience = provider
+    ? (engineDisplayLabel(provider) ?? data.engine)
+    : undefined;
   const account = (label?: string) => (
     <dl className="chat-inspector__facts">
       <div>
         <dt>Account</dt>
-        <dd>{label ?? 'Not reported'}</dd>
-        <dd>Change the engine’s account in Customize → Engines.</dd>
+        <dd>
+          <LockGlyph /> {label ?? 'Not reported'}
+          {accountAudience && <p>Same for every {accountAudience} chat.</p>}
+          <p>Change in Customize → Engines.</p>
+        </dd>
       </div>
     </dl>
   );
@@ -89,7 +99,10 @@ export function ChatInspectorSetup({
       {directory && (
         <section>
           <h3>Folder</h3>
-          <p title={directory}>{details.workspace?.projectName ?? directory}</p>
+          <p title={directory}>
+            {details.workspace?.projectName ?? directory}
+            {git?.isRepo && git.branch ? ` · ${git.branch}` : ''}
+          </p>
           <p>Set when the chat started.</p>
           <Button
             variant="ghost"
@@ -126,8 +139,11 @@ export function ChatInspectorSetup({
         )}
       </section>
       {configuration?.goalSessionId &&
-        ['codex', 'muse'].includes(data.engine ?? '') && (
-          <SessionGoalControl sessionId={configuration.goalSessionId} />
+        (provider === 'codex' || provider === 'muse') && (
+          <SessionGoalControl
+            sessionId={configuration.goalSessionId}
+            inInspector
+          />
         )}
       <section>
         <h3>Display · All chats</h3>

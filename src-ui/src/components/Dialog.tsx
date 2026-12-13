@@ -87,6 +87,7 @@ interface DialogProps {
   ariaDescribedBy?: string;
   dismissible?: boolean;
   historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
+  startFull?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
   returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
@@ -153,6 +154,7 @@ export function Dialog({
   ariaDescribedBy,
   dismissible,
   historyMode,
+  startFull,
   initialFocusRef,
   initialFocusPolicy,
   returnFocusTarget,
@@ -175,6 +177,7 @@ export function Dialog({
       ariaDescribedBy={ariaDescribedBy}
       dismissible={dismissible}
       historyMode={historyMode}
+      startFull={startFull}
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}

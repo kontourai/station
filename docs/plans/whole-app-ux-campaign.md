@@ -56,7 +56,7 @@ IDs below let results survive thread/context changes without copying live status
 ### Routes, panes and settings
 
 The [destination registry](../../src-ui/src/app-shell/destination-registry.ts) owns
-root destinations and advertisement. Include Home, Agents, Skills (`/guidance`),
+root destinations and advertisement. Include Home, Agents, Skills (`/skills`),
 Connections, Registry, Plugins, Notifications, Automations, Developer, Appearance,
 Settings and Profile. Activity is a region surface with a canonical deep link.
 The [domain parser](../../src-ui/src/app-shell/routing.ts) also owns Agent and
@@ -64,9 +64,9 @@ connection children, project creation/editing/layouts/panes, Task and Board URLs
 Include legacy redirects and browser Back/Forward; palette aliases are entry
 paths, not additional features.
 
-The catalogue's categories are Agents, Skills, Integrations, Plugins (Apps ›
-Discover), Layouts and Kits, each a page of its own; marketplace sources and installed-state queries are separate
-failure/retry owners. A catalog response is not proof of installation or use.
+Include Apps › Discover, the Skills Browse tab, the From the list tab in Add tool
+server, Layouts and Kits. Check marketplace-source and installed-state query
+failures and retries separately. A catalog response only establishes discovery.
 
 The [built-in renderer registry](../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx)
 and resolved pane catalog route Chat, Task editor/conversation, Coding/files/diff/

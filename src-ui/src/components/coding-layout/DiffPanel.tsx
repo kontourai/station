@@ -290,6 +290,19 @@ function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
   return { additions, deletions };
 }
 
+export function useWorkingTreeLineCounts(
+  location: { projectSlug: string; workingDir: string } | undefined,
+) {
+  const { apiBase } = useApiBase();
+  const { data } = useCodingDiffQuery(location, apiBase);
+  return useMemo(() => {
+    if (!data) return undefined;
+    const files = parseDiffFiles(data);
+    if (!files.some((file) => file.hunks.length)) return undefined;
+    return diffTotalChangeCounts(files);
+  }, [data]);
+}
+
 /**
  * A file whose total changed lines (additions + deletions) exceed this is
  * collapsed by default (archive#3104) — keeps a many-file agent turn

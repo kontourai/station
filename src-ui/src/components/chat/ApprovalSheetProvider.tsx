@@ -105,8 +105,8 @@ export function ApprovalSheetProvider({
   onSettledElsewhere?: (request: PendingApprovalRequest) => void;
 }) {
   const mobile = useIsMobile();
-  const authorityKey =
-    useOptionalConversationConnection()?.requestScope?.authorityKey;
+  const target = useOptionalConversationConnection();
+  const authorityKey = target?.requestScope?.authorityKey;
   useSyncExternalStore(
     subscribeApprovalAnswers,
     getApprovalAnswerVersion,
@@ -326,22 +326,54 @@ export function ApprovalSheetProvider({
         selection?.selected.has(identity(request)),
       )
     : bulkEligible;
-  const canGrantTool = (request: PendingApprovalRequest) =>
-    Boolean(
-      request.approvalSessionGrant && request.approvalSessionGrant !== 'none',
-    );
-  const sessionWide = selected.find(
-    (request) =>
-      request.approvalAllGrant &&
-      request.approvalThreadId &&
-      selected.every(
-        (candidate) => candidate.approvalThreadId === request.approvalThreadId,
+  const canAnswer =
+    !target?.station ||
+    (target.station.isCurrent() &&
+      target.station.capabilities.approvalAnswer.state === 'allowed');
+  const canGrant =
+    canAnswer &&
+    (!target?.station ||
+      target.station.capabilities.approvalTrustTool.state === 'allowed');
+  const canAllowOnce = (request: PendingApprovalRequest) =>
+    request.allowedDecisions?.some((choice) => choice.decision === 'accept');
+  const onceDecision =
+    canAnswer && selected.length > 0 && selected.every(canAllowOnce);
+  const toolDecision =
+    canGrant &&
+    selected.length > 0 &&
+    selected.every((request) =>
+      request.allowedDecisions?.some(
+        (choice) =>
+          choice.decision === 'acceptForSession' && choice.bulkToolGrant,
       ),
-  );
+    );
+  const sessionWide =
+    reviewInPlace && canGrant
+      ? selected.find(
+          (request) =>
+            request.approvalThreadId &&
+            request.allowedDecisions?.some(
+              (choice) =>
+                choice.decision === 'acceptForSession' &&
+                choice.sessionGrantScope === 'all',
+            ) &&
+            selected.every(
+              (candidate) =>
+                candidate.approvalThreadId === request.approvalThreadId &&
+                (candidate === request || canAllowOnce(candidate)),
+            ),
+        )
+      : undefined;
   const [bulk, setBulk] = useState<'once' | 'trust' | 'trust-all' | null>(null);
   const bulkAdmission = useRef(false);
   const allowAll = async (action: 'once' | 'trust' | 'trust-all') => {
-    if (bulkAdmission.current) return;
+    const offered =
+      action === 'once'
+        ? onceDecision
+        : action === 'trust'
+          ? toolDecision
+          : sessionWide !== undefined;
+    if (bulkAdmission.current || !offered) return;
     bulkAdmission.current = true;
     setBulk(action);
     try {
@@ -368,7 +400,7 @@ export function ApprovalSheetProvider({
       setBulk(null);
     }
   };
-  const allowOnce = (
+  const allowOnce = onceDecision ? (
     <Button
       variant="primary"
       disabled={bulk !== null || selected.length === 0}
@@ -382,16 +414,25 @@ export function ApprovalSheetProvider({
           : `Allow selected (${selected.length}) once`
         : `Allow all (${selected.length})`}
     </Button>
-  );
+  ) : undefined;
   const toolGrant = {
     key: 'allow-all-session',
     label: 'Allow these tools for this session',
-    disabled:
-      bulk !== null ||
-      (reviewInPlace &&
-        (selected.length === 0 || !selected.every(canGrantTool))),
+    disabled: bulk !== null,
     onSelect: () => void allowAll('trust'),
   };
+  const sessionActions = [
+    ...(toolDecision ? [toolGrant] : []),
+    ...(sessionWide
+      ? [
+          {
+            key: 'allow-everything-session',
+            label: SESSION_ALL_GRANT_LABEL,
+            onSelect: () => void allowAll('trust-all'),
+          },
+        ]
+      : []),
+  ];
   const bulkActions =
     bulkEligible.length > 1 ||
     (reviewInPlace &&
@@ -405,24 +446,15 @@ export function ApprovalSheetProvider({
           overflowLabel="More approval actions"
           primary={allowOnce}
           secondary={
-            <ActionOverflowMenu
-              label="For this session"
-              triggerText="For this session"
-              triggerGlyph={<ArrowDownGlyph />}
-              disabled={bulk !== null || selected.length === 0}
-              actions={[
-                toolGrant,
-                ...(sessionWide
-                  ? [
-                      {
-                        key: 'allow-everything-session',
-                        label: SESSION_ALL_GRANT_LABEL,
-                        onSelect: () => void allowAll('trust-all'),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            sessionActions.length > 0 && (
+              <ActionOverflowMenu
+                label="For this session"
+                triggerText="For this session"
+                triggerGlyph={<ArrowDownGlyph />}
+                disabled={bulk !== null}
+                actions={sessionActions}
+              />
+            )
           }
         />
       ) : (
@@ -430,7 +462,7 @@ export function ApprovalSheetProvider({
           className="approval-decision-row"
           overflowLabel="More ways to allow every request"
           primary={allowOnce}
-          overflow={[toolGrant]}
+          overflow={toolDecision ? [toolGrant] : undefined}
         />
       )
     ) : null;

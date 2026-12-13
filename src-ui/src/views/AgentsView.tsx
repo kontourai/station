@@ -1,14 +1,11 @@
-import { useAgentsQuery } from '@kontourai/station-sdk';
-import { Button } from '../components/Button';
-import { AgentGlyph } from '../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
-import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import { AGENTS_PANE_ID } from '../components/split-pane-metrics';
-import { ErrorState } from '../components/state';
 import { type AgentData } from '../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
+import { AgentsListPage } from './agent-editor/AgentsListPage';
 import { AgentsViewEditorPane } from './agent-editor/AgentsViewEditorPane';
+import { NewAgentDialog } from './agent-editor/NewAgentDialog';
 import { useAgentsViewModel } from './agent-editor/useAgentsViewModel';
 import './editor-layout.css';
 import './page-layout.css';
@@ -19,24 +16,42 @@ interface AgentsViewProps {
   availableModels: Array<{ id: string; name: string }>;
   defaultModel?: string;
   onNavigate: (view: NavigationView) => void;
+  route?: NavigationView;
 }
 
-export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
-  const {
-    isLoading: agentsLoading,
-    isError: agentsLoadFailed,
-    error: agentsLoadError,
-    refetch: refetchAgents,
-  } = useAgentsQuery();
+export function AgentsView(props: AgentsViewProps) {
+  const authority = useHostRequestAuthorityScope();
+  return (
+    <AgentsViewForStation
+      key={JSON.stringify([
+        authority?.apiBase ?? props.apiBase,
+        authority?.authorityKey,
+      ])}
+      {...props}
+      authority={authority}
+    />
+  );
+}
+
+function AgentsViewForStation({
+  agents,
+  onNavigate,
+  route,
+  authority,
+}: AgentsViewProps & {
+  authority: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const {
     DiscardModal,
-    agentsCollectionEmpty,
     appConfig,
     availableSkills,
     availableTools,
     dirty,
+    discardDraft,
+    unsavedCount,
+    saveState,
+    checkSave,
     editorId,
-    emptyContent,
     enableError,
     enableInFlight,
     enrich,
@@ -49,7 +64,6 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     handleNew,
     handleRetryLoad,
     handleSave,
-    handleSelect,
     integrationTools,
     isAcp,
     isCreating,
@@ -58,7 +72,6 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     isLocked,
     isPlugin,
     isSaving,
-    listItems,
     loadError,
     locked,
     notFound,
@@ -70,103 +83,39 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
     activationFailure,
     onRetryActivation,
     selectedSlug,
-    search,
     setForm,
     setIsLocked,
-    setSearch,
-    startingPointChosen,
-    copyPicking,
-    setCopyPicking,
-    handleStartWithModel,
-    handleStartWithCli,
+    copySource,
+    creationRunsOn,
+    handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent,
     engineKind,
     setEngineKindOverride,
-    createBlocked,
-    promptIsRequired,
     createdNotice,
     stationConnectionId,
     validationErrors,
-  } = useAgentsViewModel({ agents, onNavigate });
+  } = useAgentsViewModel({ agents, onNavigate, route, authority });
 
   return (
     <>
-      {/* empty-state action: creation and filter reset are adjacent */}
-      <SplitPaneLayout
-        paneId={AGENTS_PANE_ID}
-        listClassName="entrance-stagger"
-        compact
-        label="agents"
-        title="Agents"
-        items={listItems}
-        loading={agentsLoading}
-        selectedId={editorId}
-        onSelect={handleSelect}
-        onDeselect={handleDeselect}
-        onSearch={setSearch}
-        searchValue={search}
-        listFilteredEmptyNoun="agents"
-        collectionEmpty={agentsCollectionEmpty}
-        searchPlaceholder="Search agents…"
-        onAdd={() => handleNew()}
-        addLabel="New agent"
-        // archive#4463: when the list is genuinely
-        // empty (no filter active), authoredAgents.length is always 0 too, so
-        // the detail pane's create-first-run card is always showing beside
-        // this — and its description was the exact same sentence. The card
-        // is the trusted surface for "how to get started"; the list keeps
-        // only the title, so there is one owner of the guidance.
-        listEmptyTitle="No agents yet"
-        // A failed read with nothing listed is the layout's own error state
-        // with Retry; with stale agents still listed, one banner says so.
-        error={agentsLoadFailed ? agentsLoadError : undefined}
-        onRetry={() => void refetchAgents()}
-        listErrorTitle="Couldn't load agents"
-        listIntro={
-          agentsLoadFailed && listItems.length > 0 ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn’t refresh agents"
-              description="This list may be out of date."
-              action={
-                <Button size="sm" onClick={() => void refetchAgents()}>
-                  Retry
-                </Button>
-              }
-            />
-          ) : undefined
-        }
-        emptyIcon={<AgentGlyph />}
-        emptyDescription="Select an agent to edit, or create a new one."
-        // A failed read proves nothing about whether agents exist, so the
-        // "No agents of your own yet" create card waits for a real answer.
-        emptyContent={agentsLoadFailed ? undefined : emptyContent}
-      >
+      {editorId && !isCreating ? (
         <AgentsViewEditorPane
           // The page no longer remounts per selection (#2992), so the pane's
           // own state — an open overflow menu or delete confirmation — is
           // scoped to the record here instead.
           key={editorId ?? 'none'}
+          tab={route?.type === 'agent-edit' ? route.tab : undefined}
           isLoading={isLoading}
           notFound={notFound}
           loadError={loadError}
           error={error}
-          isCreating={isCreating}
-          startingPointChosen={startingPointChosen}
-          copyPicking={copyPicking}
-          onCopyPicking={setCopyPicking}
-          onStartWithModel={handleStartWithModel}
-          onStartWithCli={handleStartWithCli}
-          onCopyAgent={handleCopyAgent}
           onDuplicate={handleDuplicate}
           onFixAgent={handleFixAgent}
           engineKind={engineKind}
           onEngineKindChange={setEngineKindOverride}
           stationConnectionId={stationConnectionId}
-          createBlocked={createBlocked}
-          promptIsRequired={promptIsRequired}
           createdNotice={createdNotice}
           onChat={() =>
             dispatchNewChatIntent({
@@ -176,7 +125,6 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
               },
             })
           }
-          agents={agents}
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
           isAcp={isAcp}
@@ -184,6 +132,10 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
           locked={locked}
           isLocked={isLocked}
           dirty={dirty}
+          unsavedCount={unsavedCount}
+          saveState={saveState}
+          onCheckSave={checkSave}
+          onDiscard={discardDraft}
           isSaving={isSaving}
           validationErrors={validationErrors}
           availableTools={availableTools}
@@ -211,8 +163,37 @@ export function AgentsView({ agents, onNavigate }: AgentsViewProps) {
           activationFailure={activationFailure}
           onRetryActivation={onRetryActivation}
         />
-      </SplitPaneLayout>
+      ) : (
+        <AgentsListPage
+          agents={agents}
+          onNew={handleNew}
+          onCopy={handleDuplicate}
+          onFix={handleFixAgent}
+        />
+      )}
 
+      {isCreating && (
+        <NewAgentDialog
+          agents={agents}
+          form={form}
+          setForm={setForm}
+          copySource={copySource}
+          onCopy={handleCopyAgent}
+          onBlank={handleBlank}
+          onClose={handleDeselect}
+          onCreate={handleSave}
+          runsOn={creationRunsOn}
+          error={error}
+          saving={isSaving}
+          engineKind={engineKind}
+          onEngineKindChange={setEngineKindOverride}
+          stationConnectionId={stationConnectionId}
+          appConfig={appConfig}
+          enrich={enrich}
+          isEnriching={isEnriching}
+          validationErrors={validationErrors}
+        />
+      )}
       <DiscardModal />
     </>
   );

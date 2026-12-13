@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { computeAllowedApprovalDecisions } from '../../../../../src-server/services/orchestration/approval-choices';
 import type { toastStore } from '../../../contexts/ToastContext';
 
 type ApprovalToastOptions = Parameters<typeof toastStore.showToolApproval>[0];
@@ -37,7 +38,7 @@ vi.mock('../../../contexts/active-chats-store', () => ({
 }));
 
 const {
-  handleRequestOpenedEvent,
+  handleRequestOpenedEvent: renderRequestOpenedEvent,
   handleRequestDeliveryEvent,
   handleRequestResolvedEvent,
 } = await import('../approvalHandlers');
@@ -54,6 +55,19 @@ beforeEach(() => {
 const { resolveOrchestrationRequest, inspectAttentionRequest } = await import(
   '@kontourai/station-sdk'
 );
+
+function handleRequestOpenedEvent(
+  apiBase: string,
+  event: Parameters<typeof renderRequestOpenedEvent>[1],
+) {
+  return renderRequestOpenedEvent(apiBase, {
+    ...event,
+    allowedDecisions: computeAllowedApprovalDecisions({
+      ...event,
+      eventId: event.eventId ?? 'fixture-opening',
+    }),
+  });
+}
 
 function requestOpened(payload: Record<string, unknown> | undefined) {
   return {
@@ -560,6 +574,20 @@ describe('the session-wide grant on the toast', () => {
       agentName: 'OpenCode',
       pendingApprovals: [],
     });
+  });
+
+  test('the single-call Claude approval toast offers only Allow once and Deny', () => {
+    handleRequestOpenedEvent('http://localhost:1', {
+      ...requestOpened({
+        toolName: 'mcp__reports__read',
+        singleCallApproval: true,
+      }),
+      provider: 'claude',
+    });
+    expect(approvalToast().actions.map(({ label }) => label)).toEqual([
+      'Deny',
+      'Allow once',
+    ]);
   });
 
   test('is offered only where the adapter marked the request', () => {

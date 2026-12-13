@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -49,6 +50,7 @@ const open = {
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
 };
 const ok = (data: unknown, extra: object = {}) =>
   new Response(JSON.stringify({ success: true, data, ...extra }), {
@@ -93,7 +95,7 @@ test('Allow once answers the exact request once, through the guarded path', asyn
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
 
-  const approve = await screen.findByRole('button', { name: 'Allow once' });
+  const approve = await screen.findByRole('button', { name: 'Approve once' });
   // Custom CSS is held off while this decision is on screen.
   expect(mountedDecisionSurfaces()).toContain('exact-request-decision');
   await waitFor(() =>
@@ -119,7 +121,7 @@ test('the command is visible before Details opens its metadata', async () => {
     vi.fn(async () => ok(open)),
   );
   wrap(<ExactRequestInline reference={reference} />);
-  await screen.findByRole('button', { name: 'Allow once' });
+  await screen.findByRole('button', { name: 'Approve once' });
   expect(screen.getByText('Command: npm run lint:check')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
@@ -143,7 +145,8 @@ test('an already-answered request says so and offers no decision', async () => {
   expect(
     await screen.findByText(/This request was already answered\./),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
 });
 
@@ -165,7 +168,7 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   });
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} />);
-  const approve = await screen.findByRole('button', { name: 'Allow once' });
+  const approve = await screen.findByRole('button', { name: 'Approve once' });
   await waitFor(() =>
     expect((approve as HTMLButtonElement).disabled).toBe(false),
   );
@@ -176,7 +179,7 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   // An unconfirmed attempt is never re-sent from here.
-  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
   await act(async () => {
     window.dispatchEvent(new Event('online'));
   });
@@ -207,7 +210,7 @@ test('a newer exact request on the same row can be answered again', async () => 
   vi.stubGlobal('fetch', fetch);
   const view = wrap(<ExactRequestInline reference={reference} />);
   const click = async () => {
-    const approve = await screen.findByRole('button', { name: 'Allow once' });
+    const approve = await screen.findByRole('button', { name: 'Approve once' });
     await waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );
@@ -249,6 +252,7 @@ test('outside the inbox an approval card keeps Inspect request', async () => {
           notificationSource: 'approval-inbox',
         },
         actions: [],
+        allowedDecisions: open.allowedDecisions,
         requestReference: reference,
       }}
     />,

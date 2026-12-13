@@ -150,6 +150,7 @@ export function useApprovalAnswering(apiBase: string) {
       reference: AttentionRequestReference,
       decision: 'accept' | 'decline',
       scope: CapturedApprovalAuthority,
+      viewedContentDigest?: string,
     ) => {
       assert(scope, 'approvalAnswer');
       const result = await respondToRequest(
@@ -158,6 +159,7 @@ export function useApprovalAnswering(apiBase: string) {
           threadId: reference.threadId,
           requestId: reference.requestId,
           expectedRequestEventId: reference.requestEventId,
+          ...(viewedContentDigest ? { viewedContentDigest } : {}),
           decision,
         },
         { requestScope: scope },

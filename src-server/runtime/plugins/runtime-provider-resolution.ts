@@ -3,6 +3,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
+  managedModelPreference,
 } from '@kontourai/station-contracts/managed-model-binding';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
@@ -217,10 +218,10 @@ export function resolveManagedModelIdentity(
         : `Provider '${label}' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.`,
     );
   }
-  const modelId = firstDefinedString(
+  const modelId = managedModelPreference(
     spec.execution?.modelId,
     spec.model,
-    getConnectionDefaultModel(providerConnection),
+    providerConnection.config.defaultModel,
     options.appConfig.defaultModel,
   );
   if (!modelId) {
@@ -590,12 +591,13 @@ async function resolveManagedModelId(
     modelCatalog?: BedrockModelResolver;
   },
 ): Promise<string> {
-  const preferredModel = firstDefinedString(
-    spec.execution?.modelId,
-    spec.model,
-    getConnectionDefaultModel(options.providerConnection),
-    options.appConfig.defaultModel,
-  );
+  const preferredModel =
+    managedModelPreference(
+      spec.execution?.modelId,
+      spec.model,
+      options.providerConnection.config.defaultModel,
+      options.appConfig.defaultModel,
+    ) ?? '';
   if (options.providerConnection.type === 'bedrock') {
     const region = resolveEffectiveBedrockRegion(
       spec,

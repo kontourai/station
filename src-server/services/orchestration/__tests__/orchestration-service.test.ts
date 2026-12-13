@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
+import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
 import {
   ACP_ENGINE_DURABILITY,
   EXTERNAL_ENGINE_DURABILITY,
@@ -16588,9 +16589,9 @@ describe('OrchestrationService', () => {
       expect(
         countOfShapeContaining("typeof(json_extract(payload, '$.prompt'))"),
       ).toBe(1);
-      // The actual turn companion joins the requested identity tuples to
-      // canonical rows before ranking. Count its terminal bucket once for
-      // all 400 sessions; this population needs no error/start companions.
+      // The turn companions share the same input tuples. This population
+      // needs one terminal and one completion batch, with no error or
+      // start companions.
       const companionCount = (methodFilter: string) =>
         [...shapeCounts.entries()]
           .filter(
@@ -16598,15 +16599,13 @@ describe('OrchestrationService', () => {
               shape.includes(
                 'requested(thread, native, invocation) AS (VALUES',
               ) &&
-              shape.includes(
-                'FROM orchestration_events AS event JOIN requested',
-              ) &&
               shape.includes(methodFilter),
           )
           .reduce((sum, [, count]) => sum + count, 0);
       expect(
         companionCount("method IN ('turn.completed', 'turn.aborted')"),
       ).toBe(1);
+      expect(companionCount("method = 'turn.completed'")).toBe(1);
       expect(companionCount("method = 'turn.started'")).toBe(0);
       expect(companionCount("method = 'runtime.error'")).toBe(0);
       expect(
@@ -16784,7 +16783,7 @@ describe('OrchestrationService', () => {
     const eventStore = new EventStore(
       join(makeReadModelCacheDir(label), 'orchestration.sqlite'),
     );
-    const service = new OrchestrationService({
+    const service = new RawOrchestrationService({
       adapterRegistry: createRegistry([new FakeAdapter('claude')]),
       eventBus: new EventBus(),
       eventStore,
@@ -16823,6 +16822,48 @@ describe('OrchestrationService', () => {
     };
     return { eventStore, service, seed };
   }
+
+  test('a limited session list projects only the newest readable sessions', async () => {
+    const { eventStore, service, seed } = await readModelMeasurementWorld(
+      'orchestration-service-limited-read-model-',
+    );
+    try {
+      seed('oldest', 'owner-user', 1);
+      seed('first-at-cutoff', 'owner-user', 2);
+      seed('second-at-cutoff', 'owner-user', 2);
+      seed('newest', 'owner-user', 3);
+      seed('private', 'other-user', 4);
+      const routes = createOrchestrationRoutes(service, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => 'owner-user',
+      });
+      const read = async (query: string) => {
+        const response = await routes.request(`/sessions/read-model${query}`);
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as {
+          data: Array<{ threadId: string }>;
+        };
+        return body.data.map(({ threadId }) => threadId);
+      };
+      expect(await read('?limit=2')).toEqual(['second-at-cutoff', 'newest']);
+      expect(
+        service.sessionReadModelMeasurement().byPurpose['session-list'],
+      ).toMatchObject({
+        reads: 1,
+        threadsConsidered: 2,
+        projectionRefolded: 2,
+      });
+      expect(await read('')).toEqual([
+        'oldest',
+        'first-at-cutoff',
+        'second-at-cutoff',
+        'newest',
+      ]);
+    } finally {
+      eventStore.close();
+    }
+  });
 
   // #4992: which callers drive the read model's rate, and what the event
   // store's per-thread cache saved them, measured at the service seam.

@@ -1,5 +1,6 @@
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
 import type { AgentProfileCapability } from '@kontourai/station-contracts/enriched-agent';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-task-room';
 /**
  * Canonical delegation fetchers (archive#977), inside the shared client layer
@@ -392,6 +393,10 @@ export interface DelegatedTaskReferenceInput {
 
 export interface DelegatedTaskPendingRequest {
   id: string;
+  /** The serving Station offers approval for this call only. */
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title?: string;
   type?: string;
   /** `delegatedInputAnswers`: the request's `request.opened` event id. */

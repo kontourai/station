@@ -112,41 +112,32 @@ the list; otherwise it says nothing about the scheduler.
 A job whose stored record needs repair appears separately for the Station
 operator, with a job ID for recovery. Healthy automations remain available.
 
-## Creating an automation
+## Create or edit an automation
 
-The form asks what the agent should do, which agent does it, where results
-go, when it repeats, and last, its name. Until it can be created, the footer
-says what is still missing, such as "Add instructions".
+Start with **What should it do?**, choose the agent and where results go,
+then pick **When**. Use **Every day**,
+**Weekdays**, **Weekly**, **Every few hours**, **Once**, or **Custom**.
+Calendar presets use the displayed time zone. The schedule shows upcoming
+runs in that zone. An exact interval starts counting when you create the
+automation, so the form gives an approximate first run. If a required field
+is missing, the footer says what to add before creating the automation.
 
-**Repeats** is one choice:
+**Once** defaults to tomorrow at 9:00 AM. **Remove it after it runs** starts
+unticked, so the automation and its run stay in the list.
 
-- **On days** runs on the weekdays you pick, at one time of day.
-- **Every** runs at a fixed interval, hourly unless you change it.
-- **Once** runs one time, at 9:00 AM tomorrow unless you pick another time.
-  **Remove it after it runs** starts unticked, so the automation stays in the
-  list with its run.
-- **Custom** takes a cron expression. An automation whose schedule the day
-  picker cannot show opens here, unchanged.
+Under **Who runs it**, choose an agent and check its engine and model. For
+**This chat**, Station uses the agent already assigned to the chat. At the
+bottom, **Name** suggests a short name from the instructions. Type your own
+or clear it to return to the suggestion. Renaming keeps the existing runs.
 
-The summary under the schedule reads it back with its time zone, and lists
-the next three runs.
+## Where results go
 
-Give an automation a name in plain words, such as "Daily briefing". You can
-rename it later in **Edit**; its runs and history stay with it.
-
-## Where an automation runs
-
-Choose **Run in** when you create one:
-
-- **Its own chat** (the default). The first run starts a conversation with
-  the Agent you pick, on that Agent's engine: Station's own, Claude Code,
-  Codex, or another connected engine. Every later run continues that chat.
-- **This chat.** Offered when you start an automation from a chat (**New
-  automation** in the chat's Automations section). Each run is a new message
-  in that chat, on whatever engine it already uses.
-- **Station engine, output file.** The older behaviour, kept for existing
-  jobs and for Stations that do not support running in a chat. It runs on
-  Station's own engine only and saves the output to a file.
+- **Its own chat.** The first run starts a conversation with the agent you
+  pick, on that agent's engine. Later runs continue the same chat.
+- **This chat.** Available when you open **New automation** from a chat's
+  Automations section. Each run adds a message to that chat.
+- Existing output-file jobs, pull request watches, retry settings, and
+  scheduler providers appear under **Also set** in Edit. Saving keeps them.
 
 Each run in a chat is a message from Station, not from you. It names the
 automation by the name you gave it and says when its last successful run
@@ -156,8 +147,7 @@ approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 
 The engines offered depend on your Station. A Station that does not advertise
-chat automations offers only the output-file run, which cannot use an external
-engine.
+chat automations uses its own engine and saves the output to a file.
 
 ## Project schedules
 
@@ -203,7 +193,7 @@ later:
   (`propose_automation_source`, `propose_automation_rule`), waiting for you
   to confirm.
 
-An approved proposal runs in the chat that proposed it.
+An approved chat-targeted proposal runs in its named chat. A Project proposal runs as a Task.
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
@@ -216,7 +206,7 @@ Confirming checks again that the agent's chat could still start that work,
 and refuses if an Agent it names has moved, changed or been removed. **Confirm** creates it, and only the Station operator can confirm.
 A confirmed source starts disabled and a confirmed rule starts observing: it
 records what it would do but starts nothing. Tick **Turn it on now** to
-enable the source, or set the rule live, in the same step. **Decline**
+enable the source, or set the rule live, in the same step. **Not now**
 creates nothing. Proposals are meant to come only from a message you typed
 into Station's chat. Work that an automation, another agent's result, the
 CLI or another Station started is refused. Station works out which message
@@ -225,6 +215,13 @@ the agent is answering from the chat's state, and a known timing race
 continuation create a card. Nothing is created unless you confirm it, so
 read each card before confirming. The fix is tracked in
 [#4882](https://github.com/kontourai/station/issues/4882).
+
+
+When a chat proposes an automation, review the timing, destination and
+instructions before you create it. **Edit first** opens the form with the
+proposal filled in. You can approve it unchanged or choose **Create edited
+copy** to save your changes and leave the original proposal open. **Not now**
+closes the proposal without creating an automation.
 
 ## Run history
 
