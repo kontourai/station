@@ -13,6 +13,17 @@
   padding-inline-start: var(--k-space-3);
   font-size: var(--k-text-md);
   line-height: var(--k-leading-normal);
+  text-wrap: pretty;
+}
+
+.task-workspace__remote-delegations .status-summary__heading {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--k-space-1) var(--k-space-2);
+}
+
+.task-workspace__remote-delegations .status-summary__title {
+  margin-inline-end: auto;
 }
 
 .task-workspace__remote-delegations .content-stack {
