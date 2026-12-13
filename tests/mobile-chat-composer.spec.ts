@@ -279,11 +279,15 @@ async function openComposer(
         'Agent & model: Claude, Selected Test Model',
       ),
     ).toContainText('Selected Test Model');
+    await composerModelTrigger(
+      composer,
+      'Agent & model: Claude, Selected Test Model',
+    ).click();
+    const picker = modelPicker(page);
     await expect(
-      await runSetupControl(composer, (panel) =>
-        panel.getByRole('button', { name: /^Approval mode:/ }),
-      ),
+      picker.getByRole('button', { name: /^Approval mode:/ }),
     ).toBeVisible();
+    await picker.press('Escape');
   }
   // The dock settles its height before geometry is compared; compare boxes
   // from one frame, not from a transition.
