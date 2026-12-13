@@ -106,9 +106,10 @@ export function FleetMap({
                 <ArrowRightGlyph />
                 <span>{name}</span>
                 <small>
-                  {peerTaskAccess({
-                    scope: device.effectiveScope ?? device.scope,
-                  })}
+                  {peerTaskAccess(
+                    { scope: device.effectiveScope ?? device.scope },
+                    'incoming',
+                  )}
                 </small>
               </li>
             ))}

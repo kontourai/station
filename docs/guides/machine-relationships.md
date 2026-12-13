@@ -72,8 +72,9 @@ hosts)**. The dialog selects sending work from the current Station and leaves
 device access unchecked. Confirm the destination and ask its owner to approve.
 Choose **Open another Station** to see **Stations you can open** and switch from this device.
 
-**Task access granted** describes the saved permission. Reachability is a
-separate check. A reachable Station can still be read-only, and the destination
+On the sender, **Task access saved** means the Station has a credential.
+On the receiver, **Task access granted** means that incoming grant is active.
+Station checks reachability separately. A reachable Station can still be read-only, and the destination
 checks the Project folder and Agent when you delegate. In Fleet, expand
 **Connection details** on a paired Station to see its saved address and what
 to check if it is offline or a different Station answers.
@@ -117,13 +118,16 @@ attempt before retrying.
 After a peer accepts the task, choose **Open task** on the sending Station.
 You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
-and read-only text replies. The receiver must still be reachable and allow
+and read-only text replies. Long replies can show a partial answer.
+The receiver must still be reachable and allow
 the sender to read the task. To send work back, set up and approve a
 connection in the other direction.
 
 On the receiving Station, open **Stations (Execution hosts)** and choose
-**Manage capacity**. Limit simultaneous incoming Project turns or pause new
-ones. Existing turns can finish. An uncertain turn keeps its slot until
+**Manage capacity**. Enter a whole number in **Simultaneous tasks** or
+clear the field for no limit. To pause new work, choose **Pause incoming
+work**. Choose **Save capacity** to apply the change. Existing turns can
+finish. An uncertain turn keeps its slot until
 Station knows how it ended. The setting survives restart and stays in force
 when the preview is off. Re-enable the preview to change it. This limit
 covers all offered Project folders on that Station. It does not limit local

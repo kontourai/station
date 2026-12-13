@@ -4,9 +4,10 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
@@ -14,7 +15,6 @@ import {
   useThisStationName,
 } from '../../hooks/useActiveStationName';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
-import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import {
@@ -24,6 +24,9 @@ import {
 } from '../../lib/serverHealth';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { selectedAccessIsDirectHttp } from '../settings/serverUpdateIdentity';
+import { stationSectionPath } from './station-sections';
+import { useStationPeers } from './useStationData';
 
 /**
  * Stations you can open: the Stations this browser saved, with switch, edit,
@@ -47,13 +50,8 @@ export function StationSaved() {
   // consent the Connect a Station dialog owns. It is offered only where this
   // sign-in can set it up on the sending Station.
   const thisStation = useThisStationName();
-  const requestScope = useHostRequestAuthorityScope();
   const { observation } = useAuthorityPersistence();
-  const { canEnroll } = useTaskConnectionAccess(
-    requestScope,
-    Boolean(thisStation),
-    observation ?? null,
-  );
+  const { canEnroll, peers, scope } = useStationPeers();
   const peerSetup =
     thisStation && canEnroll
       ? {
@@ -102,11 +100,63 @@ export function StationSaved() {
             <ManagedRemoteClientsNote summary={remoteClientsLimit} />
           ) : undefined
         }
-        renderConnectionDetails={(connection) =>
-          connection.id === activeConnection?.id ? (
-            <StationExtensionsAccess />
-          ) : null
-        }
+        renderConnectionDetails={(connection) => {
+          if (connection.id === activeConnection?.id)
+            return <StationExtensionsAccess />;
+          // A device's tunnel or broker route cannot be handed to the sender.
+          const { environmentId, url, name } = connection;
+          if (
+            !peerSetup ||
+            !scope?.isCurrent() ||
+            !activeConnection ||
+            activeHealth.status !== 'connected' ||
+            !peers.isSuccess ||
+            !environmentId ||
+            environmentId === observation?.environmentId ||
+            environmentId === activeConnection.environmentId ||
+            url === scope.apiBase ||
+            connection.injected ||
+            connection.sshForward ||
+            connection.brokerRoute ||
+            connection.nativeBrokerRoute ||
+            connection.endpointCandidate ||
+            !selectedAccessIsDirectHttp(connection) ||
+            !['saved', 'device-session'].includes(connection.credentialState)
+          )
+            return null;
+          if (
+            peers.data.some(
+              (peer) =>
+                peer.environmentId === environmentId || peer.apiBase === url,
+            )
+          )
+            return (
+              <InlineLink to={stationSectionPath('stations')}>
+                Review task connection
+              </InlineLink>
+            );
+          return (
+            <Button
+              className="station-connect-btn station-connect-btn--secondary"
+              aria-label={`Connect for tasks from ${peerSetup.controllerName} to ${name || url}`}
+              onClick={() => {
+                if (scope.isCurrent())
+                  openConnectionsModal({
+                    mode: 'connect-station',
+                    address: url,
+                    name: name || undefined,
+                    peerOnly: true,
+                    savedTaskRoute: {
+                      environmentId,
+                      senderAuthorityKey: scope.authorityKey,
+                    },
+                  });
+              }}
+            >
+              Connect for tasks
+            </Button>
+          );
+        }}
         originIsStation={!profile.isTauri}
         hasLocalStation={hasLocalStationForProfile(profile)}
         hostAppName={

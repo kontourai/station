@@ -1,3 +1,9 @@
+/** Public outcome only. The shell retains the exchange proof and any credential. */
+export type DeviceRequestOutcome = {
+  endpoint: string;
+  requestId: string;
+} & ({ status: 'saved' } | { status: 'failed'; message: string });
+
 export const CONNECTION_SETUP_RETURN_EVENT = 'station:connection-setup-return';
 
 export const OPEN_CONNECTIONS_MODAL_EVENT = 'station:open-connections-modal';
@@ -17,6 +23,8 @@ export type OpenConnectionsModalDetail = {
   /** Pair-host review for one pending request. */
   focusRequestId?: string;
   peerOnly?: boolean;
+  /** Recheck this saved destination and the original sending sign-in before offering task access. */
+  savedTaskRoute?: { environmentId: string; senderAuthorityKey: string };
   /**
    * `connect-station` only: a Station address already typed (the Station page's
    * form). The dialog identifies it and opens at its consent step, with the

@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
   operator: true,
+  stale: false,
+  connected: true,
+  row: {} as Record<string, unknown>,
+  peers: [] as { environmentId: string; apiBase: string }[],
+  peersReady: true,
   eligible: vi.fn(),
   peerSetup: undefined as
     | {
@@ -23,14 +28,32 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@kontourai/station-connect', () => ({
-  ConnectionManagerPage: (props: { peerSetup: typeof state.peerSetup }) => {
+  ConnectionManagerPage: (props: {
+    peerSetup: typeof state.peerSetup;
+    renderConnectionDetails: (row: typeof state.row) => React.ReactNode;
+  }) => {
     state.peerSetup = props.peerSetup;
-    return null;
+    return props.renderConnectionDetails(state.row);
   },
-  useConnectionStatus: () => ({ status: 'connected', reason: undefined }),
-  useConnections: () => ({ activeConnection: undefined }),
+  useConnectionStatus: () => ({
+    status: state.connected ? 'connected' : 'disconnected',
+    reason: undefined,
+  }),
+  useConnections: () => ({
+    activeConnection: { id: 'local', environmentId: 'local-env' },
+  }),
 }));
-vi.mock('@kontourai/station-sdk', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@kontourai/station-sdk', () => ({
+  authenticatedFetch: vi.fn(),
+  StationHttpError: class extends Error {},
+  usePeerCredentialsQuery: () => ({
+    isSuccess: state.peersReady,
+    data: state.peers,
+  }),
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../../../components/managed/ManagedRemoteClientsNote', () => ({
   ManagedRemoteClientsNote: () => null,
 }));
@@ -93,8 +116,22 @@ beforeEach(() => {
   state.eligible.mockReset().mockResolvedValue(false);
   state.peerSetup = undefined;
   state.operator = true;
+  state.connected = true;
+  state.stale = false;
+  state.peersReady = true;
+  state.peers = [];
+  state.row = {
+    id: 'notes',
+    name: 'Notes box',
+    url: 'https://notes.example.test',
+    environmentId: 'notes-env',
+    credentialState: 'saved',
+    accessMethods: [{ id: 'web', kind: 'direct-http' }],
+    selectedAccessMethodId: 'web',
+  };
   state.requestScope = {
-    isCurrent: () => true,
+    isCurrent: () => !state.stale,
+    authorityKey: 'studio-session',
     apiBase: 'https://studio.example.test:3141',
   };
   state.thisStation = 'Studio Mac';
@@ -150,4 +187,78 @@ describe('letting this Station send work to one being opened', () => {
     renderSaved();
     expect(state.peerSetup).toBeUndefined();
   });
+});
+
+describe('task setup from an already saved Station', () => {
+  it('offers a separate request from the current sender without switching or pairing again', async () => {
+    state.operator = false;
+    state.eligible.mockResolvedValue(true);
+    renderSaved();
+    const action = await screen.findByRole('button', {
+      name: 'Connect for tasks from Studio Mac to Notes box',
+    });
+    expect(consumePendingConnectionsModal()).toBeNull();
+    fireEvent.click(action);
+    expect(consumePendingConnectionsModal()).toEqual({
+      mode: 'connect-station',
+      peerOnly: true,
+      address: 'https://notes.example.test',
+      name: 'Notes box',
+      savedTaskRoute: {
+        environmentId: 'notes-env',
+        senderAuthorityKey: 'studio-session',
+      },
+    });
+    state.stale = true;
+    fireEvent.click(action);
+    expect(consumePendingConnectionsModal()).toBeNull();
+  });
+
+  it.each([
+    { id: 'local' },
+    { environmentId: 'local-env' },
+    { environmentId: null },
+    { credentialState: 'required' },
+    { injected: true },
+    { sshForward: {} },
+    { brokerRoute: {} },
+    { nativeBrokerRoute: {} },
+    { endpointCandidate: {} },
+    { accessMethods: [{ id: 'web', kind: 'host-tunnel' }] },
+  ])(
+    'does not submit a local, unverified or indirect profile %j',
+    (changes) => {
+      Object.assign(state.row, changes);
+      renderSaved();
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
+  it.each(['offline', 'loading', 'unauthorized'])(
+    'waits for permission and the sender inventory (%s)',
+    async (reason) => {
+      state.connected = reason !== 'offline';
+      state.peersReady = reason !== 'loading';
+      state.operator = reason !== 'unauthorized';
+      renderSaved();
+      if (!state.operator)
+        await waitFor(() => expect(state.eligible).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
+  it.each([
+    { environmentId: 'notes-env', apiBase: 'https://other.test' },
+    { environmentId: 'another', apiBase: 'https://notes.example.test' },
+  ])(
+    'offers review for an existing task connection at the same identity or address (%j)',
+    (peer) => {
+      state.peers = [peer];
+      renderSaved();
+      expect(
+        screen
+          .getByRole('link', { name: 'Review task connection' })
+          .getAttribute('href'),
+      ).toBe('/station/other-stations');
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
 });

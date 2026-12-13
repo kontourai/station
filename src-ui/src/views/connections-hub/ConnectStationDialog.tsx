@@ -15,7 +15,6 @@ import {
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts';
 import type { PeerEnrollment } from '@kontourai/station-contracts/environment-security';
 import {
   pairingApprovalCopy,
@@ -39,6 +38,7 @@ import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useTaskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import {
+  type DeviceRequestOutcome,
   type OpenConnectionsModalDetail,
   openConnectionsModal,
 } from '../../lib/connectionModalEvents';
@@ -46,6 +46,10 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
 import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  type IdentifyStationInput,
+  identifyStationDestination,
+} from './identifyStation';
 import { PeerEnrollmentReview } from './PeerEnrollmentReview';
 import { StationAccessChoices } from './StationAccessChoices';
 import './ConnectStationDialog.css';
@@ -73,18 +77,13 @@ const peerOutcome = {
     'Access approved. The sending Station still needs to save it.',
 } as const;
 
-interface IdentifyStationInput {
-  address: string;
-  payload?: string;
-  manualCode?: string;
-}
-
 export interface ConnectStationDialogProps {
   isOpen: boolean;
   intent: OpenConnectionsModalDetail;
   onClose: () => void;
   onReopen: () => void;
   onApprovalPending: (pending: PendingPairingExchange) => void;
+  deviceRequestOutcome?: DeviceRequestOutcome;
 }
 
 /** A Station address is a URL: URL keyboard, no autocapitalize or autocorrect. */
@@ -104,6 +103,7 @@ export function ConnectStationDialog({
   onClose,
   onReopen,
   onApprovalPending,
+  deviceRequestOutcome,
 }: ConnectStationDialogProps) {
   const connections = useConnections();
   const profile = usePlatformProfile();
@@ -183,14 +183,22 @@ export function ConnectStationDialog({
   const [peerName, setPeerName] = useState('');
   const [deviceStarted, setDeviceStarted] = useState(false);
   const [deviceSaved, setDeviceSaved] = useState(false);
-  const [devicePending, setDevicePending] = useState(false);
+  const [devicePending, setDevicePending] = useState<string>();
   const [reservation, setReservation] = useState<string>();
   const [enrollment, setEnrollment] = useState<PeerEnrollment>();
   const [error, setError] = useState<string>();
+  const savedTaskRoute = intent.savedTaskRoute;
+  const deviceOutcome =
+    deviceRequestOutcome?.requestId === devicePending &&
+    deviceRequestOutcome?.endpoint === destination?.apiBase
+      ? deviceRequestOutcome
+      : undefined;
   const stale = Boolean(
-    scope &&
-      (scope.isCurrent() === false ||
-        connections.apiBase !== controller.apiBase),
+    (savedTaskRoute &&
+      savedTaskRoute.senderAuthorityKey !== scope?.authorityKey) ||
+      (scope &&
+        (scope.isCurrent() === false ||
+          connections.apiBase !== controller.apiBase)),
   );
   const isCurrentStation = (target: Destination) =>
     Boolean(
@@ -215,101 +223,12 @@ export function ConnectStationDialog({
     `station-peer-enrollment:${controller.apiBase}:${recoveryKey}:${target.apiBase}:${target.environmentId}`;
 
   const identify = useMutation({
-    mutationFn: async (input: IdentifyStationInput) => {
-      const url = new URL(normalizeHostInput(input.address));
-      if (
-        !['http:', 'https:'].includes(url.protocol) ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        (url.pathname !== '/' && url.pathname !== '')
-      ) {
-        throw new StationUiError(
-          'Enter the Station address without a path, password, query, or fragment.',
-        );
-      }
-      const apiBase = url.origin;
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 10_000);
-      try {
-        const compatibility = await checkHostCompatibility(
-          apiBase,
-          controller.signal,
-        );
-        if (compatibility.blocking) {
-          throw new StationUiError(
-            !profile.isTauri &&
-              apiBase !== window.location.origin &&
-              compatibility.verdict === 'unknown'
-              ? 'This browser could not verify the Station. Check its address, connection and browser HTTPS settings.'
-              : compatibility.reason,
-          );
-        }
-        const transport = profile.isTauri
-          ? (await import('../../platform/native/publicHandshakeTransport'))
-              .nativePublicHandshakeTransport
-          : fetch;
-        const response = await transport(
-          `${apiBase}${PUBLIC_STATION_HANDSHAKE_PATH}`,
-          { signal: controller.signal, credentials: 'omit', redirect: 'error' },
-        );
-        if (!response.ok)
-          throw new StationUiError(
-            'The Station could not be identified. Check its address and retry.',
-          );
-        const reader = response.body?.getReader();
-        if (!reader)
-          throw new StationUiError(
-            'The Station returned no identity response.',
-          );
-        let text = '';
-        let bytes = 0;
-        const decoder = new TextDecoder();
-        while (true) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          bytes += chunk.value.byteLength;
-          if (bytes > 32 * 1024) {
-            await reader.cancel();
-            throw new StationUiError(
-              'The Station returned an oversized identity response.',
-            );
-          }
-          text += decoder.decode(chunk.value, { stream: true });
-        }
-        text += decoder.decode();
-        const handshake: unknown = JSON.parse(text);
-        if (
-          !handshake ||
-          typeof handshake !== 'object' ||
-          !('environmentId' in handshake) ||
-          typeof handshake.environmentId !== 'string' ||
-          !handshake.environmentId
-        ) {
-          throw new StationUiError(
-            'This address did not return a Station identity.',
-          );
-        }
-        const offer = input.payload
-          ? decodeDevicePairingPayload(input.payload)
-          : null;
-        if (
-          input.payload &&
-          (!offer || offer.environmentId !== handshake.environmentId)
-        )
-          throw new StationUiError(
-            'The pairing code and this Station report different identities. Request a fresh code.',
-          );
-        return {
-          apiBase,
-          environmentId: handshake.environmentId,
-          label: apiBase,
-        };
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    },
+    mutationFn: (input: IdentifyStationInput) =>
+      identifyStationDestination(
+        input,
+        profile.isTauri,
+        intent.savedTaskRoute?.environmentId,
+      ),
     onSuccess: (result, input) => {
       if (
         scope &&
@@ -427,7 +346,7 @@ export function ConnectStationDialog({
     cancel.reset();
   };
   const requestPeer = (id = reservation ?? randomCorrelationId()) => {
-    if (!destination || !peerAvailable) {
+    if (!destination || !peerAvailable || !scope?.isCurrent()) {
       setError(
         'Station access changed. Reopen setup from the original Station.',
       );
@@ -477,7 +396,7 @@ export function ConnectStationDialog({
 
   useEffect(() => {
     const handed = intent.address?.trim();
-    if (!isOpen || !handed || handedAddress.current) return;
+    if (!isOpen || stale || !handed || handedAddress.current) return;
     handedAddress.current = true;
     setAddress(handed);
     identifyStation({ address: intent.address as string });
@@ -590,7 +509,12 @@ export function ConnectStationDialog({
         : undefined));
 
   let failedBrowserOrigin: string | undefined;
-  if (identify.isError && !profile.isTauri && identify.variables) {
+  if (
+    identify.isError &&
+    !profile.isTauri &&
+    identify.variables &&
+    !savedTaskRoute
+  ) {
     try {
       const target = new URL(normalizeHostInput(identify.variables.address));
       if (
@@ -676,9 +600,11 @@ export function ConnectStationDialog({
       closeLabel="Close Station setup"
       onClose={close}
       subtitle={
-        intent.projectName
-          ? `Keep ${intent.projectName} and its draft here while connecting another Station.`
-          : 'Choose a destination, then approve each kind of access separately.'
+        savedTaskRoute
+          ? 'This device keeps its access. The receiving Station decides whether to accept work.'
+          : intent.projectName
+            ? `Keep ${intent.projectName} and its draft here while connecting another Station.`
+            : 'Choose a destination, then approve each kind of access separately.'
       }
       footer={
         <Button onClick={close}>
@@ -695,7 +621,14 @@ export function ConnectStationDialog({
         {stale ? (
           <p role="alert">Station access changed. Reopen this setup.</p>
         ) : null}
-        {!destination ? (
+        {!destination && savedTaskRoute ? (
+          !stale &&
+          (identify.isError ? (
+            <Button onClick={() => identifyStation({ address })}>Retry</Button>
+          ) : (
+            <p role="status">Checking {intent.name || intent.address}…</p>
+          ))
+        ) : !destination ? (
           <form
             noValidate
             className="connect-station-identify"
@@ -850,6 +783,7 @@ export function ConnectStationDialog({
                 destination={destination.label}
                 sender={controller.name}
                 current={selectedControllerTarget}
+                savedTask={Boolean(savedTaskRoute)}
                 blocked={stale || Boolean(error)}
                 device={{
                   selected: deviceSelected,
@@ -989,6 +923,7 @@ export function ConnectStationDialog({
             ) : null}
             {peerSelected &&
             reservation &&
+            (!savedTaskRoute || canChooseAgain) &&
             !deviceStarted &&
             !devicePending &&
             !deviceSaved ? (
@@ -997,7 +932,9 @@ export function ConnectStationDialog({
                   label="Connection setup actions"
                   overflowLabel="More connection setup actions"
                   primary={
-                    !peerInvitation && !selectedControllerTarget ? (
+                    !peerInvitation &&
+                    !selectedControllerTarget &&
+                    !savedTaskRoute ? (
                       <Button
                         disabled={stale}
                         onClick={() => setDeviceStarted(true)}
@@ -1023,6 +960,7 @@ export function ConnectStationDialog({
                           }
                           setReservation(undefined);
                           setEnrollment(undefined);
+                          if (savedTaskRoute) handedAddress.current = false;
                           setDestination(null);
                           setPeerInvitation(false);
                           setPairingPayload(undefined);
@@ -1030,7 +968,9 @@ export function ConnectStationDialog({
                           identify.reset();
                         }}
                       >
-                        Choose another Station
+                        {savedTaskRoute
+                          ? 'Review again'
+                          : 'Choose another Station'}
                       </Button>
                     ) : undefined
                   }
@@ -1085,7 +1025,7 @@ export function ConnectStationDialog({
                     savePendingExchange(persisted);
                     onApprovalPending(persisted);
                     setDeviceStarted(false);
-                    setDevicePending(true);
+                    setDevicePending(persisted.requestId);
                   }}
                   onPaired={async (result) => {
                     if (
@@ -1154,14 +1094,19 @@ export function ConnectStationDialog({
                 />
               </section>
             ) : null}
-            {devicePending ? (
+            {devicePending && !deviceOutcome ? (
               <DeviceRequestStatus
+                requestId={devicePending}
                 endpoint={destination.apiBase}
                 label={destination.label}
-                savedCopy={deviceSavedCopy}
               />
             ) : null}
-            {deviceSaved ? <p role="status">{deviceSavedCopy}</p> : null}
+            {deviceOutcome?.status === 'failed' && (
+              <p role="status">{deviceOutcome.message}</p>
+            )}
+            {deviceSaved || deviceOutcome?.status === 'saved' ? (
+              <p role="status">{deviceSavedCopy}</p>
+            ) : null}
           </>
         )}
         {failure ? <p role="alert">{failure}</p> : null}
@@ -1191,42 +1136,28 @@ export function ConnectStationDialog({
   );
 }
 
-/**
- * What became of the Device request this dialog handed to the shell. Read
- * from the same pending-request fact the header and Stations use, plus the
- * saved connection the shell's completion writes, so this line cannot keep
- * saying "requested" after the Station approved it.
- */
+/** Only the shell's completion of this request proves access was saved. */
 function DeviceRequestStatus({
   endpoint,
   label,
-  savedCopy,
+  requestId,
 }: {
   endpoint: string;
   label: string;
-  savedCopy: string;
+  requestId: string;
 }) {
-  const { connections } = useConnections();
   const approval = usePendingPairingApproval(endpoint);
-  const saved = connections.some(
-    (connection) =>
-      connection.url === endpoint &&
-      (connection.credentialState === 'saved' ||
-        connection.credentialState === 'device-session'),
-  );
   return (
     <p role="status">
-      {saved
-        ? savedCopy
-        : approval
-          ? pairingStateCopy(
-              approval.requestKind === 'code'
-                ? 'waiting-for-code-approval'
-                : 'waiting-for-approval',
-              label,
-              { matchNumber: approval.matchNumber },
-            ).message
-          : `This request to ${label} has ended. Stations shows what happened.`}
+      {approval?.requestId === requestId
+        ? pairingStateCopy(
+            approval.requestKind === 'code'
+              ? 'waiting-for-code-approval'
+              : 'waiting-for-approval',
+            label,
+            { matchNumber: approval.matchNumber },
+          ).message
+        : `Check Stations for the outcome of your request to ${label}.`}
     </p>
   );
 }

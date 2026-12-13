@@ -107,7 +107,8 @@ rows expose their metadata and link to the Session for surrounding context.
 No input or result body is read until that row is selected. The compact answer
 inspection remains a separate entry point.
 
-On phones, **Answer details and actions** contains **Basis**. On desktop, the
+For answers on the current Station, **Answer details and actions** on a
+phone contains **Basis**. On desktop, the
 settled answer's **Basis** chip stays visible. Both open Chat inventory scoped to that answer
 ([#926 amendment](https://github.com/kontourai/station/issues/926#issuecomment-6273381066)).
 It reads plain **Basis** for an unassessed answer, which is nearly every answer
@@ -574,6 +575,10 @@ enforcement still applies when its summary cannot be read. A failed Stop stays
 visible and retryable; a failed Task stop keeps the confirmation open.
 Full access, arbitrary folders, remote mentions, offline copies/replay, personal
 defaults and local skill/workspace integrations are unavailable on relayed chats.
+A relayed chat uses the receiver’s Project list. Project details, Project
+approval defaults and live rewind are unavailable over this route. Direct
+and relayed chats omit the sender’s **Basis** action because it looks up
+answers on the sender.
 
 ### Continuing a chat on a paired Station
 

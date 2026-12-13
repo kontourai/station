@@ -8,6 +8,7 @@ import type {
 import {
   ConnectionStore,
   ConnectionsProvider,
+  clearPendingExchange,
   completeVerifiedPairing,
   encodeDevicePairingPayload,
   registerConnectionCandidateProvider,
@@ -841,6 +842,68 @@ describe('Connect Station grant composition', () => {
     expect(wire.commit).not.toHaveBeenCalled();
   });
 
+  const savedTaskIntent = {
+    address: pending.apiBase,
+    name: 'Notes box',
+    savedTaskRoute: {
+      environmentId: pending.environmentId,
+      senderAuthorityKey: 'controller-authority',
+    },
+  };
+
+  test('a saved Station leads to separate task review without replacing or activating its Device grant', async () => {
+    mount(true, undefined, savedTaskIntent);
+    await screen.findByText('remote-station');
+    const task = screen.getByLabelText(
+      'Let Kontour send work to Notes box',
+    ) as HTMLInputElement;
+    expect(task.checked).toBe(true);
+    expect(screen.queryByLabelText(/from this device/)).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request task access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1]).toMatchObject({
+      apiBase: pending.apiBase,
+      environmentId: pending.environmentId,
+      label: 'Notes box',
+    });
+    expect(screen.queryByText('Request access for this device')).toBeNull();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+    expect(wire.select).not.toHaveBeenCalled();
+  });
+
+  test('a saved address that now answers as another Station stops at identification, including on retry', async () => {
+    mount(true, undefined, {
+      ...savedTaskIntent,
+      savedTaskRoute: {
+        ...savedTaskIntent.savedTaskRoute,
+        environmentId: 'original-station',
+      },
+    });
+    await screen.findByText(
+      /A different Station answered at this saved address/,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(wire.compatibility).toHaveBeenCalledTimes(2));
+    await screen.findByText(
+      /A different Station answered at this saved address/,
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+  });
+
+  test('a new sending sign-in cannot take over a saved task shortcut before it opens', async () => {
+    wire.authorityKey = 'another-sign-in';
+    mount(true, undefined, savedTaskIntent);
+    await screen.findByText(/Station access changed/);
+    expect(wire.compatibility).not.toHaveBeenCalled();
+    expect(wire.start).not.toHaveBeenCalled();
+  });
+
   test('handed the name typed with the address, labels the Station by it with the address kept under it, and saves its device access under that name', async () => {
     mount(false, undefined, {
       mode: 'connect-station',
@@ -1376,55 +1439,109 @@ describe('Connect Station grant composition', () => {
     expect(wire.get).not.toHaveBeenCalled();
   });
 
-  test('a first Device request reports waiting, then saved, from the real request and connection state', async () => {
-    wire.unbound = true;
-    const values = new Map<string, string>();
-    const storage: StorageAdapter = {
-      get: (key) => values.get(key) ?? null,
-      set: (key, value) => {
-        values.set(key, value);
-      },
-      remove: (key) => {
-        values.delete(key);
-      },
-    };
-    const store = new ConnectionStore({ storage, credentialStorage: storage });
-    globalThis.localStorage.clear();
-    mount(false, store);
-    const address = screen.getByLabelText('Station address');
-    expect(address.getAttribute('inputmode')).toBe('url');
-    expect(address.getAttribute('autocapitalize')).toBe('none');
-    fireEvent.change(address, {
-      target: { value: 'https://destination.test' },
-    });
-    // Return in the field submits, like Continue.
-    fireEvent.submit(address.closest('form')!);
-    await screen.findByText('remote-station');
+  test.each([false, true])(
+    'Device status follows this request through waiting and completion even with a previous credential (%s)',
+    async (alreadySaved) => {
+      wire.unbound = true;
+      const values = new Map<string, string>();
+      const storage: StorageAdapter = {
+        get: (key) => values.get(key) ?? null,
+        set: (key, value) => {
+          values.set(key, value);
+        },
+        remove: (key) => {
+          values.delete(key);
+        },
+      };
+      const store = new ConnectionStore({
+        storage,
+        credentialStorage: storage,
+      });
+      globalThis.localStorage.clear();
+      if (alreadySaved) {
+        const original = store.add('Notes box', pending.apiBase);
+        store.setCredential(original.id, 'old-grant');
+        store.add('Controller', 'https://controller.test');
+        store.setActive(
+          store.getAll().find((row) => row.url === 'https://controller.test')!
+            .id,
+        );
+      }
+      const view = mount(false, store);
+      const report = (
+        requestId: string,
+        endpoint = pending.apiBase,
+        denied = false,
+      ) =>
+        view.rerender(
+          <QueryClientProvider client={view.client}>
+            <ConnectionsProvider store={store}>
+              <ConnectStationDialog
+                {...view.props}
+                deviceRequestOutcome={
+                  denied
+                    ? {
+                        requestId,
+                        endpoint,
+                        status: 'failed',
+                        message: 'Notes box declined this request.',
+                      }
+                    : { requestId, endpoint, status: 'saved' }
+                }
+              />
+            </ConnectionsProvider>
+          </QueryClientProvider>,
+        );
+      const address = screen.getByLabelText('Station address');
+      expect(address.getAttribute('inputmode')).toBe('url');
+      expect(address.getAttribute('autocapitalize')).toBe('none');
+      fireEvent.change(address, {
+        target: { value: 'https://destination.test' },
+      });
+      // Return in the field submits, like Continue.
+      fireEvent.submit(address.closest('form')!);
+      await screen.findByText('remote-station');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Submit device request' }),
-    );
-    expect(
-      await screen.findByText(
-        'Waiting for approval on https://destination.test…',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Device access requested/)).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Submit device request' }),
+      );
+      expect(
+        await screen.findByText(
+          'Waiting for approval on https://destination.test…',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Device access requested/)).toBeNull();
 
-    // The shell's completion saves access to the target; the line follows.
-    const target = store
-      .getAll()
-      .find((connection) => connection.url === 'https://destination.test')!;
-    act(() => {
-      store.setCredential(target.id, 'device-grant');
-    });
-    expect(
-      await screen.findByText(
-        'Device access saved. This Station is available in Stations.',
-      ),
-    ).toBeTruthy();
-    globalThis.localStorage.clear();
-  });
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('other-request');
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('request-id', 'https://other.test');
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      act(() => clearPendingExchange(pending.apiBase, 'direct'));
+      await screen.findByText(/Check Stations for the outcome/);
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+
+      report('request-id', pending.apiBase, true);
+      expect(screen.getByText('Notes box declined this request.')).toBeTruthy();
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+
+      // A store change alone cannot prove that the shell completed this request.
+      const target = store
+        .getAll()
+        .find((connection) => connection.url === 'https://destination.test')!;
+      act(() => {
+        store.setCredential(target.id, 'device-grant');
+      });
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('request-id');
+      expect(
+        await screen.findByText(
+          'Device access saved. This Station is available in Stations.',
+        ),
+      ).toBeTruthy();
+      globalThis.localStorage.clear();
+    },
+  );
 
   test.each(['immediate', 'pending'] as const)(
     'approved same-identity endpoint replacement binds the credential to the approved origin (%s)',

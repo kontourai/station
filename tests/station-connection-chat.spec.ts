@@ -317,6 +317,10 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
   page.on('response', (response) =>
     responses.push({ url: response.url(), status: response.status() }),
   );
+  const requests: string[] = [];
+  page.on('request', (request) =>
+    requests.push(new URL(request.url()).pathname),
+  );
   const receipt = await startConnectionChat(page, 'relay', 'Settle here.');
   const conversationId = receipt.conversationId!;
   await expect.poll(() => streams.length).toBe(1);
@@ -348,6 +352,18 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
       ids.some((id) => entry.url.includes(id)),
   );
   expect(refused).toEqual([]);
+  // The relay exposes the Project list and chat reads. A matching slug or
+  // turn on the sender cannot supply the receiver's details or Basis.
+  expect(
+    requests.filter(
+      (path) =>
+        /\/api\/projects\/receiver-work(?:\/chat-defaults)?$/.test(path) ||
+        /\/chat-api\/api\/orchestration\/sessions\/[^/]+\/continuity$/.test(
+          path,
+        ) ||
+        (path.endsWith('/basis') && ids.some((id) => path.includes(id))),
+    ),
+  ).toEqual([]);
   // The checkpoint read the transcript owns still reaches the receiver.
   expect(
     responses.some(

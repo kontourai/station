@@ -345,7 +345,10 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 
 A chat another Station owns does not read the source Station's own
 per-conversation records (summary, skill experience, pull-request links,
-Scheduled); the source holds none for it and the tunnel admits none.
+Scheduled or answer Basis). Session and turn IDs can coincide across Stations.
+A relay uses the Project list and keeps the chat’s Project label. It skips
+Project detail, chat defaults and session continuity reads. The checkpoint
+history and restore routes remain available independently of live rewind.
 The connection provider re-resolves a chat only when a profile fact it routes
 on changes, not when a health tick refreshes profile timestamps.
 

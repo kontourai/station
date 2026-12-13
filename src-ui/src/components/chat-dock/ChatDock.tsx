@@ -2137,17 +2137,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // immutable project) still wins when active — it is a stronger, explicit
   // statement of "only this project's chats" than the dock's ambient memory.
   const dockProjectSlug = scopedProjectSlug ?? dockChromeProjectSlug;
-  const sessionSourceProjectSlug = activeSession?.projectSlug;
   const sessionProjectMismatchLabel = resolveSessionProjectMismatchLabel({
     scopedProjectSlug,
     dockProjectSlug,
-    sessionProjectSlug: sessionSourceProjectSlug,
+    sessionProjectSlug: activeSession?.projectSlug,
     sessionProjectName,
   });
   const executionSelection = useNewChatSelectionModel({
     agents,
     projects,
-    selectedContext: activeSessionForHook?.projectSlug ?? GLOBAL_CONTEXT,
+    selectedContext:
+      (hostConversation && activeSessionForHook?.projectSlug) || GLOBAL_CONTEXT,
   });
   const executionProfile = agents.find(
     (entry) => entry.slug === activeSessionForHook?.agentSlug,

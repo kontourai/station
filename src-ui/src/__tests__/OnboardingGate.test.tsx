@@ -373,6 +373,24 @@ vi.mock('../lib/compatibilityLoader', async (importOriginal) => {
         : actual.checkHostCompatibility(...args),
   };
 });
+vi.mock('../views/connections-hub/ConnectStationDialog', () => ({
+  ConnectStationDialog: ({
+    onApprovalPending,
+    deviceRequestOutcome,
+  }: import('../views/connections-hub/ConnectStationDialog').ConnectStationDialogProps) => (
+    <>
+      <button
+        type="button"
+        onClick={() => onApprovalPending(approvalHandoff.pending!)}
+      >
+        Submit Station request
+      </button>
+      <output data-testid="station-setup-completed">
+        {JSON.stringify(deviceRequestOutcome)}
+      </output>
+    </>
+  ),
+}));
 vi.mock('../components/PendingPairingReconciler', async () => {
   const { createElement, useEffect } = await import('react');
   const FixtureReconciler = ({
@@ -1033,6 +1051,57 @@ describe('OnboardingGate', () => {
 
     expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
   });
+
+  test.each([true, false])(
+    'reports only a completed Device request to the open Station dialog (approved %s)',
+    async (approved) => {
+      currentStatus = chatReadyStatus();
+      pairingReconcilerSucceeded = approved;
+      if (!approved)
+        pairingReconcilerOutcome = {
+          title: 'Request declined',
+          message: 'The Station declined the request.',
+        };
+      const endpoint = 'https://destination.test';
+      const requestId = 'second-device-request';
+      approvalHandoff.pending = {
+        endpoint,
+        requestId,
+        requestKind: 'direct',
+        offerId: 'offer',
+        proof: 'one-time',
+        expiresAt: Date.now() + 60_000,
+        browserSession: false,
+        targetConnectionId: 'notes',
+        targetConnectionLabel: 'Notes',
+      };
+      openConnectionsModal({ mode: 'connect-station' });
+      render(
+        <OnboardingGate>
+          <div>App</div>
+        </OnboardingGate>,
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Submit Station request' }),
+      );
+      await waitFor(() =>
+        expect(
+          JSON.parse(
+            screen.getByTestId('station-setup-completed').textContent || 'null',
+          ),
+        ).toEqual(
+          approved
+            ? { endpoint, requestId, status: 'saved' }
+            : {
+                endpoint,
+                requestId,
+                status: 'failed',
+                message: 'The Station declined the request.',
+              },
+        ),
+      );
+    },
+  );
 
   test('opens only the account request named by the Connections event', async () => {
     currentStatus = chatReadyStatus();

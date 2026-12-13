@@ -428,6 +428,16 @@ sign-ins can still connect their own device.
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
 
+Already paired this device? Stay on the Station that should **send** the
+work. In **Stations you can open**, expand the destination’s saved direct
+address and choose **Connect for tasks**. Check the direction and the
+address before continuing. Station checks that the saved identity still
+matches. This shortcut leaves your device pairing alone. If the sender
+already has a connection, choose **Review task connection** instead.
+
+For a tunnel or broker address that only this device can use, open **Other
+Stations → Connect for tasks** and enter an address the sender can reach.
+
 Use **Fleet name** to give the task connection a short, familiar name.
 Leave it blank to use the destination address. Another address for the
 sending Station cannot become its own destination. When a connection is

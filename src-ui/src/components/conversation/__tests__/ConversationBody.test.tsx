@@ -546,6 +546,7 @@ test.each(['host', 'direct', 'relay'] as const)(
   async (route) => {
     const connection = conversationConnection(route);
     const requests: Array<{ url: string; body: unknown }> = [];
+    const projectAndContinuity: string[] = [];
     setClientCredentialResolver(() => ({
       origin: connection.requestScope.apiBase,
       credential: 'fixture-token',
@@ -555,6 +556,10 @@ test.each(['host', 'direct', 'relay'] as const)(
       'fetch',
       vi.fn<typeof fetch>(async (input, init) => {
         const url = String(input);
+        if (url.endsWith('/continuity') || url.endsWith('/chat-defaults')) {
+          projectAndContinuity.push(url);
+          return new Response(null, { status: 404 });
+        }
         if (url.endsWith('/api/agents'))
           return Response.json({ success: true, data: [agent] });
         if (init?.method === 'POST') {
@@ -580,7 +585,7 @@ test.each(['host', 'direct', 'relay'] as const)(
     render(
       <QueryClientProvider client={client}>
         <PreviewProvider>
-          <Harness route={route} />
+          <Harness route={route} sessionFacts={{ projectSlug: 'draft' }} />
         </PreviewProvider>
       </QueryClientProvider>,
     );
@@ -597,6 +602,16 @@ test.each(['host', 'direct', 'relay'] as const)(
       expect(
         screen.queryByRole('button', { name: 'Stop the current turn' }),
       ).toBeNull(),
+    );
+    expect(new Set(projectAndContinuity)).toEqual(
+      new Set(
+        route === 'relay'
+          ? []
+          : [
+              `${connection.targetApiBase}/api/projects/draft/chat-defaults`,
+              `${connection.targetApiBase}/api/orchestration/sessions/tab-${route}/continuity`,
+            ],
+      ),
     );
     expect(requests).toEqual([
       {

@@ -66,16 +66,25 @@ function appendPage(
     pendingTurn = event.method === 'turn.completed' ? undefined : turn;
     if (typeof event.text !== 'string' || !event.text) continue;
     const index = replies.findIndex((reply) => reply.turn === turn);
-    // A completed reply supersedes its deltas, even across page boundaries.
-    const partial =
-      event.method === 'content.text-delta' ? replies[index] : undefined;
-    const text = (partial?.text ?? '') + event.text;
+    const streamed = replies[index];
+    const delta = event.method === 'content.text-delta';
+    // Once a delta is clipped, later chunks would join across missing text.
+    if (delta && streamed?.truncated) continue;
+    // A final preview can be shorter than the text already received for this
+    // turn. A complete or revised answer always replaces the stream.
+    const keepStream =
+      event.method === 'turn.completed' &&
+      event.truncated &&
+      streamed?.text.startsWith(event.text);
+    const text = delta
+      ? (streamed?.text ?? '') + event.text
+      : keepStream
+        ? streamed.text
+        : event.text;
     replies[index < 0 ? replies.length : index] = {
       turn,
       text: text.slice(0, MAX_TEXT),
-      truncated: Boolean(
-        event.truncated || partial?.truncated || text.length > MAX_TEXT,
-      ),
+      truncated: Boolean(event.truncated || text.length > MAX_TEXT),
     };
   }
   return {

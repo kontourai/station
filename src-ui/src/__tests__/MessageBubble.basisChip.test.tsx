@@ -41,6 +41,8 @@ import {
   registerSessionInventoryHost,
   useSessionInventoryOccurrence,
 } from '../components/chat-dock/sessionInventoryOccurrence';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import type { ChatMessage } from '../types';
 
 const mocks = vi.hoisted(() => ({
@@ -223,6 +225,45 @@ describe('MessageBubble answer Basis chip', () => {
     fireEvent.click(chip);
     expectOpenedBasisFor('turn-7', chip);
   });
+
+  it.each(['direct', 'relay'] as const)(
+    'keeps a %s answer out of the local Basis pane even with identical IDs',
+    async (route) => {
+      const bubble = (
+        <MessageBubble
+          msg={answer('turn-7')}
+          idx={0}
+          activeSession={{
+            id: CHAT_STORE,
+            agentSlug: 'agent',
+            messageCount: 1,
+          }}
+          agents={[]}
+          chatFontSize={14}
+          showReasoning={false}
+          showToolDetails={false}
+          onCopy={() => {}}
+        />
+      );
+      const transcript = (kind: 'host' | typeof route) => {
+        const station = conversationConnection(kind);
+        return withQueryClient(
+          <ConversationConnectionProvider
+            value={{ apiBase: station.targetApiBase, station }}
+          >
+            {bubble}
+          </ConversationConnectionProvider>,
+        );
+      };
+      const view = render(transcript('host'));
+      await screen.findByRole('button', { name: CHIP });
+      view.rerender(transcript(route));
+      expect(screen.getByText('Answer for turn-7.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: CHIP })).toBeNull();
+      view.rerender(transcript('host'));
+      await screen.findByRole('button', { name: CHIP });
+    },
+  );
 
   it('names each chip for its own answer, and each opens its own turn', async () => {
     renderTranscript([

@@ -306,7 +306,8 @@ function MessageBubbleComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
-  const hostTaskActions =
+  // Task actions and Basis resolve answer IDs on the current host only.
+  const hostAnswerActions =
     !connection?.record &&
     (!connection?.station || connection.station.routeKind === 'host');
   const textContent = typeof msg.content === 'string' ? msg.content : '';
@@ -686,7 +687,7 @@ function MessageBubbleComponent({
   // carry no surrogate action. On desktop it is a row of the bubble's ⋯ menu,
   // like an answer's "Add to Task"; the phone sheet lists it itself.
   const userTaskTarget =
-    hostTaskActions &&
+    hostAnswerActions &&
     !replaying &&
     msg.role === 'user' &&
     msg.sourceEventId &&
@@ -897,7 +898,7 @@ function MessageBubbleComponent({
   // screen reader's list of buttons is not a column of identical "Basis".
   const basisLabels = answerBasisLabels(textContent, settledAt);
   const basisChip =
-    !connection?.record &&
+    hostAnswerActions &&
     isAssistant &&
     msg.turnId &&
     answerSessionId &&
@@ -949,7 +950,7 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions &&
+              hostAnswerActions &&
               msg.turnId &&
               answerSessionId &&
               msg.answerEligible === true &&

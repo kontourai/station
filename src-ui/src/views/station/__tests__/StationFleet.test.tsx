@@ -2,6 +2,10 @@
 
 import { resolve } from 'node:path';
 import {
+  availableRunnerSlots,
+  type RunnerCapacitySnapshot,
+} from '@kontourai/station-contracts/contribution';
+import {
   _setApiBase,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
@@ -75,6 +79,13 @@ vi.mock('@kontourai/station-sdk', async (original) => {
           revokedAt: null,
           scope: 'orchestration:operate',
           effectiveScope: 'orchestration:read',
+        },
+        {
+          id: 'approved',
+          kind: 'delegation',
+          name: 'Workshop',
+          revokedAt: null,
+          scope: 'orchestration:operate',
         },
         {
           id: 'revoked',
@@ -316,9 +327,23 @@ beforeEach(() => {
       ],
     });
   });
-  state.capacity.mockImplementation(async () =>
-    Response.json({ success: true, data: capacity() }),
-  );
+  let current = capacity();
+  state.capacity.mockImplementation(async (init: RequestInit) => {
+    if (init.method === 'PUT') {
+      const { maxConcurrent, draining } = JSON.parse(String(init.body));
+      current = {
+        ...current,
+        maxConcurrent,
+        draining,
+        available: availableRunnerSlots(
+          { maxConcurrent, draining },
+          current.active,
+        ),
+        revision: current.revision + 1,
+      };
+    }
+    return Response.json({ success: true, data: current });
+  });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === `${state.scope.apiBase}/api/project-contributions/capacity`)
       return state.capacity(init);
@@ -357,7 +382,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function capacity() {
+function capacity(): RunnerCapacitySnapshot {
   return {
     active: 1,
     unresolved: 1,
@@ -369,18 +394,16 @@ function capacity() {
   };
 }
 
+function savedCapacity() {
+  const writes = state.capacity.mock.calls.filter(
+    ([init]) => init.method === 'PUT',
+  );
+  expect(writes).toHaveLength(1);
+  return JSON.parse(writes[0][0].body);
+}
+
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
   state.enabled = true;
-  let paused = false;
-  state.capacity.mockImplementation(async (init: RequestInit) => {
-    if (init.method === 'PUT') paused = true;
-    return Response.json({
-      success: true,
-      data: paused
-        ? { ...capacity(), draining: true, available: 0, revision: 5 }
-        : capacity(),
-    });
-  });
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
   expect(screen.getByText('1 of 3 active')).toBeTruthy();
@@ -390,13 +413,34 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
   });
   fireEvent.click(screen.getByText('Save capacity'));
   await screen.findByText(/Paused. Current work can finish/);
-  const writes = state.capacity.mock.calls.filter(
-    ([init]) => init.method === 'PUT',
-  );
-  expect(writes).toHaveLength(1);
-  expect(JSON.parse(writes[0][0].body)).toEqual({
+  expect(savedCapacity()).toEqual({
     maxConcurrent: 3,
     draining: true,
+    expectedRevision: 4,
+  });
+});
+
+test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  const input = screen.getByLabelText('Simultaneous tasks');
+  const save = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Save capacity',
+  });
+  for (const value of ['2e', '-', ' ', '3.5', '1e2', '0', '257']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(save.disabled).toBe(true);
+  }
+  fireEvent.change(input, { target: { value: '' } });
+  expect(input.getAttribute('aria-invalid')).toBe('false');
+  expect(save.disabled).toBe(false);
+  fireEvent.click(save);
+  await screen.findByText('No task limit set.');
+  expect(savedCapacity()).toEqual({
+    maxConcurrent: null,
+    draining: false,
     expectedRevision: 4,
   });
 });
@@ -530,7 +574,8 @@ test('Other Stations shows task permission independently of a responding address
   await screen.findByText('Linux Studio');
   expect(screen.getAllByText(/Reachable/)).toHaveLength(3);
   expect(screen.getAllByText('Read-only')).toHaveLength(2);
-  expect(screen.getAllByText('Task access granted')).toHaveLength(1);
+  expect(screen.getAllByText('Task access saved')).toHaveLength(1);
+  expect(screen.queryByText('Task access granted')).toBeNull();
   expect(screen.queryByText('Can send work')).toBeNull();
 });
 
@@ -694,7 +739,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
     name: 'Linux Studio',
   });
   expect(within(peer).getByText('Reachable')).toBeTruthy();
-  expect(within(peer).getByText('Task access granted')).toBeTruthy();
+  expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
   expect(
     within(peer).getByText('Active sessions').nextElementSibling?.textContent,
@@ -773,7 +818,9 @@ test('the receiver distinguishes incoming grants from return routes, with effect
   );
   expect(incoming.getByText('Office notebook')).toBeTruthy();
   expect(incoming.getByText('Read-only')).toBeTruthy();
-  expect(incoming.getAllByRole('listitem')).toHaveLength(1);
+  expect(incoming.getByText('Task access granted')).toBeTruthy();
+  expect(incoming.queryByText('Task access saved')).toBeNull();
+  expect(incoming.getAllByRole('listitem')).toHaveLength(2);
   expect(
     incoming
       .getByRole('link', { name: 'Review incoming access' })
@@ -796,7 +843,7 @@ test('the connection map moves focus to a host without switching Stations or tre
     }),
   );
   const link = await map.findByRole('button', {
-    name: /Linux Studio.*Task access granted.*Reachable/,
+    name: /Linux Studio.*Task access saved.*Reachable/,
   });
   expect(
     map.getByRole('button', {
@@ -1078,6 +1125,9 @@ test.skipIf(!browserAvailable)(
                 (await destination.boundingBox())?.height,
               ).toBeGreaterThanOrEqual(44);
               const limit = page.getByLabel('Simultaneous tasks');
+              await limit.clear();
+              await limit.pressSequentially('2e');
+              expect(await limit.inputValue()).toBe('2e');
               await limit.fill('7');
               expect(await limit.inputValue()).toBe('7');
               await page

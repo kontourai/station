@@ -46,10 +46,13 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
   if (!snapshot)
     return <SkeletonBlock count={1} label="Checking task capacity" />;
   const { maxConcurrent, active, unresolved, draining } = snapshot;
-  const limit = draft?.limit.trim() ? Number(draft.limit) : null;
+  // A number input reports both an incomplete edit like "2e" and a cleared
+  // field as empty. Only an intentionally empty field can remove the limit.
+  const raw = draft?.limit ?? '';
+  const limit = raw === '' ? null : Number(raw);
   const invalid =
     limit !== null &&
-    (!Number.isInteger(limit) || limit < 1 || limit > MAX_RUNNER_CONCURRENCY);
+    (!/^\d+$/.test(raw) || limit < 1 || limit > MAX_RUNNER_CONCURRENCY);
   const conflict =
     draft &&
     (draft.expectedRevision !== snapshot.revision ||
@@ -117,10 +120,10 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
           </Field>
           <Field label="Simultaneous tasks" htmlFor={`${id}-count`}>
             <Input
-              type="number"
+              type="text"
+              inputMode="numeric"
               id={`${id}-count`}
-              min={1}
-              max={MAX_RUNNER_CONCURRENCY}
+              aria-describedby={`${id}-hint`}
               value={draft.limit}
               placeholder="Unlimited"
               disabled={update.isPending}
@@ -130,7 +133,7 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
               }
             />
           </Field>
-          <p>
+          <p id={`${id}-hint`}>
             Leave blank for no task limit. Only incoming work across shared
             Project folders counts.
           </p>

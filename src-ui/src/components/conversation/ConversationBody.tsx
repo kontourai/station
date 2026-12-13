@@ -737,14 +737,11 @@ function LiveConversationBody({
   const approvalModeIsNewSession =
     !activeSession?.orchestrationSessionStarted &&
     !activeSession?.conversationId;
-  // A new chat in a Project starts in that Project's approval layer
-  // (`project-chat-defaults.ts`). Read only while the chat has not started:
-  // a started session reports what its engine applied. The cached answer is
-  // also what the first send consults before queuing a personal default.
-  // `null`: this Station applies no Project layer here; `undefined`: no
-  // answer yet (loading or failed).
+  // A relay offers neither Project defaults nor live rewind. Keep an
+  // unavailable Project layer distinct from a confirmed absence (null).
+  const relay = station?.routeKind === 'relay';
   const { data: projectChatDefaultsAnswer } = useScopedProjectChatDefaultsQuery(
-    approvalModeIsNewSession ? activeSession?.projectSlug : undefined,
+    approvalModeIsNewSession && !relay ? activeSession?.projectSlug : undefined,
   );
   const projectChatDefaults = projectChatDefaultsAnswer ?? undefined;
   const mentionCredentialEvidence = captureCredentialEvidence();
@@ -777,9 +774,8 @@ function LiveConversationBody({
     [activeAcpConnection],
   );
   const accountableHuman = useMemo(
-    () =>
-      station?.routeKind === 'relay' ? null : accountableHumanFromUser(user),
-    [user, station],
+    () => (relay ? null : accountableHumanFromUser(user)),
+    [user, relay],
   );
 
   const { settings } = useFeatureSettings();
@@ -2217,7 +2213,7 @@ function LiveConversationBody({
   const content = (
     <SessionRewindProvider
       executionThreadId={
-        activeSession.replay || connectionRecord?.readOnly
+        activeSession.replay || connectionRecord?.readOnly || relay
           ? undefined
           : (activeSession.currentSessionId ?? activeSession.id)
       }

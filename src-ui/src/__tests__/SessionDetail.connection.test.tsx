@@ -617,6 +617,55 @@ test('without paired chats, the sender follows task pages and replaces streamed 
 });
 
 test.each([
+  { final: 'First', truncated: true, expected: 'First part and last part' },
+  { final: 'Edited', truncated: true, expected: 'Edited' },
+  { final: 'First', truncated: false, expected: 'First' },
+])(
+  'a final task reply respects the streamed prefix and truncation $final $truncated',
+  async ({ final, truncated, expected }) => {
+    const delta = { ...completedReply, method: 'content.text-delta' };
+    showTask(async (input) =>
+      new URL(String(input)).searchParams.has('cursor')
+        ? taskPage([
+            {
+              ...completedReply,
+              text: final,
+              truncated: truncated || undefined,
+            },
+          ])
+        : taskPage(
+            [
+              { ...delta, sequence: 1, text: 'First part' },
+              { ...delta, sequence: 2, text: ' and last part' },
+            ],
+            { status: 'running', hasMore: true },
+          ),
+    );
+    await screen.findByText('Done');
+    expect(screen.getByText(expected)).toBeTruthy();
+    expect(Boolean(screen.queryByText('Showing part of this reply.'))).toBe(
+      truncated,
+    );
+    expect(screen.getAllByText(/First|Edited/)).toHaveLength(1);
+  },
+);
+
+test('a clipped task delta leaves a visible gap warning instead of joining unrelated fragments', async () => {
+  const delta = { ...completedReply, method: 'content.text-delta' };
+  showTask(async () =>
+    taskPage([
+      { ...delta, sequence: 1, text: 'First part', truncated: true },
+      { ...delta, sequence: 2, text: ' after a gap' },
+      { ...completedReply, turnId: 'second', text: 'Separate reply' },
+    ]),
+  );
+  await screen.findByText('Separate reply');
+  expect(screen.getByText('First part')).toBeTruthy();
+  expect(screen.queryByText(/after a gap/)).toBeNull();
+  expect(screen.getByText('Showing part of this reply.')).toBeTruthy();
+});
+
+test.each([
   { taskId: 'other-task' },
   {
     environment: {

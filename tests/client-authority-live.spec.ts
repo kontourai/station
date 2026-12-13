@@ -1489,7 +1489,7 @@ test.describe
         .filter({ hasText: 'Bravo runner' });
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect(row).toContainText(receiver.api);
-      await expect(row).toContainText('Task access granted');
+      await expect(row).toContainText('Task access saved');
       await expect(
         page.getByRole('button', { name: 'Review Station connection' }),
       ).toHaveCount(0);
