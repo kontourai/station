@@ -9575,15 +9575,16 @@ const SCREENS: Screen[] = [
             await composer
               .getByRole('textbox', { name: 'Message', exact: true })
               .fill('Follow up on this');
-            const trigger = composer.getByTestId('run-setup-trigger');
+            const trigger = composer.getByRole('button', {
+              name: /^Agent & model:/,
+            });
             await expect(trigger).toHaveAccessibleName(new RegExp(agent));
-            await expect(trigger).toHaveAttribute(
-              'title',
-              new RegExp(
-                names === 'long'
-                  ? 'Reasoning Model With A Very Long Version Id 2026'
-                  : model,
-              ),
+            await expect(
+              trigger.locator('.agent-model-trigger__model'),
+            ).toHaveText(
+              names === 'long'
+                ? /reasoning.model.with.a.very.long.version.id.2026/i
+                : model,
             );
             const send = composer.locator('.chat-input__send-btn');
             const controlBox = (await trigger.boundingBox())!;
@@ -9612,7 +9613,7 @@ const SCREENS: Screen[] = [
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
-                .locator('.composer-run-control__label')
+                .locator('.agent-model-trigger__model')
                 .evaluate((label) => {
                   const walker = document.createTreeWalker(
                     label,
@@ -9652,10 +9653,6 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBeNull();
               expect(firstVisibleGlyph).not.toBe('·');
             }
-            if (width === 320)
-              await expect(
-                trigger.locator('.chat-input__chip-stack'),
-              ).toBeHidden();
             if (width === 320 && names === 'short') {
               await composer
                 .getByRole('button', {

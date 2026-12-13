@@ -157,7 +157,7 @@ async function selectComposerModel(
   currentName: string,
   optionName: RegExp,
 ) {
-  const modelButton = await composerModelTrigger(
+  const modelButton = composerModelTrigger(
     page.locator('.chat-dock'),
     currentName,
   );
@@ -267,7 +267,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
-      await composerModelTrigger(
+      composerModelTrigger(
         page.locator('.chat-dock'),
         'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
       ),
@@ -1060,13 +1060,21 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       }).toPass({ timeout: 10_000 });
       return item;
     };
-    await more.click();
-    const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
-    await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
-    await expect(blockedSwitch).toHaveAccessibleDescription(
+    const replyPicker = modelPicker(page);
+    await page
+      .locator('#chat-dock')
+      .getByRole('button', { name: /^Agent & model: Claude Runtime,/ })
+      .click();
+    await replyPicker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await expect(
+      replyPicker.getByRole('button', { name: /^GPT-5 Codex Wait for/ }),
+    ).toBeDisabled();
+    await expect(replyPicker).toContainText(
       'Wait for the current turn to finish.',
     );
-    await page.keyboard.press('Escape');
+    await replyPicker.press('Escape');
 
     const reply = 'The migration can run in two steps.';
     await completeDispatchedTurn(page, {
