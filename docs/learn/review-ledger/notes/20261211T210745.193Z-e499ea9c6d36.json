@@ -1,0 +1,9 @@
+{
+  "revision": "13c45ceda14a53a963fd341efb0ab8fc2e230c47",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed AnchoredMenu positioning and pointer dismissal after consolidating common coordinate clamping. The composer capsule still supplies its own placement, and the input ownership contract is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared menu after consolidating position clamping and backdrop event handling. Coordinate fallbacks, escape handling, focus return and outside dismissal preserve their previous paths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/hooks/useMenuFocus.ts"]}
+  ]
+}

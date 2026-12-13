@@ -203,10 +203,14 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. The **Start on several models** preview adds **Add model** so one request
-can start up to four chats in order. The offer uses this Station's worktree
-status. It is available when the branch has a commit or Git could not be
-checked. Each accepted start must return a worktree receipt before Station
+it. The **Chat workspace choice** preview adds a draft-only workspace chip for
+Project chats on this Station. It opens on the Project's effective default.
+Toggle between **New worktree** and **Current checkout** before starting. A new
+worktree requires a Git commit. The chip explains when a worktree is unavailable
+or the organization has locked the choice.
+The **Start on several models** preview adds **Add model** in **Run settings** so
+one request can start up to four chats in order. With **Chat workspace choice**
+enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
@@ -273,7 +277,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   short dock its heading, spacing and text box shrink so the Station line stays
   visible. **Runs on <Station>** opens the Station chooser when another
   permitted destination is available; choosing one continues to its Engine &
-  model. Setup, repair and read errors scroll above the composer.
+  model. On desktop, setup, repair and read errors scroll above the composer.
+  On phones, the setup card keeps its actions together and the composer
+  scrolls when both cannot fit.
 - **Header.** The dock's title slot (and the phone header) reads **New chat**
   or **New Task**. The start composer's Project chip is the single owner of
   destination choice; dock headers have no project picker.
@@ -2045,7 +2051,8 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
+To open the searchable **Agent & model** picker, select the model name when
+starting a chat. In a reply, choose **Model** under **Run settings**.
 **Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in

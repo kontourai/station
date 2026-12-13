@@ -193,6 +193,36 @@ requirements, surface refusals, and preserve the sandbox boundary. Changing
 approval policy or selecting Full access is not a substitute for selecting a
 reviewer.
 
+## Exact shell-command rules
+
+Station's saved Agent rules match tool names. The current approval paths do
+not offer a persistent grant for one shell command ([#6198](https://github.com/kontourai/station/issues/6198)).
+Keep an argument-bearing rule separate from those name patterns in storage,
+API projections, and adapter delivery. A host or adapter that cannot interpret
+the exact rule must leave it inactive.
+
+Claude's `PreToolUse` sees the tool input and the session's Agent. Its
+`canUseTool` callback sees the engine's permission request. An exact rule needs
+proof joining those callbacks for one native Bash call by tool-use ID, complete
+input and the executing Agent. The current process-frame reader records ask
+reasons by request ID. It does not verify the tool identity, input or originating
+Agent against the callback, including after a resumed request. Before offering
+this grant, prove that binding on each supported executable and distinguish the
+session's Agent from its workers. Apply it only to an ordinary ask after
+Station and engine restrictions. Chained requests can lose nested ask and
+working-directory checks in Claude's report, so those requests need separate
+engine evidence before they can qualify.
+[Claude adapter](../../src-server/providers/adapters/claude-adapter.ts) ·
+[Process-frame reader](../../src-server/providers/adapters/claude-permission-frames.ts) ·
+[Captured chained Bash requests](../../src-server/providers/__tests__/fixtures/claude-2.1.278-chained-bash-asks.json)
+
+Codex's bound browser and device preview covers those Station-delivered calls
+only. Native command requests use a different path and receive no exact rule
+from the bound-tool evaluator. ACP tool labels and reported inputs do not, by
+themselves, establish the native shell identity needed for this grant.
+[Codex approval delivery](../../src-server/providers/adapters/codex-approval-delivery.ts) ·
+[#6342](https://github.com/kontourai/station/pull/6342)
+
 ## Project source policy
 
 Project policy is a source ceiling, separate from per-action approval.

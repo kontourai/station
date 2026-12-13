@@ -111,6 +111,12 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     ["const ROLE = 'alert'; <aside role={ROLE} />;", 'aside'],
     ["React.createElement('p', { role: 'alert' }, 'Error');", 'createElement'],
     ["screen.role = 'alert';", 'role-assignment'],
+    ["screen['role'] = 'alert';", 'role-assignment'],
+    ["Object.assign(screen, { role: 'alert' });", 'Object.assign'],
+    [
+      "Object.assign(screen, { role: 'alert' }, { ['role']: 'alert' });",
+      'Object.assign',
+    ],
   ]) {
     writeFileSync(source, jsx);
     const seeded = run();
@@ -118,6 +124,9 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     expect(seeded.status, seeded.stderr).toBe(1);
     expect(seeded.stderr).toContain(
       `src-ui/src/Action.tsx: literal-alert:${site} (+1)`,
+    );
+    expect(seeded.stdout).toContain(
+      'Literal alerts outside state owners: 1 (baseline 0)',
     );
   }
   writeFileSync(
@@ -129,9 +138,19 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     <aside {...p} />;
     React.createElement('p', { title: 'alert' });
     screen.title = 'alert';
+    screen['role'] = 'status';
+    screen['title'] = 'alert';
+    Object.assign(screen, { title: 'alert', role: 'status' });
+    Object.assign({ role: 'alert' }, { title: 'Error' });
+    other.assign(screen, { role: 'alert' });
   `,
   );
-  expect(run().status).toBe(0);
+  const controls = run();
+  expect(controls.error).toBeUndefined();
+  expect(controls.status, controls.stderr).toBe(0);
+  expect(controls.stdout).toContain(
+    'Literal alerts outside state owners: 0 (baseline 0)',
+  );
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();

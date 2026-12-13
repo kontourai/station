@@ -1243,6 +1243,10 @@ interface OrchestrationServiceOptions {
   monitoringEmitter?: MonitoringEmitter;
   eventBus: EventBus;
   eventStore?: EventStore;
+  deleteSessionPatchComments?: (scope: {
+    tenantId: string | null;
+    threadId: string;
+  }) => Promise<void>;
   /**
    * The workload limits an engine launched now receives, or undefined where
    * no workload scope is enforced (`enforcedWorkloadLimits`). Read at each
@@ -3553,11 +3557,25 @@ export class OrchestrationService {
           ),
         );
         const canRead = (scope: SessionReadScope) => audience.has(scope);
-        return () =>
+        const tenantId =
+          this.sessionAuthz.tenantContextFor(threadId)?.tenantId ??
+          options.eventStore?.readSessionByThread(threadId)
+            ?.tenantExecutionContext?.tenantId ??
+          null;
+        return () => {
+          void options
+            .deleteSessionPatchComments?.({ tenantId, threadId })
+            .catch((error: unknown) => {
+              options.logger.warn?.(
+                'Could not remove deleted Session patch comments',
+                { threadId, error: errorMessage(error) },
+              );
+            });
           options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
             threadId,
             canRead,
           });
+        };
       },
       inboxChanged: (conversationId) =>
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {
@@ -8941,6 +8959,12 @@ export class OrchestrationService {
   canUserReadSession(threadId: string, authority: SessionReadScope): boolean {
     this.initialize();
     return this.sessionAuthz.canReadSession(threadId, authority);
+  }
+
+  // Patch comments outlive a request, so a cached owner cannot establish
+  // existence after another process deletes the Session.
+  hasPersistedSession(threadId: string): boolean {
+    return this.options.eventStore?.readSessionByThread(threadId) !== undefined;
   }
 
   private readonly nativeForkStoredReadVerifier:

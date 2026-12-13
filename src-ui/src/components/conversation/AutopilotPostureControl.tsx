@@ -53,7 +53,7 @@ export function DraftAutopilotSection({
   if (!previewEnabled) return null;
   return (
     <div className="composer-mode-sheet__notes">
-      <strong>Autopilot</strong>
+      <strong>Autopilot{!blocked && !selection?.seconds && ' · Off'}</strong>
       <span>
         {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
       </span>
