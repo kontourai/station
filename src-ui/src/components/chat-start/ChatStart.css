@@ -158,18 +158,13 @@
 .new-chat-draft__body:has(> .new-chat-draft__lead:only-child:empty) {
   display: none;
 }
-/* The setup banner is never cut. Its body keeps the height of its content, and
-   the composer below gives way instead, scrolling when the dock is short; the
-   body used to shrink first and hide the banner's last buttons. */
+/* Center setup and the composer as a group when the dock has room.
+   The phone layout in index.css decides which part scrolls. */
 .new-chat-modal > .new-chat-draft__body:has(.chat-start__setup) {
-  flex-shrink: 0;
   margin-block-start: auto;
 }
 .new-chat-modal:has(.chat-start__setup) > .start-composer {
   margin-block-start: 0;
-  flex-shrink: 1;
-  min-height: 0;
-  overflow-y: auto;
 }
 .new-chat-draft__body
   .chat-start__setup:has(> .chat-start__setup-agents:empty) {

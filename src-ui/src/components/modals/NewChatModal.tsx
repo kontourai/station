@@ -1,3 +1,4 @@
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
@@ -36,6 +37,7 @@ import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsCon
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useStartWorkspaceChoice,
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
@@ -219,12 +221,14 @@ function startTailFor(
     files,
     ambientContext,
     approval,
+    workspaceMode,
   }: {
     experience?: SkillExperienceDraft;
     send: boolean;
     files?: File[];
     ambientContext?: string;
     approval?: ApprovalMode;
+    workspaceMode?: WorkspaceIsolationMode;
   },
 ) {
   const tail: [
@@ -236,6 +240,8 @@ function startTailFor(
     files?: File[],
     ambientContext?: string,
     approval?: ApprovalMode,
+    autopilot?: import('../../lib/newChatIntent').StartAutopilot,
+    workspaceMode?: WorkspaceIsolationMode,
   ] =
     choice?.environmentId === 'current'
       ? [
@@ -260,6 +266,7 @@ function startTailFor(
   if (files?.length) tail[5] = files;
   if (ambientContext) tail[6] = ambientContext;
   if (approval) tail[7] = approval;
+  if (workspaceMode) tail[9] = workspaceMode;
   return tail;
 }
 
@@ -870,10 +877,31 @@ export function NewChatModal({
       environmentId,
       selectedProject?.defaultEnvironment,
     );
+  const workspaceEnabled = previewFlags.has('start-workspace-choice');
+  const workspace = useStartWorkspaceChoice(
+    JSON.stringify([namespace, selectedContext]),
+    workspaceEnabled,
+    selectionModel.projectChatDefaults,
+    startSelection?.context === selectedContext
+      ? startSelection?.workspaceMode
+      : undefined,
+  );
+  const workspaceModeFor = (environmentId: string | undefined) =>
+    !targetStart.active &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(environmentId) === 'current'
+      ? workspaceEnabled
+        ? workspace.mode
+        : startSelection?.context === selectedContext
+          ? startSelection.workspaceMode
+          : undefined
+      : undefined;
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
       selectionModel.projectChatDefaults,
       stationIdForEnvironment(environmentId),
+      workspaceModeFor(environmentId),
     );
 
   const approvalSources = {
@@ -1236,6 +1264,7 @@ export function NewChatModal({
             files: startFiles,
             ambientContext,
             approval: approvalPick,
+            workspaceMode: workspaceModeFor(choice?.environmentId),
           }),
         );
         const startSequence =
@@ -1278,6 +1307,9 @@ export function NewChatModal({
                         send: true,
                         ambientContext,
                         approval: approvalPick,
+                        workspaceMode: workspaceModeFor(
+                          modelChoice.environmentId,
+                        ),
                       }),
                       engine
                         ? defaultEffectiveModelForAgent(engine)
@@ -1756,13 +1788,19 @@ export function NewChatModal({
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
+  const workspaceMode = workspaceModeFor(startEnvironmentId);
+  const availability = workspaceEnabled
+    ? selectionModel.projectChatDefaults?.workspaceChoice
+    : undefined;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&
       agentChip.status === 'ready' &&
       selectedProject &&
-      worktreeBase !== undefined &&
-      worktreeBase !== 'no-commits' &&
+      (availability
+        ? (workspaceMode ?? availability.defaultMode) === 'worktree' &&
+          availability.worktreeBase === 'commit'
+        : worktreeBase !== undefined && worktreeBase !== 'no-commits') &&
       stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&
@@ -2560,6 +2598,14 @@ export function NewChatModal({
           </div>
           <StartComposer
             layout="draft"
+            workspace={
+              !targetStart.active &&
+              !shaping &&
+              !experience &&
+              stationIdForEnvironment(startEnvironmentId) === 'current'
+                ? workspace.control
+                : undefined
+            }
             heading={shaping ? 'Shape a Task' : undefined}
             compact={taskShaping}
             placeholder={shaping ? 'Describe the idea…' : undefined}

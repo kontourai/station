@@ -53,6 +53,7 @@ import {
   writePluginAgentEngineOverride,
 } from '../../domain/plugin-agent-operator-overrides.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { validator } from '../../domain/validator.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import { agentOps } from '../../telemetry/metrics.js';
 
@@ -753,6 +754,19 @@ export class AgentService {
         : undefined;
     const recordChoices = async () => {
       if (!homeDir) return;
+      if (
+        filtered.tools &&
+        typeof filtered.tools === 'object' &&
+        !Array.isArray(filtered.tools)
+      ) {
+        // Validate before writing any sidecar. In particular, plugin grant
+        // fields are removed from this patch before agent.json is validated.
+        const tools = { ...filtered.tools };
+        for (const field of ['autoApprove', 'unattendedAutoApprove'] as const) {
+          if (tools[field] === null) tools[field] = [];
+        }
+        validator.validateAgentTools(tools);
+      }
       await this.recordPluginAgentEngineChoice(homeDir, slug, filtered);
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
