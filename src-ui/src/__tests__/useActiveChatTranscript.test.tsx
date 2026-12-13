@@ -4455,6 +4455,7 @@ describe('useActiveChatTranscript', () => {
           ],
         })
         .mockRejectedValueOnce(new Error('gap failed'))
+        .mockRejectedValueOnce(new Error('page unavailable'))
         .mockResolvedValueOnce({
           protocolVersion: 1,
           watermark: 21,
@@ -4488,9 +4489,17 @@ describe('useActiveChatTranscript', () => {
           ? result.current.partialTurnStartEventIds.has('e6')
           : undefined,
       ).toBe(true);
-      await act(async () => result.current.loadOlder());
+      await act(async () => {
+        await expect(
+          result.current.loadOlder({ throwOnError: true }),
+        ).rejects.toThrow('page unavailable');
+      });
       expect(cursorOf(5)).toBe('gap2');
-      expect(cursorOf(6)).toBe('gap3');
+      expect(result.current.error?.message).toBe('page unavailable');
+      await act(async () => result.current.loadOlder());
+      expect(cursorOf(6)).toBe('gap2');
+      expect(cursorOf(7)).toBe('gap3');
+      expect(result.current.error).toBeUndefined();
       expect(sequences(result.current.events)).toContain(15);
       expect(
         'partialTurnStartEventIds' in result.current

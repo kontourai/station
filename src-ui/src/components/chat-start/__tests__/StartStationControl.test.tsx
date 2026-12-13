@@ -498,11 +498,17 @@ describe('the start menus wire the Station choice to the start', () => {
     peerQueryConfigs.length = 0;
     reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    const requestScope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-1',
+    };
+    expect(peerQueryConfigs.at(-1)?.requestScope).toMatchObject(requestScope);
     expect(peerQueryConfigs.at(-1)?.refetchInterval).toBeUndefined();
     cleanup();
     peerQueryConfigs.length = 0;
     renderMenus();
     expect(peerQueryConfigs.at(-1)).toMatchObject({
+      requestScope,
       refetchOnMount: 'always',
       refetchInterval: STATION_READINESS_WATCH_MS,
     });

@@ -382,6 +382,12 @@
   padding-inline: 0;
 }
 
+.toast-card .toast-card__action--link[data-touch-target] {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+  justify-content: flex-start;
+}
+
 .toast-card__action--secondary {
   border-color: var(--st-line-strong);
   background: var(--st-surface);

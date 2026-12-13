@@ -170,10 +170,14 @@ it('a failed restore rolls back the recovery disclosure with the home', () => {
 it('malformed recovery disclosure stays unavailable rather than claiming a normal or transferred home', () => {
   const fixture = homeFixture();
   const path = join(fixture.home, STATION_HOME_RECOVERY_RECORD);
-  for (const value of ['{}', 'x'.repeat(5000)]) {
+  for (const [value, reason] of [
+    ['{}', 'invalid-record'],
+    ['x'.repeat(5000), 'unsafe-record'],
+  ]) {
     writeFileSync(path, value);
     expect(readStationHomeRecovery(fixture.home)).toEqual({
       kind: 'unavailable',
+      reason,
     });
   }
 });

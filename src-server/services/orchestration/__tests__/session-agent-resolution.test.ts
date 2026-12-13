@@ -398,6 +398,51 @@ describe('createSessionAgentResolver', () => {
     );
   });
 
+  test('a saved pre-upgrade conversation requires its exact tool installation and policy', async () => {
+    let instance = 'original';
+    let autoApprove = ['mcp/reports/*'];
+    const resolve = createSessionAgentResolver({
+      loadAgentSpec: async () =>
+        agentSpec({
+          tools: {
+            mcpServers: ['reports'],
+            mcpServerInstances: { reports: instance },
+            autoApprove,
+          },
+        }),
+      toolServerInstanceId: () => instance,
+      resolveToolServer: async (id) => ({
+        id,
+        kind: 'mcp',
+        transport: 'streamable-http',
+        endpoint: 'http://fixture.test/mcp',
+      }),
+      resolveSkillDir: async () => null,
+    });
+    const input = baseInput({
+      provider: 'claude',
+      metadata: {
+        agentSlug: 'my-agent',
+        // Continuation only reconstructs a fingerprint for a bound engine.
+        executionAgentId: 'claude',
+        expectedDefinitionFingerprint:
+          'sha256:a3caa75aebbb800f234939be71f6b4cc5b68902d3f754e46e208db4cf1a86616',
+      },
+    });
+    expect(
+      (await resolve(input)).agent?.toolServers?.map(({ id }) => id),
+    ).toEqual(['reports']);
+    instance = 'replacement';
+    await expect(resolve(input)).rejects.toThrow(
+      'definition changed before execution',
+    );
+    instance = 'original';
+    autoApprove = [];
+    await expect(resolve(input)).rejects.toThrow(
+      'definition changed before execution',
+    );
+  });
+
   test('a replacement server loaded during resolution cannot use the reviewed source identity', async () => {
     let instance = 'original';
     let replace = false;

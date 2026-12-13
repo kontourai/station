@@ -921,6 +921,7 @@ import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
+import { createStationStorageProbe } from '../../services/infra/station-storage.js';
 import { createStorageReport } from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
@@ -4182,6 +4183,12 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
+        stationStorage: workloadOperator
+          ? createStationStorageProbe(
+              context.configLoader.getProjectHomeDir(),
+              context.featurePreviews.stationFleet,
+            )
+          : undefined,
         workload: {
           ...(workloadOperator ? { operator: workloadOperator } : {}),
           resolveCallerSession: (request) =>
@@ -5130,6 +5137,11 @@ export function configureRuntimeRoutes(
   // principal as the chat that produced the answer. An OS-alias fallback here
   // rejects new principal-owned Sessions and can select legacy-owned history.
   context.app.use('/agents/*', bindConversationReadAuthority);
+  // Tool review also checks Project membership on each save. Give it the
+  // same verified person as the Tool Library, including on the bare POST.
+  context.app.post('/agents', primeRoomRequestPrincipal);
+  context.app.put('/agents/:slug', primeRoomRequestPrincipal);
+  context.app.post('/agents/:slug/tools', primeRoomRequestPrincipal);
   context.app.use('/api/conversations', bindConversationReadAuthority);
   context.app.use('/api/conversations/*', bindConversationReadAuthority);
   context.app.use('/api/search', bindConversationReadAuthority);
@@ -13090,6 +13102,10 @@ export function configureRuntimeRoutes(
         peerCredentialStore,
         hostname(),
         context.configLoader.getProjectHomeDir(),
+        undefined,
+        async () =>
+          (await context.environmentSecurityService.getPublicHandshake())
+            .environmentId,
       ),
       peerReadiness,
     ),

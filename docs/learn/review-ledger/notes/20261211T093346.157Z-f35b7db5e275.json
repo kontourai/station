@@ -1,0 +1,11 @@
+{
+  "revision": "cf7d7636a59e4d38f6212561020c67f4e5a1dcdb",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed formatting of the existing kept worktrees notice props. The Project label and settings routes retain their current behavior.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed formatting of the existing kept worktrees notice props. The Project label and settings routes retain their current behavior.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed formatting of the existing kept worktrees notice props. The Project label and settings routes retain their current behavior.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]}
+  ]
+}

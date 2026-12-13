@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
+  operator: true,
   peerSetup: undefined as
     | {
         controllerName: string;
@@ -33,6 +34,15 @@ vi.mock('../../../components/managed/ManagedRemoteClientsNote', () => ({
 }));
 vi.mock('../../../components/registry/StationExtensionsAccess', () => ({
   StationExtensionsAccess: () => null,
+}));
+vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({
+    observation: {
+      grant: state.operator
+        ? { kind: 'operator' }
+        : { kind: 'device', grantedScopes: ['access:manage'] },
+    },
+  }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.requestScope,
@@ -66,7 +76,11 @@ import { StationSaved } from '../StationSaved';
 
 beforeEach(() => {
   state.peerSetup = undefined;
-  state.requestScope = { apiBase: 'https://studio.example.test:3141' };
+  state.operator = true;
+  state.requestScope = {
+    isCurrent: () => true,
+    apiBase: 'https://studio.example.test:3141',
+  };
   state.thisStation = 'Studio Mac';
   consumePendingConnectionsModal();
 });
@@ -98,6 +112,12 @@ describe('letting this Station send work to one being opened', () => {
       peerSelected: true,
     });
     expect(consumePendingConnectionsModal()?.name).toBeUndefined();
+  });
+
+  it('keeps the saved address form free of task setup for a Device that can list peers', () => {
+    state.operator = false;
+    render(<StationSaved />);
+    expect(state.peerSetup).toBeUndefined();
   });
 
   it('is offered only where this Station is known and reachable for it', () => {
