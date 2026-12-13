@@ -83,12 +83,11 @@ owns runtime observations.
 ## Inspect an approval
 
 The Inbox can show an exact pending approval. Read the full command or tool
-arguments before choosing **Allow once** or **Deny**. Expand a clipped command
+arguments before choosing **Approve once** or **Deny**. Expand a clipped command
 with **Show all**. **Details** shows who asked and when. When the row needs
 more information, **Open chat** takes you to the request's review path.
 
-The capture shows the request inspector from an earlier version. Its positive
-action now reads **Allow once**, and **Open chat** sits beside **Close**.
+The capture shows the request inspector from an earlier version. **Open chat** now sits beside **Close**.
 **Request identity** still shows the inspected identifiers.
 
 ![An archived capture of the exact-request inspector.](media/inspect-request.png)

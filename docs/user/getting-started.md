@@ -2226,7 +2226,7 @@ the full list. Filter by Project or search, and switch between **All**,
 snooze preview is on.
 
 For an approval that Station can verify, the row shows the command before
-**Allow once**. Expand a clipped command with **Show all** before allowing it.
+**Approve once**. Expand a clipped command with **Show all** before allowing it.
 **Deny** remains available for a verified request that can be declined.
 **Open chat** takes you to requests requiring fuller review and to any
 session permission choices. A confirmed answer stays in place in the list
