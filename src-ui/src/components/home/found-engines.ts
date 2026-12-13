@@ -91,16 +91,17 @@ const SIGN_IN_COMMANDS = { claude: 'claude auth login', codex: 'codex login' };
 const SUBSCRIPTIONS = { claude: 'Claude', codex: 'ChatGPT' } as const;
 
 /** The fixed order new chats use: Claude Code, Codex, then the rest by name. */
-const ENGINE_ORDER = ['claude', 'codex'];
-
-function orderKey(engine: FoundEngine): [number, string] {
-  const index = ENGINE_ORDER.indexOf(engine.id);
-  return [index === -1 ? ENGINE_ORDER.length : index, engine.name];
+function engineOrder({ id }: FoundEngine): number {
+  return id === 'claude' ? 0 : id === 'codex' ? 1 : 2;
 }
 
-function fromConnection(connection: AgentConnectionView): FoundEngine {
-  const health = deriveConnectionHealth(engineHealthInput(connection));
-  const engineId = connectionEngineId(connection);
+function fromConnection(
+  connection: AgentConnectionView,
+  engineId: string | undefined,
+): FoundEngine | undefined {
+  const input = engineHealthInput(connection);
+  if (programMissing(input)) return undefined;
+  const health = deriveConnectionHealth(input);
   const base = {
     id: connection.id,
     name: connection.name,
@@ -169,18 +170,18 @@ export function buildFoundEngines({
   connections: readonly AgentConnectionView[];
   detected: readonly ExternalEngineReadinessProjection[];
 }): FoundEngine[] {
-  const addedConnections = connections.filter(
-    (connection) =>
-      connection.setup.state !== 'available' &&
-      connectionEngineId(connection) !== 'station' &&
-      !programMissing(engineHealthInput(connection)),
-  );
-  const rows: FoundEngine[] = addedConnections.map(fromConnection);
-  const added = new Set(
-    connections
-      .filter((connection) => connection.setup.state !== 'available')
-      .flatMap((connection) => [connection.id, connectionEngineId(connection)]),
-  );
+  const rows: FoundEngine[] = [];
+  const added = new Set<string>();
+  for (const connection of connections) {
+    if (connection.setup.state === 'available') continue;
+    // Saved connections suppress Add even when the program is missing.
+    const engineId = connectionEngineId(connection);
+    added.add(connection.id);
+    if (engineId) added.add(engineId);
+    if (engineId === 'station') continue;
+    const row = fromConnection(connection, engineId);
+    if (row) rows.push(row);
+  }
   for (const entry of detected) {
     const target = foundEngineAddTarget(entry, connections);
     if (!target || added.has(target.id)) continue;
@@ -193,11 +194,9 @@ export function buildFoundEngines({
     });
     added.add(target.id);
   }
-  return rows.sort((a, b) => {
-    const [ai, an] = orderKey(a);
-    const [bi, bn] = orderKey(b);
-    return ai - bi || an.localeCompare(bn);
-  });
+  return rows.sort(
+    (a, b) => engineOrder(a) - engineOrder(b) || a.name.localeCompare(b.name),
+  );
 }
 
 const NUMBER_WORDS = [
@@ -226,40 +225,32 @@ export function foundEnginesLede(
   hostName: string,
   canStart = false,
 ): string | undefined {
-  if (rows.length === 0) return undefined;
-  const found = `Station found ${count(rows.length)} coding ${
-    rows.length === 1 ? 'engine' : 'engines'
-  } on ${hostName}`;
-  const total = (step: FoundEngine['step']) =>
-    rows.filter((row) => row.step === step).length;
-  const signedIn = total('signed-in') + total('ready');
-  const runnable = signedIn + total('sign-in-not-checked');
+  const size = rows.length;
+  if (!size) return undefined;
+  const only = size === 1;
+  const found = `Station found ${count(size)} coding ${only ? 'engine' : 'engines'} on ${hostName}`;
+  const totals: Partial<Record<FoundEngineStep, number>> = {};
+  for (const { step } of rows) totals[step] = (totals[step] ?? 0) + 1;
+  const signedIn = (totals['signed-in'] ?? 0) + (totals.ready ?? 0);
+  const runnable = signedIn || totals['sign-in-not-checked'];
   // A provider can power Station's own agent without a local coding engine.
   if (canStart && !runnable) return `${found}. Ready to chat.`;
-  // One engine is "it"; two or more are "them", so the words follow the count.
-  const only = rows.length === 1;
-  const off = total('off');
-  // Nothing can run and Station can add something that does: that is the
-  // next step, ahead of how many are waiting for a sign-in. An engine already
-  // added but turned off is the other way to start, so it is said too.
-  if (!runnable && total('add'))
-    return off > 0
+  if (!runnable && totals.add)
+    return totals.off
       ? `${found}. Turn one on or add one to start.`
       : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
-  // Every engine found is turned off and there is nothing to add: turning one
-  // on is the only way to start, so it is what the line says.
-  if (off === rows.length)
+  if (totals.off === size)
     return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
-  const needsSignIn = total('sign-in-needed');
-  if (needsSignIn > 0) {
+  const needsSignIn = totals['sign-in-needed'];
+  if (needsSignIn) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
       needsSignIn === 1 ? 'needs' : 'need'
     } you to sign in.`;
   }
-  if (signedIn === rows.length)
+  if (signedIn === size)
     return `${found}, ${
-      rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
+      only ? '' : size === 2 ? 'both ' : 'all '
     }signed in. You can start right away.`;
   if (runnable) return `${found}. You can start right away.`;
   return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
