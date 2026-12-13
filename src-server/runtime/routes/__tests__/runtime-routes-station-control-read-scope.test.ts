@@ -190,9 +190,9 @@ const C = 'human:tailscale-serve:carol';
 const LOG_SECRET = 'sk-live-abcdefghijklmnopqrstuvwxyz01';
 const NOW = new Date().toISOString();
 const TODAY = NOW.slice(0, 10);
-const makeTempDir = trackTempDirs();
 
 describe('configureRuntimeRoutes: station-control reads act for the calling session’s owner', () => {
+  const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
@@ -218,10 +218,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
     const terminalA = join(home, 'terminal-a'),
-      terminalB = join(home, 'terminal-b');
+      terminalB = join(home, 'terminal-b'),
+      chatDirectory = join(terminalA, 'chat-folder');
     if (terminalProof) {
       mkdirSync(terminalA);
       mkdirSync(terminalB);
+      mkdirSync(chatDirectory);
     }
 
     // Real session records: each session's owner is its start record.
@@ -240,7 +242,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         provider: 'claude',
         method: 'session.started',
         createdAt: NOW,
-        metadata: { userId },
+        metadata: {
+          userId,
+          ...(terminalProof &&
+            threadId === 'a-chat' && { projectSlug: 'a-project' }),
+        },
       });
     }
     // One answered turn in each person's chat, so a Basis read has a real
@@ -252,6 +258,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         status: 'closed',
         createdAt: NOW,
         updatedAt: NOW,
+        ...(terminalProof && threadId === 'a-chat' && { cwd: chatDirectory }),
       });
       store.appendEvent({
         eventId: `${threadId}:turn-start`,
@@ -573,6 +580,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(async () => {
+      result.serverUpdate.stop();
+      await result.projectRoomRuntime.close();
+      const taskRoomClose = await result.projectTaskRoomRuntime?.close();
+      if (taskRoomClose && taskRoomClose.kind !== 'closed')
+        throw new Error(
+          `Project/Task room runtime did not close: ${taskRoomClose.kind}`,
+        );
+    });
     await result.kitLifecycleReady;
     if (terminalProof) {
       const gateway = terminalGatewayFor(app);
@@ -720,6 +736,60 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         });
     },
   );
+
+  test('a terminal socket ticket can open a shell in its chat folder', async () => {
+    const processEvents = new EventEmitter();
+    vi.spyOn(NodePtyAdapter.prototype, 'spawn').mockResolvedValue({
+      pid: 1,
+      write() {},
+      resize() {},
+      kill() {
+        processEvents.emit('exit', { exitCode: 0, signal: null });
+      },
+      onData: () => () => {},
+      onExit(callback) {
+        processEvents.on('exit', callback);
+        return () => {
+          processEvents.off('exit', callback);
+        };
+      },
+    });
+    const { base, aProject, terminalA } = await setup(true);
+    const client = await socket(base, OPERATOR_CREDENTIAL);
+    client.ws.send(
+      JSON.stringify({
+        type: 'open',
+        requestId: 'open-chat-shell',
+        channel: 1,
+        projectId: aProject.id,
+        bindingKey: 'thread:a-chat',
+        cols: 80,
+        rows: 24,
+      }),
+    );
+    await expect
+      .poll(
+        () =>
+          client.frames.find(
+            ({ requestId }) => requestId === 'open-chat-shell',
+          ),
+        { timeout: 10000 },
+      )
+      .toMatchObject({ type: 'attached' });
+    const response = await fetch(
+      `${base}/api/projects/a-project/terminal-sessions?bindingKey=thread:a-chat`,
+      { headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` } },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: [
+        {
+          cwd: await realpath(join(terminalA, 'chat-folder')),
+          status: 'running',
+        },
+      ],
+    });
+  });
 
   // #492: the production restore resolves each binding as it is NOW. Project
   // B's shell was recorded in terminal-a; B now lives in terminal-b, so a

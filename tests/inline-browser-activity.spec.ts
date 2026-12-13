@@ -11,7 +11,6 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -289,7 +288,6 @@ async function setup(
   });
   if (enabled) await installFrameFixture(page, test.info());
   await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
@@ -670,7 +668,10 @@ test('a mixed tool run and pending permission stay available', async ({
       payload: { toolName: 'shell_exec' },
     },
   });
-  const approval = page.getByRole('button', { name: /^Needs approval/ });
+  const approval = page.getByRole('button', {
+    name: 'Needs you — show the request',
+    exact: true,
+  });
   await expect(approval).toBeVisible();
   await approval.click();
   await expect(

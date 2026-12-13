@@ -160,7 +160,7 @@ function parseDevice(value: unknown): DeviceAccessRow | undefined {
  * The paired devices whose access is a live question (not revoked), or with
  * `{ revoked: true }` only the revoked records (what `remove` may delete).
  */
-async function listPairedDevices(
+export async function listPairedDevices(
   channel: DeviceAccessOperatorChannel,
   options: { revoked?: boolean } = {},
 ): Promise<DeviceAccessRow[]> {
@@ -188,7 +188,7 @@ function fullLabel(device: DeviceAccessRow): string {
 }
 
 function label(device: DeviceAccessRow): string {
-  return `"${terminalSafeText(device.name)}" (${shortId(device.id)})`;
+  return `"${terminalSafeText(device.name)}" (${terminalSafeText(shortId(device.id))})`;
 }
 
 /**
@@ -256,7 +256,7 @@ export async function runDevicesCommand(
     write(`No paired devices on ${channel.target}.`);
     return;
   }
-  write(`Paired devices on ${channel.target}:`);
+  write(`Devices with access on ${channel.target}:`);
   for (const device of devices)
     write(
       `  ${shortId(device.id)}  ${terminalSafeText(device.name)}  last seen ${
@@ -440,8 +440,19 @@ export async function runDeviceRevokeCommand(
   write: (line: string) => void,
 ): Promise<void> {
   const device = resolveDevice(await listPairedDevices(channel), args.selector);
+  return revokePairedDevice(channel, device, args, confirm, write);
+}
+
+/** A menu selection already identifies the exact record, even for duplicate device names. */
+export async function revokePairedDevice(
+  channel: DeviceAccessOperatorChannel,
+  device: DeviceAccessRow,
+  args: DeviceRemovalArgs,
+  confirm: DeviceRemovalConfirm,
+  write: (line: string) => void,
+): Promise<void> {
   write(`Device ${label(device)} on ${channel.target}`);
-  write(`  scopes: ${device.scope}`);
+  write(`  scopes: ${terminalSafeText(device.scope)}`);
   if (
     !(await approve(
       args,

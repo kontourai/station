@@ -1,0 +1,7 @@
+{
+  "revision": "d150c93c4d4f9347172ca8e701eb2433c2c5fc07",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Device hub now receives Station's resolved ffmpeg (SERVE_EMU_FFMPEG) and Android readiness reports ffmpeg-missing; checked each citing page for ffmpeg, screenshot and readiness claims: only the device guide and device reference describe them, and both were updated to match.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

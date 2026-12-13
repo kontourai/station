@@ -89,6 +89,15 @@ beforeEach(() => {
   });
 });
 
+test('shows the pre-install decision immediately without loading another UI module', async () => {
+  const results = ask();
+  const prompt = screen.getByRole('dialog', { name: 'Install this plugin?' });
+  expect(prompt).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+  await waitFor(() => expect(results).toEqual([false]));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 test('names the plugin as not yet installed, and offers Install rather than Approve', async () => {
   ask();
 

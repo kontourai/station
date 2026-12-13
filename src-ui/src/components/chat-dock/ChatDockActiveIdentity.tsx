@@ -14,6 +14,7 @@ import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { useChildChatTrail } from './ChildChatNavigationContext';
+import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 
 interface ChatDockActiveIdentityProps {
   session: Pick<ChatSession, 'id' | 'title'> &
@@ -39,7 +40,12 @@ interface ChatDockActiveIdentityProps {
    */
   executionAgent?: AgentData | null;
   /** ACP connections, which alone name a Session on the generic ACP provider. */
-  acpConnections?: readonly { id: string; name: string }[];
+  acpConnections?: readonly {
+    id: string;
+    name: string;
+    registryId?: string;
+    icon?: string;
+  }[];
   originLabel?: string;
   originProvider?: string;
   onDetails?: () => void;
@@ -54,7 +60,14 @@ interface ChatDockActiveIdentityProps {
   routeLabel?: string;
   stationName?: string;
   inputOrigin?: OrchestrationInputOrigin;
+  /** #5463: the app that sent this chat (`apps-06` change 4). */
+  sentFromApp?: string;
   reportedStartThreadId?: string;
+  /**
+   * Side chats preview: the chat this side chat was asked from, as the way
+   * back to it (`SideChatBackLink`). Absent for every other chat.
+   */
+  parentChat?: SideChatParentLink;
   onClose: (id: string) => void;
 }
 
@@ -87,9 +100,11 @@ export function ChatDockActiveIdentity({
   originLabel,
   originProvider,
   inputOrigin,
+  sentFromApp,
   reportedStartThreadId,
   acpConnections,
   executionAgent,
+  parentChat,
   onDetails,
   onClose,
 }: ChatDockActiveIdentityProps) {
@@ -154,21 +169,24 @@ export function ChatDockActiveIdentity({
   // (station#1424) — a deterministic rendering of the id we hold, not a claim
   // that this agent has artwork.
   //
-  // The engine mark (#3355) comes from an imported session's recorded
-  // provider, else from the catalog's engine for this agent. A local chat has
-  // no `originProvider`, so without the catalog fallback a Codex agent drew
-  // "CO" initials here even with the catalog healthy. This is not guaranteed
-  // to match every transcript avatar: a message row that carries its own
-  // `agentDisplayName` draws from that attribution, which has no engine id.
+  const sessionProvider = parseEngineId(session.orchestrationProvider);
+  const acpConnection =
+    sessionProvider === 'acp' && engineIdentity.relation !== 'unknown'
+      ? acpConnections?.find(({ id }) => id === session.agentConnectionId)
+      : undefined;
+  const connectionIcon = acpConnection?.icon;
+  const agentIcon = agent?.icon;
   const iconSubject = {
     name: agentName,
     slug: session.agentSlug,
-    icon: agent?.icon,
+    icon:
+      agentIcon?.startsWith('brand:') && connectionIcon
+        ? connectionIcon
+        : (agentIcon ?? connectionIcon),
     engineId:
       parseEngineId(originProvider) ??
-      (configurationNamesEngine
-        ? bindingAgent?.engineId
-        : parseEngineId(session.orchestrationProvider)),
+      parseEngineId(acpConnection?.registryId ?? acpConnection?.id) ??
+      (configurationNamesEngine ? bindingAgent?.engineId : sessionProvider),
   };
   // The bar shows the agent and the engine on the title's line; the model and
   // the route are the composer's (its model picker names them), so here they
@@ -216,6 +234,9 @@ export function ChatDockActiveIdentity({
           className="chat-dock__active-identity-context"
           title={contextTitle || undefined}
         >
+          {parentChat && !childTrail && (
+            <SideChatBackLink parent={parentChat} />
+          )}
           {agentName && !originLabel && (
             <strong className="chat-dock__active-identity-agent">
               {agentName}
@@ -235,6 +256,11 @@ export function ChatDockActiveIdentity({
             </span>
           )}
         </span>
+        {sentFromApp && (
+          <span className="chat-dock__active-identity-engine">
+            Sent from {sentFromApp}
+          </span>
+        )}
         {inputOrigin && (
           <span
             className="chat-dock__active-identity-engine"

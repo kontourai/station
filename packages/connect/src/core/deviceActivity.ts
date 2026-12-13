@@ -26,7 +26,7 @@ import {
   PAIRING_SCOPES,
   type PairedDevice,
   parsePairingScope,
-} from '@kontourai/station-contracts';
+} from '@kontourai/station-contracts/environment-security';
 
 /**
  * How recent `lastUsedAt` must be to read as current activity: comfortably
@@ -148,7 +148,7 @@ export function describeDelegationStanding(
         title: 'This peer may delegate work to this Station — see Devices',
       }
     : {
-        label: 'Paired for delegation',
+        label: 'Connected for delegation',
         title:
           'This peer was paired to delegate work, but its access no longer allows it — see Devices',
       };
@@ -198,9 +198,9 @@ export function describeDeviceRevocation(device: PairedDevice): string | null {
   }
   if (device.revocation.state === 'recorded') {
     if (device.revocation.actor === 'device-access')
-      return 'Revoked by a device administrator · Owner request';
+      return 'Removed by a device administrator · Owner request';
     return device.revocation.actor === 'operator-credential'
-      ? 'Revoked by the Station operator · Owner request'
+      ? 'Removed by the Station operator · Owner request'
       : 'Replaced by the same client instance';
   }
   return null;
@@ -239,7 +239,7 @@ export interface DeviceActivity {
   lastUsedLabel: string;
   /** "Issued 3 days ago", when the registry recorded an issue timestamp. */
   pairedLabel: string;
-  /** "Revoked 2 hours ago", or null while the device still has access. */
+  /** "Removed 2 hours ago", or null while the device still has access. */
   revokedLabel: string | null;
 }
 
@@ -264,12 +264,12 @@ export function describeDeviceActivity(
             : `Last used ${formatElapsed(device.lastUsedAt, now)}`,
     pairedLabel:
       device.issuedAt === undefined
-        ? `Paired ${formatElapsed(device.createdAt, now)}`
+        ? `Connected ${formatElapsed(device.createdAt, now)}`
         : `Issued ${formatElapsed(device.issuedAt, now)}`,
     revokedLabel:
       device.revokedAt === null
         ? null
-        : `Revoked ${formatElapsed(device.revokedAt, now)}`,
+        : `Removed ${formatElapsed(device.revokedAt, now)}`,
   };
 }
 
@@ -311,5 +311,5 @@ export function deviceRevokeError(status: number): string {
   if (status === 404) {
     return 'That device is no longer in this Station’s list.';
   }
-  return `This Station could not revoke that device (HTTP ${status}).`;
+  return `This Station could not remove that device (HTTP ${status}).`;
 }

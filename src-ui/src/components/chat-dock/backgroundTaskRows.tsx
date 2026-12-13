@@ -5,7 +5,10 @@ import type { StationConnection } from '../../connections/station-connection';
 // sheet's — the row is the same row, and renaming its styling would have been
 // the only change a reader could see.
 
-import type { ChildWorkDisplayStatus } from '@kontourai/station-contracts/child-work';
+import type {
+  ChildWorkDisplayStatus,
+  ChildWorkItem,
+} from '@kontourai/station-contracts/child-work';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
@@ -16,8 +19,9 @@ import {
   cacheInclusiveTotalTokens,
   foldUsageEvents,
 } from '@kontourai/station-shared/usage-fold';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
   BackgroundTaskState,
@@ -31,29 +35,36 @@ import {
   type SessionIconAgent,
   sessionIconAgent,
 } from '../../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
-import { AgentGlyph, TerminalGlyph } from '../icons/Glyph';
+import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
+import {
+  AgentGlyph,
+  ArrowRightGlyph,
+  TerminalGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
+import { StatusChip } from '../StatusChip';
 
 export { backgroundTaskElapsedMs } from '../chat/BackgroundTaskActivity';
 
 const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
-  running: 'Running',
-  completed: 'Completed',
-  stopped: 'Stopped',
+  running: WORK_STATUS_WORDS.working,
+  completed: WORK_STATUS_WORDS.idle,
+  stopped: WORK_STATUS_WORDS.canceled,
   // station#1558: not "Stopped" and not "Failed" — the session ended before
   // any result arrived, and whether the tool ran is unknown.
   unresolved: 'No result',
   // #2459: never "Stopped" — nothing confirmed the stop took effect.
   'stopped-unconfirmed': 'Stop requested — not confirmed',
   interrupted: CHILD_WORK_STATUS_LABEL.interrupted,
-  failed: 'Failed',
+  failed: WORK_STATUS_WORDS.failed,
 };
 
 /**
- * A card's status words. A tool call that completed reported success, so it
- * reads "Completed". An agent card's "completed" is only its turn ending,
+ * A card's status words. A settled tool call is Idle. An agent card's "completed" is only its turn ending,
  * which says nothing about whether the work succeeded: it reads like a
  * child-work row ("Run finished"), so one word keeps one meaning in a list
  * that shows both.
@@ -61,25 +72,33 @@ const OUTCOME_LABEL: Partial<Record<BackgroundTaskState, string>> = {
 function outcomeLabel(
   kind: BackgroundTaskEntry['kind'],
   state: BackgroundTaskState,
+  cutOff = false,
 ): string {
+  // A delegate whose latest reply stopped at the output limit is over, but
+  // not whole: it reads as the chat's own status does.
+  if (kind === 'agent' && state === 'completed' && cutOff)
+    return WORK_STATUS_WORDS.cutOff;
   if (kind === 'agent' && state === 'completed')
     return CHILD_WORK_STATUS_LABEL.completed;
   return OUTCOME_LABEL[state] ?? state;
 }
 
 /** Every status a background-task card or a child-work row can show. */
-export type WorkStatus = BackgroundTaskState | ChildWorkDisplayStatus;
+export type WorkStatus =
+  | BackgroundTaskState
+  | ChildWorkDisplayStatus
+  | 'cut-off';
 
 /**
- * One tone per status, so every successful end reads alike whichever row
- * shows it. An unconfirmed stop and a missing result are neutral: neither is
+ * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is
  * an outcome anyone observed.
  */
 const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   running: 'active',
-  completed: 'positive',
+  completed: 'neutral',
   failed: 'negative',
   interrupted: 'caution',
+  'cut-off': 'caution',
   stopped: 'neutral',
   cancelled: 'neutral',
   unresolved: 'neutral',
@@ -97,12 +116,24 @@ export function WorkStatusPill({
   status: WorkStatus;
   label: string;
 }) {
-  return (
-    <Badge
-      value={label}
+  const pill = (
+    <StatusChip
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
-      className={`work-status-pill work-status-pill--${status}`}
-    />
+      running={status === 'running'}
+      className={`work-status work-status--${status}`}
+    >
+      {label}
+    </StatusChip>
+  );
+  // Finished, but its reply stopped short: the warning mark every surface
+  // gives it, beside the word.
+  return status === 'cut-off' ? (
+    <span className="work-status-mark">
+      <WarningGlyph />
+      {pill}
+    </span>
+  ) : (
+    pill
   );
 }
 
@@ -112,15 +143,23 @@ function TaskGlyph({ kind }: { kind: BackgroundTaskEntry['kind'] }) {
 
 export function TaskRow({
   entry,
+  chatPanelChild,
   elapsedMs,
   outcomeChip,
   onOpenTranscript,
+  onOpen,
   agent,
   agents,
   provider,
   station,
 }: {
   entry: BackgroundTaskEntry;
+  chatPanelChild?: ChildWorkItem;
+  /**
+   * The row's work has a chat of its own: a tap opens it, as a
+   * `ChildWorkRow` does, rather than expanding the row's details.
+   */
+  onOpen?: () => void;
   station?: StationConnection;
   agent?: SessionIconAgent;
   agents?: readonly SessionIconAgent[];
@@ -130,6 +169,7 @@ export function TaskRow({
   outcomeChip?: BackgroundTaskState;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const [expanded, setExpanded] = useState(false);
   const readTarget = station;
   const delegateThreadId = entry.delegateThreadId ?? '';
@@ -208,29 +248,106 @@ export function TaskRow({
   const unavailable = remote || station?.isCurrent() === false;
   const providerStopRequested =
     stopProviderTask.isPending || stopProviderTask.isSuccess;
+  // Where the work cannot be reached from here, the row explains instead.
+  const opens = Boolean(onOpen) && !unavailable;
+
+  const childProvider = provider ?? activity.data?.session?.provider;
+  const childAgent =
+    agent ??
+    (delegateThreadId && activity.data?.session && agents
+      ? sessionIconAgent(activity.data.session, agents)
+      : undefined);
+  const stopDelegate = isRunningDelegate && (
+    <button
+      type="button"
+      className="background-tasks-sheet__action background-tasks-sheet__action--stop"
+      disabled={stopRequested || unavailable}
+      title={
+        unavailable && station
+          ? `Open on ${station.stationName} to stop this work`
+          : undefined
+      }
+      onClick={() => interrupt.mutate({ taskId: delegateThreadId })}
+    >
+      {stopRequested ? 'Stopping…' : 'Stop'}
+    </button>
+  );
+  const stopProvider = isRunningProviderTask && (
+    <button
+      type="button"
+      className="background-tasks-sheet__action background-tasks-sheet__action--stop"
+      disabled={providerStopRequested || unavailable}
+      title={
+        unavailable && station
+          ? `Open on ${station.stationName} to stop this work`
+          : undefined
+      }
+      onClick={() =>
+        stopProviderTask.mutate({
+          threadId: providerSessionThreadId,
+          taskId: entry.id,
+        })
+      }
+    >
+      {providerStopRequested ? 'Stopping…' : 'Stop'}
+    </button>
+  );
+  const delegateStopError = interrupt.isError && (
+    <span className="background-tasks-sheet__error" role="alert">
+      Could not stop this task. Try again.
+    </span>
+  );
+  const providerStopError = stopProviderTask.isError && (
+    <span className="background-tasks-sheet__error" role="alert">
+      Could not stop this subagent. Try again.
+    </span>
+  );
+
+  if (chatWorkspace && chatPanelChild && opens) {
+    return (
+      <li>
+        <DelegatedWorkCard
+          item={chatPanelChild}
+          title={entry.title}
+          provider={childProvider}
+          agent={childAgent}
+          stationName={station?.stationName}
+          observedElapsedMs={elapsedMs}
+          runningActivity={
+            <BackgroundTaskActivity
+              entry={entry}
+              latestTool={latestTool}
+              elapsedMs={undefined}
+              kindShown
+            />
+          }
+          onOpen={onOpen}
+          actions={stopDelegate || stopProvider}
+        />
+        {delegateStopError}
+        {providerStopError}
+      </li>
+    );
+  }
 
   return (
     <li className="background-tasks-sheet__row">
       <button
         type="button"
         className="background-tasks-sheet__row-main"
-        // Every row opens: the collapsed row clips its title to one line and
-        // carries no times, so its full title, status and timing are worth a
-        // look even for a tool with no progress text or transcript.
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
+        // A row with a chat opens it. Every other row expands: the collapsed
+        // row clips its title to one line and carries no times, so its full
+        // title, status and timing are worth a look even for a tool with no
+        // progress text or transcript.
+        aria-expanded={opens ? undefined : expanded}
+        aria-label={opens ? `Open ${entry.title}` : undefined}
+        onClick={() =>
+          opens ? onOpen?.() : setExpanded((current) => !current)
+        }
       >
         <span className="background-tasks-sheet__glyph">
           {entry.kind === 'agent' ? (
-            <ChildWorkIdentity
-              provider={provider ?? activity.data?.session?.provider}
-              agent={
-                agent ??
-                (delegateThreadId && activity.data?.session && agents
-                  ? sessionIconAgent(activity.data.session, agents)
-                  : undefined)
-              }
-            />
+            <ChildWorkIdentity provider={childProvider} agent={childAgent} />
           ) : (
             <TaskGlyph kind={entry.kind} />
           )}
@@ -252,15 +369,19 @@ export function TaskRow({
         </span>
         {outcomeChip && (
           <WorkStatusPill
-            status={outcomeChip}
-            label={outcomeLabel(entry.kind, outcomeChip)}
+            status={
+              outcomeChip === 'completed' && entry.cutOff === true
+                ? 'cut-off'
+                : outcomeChip
+            }
+            label={outcomeLabel(entry.kind, outcomeChip, entry.cutOff === true)}
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
-          {expanded ? '▾' : '▸'}
+          {opens ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
         </span>
       </button>
-      {expanded && (
+      {expanded && !opens && (
         <div className="background-tasks-sheet__detail">
           <dl className="background-tasks-sheet__facts">
             <dt>Task</dt>
@@ -288,9 +409,7 @@ export function TaskRow({
               <>
                 <dt>Status</dt>
                 <dd>
-                  {entry.state === 'running'
-                    ? 'Running'
-                    : outcomeLabel(entry.kind, entry.state)}
+                  {outcomeLabel(entry.kind, entry.state, entry.cutOff === true)}
                 </dd>
               </>
             )}
@@ -332,72 +451,35 @@ export function TaskRow({
           )}
         </div>
       )}
-      {delegateThreadId && (
+      {delegateThreadId && (!opens || isRunningDelegate) && (
         <div className="background-tasks-sheet__task-footer">
           <span className="background-tasks-sheet__task-actions">
-            <button
-              type="button"
-              className="background-tasks-sheet__action"
-              disabled={unavailable}
-              title={
-                unavailable && station
-                  ? `Open on ${station.stationName} to view this transcript`
-                  : undefined
-              }
-              onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
-            >
-              Open chat
-            </button>
-            {isRunningDelegate && (
+            {!opens && (
               <button
                 type="button"
-                className="background-tasks-sheet__action background-tasks-sheet__action--stop"
-                disabled={stopRequested || unavailable}
+                className="background-tasks-sheet__action"
+                disabled={unavailable}
                 title={
                   unavailable && station
-                    ? `Open on ${station.stationName} to stop this work`
+                    ? `Open on ${station.stationName} to view this transcript`
                     : undefined
                 }
-                onClick={() => interrupt.mutate({ taskId: delegateThreadId })}
+                onClick={() => onOpenTranscript(delegateThreadId, entry.title)}
               >
-                {stopRequested ? 'Stopping…' : 'Stop'}
+                Open chat
               </button>
             )}
+            {stopDelegate}
           </span>
-          {interrupt.isError && (
-            <span className="background-tasks-sheet__error" role="alert">
-              Could not stop this task. Try again.
-            </span>
-          )}
+          {delegateStopError}
         </div>
       )}
       {isRunningProviderTask && (
         <div className="background-tasks-sheet__task-footer">
           <span className="background-tasks-sheet__task-actions">
-            <button
-              type="button"
-              className="background-tasks-sheet__action background-tasks-sheet__action--stop"
-              disabled={providerStopRequested || unavailable}
-              title={
-                unavailable && station
-                  ? `Open on ${station.stationName} to stop this work`
-                  : undefined
-              }
-              onClick={() =>
-                stopProviderTask.mutate({
-                  threadId: providerSessionThreadId,
-                  taskId: entry.id,
-                })
-              }
-            >
-              {providerStopRequested ? 'Stopping…' : 'Stop'}
-            </button>
+            {stopProvider}
           </span>
-          {stopProviderTask.isError && (
-            <span className="background-tasks-sheet__error" role="alert">
-              Could not stop this subagent. Try again.
-            </span>
-          )}
+          {providerStopError}
         </div>
       )}
     </li>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
+import { rememberOpener } from '../../hooks/sectionFocusIntent';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -13,7 +14,7 @@ import type {
   useHomeViewModel,
 } from '../../views/home/useHomeViewModel';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
-import { agentRunnability } from '../agent-runnability';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   ListRefreshActions,
   ListRefreshPull,
@@ -70,6 +71,8 @@ interface HomeActionCardProps {
   leading?: ReactNode;
   /** A third line only where it says something the title does not. */
   detail?: string;
+  /** Names this card for a route that opens from it and returns focus to it. */
+  returnKey?: string;
   onClick: () => void;
 }
 
@@ -79,13 +82,18 @@ function HomeActionCard({
   title,
   leading,
   detail,
+  returnKey,
   onClick,
 }: HomeActionCardProps) {
   return (
     <button
       type="button"
       className={`home-view__action${className ? ` ${className}` : ''}`}
-      onClick={onClick}
+      data-return-key={returnKey}
+      onClick={() => {
+        if (returnKey) rememberOpener(returnKey);
+        onClick();
+      }}
     >
       <span>{label}</span>
       <strong className="home-view__action-title">
@@ -105,10 +113,6 @@ export function HomeActionSection({
 }: HomeActionSectionProps) {
   const profile = usePlatformProfile();
   const canChooseFolder = hasLocalStationForProfile(profile);
-  const firstSession = model.firstSession;
-  const hasRunnableAgent = model.agents.some(
-    (agent) => agentRunnability(agent).runnable,
-  );
   const projectSources = canChooseFolder
     ? 'Repository, folder, documents or tools'
     : 'Repository, documents, tools or blank';
@@ -129,40 +133,15 @@ export function HomeActionSection({
         <HomeContinueCard model={model} />
       )}
       <HomeActionCard
-        label={firstSession ? '1 · Choose your AI' : 'Agents'}
-        title={
-          firstSession
-            ? hasRunnableAgent
-              ? 'View available agents'
-              : 'Set up an agent engine'
-            : 'Explore agents'
-        }
-        detail={
-          firstSession
-            ? hasRunnableAgent
-              ? // #4405 (A46): the card opens the Agents page, so it says
-                // what is there — not "pick one in the composer above".
-                'See the agents ready on this Station. Choose one in the composer when you start a chat.'
-              : 'Connect an AI app or configure a model in Customize.'
-            : undefined
-        }
-        onClick={() =>
-          onNavigate({
-            type:
-              firstSession && !hasRunnableAgent
-                ? 'connections-engines'
-                : 'agents',
-          })
-        }
+        label="Agents"
+        title="Explore agents"
+        onClick={() => onNavigate({ type: 'agents' })}
       />
       <HomeActionCard
-        label={firstSession ? '2 · Add a Project, if you need one' : 'Project'}
+        label="Project"
         title="New Project"
-        detail={
-          firstSession
-            ? `Optional: ordinary chats can start without a Project. ${projectSources}`
-            : projectSources
-        }
+        detail={projectSources}
+        returnKey="home-new-project"
         onClick={() => onNavigate({ type: 'project-new' })}
       />
       {continuation && (
@@ -232,6 +211,14 @@ export function HomeContinueCard({
       <div className="home-view__section-heading">
         <h2 id="home-continue-label">Continue</h2>
         {refresh && (
+          <ListRefreshStatus
+            compact="phone"
+            activity="Refreshing recent work…"
+            phase={refresh.phase}
+            updating={model.workUpdating}
+          />
+        )}
+        {refresh && (
           <ListRefreshActions
             direct
             label="Recent work actions"
@@ -242,6 +229,21 @@ export function HomeContinueCard({
       </div>
       <div ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={refresh}>
+          {/* Recent work is not drawn, so Continue carries the held note: the
+              header's status says no failure of its own. */}
+          {refresh && model.workHeld && (
+            <HideableHeldReadNote
+              since={model.workHeld.since}
+              failed={model.workHeld.failed}
+              warning={{
+                id: 'home-work',
+                label: 'Recent work could not be refreshed',
+                facts: model.workHeld.failedReads ?? [],
+              }}
+              retrying={model.workUpdating}
+              onRefresh={model.retryWork}
+            />
+          )}
           <ul className="home-view__task-list home-view__continue-list">
             {renderHomeWorkRow({
               task: { ...primary, stableId: `continue:${primary.id}` },
@@ -266,14 +268,6 @@ export function HomeContinueCard({
             })}
           </ul>
         </ListRefreshPull>
-        {refresh && (
-          <ListRefreshStatus
-            activity="Refreshing recent work…"
-            phase={refresh.phase}
-            updating={model.workUpdating}
-            dockClearance
-          />
-        )}
       </div>
     </section>
   );

@@ -1,9 +1,30 @@
+import {
+  type EngineAccountEngine,
+  PROVIDER_ALLOWANCE_NOTICE_REVISION,
+} from '@kontourai/station-contracts/engine-accounts';
 import { describe, expect, test, vi } from 'vitest';
 import {
-  readClaudeUsage,
-  readCodexUsage,
+  readOptedInCredentialUsage,
   type UsageFetchDeps,
 } from '../credential-usage.js';
+
+const consent = async () => PROVIDER_ALLOWANCE_NOTICE_REVISION;
+
+async function readUsage(
+  engine: EngineAccountEngine,
+  dir: string,
+  deps: UsageFetchDeps,
+) {
+  const usage = await readOptedInCredentialUsage(engine, dir, consent, {
+    deps,
+  });
+  if (!usage) throw new Error('The fixture did not opt in.');
+  return usage;
+}
+const readClaudeUsage = (dir: string, deps: UsageFetchDeps) =>
+  readUsage('claude', dir, deps);
+const readCodexUsage = (dir: string, deps: UsageFetchDeps) =>
+  readUsage('codex', dir, deps);
 
 /**
  * archive#3552. The payload fixtures below are ABRIDGED FROM LIVE RESPONSES
@@ -79,6 +100,52 @@ const CODEX_USAGE = {
   spend_control: { reached: false },
 };
 
+test.each([
+  ['claude', CLAUDE_CREDS],
+  ['codex', CODEX_CREDS],
+] as const)(
+  '%s reads no credentials and contacts no endpoint without current consent',
+  async (engine, credential) => {
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response('{}'),
+    );
+    const readTextFile = vi.fn(async () => credential);
+    const readClaudeSecureCredentials = vi.fn(async () => credential);
+    const injected = deps({ fetch, readTextFile, readClaudeSecureCredentials });
+    for (const revision of [undefined, 'obsolete']) {
+      await expect(
+        readOptedInCredentialUsage(engine, '/profile', async () => revision, {
+          deps: injected,
+        }),
+      ).resolves.toBeUndefined();
+    }
+    expect(readTextFile).not.toHaveBeenCalled();
+    expect(readClaudeSecureCredentials).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+test('revoking consent during credential lookup blocks transmission', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('{}'));
+  let revision: string | undefined = PROVIDER_ALLOWANCE_NOTICE_REVISION;
+  const result = await readOptedInCredentialUsage(
+    'codex',
+    '/profile',
+    async () => revision,
+    {
+      deps: deps({
+        fetch,
+        readTextFile: async () => {
+          revision = undefined;
+          return CODEX_CREDS;
+        },
+      }),
+    },
+  );
+  expect(result).toMatchObject({ status: 'unknown' });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 describe('credential usage — Claude', () => {
   test('normalizes the live payload into windows, including the per-model row', async () => {
     const usage = await readClaudeUsage(
@@ -90,10 +157,12 @@ describe('credential usage — Claude', () => {
     );
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
-    expect(usage.windows.map((w) => [w.id, w.label, w.usedPercent])).toEqual([
-      ['five-hour', '5-hour limit', 20],
-      ['seven-day', '7-day limit', 24],
-      ['weekly-Fable', '7-day Fable', 10],
+    expect(
+      usage.windows.map((w) => [w.id, w.label, w.usedPercent, w.scope]),
+    ).toEqual([
+      ['five-hour', '5-hour limit', 20, 'account'],
+      ['seven-day', '7-day limit', 24, 'account'],
+      ['weekly-Fable', '7-day Fable', 10, undefined],
     ]);
     expect(usage.windows[0]?.resetsAt).toBe('2026-08-20T18:49:59.611Z');
     expect(usage.exhausted).toBe(false);
@@ -113,6 +182,7 @@ describe('credential usage — Claude', () => {
     expect(Object.keys(headers).sort()).toEqual([
       'Accept',
       'Authorization',
+      'User-Agent',
       'anthropic-beta',
     ]);
     expect(JSON.stringify(headers)).not.toMatch(/claude-cli/i);
@@ -146,6 +216,11 @@ describe('credential usage — Codex', () => {
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
     expect(usage.planLabel).toBe('Pro');
+    expect(usage.windows.map((window) => window.scope)).toEqual([
+      'account',
+      undefined,
+      undefined,
+    ]);
     expect(usage.windows.map((w) => [w.label, w.usedPercent])).toEqual([
       ['Primary limit', 100],
       ['GPT-5.3-Codex-Spark · primary', 0],
@@ -199,6 +274,7 @@ describe('credential usage — Codex', () => {
       'Accept',
       'Authorization',
       'Chatgpt-Account-Id',
+      'User-Agent',
     ]);
   });
 });
@@ -475,6 +551,7 @@ test('preserves weekly-only Codex buckets, account credits and model metadata wi
   expect(usage.windows).toEqual([
     {
       id: 'primary',
+      scope: 'account',
       label: 'Weekly limit',
       usedPercent: 42,
       durationSeconds: 604800,

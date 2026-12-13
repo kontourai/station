@@ -9,9 +9,10 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from './execution-confinement.js';
 import type { TenantExecutionContext } from './tenancy.js';
-import type {
-  WorkspaceIsolationConfig,
-  WorkspaceIsolationMetadata,
+import {
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
+  type WorkspaceIsolationConfig,
+  type WorkspaceIsolationMetadata,
 } from './workspace-isolation.js';
 
 export const PROVIDER_BEDROCK = 'bedrock';
@@ -301,6 +302,7 @@ export const PROJECT_SESSION_CONTEXT_METADATA_KEY = 'stationProjectContext';
  */
 export const PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY =
   'stationProjectContextComposed';
+export const STATION_INSTRUCTIONS_TURN_METADATA_KEY = 'stationInstructionsTurn';
 export const TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY =
   'stationLearningContextContributions';
 export const WORKSPACE_PANE_HOST_ACTION_METADATA_KEY =
@@ -356,11 +358,23 @@ export const STATION_CONFINEMENT_GRANTOR_METADATA_KEY =
  * caller-supplied value is stripped before the route's own value is written.
  */
 export const DELEGATION_PROVENANCE_METADATA_KEY = 'stationDelegationProvenance';
+export const DELEGATION_GRANT_METADATA_KEY = 'stationDelegationGrant';
 
 export type DelegationProvenance =
   | 'caller-derived'
   | 'runtime-attested'
   | 'direct-claim';
+
+/**
+ * The approval level a delegated Session inherited from the chat that
+ * delegated it, stamped on its start by `prepareStart` (an `ApprovalMode`
+ * other than `connection-default`). It is a start default, never a recorded
+ * decision and never a full-access grant: a respawn and a continuation in
+ * the same conversation start from it again, below any recorded decision.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
+  'stationDelegationApprovalDefault';
 
 /**
  * Complete set of orchestration evidence fields a public caller may never
@@ -394,12 +408,16 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_METADATA_KEY,
   PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
   TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY,
   WORKSPACE_PANE_HOST_ACTION_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
   DELEGATION_PROVENANCE_METADATA_KEY,
+  DELEGATION_GRANT_METADATA_KEY,
+  DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
+  PARALLEL_WRITER_DECISION_METADATA_KEY,
 ] as const;
 
 /**
@@ -723,6 +741,49 @@ export const ACP_FAMILY_ENGINE_IDS: readonly string[] = [
   PROVIDER_ACP,
   PROVIDER_OPENCODE,
 ];
+
+/**
+ * User-facing approval actions implemented by the Station adapter. Native
+ * protocol options alone do not establish a Station grant.
+ */
+export interface EngineApprovalDecisions {
+  once: boolean;
+  session: false | 'tool' | 'matching';
+  always: boolean;
+}
+
+export const ENGINE_APPROVAL_DECISIONS = {
+  acp: { once: true, session: 'tool', always: false },
+  kiro: { once: true, session: 'tool', always: false },
+  bedrock: { once: true, session: false, always: false },
+  claude: { once: true, session: 'tool', always: false },
+  codex: { once: true, session: 'tool', always: false },
+  'copilot-sdk': { once: true, session: false, always: false },
+  muse: { once: true, session: 'tool', always: false },
+  ollama: { once: false, session: false, always: false },
+  opencode: { once: true, session: false, always: false },
+  'remote-task': { once: false, session: false, always: false },
+  'station-agent': { once: true, session: false, always: false },
+} as const satisfies Record<string, EngineApprovalDecisions>;
+
+const APPROVAL_DECISIONS_BY_ENGINE = new Map<string, EngineApprovalDecisions>(
+  Object.entries(ENGINE_APPROVAL_DECISIONS),
+);
+
+const UNDECLARED_APPROVAL_DECISIONS: EngineApprovalDecisions = {
+  once: true,
+  session: false,
+  always: false,
+};
+
+/** Older or third-party adapters can still answer the current request. */
+export function engineApprovalDecisions(
+  engine: string,
+): EngineApprovalDecisions {
+  return (
+    APPROVAL_DECISIONS_BY_ENGINE.get(engine) ?? UNDECLARED_APPROVAL_DECISIONS
+  );
+}
 
 /** Whether `engine` runs saved ACP connection records ({@link ACP_FAMILY_ENGINE_IDS}). */
 export function isAcpFamilyEngine(engine: string | undefined | null): boolean {
@@ -1366,6 +1427,8 @@ export interface ResolvedAgentToolServer {
   command?: string;
   args?: string[];
   endpoint?: string;
+  /** Station verified this Agent's saved review against the delivered source instance. */
+  wildcardReviewed?: true;
   /** Exact MCP names selected for this server; absent means all. */
   allowedTools?: string[];
   disabledTools?: string[];
@@ -1504,16 +1567,19 @@ export interface CapabilityDeliveryChannelReport {
 /**
  * Receipt for Station-owned orchestration instructions. `sections` lists the
  * composed section ids; `digest` identifies the exact text. `channel` is how
- * the text travels: appended to the engine system prompt, or prepended to the
- * first turn (`firstTurnText`). `delivered` is set once the adapter confirms
- * the channel-stage outcome; absent means not yet confirmed.
+ * the text travels. A `none` channel records why Station withheld composition.
+ * `delivered` records the channel-stage outcome when known.
  */
 export interface StationInstructionsReceipt {
   version: 1;
   sections: string[];
-  digest: string;
-  channel: 'system-prompt-append' | 'first-turn';
+  digest?: string;
+  channel: 'system-prompt-append' | 'first-turn' | 'none';
+  /** UTF-8 size of the channel text, including first-turn wrappers. */
+  bytes?: number;
+  appendText?: string;
   firstTurnText?: string;
+  reason?: 'agent-disabled' | 'opencode-assurance-unavailable';
   delivered?: boolean;
 }
 
@@ -1613,6 +1679,22 @@ export interface ProviderSessionStartInput {
    * canonical events, receipts, telemetry, or runtime rows.
    */
   credentialProfileRef?: string;
+  /**
+   * Server-only precondition: the credential selection a foreground first send
+   * was shown (`ExecutionTarget.expectedCredential`), carried down to the place
+   * an adapter selects its credential and launch environment so it is judged
+   * against the same read the spawn is built from. It can only refuse a start
+   * (`execution_credential_changed`, before anything launches); it never
+   * selects a credential. Public orchestration commands omit it, and the
+   * orchestration service removes any value a caller supplies. Never copied
+   * into events, receipts or telemetry.
+   */
+  expectedCredential?: {
+    /** The saved account the caller signed in to, or `null` for the default one. */
+    profileRef: string | null;
+    /** For the default account: the opaque namespace name the caller was shown. */
+    namespace?: string;
+  };
   /** Keep the provider transcript resumable across Station restarts. */
   persistSession?: boolean;
   signal?: AbortSignal;
@@ -1642,6 +1724,13 @@ export interface ProviderSessionAdoptInput
 }
 
 export interface ProviderSendTurnInput {
+  /**
+   * The exact text a person typed into Station's chat, set by orchestration
+   * only for a person-authored send (`personAuthored`) and removed from
+   * every other one. An adapter that sends text off this host sends only
+   * this, never `input` (which can carry Station's composed context).
+   */
+  personText?: string;
   threadId: string;
   /** Server-assigned retained invocation; attribution only, never replay authority. */
   invocationId?: string;

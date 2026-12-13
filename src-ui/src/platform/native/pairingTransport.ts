@@ -5,7 +5,7 @@ import { readNativeCommandError } from './nativeCommandError';
 
 type NativePairingEnvelope =
   | ({ ok: true } & Awaited<ReturnType<NativePairingExchangeTransport>>)
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; reason?: unknown };
 
 async function awaitNativePairingExchange<T>(
   request: Promise<T>,
@@ -109,6 +109,11 @@ export const nativePairingExchangeTransport: NativePairingExchangeTransport =
       throw Object.assign(new Error(result.error), {
         code: result.error,
         status: result.status,
+        ...(result.status === 403 &&
+        result.error === 'request_denied' &&
+        result.reason === 'match_mismatch'
+          ? { reason: 'match_mismatch' }
+          : {}),
       });
     }
     const { ok: _ok, ...response } = result;

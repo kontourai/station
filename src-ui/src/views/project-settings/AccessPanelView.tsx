@@ -8,11 +8,11 @@ import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
 } from '@kontourai/station-sdk/project-access';
-import { Badge } from '@kontourai/ui/react';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { InvitationScope } from '../../components/people/InvitationScope';
 import {
   InvitationLinkReveal,
   InviteFlow,
@@ -27,6 +27,7 @@ import {
   canGrant as roleGrantable,
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
+import { StatusChip } from '../../components/StatusChip';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 
@@ -192,7 +193,10 @@ export function AccessPanelView({
     );
   }
 
-  const invitationForm = (
+  const invitationForm = (review?: {
+    blocked: boolean;
+    confirm: () => Promise<boolean>;
+  }) => (
     <>
       {(!invitationShareId || !link) && (
         <InviteFlow
@@ -201,10 +205,15 @@ export function AccessPanelView({
             ? { invitationOrigin: view.invitationOrigin }
             : {})}
           busy={busy}
-          {...(readOnly ? { writeDisabledReason } : {})}
+          writeDisabledReason={
+            review?.blocked
+              ? 'Check published Tasks before inviting.'
+              : writeDisabledReason
+          }
           canGrant={canGrant}
-          create={({ email, role }) =>
-            submit(
+          create={async ({ email, role }) => {
+            if (review && !(await review.confirm())) return false;
+            return submit(
               stamp({
                 kind: 'invite',
                 scope: view.scope,
@@ -214,8 +223,8 @@ export function AccessPanelView({
                   Date.now() + 7 * 86400_000 - 60_000,
                 ).toISOString(),
               }),
-            )
-          }
+            );
+          }}
         />
       )}
       {link && (
@@ -237,7 +246,13 @@ export function AccessPanelView({
       )}
     </>
   );
-  if (invitationShareId) return invitationForm;
+  if (invitationShareId && !link)
+    return (
+      <InvitationScope view={view} shareId={invitationShareId}>
+        {invitationForm}
+      </InvitationScope>
+    );
+  if (invitationShareId) return invitationForm();
 
   return (
     <PageSection
@@ -266,7 +281,7 @@ export function AccessPanelView({
         </li>
       </ol>
       {stationActions}
-      {invitationForm}
+      {invitationForm()}
       <h3>Project members</h3>
       <PersonList
         items={view.members}
@@ -290,7 +305,7 @@ export function AccessPanelView({
               </strong>
               <p>
                 {ROLE_NAMES[invitation.role]} ·{' '}
-                <Badge value={invitation.status} /> · Expires{' '}
+                <StatusChip>{invitation.status}</StatusChip> · Expires{' '}
                 {formatDateTime(invitation.expiresAt)}
               </p>
             </div>

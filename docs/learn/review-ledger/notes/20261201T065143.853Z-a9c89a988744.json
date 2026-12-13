@@ -1,0 +1,9 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Read CONTEXT.md and CONTEXT-MAP.md against the edited glossary. They defer vocabulary to the glossary and keep no Model connection claim except one sentence in CONTEXT.md (Station's engine uses a Model connection), which now says provider. CONTEXT-MAP names plugin providers only, which the glossary change does not touch.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Read CONTEXT.md and CONTEXT-MAP.md against the edited glossary. They defer vocabulary to the glossary and keep no Model connection claim except one sentence in CONTEXT.md (Station's engine uses a Model connection), which now says provider. CONTEXT-MAP names plugin providers only, which the glossary change does not touch.","inputs":["docs/glossary.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "00e69d1d573b43b03999d17116ed4c6c02dbf7f4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Extended the ConnectionInspector paragraph with the command-engine registration rule, the account, saved-profile and ACP sign-in-panel reads, and the save path; checked each statement against the changed inspector, status route, app-home, acp-sign-in and connection-service code.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

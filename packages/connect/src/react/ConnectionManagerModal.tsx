@@ -3,10 +3,12 @@ import { lazy, type ReactNode, Suspense } from 'react';
 import type { ConnectionHealthCheckResult } from '../core/ConnectionHealthCoordinator';
 import type { PendingPairingExchange } from '../core/devicePairing';
 import type { SavedConnection } from '../core/types';
+import type { OpenStationChoices } from './connection-manager-modal/OpenStationForm';
 import type {
   ConnectionManagerActiveHealth,
   ConnectionManagerPanel,
 } from './connection-manager-modal-utils';
+import type { PairedDeviceSummary } from './pairingCompletion';
 
 // The modal body (discovery, pairing, QR, the connection list) is the largest
 // surface this package contributes, and it is only ever mounted behind a user
@@ -21,6 +23,11 @@ const ConnectionManagerModalContent = lazy(() =>
 
 export interface ConnectionManagerModalProps {
   isOpen: boolean;
+  /**
+   * The name a saved Station is listed by, when the host knows one better than
+   * the stored label (the Station's own name for the seeded "Default" entry).
+   */
+  connectionLabel?: (connection: SavedConnection) => string | undefined;
   onClose: () => void;
   /**
    * Injected health-checker so the library stays server-agnostic.
@@ -47,8 +54,11 @@ export interface ConnectionManagerModalProps {
   checkCompatibility?: (
     url: string,
     signal?: AbortSignal,
+    /** The device's own bearer for this Station, once it holds one. */
+    credential?: string,
   ) => Promise<StationCompatibilityResult>;
   initialPanel?: ConnectionManagerPanel;
+  focusRequestId?: string;
   /** Optional host-owned connection route content in the Stations list footer. */
   listFooterContent?: ReactNode;
   /** Host-owned controls for the expanded saved Station row. */
@@ -82,11 +92,6 @@ export interface ConnectionManagerModalProps {
   allowManualCredentials?: boolean;
   /** Host-owned request transport for native management routes. */
   authenticatedRequest?: typeof fetch;
-  renderPairingEndpointSuggestions?: (input: {
-    apiBase: string;
-    request: typeof fetch;
-    onSuggest: (endpoint: string) => void;
-  }) => ReactNode;
   /**
    * Restart the supervising desktop's bundled server. Passed only by a
    * supervising desktop host; when omitted the not-running local-server row
@@ -106,13 +111,16 @@ export interface ConnectionManagerModalProps {
   returnFocusTarget?: HTMLElement | null;
   /**
    * Optional success side-effect after a pairing exchange commits (station#1954
-   * mobile haptics). Connect stays free of platform imports.
+   * mobile haptics), told the device's name, the access it was granted and the
+   * address it reaches the Station at. Code, scanned link and approved access
+   * request all end here. Connect stays free of platform imports.
    */
-  onPairingSucceeded?: () => void;
+  onPairingSucceeded?: (paired: PairedDeviceSummary) => void;
   /** Move a submitted approval request into persistent application chrome. */
   onApprovalPending?: (pending: PendingPairingExchange) => void;
   /** The person stopped waiting on a request handed to `onApprovalPending`. */
   onApprovalCancelled?: (pending: PendingPairingExchange) => void;
+  mismatchedRequestId?: string;
   /**
    * #4519: set when this Station cannot pair other devices (its managed
    * policy allows no remote clients): the explanation to show, rendered by
@@ -130,6 +138,7 @@ export function ConnectionManagerModal({
   guardConnectionChange,
   checkCompatibility,
   initialPanel,
+  focusRequestId,
   listFooterContent,
   renderConnectionDetails,
   onConnectStation,
@@ -142,7 +151,6 @@ export function ConnectionManagerModal({
   pairingClientChannel,
   allowManualCredentials,
   authenticatedRequest,
-  renderPairingEndpointSuggestions,
   onRestartInjectedConnection,
   localStationOwnerId,
   onReconnectLocalService,
@@ -150,7 +158,9 @@ export function ConnectionManagerModal({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
+  connectionLabel,
 }: ConnectionManagerModalProps) {
   if (!isOpen) return null;
   return (
@@ -162,6 +172,7 @@ export function ConnectionManagerModal({
         guardConnectionChange={guardConnectionChange}
         checkCompatibility={checkCompatibility}
         initialPanel={initialPanel}
+        focusRequestId={focusRequestId}
         listFooterContent={listFooterContent}
         renderConnectionDetails={renderConnectionDetails}
         onConnectStation={onConnectStation}
@@ -174,7 +185,6 @@ export function ConnectionManagerModal({
         pairingClientChannel={pairingClientChannel}
         allowManualCredentials={allowManualCredentials}
         authenticatedRequest={authenticatedRequest}
-        renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
         onRestartInjectedConnection={onRestartInjectedConnection}
         localStationOwnerId={localStationOwnerId}
         onReconnectLocalService={onReconnectLocalService}
@@ -182,7 +192,46 @@ export function ConnectionManagerModal({
         onPairingSucceeded={onPairingSucceeded}
         onApprovalPending={onApprovalPending}
         onApprovalCancelled={onApprovalCancelled}
+        mismatchedRequestId={mismatchedRequestId}
         pairingRefusal={pairingRefusal}
+        connectionLabel={connectionLabel}
+      />
+    </Suspense>
+  );
+}
+
+export type ConnectionManagerPageProps = Omit<
+  ConnectionManagerModalProps,
+  'isOpen' | 'onClose' | 'initialPanel'
+> & {
+  /**
+   * Offer the form's second choice (let the Station this page belongs to send
+   * work to the new one). The host owns the steps that follow: it receives the
+   * address and both choices.
+   */
+  peerSetup?: {
+    controllerName: string;
+    onSetUp: (choices: OpenStationChoices) => void;
+  };
+  /**
+   * The focused steps that need the dialog's approval hand-off (a code, a QR
+   * scan, an access request, nearby discovery, pairing a device) open there.
+   */
+  onOpenStep: (panel: ConnectionManagerPanel) => void;
+};
+
+/**
+ * The same manager panels as the dialog, in a page's own column: Stations you
+ * can open and the inline form to open another. First run and the unpaired
+ * screen keep the dialog.
+ */
+export function ConnectionManagerPage(props: ConnectionManagerPageProps) {
+  return (
+    <Suspense fallback={null}>
+      <ConnectionManagerModalContent
+        {...props}
+        onClose={() => {}}
+        presentation="page"
       />
     </Suspense>
   );

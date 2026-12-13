@@ -1,5 +1,7 @@
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
 import type { AgentProfileCapability } from '@kontourai/station-contracts/enriched-agent';
+import type { VerifiedWorkspaceRevision } from '@kontourai/station-contracts/execution-preparation';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-task-room';
 /**
  * Canonical delegation fetchers (archive#977), inside the shared client layer
@@ -392,6 +394,10 @@ export interface DelegatedTaskReferenceInput {
 
 export interface DelegatedTaskPendingRequest {
   id: string;
+  /** The serving Station offers approval for this call only. */
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title?: string;
   type?: string;
   /** `delegatedInputAnswers`: the request's `request.opened` event id. */
@@ -439,6 +445,7 @@ export interface DelegatedTaskSnapshot {
   status:
     | 'queued'
     | 'running'
+    | 'stalled'
     | 'needs_input'
     | 'review_pending'
     | 'blocked'
@@ -871,7 +878,7 @@ export async function listDelegatedTasks(
  * #485 receiver request-claim slice — the bounded closed projection of one
  * durable receiver attempt claim. Declared locally (SDK package boundary):
  * it mirrors the receiver's `GET /api/orchestration/delegations/attempts/:attemptId`
- * response. Never contains a prompt, path, digest, transcript, or provider
+ * response. Never contains a prompt, path, request digest, transcript, or provider
  * output.
  */
 export interface DelegationAttemptView {
@@ -899,6 +906,8 @@ export interface DelegationAttemptView {
   taskId?: string;
   /** Present only when `state === 'accepted'`: the real initial turn id. */
   turnId?: string;
+  /** Present when the accepted attempt carried a verified Git revision. */
+  workspaceRevision?: VerifiedWorkspaceRevision;
   /**
    * Present only when `state === 'refused'` and the refusal carried a closed
    * code, such as `execution_preparation_version_mismatch` (#2875).

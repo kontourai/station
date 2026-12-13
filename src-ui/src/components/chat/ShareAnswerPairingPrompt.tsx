@@ -1,10 +1,18 @@
-import { requestCurrentStationAccess } from '@kontourai/station-connect';
+import {
+  describeAccessRequestFailure,
+  knownOperatorCli,
+  MatchNumber,
+  requestCurrentStationAccess,
+  savePendingExchange,
+  useConnections,
+  usePendingPairingApproval,
+} from '@kontourai/station-connect';
+import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
 import { useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
-import { errorText } from '../../utils/errorText';
-import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
+import { stationSectionPath } from '../../views/station/station-sections';
 
 /**
  * The pairing path offered when minting a share is refused for want of a
@@ -29,28 +37,66 @@ import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections'
 type PromptState =
   | { phase: 'idle' }
   | { phase: 'requesting' }
-  | { phase: 'requested' }
+  | { phase: 'requested'; requestId: string; endpoint: string }
   | { phase: 'failed'; message: string };
 
 export function ShareAnswerPairingPrompt() {
   useDecisionSurface('share-answer-pairing');
   const { apiBase } = useApiBase();
   const { navigate } = useNavigation();
+  const { activeConnection } = useConnections();
   const [state, setState] = useState<PromptState>({ phase: 'idle' });
+  const approval = usePendingPairingApproval(apiBase);
+  const matchNumber =
+    state.phase === 'requested' &&
+    state.endpoint === apiBase &&
+    approval?.requestId === state.requestId
+      ? approval.matchNumber
+      : undefined;
 
   const requestAccess = async () => {
+    if (!activeConnection) {
+      setState({
+        phase: 'failed',
+        message: 'Open the Station you want to share from, then try again.',
+      });
+      return;
+    }
     setState({ phase: 'requesting' });
     try {
       // The browser sets `Origin` itself and forbids scripts from overriding
       // it, so no explicit origin is passed here — see
       // `requestCurrentStationAccess`'s own note on the CLI's different case.
-      await requestCurrentStationAccess({
+      const receipt = await requestCurrentStationAccess({
         endpoint: apiBase,
         deviceName: 'This browser',
       });
-      setState({ phase: 'requested' });
+      savePendingExchange({
+        endpoint: apiBase,
+        offerId: receipt.offerId,
+        proof: receipt.proof,
+        requestId: receipt.requestId,
+        requestedAt: Date.now(),
+        expiresAt: receipt.expiresAt,
+        expectedEnvironmentId: receipt.environmentId,
+        deviceName: receipt.deviceName,
+        matchNumber: receipt.matchNumber,
+        targetConnectionId: activeConnection.id,
+        targetConnectionLabel: activeConnection.name || activeConnection.url,
+        requestKind: 'direct',
+        browserSession: true,
+        operatorCli: knownOperatorCli(receipt.operatorCli),
+      });
+      setState({
+        phase: 'requested',
+        requestId: receipt.requestId,
+        endpoint: apiBase,
+      });
     } catch (error) {
-      setState({ phase: 'failed', message: errorText(error) });
+      setState({
+        phase: 'failed',
+        message: describeAccessRequestFailure(error, apiBase),
+      });
     }
   };
 
@@ -82,14 +128,22 @@ export function ShareAnswerPairingPrompt() {
       {state.phase === 'requested' && (
         <>
           <span className="share-answer__status" role="status">
-            Request sent. Approve this browser in Computers, then share again.
+            Requested. Approve this browser in Devices with access, then share
+            again.
           </span>
+          {matchNumber && (
+            <MatchNumber
+              value={matchNumber}
+              note={pairingApprovalCopy.numberNote}
+              compact
+            />
+          )}
           <button
             type="button"
             className="share-answer__button"
-            onClick={() => navigate(COMPUTERS_PATH)}
+            onClick={() => navigate(stationSectionPath('devices'))}
           >
-            Open Computers to approve
+            Open Devices with access
           </button>
         </>
       )}

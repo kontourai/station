@@ -13,3 +13,9 @@
 .settings__update-technical > [role="status"] {
   margin-inline-start: var(--k-space-2);
 }
+
+.settings__disclosure.disclosure-toggle {
+  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

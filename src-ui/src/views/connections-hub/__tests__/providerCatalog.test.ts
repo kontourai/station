@@ -68,9 +68,9 @@ describe('provider catalog presentation', () => {
   test.each([
     [
       'a CLI that is not installed',
-      { id: 'muse-cli', name: 'Muse Code CLI' },
-      'Setup required',
-      'Set up',
+      { id: 'claude-cli', name: 'Claude Code CLI' },
+      'Not installed',
+      'Install',
     ],
     [
       'an engine that is not signed in',
@@ -164,7 +164,10 @@ describe('provider catalog presentation', () => {
         })),
       });
 
-      expect(presentation.readiness).toBe('Setup required');
+      expect(presentation).toMatchObject({
+        readiness: 'Not installed',
+        actionLabel: 'Install',
+      });
     },
   );
 
@@ -196,12 +199,12 @@ describe('provider catalog presentation', () => {
     [
       true,
       { state: 'configured' as const, detected: true, configured: true },
-      'Setup required',
+      'Not installed',
     ],
     [
       true,
       { state: 'available' as const, detected: false, configured: false },
-      'Setup required',
+      'Not installed',
     ],
   ])(
     'gives disabled, setup state, and missing-prerequisite facts one precedence (%s, %j)',
@@ -311,4 +314,51 @@ test('a failed engine connection check does not render as Ready beside a live ca
   });
   expect(result.readiness).toBe('Check failed');
   expect(result.actionLabel).toBe('Check connection');
+});
+
+describe('what a failed engine check says', () => {
+  const failed = (smoke: Record<string, unknown>) =>
+    resolveProviderPresentation({
+      id: 'cursor',
+      kind: 'agent',
+      type: 'acp',
+      name: 'Cursor',
+      enabled: true,
+      status: 'ready',
+      setup: { state: 'ready', detected: true, configured: true },
+      prerequisites: [],
+      href: '',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'catalog-ready',
+        observedAt: '2026-10-03T00:00:00Z',
+        freshness: 'fresh',
+        summary: 'The latest bounded chat smoke failed.',
+        smoke: {
+          status: 'failed',
+          freshness: 'fresh',
+          turnLimit: 1,
+          ...smoke,
+        },
+      },
+    } as never);
+
+  test('is the reason the check recorded', () => {
+    expect(
+      failed({ reason: 'The engine exited when Station started it.' }).detail,
+    ).toBe('The engine exited when Station started it.');
+  });
+
+  test('is never raw transport text: the failure code says it in Station words', () => {
+    const result = failed({
+      reason: 'spawn ENOENT at connect (net.js:12:5)',
+      reasonCode: 'start-failed',
+    });
+    expect(result.detail).toBe("The engine didn't start.");
+    expect(result.detail).not.toContain('ENOENT');
+  });
+
+  test("says the check didn't finish when it recorded neither a reason nor a code", () => {
+    expect(failed({}).detail).toBe("The last connection check didn't finish.");
+  });
 });

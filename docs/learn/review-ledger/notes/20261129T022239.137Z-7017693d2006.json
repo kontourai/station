@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked: acpWorkspace.ts added optional isGitRepository on browse entries and projectData.ts optional workspaceStatus on ReposResult; the page documents neither type's fields, so no claim changed.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/projectData.ts","src-server/routes/projects/coding.ts"]}
+  ]
+}

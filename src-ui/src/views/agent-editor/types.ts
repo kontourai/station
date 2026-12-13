@@ -1,10 +1,12 @@
 import type {
   AgentDelegationPolicy,
+  AgentExecutionConfig,
   AgentGuardrails,
   AgentTools,
   SlashCommand,
 } from '@kontourai/station-contracts/agent';
 import type { AgentEditorTabKey } from '@kontourai/station-contracts/agent-capability-profile';
+import type { Skill } from '@kontourai/station-contracts/catalog';
 import type { ApprovalMode } from '@kontourai/station-contracts/provider';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { Dispatch, SetStateAction } from 'react';
@@ -26,8 +28,24 @@ export interface AgentFormData {
    * the form models it — rather than being silently dropped on save, which is
    * exactly how `aliases` was lost (archive#2693).
    */
-  tools: Required<Omit<AgentTools, 'mcpMode' | 'mcpLoading' | 'askBeforeUse'>> &
-    Pick<AgentTools, 'mcpMode' | 'mcpLoading' | 'askBeforeUse'>;
+  tools: Required<
+    Omit<
+      AgentTools,
+      | 'mcpMode'
+      | 'mcpLoading'
+      | 'askBeforeUse'
+      | 'stationInstructions'
+      | 'mcpServerInstances'
+    >
+  > &
+    Pick<
+      AgentTools,
+      | 'mcpMode'
+      | 'mcpLoading'
+      | 'askBeforeUse'
+      | 'stationInstructions'
+      | 'mcpServerInstances'
+    >;
   /**
    * The spec's `tools` object exactly as loaded, so a save can distinguish an
    * ABSENT key from an authored-empty one and can carry through fields this
@@ -42,9 +60,20 @@ export interface AgentFormData {
    */
   toolsOriginal?: Partial<AgentTools> & Record<string, unknown>;
   toolsAvailableEdited?: boolean;
-  /** Preserved and displayed in Advanced; not editable in this UI yet. */
+  toolSourceReview?: Record<string, string>;
+  toolSourceConsent?: Record<string, string>;
+  /**
+   * Round-trips whole. `denyApprovals` is edited by
+   * `AgentEditorDelegationApprovals`; the other fields are displayed
+   * (`AgentDelegationDenialCatalog`) but not edited here.
+   */
   delegation?: AgentDelegationPolicy;
   execution: {
+    sharedTurns?: AgentExecutionConfig['sharedTurns'];
+    savedModelBinding?: Pick<
+      AgentExecutionConfig,
+      'modelId' | 'modelConnectionId'
+    >;
     agentConnectionId: string;
     modelConnectionId: string;
     runtimeOptions: Record<string, unknown>;
@@ -102,7 +131,7 @@ export interface AgentEditorFormProps {
    */
   promptIsRequired: boolean;
   availableTools: Tool[];
-  availableSkills: any[];
+  availableSkills: Skill[];
   integrationTools: Record<string, Tool[]>;
   appConfig: any;
   enrich: (prompt: string) => Promise<string | null>;

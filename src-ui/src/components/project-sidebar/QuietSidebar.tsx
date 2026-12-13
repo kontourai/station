@@ -1,10 +1,6 @@
-import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import {
-  APP_DESTINATION_REGISTRY,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
+import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -12,20 +8,21 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
+import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
 import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
 
 /**
- * The quiet sidebar's parts, behind the `quiet-sidebar` Feature Preview
- * (`docs/design/first-release-navigation.md`, `navigation-06` to
- * `navigation-11`). `ProjectSidebar` keeps the frame, the header, the Home
- * row and the Projects list, and mounts this chunk only while the preview is
- * on, so the sidebar's first paint carries none of it with the preview off.
+ * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
+ * `navigation-06` to `navigation-11`): New chat, Automations, Apps and the
+ * footer. `ProjectSidebar` keeps the frame, the header, the Home row and the
+ * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
   part: 'new-chat' | 'places' | 'apps' | 'footer';
@@ -36,53 +33,6 @@ interface QuietSidebarPartProps {
   onAfterNavigate?: () => void;
   /** Closes the phone drawer without handing focus back to its trigger. */
   onCloseForChat?: () => void;
-}
-
-function QuietRow({
-  label,
-  accessibleLabel = label,
-  title,
-  icon,
-  current,
-  collapsed,
-  trailing,
-  anchor,
-  className = '',
-  onSelect,
-}: {
-  label: string;
-  /** The row's name when it says more than its visible label. */
-  accessibleLabel?: string;
-  /** The rail's tooltip, when it says more than the row's name. */
-  title?: string;
-  icon: ReactNode;
-  current: boolean;
-  collapsed: boolean;
-  trailing?: ReactNode;
-  /** The first-run tour's anchor for this row. */
-  anchor?: string;
-  className?: string;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`sidebar__project-btn${
-        current ? ' sidebar__project-btn--active' : ''
-      }${className}`}
-      aria-current={current ? 'page' : undefined}
-      aria-label={accessibleLabel}
-      title={collapsed ? (title ?? accessibleLabel) : undefined}
-      data-first-run-anchor={anchor}
-      onClick={onSelect}
-    >
-      <span className="sidebar__nav-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="sidebar__project-name">{label}</span>
-      {trailing}
-    </button>
-  );
 }
 
 /**
@@ -105,6 +55,7 @@ function QuietFooter({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
   const needsAttention = useCustomizeNeedsAttention();
+  const customizeCurrent = useCustomizeButtonCurrent(view);
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -124,8 +75,7 @@ function QuietFooter({
               : customize.label()
           }
           icon={destinationIcon('customize')}
-          anchor="customize"
-          current={customizeItemForView(view) !== null}
+          current={customizeCurrent}
           collapsed={collapsed}
           trailing={
             needsAttention ? (
@@ -206,6 +156,9 @@ function QuietNewChat({
   return (
     <QuietRow
       label={label}
+      // The name carries every word the row shows: a name that leaves out the
+      // visible shortcut hint is one speech control cannot match.
+      accessibleLabel={hint && !collapsed ? `${label} ${hint}` : label}
       title={withShortcutHint(label, 'dock.newChat', () => hint)}
       icon={<NewChatGlyph />}
       current={false}
@@ -213,7 +166,10 @@ function QuietNewChat({
       className=" sidebar__quiet-new-chat"
       trailing={
         hint && !collapsed ? (
-          <kbd className="sidebar__quiet-hint">{hint}</kbd>
+          <>
+            {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
+            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+          </>
         ) : null
       }
       onSelect={() => {
@@ -233,7 +189,7 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarBoards {...props} quiet />;
+  if (part === 'apps') return <ProjectSidebarBoards {...props} />;
   if (part === 'footer') return <QuietFooter {...props} />;
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;

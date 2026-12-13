@@ -1,0 +1,47 @@
+{
+  "revision": "03d4aa3b16aa1c81538a3431e11924f09fc129f3",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the canonical delegate probe. Its child Session still comes from orchestration and the notice now advertises the one-call decision supported by that child engine.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"Checked the ACP permission callback. The OpenCode projection uses the resolved approval-control mechanism. The Kiro projection still comes from the negotiated handshake.","inputs":["docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Updated the list of user-facing grant scopes and recorded the Codex data-required refusal and restored notification narrowing. Reviewed each choice against the adapter response.","inputs":["docs/conformance/tool-policy-delivery.md","packages/shared/src/tool-request-preview.ts","src-server/providers/adapters/acp-adapter.ts","src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the same permission callback and canonical event publication. The new approval projection does not change ACP transport, pending request settlement or mode selection.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the approval notification convergence sweep and the same-key rewrite. Restored pending rows drop unsupported actions, preserve status, and leave a valid session action intact.","inputs":["docs/design/notification-delivery.md","src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the delegate child observation fixture. The existing read path still returns the accepted child and leaves Task identity absent while the response command reflects the child engine.","inputs":["docs/design/remote-execution-preparation.md","packages/cli/src/__tests__/delegate.test.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Updated ACP and native OpenCode approval offer wording. Reviewed the existing one-call wire handler and kept the Kiro and normal ACP eligibility rules.","inputs":["docs/guides/acp.md","src-server/providers/adapters/acp-adapter.ts","src-server/services/acp/opencode-project-config.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Updated the approval choices for OpenCode, Copilot, Station and data-required Codex MCP requests. The ownership route still validates effective tools before saving.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked engine selection and Codex elicitation publication. The connection, authentication and readiness behavior is unchanged by the request choice restrictions.","inputs":["docs/guides/connections.md","src-server/providers/__tests__/codex-adapter.test.ts","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the fake Codex process, registry boot and delegate probe tests. Their fixtures use current request limits and ordinary focused runner entry points.","inputs":["docs/guides/development.md","src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the OpenCode request offer restriction against the self-configuration flow. Station Control delivery and review authority retain the same checks.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked that editing an Agent and approving a tool remain distinct actions. Ownership clearing still uses the same route and only the test fixture now models the current Agent.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked registered adapter metadata with the real boot inventory. Narrower choice declarations affect decision offers, while smoke readiness and dispatch evidence stay distinct.","inputs":["docs/reference/agent-smoke-confidence.md","packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed provider identity and approvals projections. The general request and response transport still uses the same endpoints and decision enum, with a smaller offered set for these requests.","inputs":["docs/reference/api.md","packages/contracts/src/provider.ts","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked terminal hints, station operate and accepted delegated child reads. The shared request limits restrict the shown decisions while commands and arguments retain their shape.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/delegate.test.ts","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the approval declaration values and the current conditional ACP request metadata. Provider identity, runtime decision enum and approval input contracts retain the same shape.","inputs":["docs/reference/contracts.md","packages/contracts/src/provider.ts","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the SDK can consume the same provider and runtime event contracts. Narrower offer declarations are interpreted by the shared policy.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Updated the distinction between decisions Station offers and legacy adapter responses, and reviewed the session-wide grant predicate against current declarations.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked toolApprovalPolicy, the public request decision projection and CLI compaction. The shared helpers still derive offers from provider and recorded request.","inputs":["docs/reference/shared.md","packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the existing guide and reference anchors reached through the ACP and engine docs. They describe the same configuration and request paths with the updated scope wording.","inputs":["docs/reference/station-docs.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example against the self-configuring Agent guide. The example does not rely on a session grant from OpenCode, Copilot or the durable engine.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/acp-adapter.ts"]}
+  ]
+}

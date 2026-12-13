@@ -3,6 +3,7 @@ import {
   childWorkKey,
 } from '@kontourai/station-contracts/child-work';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { Button } from '../Button';
 import {
@@ -12,10 +13,28 @@ import {
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { ElapsedDuration } from '../ElapsedDuration';
 import { AgentIcon } from '../icons/AgentIcon';
+import { BrandIcon } from '../icons/BrandIcon';
 import { ArrowRightGlyph } from '../icons/Glyph';
 
+/** The engine the child ran on, where its producer says so. */
+function childEngine(item: ChildWorkItem): string | undefined {
+  return item.transcript?.kind === 'codex-thread'
+    ? 'codex'
+    : item.transcript?.kind === 'claude-subagent'
+      ? 'claude'
+      : undefined;
+}
+
+/** The engine's own mark; the identicon only when no engine is known. */
 function ChildMark({ item, size }: { item: ChildWorkItem; size: number }) {
-  return (
+  const engine = childEngine(item);
+  return engine ? (
+    <BrandIcon
+      name={engineDisplayLabel(engine) ?? engine}
+      engineId={engine}
+      size={size}
+    />
+  ) : (
     <AgentIcon
       agent={{ name: item.title || 'Subagent', id: childWorkKey(item) }}
       size={size}
@@ -30,9 +49,16 @@ export function ChatActivityMarks({
 }) {
   return (
     <span className="chat-status-pill__children" aria-hidden="true">
-      {items.slice(0, 3).map((item) => (
-        <ChildMark key={childWorkKey(item)} item={item} size={18} />
-      ))}
+      {/* One mark per engine: three Claude marks say nothing two would not. */}
+      {[
+        ...new Map(
+          items.map((item) => [childEngine(item) ?? childWorkKey(item), item]),
+        ).values(),
+      ]
+        .slice(0, 3)
+        .map((item) => (
+          <ChildMark key={childWorkKey(item)} item={item} size={18} />
+        ))}
       <span>{items.length}</span>
     </span>
   );
@@ -50,13 +76,11 @@ export function ChatActivityChildren({
   return (
     <ul className="chat-activity-children" aria-label="Running subagents">
       {items.map((item) => {
-        const engine =
-          item.transcript?.kind === 'codex-thread'
-            ? 'codex'
-            : item.transcript?.kind === 'claude-subagent'
-              ? 'claude'
-              : undefined;
-        const identity = [engine && engineDisplayLabel(engine), item.model?.id]
+        const engine = childEngine(item);
+        const identity = [
+          engine && engineDisplayLabel(engine),
+          item.model && modelIdentityLabel(item.model.id),
+        ]
           .filter(Boolean)
           .join(' · ');
         const since = parseEpochMs(item.startedAt);

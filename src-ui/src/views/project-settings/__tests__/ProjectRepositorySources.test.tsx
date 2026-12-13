@@ -29,7 +29,10 @@ afterEach(() => {
 function mount(
   identity: ProjectIdentityView,
   resolution: ProjectResolutionView,
-  options: { legacyActionState?: IntegrationActionState } = {},
+  options: {
+    legacyActionState?: IntegrationActionState;
+    compact?: boolean;
+  } = {},
 ) {
   const authority = {
     apiBase: 'http://station.test',
@@ -129,6 +132,7 @@ function mount(
         projectId="local-notes"
         authority={authority}
         stationName="Kontour Station · build-host"
+        compact={options.compact}
       />
     </QueryClientProvider>,
   );
@@ -295,6 +299,30 @@ test.each(['unverified', 'failed', 'works'] as const)(
     expect(card.queryByText('Needs attention')).toBeNull();
   },
 );
+
+test('compact repositories mark the one used for new chats as a Tag, not a filled box', async () => {
+  mount(
+    project(),
+    {
+      posture: 'backing',
+      primary: { named: true, resourceId: 'github.com/example/station' },
+      resources: [
+        {
+          state: 'bound',
+          resourceId: 'github.com/example/station',
+          path: '/srv/code/station',
+        },
+      ],
+    },
+    { compact: true },
+  );
+  const docs = (
+    await screen.findByRole('link', { name: 'example/docs' })
+  ).closest('li')!;
+  const marker = within(docs).getByText('Default');
+  expect(marker.className).toBe('tag');
+  expect(within(docs).queryByText('Used for new chats')).toBeNull();
+});
 
 test('failed refresh retains source identity but withdraws cached verified paths, and retry restores the current mapping', async () => {
   const view = project();

@@ -27,7 +27,7 @@
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
-  font-size: 1rem;
+  font-size: var(--st-heading);
   color: var(--text-muted);
   background: transparent;
   border: 1px solid var(--border-primary);
@@ -60,8 +60,8 @@
   padding: 0.5rem;
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
   max-height: min(16rem, calc(100dvh - 7rem));
   overflow-y: auto;
   max-width: 100%;
@@ -94,7 +94,7 @@
 }
 
 .path-autocomplete__icon {
-  font-size: 1rem;
+  font-size: var(--st-heading);
   flex-shrink: 0;
 }
 
@@ -114,7 +114,7 @@
 
 .path-autocomplete__label {
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: var(--st-prose);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -136,16 +136,30 @@
   text-transform: uppercase;
 }
 
+/* The Git tag is a word, not a code: sentence case in the UI font, outlined. */
+.path-autocomplete__badge--git {
+  border: 1px solid var(--border-primary);
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .path-autocomplete__path {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: var(--st-meta);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A narrow field cuts a long path from its start, so the folder name at
+     the end stays in view (`…codemarketing-site`). */
+  .path-autocomplete__path {
+    direction: rtl;
+    text-align: left;
+  }
   .path-autocomplete__dropdown {
     position: static;
     margin-top: 0.35rem;
@@ -160,4 +174,18 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* A Browse button with words in it sizes to them and takes the height of its
+   input (36px, 44px on a phone, where the rule above sets the floor). */
+.path-autocomplete__browse-btn--labelled {
+  color: var(--k-text);
+  background: var(--bg-primary);
+  /* Beside the secondary buttons, so the same border and type size. */
+  border-color: var(--k-line-strong);
+  inline-size: auto;
+  block-size: auto;
+  align-self: stretch;
+  padding-inline: var(--k-space-4);
+  font-size: var(--k-text-md);
 }

@@ -1,10 +1,8 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import React, { type RefObject, useCallback, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
-import {
-  type ExecutionStation,
-  useExecutionStationCatalog,
-} from '../../hooks/useExecutionStationCatalog';
+import { type ExecutionStation } from '../../hooks/useExecutionStationCatalog';
+import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
   type EffectiveModelSource,
@@ -49,7 +47,11 @@ import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
+import '../control-surfaces.css';
 import './StartComposer.css';
+
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 
 const SessionModelPicker = React.lazy(() =>
   import('../session/SessionModelPicker').then((module) => ({
@@ -477,6 +479,8 @@ export function StartModelPicker({
   profile,
   onEnvironmentChange,
   projectSelected,
+  footer,
+  keepOpenOnSelect,
 }: {
   profile?: AgentData;
   onEnvironmentChange?: (environmentId: string) => void;
@@ -494,9 +498,11 @@ export function StartModelPicker({
     source?: EffectiveModelSource;
   };
   onSelect: (model: SelectableModel) => void;
-  onReset: () => void;
-  onRuntimeOptionChange: (key: string, value: unknown) => void;
+  onReset?: () => void;
+  onRuntimeOptionChange?: (key: string, value: unknown) => void;
   onClose: () => void;
+  footer?: React.ReactNode;
+  keepOpenOnSelect?: (model: SelectableModel) => boolean;
 }) {
   const anchorRef: RefObject<HTMLElement | null> = useRef(anchor);
   const titleId = React.useId();
@@ -527,7 +533,7 @@ export function StartModelPicker({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={onClose}
       historyMode="entry"
@@ -558,12 +564,16 @@ export function StartModelPicker({
             // in a chat's composer; effort changes keep it open.
             onSelect={(model) => {
               onSelect(model);
-              onClose();
+              if (!keepOpenOnSelect?.(model)) onClose();
             }}
-            onReset={() => {
-              onReset();
-              onClose();
-            }}
+            footer={footer}
+            onReset={
+              onReset &&
+              (() => {
+                onReset();
+                onClose();
+              })
+            }
             onRuntimeOptionChange={onRuntimeOptionChange}
             onClose={onClose}
           />
@@ -579,8 +589,9 @@ function StationScopedModelPicker(
     onEnvironmentChange: (id: string) => void;
   },
 ) {
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const environmentId = props.choice?.environmentId ?? 'current';
-  const catalog = useExecutionStationCatalog(
+  const catalog = useStationModelCatalog(
     props.profile,
     environmentId,
     props.projectSelected,
@@ -598,7 +609,7 @@ function StationScopedModelPicker(
   return (
     <ResponsiveDialogSurface
       layer={props.layer}
-      ariaLabel="Engine & model"
+      ariaLabel={AGENT_MODEL_LABEL}
       ariaLabelledBy={titleId}
       onClose={props.onClose}
       historyMode="entry"
@@ -661,6 +672,7 @@ function StationScopedModelPicker(
             </>
           }
           models={models}
+          agentEngineScoped={chatWorkspace}
           loading={remote ? catalog.loading : props.loading}
           providers={modelPickerProviders(models, props.modelConnections)}
           currentProviderId={
@@ -668,7 +680,9 @@ function StationScopedModelPicker(
             (remote ? undefined : props.defaultModel?.providerId)
           }
           currentModel={props.choice?.modelId}
-          currentExecutionAgentId={props.choice?.executionAgentId}
+          currentExecutionAgentId={
+            remote ? catalog.profileExecutionAgentId : undefined
+          }
           defaultModel={props.defaultModel?.id ?? undefined}
           defaultSourceLabel={modelResetSourceLabel(
             props.defaultModel?.source,
@@ -687,10 +701,13 @@ function StationScopedModelPicker(
             props.onSelect(model);
             props.onClose();
           }}
-          onReset={() => {
-            props.onReset();
-            props.onClose();
-          }}
+          onReset={
+            props.onReset &&
+            (() => {
+              props.onReset?.();
+              props.onClose();
+            })
+          }
           onRuntimeOptionChange={props.onRuntimeOptionChange}
           onClose={props.onClose}
         />

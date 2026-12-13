@@ -58,6 +58,8 @@ export interface ToolDef {
   kind: 'mcp' | 'builtin';
   /** Missing on pre-lifecycle records means enabled for read compatibility. */
   enabled?: boolean;
+  /** Station requires a receipt for the saved launch definition. */
+  executionReviewRequired?: true;
   /** Tool names excluded from delivery; updated atomically by the Apply action. */
   disabledTools?: string[];
   probe?: ToolServerProbeResult;
@@ -471,6 +473,8 @@ export interface ToolServerProbeResult {
 export interface ToolMetadata {
   credentialOwnership?: ToolCredentialOwnership;
   id: string;
+  /** Opaque receipt for an action on this saved launch configuration. */
+  executionReview?: string;
   kind: 'mcp' | 'builtin';
   displayName?: string;
   description?: string;
@@ -479,6 +483,9 @@ export interface ToolMetadata {
   /** Same-origin, output-only URL for signature-validated local raster art. */
   iconUrl?: string;
   transport?: string;
+  command?: string;
+  args?: string[];
+  hiddenArgumentIndexes?: number[];
   source?: string;
   origin?: ToolOrigin;
   /**
@@ -566,6 +573,9 @@ export interface ToolAccountStatus {
   project?: { slug: string; connected: boolean };
   shared: { usable: boolean; connected: boolean };
   catalogAvailable?: boolean;
+  /** Renewal facts for the account named by connectedAs. Older hosts omit them. */
+  hasRefreshToken?: boolean;
+  accessTokenExpiresAt?: number;
   /**
    * The scopes this caller chose at their last completed sign-in for the
    * account they would sign in as (empty: the server's own). Absent when
@@ -579,6 +589,15 @@ export interface Prerequisite {
   name: string;
   description: string;
   status: 'installed' | 'missing' | 'error';
+  /**
+   * Set on a command-line program's own row when a completed lookup found it
+   * on this computer, whatever its health check then said. `status` carries
+   * the health (a program that is there but failed its version check is
+   * `error`); this carries whether it is installed at all.
+   */
+  found?: boolean;
+  /** The discovered program path, omitted when managed policy supplies it. */
+  programPath?: string;
   category: 'required' | 'optional';
   source?: string;
   installGuide?: {
@@ -682,6 +701,8 @@ export interface ModelOption {
   id: string;
   name: string;
   originalId: string;
+  /** Size on disk in bytes, when the provider reports it (a local server does). */
+  sizeBytes?: number;
   /** Structured engine catalog fields for display. The selector remains `id`. */
   catalogRoute?: CatalogModelRoute;
   /**
@@ -828,6 +849,86 @@ export interface ConnectionCheckEvidence {
    * Absent only on `not-checked`, where no request was observed.
    */
   source?: 'explicit-test' | 'catalog-discovery';
+  /**
+   * OpenAI-compatible addresses only: which request formats the address was
+   * last seen to answer, for this exact configuration (an edit retires it).
+   * Absent until a format check has asked. Station never translates between
+   * formats, so this decides which engines can be routed through the address.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
+  /** When `formats` was observed. */
+  formatsCheckedAt?: string;
+}
+
+/**
+ * The request formats Station can route an engine through a server in: OpenAI
+ * Chat Completions (Station's own engine), OpenAI Responses (Codex) and
+ * Anthropic Messages (Claude Code). Station never translates between them.
+ */
+export type ProviderApiFormat =
+  | 'openai-chat'
+  | 'openai-responses'
+  | 'anthropic-messages';
+
+/**
+ * What a format check saw of one format. `unknown` is a check that could not
+ * tell (the server refused the key, was limiting requests, or did not answer),
+ * which is never read as either answer.
+ */
+export type ProviderFormatAnswer = 'answers' | 'does-not-answer' | 'unknown';
+
+/**
+ * The format each engine Station can route through a proxy needs. Routing
+ * exists for Claude Code and Codex only; no other engine has an entry.
+ */
+export const ENGINE_PROXY_FORMAT = {
+  claude: 'anthropic-messages',
+  codex: 'openai-responses',
+} as const satisfies Record<string, ProviderApiFormat>;
+
+/**
+ * What checking a provider that is not saved yet observed
+ * (`POST /api/connections/check`). Nothing about it is stored: a person keeps
+ * the settings only after `passed`, so a refused key never replaces a saved one
+ * and a refused new provider is never created.
+ */
+export interface ConnectionPreSaveCheck {
+  status: Exclude<ConnectionCheckEvidence['status'], 'not-checked'>;
+  /**
+   * Why the check did not pass, as one of Station's fixed sentences chosen by
+   * the kind of failure. Never the provider's or the transport's own text.
+   */
+  reason?: string;
+  checkedAt: string;
+  /**
+   * The first models its live catalogue listed (at most 50, each id and name
+   * at most 120 characters, with any echo of the submitted settings removed);
+   * empty when it listed none.
+   */
+  models: Array<{ id: string; name: string }>;
+  /** How many models the catalogue listed in all, which may exceed `models`. */
+  modelCount?: number;
+  /**
+   * Present when the provider listed models and every one repeated a secret
+   * the check was sent, so Station dropped them all. `models` is then empty
+   * because Station hid the list, not because the provider has none, and a
+   * check that would otherwise have passed on that list is `catalog-unavailable`
+   * with a `reason` saying so, until a model is named.
+   */
+  modelListHidden?: true;
+  /**
+   * Which request formats the address answers. Present only when the check was
+   * asked to detect them (`config.apiFormat: "detect"`) and the provider
+   * passed. Each answer is an enumerated value read off an HTTP status, never
+   * text the server sent.
+   */
+  formats?: Record<ProviderApiFormat, ProviderFormatAnswer>;
+  /**
+   * `sent`: one short message was answered. `failed`: it was refused or
+   * errored. `not-sent`: there was no model to send it to, or the catalogue
+   * already answered.
+   */
+  testMessage: 'sent' | 'failed' | 'not-sent';
 }
 
 /**
@@ -968,6 +1069,16 @@ export interface ModelConnectionConfig extends ConnectionConfig {
 export interface AgentConnectionView extends ConnectionConfig {
   id: EngineConnectionId;
   kind: 'agent';
+  /** Absent for an explicit Add or an older Station that did not record who added it. */
+  addedBy?: 'station';
+  config: ConnectionConfig['config'] & {
+    engineId?: unknown;
+    executionClass?: unknown;
+    /** Station-host path selected for this engine's program. */
+    binaryPath?: string;
+    /** Saved environment variable names, including empty-string masks. */
+    envConfigured?: string[];
+  };
   /**
    * User-facing placement for an engine connection.
    *

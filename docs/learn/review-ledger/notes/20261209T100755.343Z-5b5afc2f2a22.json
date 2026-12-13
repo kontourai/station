@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Fixed three stale Settings → Devices paths to Settings → Pairing (People and Your access tokens live there, OwnAccessTokensPanel in PairingSection); connections.md changes do not alter the relationships described.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

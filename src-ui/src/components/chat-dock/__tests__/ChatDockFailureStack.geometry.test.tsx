@@ -32,6 +32,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { minimumMeasuredSize } from '../../../../../tests/helpers/touch-target';
 import { QueuedMessages } from '../../chat/QueuedMessages';
 import { SessionFailureAlert } from '../../session-failure/SessionFailureAlert';
 import { ErrorState } from '../../state';
@@ -50,6 +51,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../../../');
 const SHEETS = {
   index: resolve(HERE, '../../../index.css'),
+  controls: resolve(HERE, '../../control-surfaces.css'),
   chat: resolve(HERE, '../../chat/chat.css'),
   failure: resolve(HERE, '../../session-failure/SessionFailureAlert.css'),
   pending: resolve(HERE, '../../chat/QueuedMessages.css'),
@@ -60,6 +62,7 @@ const SHEETS = {
 const ORDERS = {
   'chunk sheets after the entry sheet': [
     'index',
+    'controls',
     'chat',
     'failure',
     'pending',
@@ -70,6 +73,7 @@ const ORDERS = {
     'pending',
     'error',
     'chat',
+    'controls',
     'index',
   ],
 } as const satisfies Record<string, ReadonlyArray<keyof typeof SHEETS>>;
@@ -180,7 +184,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               ),
             ).toBe(true);
             expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(
-              24,
+              minimumMeasuredSize(24),
             );
           } finally {
             await page.close();

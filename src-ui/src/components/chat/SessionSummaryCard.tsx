@@ -8,6 +8,10 @@ import {
 } from '@kontourai/station-sdk';
 import { useMutationState } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import {
+  chatMessageHash,
+  revealChatMessage,
+} from '../../lib/chat-message-link';
 import type { ChatSession } from '../../types';
 import { log } from '../../utils/logger';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -192,7 +196,20 @@ export function SessionSummaryCard({
                     key={`${range.fromMessageId}:${range.throughMessageId}:${index}`}
                   >
                     <a
-                      href={`#station-message=${encodeURIComponent(range.fromMessageId)}`}
+                      href={chatMessageHash(range.fromMessageId)}
+                      onClick={(event) => {
+                        if (
+                          event.defaultPrevented ||
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
+                        event.preventDefault();
+                        revealChatMessage(range.fromMessageId);
+                      }}
                     >
                       Messages {range.fromMessageId} through{' '}
                       {range.throughMessageId}

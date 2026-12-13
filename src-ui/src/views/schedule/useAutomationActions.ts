@@ -1,0 +1,111 @@
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import { useCallback, useState } from 'react';
+import { jobLabel } from '../../components/scheduler/jobName';
+import { useNavigation } from '../../contexts/NavigationContext';
+import { openChatsStore } from '../../contexts/open-chats-store';
+import {
+  useDeleteJob,
+  useFetchRunOutputRef,
+  useToggleJob,
+} from '../../hooks/useScheduler';
+import { errorText } from '../../utils/errorText';
+import { type AutomationRun, taskIdFromRunOutput } from './automationRuns';
+import { useDeleteAutomation } from './useDeleteAutomation';
+import { useRunNow } from './useRunNow';
+
+/**
+ * What a person can do to one automation from its page: run it, pause or
+ * resume it, delete it. Each answers on the page, never as a silent refetch.
+ */
+export function useAutomationActions(job: SchedulerJob, running: boolean) {
+  const { navigate } = useNavigation();
+  const runNow = useRunNow(job);
+  const toggleJob = useToggleJob();
+  const deleteJob = useDeleteJob();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmPause, setConfirmPause] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const label = jobLabel(job);
+  const remove = useDeleteAutomation(job, deleteJob, () => {
+    setDeleting(false);
+    navigate('/automations');
+  });
+
+  const changeEnabled = (enabled: boolean) =>
+    toggleJob.mutate(
+      { target: job.name, enabled },
+      {
+        onError: (error: Error) =>
+          setNotice(
+            `Couldn't ${enabled ? 'resume' : 'pause'} '${label}': ${errorText(error)}`,
+          ),
+      },
+    );
+
+  return {
+    notice,
+    setNotice,
+    runNow,
+    runPending: runNow.pending,
+    /** Pause asks first while a run is in progress; Resume never does. */
+    toggle: () =>
+      job.enabled && running
+        ? setConfirmPause(true)
+        : changeEnabled(!job.enabled),
+    togglePending: toggleJob.isPending,
+    changeEnabled,
+    confirmPause,
+    dismissPause: () => setConfirmPause(false),
+    deleting,
+    deletePending: remove.pending,
+    deleteOutcome: remove.outcome,
+    checkDelete: remove.check,
+    openDelete: () => {
+      remove.reset();
+      setDeleting(true);
+    },
+    closeDelete: () => setDeleting(false),
+    confirmDelete: remove.remove,
+  };
+}
+
+/** Opening a run's chat or Task from the page; a failure is said there. */
+export function useRunDestinations(onNotice: (notice: string | null) => void) {
+  const { navigate } = useNavigation();
+  const fetchOutput = useFetchRunOutputRef();
+  const openChat = useCallback(
+    async (conversationId: string) => {
+      onNotice(null);
+      const opened = await openChatsStore.openConversation(
+        conversationId,
+        undefined,
+        { revealDock: true },
+      );
+      if (!opened) onNotice('Chat could not be opened.');
+    },
+    [onNotice],
+  );
+  const openTask = async (row: AutomationRun) => {
+    onNotice(null);
+    // Three different facts: the run recorded no output, the read failed, or
+    // the read succeeded and named no Task. Only the last is "No Task recorded".
+    if (!row.run.outputRef) {
+      onNotice('No Task recorded');
+      return;
+    }
+    let content: string;
+    try {
+      content = (await fetchOutput.mutateAsync(row.run.outputRef)).content;
+    } catch {
+      onNotice("Couldn't load that run's output");
+      return;
+    }
+    const taskId = taskIdFromRunOutput(content);
+    if (!taskId) {
+      onNotice('No Task recorded');
+      return;
+    }
+    navigate(`/tasks/${encodeURIComponent(taskId)}`);
+  };
+  return { openChat, openTask };
+}

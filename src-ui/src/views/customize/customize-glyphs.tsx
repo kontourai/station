@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { StationMarkGlyph } from '../../components/icons/StationMarkGlyph';
 import { destinationIcon } from '../../components/project-sidebar/nav-items';
 
-function glyph(children: ReactNode): ReactNode {
+export function glyph(children: ReactNode): ReactNode {
   return (
     <svg
       aria-hidden="true"
@@ -36,7 +37,8 @@ export const OVERVIEW_GLYPH = glyph(
  */
 export const CUSTOMIZE_ITEM_GLYPHS: Readonly<Record<string, ReactNode>> = {
   agents: destinationIcon('agents'),
-  guidance: destinationIcon('guidance'),
+  station: <StationMarkGlyph />,
+  skills: destinationIcon('guidance'),
   engines: glyph(
     <>
       <rect x="5" y="5" width="14" height="14" rx="2" />

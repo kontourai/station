@@ -228,11 +228,23 @@
 
     "pnpm-lock.yaml#/packages/node-pty@1.2.0-beta.18",
 
-    "pnpm-lock.yaml#/packages/koffi@3.3.7",
-
     "src-desktop/src/html_reply_protocol.rs",
 
-    "scripts/lib/server-static-imports.mjs"
+    "scripts/lib/server-static-imports.mjs",
+
+    "pnpm-lock.yaml#/packages/koffi@3.3.8",
+
+    "src-desktop/src/windows_frame.rs",
+
+    "src-desktop/src/desktop_companion.rs",
+
+    "src-ui/src/platform/native/WindowsCaption.tsx",
+
+    "src-ui/src/platform/native/DesktopWindowShortcuts.tsx",
+
+    "src-ui/src/platform/native/WindowsCaption.css",
+
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx"
   ],
 
   "checks": [

@@ -53,7 +53,8 @@ export function SettingsPageRow({
             {props.control}
             <Button
               size="sm"
-              variant="link"
+              variant="ghost"
+              tone="link"
               disabled={account.saving}
               aria-label={`Reset ${entry?.title ?? key} to default`}
               title="Reset this preference to its default."
@@ -87,7 +88,7 @@ export function SettingsPageRow({
                 entry?.scope === 'account' && account.status === 'loading'
                   ? 'Account preferences are loading.'
                   : entry?.scope === 'account' && account.status === 'error'
-                    ? 'Account preferences could not be loaded.'
+                    ? "Couldn't load your account preferences."
                     : undefined
               }
             />

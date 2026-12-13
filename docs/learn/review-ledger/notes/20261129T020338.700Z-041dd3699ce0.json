@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects row: the specs still cover create, edit, delete, unsaved guards and phone layouts; New Project specs now cover the three sources and the clone failure. No row names a removed flow.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-architecture.spec.ts","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts"]}
+  ]
+}

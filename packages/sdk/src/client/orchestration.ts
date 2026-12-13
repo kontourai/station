@@ -44,6 +44,7 @@ import type { InputRequestContent } from '@kontourai/station-contracts/input-req
 import type {
   AdoptedSessionResult,
   OrchestrationSessionEventWindow,
+  OrchestrationSessionSummary,
   SteerChildWorkResult,
   SteerInputInspectionResult,
   SteerTurnResult,
@@ -212,6 +213,20 @@ export async function getOrchestrationSession<
     opts,
   );
   return unwrapOrchestrationResponse<T>(response);
+}
+
+export async function readSessionWorkspaceCollisions(
+  apiBase: string,
+  threadId: string,
+  request: ClientRequestOptions,
+) {
+  const response = await getJson(
+    `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}?view=workspace-collisions-v1`,
+    request,
+  );
+  return unwrapOrchestrationResponse<
+    Required<Pick<OrchestrationSessionSummary, 'workspaceFileCollisions'>>
+  >(response);
 }
 
 /**

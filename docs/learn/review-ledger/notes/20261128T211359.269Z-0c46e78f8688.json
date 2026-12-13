@@ -1,0 +1,17 @@
+{
+  "revision": "b74838a138df8e246dd29d3b1e66a505c90340a2",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked each page that cites the Customize landing: they name Customize items, routes and engine setup, and none describes the landing's banner, cards, default line or Ask button, so no claim changed.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

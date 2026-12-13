@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the architecture review's pointer to the walkthroughs (observed appearance and captures). The edit changes the Connections scene's first paragraph to Providers wording; the captures stay labelled as historical, and the review's claim about retained appearance still holds.","inputs":["docs/learn/walkthroughs.md"]}
+  ]
+}

@@ -1,3 +1,4 @@
+import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
 import { ACP_RESUME_CONFIGURATION_CHANGED_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
   interpretAcpTurnStop,
@@ -96,7 +97,10 @@ import type { Prerequisite, ToolDef } from '@kontourai/station-contracts/tool';
 import { TURN_ENGINE_DISPLAY_NAME_METADATA_KEY } from '@kontourai/station-contracts/turn-provenance';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
-import { toolRequestNeedsPerson } from '@kontourai/station-shared/tool-request-preview';
+import {
+  isOpenCodeEditShaped,
+  toolRequestNeedsPerson,
+} from '@kontourai/station-shared/tool-request-preview';
 import { isDelegatedToolAllowed } from '../../runtime/agents/delegation.js';
 import {
   delegatedApprovalDenial,
@@ -161,7 +165,6 @@ import {
 } from '../../services/acp/opencode-approval-verify.js';
 import {
   findOpenCodeProjectCode,
-  isOpenCodeEditShaped,
   openCodeEditNeedsPerson,
   openCodeProjectCodeRefusal,
 } from '../../services/acp/opencode-project-config.js';
@@ -199,6 +202,7 @@ import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
 import { expandTilde } from '../../utils/paths.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   ApprovalGovernanceRefusedError,
   AttachmentInputUnsupportedError,
@@ -1530,6 +1534,7 @@ function assertReattachedSession(
 export class AcpAdapter implements ProviderAdapterShape {
   readonly provider: EngineId;
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.acp,
     // #2880: the protocol has no acknowledgement of a decision; delivery is
     // not reported.
     approvalAcknowledgement: 'none' as const,
@@ -1546,6 +1551,7 @@ export class AcpAdapter implements ProviderAdapterShape {
     continuity: { resume: 'none', fork: 'none', rewind: 'none' },
     builtin: true,
     engineId: engineId('acp'),
+    privateMemoryFirstTurn: true as const,
     // A fresh ACP session can advertise a model config option and confirm an
     // applied value through session/set_config_option, or list `models` and
     // accept session/set_model (#352). Resume and per-turn lack the fresh
@@ -1558,7 +1564,7 @@ export class AcpAdapter implements ProviderAdapterShape {
       overrideAtResume: false,
       overridePerTurn: ACP_MODEL_OVERRIDE_PER_TURN,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, AcpSessionRecord>();
@@ -2028,6 +2034,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         cwd,
         launchEnv,
         connection: config,
+        workloadSessionId: input.threadId,
         ...(tmpDir ? { tmpDir } : {}),
         credentialEnv: () => engineCredentialEnvFor(config),
         // #3957: not offered, because OpenCode's own tools already write
@@ -2129,6 +2136,21 @@ export class AcpAdapter implements ProviderAdapterShape {
         acpProcess.initResult,
       ).activeRun;
       this.requireCurrentGeneration(input.threadId, record.generation);
+      // Withhold first-turn guidance from the start event until we know
+      // whether reattachment replaced the native transcript.
+      const resuming = isAcpResumeCursor(input.resumeCursor);
+      let startMetadata = input.metadata;
+      const delivery = startMetadata?.[
+        SESSION_CAPABILITY_DELIVERY_METADATA_KEY
+      ] as SessionCapabilityDeliveryMetadata | undefined;
+      if (resuming && delivery?.stationInstructions?.channel === 'first-turn') {
+        const report = { ...delivery };
+        delete report.stationInstructions;
+        startMetadata = {
+          ...startMetadata,
+          [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]: report,
+        };
+      }
       record.startedPublished = true;
       this.publish({
         eventId: crypto.randomUUID(),
@@ -2138,7 +2160,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         method: 'session.started',
         sessionId: input.threadId,
         initialState: 'created',
-        metadata: { ...input.metadata, cwd, connectionId: config.id },
+        metadata: { ...startMetadata, cwd, connectionId: config.id },
       });
 
       // archive#895: an authored input.agent.toolServers (including an
@@ -2949,7 +2971,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         metadata: (() => {
           const deliveryMetadata = mergeCapabilityDeliveryMetadata(
             {
-              ...input.metadata,
+              ...(startedFresh ? input.metadata : startMetadata),
               ...effectiveModelMetadata(input.modelId, input.modelOptions),
               ...reportedModelMetadata(reportedModel),
               ...(verifiedModelSelection
@@ -3787,12 +3809,10 @@ export class AcpAdapter implements ProviderAdapterShape {
       decision === 'acceptForSession' && context?.sessionGrantScope === 'all';
     const allGrant = allScoped && pending.allOffered === true;
     if (
-      allScoped &&
-      !allGrant &&
+      !pending.inputRequest &&
+      (decision === 'accept' || decision === 'acceptForSession') &&
       !pending.options.some(({ kind }) => kind === 'allow_once')
     ) {
-      // The usual accept mapping falls back to allow-always. Leave this
-      // request open so the person can choose an option the engine offered.
       throw new Error('This ACP request does not offer Allow once.');
     }
     record.pendingRequests.delete(requestId);
@@ -3852,6 +3872,13 @@ export class AcpAdapter implements ProviderAdapterShape {
 
   async listSessions(): Promise<ProviderSession[]> {
     return [...this.sessions.values()].map((record) => record.session);
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    const session = this.sessions.get(threadId);
+    return (
+      session?.approvalFloor !== undefined && session.currentModeId === 'plan'
+    );
   }
 
   async hasSession(threadId: string): Promise<boolean> {
@@ -4018,6 +4045,8 @@ export class AcpAdapter implements ProviderAdapterShape {
   async getPrerequisites(options?: {
     signal?: AbortSignal;
     connectionId?: string;
+    detectOnly?: boolean;
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]> {
     const connections = await this.connections();
     if (connections.length === 0) {
@@ -4052,6 +4081,13 @@ export class AcpAdapter implements ProviderAdapterShape {
           command: config.command,
           displayName: config.name,
           versionArgs: ['--version'],
+          // A connection turned off or not added, like a caller that asked to
+          // detect only, is looked for on the path and nothing is run for it.
+          ...(options?.detectOnly ||
+          config.enabled === false ||
+          options?.mayStartConnection?.(config.id) === false
+            ? { detectOnly: true as const }
+            : {}),
           ...(managed
             ? { findBinary: () => managed.runtime, runtime: 'managed' as const }
             : {}),
@@ -4064,6 +4100,15 @@ export class AcpAdapter implements ProviderAdapterShape {
           // said, decides it (engine-auth-status.ts).
           detectAuthState: async () =>
             (await engineSignInStatus(config, { commandOnly: true })).state,
+          // Detecting only: what the vault or an earlier run recorded, never
+          // the status command.
+          detectAuthStateFromFiles: async () =>
+            (
+              await engineSignInStatus(config, {
+                commandOnly: true,
+                detectOnly: true,
+              })
+            ).state,
           unverifiedAuthDescription: engineStatusCheckable(config)
             ? `Station could not tell whether ${config.name} is signed in.`
             : `Station has no way to check whether ${config.name} is signed in. If a chat reports that it needs a sign-in, sign in from this engine's page.`,
@@ -5136,10 +5181,9 @@ export class AcpAdapter implements ProviderAdapterShape {
       // `cancelled` — fall through to the prompt rather than auto-cancel.
       // #2933: never for a plan exit, which a session grant cannot answer.
       if (toolName && !needsPerson && record.approvedTools.has(toolName)) {
-        const grantedOutcome = mapAcpDecisionToOutcome('accept', answerOptions);
-        if (grantedOutcome.outcome !== 'cancelled') {
-          return { outcome: grantedOutcome };
-        }
+        const once = answerOptions.find(({ kind }) => kind === 'allow_once');
+        if (once)
+          return { outcome: { outcome: 'selected', optionId: once.optionId } };
       }
 
       // The session-wide grant ("Allow everything for this session"): every
@@ -5178,15 +5222,14 @@ export class AcpAdapter implements ProviderAdapterShape {
       const requestId = crypto.randomUUID();
       const origin = this.requestOrigin(record);
       // A session answer to it is a one-call accept that grants nothing.
-      const answeredOnce =
-        needsPerson ||
-        (kas && !answerOptions.some(({ kind }) => kind === 'allow_once'));
+      const onceOffered = answerOptions.some(
+        ({ kind }) => kind === 'allow_once',
+      );
+      const answeredOnce = needsPerson || !onceOffered;
       // `all` is answered with allow-once, so a request without that option
       // (allow-always alone) is not offered it: the only allow it could send
       // is one the engine may cache past Station.
-      const allOffered =
-        !answeredOnce &&
-        answerOptions.some(({ kind }) => kind === 'allow_once');
+      const allOffered = !answeredOnce && onceOffered;
       this.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -5200,11 +5243,21 @@ export class AcpAdapter implements ProviderAdapterShape {
         ...(guardianReason ? { guardianReason } : {}),
         payload: {
           toolCallId: params.toolCall?.toolCallId,
+          ...(kas
+            ? { approvalDecisionEngine: 'kiro' }
+            : record.approvalControl === 'station'
+              ? { approvalDecisionEngine: 'opencode' }
+              : {}),
           // The programmatic name, when the engine reports one: it is what
           // `respondToRequest` records a session grant under, so the grant
           // button must be able to name it.
           ...(toolName ? { toolName } : {}),
           ...(kas && needsPerson ? { requiresUserInteraction: true } : {}),
+          ...(answeredOnce ? { singleCallApproval: true } : {}),
+          ...(!onceOffered ? { approvalOnceUnavailable: true } : {}),
+          ...(!toolName && !governedEdit
+            ? { toolSessionGrantUnavailable: true }
+            : {}),
           rawInput,
           // The engine's ACP kind, so a card with no bound transcript row
           // still says whether it gates a command, an edit or a read.
@@ -5238,8 +5291,8 @@ export class AcpAdapter implements ProviderAdapterShape {
 
       return {
         outcome: mapAcpDecisionToOutcome(
-          kas && decision === 'acceptForSession' ? 'accept' : decision,
-          answerOptions,
+          decision === 'acceptForSession' ? 'accept' : decision,
+          answerOptions.filter(({ kind }) => kind !== 'allow_always'),
         ),
       };
     };

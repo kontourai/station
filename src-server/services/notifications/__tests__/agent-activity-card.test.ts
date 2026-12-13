@@ -50,6 +50,26 @@ function plaintextFor(sessions: AgentActivitySnapshot[], now = NOW) {
   ) as Record<string, string>;
 }
 
+test.each([
+  {
+    kind: 'restored deny-only approval',
+    decisions: ['decline', 'cancel'] as const,
+    expected: 'decline,cancel',
+  },
+  { kind: 'older approval', decisions: undefined, expected: undefined },
+])(
+  'carries $kind choices through both native activity payloads',
+  ({ decisions, expected }) => {
+    const fields = plaintextFor([
+      snapshot('session-fixture', 'waiting_for_approval', 0, {
+        ...(decisions ? { allowedDecisions: [...decisions] } : {}),
+      }),
+    ]);
+    expect(fields.allowedDecisions).toBe(expected);
+    expect(fields.alert_allowedDecisions).toBe(expected);
+  },
+);
+
 const rows = (fields: Record<string, string>) =>
   Object.keys(fields)
     .filter((key) => key.startsWith('activity_line_'))
@@ -461,6 +481,44 @@ describe('agentActivityAlertFields', () => {
       agentActivityAlertFields(entries(['completed', 'waiting_for_input']))
         .alert_title,
     ).toBe('2 agent updates');
+  });
+
+  // A reply the engine stopped at its output limit keeps the completed phase;
+  // its row and alert say so, and a group that holds one is not "finished".
+  test('a cut-off finish alerts as Reply cut off with the same body, and a group with one says updates', () => {
+    const cutOff = (id: string, ageMs: number) =>
+      snapshot(id, 'completed', ageMs, { cutOff: true });
+    const single = card([cutOff('s0', 0)]);
+    expect(agentActivityAlertFields(single.alertables)).toMatchObject({
+      alert_title: 'Reply cut off',
+      alert_body: 'Title s0 · Station',
+    });
+    const group = agentActivityAlertFields(
+      card([cutOff('s0', 0), snapshot('s1', 'completed', 1000)]).alertables,
+    );
+    expect(group.alert_title).toBe('2 agent updates');
+    expect(group.alert_body).toBe('Cut off: Title s0\nDone: Title s1');
+    expect(
+      agentActivityAlertFields(
+        card([snapshot('s0', 'completed'), snapshot('s1', 'completed', 1000)])
+          .alertables,
+      ).alert_title,
+    ).toBe('2 agents finished');
+  });
+
+  test('a cut-off finish keeps the completed phase and its counts, and a quiet one still raises no alert', () => {
+    const fields = plaintextFor([
+      snapshot('s0', 'completed', 0, { cutOff: true }),
+    ]);
+    expect(fields.activity_phase).toBe('completed');
+    expect(rows(fields)[0]?.split('\t')[0]).toBe('Cut off');
+    expect(fields.activity_active_count).toBe('0');
+    expect(fields.activity_attention_count).toBe('0');
+    expect(
+      plaintextFor([
+        snapshot('s0', 'completed', 0, { cutOff: true, quietFinish: true }),
+      ]).alert_title,
+    ).toBeUndefined();
   });
 
   test('nothing to alert is no alert fields', () => {

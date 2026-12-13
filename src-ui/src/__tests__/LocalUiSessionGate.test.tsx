@@ -56,7 +56,7 @@ describe('LocalUiSessionGate (station#2093)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const protectedMount = vi.fn();
     renderGate(<ProtectedDataProbe onMount={protectedMount} />);
-    await screen.findByRole('heading', { name: 'Connect to a Station' });
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
 
     const first = 'a'.repeat(43);
     await act(async () => {
@@ -95,12 +95,13 @@ describe('LocalUiSessionGate (station#2093)', () => {
     renderGate(<ProtectedDataProbe onMount={protectedMount} />);
 
     await screen.findByRole('heading', {
-      name: 'Connect to a Station',
+      name: 'Connect to your Station',
     });
+    // The code form is on the screen itself, and asking for access is one row.
+    expect(screen.getByRole('textbox', { name: 'Pairing code' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Pair with a code' }),
+      screen.getByRole('button', { name: /No code\? Ask for access/ }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Request access' })).toBeTruthy();
     expect(protectedMount).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -172,30 +173,24 @@ describe('LocalUiSessionGate (station#2093)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(LOCAL_UI_SESSION_ATTEMPT_LIMIT);
   });
 
-  test.each([
-    ['Pair with a code', /pair.*code/i],
-    ['Request access', /request.*access/i],
-    ['Enter Station address', /add station/i],
-  ])(
-    'opens the usable %s recovery flow without mounting protected data',
-    async (label, dialogCopy) => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValue(new Response('{}', { status: 401 }));
-      const protectedMount = vi.fn();
-      vi.stubGlobal('fetch', fetchMock);
+  test('opens the usable Request access recovery flow without mounting protected data', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response('{}', { status: 401 }));
+    const protectedMount = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
 
-      renderGate(<ProtectedDataProbe onMount={protectedMount} />);
-      await screen.findByRole('button', { name: label });
-      fireEvent.click(screen.getByRole('button', { name: label }));
+    renderGate(<ProtectedDataProbe onMount={protectedMount} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /No code\? Ask for access/ }),
+    );
 
-      expect((await screen.findByRole('dialog')).textContent).toMatch(
-        dialogCopy,
-      );
-      expect(protectedMount).not.toHaveBeenCalled();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    },
-  );
+    expect((await screen.findByRole('dialog')).textContent).toMatch(
+      /request.*access/i,
+    );
+    expect(protectedMount).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 /**
@@ -240,7 +235,22 @@ describe('LocalUiSessionGate degraded access check', () => {
         screen.queryByText("Checking this browser's Station access…"),
       ).toBeNull();
       const alert = screen.getByRole('alert');
-      expect(alert.textContent).toContain('taking longer than expected');
+      expect(alert.textContent).toBe('Station is taking longer than expected.');
+      // One short line, the wait as a chip, and Retry beside it in the page
+      // gutter (N3): not bare text running to the screen edge.
+      const wait = document.querySelector('main.local-ui-session-wait');
+      expect(wait).not.toBeNull();
+      expect(wait?.querySelectorAll('p')).toHaveLength(1);
+      expect(wait?.querySelector('.status-pill')?.textContent).toMatch(
+        /^Waiting · \d+s$/,
+      );
+      const actions = wait?.querySelector('.local-ui-session-wait__actions');
+      expect(
+        actions?.querySelector('.status-pill .elapsed-wait'),
+      ).not.toBeNull();
+      expect(
+        actions?.contains(screen.getByRole('button', { name: 'Retry' })),
+      ).toBe(true);
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(reload).toHaveBeenCalledTimes(1);
     } finally {

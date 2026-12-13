@@ -1,0 +1,7 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Removed the CSS of the deleted summary card and status dot; the add-provider picker rules the citing pages describe are unchanged.","inputs":["src-ui/src/views/ProviderSettingsView.css"]}
+  ]
+}

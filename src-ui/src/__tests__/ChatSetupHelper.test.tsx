@@ -30,7 +30,7 @@ describe('Station assistant setup', () => {
       slug: agentId('station'),
       name: 'Station',
       available: false,
-      unavailableReason: 'No model connection is configured.',
+      unavailableReason: 'No provider is configured.',
       unavailableFix: { kind: 'model-connection' },
     };
     render(

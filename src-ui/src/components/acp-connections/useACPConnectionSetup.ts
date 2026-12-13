@@ -1,4 +1,3 @@
-import { joinACPArgs } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useReducer } from 'react';
 import type {
   ACPConnectionInfo,
@@ -55,6 +54,7 @@ type SetupAction =
   | { type: 'custom' }
   | { type: 'advanced'; open: boolean }
   | { type: 'draft'; field: keyof ACPConnectionDraft; value: string }
+  | { type: 'clear-args' }
   | {
       type: 'submit';
       entry: ACPConnectionRegistryEntry | null;
@@ -108,6 +108,8 @@ function reduceACPConnectionSetup(
         ...state,
         draft: { ...state.draft, [action.field]: action.value },
       };
+    case 'clear-args':
+      return { ...state, draft: { ...state.draft, args: null } };
     case 'submit':
       return {
         ...state,
@@ -160,7 +162,6 @@ function draftFor(connection: ACPConnectionInfo): ACPConnectionDraft {
     id: connection.id,
     name: connection.name ?? '',
     command: connection.command ?? '',
-    args: joinACPArgs(connection.args ?? []),
     icon: connection.icon ?? '',
     cwd: connection.cwd ?? '',
   };
@@ -229,10 +230,13 @@ function useSetupResult(
     if (state.stage !== 'checking' || !state.mutationComplete) return;
     if (listed) dispatch({ type: 'result' });
     else if (state.addedConnection?.status === 'probing') {
-      // A first start still running in the background. Unavailable is a
-      // result now; available is not yet: the engine registers through the
-      // configuration queue, and Ready waits for the listed connection.
-      if (firstContactStatus === 'unavailable') dispatch({ type: 'result' });
+      // Ready waits for the engine to register and appear in the list.
+      if (
+        firstContactStatus === 'unavailable' ||
+        firstContactStatus === 'slow'
+      ) {
+        dispatch({ type: 'result' });
+      }
     } else if (state.addedConnection) dispatch({ type: 'result' });
     else if (queryError && !queryFetching) {
       dispatch({

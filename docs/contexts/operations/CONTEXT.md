@@ -22,6 +22,7 @@ _Avoid_: file when ingestion metadata matters
 
 **Automation**:
 A scheduled job, as the product names it: a cron, interval or one-time schedule, an optional automation target, and how its result is delivered. It can also be run manually. A targeted automation runs each time as a framed Station turn in its conversation, on that conversation's engine. A job with no target invokes a Station-engine Agent and writes its output to a file; an external monitor observes its source and can request a bounded Task dispatch.
+Standing Agent routines can also run from a signed webhook. They use the same scheduler and target their existing home conversation.
 _Avoid_: cron string when Station behavior matters; "scheduled job" in user-facing copy
 
 **Automation target**:
@@ -62,7 +63,7 @@ _Avoid_: logging when the signal is intended for metrics
 
 Disclosed Full product observations are a separate optional path with their own
 inventory, destination, source credential and commit receipt. Identifier-free
-built-in Lite daily aggregates use independent per-publisher sinks and a shown notice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
+built-in Lite daily aggregates use independent per-publisher sinks and send only after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen counts can encode identifiers, so plugin Lite is not identifier-free;
 the bounded local ledger is diagnostic accounting, not a receiver commit receipt. They do not
 become a person's usage accounting; that uses canonical usage receipts.
 Current-process delivery health and content-free connection checks describe

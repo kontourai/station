@@ -1,0 +1,7 @@
+{
+  "revision": "7bcd457d91a9000c6c96a21bfe29dd468e79ae90",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the fixture's typed Session window response parse. It still asserts the operator's exact sign-in link in the mounted route. The monitoring and usage-rollup cases do not use this parser.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

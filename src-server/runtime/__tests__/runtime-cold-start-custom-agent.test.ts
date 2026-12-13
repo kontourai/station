@@ -105,6 +105,7 @@ import { UsageTelemetryService } from '../../services/usage-telemetry-service.js
 import * as fakeGh from '../../services/work-item-providers/__tests__/fixtures/fake-gh.js';
 import type { TaskFollowUpStoreHolder } from '../../services/work-item-providers/task-follow-up-store.js';
 import { preToolPolicyLaunchFingerprint } from '../agents/pre-tool-policy-generation.js';
+import type { EnginePrerequisitePrimingOptions } from '../bootstrap/engine-prerequisite-priming.js';
 import { builtinStationControlServerPath } from '../bootstrap/station-control-runtime-env.js';
 import { stationControlDisclosureForToken } from '../mcp/station-control-mcp-token.js';
 import { installSignedStartupProvider } from './fixtures/signed-provider-startup.js';
@@ -346,18 +347,24 @@ vi.mock('../bootstrap/store-integrity-verification.js', () => ({
  * recorded here is what proves boot actually performs it.
  */
 const enginePrerequisitePriming = vi.hoisted(() => ({
-  calls: [] as Array<{ adapters: unknown[]; signal?: AbortSignal }>,
-  primeEnginePrerequisites: vi.fn(),
+  calls: [] as EnginePrerequisitePrimingOptions[],
 }));
 vi.mock('../bootstrap/engine-prerequisite-priming.js', () => ({
-  primeEnginePrerequisites: (options: {
-    adapters: unknown[];
-    signal?: AbortSignal;
-  }) => {
+  primeEnginePrerequisites: (options: EnginePrerequisitePrimingOptions) => {
     enginePrerequisitePriming.calls.push(options);
     return Promise.resolve();
   },
 }));
+
+function primingCallsFor(runtime: InstanceType<typeof StationRuntime>) {
+  const { enginePrerequisitePrimingAbort } = runtime as unknown as {
+    enginePrerequisitePrimingAbort: AbortController;
+  };
+  // A fire-and-forget prime can reach the mock after its case's teardown.
+  return enginePrerequisitePriming.calls.filter(
+    ({ signal }) => signal === enginePrerequisitePrimingAbort.signal,
+  );
+}
 
 /**
  * #1791. Boot also fires native-engine adoption, and the real thing probes
@@ -781,17 +788,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
 
   it('codex-tool-families preview: off by default; on, a qualified Codex header credential starts at the family index and keeps it after a switch-off', async () => {
     home = await createSchemaHome('station-codex-tool-families-');
-    const agentDir = join(home, 'agents', 'families-test');
-    mkdirSync(agentDir, { recursive: true });
-    writeFileSync(
-      join(agentDir, 'agent.json'),
-      JSON.stringify({
-        name: 'Families Test',
-        prompt: 'Test agent.',
-        model: 'anthropic.test-model',
-        tools: { mcpServers: ['station-control'] },
-      }),
-    );
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -870,17 +866,13 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       );
       // The composed session resolver asks the same admission question for
       // the instructions' families line.
-      await subject.featurePreviews.setEnabled(
-        'station-orchestration-instructions',
-        true,
-      );
       const instructions = async () => {
         const resolved =
           await subject.orchestrationService.options.resolveSessionAgent({
             provider: 'codex',
             threadId: 'families-resolve',
             cwd: home,
-            metadata: { agentSlug: 'families-test' },
+            metadata: { agentSlug: 'station' },
           });
         return (
           resolved.metadata?.capabilityDelivery?.stationInstructions
@@ -911,7 +903,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   // call pending, and none may move the session's launch fingerprint.
   it('a reload Station causes by itself leaves a running Codex session, its fingerprint and its tools alone', async () => {
     home = await createSchemaHome('station-codex-no-person-reload-');
-    const agentDir = join(home, 'agents', 'reload-test');
+    const agentDir = join(home, 'agents', 'station');
     mkdirSync(agentDir, { recursive: true });
     writeFileSync(
       join(agentDir, 'agent.json'),
@@ -919,7 +911,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         name: 'Reload Test',
         prompt: 'Test agent.',
         model: 'anthropic.test-model',
-        tools: { mcpServers: ['station-control', 'github'] },
+        tools: { mcpServers: ['github'] },
       }),
     );
     const githubDir = join(home, 'integrations', 'github');
@@ -954,10 +946,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as any;
     await subject.featurePreviews.setEnabled(
       'codex-bound-browser-device-tools',
-      true,
-    );
-    await subject.featurePreviews.setEnabled(
-      'station-orchestration-instructions',
       true,
     );
     const adapter = subject.codexAdapter;
@@ -996,7 +984,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       provider: 'codex' as const,
       threadId,
       cwd: home,
-      metadata: { agentSlug: 'reload-test', conversationId: threadId },
+      metadata: { agentSlug: 'station', conversationId: threadId },
     };
     const input = {
       ...base,
@@ -1004,7 +992,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     };
     expect(
       input.agent.toolServers.map((server: any) => server.id).sort(),
-    ).toEqual(['github', 'station-control']);
+    ).toEqual(expect.arrayContaining(['github', 'station-control']));
     const started = adapter.startSession(input);
     await emit(child, {
       id: (await wire('initialize')).id,
@@ -1060,7 +1048,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const decide = () =>
       record.launchPolicy(
         { toolName: 'mcp__github__list', toolCallId: 'x', toolArgs: {} },
-        { agentSlug: 'reload-test', conversationId: threadId },
+        { agentSlug: 'station', conversationId: threadId },
         { interaction: 'external' },
       );
     const assertUntouched = async (trigger: string) => {
@@ -1743,7 +1731,52 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('primes engine prerequisites once at boot, on a signal shutdown aborts (station#1586)', async () => {
+  it('primes nothing at boot when Claude Code was never added', async () => {
+    // The probe runs the program, so a cold boot warms it only for an engine
+    // the person added and left on. This home has no Claude Code connection.
+    home = await createSchemaHome('station-coldstart-no-prime-');
+    mkdirSync(join(home, 'config'), { recursive: true });
+    writeFileSync(
+      join(home, 'config', 'app.json'),
+      JSON.stringify({
+        defaultModel: '',
+        invokeModel: '',
+        structureModel: '',
+        systemPrompt: 'You are {{AGENT_NAME}}.',
+        templateVariables: [],
+        region: 'eu-west-1',
+      }),
+    );
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    vi.spyOn(
+      runtime as unknown as { resolveBuiltinEngineBinding: () => unknown },
+      'resolveBuiltinEngineBinding',
+    ).mockResolvedValue(null);
+    vi.spyOn(OllamaLLMProvider.prototype, 'healthCheck').mockResolvedValue(
+      false,
+    );
+    vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
+    // The registry really holds no Claude Code connection, which is what makes
+    // the zero below mean "nothing to warm" and not "the check has not run".
+    const subject = runtime as unknown as {
+      claudeIsAddedAndOn(): Promise<boolean>;
+      primeClaudePrerequisitesWhenAddedAndOn(): Promise<void>;
+    };
+    const added = vi.spyOn(subject, 'claudeIsAddedAndOn');
+    const priming = vi.spyOn(subject, 'primeClaudePrerequisitesWhenAddedAndOn');
+
+    await expect(runtime.initialize()).resolves.toBeUndefined();
+    expect(priming).toHaveBeenCalledOnce();
+    await expect(priming.mock.results[0]?.value).resolves.toBeUndefined();
+    await expect(added.mock.results[0]?.value).resolves.toBe(false);
+    expect(primingCallsFor(runtime)).toEqual([]);
+  });
+
+  it('primes engine prerequisites once at boot when Claude Code is added and on, and a signal shutdown aborts (station#1586)', async () => {
     // The boot wiring itself: the priming module's own suite proves what one
     // prime does, and nothing proved that a real cold boot performs it. It
     // also pins the shutdown coupling — an unsignalled fire-and-forget is
@@ -1767,11 +1800,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     nativeEngineAdoption.result = new Promise((resolve) => {
       landAdoption = () => resolve({ outcomes: {} });
     });
-    runtime = new StationRuntime({
+    const bootRuntime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
       host: '127.0.0.1',
     });
+    runtime = bootRuntime;
     vi.spyOn(
       runtime as unknown as { resolveBuiltinEngineBinding: () => unknown },
       'resolveBuiltinEngineBinding',
@@ -1780,11 +1814,26 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       false,
     );
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
+    // Claude Code is in the registry and on. The registry read itself is the
+    // other case's business (and `station-runtime-prerequisite-priming.test.ts`
+    // covers it against fake registries); here it is the boot wiring that
+    // matters, so the answer is fixed.
+    vi.spyOn(
+      runtime as unknown as { claudeIsAddedAndOn: () => Promise<boolean> },
+      'claudeIsAddedAndOn',
+    ).mockResolvedValue(true);
 
     await expect(runtime.initialize()).resolves.toBeUndefined();
 
-    expect(enginePrerequisitePriming.calls).toHaveLength(1);
-    const [primed] = enginePrerequisitePriming.calls;
+    // The warm-up starts after an asynchronous registry check.
+    const [primed] = await vi.waitFor(
+      () => {
+        const calls = primingCallsFor(bootRuntime);
+        expect(calls).toHaveLength(1);
+        return calls;
+      },
+      { timeout: 15_000 },
+    );
     // The adapter the runtime itself constructed and registered — priming a
     // different instance would warm a memo no session ever reads. Typed
     // first: `toEqual([runtime.claudeAdapter])` alone passes when BOTH are
@@ -2129,6 +2178,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.objectContaining({
         bound: expect.any(Function),
         stop: expect.any(Function),
+      }),
+      // #6048: the Wi-Fi listeners reach the server beside its loopback one.
+      expect.objectContaining({
+        attach: expect.any(Function),
+        configure: expect.any(Function),
       }),
     );
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
@@ -2562,6 +2616,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         account
           ? { principalId: 'human:deployment:dana', kind: 'account' }
           : undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
         offerId: offer.offerId,

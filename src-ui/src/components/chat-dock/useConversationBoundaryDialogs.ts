@@ -59,11 +59,14 @@ export function useConversationBoundaryDialogs({
   forkScope?: string;
   forkViewId?: string;
 }) {
-  const handoffReturnFocusRef = useRef<HTMLButtonElement | null>(null);
+  const handoffReturnFocusRef = useRef<
+    HTMLButtonElement | HTMLTextAreaElement | null
+  >(null);
   const [handoffSource, setHandoffSource] = useState<{
     id: string;
     agentSlug: string;
     executionPreset?: { executionAgentId?: string; modelId?: string };
+    agentPreset?: string;
     /**
      * Each open is a new dialog: the dialog is keyed by this, so one chat's
      * request state can never carry into another's picker.
@@ -95,6 +98,8 @@ export function useConversationBoundaryDialogs({
      * without the dialog, which appears only if it fails.
      */
     quiet?: boolean;
+    /** Side chats preview: the fork is recorded as a side chat of `id`. */
+    relation?: 'side-chat';
   } | null>(null);
   const [forkOperation, setForkOperation] = useState<{
     pending: boolean;
@@ -107,6 +112,8 @@ export function useConversationBoundaryDialogs({
     scope: string | undefined;
     isAuthorityCurrent: () => boolean;
     selectingDestination: boolean;
+    /** `side-chat`: set when the intent begins, before anything is awaited. */
+    relation?: 'side-chat';
     unsubscribe: () => void;
   } | null>(null);
   const retireFork = useCallback(() => {
@@ -147,6 +154,7 @@ export function useConversationBoundaryDialogs({
   const beginForkIntent = (
     view: ForkSourceView,
     isAuthorityCurrent: () => boolean,
+    relation?: 'side-chat',
   ) => {
     cancelFork();
     forkIntentRef.current = {
@@ -154,6 +162,7 @@ export function useConversationBoundaryDialogs({
       scope: forkScope,
       isAuthorityCurrent,
       selectingDestination: false,
+      ...(relation ? { relation } : {}),
       // Observe removal before a close/reopen can reuse the same local ID.
       unsubscribe: activeChatsStore.subscribe(() => {
         if (!isForkIntentCurrent()) cancelFork();
@@ -161,6 +170,10 @@ export function useConversationBoundaryDialogs({
     };
     return forkGenerationRef.current;
   };
+  /** Stops a fork that asked to be a side chat, wherever it has got to. */
+  const retireMarkedFork = useCallback(() => {
+    if (forkIntentRef.current?.relation) cancelFork();
+  }, [cancelFork]);
   const moveForkIntentToLiveView = (view: ForkSourceView) => {
     if (forkIntentRef.current) forkIntentRef.current.view = view;
   };
@@ -253,12 +266,16 @@ export function useConversationBoundaryDialogs({
               : undefined;
 
   const openConversationHandoff = useCallback(
-    (returnFocusTarget: HTMLButtonElement | null) => {
+    (
+      returnFocusTarget: HTMLButtonElement | HTMLTextAreaElement | null,
+      agentPreset?: string,
+    ) => {
       if (!activeSession?.conversationId) return;
       handoffReturnFocusRef.current = returnFocusTarget;
       setHandoffSource({
         id: activeSession.conversationId,
         agentSlug: activeSession.agentSlug,
+        agentPreset,
         nonce: ++nextNonce.current,
       });
     },
@@ -266,11 +283,14 @@ export function useConversationBoundaryDialogs({
   );
 
   const openExecutionHandoff = useCallback(
-    (model?: SelectableModel) => {
+    (
+      model?: SelectableModel,
+      returnFocusTarget?: HTMLTextAreaElement | null,
+    ) => {
       if (!activeSession?.conversationId) return;
       // The engine picker owns no button to return to; the dialog returns
       // focus to the composer instead.
-      handoffReturnFocusRef.current = null;
+      handoffReturnFocusRef.current = returnFocusTarget ?? null;
       setHandoffSource({
         id: activeSession.conversationId,
         agentSlug: activeSession.agentSlug,
@@ -313,6 +333,7 @@ export function useConversationBoundaryDialogs({
     forkAbortRef,
     forkGenerationRef,
     cancelFork,
+    retireMarkedFork,
     beginForkIntent,
     isForkIntentCurrent,
     moveForkIntentToLiveView,

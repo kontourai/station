@@ -1,0 +1,7 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Added autopilot-grant.key to workspace-confined Codex deny rules alongside delegation-grant.key; existing Codex confinement profile and host behavior are unchanged.","inputs":["src-server/providers/adapters/codex-confinement.ts"]}
+  ]
+}

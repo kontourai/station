@@ -1,0 +1,15 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"README.md","note":"Only the deliveries command's polls sentence changed (next due time from the current interval); this page does not describe automation poll records.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the deliveries command's polls sentence changed (next due time from the current interval); this page does not describe automation poll records.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Only the deliveries command's polls sentence changed (next due time from the current interval); this page does not describe automation poll records.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the deliveries command's polls sentence changed (next due time from the current interval); this page does not describe automation poll records.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Only the deliveries command's polls sentence changed (next due time from the current interval); this page does not describe automation poll records.","inputs":["docs/reference/cli.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "71e02e61093919be79d4a7a15492c2d212697dbf",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed fixture-only stylesheet composition: real answer markup now loads entry, shared controls and deferred conversation CSS together; all original Basis visibility, hit testing, keyboard and narrow-width assertions remain. Canonical four-file suite passes 31 with 2 existing fallback skips at 71e02e source. No runtime styling, authority or user contract changed; no new speed or native qualification. Browser toolbar fixture now uses the actual ResponsiveDialogSurface owner, finite animation settlement and exact 764/844px bottom assertions; previous synthetic sheet also failed unchanged main.","inputs":["src-ui/src/__tests__/MessageBubble.basisChipFit.test.tsx"]}
+  ]
+}

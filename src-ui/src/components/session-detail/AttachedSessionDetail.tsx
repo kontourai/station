@@ -676,7 +676,8 @@ export function AttachedSessionDetail({
               <>
                 {' '}
                 <Button
-                  variant="link"
+                  variant="ghost"
+                  tone="link"
                   disabled={adoption.isPending}
                   onClick={addProjectForFolder}
                 >

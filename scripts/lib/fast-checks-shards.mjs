@@ -13,9 +13,13 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Maximum adaptive shards; older candidates retain the four-way fallback.
+ * The four-way split: what older candidates and old base workflows retain, and
+ * the most shards a plan of up to 1,600 files takes. Larger adaptive plans take
+ * more, up to FAST_CHECKS_MAX_SHARD_COUNT.
  */
 export const FAST_CHECKS_SHARD_COUNT = 4;
+/** The most shards any plan or receipt may name (the workflow matrix bound). */
+export const FAST_CHECKS_MAX_SHARD_COUNT = 16;
 // Sequential ordinary/heavy/exclusive groups share this completion fence.
 // The queue's measured first two groups consumed 851s before exclusive work.
 export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
@@ -26,20 +30,31 @@ export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
 // medium plans: a 145-file plan took four runners for 2-3 min of tests each.
 // At 100, 101-200 files take two shards and 201-300 three; ~70-100 files a
 // shard measured 4.4-9 min a job, inside the merge-group statics job's
-// 11.5-17 min, so merge-group wall time does not grow. Plans above 300 keep
-// four shards (FAST_CHECKS_SHARD_COUNT); the largest observed, 1,571 files,
-// peaked at 15.6 min against the 20-minute shard budget, which this does
-// not change.
+// 11.5-17 min, so merge-group wall time does not grow. Plans of 301-1,600
+// files keep four shards (FAST_CHECKS_SHARD_COUNT); the largest plan observed
+// on four shards that finished, 1,571 files (~393 a shard), peaked at 15.6 min
+// against the 20-minute shard budget.
+// #5829, 2026-12-03: a 2,758-file plan on four shards (~689 a shard) ran a
+// process-heavy or process-exclusive group past that budget with 0 failed
+// tests five times (10,091-11,496 tests executed), three on PR runs and two
+// in the merge group, then passed on other heads: the overrun is runner load,
+// not the code. Above 1,600 files each shard therefore takes at most 400
+// files (FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD), the 1,571-file density that
+// finished, up to FAST_CHECKS_MAX_SHARD_COUNT (so 2,758 files take seven).
 const FAST_CHECKS_FILES_PER_SHARD = 100;
+const FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD = 400;
 export function fastChecksShardCount(fileCount) {
   if (!Number.isInteger(fileCount) || fileCount < 0)
     throw new Error('fast-checks file count must be a non-negative integer');
-  return Math.min(
+  // The ordinary term is capped at four exactly as before; the large-plan
+  // term is at most four through 1,600 files, so those plans are unchanged.
+  const ordinary = Math.min(
     FAST_CHECKS_SHARD_COUNT,
     Math.max(1, Math.ceil(fileCount / FAST_CHECKS_FILES_PER_SHARD)),
   );
+  const large = Math.ceil(fileCount / FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD);
+  return Math.min(FAST_CHECKS_MAX_SHARD_COUNT, Math.max(ordinary, large));
 }
-const FAST_CHECKS_MAX_SHARD_COUNT = 16;
 /** The required status context; ruleset 21782867 names it exactly. */
 export const MERGE_QUEUE_REGRESSION_CHECK = 'Merge-queue regression';
 /**
@@ -367,8 +382,10 @@ export function verifyFastChecks({
       `plan was computed for ${plan.headSha}, not the checked-out ${headSha}`,
     );
   shardCount ??= plan.shardCount;
-  if (shardCount > FAST_CHECKS_SHARD_COUNT)
-    findings.push(`plan exceeds the maximum ${FAST_CHECKS_SHARD_COUNT} shards`);
+  if (shardCount > FAST_CHECKS_MAX_SHARD_COUNT)
+    findings.push(
+      `plan exceeds the maximum ${FAST_CHECKS_MAX_SHARD_COUNT} shards`,
+    );
   if (plan.shardCount !== shardCount)
     findings.push(
       `plan is split ${plan.shardCount} ways, not the required ${shardCount}`,

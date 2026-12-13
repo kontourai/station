@@ -21,9 +21,12 @@ export function PluginProposalSummary({
   source,
   pluginName,
   rationale,
+  chatTitle,
   testId = 'plugin-proposal-summary',
 }: {
   author: PluginLifecycleProposalAuthor;
+  /** #5462: the title of the chat that asked, when the reader found it. */
+  chatTitle?: string;
   source?: string;
   pluginName?: string;
   rationale?: string;
@@ -33,7 +36,7 @@ export function PluginProposalSummary({
   return (
     <div className="plugin-proposal-summary" data-testid={testId}>
       <div data-testid={`${testId}-author`}>
-        {describeProposalAuthor(author)}
+        {describeProposalAuthor(author, chatTitle)}
       </div>
       {parts?.kind === 'git' && (
         <dl className="plugin-proposal-summary__source">

@@ -1,0 +1,7 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Round 3 pinned the transitional entry's description. No citing page describes the test.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]}
+  ]
+}

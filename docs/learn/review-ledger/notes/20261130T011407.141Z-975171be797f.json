@@ -1,0 +1,7 @@
+{
+  "revision": "69868c0a2074bf585f749adbef89570f50e4b801",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Clarification of preceding generated-topic review: 08-line was a prose typo, not a diff count. Independent structural review confirms exactly one changed markdown string for architecture-keyboard-shortcuts among 139 topics, identical to canonical module-map text; all topic identities, metadata and other content remain unchanged. The static manual and public privacy semantics remain unchanged. docs:mcp:check passed; learning atlas build completed. Two final documentation assertions caught my attempted in-place typo correction because notes are content-addressed; restored original bytes and record this clarification append-only. Final docs truth and scoped readiness are still pending.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

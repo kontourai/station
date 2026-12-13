@@ -1,0 +1,7 @@
+{
+  "revision": "c5583958754bfe54f84066c609b186c51a3ed80a",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Re-read the bell paragraph against NotificationHistoryRow and AttentionHistoryItem: failed rows now show one next-step action (recovery link, else Open session) and keep Mark done in the row menu and the phone swipe actions with the same Undo; updated that sentence. Snooze, swipe preview gating, Open session href and approval claims unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationHistoryRow.tsx"]}
+  ]
+}

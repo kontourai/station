@@ -16,7 +16,7 @@
   cursor: pointer;
   font-size: 0.85rem;
   /* A comfortable tap target on a phone. */
-  min-height: 44px;
+  min-block-size: var(--touch-target-min, 44px);
   display: flex;
   align-items: center;
   text-decoration: underline;
@@ -40,11 +40,11 @@
   display: flex;
   font-size: 0.9rem;
   gap: 10px;
-  min-height: 44px;
+  min-block-size: var(--touch-target-min, 44px);
   padding: 6px 0;
 }
 
-.requested-access__option input {
+.requested-access__option > input[type="checkbox"] {
   flex: none;
   height: 18px;
   margin: 2px 0 0;
@@ -73,4 +73,59 @@
   padding: 0 4px;
   text-transform: uppercase;
   vertical-align: 1px;
+}
+
+.match-number {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3, 6px);
+  margin-block: var(--k-space-5, 20px);
+  text-align: center;
+}
+.match-number--compact {
+  display: inline-grid;
+  margin-block: 0;
+}
+.match-number__value {
+  color: var(--k-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.match-number--compact .match-number__value {
+  font-size: 20px;
+}
+.match-number__note {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 0;
+}
+.match-number__spoken {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+}
+.match-number-field {
+  display: grid;
+  gap: var(--space-3, 6px);
+  min-width: 0;
+}
+
+.pairing-card-label {
+  color: var(--text-secondary, #999);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.pairing-wait__destinations {
+  display: grid;
+  gap: var(--k-space-1, 4px);
 }

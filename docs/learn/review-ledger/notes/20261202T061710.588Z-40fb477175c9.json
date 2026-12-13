@@ -1,0 +1,11 @@
+{
+  "revision": "a234a4fc1a3afc1761a25c43fa78b1a0bab7cef8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Round 3: listInternal's active now covers a process tree still being stopped and a termination that ended in an error. Checked the citing pages: terminal.md and acp.md were edited and reviewed; module-map.md and api.md name the service and the installer routes without describing when a launch counts as active.","inputs":["src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Round 3: listInternal's active now covers a process tree still being stopped and a termination that ended in an error. Checked the citing pages: terminal.md and acp.md were edited and reviewed; module-map.md and api.md name the service and the installer routes without describing when a launch counts as active.","inputs":["src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Round 3: listInternal's active now covers a process tree still being stopped and a termination that ended in an error. Checked the citing pages: terminal.md and acp.md were edited and reviewed; module-map.md and api.md name the service and the installer routes without describing when a launch counts as active.","inputs":["src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

@@ -17,7 +17,6 @@ import {
   useProposeProjectLearningMutation,
 } from '@kontourai/station-sdk/learning-review-query';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import {
   type SelectHTMLAttributes,
   useCallback,
@@ -29,12 +28,20 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { useLocale } from '../../i18n/LocaleContext';
 import { errorText } from '../../utils/errorText';
 import './LearningReviewPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 type Available = Extract<LearningReviewDetail, { state: 'available' }>;
 const refKey = (ref: LearningReviewRevisionRef) =>
@@ -357,15 +364,13 @@ function ProjectLearningReview({
               <Empty label={gapLabel(read.data?.state ?? 'unavailable')} />
             ) : (
               <>
-                <Badge
-                  value={
-                    details.active
-                      ? 'Active learning'
-                      : details.supersededBy
-                        ? 'Superseded'
-                        : 'Not active'
-                  }
-                />
+                <StatusChip>
+                  {details.active
+                    ? 'Active learning'
+                    : details.supersededBy
+                      ? 'Superseded'
+                      : 'Not active'}
+                </StatusChip>
                 <p>
                   Activation registers context instructions; installation and
                   provider execution are separate.
@@ -453,13 +458,11 @@ function ProjectLearningReview({
                   {details.comparison?.state === 'available' && (
                     <div>
                       <h4>{details.comparison.title}</h4>
-                      <Badge
-                        value={
-                          details.comparison.active
-                            ? 'Active learning'
-                            : 'Not active'
-                        }
-                      />
+                      <StatusChip>
+                        {details.comparison.active
+                          ? 'Active learning'
+                          : 'Not active'}
+                      </StatusChip>
                       <pre>{details.comparison.body}</pre>
                     </div>
                   )}
@@ -1216,6 +1219,8 @@ function LearningEvidenceDialog({
     authority,
   );
   const data = authority.isCurrent() && !query.error ? query.data : undefined;
+  const { formatDate } = useLocale();
+  const failure = useRetainedReadFailure(query);
   return (
     <Dialog
       title="Learning source"
@@ -1225,14 +1230,11 @@ function LearningEvidenceDialog({
     >
       {query.isLoading ? (
         <SkeletonBlock label="Reading exact source revision" />
-      ) : query.error ? (
-        <ErrorState
-          variant="compact"
-          title="Source unavailable"
-          description={errorText(query.error)}
-          action={
-            <Button onClick={() => void query.refetch()}>Retry source</Button>
-          }
+      ) : failure ? (
+        <ReadFailure
+          thing="the source"
+          failure={failure}
+          onRetry={() => void query.refetch()}
         />
       ) : data?.state === 'available' ? (
         <div className="learning-review">
@@ -1242,7 +1244,12 @@ function LearningEvidenceDialog({
             {data.ref.revision}
           </p>
           {data.capturedAt && (
-            <time dateTime={data.capturedAt}>{data.capturedAt}</time>
+            <time dateTime={data.capturedAt} title={data.capturedAt}>
+              {formatDate(data.capturedAt, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
           )}
           {data.truncated && (
             <p>Source excerpt; omitted content is not shown.</p>

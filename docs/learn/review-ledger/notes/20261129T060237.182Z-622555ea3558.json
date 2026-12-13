@@ -1,0 +1,7 @@
+{
+  "revision": "3794ba6e40057605d1732c74d4865d473dc00ca8",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"androidSdkPath row added with type, precedence, missing-folder behaviour and live application, matching the registry entry and resolver.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

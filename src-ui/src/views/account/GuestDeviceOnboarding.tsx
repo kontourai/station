@@ -265,7 +265,7 @@ export function GuestDeviceOnboarding({
       aria-labelledby={focusedTask ? undefined : 'shared-projects-title'}
     >
       {focusedTask ? (
-        <Button variant="link" onClick={() => openWork()}>
+        <Button variant="ghost" tone="link" onClick={() => openWork()}>
           All shared Projects
         </Button>
       ) : (

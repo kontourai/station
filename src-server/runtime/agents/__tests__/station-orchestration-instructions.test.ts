@@ -30,6 +30,8 @@ const NON_TOOL_TOKENS = [
   'eventCursor',
   'indeterminate',
   'nextCursor',
+  'notifyOnAttention',
+  'notifyOnSettle',
   'requestKey',
   'session_busy',
   'sessionId',
@@ -104,6 +106,8 @@ describe('registry', () => {
         'wait_session',
         'interrupt_task',
         'send_to_session',
+        'watch_pull_request_status',
+        'cancel_coordination_subscription',
         'interrupt_session',
         'list_project_activity',
         'claim_work',
@@ -338,15 +342,13 @@ describe('composition', () => {
     ).toEqual(['replies']);
   });
 
-  test('visual replies route through html_preview then html_render by default, with the Artifact refusal fallback', () => {
+  test('visual replies route through html_preview then html_render by default, with the preview refusal fallback', () => {
     const text = compose(caps()).text;
     // The default route for a chart or visual, before any Artifact skill.
+    expect(text).toContain('`html_preview`, then `html_render`');
+    // Preview failure still permits publication.
     expect(text).toContain(
-      'reach for `html_preview` then `html_render` by default',
-    );
-    // A refused Artifact tool must not strand the visual as a local file.
-    expect(text).toContain(
-      'On Artifact auth-token refusal, use `html_render` for the same page; no local-file-only result or server',
+      'If WebRTC or Artifact auth blocks preview, ensure `html_render` publishes it inline. Never substitute a file or local server',
     );
     // Neither line exists when the visual tools are not offered.
     const without = compose(

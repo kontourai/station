@@ -1,0 +1,7 @@
+{
+  "revision": "facb538552a054cd5a54466e9d0adc184fb4548b",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against the connection-service reason-string change; no smoke journey or inventory entry it lists changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}

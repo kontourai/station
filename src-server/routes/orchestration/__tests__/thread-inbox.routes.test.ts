@@ -1,4 +1,6 @@
+import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { turnPatchCommentContext } from '@kontourai/station-contracts/diff-comment';
 import {
   type ConversationInboxEntry,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -8,10 +10,15 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { turnInterruptedContinueClientTurnId } from '@kontourai/station-shared/conversation-message';
 import { TURN_INTERRUPTED_CONTINUE_PROMPT } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test, vi } from 'vitest';
+import { z } from 'zod';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ClientTurnInputConflictError } from '../../../providers/adapter-shape.js';
+import { TurnPatchComments } from '../../../services/checkpoints/turn-patch-comments.js';
 import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { turnDedupKey } from '../../../services/orchestration/station-turn-dedup-bindings.js';
 import { foregroundTurnSubmissionDigest } from '../../../services/orchestration/turn-submission-digest.js';
+import { PullRequestFeedbackPoller } from '../../../services/pull-requests/pull-request-feedback-poller.js';
+import { PullRequestFeedbackStore } from '../../../services/pull-requests/pull-request-feedback-store.js';
 
 import {
   AGENT,
@@ -23,8 +30,282 @@ import {
   STRANGER,
 } from './helpers/thread-inbox-harness.js';
 
+describe('coordination wakes through the inbox harness', () => {
+  const station = createInboxHarness();
+
+  test('a settled coordinator receives one wake for each durable Session and PR transition after restart', async () => {
+    const first = station({ birth: 'coordination-first' });
+    const workers = ['settlement', 'approval', 'error'];
+    for (const id of [CONVERSATION, ...workers]) {
+      const launched = await first.send(`launch-${id}`, `Set up ${id}`, {
+        conversationId: id,
+      });
+      expect(launched.status, await launched.clone().text()).toBe(200);
+      await eventually(() =>
+        expect(
+          first.service.hasActiveTurn(
+            first.service.currentConversationSessionId(id),
+          ),
+        ).toBe(false),
+      );
+    }
+    const original = first.coordinate();
+    original.delivery.stop();
+    const send = (sessionId: string, extra: Record<string, unknown> = {}) =>
+      original.control.request('/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          requestKey: `coordinate-${sessionId}`,
+          mode: 'start',
+          text: 'Verify the release',
+          notifyOnSettle: true,
+          notifyOnAttention: true,
+          ...extra,
+        }),
+      });
+    const forged = await send('settlement', {
+      parentConversationId: 'other-parent',
+    });
+    expect(forged.status).toBe(400);
+
+    const result = await send('settlement');
+    expect(result.status, await result.clone().text()).toBe(200);
+    first.adapter.holdTurns = true;
+    const awaiting = await send('approval');
+    expect(awaiting.status, await awaiting.clone().text()).toBe(200);
+    const startedSend = z.object({
+      data: z.object({ sessionId: z.string(), turnId: z.string() }),
+    });
+    const { data: approval } = startedSend.parse(await awaiting.json());
+    const approvalInvocation = first.adapter.turns.at(-1)?.invocationId;
+    const requested = {
+      eventId: 'coordination-approval',
+      method: 'request.opened' as const,
+      provider: 'claude' as const,
+      threadId: approval.sessionId,
+      turnId: approval.turnId,
+      invocationId: approvalInvocation,
+      requestId: 'approval-to-verify',
+      requestType: 'approval' as const,
+      title: 'Approve the verification',
+      createdAt: new Date().toISOString(),
+    };
+    first.adapter.events.push(requested);
+    await eventually(() =>
+      expect(
+        first.store
+          .listEvents(approval.sessionId)
+          .some(({ payload }) => payload.eventId === requested.eventId),
+      ).toBe(true),
+    );
+
+    const failed = await send('error');
+    expect(failed.status, await failed.clone().text()).toBe(200);
+    const { data: broken } = startedSend.parse(await failed.json());
+    const errorInvocation = first.adapter.turns.at(-1)?.invocationId;
+    first.adapter.events.push({
+      eventId: 'coordination-engine-error',
+      method: 'runtime.error',
+      provider: 'claude',
+      threadId: broken.sessionId,
+      turnId: broken.turnId,
+      invocationId: errorInvocation,
+      severity: 'error',
+      code: 'fixture-engine-error',
+      message: 'Engine lost its connection',
+      createdAt: new Date().toISOString(),
+    });
+    await eventually(() =>
+      expect(
+        first.store
+          .listEvents(broken.sessionId)
+          .some(
+            ({ payload }) => payload.eventId === 'coordination-engine-error',
+          ),
+      ).toBe(true),
+    );
+
+    const identity = {
+      provider: 'github',
+      host: 'github.com',
+      ref: '61',
+      repository: { owner: 'acme', name: 'release' },
+    };
+    const prKey = 'github:github.com/acme/release#61';
+    expect(
+      original.delivery.watchPullRequest(
+        {
+          childConversationId: 'release-watch',
+          taskId: prKey,
+          parentConversationId: CONVERSATION,
+          actor: { userId: OWNER, attribution: 'verified-bound' },
+        },
+        prKey,
+        identity,
+        {
+          sourceConversationId: 'release-source',
+          projectId: 'release-project',
+        },
+      ),
+    ).toBe('armed');
+    const second = station({ root: first.root, birth: 'coordination-second' });
+    const restarted = second.coordinate();
+    const observation = {
+      identity,
+      url: 'https://github.com/acme/release/pull/61',
+      state: 'MERGED' as const,
+      draft: false,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      headRefName: 'release',
+      baseRefName: 'main',
+      mergeable: 'unknown' as const,
+      checks: [],
+      checksTruncated: false,
+      reviews: [],
+      threads: [],
+      threadsTotal: 0,
+      observedAt: new Date().toISOString(),
+    };
+    const feedbackStore = new PullRequestFeedbackStore(
+      join(second.root, 'pr-observations.sqlite'),
+    );
+    try {
+      const poller = new PullRequestFeedbackPoller({
+        enabled: () => true,
+        store: () => feedbackStore,
+        providers: () => [
+          {
+            id: 'github',
+            canServeHost: () => true,
+            getFeedbackObservation: async () => ({
+              state: 'observed',
+              observation,
+            }),
+          },
+        ],
+        session: () => ({ state: 'idle' }),
+        lastTurnAt: () => undefined,
+        delivery: () => undefined,
+        statusWatches: () => restarted.delivery.watchedPullRequests(),
+        observeStatus: (key, value) =>
+          restarted.delivery.observePullRequest(key, value),
+        logger: { warn: vi.fn() },
+      });
+      const poll = await poller.poll({
+        now: Date.now(),
+        signal: new AbortController().signal,
+      });
+      expect(poll.read).toBe(1);
+      expect(feedbackStore.allClaims()).toEqual([]);
+    } finally {
+      feedbackStore.close();
+    }
+    await restarted.delivery.reconcile();
+    await eventually(() => expect(second.prompts()).toHaveLength(4));
+    await restarted.delivery.reconcile();
+    expect(second.prompts()).toHaveLength(4);
+    for (const expected of [
+      'finished its turn',
+      'Approve the verification',
+      'failed',
+      'acme/release #61 merged',
+    ]) {
+      expect(
+        second.prompts().filter((prompt) => prompt.includes(expected)),
+      ).toHaveLength(1);
+    }
+  });
+});
+
 describe('POST /chat whenBusy queue (#3568)', () => {
   const station = createInboxHarness();
+  const makeTempDir = trackTempDirs();
+
+  test.each(['queued', 'capacity'] as const)(
+    'records the patch comment only after successful inbox placement (%s)',
+    async (outcome) => {
+      const home = makeTempDir('inbox-patch-comments-');
+      const comments = new TurnPatchComments(home);
+      const observation = {
+        patch:
+          'diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-old\n+new\n',
+        revision: 'a'.repeat(64),
+      };
+      const world = station({
+        root: home,
+        turnPatchComments: {
+          store: comments,
+          readPatch: async () => observation,
+          requirePreview: () => {},
+        },
+      });
+      await world.busy();
+      const scope = {
+        tenantId: null,
+        threadId: CONVERSATION,
+        turnId: 'reviewed-turn',
+      };
+      const comment = await comments.create(
+        scope,
+        observation,
+        {
+          revision: observation.revision,
+          filePath: 'README.md',
+          side: 'additions',
+          lineNumber: 1,
+          body: 'Clarify the heading.',
+        },
+        OWNER,
+        () => true,
+      );
+      if (!comment) throw new Error('Expected stored patch comment');
+      const key = 'patch-inbox-send';
+      const submit = world.inbox.submit.bind(world.inbox);
+      const beforePlacement = vi.fn(() => ({
+        comment: comments.list(scope, observation.revision)[0],
+        row: world.store.threadInboxStore().read(CONVERSATION, key),
+      }));
+      const placement = vi
+        .spyOn(world.inbox, 'submit')
+        .mockImplementationOnce((input) => {
+          beforePlacement();
+          return outcome === 'capacity' ? { outcome, limit: 1 } : submit(input);
+        });
+      const response = await world.send(
+        key,
+        `Please review.\n\n${turnPatchCommentContext(comment)}`,
+        {
+          whenBusy: 'queue',
+        },
+      );
+      expect(placement).toHaveBeenCalledOnce();
+      expect(beforePlacement.mock.results[0]?.value).toEqual({
+        comment,
+        row: undefined,
+      });
+      if (outcome === 'capacity') {
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+          code: 'conversation_inbox_full',
+        });
+        expect(
+          world.store.threadInboxStore().read(CONVERSATION, key),
+        ).toBeUndefined();
+        expect(comments.list(scope, observation.revision)).toEqual([comment]);
+      } else {
+        expect(response.status, await response.clone().text()).toBe(202);
+        expect(
+          world.store.threadInboxStore().read(CONVERSATION, key),
+        ).toMatchObject({ state: 'queued' });
+        expect(comments.list(scope, observation.revision)).toEqual([
+          { ...comment, sentWith: key },
+        ]);
+      }
+    },
+  );
 
   test.each(['same', 'changed', 'changed-during-placement'] as const)(
     'queues an implicit Station-managed folder and preserves its Session binding (%s)',
@@ -306,12 +587,22 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     },
   );
 
-  test.each(['steer', 'follow-up'] as const)(
-    '%s is recorded with its head before any delivery',
-    async (kind) => {
+  test.each([
+    ['steer', 'currentHead'],
+    ['steer', 'steerHead'],
+    ['follow-up', 'currentHead'],
+  ] as const)(
+    '%s is recorded with its %s before any delivery',
+    async (kind, headField) => {
       const world = station();
       await world.busy();
-      const expectedHead = world.inbox.currentHead(CONVERSATION);
+      const listing = await world.listInbox();
+      expect(listing.status).toBe(200);
+      const snapshot = (await listing.json()) as {
+        data: Partial<Record<typeof headField, string>>;
+      };
+      const expectedHead = snapshot.data[headField];
+      expect(expectedHead).toEqual(expect.any(String));
       const send = () =>
         world.app.request(
           `/api/orchestration/conversations/${encodeURIComponent(CONVERSATION)}/inbox`,

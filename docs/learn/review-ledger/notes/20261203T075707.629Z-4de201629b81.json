@@ -1,0 +1,7 @@
+{
+  "revision": "7bc72de85bbb4263c3e1c0d27e0138f43bca438e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the intro and the relay invite paragraph: the Station page at /station replaces Computers as the door to devices, people and other Stations; Computers has no entry and keeps its address for relay invites. Checked against routing.ts and destination-registry.ts.","inputs":["docs/guides/connections.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-server/routes/system/system-status-routes.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/app-shell/routing.ts","src-ui/src/components/OnboardingGate.tsx","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

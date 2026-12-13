@@ -77,6 +77,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'systemRuntime',
   'taskCodeReview',
   'taskGraph',
+  'taskRemoteDelegations',
   'taskMemory',
   'taskReview',
   'taskWriteBack',
@@ -102,8 +103,12 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'Published only from the documented external-session-history-query subpath for owner-scoped history discovery and import.',
   learningReview:
     'Published only from the documented learning-review-query subpath; keep scoped owner lifecycle reads and mutations outside the eager root entry.',
+  monitoring:
+    'Monitoring request exports are checked through systemRuntime.ts.',
   privateInsights:
     'Published only from the documented private-insights-query subpath for the scoped personal Insights surface; keep private query validators and saved-view controls outside the eager root entry.',
+  projectLayoutCatalog:
+    'Project layout catalog exports are checked through workspace.ts, which re-exports workspaceProjects.ts.',
   projectRoomCoordinator:
     'Published through the documented project-room-coordinator subpath. The main entry does not load Room approval and sweep queries.',
   projectRoomAgents:
@@ -146,6 +151,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'station#3819: Activity-only roster query, intentionally published from the `@kontourai/station-sdk/live-activity` subpath to preserve the lazy Activity bundle boundary.',
   resourcePosture:
     'diagnostic-only and consumed by the lazy developer System tab; published only from the `@kontourai/station-sdk/resource-posture` subpath to keep it out of the root entry bundle graph.',
+  storageReport:
+    'Published from the storage-report subpath for Settings diagnostics.',
   setupImports:
     'published only from the `@kontourai/station-sdk/setup-imports-query` subpath to keep the capability-gated setup-import workflow out of the root entry bundle graph.',
   'secret-bindings':

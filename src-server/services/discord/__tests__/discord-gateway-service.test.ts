@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import type { DiscordGatewayConfiguration } from '@kontourai/station-contracts/discord';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createStandingAgentRoutes } from '../../../routes/orchestration/standing-agents.js';
+import { ChatAppCore } from '../../chat-apps/chat-app-core.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { StandingAgentsService } from '../../orchestration/standing-agents-service.js';
 import {
   type DiscordAuthorizationRequest,
   DiscordAuthorizationService,
@@ -821,4 +826,200 @@ describe('DiscordGatewayService', () => {
     );
     await service.stop();
   });
+});
+
+test('Reach from requires a bound, enabled channel and linked owner for Discord delivery', async () => {
+  const directory = home();
+  const { guildId, channelId, discordUserId } = request('turn:start');
+  const conversationId = 'standing-agent-home';
+  const userId = 'human:local:owner';
+  const channel = { kind: 'discord', id: `${guildId}/${channelId}` };
+  const settings = new DiscordGatewayConfigurationStore(directory);
+  settings.write(
+    configuration({
+      enabled: true,
+      token: 'test-discord-token',
+      sessionBindings: [{ guildId, channelId, sessionId: conversationId }],
+      identities: [
+        {
+          discordUserId,
+          stationIdentity: userId,
+          capabilities: ['turn:start', 'transcript:read'],
+        },
+        {
+          discordUserId: '4'.repeat(18),
+          stationIdentity: 'human:local:other',
+          capabilities: ['turn:start'],
+        },
+      ],
+    }),
+  );
+  const core = new ChatAppCore(directory);
+  const socket = new FakeSocket();
+  const bus = new FakeEventBus();
+  const executeForegroundMessage = vi
+    .fn(async () => ({ providerTurnId: 'reached-turn' }))
+    .mockResolvedValueOnce({
+      providerTurnId: 'turn-with-unavailable-admission',
+    });
+  const deliverMessage = vi.fn(async () => ({
+    externalMessageId: 'discord-reply',
+  }));
+  const gateway = new DiscordGatewayService({
+    homeDir: directory,
+    logger: silentLogger,
+    socketFactory: () => socket,
+    eventBus: bus,
+    executeForegroundMessage,
+    deliverMessage,
+    readTranscript: () => 'The requested summary.',
+  });
+  const registry = new FeaturePreviewRegistry(directory, silentLogger);
+  const preview = registry.bind({
+    id: 'standing-agents',
+    label: 'Standing Agents',
+    description: 'Standing Agent test.',
+  });
+  const service = new StandingAgentsService({
+    homeDir: directory,
+    enabled: () =>
+      preview.select({ enabled: () => true, disabled: () => false }),
+    scheduler: () => undefined,
+    peers: () => [],
+    ownsHome: (chat, owner) => chat === conversationId && owner === userId,
+    chatHasFullAccess: () => false,
+    channels: (chat, owner) => gateway.standingAgentChannels(chat, owner),
+    start: async () => {
+      throw new Error('Existing home chat');
+    },
+  });
+  const admission = vi.fn(service.channelAdmission.bind(service));
+  gateway.setStandingAgentAdmission(admission);
+  const routes = new Hono().route(
+    '/',
+    createStandingAgentRoutes({
+      preview,
+      service,
+      logger: silentLogger,
+      person: () => ({
+        userId,
+        mayRead: () => true,
+        mayMutate: (chat) => chat === conversationId,
+      }),
+      operator: (req) => req.headers.get('x-test-operator') === 'yes',
+    }),
+  );
+  const change = (
+    path: string,
+    method: string,
+    body: object,
+    operator = true,
+  ) =>
+    routes.request(path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        'x-test-operator': operator ? 'yes' : 'no',
+      },
+      body: JSON.stringify(body),
+    });
+  const logged = () => core.deliveryLog();
+  const kill = (disabled: boolean) =>
+    core.setKillSwitch(
+      {
+        app: 'discord',
+        disabled,
+        updatedByPrincipalId: userId,
+        updatedAt: new Date().toISOString(),
+      },
+      () => true,
+    );
+  await registry.setEnabled('standing-agents', true);
+  const created = await change('/', 'POST', {
+    name: 'Reachable Agent',
+    agentSlug: 'station',
+    instructions: '',
+    host: { kind: 'local' },
+    conversationId,
+  });
+  expect(created.status).toBe(201);
+  const {
+    data: { id },
+  } = (await created.json()) as { data: { id: string } };
+  const path = `/${id}/channels`;
+
+  gateway.start();
+  try {
+    emitMessage(socket);
+    await settle();
+    expect(logged()).toEqual([]);
+    expect(executeForegroundMessage).not.toHaveBeenCalled();
+    expect((await change(path, 'POST', channel, false)).status).toBe(403);
+    expect(
+      (await change(path, 'POST', { ...channel, id: 'unknown' })).status,
+    ).toBe(403);
+    kill(true);
+    const disabled = await change(path, 'POST', channel);
+    expect(disabled.status).toBe(403);
+    expect(await disabled.json()).toMatchObject({ code: 'channel_disabled' });
+    expect(service.read(userId, id).channels).toEqual([]);
+
+    kill(false);
+    expect((await change(path, 'POST', channel)).status).toBe(200);
+    emitMessage(socket, { author: { id: '4'.repeat(18) } });
+    await settle();
+    await registry.setEnabled('standing-agents', false);
+    emitMessage(socket);
+    await settle();
+    await registry.setEnabled('standing-agents', true);
+    kill(true);
+    emitMessage(socket);
+    await settle();
+    expect(executeForegroundMessage).not.toHaveBeenCalled();
+    expect(logged()).toEqual([]);
+    expect(deliverMessage).not.toHaveBeenCalled();
+
+    kill(false);
+    emitMessage(socket);
+    await vi.waitFor(() =>
+      expect(logged()).toMatchObject([{ outcome: { state: 'delivered' } }]),
+    );
+    expect(executeForegroundMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        conversationId,
+        userId,
+        message: 'hello Station',
+      }),
+    );
+    admission.mockImplementationOnce(() => {
+      throw new Error('Standing Agent admission temporarily unavailable');
+    });
+    bus.emitTurnCompleted(
+      'turn-with-unavailable-admission',
+      conversationId,
+      'The requested summary.',
+    );
+    await settle();
+    expect(deliverMessage).not.toHaveBeenCalled();
+    emitMessage(socket, { id: 'after-admission-recovers' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(logged()).toMatchObject([
+      { outcome: { state: 'delivered' } },
+      { outcome: { state: 'delivered' } },
+    ]);
+    expect((await change(path, 'DELETE', channel)).status).toBe(200);
+    bus.emitTurnCompleted(
+      'reached-turn',
+      conversationId,
+      'The requested summary.',
+    );
+    emitMessage(socket, { id: 'after-unbind' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(deliverMessage).not.toHaveBeenCalled();
+    expect(logged()).toHaveLength(2);
+  } finally {
+    await gateway.stop();
+  }
 });

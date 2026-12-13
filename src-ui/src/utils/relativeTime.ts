@@ -22,6 +22,42 @@ import { parseEpochMs } from './parseEpochMs';
 const DAY_MS = 24 * 60 * 60_000;
 const SHORT_DATE_AFTER_MS = 7 * DAY_MS;
 
+const DATE_FORMATS = {
+  short: { month: 'short', day: 'numeric' },
+  year: { month: 'short', day: 'numeric', year: 'numeric' },
+  absolute: {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  },
+  clock: { hour: 'numeric', minute: '2-digit' },
+  weekday: { weekday: 'short' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+let dateFormatters:
+  | Partial<Record<keyof typeof DATE_FORMATS, Intl.DateTimeFormat>>
+  | undefined;
+
+function formatLocalDate(
+  date: Date,
+  format: keyof typeof DATE_FORMATS,
+): string {
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+  if (!dateFormatters) {
+    dateFormatters = {};
+    queueMicrotask(() => {
+      dateFormatters = undefined;
+    });
+  }
+  dateFormatters[format] ??= new Intl.DateTimeFormat(
+    undefined,
+    DATE_FORMATS[format],
+  );
+  return dateFormatters[format].format(date);
+}
+
 export function relativeTime(
   updatedAt: number,
   now: number,
@@ -49,11 +85,7 @@ function compactRelativeTime(updatedAt: number, now: number): string {
 function shortDate(at: number, now: number): string {
   const date = new Date(at);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
+  return formatLocalDate(date, sameYear ? 'short' : 'year');
 }
 
 /**
@@ -63,13 +95,7 @@ function shortDate(at: number, now: number): string {
  */
 export function absoluteTime(at: number): string {
   if (!Number.isFinite(at) || at <= 0) return '';
-  return new Date(at).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return formatLocalDate(new Date(at), 'absolute');
 }
 
 /**
@@ -94,13 +120,10 @@ export function formatDateTime(
  */
 export function clockTime(at: number, now: number): string {
   const date = new Date(at);
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const time = formatLocalDate(date, 'clock');
   return date.toDateString() === new Date(now).toDateString()
     ? time
-    : `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+    : `${formatLocalDate(date, 'weekday')} ${time}`;
 }
 
 /**
@@ -111,18 +134,14 @@ export function clockTime(at: number, now: number): string {
  */
 export function wakeTime(at: number, now: number): string {
   const date = new Date(at);
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const time = formatLocalDate(date, 'clock');
   const day = (value: Date) =>
     new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
   const days = Math.round((day(date) - day(new Date(now))) / 86_400_000);
   if (days <= 0) return time;
   if (days === 1) return `tomorrow ${time}`;
-  if (days < 7)
-    return `${date.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
-  return `${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`;
+  if (days < 7) return `${formatLocalDate(date, 'weekday')} ${time}`;
+  return `${formatLocalDate(date, 'short')} ${time}`;
 }
 
 /**
@@ -135,10 +154,7 @@ export function wakeTime(at: number, now: number): string {
 export function messageTime(at: number, now: number): string {
   if (!Number.isFinite(at) || at <= 0) return '';
   const date = new Date(at);
-  const time = date.toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const time = formatLocalDate(date, 'clock');
   if (date.toDateString() === new Date(now).toDateString()) return time;
   return `${shortDate(at, now)}, ${time}`;
 }
@@ -179,14 +195,12 @@ export function relativeTimeAgoFromIso(
 /**
  * The one elapsed-duration format, distinct from relative timestamps:
  * `12s` under a minute, then `4m 10s`, then `1h 4m` (`2h` on the hour). How long
- * a turn has run, how long a run has been quiet — every row, card, strip and
- * sentence that says how long something has lasted reads it here, so the
- * same item never reads "4m 10s" on one surface and "4m" on another.
- * Live clocks retain seconds under an hour.
+ * a turn has run or been quiet. The compact and spoken row formats show
+ * whole minutes once a minute has elapsed.
  */
 export function formatDuration(
   elapsedMs: number,
-  mode: 'live' | 'coarse' = 'live',
+  mode: 'live' | 'coarse' | 'compact' | 'spoken' = 'live',
 ): string {
   const seconds = Number.isFinite(elapsedMs)
     ? Math.max(0, Math.floor(elapsedMs / 1000))
@@ -199,10 +213,24 @@ export function formatDuration(
     const hours = Math.round(minutes / 60);
     return `about ${hours} hour${hours === 1 ? '' : 's'}`;
   }
-  if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+  if (mode === 'spoken') {
+    if (minutes === 0) return durationUnit(seconds, 'second');
+    if (hours === 0) return durationUnit(minutes, 'minute');
+    const hoursText = durationUnit(hours, 'hour');
+    return rest === 0
+      ? hoursText
+      : `${hoursText} ${durationUnit(rest, 'minute')}`;
+  }
+  if (minutes === 0) return `${seconds}s`;
+  if (hours === 0) {
+    return mode === 'compact' ? `${minutes}m` : `${minutes}m ${seconds % 60}s`;
+  }
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+function durationUnit(value: number, unit: string): string {
+  return `${value} ${unit}${value === 1 ? '' : 's'}`;
 }

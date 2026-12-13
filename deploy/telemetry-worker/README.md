@@ -206,10 +206,12 @@ The first deploy creates the Durable Object class (migration `v1`), the custom
 domain and its DNS record. The configuration serves only the custom domain;
 `workers_dev` and preview URLs are off.
 
-**Domain ownership.** `telemetry.kontourai.io` is declared here as a
-`custom_domain` route, the way the push gateway declares `push.kontourai.io`.
-As planned for the push gateway, the domain will later be adopted by
-infrastructure-as-code and removed from `wrangler.jsonc`.
+**Domain ownership.** Terraform in
+[`kontourai/kontourai-dns`](https://github.com/kontourai/kontourai-dns/blob/main/stacks/station-push/telemetry.tf)
+owns `telemetry.kontourai.io`. Station owns the Worker script, Durable Object,
+rate limits and secrets. `wrangler.jsonc` still declares the custom-domain
+deployment route; coordinate changes with the Terraform owner rather than
+creating a second DNS record or treating the hostname as site-owned.
 
 Provision one source for Station. It lists every release ring's channel;
 each ping carries its own channel, and a channel the source does not list is
@@ -289,6 +291,63 @@ stored dashboard key from local storage. Sign out uses Access's logout route.
 
 Both pages load only same-origin script under a `script-src 'self'` policy and
 write data through `textContent`.
+
+### Report explorer Feature Preview
+
+The Worker operator can enable the read-only explorer by setting
+`INSIGHTS_EXPLORER_ENABLED` to the exact string `true` in the Worker's live
+variables. It is off by default; removing the variable or setting it to `false`
+removes the explorer on the next page load. This standalone hosted Worker has
+no Station runtime Feature Preview registry: the Worker variable is its preview
+gate. It does not grant access; Cloudflare Access still protects Insights and
+its data. The existing dashboard remains available when the preview is off.
+
+Open **Try the report explorer** in Private Insights. Choose UTC arrival dates,
+date grouping, and one dimension/value, then Apply. Calendar weeks start Monday;
+the first/last groups may cover only the selected dates. Report shares use all
+received reports in each selected date group; multi-value dimensions can sum
+above 100%. Today and unfinalized days remain explicitly provisional. A zero
+cell means no retained report for that value, not proof of inactivity or delivery.
+
+Save named views in this browser (up to 20), put the filters in the address bar
+for sharing with another authorized owner, or download CSV. Saved definitions
+contain filters only, not report data or credentials. Browser storage refusal
+does not block filtering or export. Old views outside the retained date range
+need updated filters. On-screen tables show at most 2,000 rows; CSV includes all
+rows of the current selection.
+
+The explorer reuses the authenticated aggregate JSON already loaded by the
+dashboard: it adds no receiver reads, writes, identities or background work.
+It cannot cross-filter independent marginals (for example, version within
+Linux) or compute unique installations or retention. Promotion needs real owner
+browser evidence for filters, export and saved-view recovery, plus bounded
+rendering under the largest retained dimension set.
+
+Private Insights links to its exact JSON, public estimates, GitHub desktop
+asset counts and npm CLI downloads. Its expandable explanation distinguishes
+received reports, local telemetry-history age, downloads and completed upgrades.
+GitHub's asset counters include automated requests and updater packages;
+replacing a rolling asset loses that asset's earlier counter. Neither GitHub
+nor npm counts people or successful installations. Keep historical download
+snapshots separately before deriving trends.
+The manual [passive report](../../packages/telemetry-broker/README.md#passive-distribution-report)
+fetches assets for every release; use its optional scoped read-only GitHub
+token for large histories, which can exhaust the unauthenticated quota. It
+refuses a partial summary. The linked desktop release JSON is a single-release view,
+not an all-time product download total.
+
+The public page's false-bar bound applies per card. A displayed platform or
+leader can still be a noise false positive, especially at low volume; it is
+not evidence that an installation on that platform reported. Use exact private
+reports when investigating collection. Never subtract exact private counts
+from public estimates in a public report.
+
+Disable automatic Cloudflare Web Analytics injection on the telemetry hostname.
+The dashboard's CSP intentionally permits only its own scripts, and app usage
+collection belongs to the disclosed server sender. An injected Cloudflare
+beacon will be blocked by CSP; do not widen this dashboard's policy to collect
+browser visits as app use. Website traffic analytics for `station.kontourai.io`
+are separately owned by `kontourai/station-site`.
 
 ## Check
 

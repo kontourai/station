@@ -1,0 +1,9 @@
+{
+  "revision": "f20a46007a6794013cf1cec4d880cf0da850ca59",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked after the test-only quota fixture and resolver mock fixes; no documented behavior changed.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked after the test-only quota fixture and resolver mock fixes; no documented behavior changed.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

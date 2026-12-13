@@ -2,34 +2,43 @@ import {
   type ConnectionIndicatorState,
   ConnectionStatusDot,
   connectionIndicatorActionLabel,
-  connectionIndicatorLabel,
   connectionIndicatorState,
   useConnectionStatus,
   useConnections,
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
-import { useAttentionQuery } from '@kontourai/station-sdk';
+import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
+import { telemetry, useAttentionQuery } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { recordStationUse } from '../../lib/recentStations';
+import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { hasRealSavedConnection } from '../../lib/saved-connections';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
-import { recordStationUse } from '../../lib/stationSwitcher';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { BellGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import type { NavigationView } from '../../types';
+import { resolveAgentExecution } from '../../utils/execution';
+import { AnchoredMenu } from '../AnchoredMenu';
+import { selectHelpPromptTarget } from '../agent-selection-policy';
+import { Count } from '../Count';
+import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
-import type { HeaderHelpPrompt } from './utils';
+import { SkeletonBlock } from '../state';
+import { HeaderUsageStatus } from './HeaderUsageStatus';
+import { HelpMenuSurface } from './HelpMenuSurface';
 
 /**
  * The notification dropdown renders nothing until it is opened (its own first
@@ -60,28 +69,37 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
-/**
- * Both header dropdowns are the same shape as the notification panel above:
- * each opens with `if (!isOpen) return null`, and its only pre-return hook
- * (`useMenuFocus`) already returns early while closed. Mounting them on open
- * keeps the rendered output identical and keeps their markup out of the
- * first-paint chunk.
- */
-const loadHelpMenu = () =>
-  import('./HelpMenu').then((m) => ({ default: m.HelpMenu }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+
+// Home's composer shares these dependencies with Help.
+const helpLaunch = {
+  selectTarget: selectHelpPromptTarget,
+  resolveExecution: resolveAgentExecution,
+  track: (
+    outcome: 'no-target' | 'launched' | 'send-failed',
+    projectScoped: boolean,
+  ) =>
+    telemetry.track('ui.chat.entry', {
+      source: 'header-help',
+      outcome,
+      projectScoped: Number(projectScoped),
+    }),
+};
 interface HeaderActionsProps {
-  helpPrompts: HeaderHelpPrompt[];
+  currentView?: NavigationView;
   showHelp: boolean;
+  /** Where focus goes when Help closes and its opener is gone. */
+  helpOpener?: HTMLElement | null;
   showNotifications: boolean;
   showOverflow: boolean;
   userInitials: string;
   onCloseHelp: () => void;
   onCloseNotifications: () => void;
   onCloseOverflow: () => void;
-  onHelpPrompt: (prompt: string) => void;
   onOpenConnections: () => void;
+  /** Opens the Station page; the Station menu's Manage Station. */
+  onOpenStation: () => void;
   onOpenProfile: () => void;
   /** Opens the help menu. Never a toggle — see `openHelp` in the view model. */
   onOpenHelp: () => void;
@@ -102,51 +120,26 @@ function ConnectionNameHint({
   label: string;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: 12, top: 0 });
-  useLayoutEffect(() => {
-    const box = anchor.getBoundingClientRect();
-    const width = ref.current?.getBoundingClientRect().width ?? 0;
-    setPosition({
-      left: Math.max(
-        12,
-        Math.min(
-          window.innerWidth - width - 12,
-          box.left + box.width / 2 - width / 2,
-        ),
-      ),
-      top: box.bottom + 8,
-    });
-  }, [anchor]);
   useEffect(() => {
-    const dismissOutside = (event: PointerEvent) => {
-      if (!anchor.contains(event.target as Node)) onClose();
-    };
-    const dismissEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('pointerdown', dismissOutside);
-    document.addEventListener('keydown', dismissEscape);
     window.addEventListener('scroll', onClose, true);
     window.addEventListener('resize', onClose);
     return () => {
-      document.removeEventListener('pointerdown', dismissOutside);
-      document.removeEventListener('keydown', dismissEscape);
       window.removeEventListener('scroll', onClose, true);
       window.removeEventListener('resize', onClose);
     };
-  }, [anchor, onClose]);
-  return createPortal(
-    <div
-      ref={ref}
+  }, [onClose]);
+  return (
+    <AnchoredMenu
+      anchor={anchor}
+      placement="center"
+      layer="--layer-popover"
       id={id}
       role="tooltip"
       className="tooltip app-toolbar__conn-tooltip"
-      style={position}
+      onClose={onClose}
     >
       {label}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 
@@ -155,6 +148,53 @@ function ConnectionNameHint({
  * filter once there are enough to need one, so the chord then Enter flips back.
  */
 const STATION_SWITCH_WHEN = { not: 'browserFocused' } as const;
+function HelpMenuPending() {
+  return (
+    <HelpMenuSurface>
+      <SkeletonBlock count={1} label="Loading help" />
+    </HelpMenuSurface>
+  );
+}
+
+function HelpMenuLoadFailure({
+  isOpen,
+  failedWhileClosed,
+  onClose,
+  onRetry,
+  returnFocusTarget,
+}: {
+  isOpen: boolean;
+  failedWhileClosed: boolean;
+  onClose: () => void;
+  onRetry: () => void;
+  returnFocusTarget: HTMLElement | null;
+}) {
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!isOpen || !failedWhileClosed || retried.current) return;
+    retried.current = true;
+    onRetry();
+  }, [isOpen, onRetry, failedWhileClosed]);
+
+  if (!isOpen) return null;
+  if (failedWhileClosed) return <HelpMenuPending />;
+  return (
+    <HelpMenuSurface
+      returnFocusTarget={returnFocusTarget}
+      onClose={() => {
+        if (!retried.current) onClose();
+      }}
+    >
+      <LazyBoundaryError
+        onRetry={() => {
+          retried.current = true;
+          onRetry();
+        }}
+      />
+    </HelpMenuSurface>
+  );
+}
+
 function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   useKeyboardShortcut(
     'station.switch',
@@ -169,32 +209,68 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   return null;
 }
 
+function warmHelpOnIdle(preload: () => void): () => void {
+  if (typeof globalThis.requestIdleCallback === 'function') {
+    const handle = globalThis.requestIdleCallback(preload, { timeout: 2_000 });
+    return () => globalThis.cancelIdleCallback?.(handle);
+  }
+  const timer = setTimeout(preload, 0);
+  return () => clearTimeout(timer);
+}
+
 export function HeaderActions({
-  helpPrompts,
+  currentView,
   showHelp,
+  helpOpener,
   showNotifications,
   showOverflow,
   userInitials,
   onCloseHelp,
   onCloseNotifications,
   onCloseOverflow,
-  onHelpPrompt,
   onOpenConnections,
+  onOpenStation,
   onOpenProfile,
   onOpenHelp,
   onOpenNotifications,
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const helpIsOpen = useRef(showHelp);
+  // An import can reject before React commits the boundary's error state.
+  useLayoutEffect(() => {
+    helpIsOpen.current = showHelp;
+  }, [showHelp]);
+  const [helpMenu] = useState(() =>
+    retryableUiChunk(
+      'HelpMenuController',
+      () => import('./HelpMenuController'),
+      () => helpIsOpen.current,
+    ),
+  );
+  const [keepHelpMounted, setKeepHelpMounted] = useState(false);
+  const onHome = currentView?.type === 'home';
+  useEffect(() => {
+    if (keepHelpMounted) return;
+    if (showHelp) {
+      setKeepHelpMounted(true);
+      return;
+    }
+    const preload = () => setKeepHelpMounted(true);
+    if (!onHome) return warmHelpOnIdle(preload);
+    let cancelIdle: (() => void) | undefined;
+    const stopWatching = afterHomeStartPaint(() => {
+      cancelIdle = warmHelpOnIdle(preload);
+    });
+    return () => {
+      stopWatching();
+      cancelIdle?.();
+    };
+  }, [keepHelpMounted, onHome, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
-  const {
-    activeConnection,
-    connections,
-    setActiveConnection,
-    forgetConnection,
-    canForgetConnection,
-  } = useConnections();
+  const { activeConnection, connections, setActiveConnection } =
+    useConnections();
   const activeStationName = useActiveStationName();
   const connectionButtonRef = useRef<HTMLButtonElement>(null);
   const [connectionMenuOpen, setConnectionMenuOpen] = useState(false);
@@ -231,13 +307,16 @@ export function HeaderActions({
     failureStreak: connFailureStreak,
   });
   const { data: attention } = useAttentionQuery(apiBase);
+  // The same count the bell's list and the Inbox page's heading read: a row
+  // marked done and waiting behind its Undo is already gone from all three.
+  const attentionPending = useAttentionPendingTotal(attention);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attention?.pendingCount ?? 0,
+    attentionCount: attentionPending,
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
@@ -308,7 +387,7 @@ export function HeaderActions({
   // passes through untouched.
   const hasStation = hasRealSavedConnection(connections);
   const connState: ConnectionIndicatorState =
-    connIndicator === 'connecting' && !hasStation ? 'idle' : connIndicator;
+    connStatus === 'connecting' && !hasStation ? 'idle' : connIndicator;
   // The short visible text beside the dot. `needs-credential` takes
   // archive#3297's own `connectionIndicatorActionLabel` — the short visible
   // word it defines for exactly this ("surfaces with room for one"), so this
@@ -324,14 +403,14 @@ export function HeaderActions({
     {
       idle: 'No Station',
       connected: 'Connected',
-      connecting: 'Reconnecting',
+      connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Pair',
+      'needs-credential': 'Needs access',
       // Unreachable in practice — `connectionIndicatorActionLabel` never
       // returns null for these two — kept only so this map stays total over
       // `ConnectionIndicatorState` rather than an unsafe cast.
       'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Needs re-pairing',
+      'needs-repair': 'Station changed',
       busy: 'Station is busy',
     }[connState];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
@@ -339,50 +418,30 @@ export function HeaderActions({
   const isIdle = connState === 'idle';
   // #4402: the seeded "Default" connection reads as the machine's name.
   const connIdentity = isIdle ? undefined : activeStationName;
-  // This is the user's saved connection label, not verified server identity.
+  // The Station's reported name, else this browser's saved label until it
+  // answers (`useActiveStationName`).
   const connDisplayLabel = connIdentity
     ? connIdentity
     : activeConnection?.injectedSource === 'managed-loopback'
       ? 'Local Station'
       : 'Station';
-  // The accessible name must contain the visible text (WCAG 2.5.3), and since
-  // archive#3311 the visible text is state + identity. `connectionIndicatorLabel`
-  // already satisfies that for the states it words — including
-  // `needs-credential`, where it deliberately names the REMEDY ("Pair this
-  // device again") because the control does something different there. The two
-  // it cannot: `connected`, which it collapses to the bare 'Manage Stations'
-  // (correct for a tooltip, but it would drop the visible "Connected"), and
-  // `idle`, which is this component's state. The bare string stays the `title`
-  // (archive#3297's contract and the pointer affordance), so nothing keying on
-  // the tooltip changes.
-  //
-  // `idle` also takes the composed form for the TITLE: upstream words that
-  // state "Not running", which describes a stopped supervised server.
-  const connTitle =
-    connState === 'idle'
-      ? `Manage Stations — ${connStateLabel}`
-      : connectionIndicatorLabel(connState);
+  // The chip is the Station menu's button: dot, the Station's name, then a
+  // state word only when the Station is not connected, then a chevron. A
+  // phone shows the dot and chevron alone, so the accessible name carries the
+  // name and the state (WCAG 2.5.3: it contains every word the chip shows).
+  // With no Station there is no name to show, so the label names the state.
   const compactConn = connState === 'connected';
-  // With no Station there is no name to show: a "Station" label would
-  // contradict the "No Station" state, so the chip label names the state.
   const connChipLabel = isIdle ? connStateLabel : connDisplayLabel;
   const connAccessibleName = [
-    connState === 'connected'
-      ? `Choose Station — ${connStateLabel}`
-      : connTitle,
-    // The phone chip shows this label in every state, so the accessible name
-    // carries it (WCAG 2.5.3). Idle's label is the state already named above.
-    isIdle ? undefined : connChipLabel,
+    connChipLabel,
+    compactConn || isIdle ? undefined : connStateLabel,
+    pendingApproval?.matchNumber
+      ? pendingMatchNumberDescription(pendingApproval.matchNumber)
+      : undefined,
+    'Station menu',
   ]
     .filter(Boolean)
-    .join(' · ');
-  // The Station name label renders in every state. On phones it is the only
-  // text, in a fixed-width slot, so a state change never reflows the toolbar
-  // (#4474); the state stays in the dot and accessible name. On desktop the
-  // healthy state shows the compact name, and every state that needs action
-  // shows its state/remedy text instead. The connection manager gives the full
-  // chooser and distinguishes the saved display label from host identity.
-
+    .join(', ');
   const [connectionNameAnchor, setConnectionNameAnchor] =
     useState<HTMLElement | null>(null);
   const connectionHintId = useId();
@@ -423,36 +482,22 @@ export function HeaderActions({
         // the ⋯ overflow. (The full-screen mobile dock hides this whole
         // toolbar; ChatDockMobileConnection is that surface's indicator.)
         className={`app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--${connState}${compactConn ? ' app-toolbar__conn--compact' : ''}`}
-        // ChatDockMobileConnection names itself from the same
-        // `connectionIndicatorLabel`. Before station#1048 it rendered
-        // unconditionally, so on a phone with the dock merely on screen —
-        // collapsed or half-open, the DEFAULT mobile state, not only
-        // full-screen — there were two controls whose accessible name
-        // started "Manage Stations". It is now gated behind the same
-        // toolbar-hidden check this comment's first line describes
-        // (`ChatDockMobileHeader`'s `showConnection`), so the two never
-        // coexist. This is how a test names THIS one, mirroring that
-        // component's own `chat-dock-mobile-connection`.
+        // ChatDockMobileConnection is the full-screen dock's own indicator. It
+        // is gated behind the same toolbar-hidden check (`ChatDockMobileHeader`'s
+        // `showConnection`), so the two never coexist; this is how a test
+        // names THIS one, mirroring that component's own
+        // `chat-dock-mobile-connection`.
         data-testid="app-toolbar-connection"
         ref={connectionButtonRef}
         onMouseDown={connectionToggle.onMouseDown}
         aria-haspopup="menu"
         aria-expanded={connectionMenuOpen}
         {...connectionGesture}
-        aria-describedby={connectionNameAnchor ? connectionHintId : undefined}
-        // archive#1094 kept this disambiguation in a `title`, noting the dot
-        // "can't distinguish an ordinary reconnect from a blocked
-        // (credential-required) one" without expanding its 3-colour contract.
-        // archive#3297 expanded the contract instead: the dot now carries the
-        // state by SHAPE, so the distinction survives on a device with no
-        // hover, and archive#3311 put the state in visible text as well. The
-        // title stays as the pointer convenience it always was.
-        //
-        // #1536 F: except when the chip is collapsed to its dot, where hover
-        // is the only channel left for the identity — the bare "Manage
-        // Stations" would then name no Station at all. Every state that still
-        // renders text keeps the tooltip archive#3297 pinned.
-        title={compactConn ? connAccessibleName : connTitle}
+        aria-describedby={`${connectionNameAnchor ? `${connectionHintId} ` : ''}${connectionHintId}-allowance`}
+        // The dot carries the state by shape and the state word by text; the
+        // title is the pointer convenience of the same name, which is also
+        // what a phone's dot-and-chevron chip says to a screen reader.
+        title={connAccessibleName}
         aria-label={connAccessibleName}
       >
         <ConnectionStatusDot status={connState} size={7} />
@@ -466,24 +511,24 @@ export function HeaderActions({
           </span>
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
-        {compactConn ? null : (
+        <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />
+        {compactConn || isIdle ? null : (
           <>
+            {' '}
             <span
               className={`app-toolbar__conn-state${
-                connState === 'needs-credential' ||
-                connState === 'awaiting-approval' ||
-                connState === 'needs-repair'
+                connState === 'needs-credential' || connState === 'needs-repair'
                   ? ' app-toolbar__conn-state--alert'
-                  : ''
+                  : connState === 'error'
+                    ? ' app-toolbar__conn-state--danger'
+                    : ''
               }`}
             >
               {connStateLabel}
             </span>
-            {connIdentity && (
-              <span className="app-toolbar__conn-name">{connIdentity}</span>
-            )}
           </>
         )}
+        <ArrowDownGlyph className="choice-caret" />
       </button>
       {connections.length > 1 && (
         <StationSwitchShortcut
@@ -502,20 +547,19 @@ export function HeaderActions({
             activeConnectionId: activeConnection?.id,
             activeStatus: connState,
             activeStatusLabel: connStateLabel,
-            activeReason: connReason,
             activeCheckedAt: connCheckedAt,
+            activeReason: connReason,
             activeDisplayName: connIdentity,
             onSelect: async (connection) => {
               await setActiveConnection(connection.id);
             },
-            onForget: (connection) => forgetConnection(connection.id),
-            canForget: (connection) => canForgetConnection(connection.id),
             onClose: () => setConnectionMenuOpen(false),
+            onRetry: connRecheck,
             onManage: () => {
               connectionButtonRef.current?.focus();
-              onOpenConnections();
+              onOpenStation();
             },
-            onPairPhone: hasLocalStationForProfile(profile)
+            onConnectDevice: hasLocalStationForProfile(profile)
               ? () => {
                   connectionButtonRef.current?.focus();
                   openConnectionsModal({ mode: 'pair-host' });
@@ -552,34 +596,15 @@ export function HeaderActions({
               weight a single decision rather than three. */}
           <BellGlyph />
           {notificationBadge && (
-            /* #1132: capped at "9+", because this badge is an in-flow flex
-               child of a `flex-shrink: 0` row (`.app-toolbar__actions`), so
-               its content width is row width. `min-width: 18px; padding: 0 5px`
-               (chat.css) is a FLOOR, not a ceiling: measured in a real
-               Chromium page with the real stylesheets, the badge renders 18px
-               at one digit, 23.91px at "99", 28.59px at three digits and
-               35.58px at four — and every pixel past 18 pushes the trailing
-               controls closer to the viewport edge, which is the whole subject
-               of #1132. Capping bounds it at the two-character worst case
-               ("9+" measures 23.80px, just inside "99"), which is what makes
-               the breakpoint in chat.css a derived bound rather than an
-               assumption about how many notifications a person has.
-
-               The exact count is not lost: it is in this button's accessible
-               name (`${notificationLabel}, ${notificationBadge.label}` above,
-               "N need attention"), and the panel the button opens lists them.
-               What the cap does cost: above nine, the visible "9+" is no
-               longer a substring of that name, where the uncapped count was.
-               The NAME — "Notifications" — still is, and the badge reads as a
-               status indicator rather than as the control's label, so the
-               speech-input pairing WCAG 2.5.3 asks for still holds on the
-               label itself.
-               Capped HERE rather than in `destination-registry.ts` because it
-               is this ROW that has no room — `DestinationBadge.count` stays
-               the true count for any surface that can afford to print it. */
-            <span className="app-toolbar__notification-badge">
-              {notificationBadge.count > 9 ? '9+' : notificationBadge.count}
-            </span>
+            // The two-character cap bounds the toolbar width (#1132).
+            // The enclosing button names the exact count.
+            <Count
+              tone="danger"
+              aria-hidden
+              value={
+                notificationBadge.count > 9 ? '9+' : notificationBadge.count
+              }
+            />
           )}
         </button>
         {(showNotifications || hasOpenedNotifications) && (
@@ -595,16 +620,29 @@ export function HeaderActions({
         )}
       </div>
 
-      {showHelp && (
+      {(showHelp || keepHelpMounted) && (
         <LazyBoundary
-          load={loadHelpMenu}
+          load={helpMenu.load}
+          unavailable={(onRetry) => (
+            <HelpMenuLoadFailure
+              isOpen={showHelp}
+              failedWhileClosed={helpMenu.failedWhileClosed()}
+              onClose={onCloseHelp}
+              onRetry={() => {
+                helpMenu.resetFailure();
+                onRetry();
+              }}
+              returnFocusTarget={helpOpener ?? null}
+            />
+          )}
           componentProps={{
             isOpen: showHelp,
-            prompts: helpPrompts,
+            currentView,
             onClose: onCloseHelp,
-            onSelectPrompt: onHelpPrompt,
+            launch: helpLaunch,
+            returnFocusTarget: helpOpener ?? null,
           }}
-          pending={null}
+          pending={showHelp ? <HelpMenuPending /> : null}
         />
       )}
 
@@ -636,7 +674,7 @@ export function HeaderActions({
 
       {/* No phone-only Settings gear: Settings is the "Open settings" row of
           the account menu in the sidebar drawer's footer
-          (`SidebarAccountControl` in `ProjectSidebarFooter`), which the
+          (`SidebarAccountControl` in the quiet sidebar's footer), which the
           hamburger beside the brand opens on every viewport — so a phone
           reaches it without spending a permanent slot in the row that runs
           out of width first. That account menu used to sit at this row's

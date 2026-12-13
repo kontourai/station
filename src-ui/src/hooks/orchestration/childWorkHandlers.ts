@@ -215,6 +215,8 @@ function announceSettle(
     typeof station === 'object' ? station.binding.stationName : undefined;
   const notice = {
     role: 'system' as const,
+    // A background task's result stays true; it is updated in place.
+    endsWhen: 'dismissed' as const,
     childWorkKey: key,
     content: summary
       ? `${label}\n\n${after.result?.source ? `${childWorkSummaryLabel(after.result.source)}: ` : ''}${summary}`

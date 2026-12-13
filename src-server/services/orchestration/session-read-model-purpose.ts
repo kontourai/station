@@ -68,6 +68,8 @@ export interface SessionReadModelReadOptions {
    * readability and ephemeral checks as the full read.
    */
   threadIds?: readonly string[];
+  /** Return at most this many of the newest readable sessions by creation. */
+  newestLimit?: number;
   /** Select Sessions from the ordinary inventory after refresh, before projections. */
   selectThreadIds?: (
     canList: (threadId: string) => boolean,

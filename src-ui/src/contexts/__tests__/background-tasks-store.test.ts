@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { selectSessionInventoryLiveNow } from '../../components/chat-dock/sessionInventoryLiveProjection';
+import { recordEventPosition } from '../../hooks/orchestration/streamPosition';
 import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
@@ -825,6 +826,1453 @@ describe('reconcileBackgroundTasksSnapshot', () => {
     expect(state.entries['task:delegate-3']).toMatchObject({
       state: 'stopped',
       endedAt: Date.parse('2026-07-29T00:05:00.000Z'),
+    });
+  });
+
+  // The dock's chip reads this entry: a delegate whose latest reply stopped at
+  // the output limit keeps the fact, on a card seeded finished and on one the
+  // client saw running and the snapshot then settles.
+  test('a delegate whose latest reply was cut off carries cutOff on its card, seeded or settled by a snapshot', () => {
+    const session = (threadId: string, cutOff: boolean) => ({
+      provider: 'claude',
+      threadId,
+      status: 'ready',
+      hasActiveTurn: false,
+      createdAt: '2026-09-24T00:00:00.000Z',
+      lastEventAt: '2026-09-24T00:00:03.000Z',
+      displayTitle: 'Explore files',
+      delegation: { taskId: threadId, parentTaskId: 'chat-1' },
+      childWork: {
+        asChild: {
+          producer: 'station-delegate' as const,
+          reporterThreadId: threadId,
+          childId: threadId,
+          status: 'completed' as const,
+          ...(cutOff ? { cutOff: true as const } : {}),
+          parent: { taskId: 'chat-1' },
+          startedAt: '2026-09-24T00:00:00.000Z',
+          endedAt: '2026-09-24T00:00:03.000Z',
+          controls: { stop: 'delegate-interrupt' as const },
+        },
+      },
+    });
+    const seeded = reconcileBackgroundTasksSnapshot(
+      createEmptyBackgroundTasksState(),
+      payload([session('task:cut', true), session('task:whole', false)]),
+    );
+    expect(seeded.entries['task:cut']).toMatchObject({
+      state: 'completed',
+      cutOff: true,
+    });
+    expect(seeded.entries['task:whole']).not.toHaveProperty('cutOff');
+
+    let live = ingestBackgroundTaskEvent(
+      createEmptyBackgroundTasksState(),
+      event('session.started', {
+        threadId: 'task:live',
+        sessionId: 'task:live',
+        metadata: { taskId: 'task:live', parentTaskId: 'chat-1' },
+      }),
+    );
+    live = reconcileBackgroundTasksSnapshot(
+      live,
+      payload([session('task:live', true)]),
+    );
+    expect(live.entries['task:live']).toMatchObject({
+      state: 'completed',
+      cutOff: true,
+    });
+  });
+
+  // The live order the UI sees: the delegate's own terminal event reaches the
+  // store first and closes its card, and the summary arrives after. The card
+  // must read the cut-off from the terminal event (or the summary), and a
+  // later whole reply must not inherit it.
+  describe('a delegate card across its live terminal event, summary and reopen', () => {
+    const THREAD = 'task:live-delegate';
+    const opened = () =>
+      ingestBackgroundTaskEvent(
+        createEmptyBackgroundTasksState(),
+        event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        }),
+      );
+    const summary = (cutOff: boolean) =>
+      payload([
+        {
+          provider: 'claude',
+          threadId: THREAD,
+          status: 'ready',
+          hasActiveTurn: false,
+          lastEventAt: '2026-07-29T00:05:00.000Z',
+          delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          childWork: {
+            asChild: {
+              producer: 'station-delegate' as const,
+              reporterThreadId: THREAD,
+              childId: THREAD,
+              status: 'completed' as const,
+              ...(cutOff ? { cutOff: true as const } : {}),
+              parent: { taskId: 'chat-1' },
+              controls: { stop: 'delegate-interrupt' as const },
+            },
+          },
+        },
+      ]);
+
+    test('the terminal event that stopped at the output limit closes the card as cut off, and the summary keeps it', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({
+        state: 'completed',
+        cutOff: true,
+      });
+      state = reconcileBackgroundTasksSnapshot(state, summary(true));
+      expect(state.entries[THREAD]).toMatchObject({
+        state: 'completed',
+        cutOff: true,
+      });
+    });
+
+    test('a terminal event with an ordinary finish leaves the card whole, and an authoritative summary corrects it either way', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'stop',
+        }),
+      );
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      // The summary says the reply was cut off after all: it wins.
+      state = reconcileBackgroundTasksSnapshot(state, summary(true));
+      expect(state.entries[THREAD]).toMatchObject({ cutOff: true });
+      // And the reverse: a later summary that says whole clears it.
+      state = reconcileBackgroundTasksSnapshot(state, summary(false));
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+    });
+
+    test('a later turn that finishes whole does not inherit the earlier cut-off, by event or by snapshot reopen', () => {
+      let state = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      state = ingestBackgroundTaskEvent(
+        state,
+        event('turn.started', { threadId: THREAD, turnId: 't2', prompt: 'go' }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({ state: 'running' });
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      state = ingestBackgroundTaskEvent(
+        state,
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't2',
+          finishReason: 'stop',
+        }),
+      );
+      expect(state.entries[THREAD]).toMatchObject({ state: 'completed' });
+      expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+
+      // The snapshot reopen path: a settled cut-off card the summary says is
+      // running again.
+      let reopened = ingestBackgroundTaskEvent(
+        opened(),
+        event('turn.completed', {
+          threadId: THREAD,
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        }),
+      );
+      reopened = reconcileBackgroundTasksSnapshot(
+        reopened,
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          },
+        ]),
+      );
+      expect(reopened.entries[THREAD]).toMatchObject({ state: 'running' });
+      expect(reopened.entries[THREAD]).not.toHaveProperty('cutOff');
+    });
+
+    test.each([
+      ['a stop (turn.aborted)', 'turn.aborted', 'stopped'],
+      ['a failure (runtime.error)', 'runtime.error', 'failed'],
+    ])(
+      '%s after a cut-off reply never reads as cut off',
+      (_name, method, state) => {
+        const cut = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        expect(cut.entries[THREAD]).toMatchObject({ cutOff: true });
+        // A cut-off card the engine then fails or is stopped on: it reopens as a
+        // new turn first, as the live order goes.
+        const reopened = ingestBackgroundTaskEvent(
+          cut,
+          event('turn.started', {
+            threadId: THREAD,
+            turnId: 't2',
+            prompt: 'go',
+          }),
+        );
+        const ended = ingestBackgroundTaskEvent(
+          reopened,
+          event(method, { threadId: THREAD, turnId: 't2' }),
+        );
+        expect(ended.entries[THREAD]).toMatchObject({ state });
+        expect(ended.entries[THREAD]).not.toHaveProperty('cutOff');
+        // And a terminal event straight onto a fresh running card, with no
+        // earlier cut-off reply to clear.
+        const direct = ingestBackgroundTaskEvent(
+          opened(),
+          event(method, { threadId: THREAD, turnId: 't1' }),
+        );
+        expect(direct.entries[THREAD]).toMatchObject({ state });
+        expect(direct.entries[THREAD]).not.toHaveProperty('cutOff');
+      },
+    );
+
+    // A host from before the nested flag reports the cut-off only as the
+    // summary's own `lastTurnCutOff`; its `asChild` carries none.
+    describe('a host from before the nested cut-off flag', () => {
+      const olderSummary = (lastTurnCutOff: boolean) => {
+        const [row] = summary(false).sessions;
+        return payload([
+          {
+            ...row!,
+            ...(lastTurnCutOff
+              ? { lastTurnCutOff: 'max-tokens' as const }
+              : {}),
+          },
+        ]);
+      };
+
+      test('its summary keeps a live cut-off, seeds one, and settles a running card with it', () => {
+        const live = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        const kept = reconcileBackgroundTasksSnapshot(live, olderSummary(true));
+        expect(kept.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+        const seeded = reconcileBackgroundTasksSnapshot(
+          createEmptyBackgroundTasksState(),
+          olderSummary(true),
+        );
+        expect(seeded.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+        const settled = reconcileBackgroundTasksSnapshot(
+          opened(),
+          olderSummary(true),
+        );
+        expect(settled.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+        });
+      });
+
+      test('its ordinary completed summary still clears a prior flag', () => {
+        const live = ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+          }),
+        );
+        const cleared = reconcileBackgroundTasksSnapshot(
+          live,
+          olderSummary(false),
+        );
+        expect(cleared.entries[THREAD]).toMatchObject({ state: 'completed' });
+        expect(cleared.entries[THREAD]).not.toHaveProperty('cutOff');
+      });
+    });
+
+    // A stop or failure that happened while the stream was down: the
+    // replacement snapshot is the first thing that says so.
+    describe('a later terminal outcome missed during a disconnect', () => {
+      const endedSummary = (
+        status: 'cancelled' | 'failed' | 'unresolved',
+        endedAt: string | undefined,
+      ) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'ready',
+            hasActiveTurn: false,
+            lastEventAt: '2026-07-29T00:09:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            childWork: {
+              asChild: {
+                producer: 'station-delegate' as const,
+                reporterThreadId: THREAD,
+                childId: THREAD,
+                status,
+                ...(endedAt ? { endedAt } : {}),
+                parent: { taskId: 'chat-1' },
+                controls: { stop: 'delegate-interrupt' as const },
+              },
+            },
+          },
+        ]);
+      const cutOffCard = () =>
+        ingestBackgroundTaskEvent(
+          opened(),
+          event('turn.completed', {
+            threadId: THREAD,
+            turnId: 't1',
+            finishReason: 'max-tokens',
+            createdAt: '2026-07-29T00:05:00.000Z',
+          }),
+        );
+
+      test.each([
+        ['cancelled', 'stopped'],
+        ['failed', 'failed'],
+      ] as const)(
+        'a newer %s snapshot replaces the completed cut-off card, at its recorded time',
+        (status, state) => {
+          const next = reconcileBackgroundTasksSnapshot(
+            cutOffCard(),
+            endedSummary(status, '2026-07-29T00:08:00.000Z'),
+          );
+          expect(next.entries[THREAD]).toMatchObject({
+            state,
+            endedAt: Date.parse('2026-07-29T00:08:00.000Z'),
+          });
+          expect(next.entries[THREAD]).not.toHaveProperty('cutOff');
+        },
+      );
+
+      test('an older, undated or unresolved snapshot leaves the card as it was', () => {
+        for (const summaryPayload of [
+          endedSummary('cancelled', '2026-07-29T00:01:00.000Z'),
+          endedSummary('cancelled', undefined),
+          endedSummary('unresolved', '2026-07-29T00:08:00.000Z'),
+        ]) {
+          const next = reconcileBackgroundTasksSnapshot(
+            cutOffCard(),
+            summaryPayload,
+          );
+          expect(next.entries[THREAD]).toMatchObject({
+            state: 'completed',
+            cutOff: true,
+          });
+        }
+      });
+    });
+  });
+
+  // One rule for a delegate card and a terminal fact (see
+  // `reconcileDelegateTerminal`). The table is prior card state x incoming
+  // fact x time order; the expected label is read off the rule, not the code:
+  //   running card              -> takes any definitive fact, whatever its time
+  //   terminal card (end T)     -> a snapshot fact strictly newer than T
+  //                                replaces status, end and flag; an older one
+  //                                is rejected; an equal one confirms the card
+  //                                (the live mapping already agrees) and may
+  //                                add a cut-off but never clear one
+  //   undated completed fact    -> may only correct a completed card's flag
+  //   deferred retriable error  -> never settles a card
+  //   cancelled completion      -> a live stop: settles a running card only
+  describe('delegate card x terminal fact x time order', () => {
+    const THREAD = 'task:table-delegate';
+    const END = '2026-07-29T00:05:00.000Z';
+    const TIMES = {
+      older: '2026-07-29T00:01:00.000Z',
+      equal: END,
+      newer: '2026-07-29T00:08:00.000Z',
+      undated: undefined,
+    } as const;
+    type Order = keyof typeof TIMES;
+    const ORDERS: Order[] = ['older', 'equal', 'newer', 'undated'];
+
+    const label = (card: { state: string; cutOff?: true }) =>
+      card.state === 'completed'
+        ? card.cutOff
+          ? 'Cut off'
+          : 'Run finished'
+        : card.state === 'failed'
+          ? 'Failed'
+          : card.state === 'stopped'
+            ? 'Stopped'
+            : card.state === 'running'
+              ? 'Running'
+              : // An unexpected state must show as itself, never as Running.
+                `unexpected state: ${card.state}`;
+
+    const opened = () =>
+      ingestBackgroundTaskEvent(
+        createEmptyBackgroundTasksState(),
+        event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        }),
+      );
+    const live = (
+      state: ReturnType<typeof opened>,
+      method: string,
+      fields: Record<string, unknown> = {},
+      createdAt = END,
+    ) =>
+      ingestBackgroundTaskEvent(
+        state,
+        event(method, { threadId: THREAD, turnId: 't1', createdAt, ...fields }),
+      );
+    // Every prior card waits on turn t1 (what `live` stamps by default), so
+    // each table row runs under the identity rule: the event is for the turn
+    // the card waits on.
+    const started = () => live(opened(), 'turn.started', { prompt: 'go' });
+    const PRIORS: Record<string, () => ReturnType<typeof opened>> = {
+      running: started,
+      completed: () =>
+        live(started(), 'turn.completed', { finishReason: 'stop' }),
+      'completed cut off': () =>
+        live(started(), 'turn.completed', { finishReason: 'max-tokens' }),
+      failed: () => live(started(), 'runtime.error', { message: 'boom' }),
+      stopped: () => live(started(), 'turn.aborted'),
+    };
+    const summaryFor = (
+      status: 'completed' | 'cancelled' | 'failed',
+      cutOff: boolean,
+      endedAt: string | undefined,
+    ) =>
+      payload([
+        {
+          provider: 'claude',
+          threadId: THREAD,
+          status: 'ready',
+          hasActiveTurn: false,
+          lastEventAt: '2026-07-29T00:09:00.000Z',
+          delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+          childWork: {
+            asChild: {
+              producer: 'station-delegate' as const,
+              reporterThreadId: THREAD,
+              childId: THREAD,
+              status,
+              ...(cutOff ? { cutOff: true as const } : {}),
+              ...(endedAt ? { endedAt } : {}),
+              parent: { taskId: 'chat-1' },
+              controls: { stop: 'delegate-interrupt' as const },
+            },
+          },
+        },
+      ]);
+    const FACTS = {
+      'completed whole': ['completed', false, 'Run finished'],
+      'completed cut off': ['completed', true, 'Cut off'],
+      stopped: ['cancelled', false, 'Stopped'],
+      failed: ['failed', false, 'Failed'],
+    } as const;
+
+    const snapshotCases = Object.keys(PRIORS).flatMap((prior) =>
+      Object.keys(FACTS).flatMap((fact) =>
+        ORDERS.map((order) => [prior, fact, order] as const),
+      ),
+    );
+    test.each(snapshotCases)(
+      '%s card + %s snapshot, %s',
+      (prior, fact, order) => {
+        const [status, cutOff, factLabel] = FACTS[fact as keyof typeof FACTS];
+        const before = PRIORS[prior]!();
+        const priorLabel = label(before.entries[THREAD]!);
+        const after = reconcileBackgroundTasksSnapshot(
+          before,
+          summaryFor(status, cutOff, TIMES[order]),
+        );
+        const card = after.entries[THREAD]!;
+        let expected: string;
+        if (prior === 'running') expected = factLabel;
+        else if (order === 'newer') expected = factLabel;
+        else if (
+          order === 'undated' &&
+          status === 'completed' &&
+          (priorLabel === 'Run finished' || priorLabel === 'Cut off')
+        )
+          expected = factLabel; // the compatible flag correction
+        else if (
+          order === 'equal' &&
+          factLabel === 'Cut off' &&
+          priorLabel === 'Run finished'
+        )
+          expected = factLabel; // an equal-time fact may add a cut-off
+        else expected = priorLabel; // ... but never clear one
+        expect(label(card)).toBe(expected);
+        // The recorded end follows an accepted newer fact and never moves back.
+        if (prior !== 'running' && order === 'newer')
+          expect(card.endedAt).toBe(Date.parse(TIMES.newer));
+        if (prior !== 'running' && (order === 'older' || order === 'equal'))
+          expect(card.endedAt).toBe(Date.parse(END));
+      },
+    );
+
+    const liveCases = Object.keys(PRIORS).flatMap((prior) =>
+      (['older', 'equal', 'newer'] as const).flatMap((order) =>
+        (
+          [
+            'deferred retriable error',
+            'cancelled completion',
+            'completion of another turn',
+            'process-level error',
+          ] as const
+        ).map((fact) => [prior, fact, order] as const),
+      ),
+    );
+    test.each(liveCases)('%s card + live %s, %s', (prior, fact, order) => {
+      const before = PRIORS[prior]!();
+      const priorLabel = label(before.entries[THREAD]!);
+      const after =
+        fact === 'deferred retriable error'
+          ? live(
+              before,
+              'runtime.error',
+              { provider: 'codex', retriable: true, message: 'retrying' },
+              TIMES[order],
+            )
+          : fact === 'cancelled completion'
+            ? live(
+                before,
+                'turn.completed',
+                { finishReason: 'cancelled' },
+                TIMES[order],
+              )
+            : fact === 'completion of another turn'
+              ? live(
+                  before,
+                  'turn.completed',
+                  { turnId: 't0', finishReason: 'max-tokens' },
+                  TIMES[order],
+                )
+              : live(
+                  before,
+                  'runtime.error',
+                  { turnId: undefined, message: 'the engine process died' },
+                  TIMES[order],
+                );
+      // The card settles only for its own turn: a cancelled completion stops
+      // a running card, a process-level error fails a running one (the
+      // process died under it); nothing else changes anything.
+      const expected =
+        prior === 'running' && fact === 'cancelled completion'
+          ? 'Stopped'
+          : prior === 'running' && fact === 'process-level error'
+            ? 'Failed'
+            : priorLabel;
+      expect(label(after.entries[THREAD]!)).toBe(expected);
+      // The facts that change nothing leave the very same card.
+      if (
+        fact === 'deferred retriable error' ||
+        fact === 'completion of another turn' ||
+        (fact === 'process-level error' && prior !== 'running')
+      )
+        expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+    });
+
+    // A terminal runtime.error still settles a running card as failed; only a
+    // deferred retriable one (Codex, will retry) does not.
+    test('a terminal runtime.error settles a running card as failed', () => {
+      for (const fields of [
+        { provider: 'codex', retriable: false },
+        { provider: 'claude', retriable: true },
+      ])
+        expect(
+          label(live(opened(), 'runtime.error', fields).entries[THREAD]!),
+        ).toBe('Failed');
+    });
+
+    // A live terminal event settles a card only for the turn and invocation
+    // it waits on (the card opened by turn t2, invocation inv-2).
+    describe('live terminal event x identity, on a card waiting on t2/inv-2', () => {
+      const waiting = () =>
+        live(opened(), 'turn.started', {
+          turnId: 't2',
+          invocationId: 'inv-2',
+          prompt: 'go',
+        });
+      const EVENTS = {
+        'completed whole': [
+          'turn.completed',
+          { finishReason: 'stop' },
+          'completed',
+          false,
+        ],
+        'completed cut off': [
+          'turn.completed',
+          { finishReason: 'max-tokens' },
+          'completed',
+          true,
+        ],
+        aborted: ['turn.aborted', {}, 'stopped', false],
+        'attributed error': [
+          'runtime.error',
+          { message: 'boom' },
+          'failed',
+          false,
+        ],
+      } as const;
+      const IDENTITIES = {
+        'same turn and invocation': [
+          { turnId: 't2', invocationId: 'inv-2' },
+          true,
+        ],
+        'another turn': [{ turnId: 't1', invocationId: 'inv-2' }, false],
+        'another invocation of the same turn id': [
+          { turnId: 't2', invocationId: 'inv-1' },
+          false,
+        ],
+        'no invocation on the event': [{ turnId: 't2' }, false],
+      } as const;
+      const cases = Object.keys(EVENTS).flatMap((kind) =>
+        Object.keys(IDENTITIES).map((who) => [kind, who] as const),
+      );
+      test.each(cases)('%s from %s', (kind, who) => {
+        const [method, fields, state, cutOff] =
+          EVENTS[kind as keyof typeof EVENTS];
+        const [identity, settles] = IDENTITIES[who as keyof typeof IDENTITIES];
+        const before = waiting();
+        const after = live(before, method, { ...fields, ...identity });
+        if (settles) {
+          expect(after.entries[THREAD]).toMatchObject({ state });
+          expect(after.entries[THREAD]?.cutOff === true).toBe(cutOff);
+        } else {
+          // Not this turn's: the very same card, still running.
+          expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+          expect(after.entries[THREAD]?.state).toBe('running');
+        }
+      });
+
+      test('a steer with no invocation keeps the invocation the card waits on, and a process exit still stops it', () => {
+        let state = live(waiting(), 'turn.started', {
+          turnId: 't2',
+          inputKind: 'steer',
+          prompt: 'steer',
+        });
+        expect(state.entries[THREAD]).toMatchObject({
+          turnId: 't2',
+          invocationId: 'inv-2',
+        });
+        const late = live(state, 'turn.completed', {
+          turnId: 't2',
+          invocationId: 'inv-1',
+          finishReason: 'max-tokens',
+        });
+        expect(late.entries[THREAD]?.state).toBe('running');
+        state = ingestBackgroundTaskEvent(
+          state,
+          event('session.exited', { threadId: THREAD, createdAt: END }),
+        );
+        expect(state.entries[THREAD]?.state).toBe('stopped');
+      });
+    });
+
+    // The summary now names the terminal fact's turn and the running turn
+    // (`lastTurnTerminalTurnId`, `activeTurnId`). With identity present it
+    // orders, never a timestamp; without it (an older host) time is the
+    // fallback, as the table above covers.
+    describe('a summary that carries turn identity', () => {
+      const identified = (
+        status: 'completed' | 'cancelled' | 'failed',
+        cutOff: boolean,
+        endedAt: string | undefined,
+        turnId: string,
+        invocationId?: string,
+      ) => {
+        const base = summaryFor(status, cutOff, endedAt);
+        return payload([
+          {
+            ...base.sessions[0]!,
+            lastTurnTerminalTurnId: turnId,
+            ...(invocationId
+              ? { lastTurnTerminalInvocationId: invocationId }
+              : {}),
+          },
+        ]);
+      };
+      const runningWith = (turnId: string, invocationId?: string) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            activeTurnId: turnId,
+            ...(invocationId ? { activeInvocationId: invocationId } : {}),
+          },
+        ]);
+      const cutOffA = () =>
+        live(
+          live(opened(), 'turn.started', {
+            turnId: 'a',
+            invocationId: 'inv-a',
+            prompt: 'go',
+          }),
+          'turn.completed',
+          {
+            turnId: 'a',
+            invocationId: 'inv-a',
+            finishReason: 'max-tokens',
+          },
+          '2026-07-29T00:10:00.000Z',
+        );
+
+      // Re-check 6, counterexample 1: a host clock that stepped backward
+      // stamps B's whole reply no later than A's cut-off. Identity says B is
+      // the later turn.
+      test.each([
+        ['earlier', '2026-07-29T00:08:00.000Z'],
+        ['equal', '2026-07-29T00:10:00.000Z'],
+      ])(
+        'a later turn’s whole reply at an %s end time replaces the previous turn’s Cut off',
+        (_name, endedAt) => {
+          const before = cutOffA();
+          expect(label(before.entries[THREAD]!)).toBe('Cut off');
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            identified('completed', false, endedAt, 'b', 'inv-b'),
+          );
+          expect(label(after.entries[THREAD]!)).toBe('Run finished');
+          expect(after.entries[THREAD]).toMatchObject({
+            turnId: 'b',
+            invocationId: 'inv-b',
+            endedAt: Date.parse(endedAt),
+          });
+        },
+      );
+
+      // Re-check 6, counterexample 2: the snapshot is taken while B runs. The
+      // card reopens waiting on B, so B's live completion settles it.
+      test('a snapshot taken during the next turn reopens the card waiting on that turn, so its live completion settles it', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          cutOffA(),
+          runningWith('b', 'inv-b'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+          invocationId: 'inv-b',
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        // A's delayed completion is still not the card's.
+        const stale = live(state, 'turn.completed', {
+          turnId: 'a',
+          invocationId: 'inv-a',
+          finishReason: 'stop',
+        });
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = live(
+          state,
+          'turn.completed',
+          { turnId: 'b', invocationId: 'inv-b', finishReason: 'max-tokens' },
+          '2026-07-29T00:12:00.000Z',
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Cut off');
+      });
+
+      test('a snapshot without an active identity (an older host) reopens the card with none, so a live completion still settles it', () => {
+        const [row] = runningWith('b').sessions;
+        const { activeTurnId: _named, ...older } = row!;
+        let state = reconcileBackgroundTasksSnapshot(
+          cutOffA(),
+          payload([older]),
+        );
+        expect(state.entries[THREAD]).toMatchObject({ state: 'running' });
+        expect(state.entries[THREAD]?.turnId).toBeUndefined();
+        state = live(
+          state,
+          'turn.completed',
+          { turnId: 'b', finishReason: 'stop' },
+          '2026-07-29T00:12:00.000Z',
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      test('a running card learns the turn the host says is running', () => {
+        const waitingOnA = live(opened(), 'turn.started', {
+          turnId: 'a',
+          prompt: 'go',
+        });
+        const state = reconcileBackgroundTasksSnapshot(
+          waitingOnA,
+          runningWith('b'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+        });
+      });
+
+      test('a same-turn whole summary corrects the card’s cut-off, and a same-turn cut-off summary sets it', () => {
+        const cut = cutOffA();
+        const whole = reconcileBackgroundTasksSnapshot(
+          cut,
+          identified('completed', false, undefined, 'a', 'inv-a'),
+        );
+        expect(label(whole.entries[THREAD]!)).toBe('Run finished');
+        const wholeCard = live(
+          live(opened(), 'turn.started', { turnId: 'a', prompt: 'go' }),
+          'turn.completed',
+          { turnId: 'a', finishReason: 'stop' },
+        );
+        const set = reconcileBackgroundTasksSnapshot(
+          wholeCard,
+          identified('completed', true, undefined, 'a'),
+        );
+        expect(label(set.entries[THREAD]!)).toBe('Cut off');
+      });
+
+      // Prior card state x incoming fact x identity. The card waits on t1;
+      // `t1` is the same turn, `t2` a later one. Time plays no part: the
+      // fact is dated EARLIER than the card's end in every row.
+      const PRIORS_ID = ['completed', 'completed cut off', 'failed', 'stopped'];
+      const FACTS_ID = {
+        'completed whole': ['completed', false, 'Run finished'],
+        'completed cut off': ['completed', true, 'Cut off'],
+        stopped: ['cancelled', false, 'Stopped'],
+        failed: ['failed', false, 'Failed'],
+      } as const;
+      const idCases = PRIORS_ID.flatMap((prior) =>
+        Object.keys(FACTS_ID).flatMap((fact) =>
+          (['t1', 't2'] as const).map((turn) => [prior, fact, turn] as const),
+        ),
+      );
+      test.each(idCases)(
+        '%s card + %s summary for %s, dated before the card’s end',
+        (prior, fact, turn) => {
+          const [status, cutOff, factLabel] =
+            FACTS_ID[fact as keyof typeof FACTS_ID];
+          const before = PRIORS[prior]!();
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            identified(status, cutOff, '2026-07-29T00:01:00.000Z', turn),
+          );
+          // The host's account of the same turn corrects the card; a different
+          // (later) turn replaces it. Either way the fact's label wins.
+          expect(label(after.entries[THREAD]!)).toBe(factLabel);
+          expect(after.entries[THREAD]?.turnId).toBe(turn);
+        },
+      );
+
+      test('a running prior card + a summary naming the terminal turn settles with that identity', () => {
+        const after = reconcileBackgroundTasksSnapshot(
+          PRIORS.running!(),
+          identified('completed', true, '2026-07-29T00:01:00.000Z', 't1'),
+        );
+        expect(label(after.entries[THREAD]!)).toBe('Cut off');
+        expect(after.entries[THREAD]?.turnId).toBe('t1');
+      });
+    });
+
+    // Identity says "same" or "different", never "earlier" or "later". The
+    // host's own order does: a card records the global sequence of the fact it
+    // last took (the live frame id, or a summary's sequence), and a fact with
+    // a lower one never changes it.
+    describe('a summary that carries the host sequence', () => {
+      const liveAt = (
+        state: ReturnType<typeof opened>,
+        method: string,
+        sequence: number,
+        fields: Record<string, unknown> = {},
+        createdAt = END,
+      ) => {
+        const frame = event(method, {
+          threadId: THREAD,
+          turnId: 't1',
+          createdAt,
+          ...fields,
+        });
+        recordEventPosition(frame, sequence);
+        return ingestBackgroundTaskEvent(state, frame);
+      };
+      const sequenced = (
+        status: 'completed' | 'cancelled' | 'failed',
+        cutOff: boolean,
+        turnId: string,
+        sequence: number | undefined,
+        endedAt = '2026-07-29T00:01:00.000Z',
+      ) => {
+        const base = summaryFor(status, cutOff, endedAt);
+        return payload([
+          {
+            ...base.sessions[0]!,
+            lastTurnTerminalTurnId: turnId,
+            ...(sequence !== undefined
+              ? { lastTurnTerminalSequence: sequence }
+              : {}),
+          },
+        ]);
+      };
+      const runningAt = (turnId: string, sequence: number | undefined) =>
+        payload([
+          {
+            provider: 'claude',
+            threadId: THREAD,
+            status: 'running',
+            hasActiveTurn: true,
+            createdAt: '2026-07-29T00:06:00.000Z',
+            delegation: { taskId: THREAD, parentTaskId: 'chat-1' },
+            activeTurnId: turnId,
+            ...(sequence !== undefined ? { activeTurnSequence: sequence } : {}),
+          },
+        ]);
+      // Turn t1 starts at sequence 100 and the card settles at 110.
+      const startedAt100 = () =>
+        liveAt(opened(), 'turn.started', 100, { prompt: 'go' });
+      const settledAt110 = (method: string, fields = {}) =>
+        liveAt(startedAt100(), method, 110, fields);
+      const SEQ_PRIORS: Record<string, () => ReturnType<typeof opened>> = {
+        completed: () =>
+          settledAt110('turn.completed', { finishReason: 'stop' }),
+        'completed cut off': () =>
+          settledAt110('turn.completed', { finishReason: 'max-tokens' }),
+        failed: () => settledAt110('runtime.error', { message: 'boom' }),
+        stopped: () => settledAt110('turn.aborted'),
+      };
+
+      // Re-check 7, counterexample 1: turn B finished whole; an older summary
+      // (taken when A had finished at the output limit) arrives afterwards.
+      // Identity alone sees "different turn" and would restore the Cut off.
+      test('an older summary of the previous turn’s Cut off does not restore it after a later turn finished', () => {
+        let state = liveAt(opened(), 'turn.started', 10, {
+          turnId: 'a',
+          prompt: 'go',
+        });
+        state = liveAt(state, 'turn.completed', 11, {
+          turnId: 'a',
+          finishReason: 'max-tokens',
+        });
+        state = liveAt(state, 'turn.started', 20, {
+          turnId: 'b',
+          prompt: 'again',
+        });
+        state = liveAt(state, 'turn.completed', 21, {
+          turnId: 'b',
+          finishReason: 'stop',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+        const after = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 'a', 11),
+        );
+        expect(after.entries[THREAD]).toBe(state.entries[THREAD]);
+        expect(label(after.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      // Re-check 7, counterexample 2: an older running snapshot (taken during
+      // turn B) arrives after B finished. It must not reopen the card.
+      test('an older running summary does not reopen a card after the turn it names finished', () => {
+        let state = liveAt(opened(), 'turn.started', 20, {
+          turnId: 'b',
+          prompt: 'go',
+        });
+        state = liveAt(state, 'turn.completed', 21, {
+          turnId: 'b',
+          finishReason: 'max-tokens',
+        });
+        const after = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('b', 20),
+        );
+        expect(after.entries[THREAD]).toBe(state.entries[THREAD]);
+        expect(label(after.entries[THREAD]!)).toBe('Cut off');
+        // A newer running summary (a later turn started) does reopen it.
+        const reopened = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('c', 30),
+        );
+        expect(reopened.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'c',
+          sequence: 30,
+        });
+      });
+
+      // Re-check 8, finding 1: global sequences restart in a replacement event
+      // store. The event stream names its epoch; a card compares sequences only
+      // within the epoch they were recorded in.
+      test('a replacement store’s lower sequences apply after the stream epoch changes', () => {
+        const SRC = 'http://epoch.test';
+        const store = new BackgroundTasksStore();
+        store.setStreamEpoch(SRC, 'epoch-1');
+        const feed = (method: string, seq: number, fields = {}) => {
+          const frame = event(method, {
+            threadId: THREAD,
+            createdAt: END,
+            ...fields,
+          });
+          recordEventPosition(frame, seq);
+          store.ingest(frame, SRC);
+        };
+        feed('session.started', 8, {
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        });
+        feed('turn.started', 9, { turnId: 'b', prompt: 'go' });
+        feed('turn.completed', 10, { turnId: 'b', finishReason: 'stop' });
+        expect(label(store.getSnapshot(SRC).entries[THREAD]!)).toBe(
+          'Run finished',
+        );
+        // Same epoch: an older summary is rejected.
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), SRC);
+        expect(label(store.getSnapshot(SRC).entries[THREAD]!)).toBe(
+          'Run finished',
+        );
+        // A replacement store: its numbering restarted, and the same Session's
+        // authoritative summary sits at 6.
+        store.setStreamEpoch(SRC, 'epoch-2');
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), SRC);
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          turnId: 'a',
+          cutOff: true,
+          sequence: 6,
+          sequenceEpoch: 'epoch-2',
+        });
+        // A live start above the new store's 6 but below the old store's 10
+        // applies too, rather than being rejected against the old number.
+        feed('turn.started', 7, { turnId: 'c', prompt: 'again' });
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'c',
+        });
+      });
+
+      test('a sequence recorded in another epoch counts as absent', () => {
+        const SRC = 'http://epoch-absent.test';
+        const store = new BackgroundTasksStore();
+        store.setStreamEpoch(SRC, 'epoch-1');
+        const frame = event('session.started', {
+          threadId: THREAD,
+          sessionId: THREAD,
+          metadata: { taskId: THREAD, parentTaskId: 'chat-1' },
+        });
+        recordEventPosition(frame, 500);
+        store.ingest(frame, SRC);
+        const started = event('turn.started', {
+          threadId: THREAD,
+          turnId: 'b',
+        });
+        recordEventPosition(started, 501);
+        store.ingest(started, SRC);
+        expect(store.getSnapshot(SRC).entries[THREAD]?.sequence).toBe(501);
+        store.setStreamEpoch(SRC, 'epoch-2');
+        expect(store.getSnapshot(SRC).entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+        });
+        expect(store.getSnapshot(SRC).entries[THREAD]).not.toHaveProperty(
+          'sequence',
+        );
+      });
+
+      // Re-check 9, follow-up: a first snapshot from a peer Station names its
+      // epoch before it is applied. The new partition must start from that
+      // peer's open chats, not the host's, or the finished row of an open peer
+      // parent is dropped as if its chat were closed.
+      test('naming a peer partition’s epoch first keeps that peer’s open chats', () => {
+        const store = new BackgroundTasksStore();
+        const binding = {
+          version: 1,
+          environmentId: 'peer-env',
+          stationName: 'Peer',
+          affinity: {
+            kind: 'peer',
+            sourceEnvironmentId: 'host-env',
+            sourceConnectionId: 'device',
+            principalNamespace: 'delegation',
+          },
+        } as never;
+        const peer = {
+          binding,
+          runtimeKey: 'peer-runtime',
+          targetApiBase: 'https://peer.example.test',
+          isCurrent: () => true,
+        } as never;
+        store.retainChat('host-chat');
+        store.retainChat('peer-parent', binding);
+        store.setStreamEpoch(peer, 'peer-epoch-1');
+        store.reconcileSnapshot(sequenced('completed', true, 'a', 6), peer);
+        expect(store.getSnapshot(peer).entries[THREAD]).toBeUndefined();
+        // The snapshot's own parent ('chat-1') is not open here; the point is
+        // the partition's open chats are the peer's.
+        expect(
+          Object.keys(store.getSnapshot(peer).openChatThreads ?? {}),
+        ).toEqual(['peer-parent']);
+      });
+
+      // Re-check 8, finding 2: the parent chat closed; the stale terminal fact
+      // must not delete the running card or its binding.
+      test('an older terminal summary does not delete a running card or its binding after its chat closed', () => {
+        const open = liveAt(startedAt100(), 'turn.started', 120, {
+          turnId: 'b',
+          prompt: 'next',
+        });
+        const closed = {
+          ...open,
+          openChatThreads: {} as Record<string, true>,
+        };
+        const stale = reconcileBackgroundTasksSnapshot(
+          closed,
+          sequenced('completed', true, 'a', 110),
+        );
+        expect(stale.entries[THREAD]).toBe(closed.entries[THREAD]);
+        expect(stale.delegateParents[THREAD]).toBe('chat-1');
+        // A current terminal fact still cleans up the closed chat's card.
+        const current = reconcileBackgroundTasksSnapshot(
+          closed,
+          sequenced('completed', false, 'b', 130),
+        );
+        expect(current.entries[THREAD]).toBeUndefined();
+      });
+
+      // Re-check 8, finding 3: a start that arrived without a frame id leaves
+      // the card running with no sequence; a confirming summary teaches it.
+      test('a confirming running summary teaches an identified card its sequence, and a repeat without one keeps it', () => {
+        let state = live(opened(), 'turn.started', {
+          turnId: 'b',
+          prompt: 'go',
+        });
+        expect(state.entries[THREAD]?.sequence).toBeUndefined();
+        state = reconcileBackgroundTasksSnapshot(state, runningAt('b', 8));
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'running',
+          turnId: 'b',
+          sequence: 8,
+        });
+        // The same identity again, with no sequence, keeps the recorded one.
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          runningAt('b', undefined),
+        );
+        expect(state.entries[THREAD]?.sequence).toBe(8);
+        // So an older turn's terminal summary cannot replace the running card.
+        const stale = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 'a', 6),
+        );
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        // A higher sequence for the same running turn advances it.
+        state = reconcileBackgroundTasksSnapshot(state, runningAt('b', 12));
+        expect(state.entries[THREAD]?.sequence).toBe(12);
+      });
+
+      const SEQ = { lower: 50, higher: 200, absent: undefined } as const;
+      const FACTS_SEQ = {
+        'completed whole': ['completed', false, 'Run finished'],
+        'completed cut off': ['completed', true, 'Cut off'],
+        stopped: ['cancelled', false, 'Stopped'],
+        failed: ['failed', false, 'Failed'],
+      } as const;
+      const seqCases = Object.keys(SEQ_PRIORS).flatMap((prior) =>
+        Object.keys(FACTS_SEQ).flatMap((fact) =>
+          (['t1', 't2'] as const).flatMap((turn) =>
+            (['lower', 'higher', 'absent'] as const).map(
+              (order) => [prior, fact, turn, order] as const,
+            ),
+          ),
+        ),
+      );
+      // Prior card (turn t1, settled at 110) x summary fact x which turn it
+      // names x where the host ordered it. A lower sequence never changes the
+      // card; a higher one applies by identity (a different turn replaces, the
+      // same turn corrects); no sequence keeps identity's own rule.
+      test.each(seqCases)(
+        '%s card + %s summary for %s, sequence %s',
+        (prior, fact, turn, order) => {
+          const [status, cutOff, factLabel] =
+            FACTS_SEQ[fact as keyof typeof FACTS_SEQ];
+          const before = SEQ_PRIORS[prior]!();
+          const priorLabel = label(before.entries[THREAD]!);
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            sequenced(status, cutOff, turn, SEQ[order]),
+          );
+          if (order === 'lower') {
+            expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+            expect(label(after.entries[THREAD]!)).toBe(priorLabel);
+          } else {
+            expect(label(after.entries[THREAD]!)).toBe(factLabel);
+            expect(after.entries[THREAD]?.turnId).toBe(turn);
+            if (order === 'higher')
+              expect(after.entries[THREAD]?.sequence).toBe(SEQ.higher);
+          }
+        },
+      );
+
+      test.each([
+        ['lower', 50, false],
+        ['higher', 200, true],
+        ['absent', undefined, true],
+      ] as const)(
+        'a running summary with %s active sequence on a card settled at 110: reopens = %s',
+        (_order, active, reopens) => {
+          const before = SEQ_PRIORS['completed cut off']!();
+          const after = reconcileBackgroundTasksSnapshot(
+            before,
+            runningAt('t2', active),
+          );
+          if (reopens) {
+            expect(after.entries[THREAD]).toMatchObject({
+              state: 'running',
+              turnId: 't2',
+            });
+            expect(after.entries[THREAD]).not.toHaveProperty('cutOff');
+            expect(after.entries[THREAD]?.sequence).toBe(active);
+          } else {
+            expect(after.entries[THREAD]).toBe(before.entries[THREAD]);
+          }
+        },
+      );
+
+      test('a card reopened by a summary records the active turn’s sequence, so an older terminal summary is rejected after it', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          SEQ_PRIORS['completed cut off']!(),
+          runningAt('t2', 200),
+        );
+        expect(state.entries[THREAD]?.sequence).toBe(200);
+        const stale = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', true, 't1', 110),
+        );
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          sequenced('completed', false, 't2', 210),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+    });
+
+    describe('the re-check 3 probe sequences', () => {
+      test('a cut-off completion after a failure seen on an earlier reconnect replaces the failed card', () => {
+        let state = live(
+          opened(),
+          'turn.completed',
+          { finishReason: 'stop' },
+          '2026-07-29T00:00:03.000Z',
+        );
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:01:00.000Z'),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Failed');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', true, '2026-07-29T00:02:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+      });
+
+      test('a newer whole completion moves the recorded end, so a stale failure cannot replace it', () => {
+        let state = live(
+          opened(),
+          'turn.completed',
+          { finishReason: 'max-tokens' },
+          '2026-07-29T00:00:03.000Z',
+        );
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, '2026-07-29T00:02:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:01:00.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse('2026-07-29T00:02:00.000Z'),
+        });
+      });
+
+      test('a deferred Codex retry does not fail the card, and the same turn then completes', () => {
+        let state = live(opened(), 'runtime.error', {
+          provider: 'codex',
+          retriable: true,
+          message: 'will retry',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Running');
+        state = live(state, 'turn.completed', { finishReason: 'stop' });
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, END),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+      });
+
+      // The UI half of the delayed earlier-turn completion: the summary (here
+      // as an older host sends it, its flag not tied to the current turn's
+      // terminal fact) says completed whole at the very time the live
+      // cut-off completion was recorded. Missing flag evidence must not clear
+      // the confirmed cut-off. The server half is
+      // `session-summary-cut-off-turn-scope.test.ts`, through SQLite.
+      test('an equal-time whole summary leaves a confirmed cut-off, as when an earlier turn completes late', () => {
+        let state = live(opened(), 'turn.completed', {
+          finishReason: 'max-tokens',
+        });
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('completed', false, END),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse(END),
+        });
+      });
+
+      // A fallback time (the session's last event, the browser clock) shows
+      // and prunes a card but never orders it: only a host-recorded terminal
+      // time does.
+      test('an undated completed summary settles a running card at a fallback time that does not reject a dated failure', () => {
+        let state = reconcileBackgroundTasksSnapshot(
+          opened(),
+          summaryFor('completed', true, undefined),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          // Shown at the summary's last event time, 00:09:00 ...
+          endedAt: Date.parse('2026-07-29T00:09:00.000Z'),
+        });
+        expect(state.entries[THREAD]?.terminalAt).toBeUndefined();
+        // ... yet a failure the host recorded earlier than that still applies:
+        // the card has no recorded terminal time to be newer than.
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('failed', false, '2026-07-29T00:08:59.000Z'),
+        );
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'failed',
+          endedAt: Date.parse('2026-07-29T00:08:59.000Z'),
+          terminalAt: Date.parse('2026-07-29T00:08:59.000Z'),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+      });
+
+      // Re-check 5, counterexample 1: the earlier turn's output-limit
+      // completion is delayed past the current turn's start, and both are
+      // recorded at the same millisecond. Identity, not time, says which one
+      // the card is waiting on.
+      test('a delayed completion of an earlier turn does not settle a card waiting on the current turn, even at the same millisecond', () => {
+        let state = live(opened(), 'turn.started', {
+          turnId: 't1',
+          prompt: 'a',
+        });
+        state = live(state, 'turn.started', { turnId: 't2', prompt: 'b' });
+        const stale = live(state, 'turn.completed', {
+          turnId: 't1',
+          finishReason: 'max-tokens',
+        });
+        expect(stale.entries[THREAD]).toBe(state.entries[THREAD]);
+        state = live(stale, 'turn.completed', {
+          turnId: 't2',
+          finishReason: 'stop',
+        });
+        expect(state.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          endedAt: Date.parse(END),
+        });
+        expect(state.entries[THREAD]).not.toHaveProperty('cutOff');
+        // Its summary (current whole result at the same time), applied twice.
+        for (let i = 0; i < 2; i += 1)
+          state = reconcileBackgroundTasksSnapshot(
+            state,
+            summaryFor('completed', false, END),
+          );
+        expect(label(state.entries[THREAD]!)).toBe('Run finished');
+        // And a store that never saw the turns reads the same result.
+        expect(
+          label(
+            reconcileBackgroundTasksSnapshot(
+              createEmptyBackgroundTasksState(),
+              summaryFor('completed', false, END),
+            ).entries[THREAD]!,
+          ),
+        ).toBe('Run finished');
+      });
+
+      // Re-check 5, counterexample 3 (the dock half; the summary half is in
+      // session-summary-cut-off-turn-scope.test.ts through SQLite).
+      test('a process-level error after a completed cut-off turn leaves its label and end', () => {
+        const done = live(
+          live(opened(), 'turn.started', { turnId: 't1', prompt: 'go' }),
+          'turn.completed',
+          { turnId: 't1', finishReason: 'max-tokens' },
+        );
+        const after = ingestBackgroundTaskEvent(
+          done,
+          event('runtime.error', {
+            threadId: THREAD,
+            message: 'the engine process died',
+            createdAt: '2026-07-29T00:06:00.000Z',
+          }),
+        );
+        expect(after.entries[THREAD]).toBe(done.entries[THREAD]);
+        expect(after.entries[THREAD]).toMatchObject({
+          state: 'completed',
+          cutOff: true,
+          endedAt: Date.parse(END),
+        });
+      });
+
+      test('an engine cancellation completion reads stopped, and its equal-time cancelled snapshot confirms it', () => {
+        let state = live(opened(), 'turn.completed', {
+          finishReason: 'cancelled',
+        });
+        expect(label(state.entries[THREAD]!)).toBe('Stopped');
+        state = reconcileBackgroundTasksSnapshot(
+          state,
+          summaryFor('cancelled', false, END),
+        );
+        expect(label(state.entries[THREAD]!)).toBe('Stopped');
+        expect(state.entries[THREAD]).toMatchObject({
+          endedAt: Date.parse(END),
+        });
+      });
     });
   });
 

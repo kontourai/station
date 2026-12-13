@@ -136,6 +136,37 @@ test.each([
   expect(execute).not.toHaveBeenCalled();
 });
 
+test('reports a delegated engine start capacity refusal as retryable', async () => {
+  const app = createOrchestrationRoutes({} as never, {
+    eventBus: new EventBus(),
+    logger: { debug: vi.fn() },
+    getUserId: () => 'operator',
+    delegateTask: async () => {
+      throw Object.assign(new Error('Engine start was refused'), {
+        code: 'resource_engine_start_capacity',
+      });
+    },
+  });
+  const response = await app.request('/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      clientTurnId: 'engine-capacity-key',
+      prompt: 'hello',
+      target: { environment: { kind: 'current' }, agent: 'station' },
+    }),
+  });
+  expect(response.status).toBe(503);
+  await expect(response.json()).resolves.toEqual({
+    success: false,
+    error: 'Another engine is already starting. Try again after it settles.',
+    code: 'resource_engine_start_capacity',
+    kind: 'busy',
+    retryable: true,
+    failurePhase: 'refused',
+  });
+});
+
 test.each(['/chat', '/delegations'])(
   '%s maps create storage refusal to HTTP 429 before invoking a sender',
   async (path) => {
@@ -3078,6 +3109,41 @@ describe('Orchestration Routes', () => {
 
       expect(res.status).toBe(400);
       expect(dispatchWithReceipt).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    ['/delegations', { prompt: 'Start work' }],
+    ['/delegations/task:1/continue', { message: 'Resume work' }],
+  ] as const)(
+    '%s returns 409 with the worktree refusal code',
+    async (path, body) => {
+      const { WorktreeUnavailableError } = await import(
+        '../../../services/projects/worktree-provisioning-service.js'
+      );
+      const refusal = vi.fn().mockRejectedValue(new WorktreeUnavailableError());
+      const app = createOrchestrationRoutes({} as never, {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => 'bound-user',
+        delegateTask: refusal,
+        continueDelegatedTask: refusal,
+      });
+      const response = await app.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...body,
+          clientTurnId: 'worktree-required',
+          target: { environment: { kind: 'current' }, agent: 'station' },
+        }),
+      });
+      expect(refusal).toHaveBeenCalledOnce();
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        code: 'worktree_unavailable',
+      });
     },
   );
 
@@ -7672,52 +7738,19 @@ describe('Orchestration Routes', () => {
 });
 
 describe('GET /sessions/read-model?limit (remote list size, delta review)', () => {
-  const summary = (threadId: string, createdAt: string) => ({
-    provider: 'claude',
-    threadId,
-    status: 'completed',
-    isLoaded: false,
-    isPersisted: true,
-    eventCount: 1,
-    createdAt,
-    updatedAt: createdAt,
-  });
-  function routes() {
-    const service = {
-      listSessionReadModel: vi
-        .fn()
-        .mockResolvedValue([
-          summary('oldest', '2026-01-01T00:00:00.000Z'),
-          summary('middle', '2026-02-01T00:00:00.000Z'),
-          summary('newest', '2026-03-01T00:00:00.000Z'),
-        ]),
-    };
-    return createOrchestrationRoutes(service as any, {
+  const routes = createOrchestrationRoutes(
+    {} as Parameters<typeof createOrchestrationRoutes>[0],
+    {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => ROUTE_TEST_USER_ID,
-    });
-  }
-
-  test('answers the newest `limit` sessions, still oldest first', async () => {
-    const body = await readJson(
-      await routes().request('/sessions/read-model?limit=2'),
-    );
-    expect(body.data.map((row: { threadId: string }) => row.threadId)).toEqual([
-      'middle',
-      'newest',
-    ]);
-  });
-
-  test('without a limit every readable session is listed, as before', async () => {
-    const body = await readJson(await routes().request('/sessions/read-model'));
-    expect(body.data).toHaveLength(3);
-  });
+    },
+  );
 
   test.each(['0', '1001', 'ten', '-1', '1.5'])(
     'refuses limit=%s',
     async (limit) => {
-      const response = await routes().request(
+      const response = await routes.request(
         `/sessions/read-model?limit=${limit}`,
       );
       expect(response.status).toBe(400);

@@ -14,15 +14,19 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useReducer } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   type ListRefresh,
   refreshListQueries,
   useListRefresh,
 } from '../../components/refresh/ListRefresh';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import {
   openChatsStore,
   useOpenWorkChats,
@@ -36,6 +40,7 @@ import {
   dockFoldsToOneRegion,
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
+import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
   isStationReadAccessRefusal,
@@ -43,8 +48,13 @@ import {
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
-import { buildHomeWorkItems, type HomeWorkItem } from './home-view-model';
+import {
+  buildHomeWorkItems,
+  type HomeWorkItem,
+  withProjectNames,
+} from './home-view-model';
 import { useWorkFacts } from './useWorkFacts';
 import type { WorkFactsById } from './work-facts';
 import {
@@ -80,6 +90,12 @@ interface HomeWorkData {
   workLoading: boolean;
   workDegraded: boolean;
   workError: boolean;
+  /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
+  workHeld?: {
+    since: number;
+    failed: boolean;
+    failedReads?: readonly unknown[];
+  };
   retryWork: () => void;
   refreshWork: ListRefresh;
   workUpdating: boolean;
@@ -97,6 +113,16 @@ function useHomeWorkData(): HomeWorkData {
   const { namespace } = useAuthorityPersistence();
   const projectsQuery = useScopedProjectsQuery();
   const projects = projectsQuery.data ?? [];
+  const projectNames = useMemo(
+    () =>
+      new Map(
+        (projectsQuery.data ?? []).map((project) => [
+          project.slug,
+          project.name,
+        ]),
+      ),
+    [projectsQuery.data],
+  );
   const sessions = useOrchestrationSessionsQuery();
   const inventory = useConversationInventoryQuery();
   const tasks = useTasksQuery();
@@ -156,10 +182,14 @@ function useHomeWorkData(): HomeWorkData {
       remoteEnvironments,
       resolveModelLabel,
     });
-    return withConversationInventory(items, inventoryById);
+    return withProjectNames(
+      withConversationInventory(items, inventoryById),
+      projectNames,
+    );
   }, [
     agents,
     inventoryById,
+    projectNames,
     openChatItems,
     remoteEnvironments,
     resolveModelLabel,
@@ -178,6 +208,43 @@ function useHomeWorkData(): HomeWorkData {
     workItems.length === 0 &&
     !workLoading &&
     (sessions.isError || tasks.isError || inventory.isError);
+  // Rows held from an earlier answer say how old they are. A read that failed
+  // over held rows dates the rows by its own last answer; offline, by the
+  // oldest of the three.
+  const answered = [sessions, tasks, inventory].filter(
+    (query) => query.dataUpdatedAt > 0,
+  );
+  const failedOverHeld = answered.filter((query) => query.isError);
+  const workHeld =
+    workItems.length > 0 && answered.length > 0
+      ? {
+          since: Math.min(
+            ...(failedOverHeld.length ? failedOverHeld : answered).map(
+              (query) => query.dataUpdatedAt,
+            ),
+          ),
+          failed: failedOverHeld.length > 0,
+          failedReads: (
+            [
+              ['chats', sessions],
+              ['tasks', tasks],
+              ['inventory', inventory],
+            ] as const
+          ).flatMap(([id, query]) =>
+            query.isError && query.dataUpdatedAt > 0
+              ? [
+                  [
+                    id,
+                    query.dataUpdatedAt,
+                    query.error
+                      ? describeStationFailure(query.error).title
+                      : undefined,
+                  ],
+                ]
+              : [],
+          ),
+        }
+      : undefined;
   const [workRetrySeq, bumpWorkRetry] = useReducer((n: number) => n + 1, 0);
   const workQueryState = useDegradedQueryState({
     isPending: workLoading,
@@ -214,6 +281,7 @@ function useHomeWorkData(): HomeWorkData {
     workLoading,
     workDegraded: workQueryState === 'degraded',
     workError,
+    workHeld,
     retryWork: () => void refreshWork.run(true),
     refreshWork,
     workUpdating:
@@ -241,7 +309,7 @@ type CodingLayoutFor = (
   projectSlug: string | undefined,
 ) => Promise<string | null>;
 
-function createContinueWork(
+function useContinueWork(
   onNavigate: (view: NavigationView) => void,
   // #928: Activity is a region surface, not a route, so "open this session"
   // reveals the surface with the session as its intent rather than navigating
@@ -256,7 +324,12 @@ function createContinueWork(
   ) => void,
   codingLayoutFor: CodingLayoutFor,
 ) {
+  const authority = useHostRequestAuthorityScope();
+  const pending = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => pending.current?.(), []);
   return (task: HomeWorkItem) => {
+    pending.current?.();
+    const presses = pagePresses();
     if (task.conversationUpdatedAt) {
       acknowledge(task.id, task.conversationUpdatedAt, task.readVersion);
     }
@@ -286,9 +359,51 @@ function createContinueWork(
     openChatsStore.focus(detail);
     const { projectSlug } = task;
     if (!projectSlug) return;
-    void codingLayoutFor(projectSlug).then((layoutSlug) => {
-      if (layoutSlug) onNavigate({ type: 'layout', projectSlug, layoutSlug });
+    const origin = navigationStore.getSnapshot();
+    const expectedChat =
+      detail.conversationId ?? detail.sessionId ?? detail.threadId;
+    let focusedChat = origin.activeChat;
+    let dockWasOpen = origin.isDockOpen;
+    let current = true;
+    const unsubscribe = navigationStore.subscribe(() => {
+      const next = navigationStore.getSnapshot();
+      if (
+        next.pathname !== origin.pathname ||
+        next.selectedAgent !== origin.selectedAgent ||
+        next.selectedProject !== origin.selectedProject ||
+        next.selectedLayout !== origin.selectedLayout ||
+        next.selectedProjectLayout !== origin.selectedProjectLayout ||
+        next.activeConversation !== origin.activeConversation ||
+        next.activeTab !== origin.activeTab ||
+        next.activeWorkspacePane !== origin.activeWorkspacePane ||
+        next.activeWorkspacePaneScope !== origin.activeWorkspacePaneScope ||
+        (dockWasOpen && !next.isDockOpen)
+      ) {
+        cancel();
+      } else if (next.activeChat !== focusedChat) {
+        if (focusedChat === expectedChat || next.activeChat !== expectedChat)
+          cancel();
+        else focusedChat = next.activeChat;
+      }
+      dockWasOpen = next.isDockOpen;
     });
+    const cancel = () => {
+      current = false;
+      unsubscribe();
+      if (pending.current === cancel) pending.current = undefined;
+    };
+    pending.current = cancel;
+    void codingLayoutFor(projectSlug)
+      .then((layoutSlug) => {
+        if (
+          current &&
+          pagePresses() === presses &&
+          authority?.isCurrent() === true &&
+          layoutSlug
+        )
+          onNavigate({ type: 'layout', projectSlug, layoutSlug });
+      })
+      .finally(cancel);
   };
 }
 
@@ -331,7 +446,7 @@ export function useHomeViewModel(onNavigate: (view: NavigationView) => void) {
         !hasUnseenDelegationResult(task, data.workFacts?.get(task.id)) &&
         !data.workFacts?.get(task.id)?.runRootId,
     ),
-    continueWork: createContinueWork(
+    continueWork: useContinueWork(
       onNavigate,
       (sessionId) => showSurface('chat', { session: sessionId }),
       (conversationId, updatedAt, readVersion) =>

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,7 +13,9 @@ import { cpus, loadavg, platform, release, tmpdir, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as idleWait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
+import { tsImport } from 'tsx/esm/api';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { findFreePortBlock } from '../lib/free-ports.mjs';
 import { invokedDirectly } from '../lib/module-entry.mjs';
@@ -23,6 +26,12 @@ import {
   waitForSuiteSettlement,
 } from '../lib/owned-process.mjs';
 import { STATION_SERVER_EXTERNALS } from '../lib/server-build-config.mjs';
+import {
+  handshakeSummary,
+  hourlyStalls,
+  scenarioDuration,
+  sustainedReads,
+} from './server-scenario-sustained.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -63,13 +72,19 @@ async function command(root, args, env, signal, timeoutMs = 180_000) {
     void owned.forceTerminate();
   };
   signal?.addEventListener('abort', onAbort, { once: true });
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     void owned.forceTerminate();
   }, timeoutMs);
   try {
     const result = await owned.completion;
     signal?.throwIfAborted();
     const captured = output.finish();
+    assert(
+      !timedOut,
+      `scenario setup exceeded ${timeoutMs}ms during ${args[1] === 'run' ? 'build' : 'seed'}`,
+    );
     assert.equal(result.status, 0, `setup failed: ${captured.stderr.text}`);
     assert(
       !captured.truncated && !captured.invalidUtf8,
@@ -100,14 +115,186 @@ function children(pid) {
   return ids.size - 1;
 }
 
+// Store only the numeric read model counters. The diagnostics bundle also
+// contains unrelated installation metadata that must stay out of receipts.
+async function readCounters(call) {
+  const { json } = await call('/api/diagnostics/bundle');
+  const totals = json.sessionReadModel?.byPurpose;
+  assert(totals && typeof totals === 'object', 'missing read counters');
+  return Object.fromEntries(
+    Object.entries(totals).map(([purpose, values]) => [
+      purpose,
+      Object.fromEntries(
+        [
+          'reads',
+          'threadScopedReads',
+          'totalMs',
+          'maxTotalMs',
+          'buildMs',
+          'maxBuildMs',
+          'threadsConsidered',
+          'projectionRefolded',
+          'projectionReused',
+          'countRefreshed',
+          'countReused',
+        ].map((name) => {
+          assert(
+            Number.isFinite(values[name]) && values[name] >= 0,
+            'invalid read counter',
+          );
+          return [name, values[name]];
+        }),
+      ),
+    ]),
+  );
+}
+
+function verifyRefresh(before, after, listReads) {
+  for (const counter of ['reads', 'projectionRefolded', 'countRefreshed']) {
+    assert(
+      after[counter] - before[counter] >= listReads,
+      `missing serving worker refresh during writes: ${counter}`,
+    );
+  }
+}
+
+// Keep the writer off both the timing client and the serving worker. Require
+// the real HTTP window to agree with the tape before accepting a sample.
+async function streamWhileReading({
+  seedPath,
+  env,
+  home,
+  busy,
+  signal,
+  measure,
+  turnId = 'perf-stream',
+  observed,
+  call,
+  readList,
+}) {
+  const writer = new Worker(seedPath, {
+    env,
+    argv: [JSON.stringify({ home, rounds: busy.rounds, turnId })],
+    execArgv: [],
+  });
+  const lifetime = AbortSignal.any([signal, AbortSignal.timeout(180_000)]);
+  // Hold failures until the client has settled any concurrent HTTP requests.
+  const exit = once(writer, 'exit', { signal: lifetime }).then(
+    ([code]) => ({ code }),
+    (error) => ({ error }),
+  );
+  const receive = async (expected) => {
+    const [actual] = await once(writer, 'message', { signal: lifetime });
+    assert.equal(actual, expected, 'unexpected stream acknowledgment');
+  };
+  try {
+    await receive('ready');
+    await measure(() =>
+      concurrentReads(
+        call,
+        readList,
+        busy,
+        (i) => {
+          const committed = receive(i);
+          writer.postMessage(i);
+          return committed;
+        },
+        observed,
+      ),
+    );
+    const result = await exit;
+    if ('error' in result) throw result.error;
+    assert.equal(result.code, 0, 'stream writer exited unsuccessfully');
+    const { json } = await call(
+      '/api/orchestration/sessions/perf-history/event-window?turnLimit=1',
+    );
+    const events = json.data.events
+      .map((row) => row.event)
+      .filter((event) => event.turnId === turnId);
+    assert.deepEqual(
+      events.map((event) => event.eventId),
+      [
+        `${turnId}-start`,
+        ...Array.from({ length: busy.rounds }, (_, i) => `${turnId}-${i}`),
+        `${turnId}-end`,
+      ],
+      'served stream incomplete or out of order',
+    );
+  } finally {
+    await writer.terminate();
+  }
+}
+
+// Launch the reads first so a fast handshake cannot finish before the batch starts.
+// Each round settles before the next one, with at most three HTTP requests.
+async function concurrentReads(call, readList, busy, append, observed = {}) {
+  observed.contract ??= await tsImport(
+    '@kontourai/station-contracts/environment-security',
+    import.meta.url,
+  );
+  const { PUBLIC_STATION_HANDSHAKE_PATH, parsePublicStationHandshake } =
+    observed.contract;
+  const samples = [];
+  async function handshake() {
+    const start = performance.now();
+    const { json } = await call(
+      PUBLIC_STATION_HANDSHAKE_PATH,
+      undefined,
+      false,
+    );
+    const elapsed = performance.now() - start;
+    const parsed = parsePublicStationHandshake(json);
+    assert(parsed?.environmentId, 'invalid public handshake');
+    observed.identity ??= parsed.environmentId;
+    assert.equal(
+      parsed.environmentId,
+      observed.identity,
+      'Station changed during measurement',
+    );
+    samples.push(elapsed);
+  }
+  async function readWindow(id) {
+    const { json } = await call(
+      `/api/orchestration/sessions/${id}/event-window?turnLimit=20`,
+    );
+    const data = json.data;
+    assert.equal(data?.session?.threadId, id, 'wrong busy transcript');
+    assert.equal(data.hasMore, busy.turns > 20, 'wrong busy pagination');
+    assert(
+      data.events.some(
+        ({ event }) =>
+          event.turnId === `${id}-turn-${busy.turns - 1}` &&
+          event.method === 'turn.completed',
+      ),
+      'missing latest completed turn',
+    );
+  }
+  for (let i = 0; i < busy.rounds; i += 1) {
+    await Promise.all([
+      readWindow(`perf-session-${1 + (i % busy.histories)}`),
+      i % 10 === 0 ? readList() : undefined,
+      handshake(),
+      append?.(i),
+    ]);
+  }
+  assert.equal(samples.length, busy.rounds);
+  observed.samples?.push(...samples);
+  return {
+    windowReads: busy.rounds,
+    listReads: Math.ceil(busy.rounds / 10),
+    handshakeMs: handshakeSummary(samples),
+  };
+}
+
 /**
- * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number }} ScenarioPhase
- * @typedef {{ outcome: string, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
+ * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, stallsOverOneSecond: number, stallsPerHour?: number|null, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number, windowReads?: number, listReads?: number, handshakeMs?: { samples: number, p50: number, p99: number, max: number } }} ScenarioPhase
+ * @typedef {Record<string, Record<string, number>>} ReadCounters
+ * @typedef {{ outcome: string, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters, afterStreaming: ReadCounters, afterSustained?: ReadCounters}, sustained?: {requestedMs: number, observedMs: number, completedBatches: number, pendingBatch: number|null}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
  */
 
 /**
  * A failed HTTP read or incomplete fixture never becomes a timing sample.
- * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, allowDirty?: boolean }} options
+ * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, streamMs?: number, busy?: { histories: number, turns: number, rounds: number }, allowDirty?: boolean }} options
  * @returns {Promise<ServerScenarioReceipt>}
  */
 export async function runServerScenario({
@@ -117,6 +304,8 @@ export async function runServerScenario({
   turns = 2500,
   images = 20,
   idleMs = 60_000,
+  streamMs,
+  busy,
   allowDirty = false,
 } = {}) {
   assert(
@@ -131,6 +320,19 @@ export async function runServerScenario({
   }))
     assert(Number.isSafeInteger(value) && value > 0, `invalid ${name}`);
   assert(images <= turns, 'images must fit the turn count');
+  if (streamMs !== undefined) {
+    assert(busy, '--stream-seconds requires --busy');
+    assert(
+      Number.isSafeInteger(streamMs) && streamMs > 0 && streamMs <= 3_600_000,
+      'invalid stream duration',
+    );
+  }
+  if (busy) {
+    const { histories, turns, rounds } = busy;
+    for (const [name, value] of Object.entries({ histories, turns, rounds }))
+      assert(Number.isSafeInteger(value) && value > 0, `invalid busy ${name}`);
+    assert(histories < sessions, 'reserve one session for the main history');
+  }
   root = resolve(root);
   const sha = git(root, 'rev-parse', 'HEAD');
   const dirty = git(root, 'status', '--porcelain');
@@ -180,7 +382,7 @@ export async function runServerScenario({
     env.STATION_EXTERNAL_OPENCODE_SOURCE_ROOT,
     env.STATION_EXTERNAL_GROK_SOURCE_ROOT,
   ])
-    mkdirSync(path, { recursive: true });
+    mkdirSync(path, { recursive: true, mode: 0o700 });
   const receipt = {
     schemaVersion: 1,
     scenario: 'station-server-v1',
@@ -192,6 +394,7 @@ export async function runServerScenario({
           'server-scenario.mjs',
           'server-scenario-probe.mjs',
           'server-scenario-seed.mjs',
+          'server-scenario-sustained.mjs',
         ]
           .map((name) => digest(join(HERE, name)))
           .join(':'),
@@ -217,11 +420,33 @@ export async function runServerScenario({
       turns,
       images,
       idleMs,
+      busy,
       engine: 'deterministic-canonical-event-tape',
       turnDispatch: false,
+      ...(busy
+        ? {
+            stream: {
+              writer: 'independent-event-store',
+              deltas: busy.rounds,
+              threadId: 'perf-history',
+            },
+          }
+        : {}),
     },
+    ...(streamMs
+      ? {
+          sustained: {
+            requestedMs: streamMs,
+            observedMs: 0,
+            completedBatches: 0,
+            pendingBatch: null,
+          },
+        }
+      : {}),
     instrumentation: {
       eventLoopResolutionMs: 1,
+      stallsOverOneSecond:
+        'gaps above 1000ms between 10ms probe ticks, including sample boundary',
       sampleWindow:
         'probe reset (preload for startup) through actual sample observation; includes sampler settlement',
       sampleSettlement:
@@ -439,12 +664,14 @@ export async function runServerScenario({
     receipt.phases.startup = await probe('sample');
     const api = `http://127.0.0.1:${port}`;
     let credential;
-    const call = async (path, body) => {
+    const call = async (path, body, authenticated = true) => {
       const response = await fetch(`${api}${path}`, {
         method: body ? 'POST' : 'GET',
         headers: {
           'content-type': 'application/json',
-          ...(credential ? { authorization: `Bearer ${credential}` } : {}),
+          ...(authenticated && credential
+            ? { authorization: `Bearer ${credential}` }
+            : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.any([
@@ -505,18 +732,22 @@ export async function runServerScenario({
         responseBytes: boot.bytes,
       };
     });
+    const seedStart = performance.now();
     const seedOutput = await command(
       root,
-      [seedPath, JSON.stringify({ home, sessions, turns, images })],
+      [seedPath, JSON.stringify({ home, sessions, turns, images, busy })],
       env,
       controller.signal,
     );
+    receipt.seedMs = performance.now() - seedStart;
     receipt.fixture = JSON.parse(seedOutput.trim().split('\n').at(-1));
     assert.equal(receipt.fixture.sessions, sessions, 'seeded session count');
+    if (busy) receipt.readCounters = { beforeIdle: await readCounters(call) };
     await phase('idle', async () => {
       await idleWait(idleMs, undefined, { signal: controller.signal });
       return { childProcessCount: children(server.pid) };
     });
+    if (busy) receipt.readCounters.afterIdle = await readCounters(call);
     await phase('sessionDetail', async () => {
       const response = await call('/api/orchestration/sessions/perf-history');
       assert.equal(
@@ -567,7 +798,7 @@ export async function runServerScenario({
         responseBytes: response.bytes,
       };
     });
-    await phase('sessionList', async () => {
+    const readList = async () => {
       const response = await call('/api/orchestration/sessions/read-model');
       assert.equal(
         response.json.data?.filter((s) => s.threadId.startsWith('perf-'))
@@ -579,11 +810,70 @@ export async function runServerScenario({
         sessionCount: response.json.data.length,
         responseBytes: response.bytes,
       };
-    });
+    };
+    await phase('sessionList', readList);
+    if (busy) {
+      receipt.readCounters.beforeConcurrent = await readCounters(call);
+      await phase('concurrentReads', () =>
+        concurrentReads(call, readList, busy),
+      );
+      receipt.readCounters.afterConcurrent = await readCounters(call);
+      const stream = {
+        seedPath,
+        env,
+        home,
+        busy,
+        signal: controller.signal,
+        call,
+        readList,
+      };
+      await streamWhileReading({
+        ...stream,
+        measure: (action) => phase('streaming', action),
+      });
+      if (receipt.sustained) {
+        receipt.readCounters.afterStreaming = await readCounters(call);
+        await phase('sustainedStreaming', () =>
+          sustainedReads(
+            receipt.sustained,
+            busy.rounds,
+            (turnId, observed) =>
+              streamWhileReading({
+                ...stream,
+                turnId,
+                observed,
+                measure: (action) => action(),
+              }),
+            () => probe('sample'),
+          ),
+        );
+        receipt.readCounters.afterSustained = await readCounters(call);
+      }
+    }
     receipt.afterWorkload = {
       ...(await probe('sample')),
       childProcessCount: children(server.pid),
     };
+    if (busy) {
+      receipt.readCounters.afterStreaming ??= await readCounters(call);
+      const { beforeConcurrent, afterConcurrent, afterStreaming } =
+        receipt.readCounters;
+      const warm = afterConcurrent['session-list'];
+      const streaming = afterStreaming['session-list'];
+      verifyRefresh(warm, streaming, receipt.phases.streaming.listReads);
+      if (receipt.sustained)
+        verifyRefresh(
+          streaming,
+          receipt.readCounters.afterSustained['session-list'],
+          receipt.phases.sustainedStreaming.listReads,
+        );
+      assert(
+        afterConcurrent['session-list']?.reads -
+          (beforeConcurrent['session-list']?.reads ?? 0) >=
+          receipt.phases.concurrentReads.listReads,
+        'missing measured list reads',
+      );
+    }
     assert.equal(
       git(root, 'rev-parse', 'HEAD'),
       sha,
@@ -594,6 +884,8 @@ export async function runServerScenario({
       dirty,
       'source tree changed during scenario',
     );
+    for (const phase of Object.values(receipt.phases))
+      phase.eventLoopDelayMs.stallsPerHour = hourlyStalls(phase);
     receipt.outcome = 'completed';
   } catch (error) {
     receipt.error = error.stack ?? String(error);
@@ -642,8 +934,14 @@ if (invokedDirectly(import.meta.url)) {
     }),
   );
   await runServerScenario({
+    idleMs: scenarioDuration(args['idle-seconds'], 'idle-seconds'),
+    streamMs: scenarioDuration(args['stream-seconds'], 'stream-seconds'),
     root: args.root,
     out: args.out,
+    busy:
+      args.busy === true
+        ? { histories: 120, turns: 500, rounds: 120 }
+        : undefined,
     allowDirty: args['allow-dirty'] === true,
   });
 }

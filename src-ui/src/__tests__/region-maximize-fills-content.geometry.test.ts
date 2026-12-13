@@ -35,7 +35,7 @@ function frame({
   bottom: string;
   side: 'left' | 'right';
 }): string {
-  return `<div class="app app--with-sidebar" style="height:900px">
+  return `<div class="app app--with-sidebar" data-chat-workspace style="height:900px">
     <div class="app__main" style="height:900px">
       <header class="app-toolbar" style="height:48px">Toolbar</header>
       <main class="main-content"><div class="content-view">Page</div></main>
@@ -132,12 +132,14 @@ describe.skipIf(!chromiumAvailable)(
       expect(right.shown).toBe(false);
     });
 
-    test('unmaximized, the Right and Bottom regions share the area as before', async () => {
+    test('unmaximized, the Right region runs the full height and the Bottom dock takes the centre column', async () => {
       const { main, right, bottom } = await measure('', '');
       expect(right.shown && bottom.shown).toBe(true);
-      // The right dock stays in the content row, above the bottom region,
-      // which runs the full width along the bottom.
-      expect(right.bottom).toBeLessThanOrEqual(bottom.top + 0.5);
+      // The right dock reaches the bottom of the dock area; the bottom dock
+      // stops where it begins (region-bottom-dock-centre-column.geometry
+      // measures the full three-region layout).
+      expect(right.bottom).toBeGreaterThanOrEqual(main.bottom - 0.5);
+      expect(bottom.right).toBeLessThanOrEqual(right.left + 0.5);
       expect(bottom.bottom).toBeGreaterThanOrEqual(main.bottom - 0.5);
       expect(bottom.top).toBeGreaterThan(main.top + 100);
       expect(right.right).toBeGreaterThanOrEqual(main.right - 0.5);

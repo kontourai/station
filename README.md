@@ -7,23 +7,22 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-desktop.png">
-  <source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-desktop.png">
-  <img src="tests/screenshots.baseline/task-capabilities-light-desktop.png" width="900" alt="A Station Task room for the Task Review the documentation change. Its overview lists three steps, Plan, Work chats, and Artifacts and receipts, above the Project tools available to the Task.">
+  <source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/room-task-thread-dark-desktop.png">
+  <source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/room-task-thread-light-desktop.png">
+  <img src="tests/screenshots.baseline/room-task-thread-light-desktop.png" width="900" alt="A Station Task room for the Task Fix the Android sign-in crash. Maya Chen attaches a crash report and asks the agent Scout to find the cause. Scout answers with the cause and a Kotlin fix, and a teammate replies that it unblocks the release.">
 </picture>
 
-Agent work shouldn’t be trapped in one terminal or provider. Pick up where you
-left off, bring your team into the work, and make what your agents produce
-something you can build on together.
+*The sample above illustrates the team workflow we're building. See
+[current sharing limits](#current-sharing-limits) before inviting a teammate.*
 
-Station is open source, runs on a computer you control, and has a public SDK
-for plugins.
+Station is an open-source workspace for running coding agents and reviewing
+their work. It runs on a computer you control and has a public SDK for plugins.
 
 <table>
   <tr>
     <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home, where you describe what you want done, choose an agent and a model, and start the work."><br>Start work from Home</td>
     <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same request box and agent choice."><br>Continue on your phone</td>
-    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-mobile.png"><source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-mobile.png"><img src="tests/screenshots.baseline/task-capabilities-light-mobile.png" height="300" alt="The same Task room on a phone, listing its plan, work chats, and artifacts and receipts."></picture><br>Check a Task from anywhere</td>
+    <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-mobile.png"><source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-mobile.png"><img src="tests/screenshots.baseline/task-capabilities-light-mobile.png" height="300" alt="A Station Task room on a phone, listing its plan, work chats, and artifacts and receipts."></picture><br>Check a Task from anywhere</td>
   </tr>
 </table>
 
@@ -36,10 +35,6 @@ regenerated with the gallery baseline.</sub>
 [Product tour](docs/learn/walkthroughs.md) ·
 [Concepts](docs/user/concepts.md) ·
 [Contributing](CONTRIBUTING.md)
-
-> **Status:** open source (Apache-2.0) and in active development. Install
-> the Nightly with one command, use a Nightly desktop build, or run from source.
-> The first Stable release is in preparation; no Stable release is published yet. See [Get Station](#get-station).
 
 ## Why Station
 
@@ -62,30 +57,24 @@ regenerated with the gallery baseline.</sub>
 - **Add a tool or work surface.** Plugins built on the public SDK can add
   layouts, agents, MCP tools, model providers, knowledge, and skills.
 
-## From your first idea to what you ship
+Station recognizes common coding-agent CLIs by name, and any command that
+speaks the Agent Client Protocol can be added. See the
+[engine table](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#add-an-engine).
 
-Plan, build, and ship with your coding agents. Start on your own, then bring
-in teammates who can make decisions with you and take the work forward
-themselves. See progress as it happens, share what you learn, and build on
-work already done.
+## Inspect the receipt
 
-The following team experience is product direction. Current sharing limits
-are described below.
+An agent can say “I’m done. Tests passed.” For recorded evidence, enable
+**Task review** and open **Overview → Verification evidence** on the Task.
 
-### Current sharing limits
+| Open a recorded check | What you can inspect |
+| --- | --- |
+| Kept Flow gate | The original verdict and the standing of the evaluation and its evidence. A route-back can name the step to revisit. A blocked gate can require a human-accepted exception. |
+| Independent review | The exact base and HEAD commits reviewed. Zero findings with an unfinished reviewer displays **Review incomplete**. Findings are advisory. |
 
-You can invite people to a Project and give them a role. After signing in and
-getting their browser approved, they can read the Tasks you publish for them.
-Editing Tasks and running agents from that entry aren’t available yet. Review
-and member-presence UI include Feature Previews. Pairing connects your own
-devices; it isn’t team access. Read [sharing setup and current limits](docs/guides/deployment-authentication.md)
-before inviting someone.
-
-Plugins reports incomplete update checks and keeps the updates it found. See the
-[plugin guide](docs/guides/plugins.md) for installation, recovery and inspection.
-
-Plugins can also provide team-specific work surfaces. See [integrating Station](docs/guides/integrating-station.md)
-for supported extension contracts and deployment boundaries.
+Station’s own contributor checks also produce
+[verification receipts](docs/reference/verification-receipts.md) pinned to a
+commit and workspace digest. A changed digest makes an earlier receipt
+ineligible for reuse.
 
 ## What people use it for
 
@@ -173,26 +162,64 @@ authenticated ingress.
 
 ## First steps
 
-1. Open **Customize**, then **Providers** to choose **Add model connection** (a
-   local or hosted model service) or **Engines** to choose **Add engine** (an
-   installed agent CLI). Startup
+1. Connect an agent. On Home, choose **Add** beside an engine Station found on
+   this computer, or **Connect something else**. To add a model service, open
+   **Customize**, then **Providers**, and choose **Add provider** (a local or
+   hosted model service). To add an installed agent CLI by hand, open
+   **Engines** and choose **Add engine**. Startup
    can register supported native CLIs and their default Agents; check their
    readiness before starting work. The
    [Connections guide](docs/guides/connections.md#add-an-engine) lists the
    engines Station knows by name and how startup adopts them.
-2. Open a local project.
-3. Start a chat for ordinary work. Chats retain their history. Create a Task
-   when you need a tracked deliverable or workflow.
-4. Follow the Task's execution and inspect the evidence its workflow records.
+2. Type a request on Home and choose **Start**. Chats retain their history.
+3. Open a local project and choose **New Task** when you need a tracked
+   deliverable or workflow. Follow the Task's execution and inspect the
+   evidence its workflow records.
 
-To connect a phone, start Station on your computer and create a pairing code,
-then choose **Scan QR code** on the phone. **Nearby Stations** is an optional
-local-network path when the computer's discovery setting is enabled. Follow
-[Connect your phone](docs/user/getting-started.md#connect-your-phone) for address,
-manual-entry and approval steps.
+To continue from a phone, open the Station name at the top of the computer's
+window and choose **Connect a device**, then follow
+[Connect your phone](docs/user/getting-started.md#connect-your-phone) to pair it
+with a code. **Nearby Stations** is an optional local-network path when the
+computer's discovery setting is enabled.
 
 If something is not ready, Station keeps the setup action visible. Run
 `station doctor` for a local diagnosis.
+
+## Status and limits
+
+Station is in active development. Install the Nightly with one command, use a
+Nightly desktop build, or run from source. The first Stable release is in
+preparation; no Stable release is published yet.
+
+### Start alone. Bring someone in at the decision.
+
+Work privately with your coding agent. When you need a second opinion,
+publish a Task and invite a teammate to the Project. They can read the
+brief and discuss the rollout window with you right beside the work.
+You can keep working on your other Tasks without publishing them.
+
+### Current sharing limits
+
+Sharing is optional. On a Station with [sharing set up](docs/guides/deployment-authentication.md#invite-and-manage-people-from-a-project),
+a Task invitation opens that Task and grants a **Project role** on acceptance.
+Check the audience before you send the link. The role covers other published
+Tasks, Project Room messages and files shared in those rooms.
+
+- **Read** — your teammate signs in, accepts the invitation and gets their
+  browser approved. New browsers start read-only.
+- **Reply** — give them the Commenter role and enable **Participate in shared
+  Projects** for their browser. They can then choose **Check reply access**.
+- **Run agents or edit Tasks** — these actions are unavailable from the guest
+  view. Review and member presence include Feature Previews.
+
+Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
+continue your own work on another device.
+
+Plugins reports incomplete update checks and keeps the updates it found. See the
+[plugin guide](docs/guides/plugins.md) for installation, recovery and inspection.
+
+Plugins can also provide team-specific work surfaces. See [integrating Station](docs/guides/integrating-station.md)
+for supported extension contracts and deployment boundaries.
 
 ## For developers
 
@@ -237,7 +264,7 @@ manual and architecture sources.
 
 ## Data and privacy
 
-Networked features have their own settings and destinations: Model connections,
+Networked features have their own settings and destinations: Providers,
 Engines, remote computers, notification services, authentication providers, and
 telemetry exporters can exchange data outside the local home. Some configured
 features make startup or background requests; desktop builds also contact

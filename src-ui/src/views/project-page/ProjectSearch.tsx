@@ -8,18 +8,21 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 const loadSearch = () =>
   import('../../components/search/WorkspaceSearchPalette');
 
-/**
- * Search inside one Project. Unified search scopes Tasks and messages by the
- * Project slug (the key both record), so the slug is the filter, not the id.
- * It offers no way back to the command palette: that palette searches the
- * whole Station, which is not where this dialog was opened from.
- */
+/** The preview shell handles the cancelable request when mounted. The standard Project dialog owns the fallback. */
 export function ProjectSearch({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   return (
     <>
-      <Button onClick={() => setOpen(true)}>
+      <Button
+        onClick={(event) => {
+          const request = new CustomEvent('open-project-search', {
+            cancelable: true,
+            detail: { projectId: slug, trigger: event.currentTarget },
+          });
+          if (window.dispatchEvent(request)) setOpen(true);
+        }}
+      >
         <SearchGlyph /> Search
       </Button>
       {open && (

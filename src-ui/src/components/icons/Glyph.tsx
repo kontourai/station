@@ -35,6 +35,9 @@ export const AgentGlyph = /* @__PURE__ */ glyph(
 export const ArchiveGlyph = /* @__PURE__ */ glyph(
   'M2.5 5.5h11v8h-11v-8ZM2 2.5h12v3H2v-3Zm4 6h4',
 );
+export const SendModeGlyph = /* @__PURE__ */ glyph(
+  'M2.5 4.5h2c2.5 0 4.5 7 7 7h2m-2-2 2 2-2 2M2.5 11.5h2c2.5 0 4.5-7 7-7h2m-2-2 2 2-2 2',
+);
 export const ArrowDownGlyph = /* @__PURE__ */ glyph('M3 5.5l5 5 5-5');
 /** Corners pointing out — grow a surface to full screen (#4391). */
 export const ExpandGlyph = /* @__PURE__ */ glyph(
@@ -84,6 +87,10 @@ export const CameraGlyph = /* @__PURE__ */ glyph(
 );
 export const ChartGlyph = /* @__PURE__ */ glyph(
   'M3 13V8m5 5V3m5 10V6M2 13.5h12',
+);
+/** A list with ticks: a Tasks view. `CheckGlyph` stays for done and selected. */
+export const ChecklistGlyph = /* @__PURE__ */ glyph(
+  'M2.5 4.5l1 1 2-2M2.5 9l1 1 2-2M7.5 4.5h6M7.5 9h6M7.5 12.5h6',
 );
 export const CheckGlyph = /* @__PURE__ */ glyph('m3 8 3.2 3.2L13 4.5');
 export const TrashGlyph = /* @__PURE__ */ glyph(
@@ -181,6 +188,10 @@ export const MoneyGlyph = /* @__PURE__ */ glyph(
 export const NewChatGlyph = /* @__PURE__ */ glyph(
   'M2.5 3.5h11v8h-6L4 14v-2.5H2.5v-8ZM8 5.5v4M6 7.5h4',
 );
+/** A broken signal: a wifi fan crossed by a slash. The connection is down. */
+export const OfflineGlyph = /* @__PURE__ */ glyph(
+  'M2.5 2.5l11 11M1.8 6a9 9 0 0 1 3-1.8M14.2 6a9 9 0 0 0-4.6-2.3M4.4 9a5.5 5.5 0 0 1 1.9-1.2M11.6 9a5.5 5.5 0 0 0-2.3-1.4M8 12.2h.01',
+);
 export const OutboxGlyph = /* @__PURE__ */ glyph(
   'M3 3h10v10H3V3Zm0 6h3l1 1.5h2L10 9h3M8 8V2m-2 2 2-2 2 2',
 );
@@ -221,6 +232,10 @@ export const PinGlyph = /* @__PURE__ */ glyph(
 export const PlayGlyph = /* @__PURE__ */ glyph('M5.5 3.5v9l7-4.5-7-4.5Z');
 export const MoreGlyph = /* @__PURE__ */ glyph('M3.5 8h.01M8 8h.01M12.5 8h.01');
 export const PlusGlyph = /* @__PURE__ */ glyph('M8 3v10M3 8h10');
+/** An arrow into a tray: bring something here, as a clone does. */
+export const DownloadGlyph = /* @__PURE__ */ glyph(
+  'M8 2.5v7.5m-3-3 3 3 3-3M3 11.5v1a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1',
+);
 export const PlugGlyph = /* @__PURE__ */ glyph(
   'M5 2v4m6-4v4M4 6h8v1.5a4 4 0 0 1-8 0V6Zm4 5.5V14',
 );

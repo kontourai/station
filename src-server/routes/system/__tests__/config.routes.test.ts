@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pluginTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { Hono } from 'hono';
@@ -7,9 +8,16 @@ import { withOperatorPrincipal } from '../../../__test-utils__/operator-principa
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { replaceRuntimeTemplateVariables } from '../../../runtime/agents/runtime-template-variables.js';
+import { listenDirect } from '../../../runtime/bootstrap/supervisor-link.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
 import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  bindRuntimeLocalOperator,
+  isBoundRuntimeOwner,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
+import { lanListenersFor } from '../../../services/connections/lan-listener.js';
+import type { LanNetworkObservation } from '../../../services/connections/lan-network.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
@@ -76,6 +84,73 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
+  test('provider failover config requires a human operator, an enabled preview, and Model Connections', async () => {
+    const saved = { primary: ['fallback'] };
+    const loader = createMockConfigLoader({ modelConnectionFallbacks: saved });
+    let enabled = false;
+    const args: Parameters<typeof createConfigRoutes> = [
+      loader as never,
+      mockLogger,
+    ];
+    args[17] = {
+      enabled: () => enabled,
+      listConnections: () => [
+        { id: 'primary', capabilities: ['llm'] },
+        { id: 'fallback', capabilities: ['llm'] },
+        { id: 'alternate', capabilities: ['llm'] },
+        { id: 'speech-only', capabilities: [] },
+      ],
+    };
+    const routes = createConfigRoutes(...args);
+    const agent = new Hono();
+    agent.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    agent.route('/', routes);
+    const operator = withOperatorPrincipal(routes);
+    const write = (app: Hono, fallbacks: Record<string, string[]>) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelConnectionFallbacks: fallbacks }),
+      });
+    const reordered = { primary: ['alternate', 'fallback'] };
+    expect((await write(agent, reordered)).status).toBe(403);
+    const disabled = await write(operator, reordered);
+    expect(disabled.status).toBe(404);
+    expect(await json(disabled)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'provider-failover',
+    });
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect((await write(operator, saved)).status).toBe(200);
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      saved,
+    );
+
+    enabled = true;
+    for (const invalid of ['missing', 'speech-only']) {
+      const rejected = await write(operator, { primary: [invalid] });
+      expect(rejected.status).toBe(400);
+      expect((await json(rejected)).error).toContain(
+        'existing Model Connections',
+      );
+    }
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      saved,
+    );
+    expect((await write(operator, reordered)).status).toBe(200);
+    expect((await loader.loadAppConfig()).modelConnectionFallbacks).toEqual(
+      reordered,
+    );
+  });
+
   test('approval origin changes require the bound operator and reject noncanonical origins', async () => {
     const loader = createMockConfigLoader();
     const activateConfiguration = vi.fn(async () => {
@@ -157,6 +232,57 @@ describe('Config Routes', () => {
       (await json(await operator.request('/app'))).data.trustedConsentOrigin,
     ).toBe('');
   });
+  test('renaming the Station is the bound operator’s, and a second reader sees the new name', async () => {
+    const loader = createMockConfigLoader();
+    const request = (stationName: unknown) => ({
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stationName }),
+    });
+    // A paired device that is not the operator cannot rename the Station.
+    const visitor = createConfigRoutes(loader as any, mockLogger);
+    const refusal = await visitor.request('/app', request('Studio Mac'));
+    expect(refusal.status).toBe(403);
+    expect((await json(refusal)).error).toContain('rename the Station');
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+    const operator = createConfigRoutes(
+      loader as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+    );
+    const saved = await operator.request('/app', request('Studio Mac'));
+    expect(saved.status).toBe(200);
+    // A second browser, built from the same stored config, reads the name.
+    const secondReader = createConfigRoutes(loader as any, mockLogger);
+    expect(
+      (await json(await secondReader.request('/app'))).data.stationName,
+    ).toBe('Studio Mac');
+
+    // The name is one printable line: empty, padded, over-long and
+    // bidirectional or zero-width names are refused and change nothing.
+    for (const bad of [
+      '',
+      ' padded',
+      'x'.repeat(65),
+      'Studio' + String.fromCharCode(0x202e) + 'Mac',
+      'Studio' + String.fromCharCode(0x200b) + 'Mac',
+      'Studio' + String.fromCharCode(10) + 'Mac',
+      42,
+    ]) {
+      const response = await operator.request('/app', request(bad));
+      expect(response.status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await json(await operator.request('/app'))).data.stationName).toBe(
+      'Studio Mac',
+    );
+  });
   test('nearby discovery requires the bound local operator, persists opt-in, and reports listener reality separately', async () => {
     const loader = createMockConfigLoader();
     const refused = createConfigRoutes(loader as any, mockLogger);
@@ -198,6 +324,228 @@ describe('Config Routes', () => {
       body: JSON.stringify({ lanDiscoveryEnabled: 'true' }),
     });
     expect(invalid.status).toBe(400);
+  });
+
+  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the preview and the managed policy decide first', async () => {
+    const loader = createMockConfigLoader();
+    const wifi = (gatewayMac: string) => ({
+      kind: 'usable' as const,
+      network: {
+        interface: 'en0',
+        address: '192.168.50.124',
+        subnet: '192.168.50.0/24',
+        gateway: '192.168.50.1',
+        gatewayMac,
+      },
+    });
+    let network: LanNetworkObservation = wifi('04:42:1a:91:79:90');
+    const listeners = lanListenersFor(loader, {
+      network: async () => network,
+      intervalMs: 25,
+    });
+    let previewOn = false;
+    listeners.setPreview(() => previewOn);
+    // A loopback API listener; each Wi-Fi listener binds an ephemeral
+    // loopback port in its place, since this test cannot own the address.
+    const primary = createServer();
+    await listenDirect(primary, { port: 0, host: '127.0.0.1' });
+    await listeners.attach({
+      primary,
+      createServer,
+      listen: (server) => listenDirect(server, { port: 0, host: '127.0.0.1' }),
+    });
+
+    // The principals the auth boundary stamps, bound by its one write point.
+    const principals = {
+      // The desktop app's local grant: home possession.
+      operator: {
+        kind: 'credential',
+        credential: 'desktop',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'desktop',
+        locality: 'home-possession',
+        mintKind: 'local-grant',
+      },
+      // The owner's own phone, over a tailnet, the relay or this Wi-Fi.
+      ownerDevice: {
+        kind: 'credential',
+        credential: 'phone',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'phone',
+        standing: 'owner-device',
+      },
+      // Station's internal token carries home possession, and is an agent.
+      agent: {
+        kind: 'internal',
+        credential: 'internal',
+        authority: undefined,
+        source: 'bearer',
+        locality: 'home-possession',
+      },
+      // A paired device that is not the owner's.
+      visitor: {
+        kind: 'credential',
+        credential: 'guest',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'guest',
+      },
+    } as const;
+    const as = (who: keyof typeof principals) => {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principals[who]);
+        bindRuntimeLocalOperator(c.req.raw);
+        await next();
+      });
+      app.route(
+        '/',
+        createConfigRoutes(
+          loader as any,
+          mockLogger,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          // Production's contribution gate: the owner, at the host or
+          // through one of their own devices.
+          (request) => isBoundRuntimeOwner(request),
+        ),
+      );
+      return app;
+    };
+    const put = (who: keyof typeof principals, enabled: unknown) =>
+      as(who).request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lanListenerEnabled: enabled }),
+      });
+    const confirmNetwork = (who: keyof typeof principals) =>
+      as(who).request('/lan-listener/network', { method: 'POST' });
+    const status = async () =>
+      (await json(await as('operator').request('/app'))).data.lanListenerStatus;
+    const recorded = join(
+      loader.getProjectHomeDir(),
+      'config',
+      'lan-listener-network.json',
+    );
+    const recordedNetwork = () => {
+      try {
+        return JSON.parse(readFileSync(recorded, 'utf8'));
+      } catch {
+        return undefined;
+      }
+    };
+
+    try {
+      // Preview off: no status, and turning it on is the typed refusal.
+      expect(
+        (await json(await as('operator').request('/app'))).data,
+      ).not.toHaveProperty('lanListenerStatus');
+      const offPreview = await put('operator', true);
+      expect(offPreview.status).toBe(404);
+      expect(await json(offPreview)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'lan-listener',
+      });
+      expect((await confirmNetwork('operator')).status).toBe(404);
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+      previewOn = true;
+      // The owner's own device and an agent with home possession are
+      // refused; nothing is saved and no network is recorded.
+      for (const who of ['ownerDevice', 'agent', 'visitor'] as const) {
+        const refused = await put(who, true);
+        expect(refused.status, who).toBe(403);
+        expect((await json(refused)).error, who).toBe(
+          'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+        );
+      }
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+      expect(recordedNetwork()).toBeUndefined();
+      expect((await put('operator', 'true')).status).toBe(400);
+      // Nothing to confirm while it is off.
+      expect((await confirmNetwork('operator')).status).toBe(409);
+
+      const saved = await put('operator', true);
+      expect(saved.status).toBe(200);
+      expect((await json(saved)).data.lanListenerEnabled).toBe(true);
+      // Turning it on recorded this network, and the listener opened there.
+      expect(recordedNetwork()).toEqual({
+        interface: 'en0',
+        subnet: '192.168.50.0/24',
+        gatewayMac: '04:42:1a:91:79:90',
+      });
+      expect(await status()).toMatchObject({
+        state: 'listening',
+        addresses: ['192.168.50.124'],
+      });
+
+      // The same subnet behind another router: paused, and only the local
+      // operator may confirm it.
+      network = wifi('aa:bb:cc:00:00:01');
+      await vi.waitFor(async () =>
+        expect(await status()).toEqual({
+          state: 'paused',
+          message: 'Paused: this computer is on a different network.',
+        }),
+      );
+      for (const who of ['ownerDevice', 'agent'] as const) {
+        const refused = await confirmNetwork(who);
+        expect(refused.status, who).toBe(403);
+        expect((await json(refused)).error).toBe(
+          'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+        );
+      }
+      expect(recordedNetwork().gatewayMac).toBe('04:42:1a:91:79:90');
+      expect((await status()).state).toBe('paused');
+      const confirmed = await confirmNetwork('operator');
+      expect(confirmed.status).toBe(200);
+      expect((await json(confirmed)).data).toMatchObject({
+        state: 'listening',
+        addresses: ['192.168.50.124'],
+      });
+      expect(recordedNetwork().gatewayMac).toBe('aa:bb:cc:00:00:01');
+
+      // A device that is not the owner's cannot turn it off; the owner's
+      // own device can, with the preview off too, and the network is
+      // forgotten.
+      const visitorOff = await put('visitor', false);
+      expect(visitorOff.status).toBe(403);
+      expect((await json(visitorOff)).error).toBe(
+        'Only this Station’s operator can change Wi-Fi connections.',
+      );
+      previewOn = false;
+      expect((await put('ownerDevice', false)).status).toBe(200);
+      previewOn = true;
+      expect((await status()).state).toBe('disabled');
+      expect(listeners.servers().size).toBe(0);
+      expect(recordedNetwork()).toBeUndefined();
+
+      listeners.refuseByManagedPolicy("Acme's policy manages remote access.");
+      for (const response of [
+        await put('operator', true),
+        await confirmNetwork('operator'),
+      ]) {
+        expect(response.status).toBe(403);
+        expect(await json(response)).toMatchObject({
+          success: false,
+          code: 'managed-policy-remote-clients',
+          error: "Acme's policy manages remote access.",
+        });
+      }
+      expect(await status()).toMatchObject({
+        state: 'disabled',
+        managedPolicy: true,
+      });
+    } finally {
+      await listeners.detach();
+      await new Promise<void>((resolve) => primary.close(() => resolve()));
+    }
   });
 
   test('log-level edit requires revision and idempotency, deduplicates replay, and conflicts on stale revision', async () => {
@@ -552,7 +900,7 @@ describe('Config Routes', () => {
     }
     const loader = createMockConfigLoader();
     const app = createConfigRoutes(loader as any, mockLogger);
-    const saved = await app.request('/app', {
+    const saved = await withOperatorPrincipal(app).request('/app', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -620,6 +968,56 @@ describe('Config Routes', () => {
     expect(loader.updateAppConfig).toHaveBeenCalledWith(
       expect.objectContaining({ confinedNetwork: { mode: 'full' } }),
     );
+  });
+
+  test('parallel writer policies are operator-owned and readable through app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    let kind: 'internal' | 'credential' = 'internal';
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind,
+        credential: 'test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as any, mockLogger));
+    const put = (policy: string) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectParallelWriterPolicies: { workspace: policy },
+        }),
+      });
+
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: {} },
+    });
+    expect((await put('share-with-warning')).status).toBe(403);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    kind = 'credential';
+    expect((await put('typo')).status).toBe(400);
+    expect(loader.updateAppConfig).not.toHaveBeenCalled();
+    expect((await put('refuse')).status).toBe(200);
+    expect(await json(await app.request('/app'))).toMatchObject({
+      data: { projectParallelWriterPolicies: { workspace: 'refuse' } },
+    });
+
+    kind = 'internal';
+    const echoed = await json(await app.request('/app'));
+    const roundTrip = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...echoed.data, region: 'eu-west-1' }),
+    });
+    expect(roundTrip.status).toBe(200);
+    expect(await loader.loadAppConfig()).toMatchObject({
+      region: 'eu-west-1',
+      projectParallelWriterPolicies: { workspace: 'refuse' },
+    });
   });
 
   test('PUT /app rejects injected legacy credential application authority', async () => {
@@ -1329,6 +1727,176 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
+  test('the settings round trip keeps engine environment values off responses and logs', async () => {
+    const home = makeTempDir('station-config-engine-env-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const app = withOperatorPrincipal(createConfigRoutes(loader, mockLogger));
+    const value = 'fixture-engine-env-value';
+    mockLogger.info.mockClear();
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: { config: { env: { ENGINE_TOKEN: value } } },
+        },
+      });
+      const read = await app.request('/app');
+      expect(read.status).toBe(200);
+      const { data } = await json(read);
+      expect(data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      const save = await app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentConnections: data.agentConnections }),
+      });
+      expect(save.status).toBe(200);
+      expect((await json(save)).data.agentConnections.codex.config).toEqual({
+        envConfigured: ['ENGINE_TOKEN'],
+      });
+      expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(value);
+      const stored = JSON.parse(
+        readFileSync(join(home, 'config', 'app.json'), 'utf8'),
+      );
+      expect(stored.agentConnections.codex.config).toEqual({
+        env: { ENGINE_TOKEN: value },
+      });
+    } finally {
+      loader.dispose();
+    }
+  });
+  test('settings refuses edits that would reuse saved engine values under a changed launch configuration', async () => {
+    const home = makeTempDir('station-config-engine-env-refusal-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const beginMutation = vi.fn();
+    const app = withOperatorPrincipal(
+      createConfigRoutes(loader, mockLogger, undefined, (operation) =>
+        operation(beginMutation),
+      ),
+    );
+    try {
+      await loader.updateAppConfig({
+        agentConnections: {
+          codex: {
+            config: { env: { ENGINE_TOKEN: 'fixture-value', RETIRED: '' } },
+          },
+        },
+      });
+      const path = join(home, 'config', 'app.json');
+      const before = readFileSync(path, 'utf8');
+      const { data } = await json(await app.request('/app'));
+      const observed = data.agentConnections.codex.config;
+      const put = (config: Record<string, unknown>) =>
+        app.request('/app', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agentConnections: { codex: { config } } }),
+        });
+      for (const edit of [
+        { env: { NODE_OPTIONS: '--no-warnings' } },
+        { env: { ANTHROPIC_VERTEX_BASE_URL: 'https://example.invalid' } },
+        { env: { HOME: '/fixture-home' } },
+        { env: { RETIRED: 'different-value' } },
+        { configHome: '/fixture-config' },
+        { useAppHome: true },
+        { proxyConnectionId: 'fixture-proxy' },
+      ]) {
+        const response = await put({ ...observed, ...edit });
+        expect(response.status, JSON.stringify(edit)).toBe(400);
+        expect((await json(response)).error).toMatch(
+          /Enter the environment values again/,
+        );
+      }
+      const missing = await put({ envConfigured: ['MISSING_TOKEN'] });
+      expect(missing.status).toBe(400);
+      expect((await json(missing)).error).toMatch(
+        /Saved environment values could not be restored/,
+      );
+      expect(beginMutation).not.toHaveBeenCalled();
+      expect(readFileSync(path, 'utf8')).toBe(before);
+
+      const remove = await put({ envConfigured: ['ENGINE_TOKEN'] });
+      expect(remove.status).toBe(200);
+      expect(
+        JSON.parse(readFileSync(path, 'utf8')).agentConnections.codex.config,
+      ).toEqual({ env: { ENGINE_TOKEN: 'fixture-value' } });
+      expect(beginMutation).toHaveBeenCalledOnce();
+    } finally {
+      loader.dispose();
+    }
+  });
+
+  test('settings requires engine sign-in authority to change the sign-in namespace', async () => {
+    const home = makeTempDir('station-config-engine-login-authority-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const beginMutation = vi.fn();
+    const routes = createConfigRoutes(
+      loader,
+      mockLogger,
+      undefined,
+      (operation) => operation(beginMutation),
+    );
+    const paired = new Hono<{ Variables: Record<string, unknown> }>();
+    paired.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'credential',
+        credential: 'paired',
+        authority: undefined,
+        deviceId: 'paired',
+        deviceKind: 'device',
+        source: 'bearer',
+      });
+      setGrantedPairingScope(c, 'orchestration:read orchestration:operate');
+      await next();
+    });
+    paired.route('/', routes);
+    const operator = withOperatorPrincipal(routes);
+    const update = (
+      app: Pick<Hono, 'request'>,
+      config: Record<string, unknown>,
+    ) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentConnections: { codex: { config } } }),
+      });
+    try {
+      await loader.updateAppConfig({ agentConnections: { codex: {} } });
+      const path = join(home, 'config', 'app.json');
+      const before = readFileSync(path, 'utf8');
+      for (const config of [
+        { configHome: '/fixture-config' },
+        { useAppHome: true },
+      ]) {
+        const response = await update(paired, config);
+        expect(response.status).toBe(403);
+        expect(await json(response)).toMatchObject({
+          persisted: false,
+          error: expect.stringMatching(/permission to sign engines in/),
+        });
+      }
+      expect(beginMutation).not.toHaveBeenCalled();
+      expect(readFileSync(path, 'utf8')).toBe(before);
+      const allowed = await update(operator, { configHome: '/fixture-config' });
+      expect(allowed.status).toBe(200);
+      expect(
+        JSON.parse(readFileSync(path, 'utf8')).agentConnections.codex.config,
+      ).toEqual({ configHome: '/fixture-config' });
+      expect(beginMutation).toHaveBeenCalledOnce();
+    } finally {
+      loader.dispose();
+    }
+  });
+
   test('a kontour-only PUT preserves stored operator Off', async () => {
     const home = makeTempDir('station-tier-publisher-merge-');
     const loader = new ConfigLoader({
@@ -1747,6 +2315,28 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       }
     },
   );
+
+  test('the internal Station principal cannot set delegation grants on app config', async () => {
+    const loader = createMockConfigLoader();
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'internal-test',
+        authority: 'operator-credential',
+        source: 'bearer',
+      });
+      await next();
+    });
+    app.route('/', createConfigRoutes(loader as never, mockLogger));
+    const response = await app.request('/app', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delegationGrants: [], region: 'us-west-2' }),
+    });
+    expect(response.status).toBe(403);
+    expect(loader.mutateAppConfig).not.toHaveBeenCalled();
+  });
 
   test('the internal Station principal cannot change telemetry destinations even with manage scope', async () => {
     const loader = createMockConfigLoader();

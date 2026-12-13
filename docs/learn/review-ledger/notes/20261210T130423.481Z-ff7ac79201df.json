@@ -1,0 +1,11 @@
+{
+  "revision": "ba40773d93cf214f9085007c3e8708b9a8b664c7",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the real-Git review cleanup assertion after the error wrapper gained the preserved path. The responsibility of the workspace and evidence contexts is unchanged.","inputs":["CONTEXT-MAP.md"]},
+
+    {"path":"CONTEXT.md","note":"Traced the test through review workspace cleanup. It now asserts both the reported path and the original repository configuration refusal while leaving the existing preservation checks in place. The context vocabulary stays the same.","inputs":["CONTEXT.md"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the disposable review workspace fixture. The test expects the path-carrying error and retains the checks that cleanup preserves the checkout and avoids running the refused filter. Existing workspace scope and permissions are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/__tests__/coding-git-read-confinement.routes.test.ts"]}
+  ]
+}

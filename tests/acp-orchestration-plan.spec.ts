@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   openChatRegion,
@@ -106,7 +106,6 @@ async function openChatDockAndStream(page: Page): Promise<void> {
     [SESSION_ID, CONVERSATION_ID, ACP_AGENT_SLUG],
   );
   await page.reload();
-  await dismissSetupLauncher(page);
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
 }
@@ -179,6 +178,7 @@ test.describe('ACP orchestration + plan surface (#149)', () => {
   test('AC3: plan.updated renders the Plan inspector tab and live-updates it', async ({
     page,
   }, testInfo) => {
+    await seedDeveloperPreview(page, 'experimentalFlowEnabled');
     await openChatDockAndStream(page);
 
     await selectCodingPane(page, 'Plan');

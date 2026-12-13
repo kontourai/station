@@ -1,0 +1,7 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Kiro compaction/clear rendering rewritten to match extensionHandlers.ts: one line per kind replaced by each report, in_progress text, payload message preferred; Kiro docs (kiro.dev/docs/cli/acp.md) describe both as progress reports with no documented completed status.","inputs":["docs/guides/acp.md"]}
+  ]
+}

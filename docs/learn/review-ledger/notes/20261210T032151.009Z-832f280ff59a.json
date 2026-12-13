@@ -1,0 +1,11 @@
+{
+  "revision": "549a9505a9e45c649221beee360533e2c06bbf37",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed canonical browser coverage and product execution ownership. The pending queue still uses the full Product tier and now takes an exclusive shared instance because it registers a controllable ACP engine. The smoke selection and UX campaign ownership are unchanged. The current mobile composer fixture declares settlement for its own sessions and passes all 96 cases.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed canonical browser coverage and product execution ownership. The pending queue still uses the full Product tier and now takes an exclusive shared instance because it registers a controllable ACP engine. The smoke selection and UX campaign ownership are unchanged. The current mobile composer fixture declares settlement for its own sessions and passes all 96 cases.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed canonical browser coverage and product execution ownership. The pending queue still uses the full Product tier and now takes an exclusive shared instance because it registers a controllable ACP engine. The smoke selection and UX campaign ownership are unchanged. The current mobile composer fixture declares settlement for its own sessions and passes all 96 cases.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

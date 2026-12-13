@@ -2379,6 +2379,7 @@ export class SkillService {
     canUseSource?: (
       source: import('@kontourai/station-contracts/catalog').RegistrySource,
     ) => boolean,
+    reviewedMarkdownDigest?: string,
   ): Promise<{ success: boolean; message: string }> {
     skillOps.add(1, { operation: 'install' });
     const {
@@ -2423,6 +2424,7 @@ export class SkillService {
             resolved.entry.source.location ??
             resolved.entry.source.displayName,
           packageRevision: resolved.item.packageRevision,
+          reviewedMarkdownDigest,
           item: resolved.item,
           assertCurrent: async () => {
             if (canUseSource?.(resolved.entry.source) === false)

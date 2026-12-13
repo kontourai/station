@@ -14,6 +14,7 @@ import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { IProviderAdapterRegistry } from '../../providers/provider-interfaces.js';
 import {
   nativeSessionIdentityMatchesSource,
@@ -154,6 +155,7 @@ interface AttachedSessionCursorOwner {
 
 export interface AttachedProjectRoot {
   slug: string;
+  defaultWorkspaceIsolation?: WorkspaceIsolationMode;
   workingDirectory?: string;
   /** `ProjectConfig.id`, when the source lists it (Station #90 lane D, D5). */
   id?: string;

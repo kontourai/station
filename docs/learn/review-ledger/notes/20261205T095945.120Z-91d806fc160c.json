@@ -1,0 +1,15 @@
+{
+  "revision": "96d590c4fb93c87d7a205912015af81c558a094b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read Engines from the public registry against PublicRegistry.tsx, ACPConnectionSetupPanel.tsx, ACPConnectionSetupStages.tsx and EngineAddFlow.tsx. About this listing now sits on the confirm step for every registry listing, installed or not, closed by default, without the recommended-settings row; an Unavailable row shows only its reason; Choosing a listing opens the confirm step; Check registry and the Offline copy line sit under From the public registry after the list once Show N more is open, and a failed read stays visible there. A Not installed listing's site and source links are under About this listing on the confirm step.","inputs":["docs/guides/connections.md","src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked for claims about the Add engine confirm step and public-registry listings; the page makes none, and ACPConnectionSetupStages.tsx only moved the registry block into PublicRegistryProvenance. No prose change needed.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the page against the connections guide edit, which only reworded where a public-registry listing's details and the Check registry line appear in Add engine. The page makes no claim about them. No prose change needed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked for claims about the Add engine confirm step and public-registry listings; the page makes none, and ACPConnectionSetupStages.tsx only moved the registry block into PublicRegistryProvenance. No prose change needed.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked for claims about the Add engine confirm step and public-registry listings; the README makes none, and ACPConnectionSetupStages.tsx only moved the registry block into PublicRegistryProvenance. No prose change needed.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]}
+  ]
+}

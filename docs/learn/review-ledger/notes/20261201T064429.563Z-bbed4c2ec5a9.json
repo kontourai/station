@@ -1,0 +1,7 @@
+{
+  "revision": "30d2fe6636656eaad67dba33a5775b72498109b1",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read the whole 'Read the connection list' section and the new Providers section against ProvidersPage.tsx, provider-rows.ts and ProviderSettingsView.tsx. The readiness labels and the Customize landing, card and mark claims are unchanged. The list now has two groups; its intro now says provider and engine rows. ProviderStackOverview.tsx (the old summary card) was deleted and ProvidersPage.tsx replaces it as the cited list owner. The Providers section's claims (subscriptions only for verified sign-ins, one bar per account from the tightest window and never summed, Local and Proxy tags, Update key, switching only where the record says on) match the code and its tests.","inputs":["docs/guides/connections.md","docs/learn/media.json#/captures/2","src-ui/src/views/provider-settings/ProviderStackOverview.tsx","src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

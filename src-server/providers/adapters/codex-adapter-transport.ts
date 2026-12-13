@@ -24,10 +24,17 @@ import {
   WORKLOAD_TRANSCRIPT_NAMESPACE,
 } from '@kontourai/station-shared/extension-transcript-markers';
 import {
+  toolRequestNeedsPerson,
+  toolRequestSessionGrantFromPayload,
+} from '@kontourai/station-shared/tool-request-preview';
+import {
   assertEngineAllowedByManagedPolicy,
-  managedEngineBinaryPath,
   managedEngineLaunch,
 } from '../../security/managed-engine-limits.js';
+import {
+  engineProgramForLaunch,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   releaseOwnedChildAfterGroupExit,
@@ -46,6 +53,7 @@ import {
   settleOpenCodexChildren,
 } from './codex-adapter-child-work.js';
 import {
+  codexApprovalOffersSessionWideGrant,
   deriveApprovalToolName,
   extractThreadId,
   hasId,
@@ -108,13 +116,14 @@ export function createCodexProcess(
   extraEnv?: Record<string, string>,
   extraArgs?: string[],
   tmpDir?: string,
+  binaryPath?: unknown,
 ): CodexProcessLike {
   // archive#896 wave 2 / archive#1195: `extraEnv`/`extraArgs` only reach the real
   // spawn path — test-double factories are unaffected (they don't take
   // these arguments at all).
   return processFactory
     ? processFactory()
-    : spawnCodexProcess(extraEnv, extraArgs, tmpDir);
+    : spawnCodexProcess(extraEnv, extraArgs, tmpDir, binaryPath);
 }
 
 export function createCodexSessionRecord(options: {
@@ -1073,9 +1082,21 @@ export class CodexAdapterTransport {
     // tools never re-prompt; denies are never cached. A
     // data-collecting elicitation has no truthful auto-acceptance, so it
     // always re-prompts even under a grant.
+    const allowOnce = toolName
+      ? resolveSessionGrantAutoApproval(request.method, payload)
+      : null;
+    const allOffered =
+      event.requestType === 'approval' &&
+      !record.denyApprovals &&
+      codexApprovalOffersSessionWideGrant(request.method, payload) &&
+      !toolRequestNeedsPerson(toolName, event.payload?.toolKind) &&
+      toolRequestSessionGrantFromPayload(event.payload, event.provider) !==
+        'none' &&
+      allowOnce !== null;
     const grantedAutoApproval =
-      toolName && record.approvedTools.has(toolName)
-        ? resolveSessionGrantAutoApproval(request.method, payload)
+      (allOffered && record.allGranted) ||
+      (toolName && record.approvedTools.has(toolName))
+        ? allowOnce
         : null;
     if (grantedAutoApproval !== null) {
       this.sendResponse(record, requestId, grantedAutoApproval);
@@ -1084,6 +1105,7 @@ export class CodexAdapterTransport {
 
     record.pendingApprovals.set(canonicalRequestId, {
       openedEventId: event.eventId,
+      allOffered,
       ...(event.blocking === false ? { blocking: false } : {}),
       rpcRequestId: requestId,
       method: request.method,
@@ -1092,7 +1114,11 @@ export class CodexAdapterTransport {
       payload,
       ...(toolName ? { toolName } : {}),
     });
-    this.publish(event);
+    this.publish(
+      allOffered
+        ? { ...event, payload: { ...event.payload, sessionGrantAll: true } }
+        : event,
+    );
   }
 
   private handleNotification(
@@ -1718,6 +1744,7 @@ export function spawnCodexProcess(
   extraArgs?: string[],
   /** A session's own Station-owned TMPDIR (`session-tmpdir.ts`), never env-supplied. */
   tmpDir?: string,
+  binaryPath?: unknown,
 ): ChildProcessWithoutNullStreams {
   // #4515: every `codex app-server` child (sessions, model listing) starts
   // here, so an engine the managed policy does not allow is refused before
@@ -1728,8 +1755,10 @@ export function spawnCodexProcess(
   const launch = managedEngineLaunch(
     'codex',
     {
-      command:
-        managedEngineBinaryPath('codex') ?? findCliBinary('codex') ?? 'codex',
+      command: engineProgramForLaunch(
+        resolveEngineProgram('codex', { binaryPath }),
+        findCliBinary,
+      ),
       args: ['app-server', ...(extraArgs ?? [])],
       env: {
         ...process.env,

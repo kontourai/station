@@ -310,7 +310,7 @@ describe('OverflowMenu region section (#917)', () => {
   });
 
   test('a coarse device too wide to be mobile gets no region rows either', () => {
-    // chat.css only displays `.app-toolbar__overflow-btn` under the mobile
+    // control-surfaces.css only displays `.app-toolbar__overflow-btn` under the mobile
     // media query, so a landscape tablet never opens this menu. Its region
     // commands stay in the toolbar; putting them here as well would be a
     // second, unreachable copy.

@@ -1,0 +1,7 @@
+{
+  "revision": "d4c574782a32e57afad8adf874fb1003a891564a",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the new preview-only comment dot and CodeView line-number action. They select the persisted line side and open the associated Session patch thread. Project and provider diff comments retain their existing controls.","inputs":["src-ui/src/components/coding-layout/DiffPanel.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "18462eec50c7e28cb5123683245a4385d9b009de",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Sign-off fixes: Home no longer names the default while the engines list is loading or unread; rows end in the shared status pill. Checked the first-run Home and About you paragraphs against FoundEngines.tsx and AboutYouSettings.tsx; corrected the loading and unread sentence; About you still saves on each choice and has Clear answers.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

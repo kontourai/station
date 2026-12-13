@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+
+import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -221,10 +223,10 @@ describe('deriveChatStatus — one status, by priority', () => {
     ).toBe('Thinking');
   });
 
-  test('paused for the user without a request is "Waiting on you", not an approval', () => {
+  test('paused for the user without a request is "Needs you", not an approval', () => {
     expect(
       deriveChatStatus({ ...base, turnLive: true, waitingOnUser: true }),
-    ).toMatchObject({ kind: 'waiting', label: 'Waiting on you' });
+    ).toMatchObject({ kind: 'waiting', label: 'Needs you' });
   });
 });
 
@@ -352,10 +354,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Needs approval');
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
+    ).toBe('Needs you');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (3)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(3\)/ }),
+      screen.getByRole('button', { name: /Needs you \(3\)/ }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -363,47 +365,58 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (4)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(4\)/ }),
+      screen.getByRole('button', { name: /Needs you \(4\)/ }),
     ).toBeTruthy();
   });
 
-  test('long and changing tool names keep a compact Working label and announcement', () => {
-    const running = (name: string) =>
-      deriveChatStatus({
-        ...base,
-        turnLive: true,
-        activity: {
-          ...openTurn,
-          runningTools: [
-            { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
-          ],
-        },
-      });
-    const view = render(<ChatStatusPill status={running('bash')} />);
-    const live = () => screen.getByRole('status').textContent;
-    expect(live()).toBe('Working');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
-    view.rerender(
-      <ChatStatusPill
-        status={running(
-          'npm run gate:for -- a/very/long/project/path/Dockerfile',
-        )}
-      />,
-    );
-    expect(live()).toBe('Working');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
-  });
+  test.each([
+    { showRunningTool: false, label: 'Working' },
+    { showRunningTool: true, label: 'Working' },
+  ])(
+    '$label announces status without announcing tool or clock changes',
+    ({ showRunningTool, label }) => {
+      const running = (name: string) =>
+        deriveChatStatus({
+          ...base,
+          turnLive: true,
+          showRunningTool,
+          activity: {
+            ...openTurn,
+            runningTools: [
+              { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
+            ],
+          },
+        });
+      const view = render(<ChatStatusPill status={running('bash')} />);
+      const live = () => screen.getByRole('status').textContent;
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(showRunningTool ? `${label} · Bash` : label);
+      view.rerender(
+        <ChatStatusPill
+          status={running(
+            'npm run gate:for -- a/very/long/project/path/Dockerfile',
+          )}
+        />,
+      );
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(
+        showRunningTool
+          ? `${label} · Npm run gate:for -- a/very/long/project/path/Dockerfile`
+          : label,
+      );
+    },
+  );
 });
 
 test.each([
-  [{ inputCount: 1 }, 'Needs input'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
+  [{ inputCount: 1 }, 'Needs you'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs you'],
   [
     {
       activity: {
@@ -466,3 +479,95 @@ test.each([
       ).toBe('3m 12s');
   },
 );
+
+describe('ChatStatusPill with running subagents', () => {
+  const child = (overrides: Partial<ChildWorkItem>): ChildWorkItem => ({
+    producer: 'engine-subagent',
+    reporterThreadId: 't',
+    childId: 'sub',
+    status: 'running',
+    title: 'Survey the repo',
+    ...overrides,
+  });
+  const children = [
+    child({
+      childId: 'a',
+      title: 'Map the stores',
+      transcript: { kind: 'claude-subagent', sessionId: 's', agentId: 'a' },
+      model: { id: 'claude-sonnet-4-5-20250929', source: 'subagent-reply' },
+    }),
+    child({
+      childId: 'b',
+      title: 'Read the handlers',
+      transcript: { kind: 'claude-subagent', sessionId: 's', agentId: 'b' },
+    }),
+    child({
+      childId: 'c',
+      title: 'Check the CLI',
+      transcript: { kind: 'codex-thread', threadId: 'c' },
+    }),
+  ];
+  const working = () =>
+    deriveChatStatus({ ...base, turnLive: true, activity: openTurn });
+
+  test('with an Agents list to open, the pill opens it instead of its own popover', () => {
+    const onOpenAgents = vi.fn();
+    render(
+      <ChatStatusPill
+        status={working()}
+        runningChildren={children}
+        onOpenAgents={onOpenAgents}
+      />,
+    );
+    const pill = screen.getByRole('button', {
+      // Named by the words it shows, then where it goes.
+      name: new RegExp(`^${working()?.label}\\s*— open Agents$`),
+    });
+    // It opens somewhere else: it is not a disclosure of its own.
+    expect(pill.hasAttribute('aria-expanded')).toBe(false);
+    act(() => pill.click());
+    expect(onOpenAgents).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Conversation activity')).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: 'Running subagents' }),
+    ).toBeNull();
+  });
+
+  test('without one, the pill still opens its activity popover', () => {
+    render(<ChatStatusPill status={working()} runningChildren={children} />);
+    const pill = screen.getByRole('button', { name: working()?.label });
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    act(() => pill.click());
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Conversation activity')).toBeTruthy();
+    const list = screen.getByRole('list', { name: 'Running subagents' });
+    expect(list.querySelectorAll('li')).toHaveLength(3);
+    // Each child names its engine, then its model in the composer's words.
+    const identities = [...list.querySelectorAll('small')].map(
+      (node) => node.textContent,
+    );
+    expect(identities).toEqual([
+      'Claude Code · Sonnet 4.5 20250929',
+      'Claude Code',
+      'Codex',
+    ]);
+    expect(list.textContent).not.toContain('claude-sonnet-4-5-20250929');
+  });
+
+  test('with no running subagents, onOpenAgents changes nothing', () => {
+    const onOpenAgents = vi.fn();
+    render(<ChatStatusPill status={working()} onOpenAgents={onOpenAgents} />);
+    expect(screen.queryByRole('button', { name: /open Agents/ })).toBeNull();
+    for (const button of screen.queryAllByRole('button'))
+      act(() => button.click());
+    expect(onOpenAgents).not.toHaveBeenCalled();
+  });
+
+  test('the pill shows one mark per engine beside the full count', () => {
+    render(<ChatStatusPill status={working()} runningChildren={children} />);
+    const marks = document.querySelector('.chat-status-pill__children');
+    expect(marks?.lastElementChild?.textContent).toBe('3');
+    // Two Claude children and one Codex child: two marks, not three.
+    expect((marks?.childElementCount ?? 0) - 1).toBe(2);
+  });
+});

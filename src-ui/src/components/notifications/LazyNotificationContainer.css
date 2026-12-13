@@ -1,0 +1,15 @@
+/* Where the toast stack would stand, so a failed load reads as the stack's own
+   failure and is not a row pushed into the shell from the bottom edge. This
+   file loads with the app: `NotificationContainer.css` is the chunk that
+   failed. */
+.notification-container-unavailable {
+  position: fixed;
+  z-index: var(--layer-notification);
+  top: calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px) + 8px);
+  right: var(--toast-right-offset, 20px);
+  width: min(400px, calc(100vw - 40px));
+}
+
+.notification-container-unavailable > .lazy-boundary__error {
+  margin: 0;
+}

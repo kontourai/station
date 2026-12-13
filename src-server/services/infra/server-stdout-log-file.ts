@@ -43,6 +43,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createLogger, type Logger } from '../../utils/logger.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const MIB = 1024 * 1024;
 
@@ -227,27 +228,32 @@ export function startStdoutLogFileRotation(
     options.logger ?? createLogger({ name: 'server-stdout-log-file' });
   let lastFailureLogged = false;
   const check = (): StdoutLogFileRotationOutcome => {
-    const { outcome, bytes } = rotateStdoutLogFileIfOversized(
-      options.path,
-      fd,
-      limits,
-    );
-    if (outcome === 'rotated') {
-      lastFailureLogged = false;
-      logger.info('Rotated the server stdout log file', {
-        rotatedBytes: bytes,
-        maxBytes: limits.maxBytes,
-        generations: limits.generations,
-      });
-    } else if (outcome === 'failed' && !lastFailureLogged) {
-      // Reported once per failure streak, not on every interval.
-      lastFailureLogged = true;
-      logger.warn('Could not rotate the server stdout log file', {
-        path: options.path,
-        maxBytes: limits.maxBytes,
-      });
+    const startedAt = beginSyncWork();
+    try {
+      const { outcome, bytes } = rotateStdoutLogFileIfOversized(
+        options.path,
+        fd,
+        limits,
+      );
+      if (outcome === 'rotated') {
+        lastFailureLogged = false;
+        logger.info('Rotated the server stdout log file', {
+          rotatedBytes: bytes,
+          maxBytes: limits.maxBytes,
+          generations: limits.generations,
+        });
+      } else if (outcome === 'failed' && !lastFailureLogged) {
+        // Reported once per failure streak, not on every interval.
+        lastFailureLogged = true;
+        logger.warn('Could not rotate the server stdout log file', {
+          path: options.path,
+          maxBytes: limits.maxBytes,
+        });
+      }
+      return outcome;
+    } finally {
+      endSyncWork('timer.stdout-log-rotation', startedAt);
     }
-    return outcome;
   };
   check();
   const timer = setInterval(

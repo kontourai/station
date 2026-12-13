@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e3f32a9f9c7443ca17da756ab53d4be585d8d",
+
+  "notes": [
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked for ffmpeg, media tools, consent and device toolchain route claims: the media tools routes and Walkthroughs/Local speech preview gates are unchanged, and this page does not describe device setup. The change adds a consented, operator- and person-only Install ffmpeg step to device setup that downloads only ffmpeg through the existing media tools acquisition.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

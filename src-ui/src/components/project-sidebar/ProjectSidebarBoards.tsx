@@ -1,31 +1,42 @@
 import {
-  useCreatePersonalLayoutMutation,
+  useAddProjectLayoutFromPluginMutation,
   useDeletePersonalLayoutMutation,
+  usePersonalAppOrderCapability,
   usePersonalLayoutsQuery,
+  usePluginsQuery,
   usePromotePersonalLayoutMutation,
+  useReorderPersonalLayoutsMutation,
   useUpdatePersonalLayoutMutation,
 } from '@kontourai/station-sdk';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
-import { boardSlugFromName, nextBoardSlug } from '../../app-shell/board-slug';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
+import type { DockMode } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import {
+  HeldReadNote,
+  ReadFailure,
+  SkeletonBlock,
+  SkeletonList,
+  useRetainedReadFailure,
+} from '../state';
 import {
   offerUndoableAction,
   usePendingUndoKeys,
 } from '../undo/undoable-actions';
-import { NEW_BOARD_REQUEST_EVENT } from './new-board-events';
 import { useSidebarPillRegions } from './pill-region-open';
 import { sidebarLayoutPaneId } from './pill-region-placement';
-import { SidebarPopover } from './SidebarPopover';
 import './ProjectSidebarBoards.css';
 
 const loadAppsLibrary = () =>
@@ -62,13 +73,6 @@ interface ProjectSidebarBoardsProps {
   /** Current route path; drives the active highlight. */
   activePath: string;
   onAfterNavigate?: () => void;
-  /**
-   * The quiet sidebar's Apps section (`quiet-sidebar` preview): no `+` in the
-   * header, its own empty line, Discover as the last row, and every row on
-   * the collapsed rail instead of behind one button. The rows, their menu
-   * and the palette's New Board stay what they are.
-   */
-  quiet?: boolean;
 }
 
 /** A tooltip only while the row's name is cut off. */
@@ -79,7 +83,7 @@ const titleIfClipped =
       label && label.scrollWidth > label.clientWidth ? name : '';
   };
 
-/** Where the quiet section's Discover row goes: Apps › Discover. */
+/** Where the Discover row goes: Apps › Discover. */
 const DISCOVER_PATH = '/apps/discover';
 
 /** What a row can be doing instead of resting. */
@@ -88,18 +92,16 @@ type RowMode =
   | { kind: 'rename'; slug: string }
   | { kind: 'menu'; slug: string }
   | { kind: 'confirm-delete'; slug: string }
-  | { kind: 'pick-project'; slug: string };
+  | { kind: 'pick-project'; slug: string }
+  | { kind: 'pick-view'; slug: string };
 
 /**
- * The placeholder a `+` Board wears until the user names it.
- *
- * NOT "New Board": that is the create control's own accessible name, and a
- * row wearing it would make two different controls answer to one name the
- * moment the first Board exists — the create button and the Board it just
- * created. "Untitled" also says the right thing: the name is missing, not
- * newly correct.
+ * #5463: where "Open beside chat" puts an app. The right edge where there is
+ * one, beside the chat in the main area; on a phone the only region offered.
  */
-const DEFAULT_BOARD_NAME = 'Untitled Board';
+function besideChatRegion(regions: readonly DockMode[]): DockMode {
+  return regions.includes('right') ? 'right' : regions[0]!;
+}
 
 /** The General Undo identity of one of the viewer's Boards (#4688). */
 const boardUndoKey = (slug: string) => `personal-board:${slug}`;
@@ -185,23 +187,63 @@ export function ProjectSidebarBoards({
   navigate,
   activePath,
   onAfterNavigate,
-  quiet = false,
 }: ProjectSidebarBoardsProps) {
   const {
     data: boards,
     isPending,
-    isError,
     refetch,
+    error,
+    errorUpdatedAt,
+    dataUpdatedAt,
+    fetchStatus,
   } = usePersonalLayoutsQuery();
+  // A failed read keeps its own state until Station confirms the list: the
+  // "Apps you add…" hint is for a list that answered empty, never for one
+  // that could not be read (SH-04).
+  const failure = useRetainedReadFailure(
+    { data: boards, error, errorUpdatedAt, fetchStatus },
+    { held: true },
+  );
+  // Offline with nothing held is neither empty nor loading: one "Offline" row
+  // that asks again when the connection returns.
+  const online = useOnline();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
-  const [navigatorOpen, setNavigatorOpen] = useState(false);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const appsEnabled = useSurfaceVisibilityFlags().has('apps-library');
-  const navigatorTriggerRef = useRef<HTMLButtonElement>(null);
-  const closeNavigator = useCallback(() => setNavigatorOpen(false), []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Route and presentation changes dismiss the transient navigator.
-  useEffect(closeNavigator, [activePath, collapsed, isMobile, closeNavigator]);
+  const [libraryTrigger, setLibraryTrigger] =
+    useState<HTMLButtonElement | null>(null);
+  const surfaceFlags = useSurfaceVisibilityFlags();
+  const appsEnabled = surfaceFlags.has('apps-library');
+  /**
+   * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
+   * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
+   * Move down, About and Remove…. Off, it is the Board menu it always was.
+   */
+  const appMenus = surfaceFlags.has('pane-apps');
+  const orderCapability = usePersonalAppOrderCapability(appMenus);
+  const canReorder = appMenus && orderCapability.data === true;
+  const toast = useToast(true);
+  const reorderApps = useReorderPersonalLayoutsMutation({
+    onError: (error) =>
+      toast?.showToast(
+        `Could not move the app: ${describeStationFailure(error).body}`,
+        undefined,
+        undefined,
+        undefined,
+        'error',
+      ),
+  });
+  const addAsView = useAddProjectLayoutFromPluginMutation();
+  // Which installed plugins bring a layout, read only once an app's menu is
+  // open: only those can be added to a project as a view.
+  const plugins = usePluginsQuery({
+    enabled: appMenus && mode.kind !== 'rest' && mode.kind !== 'rename',
+  });
+  const pluginWithLayout = (name: string | undefined) =>
+    !!name &&
+    (plugins.data ?? []).some(
+      (plugin) =>
+        plugin.name === name && 'layout' in plugin && !!plugin.layout?.slug,
+    );
   /**
    * Where a Board may be opened, on this device (#2158). Read ONCE for the
    * section rather than per row: the answer is the viewport's and the
@@ -217,7 +259,8 @@ export function ProjectSidebarBoards({
   const menuOpen =
     mode.kind === 'menu' ||
     mode.kind === 'confirm-delete' ||
-    mode.kind === 'pick-project';
+    mode.kind === 'pick-project' ||
+    mode.kind === 'pick-view';
 
   /**
    * The open row's `⋯` button, so the outside-pointer dismissal below can tell
@@ -262,6 +305,10 @@ export function ProjectSidebarBoards({
     [closeKind],
   );
   const closePicker = useCallback(() => closeKind('pick-project'), [closeKind]);
+  const closeViewPicker = useCallback(
+    () => closeKind('pick-view'),
+    [closeKind],
+  );
 
   /**
    * One `useMenuFocus` per menu kind rather than one for "a menu is open".
@@ -283,6 +330,10 @@ export function ProjectSidebarBoards({
   const pickerRef = useMenuFocus<HTMLDivElement>(
     mode.kind === 'pick-project',
     closePicker,
+  );
+  const viewPickerRef = useMenuFocus<HTMLDivElement>(
+    mode.kind === 'pick-view',
+    closeViewPicker,
   );
 
   /**
@@ -306,7 +357,7 @@ export function ProjectSidebarBoards({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (openTriggerRef.current?.contains(target)) return;
-      for (const ref of [menuRef, confirmRef, pickerRef]) {
+      for (const ref of [menuRef, confirmRef, pickerRef, viewPickerRef]) {
         if (ref.current?.contains(target)) return;
       }
       setMode({ kind: 'rest' });
@@ -314,7 +365,7 @@ export function ProjectSidebarBoards({
     document.addEventListener('pointerdown', onPointerDown, true);
     return () =>
       document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [menuOpen, menuRef, confirmRef, pickerRef]);
+  }, [menuOpen, menuRef, confirmRef, pickerRef, viewPickerRef]);
 
   /**
    * Collapsing the rail closes any open menu (#2083).
@@ -335,7 +386,8 @@ export function ProjectSidebarBoards({
     setMode((current) =>
       current.kind === 'menu' ||
       current.kind === 'confirm-delete' ||
-      current.kind === 'pick-project'
+      current.kind === 'pick-project' ||
+      current.kind === 'pick-view'
         ? { kind: 'rest' }
         : current,
     );
@@ -364,114 +416,7 @@ export function ProjectSidebarBoards({
     node.select();
   }, []);
 
-  /**
-   * Set while a create is in flight that came from the command palette rather
-   * than from the `+`, so `onSuccess` knows whether to open the new Board as
-   * well as name it.
-   *
-   * A ref, not state: nothing renders differently for the two origins, and a
-   * state write here would re-render the panel between the click and the
-   * response for no visible reason.
-   */
-  const openOnCreate = useRef(false);
-
-  /**
-   * #4405 (A28): the slug a `+` create is still naming. The `+` does not
-   * navigate while the person is typing in the list, but once they confirm
-   * the name with Enter the gesture is finished and the new Board opens —
-   * before this it stayed on the previous page and the Board had to be found
-   * and clicked.
-   */
-  const namingCreatedBoard = useRef<string | null>(null);
-
-  const createBoard = useCreatePersonalLayoutMutation({
-    // A Board created by `+` has a placeholder name, so the create is only
-    // half the gesture — the user is naming it. Entering rename on success
-    // rather than on click is what keeps the input bound to a record that
-    // exists: renaming a Board the server refused would write to a slug that
-    // is not there.
-    onSuccess: (created) => {
-      const fromPalette = openOnCreate.current;
-      openOnCreate.current = false;
-
-      // The `+` path. Its caller is already looking at the list the new row
-      // joins — on a phone that means the drawer is open, because the `+` is
-      // inside it — so the rename input is on screen and nothing navigates.
-      if (!fromPalette) {
-        namingCreatedBoard.current = created.slug;
-        setMode({ kind: 'rename', slug: created.slug });
-        return;
-      }
-
-      // The palette path opens the Board, because its caller may not be
-      // looking at the panel at all.
-      navigate(boardPath(created.slug));
-
-      // ...and on a phone it stops there (#2062 review F1). The panel is
-      // rendered inside the mobile drawer, which carries
-      // `aria-hidden={isMobile && !mobileOpen}` (`ProjectSidebar.tsx`), and
-      // the drawer is normally CLOSED when the palette is used. Entering
-      // rename mode would mount the input in that hidden subtree and the
-      // callback ref would focus it: the caret would sit in an invisible
-      // field inside a subtree screen readers are told does not exist, and
-      // typing would go nowhere the user can see.
-      //
-      // Measured, not assumed. The review proposed keeping the drawer open
-      // instead of auto-closing it; probing that fix reported
-      // `focusedInsideHiddenNav: true` unchanged, because the drawer was
-      // already closed and this component never opened it — the auto-close was
-      // not the cause. Skipping rename is correct whatever the drawer is
-      // doing, which is why it is the branch taken.
-      //
-      // DISCLOSED: a Board created this way on a phone arrives named
-      // `Untitled Board`, and the row menu is the only place to rename it.
-      // That menu's trigger is hover-revealed on pointer devices, so
-      // `ProjectSidebarBoards.css` makes it permanently visible at the 44px
-      // floor under `pointer: coarse` — without that block this disclosure
-      // would be describing a remedy the stylesheet does not provide
-      // (#2062 review M1). #2083 covers the menu's OTHER gaps (target size in
-      // the pointer case, roving tabindex, arrows, Escape, outside-click); it
-      // does not cover the hover-reveal rule, which is why that is fixed here
-      // rather than deferred to it.
-      if (isMobile) {
-        // Closing the drawer is what puts the user ON the Board they just
-        // created rather than behind the panel that created it. It was
-        // dropped along with rename mode in the first pass at F1 and that was
-        // a silent behaviour change, not a decision (#2062 review L3): the
-        // footer's palette trigger (`ProjectSidebarFooter.tsx`) dispatches
-        // from INSIDE the drawer without closing it, so that path really is
-        // reachable with the drawer open. Restored deliberately, and a no-op
-        // in the ordinary case where the drawer is already closed.
-        //
-        // What makes closing it safe is NOT "nothing is focused here", and
-        // it is also not "the palette button holds focus" — two earlier
-        // versions of this comment asserted each, and a probe at the close
-        // point shows `document.activeElement` is `document.body`: the
-        // palette closes before it runs the command and defers its own focus
-        // restore a frame, and it mounts outside this `nav` anyway. What
-        // actually holds is the drawer's own `restoreReturnFocus`
-        // (`ProjectSidebar.tsx`), which moves focus back to the trigger that
-        // opened it whenever it closes — a mechanism this path inherits
-        // rather than one it provides. The difference matters: if that
-        // restore were ever removed, closing from here WOULD strand focus in
-        // a subtree about to be hidden, and the assertion that catches it is
-        // in `ProjectSidebarBoards.test.tsx`, not here.
-        onAfterNavigate?.();
-        return;
-      }
-      if (!collapsed) setMode({ kind: 'rename', slug: created.slug });
-    },
-    // #2062 review F2 — without this, a refused create (409, 500, offline)
-    // leaves `openOnCreate` stuck true, and the user's next `+` navigates
-    // them away from where they were. `onSuccess` is not the only way a
-    // mutation ends, and the SDK routes the other way to `onError`.
-    onError: () => {
-      openOnCreate.current = false;
-    },
-  });
   const renameBoard = useUpdatePersonalLayoutMutation();
-  // A second create: the `+` one's `onSuccess` enters naming, this one must not.
-  const readdressBoard = useCreatePersonalLayoutMutation();
   const deleteBoard = useDeletePersonalLayoutMutation();
   const promoteBoard = usePromotePersonalLayoutMutation();
 
@@ -483,6 +428,11 @@ export function ProjectSidebarBoards({
   const visibleRows = rows.filter(
     (row) => !pendingUndo.has(boardUndoKey(row.slug)),
   );
+  // An empty list on screen is nothing held, whether it never loaded or the
+  // last answer was `[]`: offline, the section says "Offline", not the online
+  // hint, and asks again when the connection returns.
+  const offlineNothingHeld = !online && visibleRows.length === 0;
+  useOnReconnect(() => void refetch(), offlineNothingHeld);
 
   /**
    * Delete and Move to project are deferred behind Undo. The write runs when
@@ -503,6 +453,16 @@ export function ProjectSidebarBoards({
       if (window.location.pathname === HOME_PATH) navigate(path);
     };
   };
+  /** Moves one app a place up or down and stores the new order (#5463). */
+  const moveApp = (slug: string, by: -1 | 1) => {
+    const order = rows.map((row) => row.slug);
+    const from = order.indexOf(slug);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to]!, order[from]!];
+    reorderApps.mutate(order);
+  };
+
   const deleteWithUndo = (board: { slug: string; name: string }) => {
     offerUndoableAction({
       key: boardUndoKey(board.slug),
@@ -536,105 +496,31 @@ export function ProjectSidebarBoards({
     });
   };
 
-  /**
-   * The command palette's "New Board" (#2062 review MED-6) runs THIS create,
-   * not a copy of it — the slug derivation below is part of the gesture (the
-   * server refuses a repeat with 409), and a second caller deriving its own
-   * would be a second implementation of the same rule.
-   *
-   * Declared after `rows` because the derivation reads the current list. The
-   * effect below does NOT depend on it — it reads this through a ref that is
-   * refreshed every render, so the listener attaches once and still derives
-   * the slug from the list as it stands when the event actually arrives.
-   */
-  const createBoardFromPalette = () => {
-    if (createBoard.isPending || !Array.isArray(boards) || isError) return;
-    openOnCreate.current = true;
-    createBoard.mutate({
-      slug: nextBoardSlug(rows.map((row) => row.slug)),
-      name: DEFAULT_BOARD_NAME,
-    });
-  };
-
-  // Latest-ref, so the listener is attached ONCE. Subscribing to a handler
-  // rebuilt every render would add and remove a window listener on every
-  // keystroke of a rename, and the panel re-renders often.
-  const createFromPalette = useRef(createBoardFromPalette);
-  createFromPalette.current = createBoardFromPalette;
-
-  useEffect(() => {
-    const handle = () => createFromPalette.current();
-    window.addEventListener(NEW_BOARD_REQUEST_EVENT, handle);
-    return () => window.removeEventListener(NEW_BOARD_REQUEST_EVENT, handle);
-  }, []);
-
   const openBoard = (slug: string) => {
-    closeNavigator();
     navigate(boardPath(slug));
     if (isMobile) onAfterNavigate?.();
   };
 
-  /**
-   * #4405 (A28): a Board's address never changes once it is in use, so a
-   * rename keeps it. A Board `+` just made is not in use yet: nothing has
-   * opened it and its name is still being typed. Its first name therefore
-   * gets an address of its own — a Board created at that address, and the
-   * placeholder removed — instead of `untitled-board` forever. When that
-   * create is refused, the placeholder is renamed as before.
-   */
-  const readdressNewBoard = async (
-    placeholder: string,
-    address: string,
-    name: string,
-    open: boolean,
-  ) => {
-    try {
-      await readdressBoard.mutateAsync({ slug: address, name });
-    } catch {
-      renameBoard.mutate({ layoutSlug: placeholder, update: { name } });
-      if (open) openBoard(placeholder);
-      return;
-    }
-    if (open) openBoard(address);
-    deleteBoard.mutate(placeholder);
-  };
-
-  const commitRename = (slug: string, name: string, open = false) => {
+  const commitRename = (slug: string, name: string) => {
     setMode({ kind: 'rest' });
-    const naming = namingCreatedBoard.current === slug;
-    namingCreatedBoard.current = null;
     const trimmed = name.trim();
     const current = rows.find((row) => row.slug === slug)?.name;
-    if (!trimmed || trimmed === current) {
-      if (open) openBoard(slug);
-      return;
-    }
-    const address = naming
-      ? boardSlugFromName(
-          trimmed,
-          rows.map((row) => row.slug).filter((taken) => taken !== slug),
-        )
-      : undefined;
-    if (address && address !== slug) {
-      void readdressNewBoard(slug, address, trimmed, open);
-      return;
-    }
+    if (!trimmed || trimmed === current) return;
     renameBoard.mutate({ layoutSlug: slug, update: { name: trimmed } });
-    if (open) openBoard(slug);
   };
 
   // The Discover row stands for the whole Apps page, Library included.
   const discoverCurrent = resolveViewFromPath(activePath).type === 'apps';
 
-  const library = appsEnabled && libraryOpen && (
+  const library = appsEnabled && libraryTrigger && (
     <LazyBoundary
       load={loadAppsLibrary}
       pending={<SkeletonBlock label="Opening Apps" />}
       componentProps={{
-        returnFocusTarget: collapsed ? navigatorTriggerRef.current : undefined,
-        onClose: () => setLibraryOpen(false),
+        returnFocusTarget: libraryTrigger,
+        onClose: () => setLibraryTrigger(null),
         onOpen: (slug) => {
-          setLibraryOpen(false);
+          setLibraryTrigger(null);
           openBoard(slug);
         },
       }}
@@ -645,71 +531,42 @@ export function ProjectSidebarBoards({
     <>
       <div className="sidebar__section-label sidebar__section-label--boards">
         <span className="sidebar__section-label-text">Apps</span>
-        {!quiet && (
-          <button
-            type="button"
-            className="sidebar__section-add"
-            aria-label="New Board"
-            title="New Board"
-            disabled={
-              createBoard.isPending || !Array.isArray(boards) || isError
-            }
-            onClick={() =>
-              createBoard.mutate({
-                slug: nextBoardSlug(rows.map((row) => row.slug)),
-                name: DEFAULT_BOARD_NAME,
-              })
-            }
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </button>
-        )}
       </div>
-      {/* In the quiet sidebar Discover is how apps are added. */}
-      {appsEnabled && !quiet && (
+      {/* Discover is how apps are added. The Apps library preview keeps its one
+          entry until the Apps destination replaces it; the rail has no room
+          for a labelled button. */}
+      {appsEnabled && !collapsed && (
         <Button
           className="apps-library-entry"
-          onClick={() => {
-            closeNavigator();
-            setLibraryOpen(true);
-          }}
+          onClick={(event) => setLibraryTrigger(event.currentTarget)}
         >
           Browse apps
         </Button>
       )}
-      {isPending && <SkeletonBlock count={2} label="Loading apps" />}
-      {isError && (
-        <ErrorState
-          variant="compact"
-          title="Unable to load apps"
-          action={
-            <Button size="sm" onClick={() => void refetch()}>
-              Retry
-            </Button>
-          }
+      {offlineNothingHeld && boards === undefined && !collapsed && (
+        <HeldReadNote since={0} />
+      )}
+      {online && isPending && !failure && (
+        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
+      )}
+      {online && failure && visibleRows.length === 0 && (
+        <ReadFailure
+          thing="apps"
+          mark="glyph"
+          failure={failure}
+          onRetry={() => void refetch()}
         />
       )}
-      {!collapsed && Array.isArray(boards) && visibleRows.length === 0 && (
-        <p className="sidebar__boards-description">
-          {quiet
-            ? 'Apps you add get their own screen here.'
-            : 'Boards across Projects.'}
-        </p>
-      )}
-      {visibleRows.map((board) => {
+      {!collapsed &&
+        online &&
+        Array.isArray(boards) &&
+        !failure &&
+        visibleRows.length === 0 && (
+          <p className="sidebar__boards-description">
+            Apps you add get their own screen here.
+          </p>
+        )}
+      {visibleRows.map((board, rowIndex) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;
         const renaming = mode.kind === 'rename' && mode.slug === board.slug;
@@ -737,11 +594,7 @@ export function ProjectSidebarBoards({
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault();
-                      commitRename(
-                        board.slug,
-                        event.currentTarget.value,
-                        namingCreatedBoard.current === board.slug,
-                      );
+                      commitRename(board.slug, event.currentTarget.value);
                     } else if (event.key === 'Escape') {
                       event.preventDefault();
                       // Discards the edit. Clearing the mode UNMOUNTS this
@@ -768,12 +621,11 @@ export function ProjectSidebarBoards({
                   }`}
                   aria-current={isActive ? 'page' : undefined}
                   title={collapsed ? board.name : undefined}
-                  // The quiet rows name a clipped app in a tooltip.
+                  // A row names a clipped app in a tooltip.
                   onPointerEnter={
-                    quiet && !collapsed ? titleIfClipped(board.name) : undefined
+                    collapsed ? undefined : titleIfClipped(board.name)
                   }
                   onClick={() => {
-                    closeNavigator();
                     navigate(path);
                     if (isMobile) onAfterNavigate?.();
                   }}
@@ -843,7 +695,130 @@ export function ProjectSidebarBoards({
                 </button>
               )}
             </div>
-            {open && mode.kind === 'menu' && (
+            {open && mode.kind === 'menu' && appMenus && (
+              <BoardRowMenu
+                containerRef={menuRef}
+                label={`${board.name} actions`}
+                onDismiss={closeMenu}
+              >
+                {/* #5463 (`apps-02` change 3): an app's menu. Turn off is
+                    not here: an app turned off returns from Library's "Off"
+                    list (`apps-11`), which does not exist yet. */}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => {
+                    setMode({ kind: 'rest' });
+                    navigate(path);
+                    if (isMobile) onAfterNavigate?.();
+                  }}
+                >
+                  Open
+                </button>
+                {paneId !== null && pillRegions.regions.length > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      pillRegions.openInRegion(
+                        paneId,
+                        besideChatRegion(pillRegions.regions),
+                      );
+                    }}
+                  >
+                    Open beside chat
+                  </button>
+                )}
+                {pluginWithLayout(board.plugin) && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-view', slug: board.slug })
+                    }
+                  >
+                    Add to a project as a view…
+                  </button>
+                )}
+                {!board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
+                {canReorder && rowIndex > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, -1);
+                    }}
+                  >
+                    Move up
+                  </button>
+                )}
+                {canReorder && rowIndex < visibleRows.length - 1 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, 1);
+                    }}
+                  >
+                    Move down
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => setMode({ kind: 'rename', slug: board.slug })}
+                >
+                  Rename
+                </button>
+                {board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      navigate(
+                        `/apps/library/${encodeURIComponent(board.plugin!)}`,
+                      );
+                      if (isMobile) onAfterNavigate?.();
+                    }}
+                  >
+                    About
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() =>
+                    setMode({ kind: 'confirm-delete', slug: board.slug })
+                  }
+                >
+                  Remove…
+                </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'menu' && !appMenus && (
               <BoardRowMenu
                 containerRef={menuRef}
                 label={`${board.name} actions`}
@@ -923,10 +898,16 @@ export function ProjectSidebarBoards({
               // it would otherwise load eagerly.
               <BoardRowMenu
                 containerRef={confirmRef}
-                label={`Delete ${board.name}`}
+                label={
+                  appMenus ? `Remove ${board.name}` : `Delete ${board.name}`
+                }
                 onDismiss={closeConfirm}
               >
-                <p className="sidebar__board-confirm">Delete {board.name}?</p>
+                <p className="sidebar__board-confirm">
+                  {appMenus
+                    ? `Remove ${board.name} from your apps?`
+                    : `Delete ${board.name}?`}
+                </p>
                 <button
                   type="button"
                   className="menu-row"
@@ -936,7 +917,7 @@ export function ProjectSidebarBoards({
                     deleteWithUndo(board);
                   }}
                 >
-                  Delete
+                  {appMenus ? 'Remove' : 'Delete'}
                 </button>
                 <button
                   type="button"
@@ -946,6 +927,50 @@ export function ProjectSidebarBoards({
                 >
                   Cancel
                 </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'pick-view' && board.plugin && (
+              <BoardRowMenu
+                containerRef={viewPickerRef}
+                label={`Add ${board.name} to a project`}
+                onDismiss={closeViewPicker}
+              >
+                {projects.length === 0 ? (
+                  <p className="sidebar__board-confirm">
+                    Create a project to add this app to one.
+                  </p>
+                ) : (
+                  projects.map((project) => (
+                    <button
+                      key={project.slug}
+                      type="button"
+                      className="menu-row"
+                      role="menuitem"
+                      onClick={() => {
+                        setMode({ kind: 'rest' });
+                        addAsView.mutate(
+                          { projectSlug: project.slug, plugin: board.plugin! },
+                          {
+                            onSuccess: () =>
+                              toast?.showToast(
+                                `Added ${board.name} to ${project.name}`,
+                              ),
+                            onError: (error) =>
+                              toast?.showToast(
+                                `Could not add ${board.name} to ${project.name}: ${describeStationFailure(error as Error).body}`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                'error',
+                              ),
+                          },
+                        );
+                      }}
+                    >
+                      {project.name}
+                    </button>
+                  ))
+                )}
               </BoardRowMenu>
             )}
             {open && mode.kind === 'pick-project' && (
@@ -995,73 +1020,55 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
-      {quiet && (
-        <button
-          type="button"
-          className={`sidebar__project-btn${
-            discoverCurrent ? ' sidebar__project-btn--active' : ''
-          }`}
-          aria-current={discoverCurrent ? 'page' : undefined}
-          aria-label="Discover"
-          title={collapsed ? 'Discover' : undefined}
-          onClick={() => {
-            navigate(DISCOVER_PATH);
-            if (isMobile) onAfterNavigate?.();
+      {boards !== undefined && !collapsed && (
+        <HideableHeldReadNote
+          since={dataUpdatedAt}
+          failed={Boolean(failure?.held && visibleRows.length)}
+          warning={{
+            id: 'sidebar-apps',
+            label: 'Apps could not be refreshed',
+            facts: [failure?.detail],
           }}
-        >
-          <span aria-hidden="true" className="sidebar__board-glyph">
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
-          <span className="sidebar__project-name">Discover</span>
-        </button>
+          retrying={failure?.retrying}
+          onRefresh={failure?.retryable ? () => void refetch() : undefined}
+        />
       )}
+      <button
+        type="button"
+        className={`sidebar__project-btn${
+          discoverCurrent ? ' sidebar__project-btn--active' : ''
+        }`}
+        aria-current={discoverCurrent ? 'page' : undefined}
+        aria-label="Discover"
+        title={collapsed ? 'Discover' : undefined}
+        onClick={() => {
+          navigate(DISCOVER_PATH);
+          if (isMobile) onAfterNavigate?.();
+        }}
+      >
+        <span aria-hidden="true" className="sidebar__board-glyph">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </span>
+        <span className="sidebar__project-name">Discover</span>
+      </button>
     </>
   );
-  // The quiet rail shows each app's icon and Discover in place.
-  if (!collapsed || quiet)
-    return (
-      <>
-        {content}
-        {library}
-      </>
-    );
+  // The rail shows each app's icon and Discover in place.
   return (
     <>
-      <button
-        ref={navigatorTriggerRef}
-        type="button"
-        className="sidebar__boards-trigger"
-        aria-label="Apps"
-        title="Apps"
-        aria-haspopup="dialog"
-        aria-expanded={navigatorOpen}
-        onPointerDown={(event) => {
-          if (navigatorOpen) event.preventDefault();
-        }}
-        onClick={() => setNavigatorOpen((open) => !open)}
-      >
-        <DashboardGlyph />
-      </button>
+      {content}
       {library}
-      <SidebarPopover
-        open={collapsed && !isMobile && navigatorOpen}
-        anchorRef={navigatorTriggerRef}
-        label="Apps"
-        onClose={closeNavigator}
-      >
-        <div className="sidebar__boards-popover">{content}</div>
-      </SidebarPopover>
     </>
   );
 }

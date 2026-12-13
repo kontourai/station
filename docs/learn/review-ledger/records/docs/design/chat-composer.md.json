@@ -126,8 +126,6 @@
 
     "src-ui/src/components/AutocompleteSelector.tsx",
 
-    "src-ui/src/hooks/useAnchoredPopup.tsx",
-
     "src-ui/src/hooks/useWorkingChatFocus.ts",
 
     "src-ui/src/components/chat-dock/ChatDockContentArea.tsx",
@@ -362,7 +360,45 @@
 
     "src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx",
 
-    "src-ui/src/components/status/approvalReveal.ts"
+    "src-ui/src/components/status/approvalReveal.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/components/header/HeaderActions.tsx",
+
+    "src-ui/src/components/header/useHeaderViewModel.ts",
+
+    "src-ui/src/components/header/HelpMenu.tsx",
+
+    "src-ui/src/components/header/HelpMenuController.tsx",
+
+    "src-ui/src/components/header/HelpMenuSurface.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx",
+
+    "src-ui/src/__tests__/useHeaderViewModel.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts",
+
+    "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+
+    "src-ui/src/components/chat-dock/ChatPalette.tsx",
+
+    "src-ui/src/app-shell/after-home-paint.ts",
+
+    "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-ui/src/components/AnchoredMenu.tsx",
+
+    "src-server/services/agents/agent-definition-fingerprint.ts",
+
+    "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
+
+    "src-ui/src/hooks/useStationModelCatalog.ts"
   ],
 
   "checks": [

@@ -1,0 +1,17 @@
+{
+  "revision": "fc96cd9aa253bd4dfcb98ac1a1f36a985b19027a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed peer setup against its typed polling callback and the dialog test. The detail read waits for a reservation, observes pending requests, and pauses after mismatch. Ask again starts a new request for the same destination.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the linked SDK detail query update. The new option typing documents adaptive polling for peer enrollment. The integration guide still routes authenticated callers to the SDK and the API contract.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the dialog polling type against the documented independent Device and server-held peer relationships. Status polling is keyed to the controlling Station and the current peer reservation.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the Connect a Station caller after typing peer status polling and the deferred test fixture. The Device save and credential paths still use their independent pairing completion and selected-Station rules.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the detail hook type against React Query's refetchInterval option and the dialog callback. The reference now describes the numeric interval, pause, and typed callback. The SDK build and UI typecheck passed.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/peerEnrollments.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK reference now that it describes the peer enrollment polling option. The reference documents the public hook type and the dialog consumer checks its behavior.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

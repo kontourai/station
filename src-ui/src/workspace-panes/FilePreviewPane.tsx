@@ -33,6 +33,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -234,6 +235,21 @@ function projectFilePreviewLines(
 
 function lineId(stateKey: string, line: number): string {
   return `file-preview-${stateKey}-line-${line}`;
+}
+
+function centerFilePreviewLine(target: HTMLElement): void {
+  const surface = target.closest<HTMLElement>(
+    '[data-station-performance-surface="workspace-file-preview"]',
+  );
+  if (!surface) return;
+  const code = target.closest<HTMLElement>('.workspace-file-preview__code');
+  if (code) code.scrollLeft = 0;
+  const targetBounds = target.getBoundingClientRect();
+  surface.scrollTop +=
+    targetBounds.top -
+    surface.getBoundingClientRect().top -
+    surface.clientTop -
+    (surface.clientHeight - targetBounds.height) / 2;
 }
 
 function PreviewStatus({ preview }: { preview: WorkspaceFilePreview }) {
@@ -605,8 +621,7 @@ function FilePreviewGoToLine({
       return;
     }
     setNotice(null);
-    if (typeof target.scrollIntoView === 'function')
-      target.scrollIntoView({ block: 'center' });
+    centerFilePreviewLine(target);
     target
       .querySelector<HTMLAnchorElement>('a')
       ?.focus({ preventScroll: true });
@@ -684,15 +699,7 @@ function FilePreviewSourceLines({
   useLayoutEffect(() => {
     if (revealLine === undefined) return;
     const target = document.getElementById(lineId(stateKey, revealLine));
-    const surface = target?.closest<HTMLElement>(
-      '[data-station-performance-surface="workspace-file-preview"]',
-    );
-    if (!target || !surface) return;
-    surface.scrollTop +=
-      target.getBoundingClientRect().top -
-      surface.getBoundingClientRect().top -
-      surface.clientTop -
-      (surface.clientHeight - target.getBoundingClientRect().height) / 2;
+    if (target) centerFilePreviewLine(target);
   }, [revealLine, stateKey]);
   const goTo = useContext(GoToLineContext);
   const { setAvailable } = goTo;
@@ -774,26 +781,17 @@ function MarkdownPreviewToolbar({
 }) {
   return (
     <div className="workspace-file-preview__toolbar">
-      <fieldset className="workspace-file-preview__segmented">
-        <legend className="workspace-file-preview__visually-hidden">
-          Markdown preview mode
-        </legend>
-        <button
-          type="button"
-          aria-pressed={mode === 'rendered'}
-          disabled={forcedSource}
-          onClick={() => updateMode('rendered')}
-        >
-          Rendered
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'source'}
-          onClick={() => updateMode('source')}
-        >
-          Source
-        </button>
-      </fieldset>
+      <RenderedSourceToggle
+        className="workspace-file-preview__segmented"
+        mode={mode}
+        onChange={updateMode}
+        forcedSource={forcedSource}
+        labels={{
+          group: 'Markdown preview mode',
+          rendered: 'Rendered',
+          source: 'Source',
+        }}
+      />
       <PreviewRangeStatus
         previewRange={preview.lineRange}
         requestedRange={state.lineRange}
@@ -1033,7 +1031,7 @@ function FilePreviewChanges({
       <div role="status">
         <p>
           The repository was being changed while Station read it. Nothing is
-          wrong with it; try again in a moment.
+          wrong with it.
         </p>
         <Button size="sm" onClick={() => void query.refetch()}>
           Retry
@@ -1348,12 +1346,13 @@ export function FilePreviewPane({
 
   const headSlots = usePaneHeadSlots();
   const segmented = textual ? (
-    <fieldset className="workspace-file-preview__segmented">
+    <fieldset className="segmented workspace-file-preview__segmented">
       <legend className="workspace-file-preview__visually-hidden">
         Preview view
       </legend>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'file'}
         title="The file as it is now"
         onClick={() => setViewFor({ path: state.path, view: 'file' })}
@@ -1362,6 +1361,7 @@ export function FilePreviewPane({
       </button>
       <button
         type="button"
+        className="segmented__option"
         aria-pressed={view === 'changes'}
         aria-label={
           changedLines > 0
@@ -1555,7 +1555,7 @@ export function FilePreviewPane({
           <SkeletonBlock count={3} label="Loading preview" />
         ) : query.isError ? (
           <div role="alert">
-            <p>Unable to load this Project file preview.</p>
+            <p>Couldn't load this Project file preview.</p>
             <button type="button" onClick={() => void query.refetch()}>
               Retry preview
             </button>
@@ -1580,7 +1580,7 @@ export function FilePreviewPane({
         ) : (
           <div role="status">
             <Empty
-              variant="compact"
+              variant="prominent"
               label="Nothing to preview"
               description="Station has not produced a preview for this file."
             />

@@ -1,5 +1,6 @@
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import {
+  type ApiRequestScope,
   useAgentsQuery,
   useCreateAgentDetailedMutation,
   useDeleteAgentMutation,
@@ -55,21 +56,6 @@ export function useAgentCatalogReconciling(): boolean {
 export function useAgentsLoaded(): boolean {
   const { isSuccess } = useAgentsQuery();
   return isSuccess;
-}
-
-/**
- * True once the catalog has ANSWERED — successfully or not. Deliberately
- * distinct from `useAgentsLoaded` (success only): a caller that must not
- * stall forever on an unavailable catalog needs "the question was asked and
- * answered", not "the answer was good". The first-run engines chapter
- * (archive#3027) gates on both — it waits for an answer here, then treats a
- * FAILED catalog as "no work", because without the agent list it cannot tell
- * an engine that is already enabled from one that is not, and guessing
- * creates duplicates.
- */
-export function useAgentsSettled(): boolean {
-  const { isSuccess, isError } = useAgentsQuery();
-  return isSuccess || isError;
 }
 
 /**
@@ -140,11 +126,18 @@ export function useAgentActions() {
       agent: Partial<Omit<AgentData, 'project' | 'execution'>> & {
         project?: string | null;
         execution?: AgentData['execution'] | null;
+        editorSave?: {
+          expectedTools?: AgentData['toolsConfig'] | null;
+          sourceReview?: Record<string, string>;
+          sourceConsent?: Record<string, string>;
+        };
       },
+      requestScope?: ApiRequestScope,
     ) =>
       updateMutation.mutateAsync({
         slug,
         agent: agent as Record<string, unknown>,
+        requestScope,
       }),
     deleteAgent: (slug: string) => deleteMutation.mutateAsync(slug),
   };

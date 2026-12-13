@@ -191,6 +191,7 @@ export interface TaskBriefInput {
     | 'sourceProvider'
     | 'workItemRef'
     | 'workItemProvenance'
+    | 'resumes'
   >;
   /** The Task room document: the person-authored brief it was seeded with. */
   document:
@@ -454,6 +455,36 @@ function notFollowedLines(
   ];
 }
 
+/** Resumes shown in a brief, newest first; the rest are counted. */
+const RESUMES_SHOWN = 3;
+/** A reason is at most 500 characters; quoting adds a little. */
+const RESUME_REASON_QUOTED_MAX = 640;
+
+/**
+ * #4554: each resume as a Station line (when, by whom, the end it cleared,
+ * the earlier lead it detached), then the resumer's own reason quoted under
+ * their label. Bounded: at most {@link RESUMES_SHOWN} entries.
+ */
+function renderResumes(task: TaskBriefInput['task']): string[] {
+  const resumes = [...(task.resumes ?? [])].reverse();
+  if (!resumes.length) return [];
+  const shown = resumes.slice(0, RESUMES_SHOWN);
+  return [
+    '## Resumed after it ended (newest first)',
+    'A person moved this Task from done back to ready. Work after a resume runs under the authority of whoever dispatched it, not the earlier lead.',
+    ...shown.flatMap((resume) => [
+      `- Resumed at ${stamp(resume.resumedAt)} by person ${cut(oneLine(resume.resumedBy), 128)}; it had ended at ${stamp(resume.endedAt)}${resume.previousSessionId ? `. Earlier lead: session ${cut(oneLine(resume.previousSessionId), 128)}${resume.previousLeadOwner ? `, owned by ${cut(oneLine(resume.previousLeadOwner), 128)}` : ''}` : ''}.`,
+      'Quoted, the reason that person wrote:',
+      ...quotedWithin(resume.reason, RESUME_REASON_QUOTED_MAX, '(cut)'),
+    ]),
+    ...(resumes.length > shown.length
+      ? [
+          `(${count(resumes.length - shown.length, 'earlier resume', 'earlier resumes')} not shown)`,
+        ]
+      : []),
+  ];
+}
+
 /** The follow-up section within `max` characters, newest first. */
 function renderFollowUps(
   view: TaskFollowUpBriefView | undefined,
@@ -544,6 +575,8 @@ function renderSummary(
 
 /** A record: Station's line (key and author), then its text, quoted. */
 function recordLine(record: TaskMemoryRecord): string {
+  if (record.state === 'answered' && record.keepInBrief)
+    return `- \`${record.key}\` (answered by ${authorWords(record.author)}):\nQuestion:\n${quotedLine(record.text, 180)}\nAnswer:\n${quotedLine(record.answer ?? '', RECORD_LINE_MAX)}`;
   const by =
     record.kind === 'question'
       ? `asked by ${authorWords(record.author)}`
@@ -782,6 +815,9 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     sessions: input.sessions,
     workingContext: input.workingContext ?? null,
     learningContext: input.learningContext ?? null,
+    ...(task.resumes?.length
+      ? { resumes: task.resumes.map((resume) => resume.resumeId) }
+      : {}),
     // Only when something was recorded, and never the poll time: a Task
     // polled with nothing to show keeps the digest of a Task never polled,
     // and a poll that recorded nothing new leaves the digest as it was.
@@ -796,7 +832,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   // 1. The Task and its observed work item.
   const head = [
     `# Station Task brief (${TASK_BRIEF_VERSION}, digest ${digest.slice(0, 16)})`,
-    'Context Station attached for this Session, built from the Task as it stood when this brief was made (at dispatch, or by a `get_task_brief` call). It does not update itself; call `get_task_brief` for the current state.',
+    'Context Station attached for this Session, built from the Task as it stood when this brief was made (at dispatch, on handoff, or by a `get_task_brief` call). It does not update itself; call `get_task_brief` for the current state.',
     '',
     `Task id: ${task.id}`,
     `Task document revision: ${documentRevision ?? `unavailable (${cut(oneLine(input.document.kind === 'unavailable' ? input.document.reason : ''), 160)})`}`,
@@ -807,6 +843,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
       : []),
   ];
   const workItem = renderWorkItem(task, observation);
+  const resumes = renderResumes(task);
   const workingContext =
     input.workingContext && input.workingContext.state !== 'disabled'
       ? ['## Project working configuration', input.workingContext.text]
@@ -867,7 +904,9 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     dead_end: [],
   };
   for (const record of memory?.records ?? []) {
-    if (record.state === 'answered') omitted.answeredQuestions += 1;
+    if (record.state === 'answered' && record.keepInBrief)
+      standing.decision.push(record);
+    else if (record.state === 'answered') omitted.answeredQuestions += 1;
     else if (record.state === 'retired') omitted.retiredRecords += 1;
     else if (record.importance === 'on_topic')
       omitted.onTopic[record.kind] += 1;
@@ -876,7 +915,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   const queues = Object.fromEntries(
     RECORD_SECTIONS.map(({ kind }) => [
       kind,
-      [...standing[kind]]
+      standing[kind]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(recordLine),
     ]),
@@ -909,6 +948,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
     (
       block(head) +
       block(workItem) +
+      block(resumes) +
       block(workingContext) +
       block(learningContext) +
       block(document) +
@@ -958,9 +998,17 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   );
   const budget = Math.max(0, budgetFor() - block(followUps).length);
 
-  const fitted = fitRecords(queues, budget, newest?.kind);
-  for (const { kind } of RECORD_SECTIONS)
-    omitted.standing[kind] = queues[kind].length - fitted.kept[kind].length;
+  const fitted = fitRecords(
+    queues,
+    budget,
+    newest?.keepInBrief ? 'decision' : newest?.kind,
+  );
+  for (const { kind } of RECORD_SECTIONS) {
+    for (const record of standing[kind].slice(fitted.kept[kind].length)) {
+      if (record.state === 'answered') omitted.answeredQuestions += 1;
+      else omitted.standing[kind] += 1;
+    }
+  }
   let sessionBudget = fitted.remaining;
   const shownSessions: string[] = [];
   for (const line of sessionLines) {
@@ -990,6 +1038,7 @@ export function buildTaskBrief(input: TaskBriefInput): TaskBriefSnapshot {
   const text =
     block(head) +
     block(workItem) +
+    block(resumes) +
     block(followUps) +
     block(workingContext) +
     block(learningContext) +

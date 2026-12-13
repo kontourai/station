@@ -16,6 +16,36 @@ const receipt = (overrides: Partial<UsageReceipt> = {}): UsageReceipt => ({
 });
 
 describe('foldUsageReceipts (station#4135)', () => {
+  test('agent grouping keeps an Agent called unattributed separate from missing attribution', () => {
+    const rows = foldUsageReceipts({
+      ...window,
+      groupBy: 'agent',
+      receipts: [
+        receipt({ id: 'a', agentId: 'unattributed' }),
+        receipt({ id: 'b', inputTokens: 30 }),
+        receipt({ id: 'c', agentId: 'unattributed', inputTokens: 7 }),
+      ],
+      coverage: [],
+    }).rows;
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'agent:"unattributed"',
+          agentId: 'unattributed',
+          inputTokens: 17,
+          receiptCount: 2,
+        }),
+        expect.objectContaining({
+          key: 'agent:unattributed',
+          agentName: 'Unattributed',
+          inputTokens: 30,
+          receiptCount: 1,
+        }),
+      ]),
+    );
+  });
+
   test('deduplicates replay and replaces a cumulative correction by observed time', () => {
     const result = foldUsageReceipts({
       ...window,

@@ -16,8 +16,15 @@ export interface ShellJournalSpec {
 export interface ShellLaunch {
   file: string;
   args: readonly string[];
-  /** Added to the scrubbed child environment. */
+  /** Added to the scrubbed child environment, or all of it (`environment`). */
   env?: Readonly<Record<string, string>>;
+  /**
+   * `replace`: `env` is the child's whole environment. Nothing of the
+   * server's is copied in; only the terminal's own variables (`TERM`,
+   * `COLORTERM`) are generated at the launch. For a program that must not
+   * inherit what the server holds, such as an engine installer.
+   */
+  environment?: 'overlay' | 'replace';
 }
 
 /**
@@ -115,7 +122,10 @@ export async function spawnFirstShell(
 
 export function terminalShellEnvironment(
   extra?: Readonly<Record<string, string>>,
+  mode: 'overlay' | 'replace' = 'overlay',
 ): NodeJS.ProcessEnv {
+  if (mode === 'replace')
+    return { ...extra, TERM: 'xterm-256color', COLORTERM: 'truecolor' };
   return childProcessEnvironment({
     ...extra,
     TERM: 'xterm-256color',
@@ -129,7 +139,9 @@ export function terminalShellEnvironment(
  */
 export function commandEnvironment(
   extra?: Readonly<Record<string, string>>,
+  mode: 'overlay' | 'replace' = 'overlay',
 ): NodeJS.ProcessEnv {
+  if (mode === 'replace') return { ...extra };
   return childProcessEnvironment(extra ? { ...extra } : undefined);
 }
 
@@ -178,7 +190,7 @@ export class InProcessShellHost implements ShellHost {
           command: launch.file,
           args: launch.args,
           cwd: input.cwd,
-          env: commandEnvironment(launch.env),
+          env: commandEnvironment(launch.env, launch.environment),
           outputCapBytes: input.outputCapBytes,
         },
         spawnChildWorkload,
@@ -193,7 +205,10 @@ export class InProcessShellHost implements ShellHost {
       cwd: input.cwd,
       cols: input.cols,
       rows: input.rows,
-      env: terminalShellEnvironment(input.launch?.env),
+      env: terminalShellEnvironment(
+        input.launch?.env,
+        input.launch?.environment,
+      ),
     });
   }
 }

@@ -1,0 +1,73 @@
+import type { Plugin } from 'esbuild';
+
+// Query fixtures exercise production controls and layout, without claiming API persistence.
+export const fixtures: Plugin = {
+  name: 'project-settings-data',
+  setup(builder) {
+    const modules: Record<string, string> = {
+      '@kontourai/station-sdk': `
+        export const telemetry={track:()=>{}}; export const layoutCatalogErrorReason=()=>undefined;
+        const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'};
+        const agents=[{slug:'builder',name:'Builder'},{slug:'reviewer',name:'Reviewer'}];
+        const query=data=>({data,isLoading:false,isError:false,refetch:()=>{}});
+        const mutation=()=>({isPending:false,isError:false,mutate:()=>{},mutateAsync:async()=>project});
+        export const useUpdateProjectMutation=mutation,useDeleteProjectMutation=mutation,
+          useKnowledgeBulkDeleteMutation=mutation,useKnowledgeDeleteMutation=mutation,
+          useKnowledgeSaveMutation=mutation,useKnowledgeScanMutation=mutation,
+          useMigratePreIndexKnowledgeMutation=mutation,useApplyProjectLayoutMutation=mutation,
+          useDeleteProjectLayoutMutation=mutation,useProjectLifecycleMutation=mutation,
+          useSetProjectPullRequestWatchMutation=mutation;
+        export const usePatchNotificationPreferencesMutation=()=>({
+          ...mutation(),mutateAsync:async({perProject})=>{
+            document.documentElement.dataset.fixtureNotification=perProject['demo-id'];
+          },
+        });
+        export const useNotificationPreferencesQuery=()=>query({perProject:{}});
+        export const useBoardAvailabilityQuery=()=>query(undefined);
+        export const useProjectDeletionPreviewQuery=()=>query(undefined);
+        export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
+        export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
+          useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),
+          useProjectLayoutsQuery=()=>query([{id:'code',slug:'code',name:'Coding',type:'coding'}]),
+          useAvailableProjectLayoutsQuery=()=>query([]),useKnowledgeDocsQuery=()=>query([{id:'readme',filename:'README.md',chunkCount:4}]),
+          useKnowledgeStatusQuery=()=>query({totalChunks:4,documentCount:1}),
+          useIntegrationsQuery=()=>query([]),useKnowledgeRootsQuery=()=>query([]),
+          useFeaturePreviewsQuery=()=>query([{id:'stale-project-checkout',enabled:true},{id:'project-overview',enabled:true},{id:'project-coordination',enabled:true}]);
+        // #4518: the managed policy read every approval picker imports
+        // (ManagedPolicyContext); this host has none.
+        export const useManagedPolicyStatusQuery=()=>query({state:'none'});
+      `,
+      ConfigContext:
+        'export const useConfig=()=>({defaultApprovalMode:"ask"});',
+      ApiBaseContext:
+        'export const useHostRequestAuthorityScope=()=>({apiBase:"http://station.test",authorityKey:"fixture"}); export const useApiBase=()=>({apiBase:"http://station.test"});',
+      ProjectsContext: `const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'}; export const useScopedProjectQuery=()=>({data:project}); export const useScopedProjectChatDefaultsQuery=()=>({data:undefined}); export const useScopedProjectCheckoutFreshnessQuery=()=>({data:{version:'station.project-checkout-freshness/v1',status:'stale',staleBecause:['commits'],thresholds:{commits:50,days:3},branch:'main',upstream:'origin/main',behind:183,ahead:0,upstreamFetchedAt:new Date(Date.now()-2*86400000).toISOString(),updateCommand:'git -C /home/developer/projects/station pull --ff-only',checkedAt:new Date().toISOString()},error:null,isFetching:false,refetch:async()=>{}});`,
+      AgentsContext: 'export const useAgents=()=>[];',
+      useShowSurface: 'export const useShowSurface=()=>()=>{};',
+      useDevicePresentation:
+        'export const useDevicePresentation=()=>({hostName:"Kontour",deviceClass:"desktop"});',
+      useKeyboardShortcut: 'export const useKeyboardShortcut=()=>{};',
+      PathAutocomplete: `import React from 'react';export const PathAutocomplete=({id,value,onChange,className})=><input id={id} className={className} value={value} onChange={e=>onChange(e.target.value)}/>;`,
+      ModelSelector: `import React from 'react';export const ModelSelector=({value,disabled})=><input aria-label="Default model" value={value} disabled={disabled} readOnly/>;`,
+      EnvironmentPicker: `import React from 'react';export const EnvironmentPicker=()=> <p>Current Station</p>;`,
+      ProjectSourcesSection: `import React from 'react';export const ProjectSourcesSection=()=> <section id="section-resources" className="page-section"><h2>Sources</h2><p>Source administration is covered by its own tests.</p></section>;`,
+      AccessSection: `import React from 'react';export const AccessSection=()=> <section id="section-access" className="page-section"><h2>People and access</h2></section>;`,
+      ProjectSchedulesSection: `import React from 'react';export const ProjectSchedulesSection=()=> <section id="section-schedules" className="page-section"><h2>Schedules</h2><p>Project schedules are covered by their own tests.</p></section>;`,
+    };
+    builder.onResolve({ filter: /./ }, (args) => {
+      const key =
+        args.path in modules ? args.path : args.path.split('/').at(-1)!;
+      return key in modules
+        ? { path: key, namespace: 'settings-fixtures' }
+        : undefined;
+    });
+    builder.onLoad(
+      { filter: /.*/, namespace: 'settings-fixtures' },
+      (args) => ({
+        contents: modules[args.path],
+        loader: 'tsx',
+        resolveDir: process.cwd(),
+      }),
+    );
+  },
+};

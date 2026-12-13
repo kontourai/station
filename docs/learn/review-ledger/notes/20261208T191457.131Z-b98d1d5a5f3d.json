@@ -1,0 +1,25 @@
+{
+  "revision": "9e0d4ff1ad5e0e1c3f026eb5188e45e69b0f41d4",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/runtime/mcp/mcp-manager.ts"]}
+  ]
+}

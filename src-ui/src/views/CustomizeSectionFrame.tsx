@@ -1,5 +1,11 @@
-import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { PageCreateAction } from '../components/PageCreateAction';
 import {
   PageEyebrowTrail,
@@ -11,63 +17,104 @@ import {
   useSplitPaneExternalReturnFocus,
 } from '../components/split-pane-return-focus-context';
 import { useNavigation } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
 import {
   CONNECTION_SECTIONS,
   type ConnectionSectionId,
 } from './connections-hub/connection-sections';
-import { IntegrationStatusSection } from './connections-hub/IntegrationStatusSection';
 import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
 
-/** Each item's header and add action. */
+/**
+ * Each item's header and add action. An item with nothing to add (Knowledge is
+ * a status page) has no `addLabel`, and the frame draws no add button for it.
+ */
+type CustomizeSectionId = ConnectionSectionId | 'skills';
+
 const SECTION_COPY: Readonly<
   Record<
-    ConnectionSectionId,
-    { title: string; subtitle: string; addLabel: string }
+    CustomizeSectionId,
+    { title: string; subtitle: string; addLabel?: string }
   >
 > = {
+  skills: { title: 'Skills', subtitle: '' },
   engines: {
     title: 'Engines',
-    subtitle: 'Claude Code, Codex and other engines that run agents',
+    subtitle: 'The apps that run your agents, and what each one runs through.',
     addLabel: 'Add engine',
   },
-  // The item is Providers; the screen it hosts is still the model connection
-  // list until the Providers redesign replaces it.
   providers: {
     title: 'Providers',
-    subtitle: "Model APIs that Station's engine uses",
-    addLabel: 'Add model connection',
+    subtitle: 'The sign-ins, keys and local models your agents run on',
+    addLabel: 'Add provider',
   },
   tools: {
-    title: 'Tools',
-    subtitle: 'Connect tool servers and choose which agents use them',
+    title: 'Tool servers',
+    subtitle: '',
     addLabel: 'Add tool server',
   },
   knowledge: {
     title: 'Knowledge',
     subtitle: 'What agents can look up',
-    addLabel: 'Add knowledge source',
   },
 };
+
+function focusProviderLink(link: HTMLSpanElement | null) {
+  link?.focus({ preventScroll: true });
+}
+
+/** What an item's own page names in the frame's header, in place of the item. */
+interface CustomizeDetailHeader {
+  title: ReactNode;
+  subtitle?: ReactNode;
+}
+
+const DetailHeaderContext = createContext<
+  ((detail: CustomizeDetailHeader | null) => void) | null
+>(null);
+
+/**
+ * Names the page the frame hosts: its title and subtitle replace the item's,
+ * and the eyebrow reads "Customize / Providers" so the way back is on every
+ * width. Memoise the nodes at the call site (they are compared by identity).
+ */
+export function useCustomizeDetailHeader(detail: CustomizeDetailHeader): void {
+  const publish = useContext(DetailHeaderContext);
+  useLayoutEffect(() => {
+    publish?.(detail);
+  }, [publish, detail]);
+  useLayoutEffect(() => () => publish?.(null), [publish]);
+}
 
 /**
  * The frame for a Customize item that hosts one of today's connection
  * screens: its header, its add action and the screen. The Customize page's
  * left list is the way between items, so there is no section rail here. The
- * eyebrow links back to Customize, which on a phone is the only way back to
- * the list.
+ * eyebrow links back to Customize, and a page under the item's list (an
+ * engine's page, Add engine) also shows a "‹ Engines" link above its content.
  */
 export function CustomizeSectionFrame({
   sectionId,
   children,
   creating = false,
+  detail = false,
+  phoneAdd = 'floating',
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
+  /** One item's page under the list, which names the list in the eyebrow. */
+  detail?: boolean;
+  /** Where the add action sits on a phone: floating, or inline above the page. */
+  phoneAdd?: 'floating' | 'inline';
 }) {
   return (
     <SplitPaneReturnFocusProvider>
-      <CustomizeSectionFrameInner sectionId={sectionId} creating={creating}>
+      <CustomizeSectionFrameInner
+        sectionId={sectionId}
+        creating={creating}
+        detail={detail}
+        phoneAdd={phoneAdd}
+      >
         {children}
       </CustomizeSectionFrameInner>
     </SplitPaneReturnFocusProvider>
@@ -78,54 +125,87 @@ function CustomizeSectionFrameInner({
   sectionId,
   children,
   creating = false,
+  detail = false,
+  phoneAdd,
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
+  detail?: boolean;
+  phoneAdd: 'floating' | 'inline';
 }) {
   const section = {
-    ...CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!,
+    path:
+      sectionId === 'skills'
+        ? '/skills'
+        : CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!.path,
     ...SECTION_COPY[sectionId],
   };
   const { navigate } = useNavigation();
   const mobileReturnFocus = useSplitPaneExternalReturnFocus();
+  const [published, setPublished] = useState<CustomizeDetailHeader | null>(
+    null,
+  );
+  const named = creating || detail || published !== null;
+  const focusProviderBreadcrumb =
+    sectionId === 'providers' &&
+    !navigationStore.captureLocation().pathname.endsWith('/new') &&
+    navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
         segments={[
           { label: 'Customize', onClick: () => navigate('/customize') },
-          ...(creating
-            ? [{ label: section.title, onClick: () => navigate(section.path) }]
+          ...(named
+            ? [
+                {
+                  label: section.title,
+                  onClick: () => navigate(section.path),
+                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
+                },
+              ]
             : []),
         ]}
       />
     ),
-    [navigate, creating, section.title, section.path],
+    [navigate, named, focusProviderBreadcrumb, section.title, section.path],
   );
   usePageHeader({
     eyebrow,
-    title: creating ? 'Add engine' : section.title,
-    subtitle: creating ? undefined : section.subtitle,
+    title: published
+      ? published.title
+      : creating
+        ? 'Add an engine'
+        : section.title,
+    subtitle: published
+      ? published.subtitle
+      : creating
+        ? 'An engine is the app that runs your agent. Station starts it and shows its work here.'
+        : detail
+          ? undefined
+          : section.subtitle,
   });
   const add = (event: React.MouseEvent<HTMLButtonElement>) => {
-    if (sectionId === 'knowledge') return navigate('/settings?view=knowledge');
     mobileReturnFocus?.captureExternalReturnFocus(event.currentTarget);
     navigate(`${section.path}/new`);
   };
-  if (creating)
-    return (
-      <div className="customize-section-frame">
+  return (
+    <DetailHeaderContext.Provider value={setPublished}>
+      <div
+        className={`pane-host customize-section-frame customize-section-frame--${sectionId}`}
+      >
+        {/* The same shared primary scale as every other page action on
+          desktop; on a phone it floats instead of taking a row. */}
+        {!published && !creating && !detail && section.addLabel && (
+          <PageCreateAction
+            label={section.addLabel}
+            onClick={add}
+            phone={phoneAdd}
+          />
+        )}
+        {sectionId === 'tools' && !named && <OutsideClientsSection />}
         <PageHeaderScope>{children}</PageHeaderScope>
       </div>
-    );
-  return (
-    <div className="pane-host customize-section-frame">
-      {/* The same shared primary scale as every other page action on
-          desktop; on a phone it floats instead of taking a row. */}
-      <PageCreateAction label={section.addLabel} onClick={add} />
-      <IntegrationStatusSection />
-      {sectionId === 'tools' && <OutsideClientsSection />}
-      <PageHeaderScope>{children}</PageHeaderScope>
-    </div>
+    </DetailHeaderContext.Provider>
   );
 }

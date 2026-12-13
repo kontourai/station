@@ -1,0 +1,25 @@
+{
+  "revision": "381ee7ebd3299da4d43621320889b6ecc95811ff",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Retention fix: removed redundant synchronous pragma and switched the public settings link to an absolute URL; no behavior change to documented retention.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

@@ -1,5 +1,5 @@
 import { useAwsProfilesQuery } from '@kontourai/station-sdk';
-import { Fragment, useId, useMemo } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ConnectionReadinessNotice } from '../../components/connections/ConnectionReadinessNotice';
 import { InfoTip } from '../../components/InfoTip';
@@ -55,6 +55,7 @@ export function connectionAddressReason(
  */
 export function DefaultModelField({
   id,
+  disabled,
   label = 'Default model',
   value,
   options,
@@ -70,6 +71,7 @@ export function DefaultModelField({
    * "Default model" there is a different claim. Same control, host's noun.
    */
   label?: string;
+  disabled?: boolean;
   value: string;
   options: Array<{ id: string; name: string }>;
   placeholder: string;
@@ -94,11 +96,17 @@ export function DefaultModelField({
       {options.length > 0 ? (
         <select
           id={id}
+          disabled={disabled}
           className="editor-select"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">Choose a model…</option>
+          {value && !options.some((model) => model.id === value) && (
+            <option value={value} disabled>
+              {value} — unavailable
+            </option>
+          )}
           {options.map((model) => (
             <option key={model.id} value={model.id}>
               {modelOptionLabel(model, true)}
@@ -108,6 +116,7 @@ export function DefaultModelField({
       ) : (
         <input
           id={id}
+          disabled={disabled}
           className="editor-input"
           type="text"
           value={value}
@@ -186,6 +195,7 @@ export function ProviderConnectionForm({
   testError,
   isTesting,
   isLoadingModels = false,
+  embedded = false,
   onSetField,
   onSetConfigField,
   onTypeChange,
@@ -199,6 +209,11 @@ export function ProviderConnectionForm({
   testError: string | null;
   isTesting: boolean;
   isLoadingModels?: boolean;
+  /**
+   * Drawn inside a provider's page, under Advanced: the page already names the
+   * status, the last check and what is wrong, so the form leaves those out.
+   */
+  embedded?: boolean;
   onSetField: <K extends keyof Omit<ProviderConnection, 'id'>>(
     key: K,
     value: Omit<ProviderConnection, 'id'>[K],
@@ -211,6 +226,12 @@ export function ProviderConnectionForm({
 }) {
   const fieldId = useId();
   const addressReason = connectionAddressReason(form, isNew);
+  // The field is marked invalid (the danger outline) only for an error that
+  // blocks Save AND that the person has reached: after they typed in the field
+  // or left it. A blank address on a new connection, or a saved connection
+  // that is off, explains itself in words but is not painted red first.
+  const [addressTouched, setAddressTouched] = useState(false);
+  const addressInvalid = Boolean(addressReason?.blocksSave) && addressTouched;
   const nameId = `${fieldId}-name`;
   const serverUrlId = `${fieldId}-server-url`;
   const apiKeyId = `${fieldId}-api-key`;
@@ -317,40 +338,46 @@ export function ProviderConnectionForm({
 
   return (
     <div
-      style={{
-        flex: 1,
-        overflowY: 'auto',
-        padding: '20px 24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-      }}
+      style={
+        embedded
+          ? { display: 'flex', flexDirection: 'column', gap: '16px' }
+          : {
+              flex: 1,
+              overflowY: 'auto',
+              padding: '20px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }
+      }
     >
-      <nav
-        className="provider-detail__progress"
-        aria-label="Model connection setup"
-      >
-        {steps.map((step, index) => (
-          <Fragment key={step.label}>
-            {index > 0 && <span aria-hidden="true">→</span>}
-            <span
-              className={`provider-detail__progress-step${
-                step.complete ? ' provider-detail__progress-step--complete' : ''
-              }`}
-              // The step the connection is actually on, announced rather than
-              // left to a colour and a private class name (review test-gap
-              // note). Exactly one step carries it: the first incomplete one.
-              aria-current={
-                !step.complete && steps.slice(0, index).every((s) => s.complete)
-                  ? 'step'
-                  : undefined
-              }
-            >
-              {step.label}
-            </span>
-          </Fragment>
-        ))}
-      </nav>
+      {!embedded && (
+        <nav className="provider-detail__progress" aria-label="Provider setup">
+          {steps.map((step, index) => (
+            <Fragment key={step.label}>
+              {index > 0 && <span aria-hidden="true">→</span>}
+              <span
+                className={`provider-detail__progress-step${
+                  step.complete
+                    ? ' provider-detail__progress-step--complete'
+                    : ''
+                }`}
+                // The step the connection is actually on, announced rather than
+                // left to a colour and a private class name (review test-gap
+                // note). Exactly one step carries it: the first incomplete one.
+                aria-current={
+                  !step.complete &&
+                  steps.slice(0, index).every((s) => s.complete)
+                    ? 'step'
+                    : undefined
+                }
+              >
+                {step.label}
+              </span>
+            </Fragment>
+          ))}
+        </nav>
+      )}
 
       <div className="editor-field">
         <label className="editor-label" htmlFor={nameId}>
@@ -366,41 +393,43 @@ export function ProviderConnectionForm({
         />
       </div>
 
-      <div className="provider-detail__summary" aria-live="polite">
-        <div>
-          <span className="provider-detail__summary-label">Status</span>
-          <strong>{isNew ? 'Setup required' : presentation.readiness}</strong>
+      {!embedded && (
+        <div className="provider-detail__summary" aria-live="polite">
+          <div>
+            <span className="provider-detail__summary-label">Status</span>
+            <strong>{isNew ? 'Setup required' : presentation.readiness}</strong>
+          </div>
+          <div>
+            <span className="provider-detail__summary-label">Models</span>
+            {modelOptions.length > 0 ? (
+              <strong>{modelOptions.length}</strong>
+            ) : (
+              /*
+               * RT-18: "Check to load" was instruction-shaped copy with no
+               * control anywhere near it, and Test Connection neither populated
+               * this nor changed the label. The catalogue load is a real
+               * request; this is the button that makes it.
+               */
+              <button
+                type="button"
+                className="editor-btn"
+                onClick={onLoadModels}
+                disabled={!onLoadModels || isNew || isLoadingModels}
+              >
+                {isLoadingModels ? 'Loading…' : 'Load models'}
+              </button>
+            )}
+          </div>
+          <div>
+            <span className="provider-detail__summary-label">Last check</span>
+            <strong>
+              {form.lastCheckedAt
+                ? new Date(form.lastCheckedAt).toLocaleString()
+                : 'Not checked'}
+            </strong>
+          </div>
         </div>
-        <div>
-          <span className="provider-detail__summary-label">Models</span>
-          {modelOptions.length > 0 ? (
-            <strong>{modelOptions.length}</strong>
-          ) : (
-            /*
-             * RT-18: "Check to load" was instruction-shaped copy with no
-             * control anywhere near it, and Test Connection neither populated
-             * this nor changed the label. The catalogue load is a real
-             * request; this is the button that makes it.
-             */
-            <button
-              type="button"
-              className="editor-btn"
-              onClick={onLoadModels}
-              disabled={!onLoadModels || isNew || isLoadingModels}
-            >
-              {isLoadingModels ? 'Loading…' : 'Load models'}
-            </button>
-          )}
-        </div>
-        <div>
-          <span className="provider-detail__summary-label">Last check</span>
-          <strong>
-            {form.lastCheckedAt
-              ? new Date(form.lastCheckedAt).toLocaleString()
-              : 'Not checked'}
-          </strong>
-        </div>
-      </div>
+      )}
 
       {/* An unreachable endpoint carries a reason the
           operator needs just as much as a refusal does — "Station could not
@@ -413,7 +442,7 @@ export function ProviderConnectionForm({
           machine. One notice now, so how much help a user gets does not depend
           on which page they happen to be standing on.
       */}
-      {!isNew && presentation.readiness !== 'Ready' && (
+      {!embedded && !isNew && presentation.readiness !== 'Ready' && (
         <ConnectionReadinessNotice
           readiness={presentation.readiness}
           detail={presentation.detail}
@@ -592,7 +621,7 @@ export function ProviderConnectionForm({
             <div
               style={{
                 color: 'var(--text-muted)',
-                fontSize: '12px',
+                fontSize: 'var(--st-meta)',
                 marginTop: '6px',
               }}
             >
@@ -615,13 +644,15 @@ export function ProviderConnectionForm({
               type="text"
               value={(form.config.baseUrl as string) ?? ''}
               placeholder="https://api.openai.com/v1"
-              aria-invalid={addressReason ? true : undefined}
+              aria-invalid={addressInvalid ? true : undefined}
               aria-describedby={
                 addressReason ? CONNECTION_ADDRESS_REQUIRED_ID : undefined
               }
-              onChange={(event) =>
-                onSetConfigField('baseUrl', event.target.value)
-              }
+              onBlur={() => setAddressTouched(true)}
+              onChange={(event) => {
+                setAddressTouched(true);
+                onSetConfigField('baseUrl', event.target.value);
+              }}
             />
             {addressReason && (
               <div id={CONNECTION_ADDRESS_REQUIRED_ID} className="editor-error">
@@ -865,7 +896,7 @@ export function ProviderConnectionForm({
             alignItems: 'center',
             gap: '8px',
             cursor: 'pointer',
-            fontSize: '13px',
+            fontSize: 'var(--st-body)',
             color: 'var(--text-primary)',
           }}
         >
@@ -889,7 +920,7 @@ export function ProviderConnectionForm({
         </p>
       ) : null}
 
-      {!isNew && selectedProviderId && (
+      {!embedded && !isNew && selectedProviderId && (
         <div
           style={{
             paddingTop: '8px',
@@ -921,7 +952,7 @@ export function ProviderConnectionForm({
           {testResult && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: testResult.healthy
                   ? 'var(--success-text, #22c55e)'
                   : 'var(--error-text)',
@@ -946,7 +977,7 @@ export function ProviderConnectionForm({
           {testError && (
             <div
               style={{
-                fontSize: '13px',
+                fontSize: 'var(--st-body)',
                 color: 'var(--error-text)',
                 marginTop: '6px',
               }}
@@ -957,8 +988,8 @@ export function ProviderConnectionForm({
         </div>
       )}
 
-      <details className="provider-detail__advanced">
-        <summary>Advanced</summary>
+      {embedded ? (
+        // The page already folds this form under its own Advanced.
         <div className="provider-detail__advanced-fields">
           <div className="editor-field">
             <label className="editor-label" htmlFor={providerTypeId}>
@@ -988,7 +1019,40 @@ export function ProviderConnectionForm({
             </div>
           </div>
         </div>
-      </details>
+      ) : (
+        <details className="provider-detail__advanced">
+          <summary>Advanced</summary>
+          <div className="provider-detail__advanced-fields">
+            <div className="editor-field">
+              <label className="editor-label" htmlFor={providerTypeId}>
+                Connection type
+              </label>
+              <select
+                id={providerTypeId}
+                className="editor-select"
+                value={form.type}
+                onChange={(event) => onTypeChange(event.target.value)}
+              >
+                {PROVIDER_TYPES.map((option) => (
+                  <option key={option.type} value={option.type}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="editor-field">
+              <span className="editor-label">Capabilities</span>
+              <div className="provider-detail__capabilities">
+                {form.capabilities
+                  .filter((capability) => capability !== 'vectordb')
+                  .map((capability) => (
+                    <span key={capability}>{capability}</span>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </details>
+      )}
     </div>
   );
 }

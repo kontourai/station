@@ -53,6 +53,7 @@ function pairPhone(pairing: DevicePairingService, login: string) {
       principalId: humanPrincipal('tailscale-serve', login, login).id,
       kind: 'verified-ingress',
     },
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,
@@ -74,7 +75,12 @@ function localGrant(pairing: DevicePairingService) {
     source: 'same-origin',
     requesterPosition: 'unproven',
   });
-  pairing.confirmRequest(request.requestId, { kind: 'local-grant' });
+  pairing.confirmRequest(
+    request.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
   return pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,
@@ -196,7 +202,12 @@ describe('managed limit without remote clients (#4519)', () => {
       source: 'same-origin',
       requesterPosition: 'unproven',
     });
-    pairing.confirmRequest(request.requestId, { kind: 'local-grant' });
+    pairing.confirmRequest(
+      request.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     expect(
       refusalCode(() =>
         pairing.exchange({

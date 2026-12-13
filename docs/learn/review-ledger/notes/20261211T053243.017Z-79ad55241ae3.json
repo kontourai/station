@@ -1,0 +1,7 @@
+{
+  "revision": "46c072544a4dbc56828341ad8103838ec9bdab7d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked exact dialog lookup and the Agent row when no Agent name was reported.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

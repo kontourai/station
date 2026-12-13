@@ -1,0 +1,35 @@
+{
+  "revision": "6f556c39cb26be5ccfce76913256add198eb8023",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Re-read the connection save and check sections against this round's server code: a refusal before the write carries persisted: false (validate() with writeRefusal, the namespace and managed-policy refusals, duplicate id, model choice), an error after the write began is a 500 with connection_save_outcome_unknown, a key under 8 characters is matched as a whole token, and a list the filter empties answers catalog-unavailable with modelListHidden. The text matches connections.ts, providers.ts, schema-validation.ts and connection-service.ts.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/routes/connections/connections.ts","src-server/routes/schemas/schema-validation.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the save-failure paragraph and the StationHttpError field list against api-error-message.ts: persisted is false only when the route said it stored nothing, and a bare status proves nothing. The ConnectionPreSaveCheck description matches contracts tool.ts.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","packages/sdk/src/client/api-error-message.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the added sentence against the Add provider copy in provider-check-words.ts and useProviderCheck.ts: a hidden model list is not a pass and asks for a default model, and nothing was saved is said only for the Station's own pre-write refusal.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Updated the two source line references to validate() and param() in schema-validation.ts; the validate() options changed only by an opt-in writeRefusal marker, so the described behaviour of the leaves is unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/schemas/schema-validation.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md; the changed sentence is about provider checks and saves, which this page does not describe. No claim changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/architecture.md","note":"Cites contracts tool.ts; the change adds one optional field, modelListHidden, to ConnectionPreSaveCheck. No architecture claim changed.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Cites connections.ts and connection-service.ts; module responsibilities are unchanged: the route still validates and the service still owns domain behaviour. Only the failure answer of a save changed.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cites api.md; the changed section is the provider save and check answers, unrelated to terminal launches. No claim changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Cites contracts tool.ts; no glossary term was added or changed by one optional check field.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Cites connection-service.ts; the e2e coverage rows for provider checks are unchanged, and no spec was added or removed.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cites api.md and sdk.md; the added text covers the save marker for out-of-repo callers of the connection save routes, which this guide does not restate. No claim changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Cites schema-validation.ts; the validate() change is an opt-in marker on write refusals and does not alter the 400 behaviour the CLI page describes.","inputs":["docs/reference/cli.md","src-server/routes/schemas/schema-validation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Cites contracts tool.ts; one optional field was added to ConnectionPreSaveCheck, and the page's description of that type has no list of its fields that needs the new one.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Cites contracts tool.ts; the page documents shared helpers and nothing in this change touches them.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cites sdk.md; the added sentence is about StationHttpError.persisted, which is consistent with the package rules on keeping the observed status and never reading message text.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

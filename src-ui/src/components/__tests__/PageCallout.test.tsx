@@ -15,23 +15,25 @@ describe('PageCallout', () => {
   test('names its region, carries its identity, and keeps title above body', () => {
     render(
       <PageCallout
-        calloutId="first-run-setup"
-        ariaLabel="Finish setting up Station"
-        title="Finish setting up Station"
-        action={<button type="button">Set up Station</button>}
+        calloutId="example-callout"
+        ariaLabel="Finish the example"
+        title="Finish the example"
+        action={<button type="button">Open the example</button>}
       >
         Two minutes.
       </PageCallout>,
     );
 
-    const callout = screen.getByLabelText('Finish setting up Station');
-    expect(callout.getAttribute('data-callout-id')).toBe('first-run-setup');
+    const callout = screen.getByLabelText('Finish the example');
+    expect(callout.getAttribute('data-callout-id')).toBe('example-callout');
     expect(callout.className).toContain('page-callout--info');
     // The title is a <p>, not a heading: a callout renders above its page's
     // own <h1>, where a heading either outranks it or lands out of order.
     expect(callout.querySelector('.page-callout__title')?.tagName).toBe('P');
     expect(callout.textContent).toContain('Two minutes.');
-    expect(screen.getByRole('button', { name: 'Set up Station' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open the example' }),
+    ).toBeTruthy();
   });
 
   test.each([
@@ -46,6 +48,124 @@ describe('PageCallout', () => {
       </PageCallout>,
     );
     expect(screen.getByLabelText(`c ${tone}`).className).toContain(expected);
+  });
+});
+
+describe('PageCallout icon, fill and positive tone', () => {
+  test('an icon sits in a row with the text, and the action stays outside that row', () => {
+    render(
+      <PageCallout
+        calloutId="with-icon"
+        ariaLabel="With icon"
+        title="Ready"
+        icon={<svg data-testid="glyph" />}
+        action={<button type="button">Go</button>}
+      >
+        All clear.
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('With icon');
+    const main = callout.querySelector('.page-callout__main');
+    expect(main?.firstElementChild?.className).toBe('page-callout__icon');
+    expect(main?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(main?.querySelector('[data-testid="glyph"]')).toBeTruthy();
+    expect(main?.querySelector('.page-callout__text')?.textContent).toBe(
+      'ReadyAll clear.',
+    );
+    // Only the action can wrap below: it is a sibling of the icon-and-text row.
+    const action = callout.querySelector('.page-callout__action');
+    expect(action?.parentElement).toBe(callout);
+    expect(main?.parentElement).toBe(callout);
+    expect(main?.contains(action ?? null)).toBe(false);
+  });
+
+  test('a caller that opts out with icon={null} keeps the plain structure', () => {
+    render(
+      <PageCallout calloutId="plain" ariaLabel="Plain" icon={null}>
+        Body
+      </PageCallout>,
+    );
+    const callout = screen.getByLabelText('Plain');
+    expect(callout.querySelector('.page-callout__main')).toBeNull();
+    expect(callout.firstElementChild?.className).toBe('page-callout__text');
+  });
+
+  test.each([
+    ['info', 'M8 2.5a5.5 5.5'],
+    ['warning', 'M8 2 14 13H2L8 2Z'],
+    ['error', 'M8 2 14 13H2L8 2Z'],
+    ['blocked', 'M3.5 7h9v6.5h-9V7Z'],
+    ['positive', 'm3 8 3.2 3.2L13 4.5'],
+  ] as const)(
+    'a %s callout with no icon prop draws the tone glyph, decorative',
+    (tone, pathStart) => {
+      render(
+        <PageCallout
+          calloutId={`d-${tone}`}
+          ariaLabel={`d ${tone}`}
+          tone={tone}
+        >
+          Body
+        </PageCallout>,
+      );
+      const icon = screen
+        .getByLabelText(`d ${tone}`)
+        .querySelector('.page-callout__main > .page-callout__icon');
+      expect(icon, `no default icon for ${tone}`).toBeTruthy();
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(icon?.querySelector('path')?.getAttribute('d')).toContain(
+        pathStart,
+      );
+    },
+  );
+
+  test('a caller icon replaces the default, and a busy callout draws none', () => {
+    const { rerender } = render(
+      <PageCallout
+        calloutId="own"
+        ariaLabel="Own"
+        tone="warning"
+        icon={<svg data-testid="mine" />}
+      >
+        Body
+      </PageCallout>,
+    );
+    const own = screen.getByLabelText('Own');
+    expect(own.querySelector('[data-testid="mine"]')).toBeTruthy();
+    expect(own.querySelector('path')).toBeNull();
+    rerender(
+      <PageCallout calloutId="own" ariaLabel="Own" tone="warning" busy>
+        Body
+      </PageCallout>,
+    );
+    expect(
+      screen.getByLabelText('Own').querySelector('.page-callout__icon'),
+    ).toBeNull();
+  });
+
+  test('filled and positive are modifiers on the callout', () => {
+    render(
+      <PageCallout calloutId="ok" ariaLabel="Ok" tone="positive" filled>
+        Fine
+      </PageCallout>,
+    );
+    const { className } = screen.getByLabelText('Ok');
+    expect(className).toContain('page-callout--positive');
+    expect(className).toContain('page-callout--filled');
+  });
+
+  test('a page that owns the outline can make the title an h2', () => {
+    render(
+      <PageCallout
+        calloutId="outline"
+        ariaLabel="Outline"
+        title="Heading"
+        titleAs="h2"
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Heading' }),
+    ).toBeTruthy();
   });
 });
 
@@ -73,23 +193,33 @@ describe('the callout tone scale uses root tokens', () => {
     },
   );
 
-  test('callouts read the tone properties rather than their own colours', () => {
-    for (const tone of ['info', 'warning', 'error']) {
+  test('callouts read the tone roles, paint no border and write no tone colour of their own', () => {
+    // The tone is a soft fill from the role layer and its icon takes the
+    // tone's dot; no border carries it.
+    for (const tone of ['info', 'warning', 'danger', 'success']) {
       expect(
-        calloutCss.includes(`var(--tone-border-${tone})`),
-        `PageCallout.css does not resolve --tone-border-${tone}`,
+        calloutCss.includes(`var(--st-${tone}-soft)`),
+        `PageCallout.css does not read --st-${tone}-soft`,
+      ).toBe(true);
+      expect(
+        calloutCss.includes(`var(--st-${tone})`),
+        `PageCallout.css does not read --st-${tone} for the icon`,
       ).toBe(true);
     }
-    // The reverse direction: a tone border written as a literal in either
-    // file is a second scale, whatever it currently evaluates to.
-    for (const [name, css] of [['PageCallout.css', calloutCss]] as const) {
-      expect(
-        /border(-color)?:[^;]*color-mix\([^;]*--(warning-text|error-text|accent-primary)/.test(
-          css,
-        ),
-        `${name} still writes a tone border colour of its own`,
-      ).toBe(false);
-    }
+    expect(
+      /border(-color)?:\s*(?!0\b)[^;]*(--tone-border|--k-|color-mix)/.test(
+        calloutCss,
+      ),
+      'a callout paints a tone border',
+    ).toBe(false);
+    // A tone colour written as a literal or from a legacy status name is a
+    // second scale, whatever it currently evaluates to.
+    expect(
+      /#[0-9a-f]{3,8}\b|--(warning|error|success)-(text|bg|border)/i.test(
+        calloutCss,
+      ),
+      'PageCallout.css still writes a tone colour of its own',
+    ).toBe(false);
   });
 });
 

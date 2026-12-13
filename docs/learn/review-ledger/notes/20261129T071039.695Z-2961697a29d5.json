@@ -1,0 +1,43 @@
+{
+  "revision": "e08f8a30062eded5c380833b8ac4402928903ed9",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the New Project repository section against the final form: failure reads Station couldn't clone this repository with Try again, Use a folder instead (only where a folder can be chosen) and Details; an unanswered request is not called nothing-created and retries the same operation; a clone the Station has no record of starts fresh. Wording of the 400 and recorded-failure shapes rechecked against repository-acquisition-routes.ts.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked: LayoutsSection.tsx only stopped writing a recency list; layout catalogue, profile and apply claims on this page are unchanged.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/project-settings/LayoutsSection.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects row: specs still cover create, edit, delete, unsaved guards and phone layouts; New Project specs cover the three sources, visible-tile switching, the malformed address and the phone failure target. No row names a removed flow.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-architecture.spec.ts","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: sdk.md gained optional answered, folderMissing, workspaceStatus and isGitRepository fields; this guide makes no claim about them.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the inventory change: NewProjectCloneSource.tsx replaces the removed layout browser, and its covering spec (project-forms.spec.ts) measures the Details control at 44px on a phone. The page's touch-target and sheet rules are unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the New Project paragraph: three sources, no layout offered, a saved earlier request keeps its starter and applies it once (ProjectCreationRecovery test seeds one). ProjectPage.tsx only lost the recency write. Starter Work launch claims are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked: first-run-live.spec.ts now adds the Coding layout through the apply route after New Project creates a project without one; the gallery and first-run claims on this page are unchanged.","inputs":["docs/guides/testing.md","tests/first-run-live.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the inventory change (one row's file renamed, evidence updated). The page's token and theme rules are unchanged; the new CSS uses canonical --k-* tokens.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked: ProjectPage.tsx only lost a recency write; the walkthrough's captured steps do not depend on it.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the inventory change (one row renamed, evidence updated); the page's backend patterns are unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the inventory change and the new dialog code: server state still comes through SDK query hooks, copy goes through shared owners (ErrorState, ActionRow-capped rows), and the hook split keeps UI state out of fetch lifecycles. Patterns unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Added the optional isGitRepository entry field to Browse Directories: only the operator in person is told, by structure, no symlink followed, absent past 500 entries. Checked against fs.ts and the route tests for remote read-only, agent and internal principals.","inputs":["docs/reference/api.md","src-server/routes/projects/fs.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Documented the optional answered, folderMissing and workspaceStatus fields of ReposResult and the authority-gated isGitRepository on browse entries, against projectData.ts, acpWorkspace.ts and the fs route tests.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/projectData.ts","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked: ui-crud-smoke still creates a project through New Project, now via Create project and the Name field; the table row is unchanged.","inputs":["docs/testing/browser-smoke.md","tests/ui-crud-smoke.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked step 4 against the final dialog: three sources, the Git line only when git answered, Not a Git repository and missing-folder lines, Create project cloning first, Try again on failure. ProjectPage.tsx only lost a recency write. Other steps unchanged and not re-verified here.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked: it routes to the SDK reference, whose new optional fields are documented there; the file's rules are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked: ProjectPage.tsx only lost a recency write; the capture's content is unchanged.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked: ProjectPage.tsx only lost a recency write; the capture's content is unchanged.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked: ProjectPage.tsx only lost a recency write; the capture's content is unchanged.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

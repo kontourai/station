@@ -947,6 +947,7 @@ test('canonical engine usage reaches the next-day Lite ping without cumulative, 
       invokeModel: '',
       structureModel: '',
       productTelemetryEndpoint: 'https://receiver.test/lite',
+      telemetryTier: { operator: 'lite' as const },
     },
     version: '1.2.3',
     env: {},
@@ -960,6 +961,10 @@ test('canonical engine usage reaches the next-day Lite ping without cumulative, 
   };
   let telemetry = new UsageTelemetryService(options);
   try {
+    await telemetry.refreshLiteConfirmations({
+      via: 'settings',
+      publishers: ['operator'],
+    });
     await telemetry.stationStarted();
     f.start('cumulative', 'codex');
     f.turn('cumulative', 'codex', 'baseline', day1, {

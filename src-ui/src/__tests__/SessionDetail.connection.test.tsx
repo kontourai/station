@@ -5,11 +5,14 @@ import type {
   OrchestrationConversationEventWindow,
   OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
+import { OrchestrationSessionsContext } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TurnChanges } from '../components/chat/TurnChanges';
 import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { SessionDetail } from '../components/session-detail/SessionDetail';
 import { PreviewProvider } from '../contexts/PreviewContext';
 
@@ -18,6 +21,11 @@ vi.mock('../connections/StationConnectionsContext', () => ({
   useStationConnectionsOptional: () => registry,
 }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
+  useApiBase: () => ({ apiBase: 'http://unbound-host.test' }),
+  useHostRequestAuthorityScope: () => undefined,
+}));
 vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
 }));
@@ -82,6 +90,126 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+});
+
+test('parallel worktree controls stay hidden and make no feature requests while the preview is off', async () => {
+  const station = conversationConnection('host');
+  const apiBase = station.targetApiBase;
+  const scope = { ...station.requestScope, isCurrent: station.isCurrent };
+  registry.resolve.mockResolvedValue({ connection: station, release: vi.fn() });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'record-fixture',
+    requestAuthority: scope,
+  }));
+  let enabled = false;
+  const requests: URL[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.pathname === '/api/feature-previews')
+        return Response.json({
+          success: true,
+          data: [
+            {
+              id: 'parallel-worktree',
+              label: 'Parallel worktree changes',
+              enabled,
+            },
+          ],
+        });
+      if (url.searchParams.get('view') === 'workspace-collisions-v1')
+        return Response.json({
+          success: true,
+          data: {
+            workspaceFileCollisions: [
+              { otherSessionId: 'other', paths: ['shared.txt'] },
+            ],
+          },
+        });
+      throw new Error(`Unexpected fixture request: ${url}`);
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  clients.push(client);
+  const record: OrchestrationSessionSummary = {
+    ...sourceRecord,
+    threadId: 'preview-session',
+    conversationId: undefined,
+    delegation: undefined,
+    projectSlug: 'preview-project',
+    status: 'running',
+    lifecycleState: 'running',
+    hasActiveTurn: true,
+  };
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <OrchestrationSessionsContext.Provider
+          value={{ scope, streamLive: true }}
+        >
+          <SessionDetail
+            apiBase={apiBase}
+            session={record}
+            onTaskChanged={() => {}}
+            onAdopted={() => {}}
+            getSelectionIntent={() => 0}
+          />
+          <ConversationConnectionProvider
+            value={{ apiBase, requestScope: scope }}
+          >
+            <TurnChanges
+              sessionId={record.threadId}
+              turnId="preview-turn"
+              hasChanges
+            />
+          </ConversationConnectionProvider>
+        </OrchestrationSessionsContext.Provider>
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByTestId('session-transcript');
+  await waitFor(() =>
+    expect(client.getQueriesData({ queryKey: ['feature-previews'] })).toEqual([
+      [
+        expect.any(Array),
+        [expect.objectContaining({ id: 'parallel-worktree', enabled: false })],
+      ],
+    ]),
+  );
+  expect(screen.queryByText('Diff', { exact: true })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Undo turn changes…' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Overlapping file changes' }),
+  ).toBeNull();
+  expect(
+    requests.filter(
+      (url) =>
+        url.pathname.includes('/checkpoints') ||
+        url.searchParams.get('view') === 'workspace-collisions-v1',
+    ),
+  ).toEqual([]);
+
+  enabled = true;
+  await client.invalidateQueries({ queryKey: ['feature-previews'] });
+  expect(await screen.findByText('Diff', { exact: true })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Undo turn changes…' }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Overlapping file changes' }),
+  ).toBeTruthy();
+  expect(
+    requests.filter(
+      (url) => url.searchParams.get('view') === 'workspace-collisions-v1',
+    ),
+  ).toHaveLength(1);
 });
 
 test('Activity rechecks continuation when the viewed running execution becomes idle', async () => {

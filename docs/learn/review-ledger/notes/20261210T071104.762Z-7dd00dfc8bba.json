@@ -1,0 +1,43 @@
+{
+  "revision": "d5279968e1681bf5557b3ee784981296ead1a613",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Row details registration, device scope, defaults and Restore device defaults classification. This display choice uses the existing device settings envelope. The cited account, project, shell and permission contracts retain their existing behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Row details registration, device scope, defaults and Restore device defaults classification. This display choice uses the existing device settings envelope. The cited account, project, shell and permission contracts retain their existing behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the Row details registration, device scope, defaults and Restore device defaults classification. This display choice uses the existing device settings envelope. The cited account, project, shell and permission contracts retain their existing behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Row details registration, device scope, defaults and Restore device defaults classification. This display choice uses the existing device settings envelope. The cited account, project, shell and permission contracts retain their existing behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Row details registration, device scope, defaults and Restore device defaults classification. This display choice uses the existing device settings envelope. The cited account, project, shell and permission contracts retain their existing behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the five display flags in the existing composite import validator. Attempts to import a known flag with a non-boolean value are rejected by the existing validation path. The envelope version, account binding, theme, keyboard shortcut and host selection paths retain their existing behavior.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the preview row branch in the shared desktop and mobile list. It uses the existing activation, approval, swipe, settlement and workspace authority owners. The responsive UI guide covers the corner placement and the controls for choosing row details.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the preview row branch in the shared desktop and mobile list. It uses the existing activation, approval, swipe, settlement and workspace authority owners. The responsive UI guide covers the corner placement and the controls for choosing row details.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the preview row branch in the shared desktop and mobile list. It uses the existing activation, approval, swipe, settlement and workspace authority owners. The responsive UI guide covers the corner placement and the controls for choosing row details.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the sidebar row inputs from the existing Project names, icons and accents. They change presentation inside Chat workspace while the scope, grouping, navigation and separate palette stay on their current owners.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the sidebar row inputs from the existing Project names, icons and accents. They change presentation inside Chat workspace while the scope, grouping, navigation and separate palette stay on their current owners.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "9e0d4ff1ad5e0e1c3f026eb5188e45e69b0f41d4",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added the #5997 health sentence; checked against agent-tools.ts health handler and isUnloadedBuiltinBrowserEntry.","inputs":["docs/reference/api.md"]}
+  ]
+}

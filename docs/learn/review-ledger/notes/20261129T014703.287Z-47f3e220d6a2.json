@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked: coding.ts gained a form-only workspaceStatus on GET /api/coding/repos; the page makes no claim about that route's answer shape, so nothing here changed.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/routes/projects/coding.ts"]}
+  ]
+}

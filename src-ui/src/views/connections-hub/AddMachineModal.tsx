@@ -26,8 +26,8 @@ interface AddMachineGoalOption {
 export const ADD_MACHINE_GOAL_OPTIONS: readonly AddMachineGoalOption[] = [
   {
     goal: 'control',
-    title: 'Control this Station from another device',
-    detail: 'Pair a phone, browser or terminal.',
+    title: 'Connect a device',
+    detail: 'Connect a phone, browser or terminal.',
   },
   {
     goal: 'station',

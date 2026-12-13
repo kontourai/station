@@ -1,5 +1,4 @@
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import type { ChatActivityHint } from '../../contexts/active-chats-state';
 import type { ChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
 import {
@@ -7,9 +6,11 @@ import {
   backgroundWorkRunningLabel,
 } from '../../utils/background-work-label';
 import { retryActivityLabel } from '../../utils/chat-activity';
+import { formatToolName } from '../../utils/chat-progress';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { receivedDeliveryLabel } from '../chat/deliveryLabels';
 import type { LiveStatusGlyphKind, LiveStatusTone } from './LiveStatusGlyph';
 
@@ -31,6 +32,7 @@ export interface ChatStatus {
   glyph: LiveStatusGlyphKind;
   /** What the pill says. Kind-level: the announcement for screen readers. */
   label: string;
+  tool?: string;
   /** Epoch ms the clock counts from — the OPEN TURN's start, never a phase's. */
   clockFrom?: number;
   /** Pending approvals, shown as a badge when more than one. */
@@ -54,6 +56,7 @@ export interface ChatStatusInput {
   inputCount?: number;
   stream?: ChatStreamStatus;
   turnLive: boolean;
+  showRunningTool?: boolean;
   /** Paused for the user with no approval behind it (needs input). */
   waitingOnUser: boolean;
   activity?: ConversationTurnActivity;
@@ -137,7 +140,7 @@ export function deriveChatStatus(
       kind: 'approval',
       tone: 'attention',
       glyph: 'approval',
-      label: SESSION_STATUS_WORDS.approval,
+      label: WORK_STATUS_WORDS.needsYou,
       count: input.approvalCount > 1 ? input.approvalCount : undefined,
       details: [],
       action: 'reveal-approval',
@@ -148,7 +151,7 @@ export function deriveChatStatus(
       kind: 'answer',
       tone: 'attention',
       glyph: 'attention',
-      label: SESSION_STATUS_WORDS.answer,
+      label: WORK_STATUS_WORDS.needsYou,
       count: input.inputCount! > 1 ? input.inputCount : undefined,
       details: [],
       action: 'reveal-approval',
@@ -193,7 +196,7 @@ export function deriveChatStatus(
       kind: 'waiting',
       tone: 'attention',
       glyph: 'attention',
-      label: 'Waiting on you',
+      label: WORK_STATUS_WORDS.needsYou,
       clockFrom,
       details: [],
       action: undefined,
@@ -219,15 +222,22 @@ export function deriveChatStatus(
   }
   const details: ChatStatus['details'] = [];
   const running = turnToolsRunning(activity);
+  const runningLabel = WORK_STATUS_WORDS.working;
+  const runningTool =
+    input.showRunningTool && running
+      ? activity?.runningTools?.at(-1)
+      : undefined;
+  const toolName = runningTool && formatToolName(runningTool.name);
+  const tool = toolName && toolName[0].toUpperCase() + toolName.slice(1);
   let label = running
-    ? 'Working'
+    ? runningLabel
     : input.activityHint?.kind === 'thinking'
       ? 'Thinking'
       : input.activityHint?.kind === 'compacting'
         ? 'Compacting'
         : input.activityHint?.kind === 'requesting'
           ? 'Preparing'
-          : 'Working';
+          : runningLabel;
   if (input.activityHint?.kind === 'retrying') {
     label = 'Retrying';
     details.push({ text: retryActivityLabel(input.activityHint) });
@@ -236,7 +246,7 @@ export function deriveChatStatus(
     activity?.progressSilence?.silentSinceEventAt,
   );
   if (silentSince !== undefined && input.activityHint?.kind !== 'retrying') {
-    // The ladder's word for a quiet run, not a second one: the strip says
+    // The ladder's word for a quiet run, not a second one: the pill says
     // "No progress" with the clock, and its detail reads exactly like the
     // row, "No progress · 4m" (the pill appends " · <duration>").
     if (!running) label = 'No progress';
@@ -247,6 +257,7 @@ export function deriveChatStatus(
     tone: 'active',
     glyph: 'working',
     label,
+    tool: label === runningLabel ? tool : undefined,
     clockFrom,
     details,
     action: 'details',

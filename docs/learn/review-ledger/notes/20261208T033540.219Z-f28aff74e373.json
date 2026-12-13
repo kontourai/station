@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rewrote the Quickstart as a six-step walkthrough. Exercised every step on an isolated instance of 29845eb32 with the scripted model: Home found-engine rows with Add and Connect something else; Customize then Providers then Add provider (Ollama, address, default model); Start and the first reply; New Project with A folder; New Task shaping, the proposal card and Create Task; Ask an agent in the Task room with the brief attached; on a phone-sized browser Other ways to connect, Enter Station address and Request access, then Review and Approve under Notifications on the computer; a phone reply shown in the room on the computer; Basis on an answer. Read, not exercised: scanning a pairing QR code and the HTTPS pairing code. Limits: one local network, no physical phone, no hosted Pages deployment.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

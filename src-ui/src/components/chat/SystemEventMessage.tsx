@@ -2,6 +2,7 @@ import type { TroubleshootRequest } from '../../lib/troubleshootEvents';
 import { TroubleshootAction } from '../troubleshoot/TroubleshootAction';
 import { LazyMarkdown } from './LazyMarkdown';
 import './chat.css';
+import '../control-surfaces.css';
 
 interface SystemEventMessageProps {
   content: string;

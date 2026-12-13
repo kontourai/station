@@ -134,7 +134,7 @@ describe('NotificationDeliverySettings', () => {
     };
     render(<NotificationDeliverySettings />);
     expect(
-      screen.getByText('Notification delivery settings could not be loaded'),
+      screen.getByText("Couldn't load the notification delivery settings"),
     ).toBeTruthy();
     expect(screen.queryByLabelText('Agent notifications')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));

@@ -1,8 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import {
-  dismissSetupLauncher,
-  seedOrchestrationRoutes,
-} from './helpers/orchestration';
+import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Browser geometry and keyboard proof for the Quiet tree workspace map.
 const CENTER_TOLERANCE_PX = 2;
@@ -38,7 +35,6 @@ async function openDevProject(page: Page) {
   await seedManyLayouts(page);
   // Only the selected project renders its configured views.
   await page.goto('/projects/dev');
-  await dismissSetupLauncher(page);
   await expect(page.locator(CHIP).first()).toBeVisible();
   await expect(
     page.getByRole('dialog', { name: 'Starting Station', exact: true }),
@@ -124,7 +120,6 @@ test.describe('Sidebar layout chips and header lockup geometry (#2063)', () => {
     page,
   }) => {
     await page.goto('/agents');
-    await dismissSetupLauncher(page);
     await page.getByRole('button', { name: 'Collapse workspace map' }).click();
     const sidebar = page.locator('.sidebar');
     await expect(sidebar).toHaveClass(/sidebar--collapsed/);
@@ -146,7 +141,6 @@ test.describe('Sidebar layout chips and header lockup geometry (#2063)', () => {
     page,
   }) => {
     await page.goto('/agents');
-    await dismissSetupLauncher(page);
     const toggle = page
       .getByRole('banner')
       .getByRole('button', { name: 'Collapse workspace map' });

@@ -305,18 +305,11 @@
 .native-relay-setup,
 .relay-route-profiles {
   /* Existing Station controls inherit the published theme inside setup. */
-  --font-sans: var(--k-font-ui);
-  --font-mono: var(--k-font-mono);
   --text-primary: var(--k-text);
   --text-secondary: var(--k-text-muted);
   --text-muted: var(--k-text-muted);
   --text-tertiary: var(--k-text-faint);
   --text-on-accent: var(--k-action-contrast);
-  --text-xs: var(--k-text-xs);
-  --text-sm: var(--k-text-sm);
-  --text-base: var(--k-text-md);
-  --text-md: var(--k-text-md);
-  --text-lg: var(--k-text-lg);
   --bg-primary: var(--k-bg);
   --bg-secondary: var(--k-panel);
   --bg-elevated: var(--k-panel-raised);

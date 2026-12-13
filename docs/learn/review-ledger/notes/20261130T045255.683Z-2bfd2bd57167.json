@@ -1,0 +1,9 @@
+{
+  "revision": "119305175bb73215e6ae9ac36fd0e7fec4ee38c1",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Round 5 changed only the dock registry's reconciliation: one rule applies a dated terminal fact to a delegate card (strictly newer replaces status, end and flag; older is rejected; equal confirms), a live completion that says cancelled reads stopped, and a deferred retriable runtime error does not settle a card. The placement text (Cut off with a warning mark on the Agents row and chip, N cut off in tallies) still matches the code.","inputs":["docs/design/placement.md","src-ui/src/contexts/background-tasks-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed against background-tasks-store.ts: the change is how delegate cards reconcile with snapshots and two live terminal events. The page names no status words for these cards, so nothing on it changes.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

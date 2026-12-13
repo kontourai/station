@@ -14,6 +14,7 @@
 
 import type { ReactNode } from 'react';
 import type { BannerTone } from '../contexts/banner-store';
+import { CheckGlyph, InfoGlyph, LockGlyph, WarningGlyph } from './icons/Glyph';
 import './PageCallout.css';
 
 /**
@@ -21,7 +22,20 @@ import './PageCallout.css';
  * a second vocabulary for the same idea, and the two would diverge the first
  * time either was extended.
  */
-type PageCalloutTone = BannerTone;
+type PageCalloutTone = BannerTone | 'positive';
+
+/**
+ * The severity mark a callout draws when its caller passes none, so a warning
+ * or a danger callout reads by shape as well as by fill. One glyph per tone;
+ * the tone's ink colours it (`PageCallout.css`).
+ */
+const TONE_GLYPH: Record<PageCalloutTone, () => ReactNode> = {
+  info: () => <InfoGlyph />,
+  warning: () => <WarningGlyph />,
+  error: () => <WarningGlyph />,
+  blocked: () => <LockGlyph />,
+  positive: () => <CheckGlyph />,
+};
 
 interface PageCalloutProps {
   /**
@@ -31,7 +45,22 @@ interface PageCalloutProps {
    * is looking at without reaching for a class.
    */
   calloutId: string;
+  /** `positive` is this callout's own: an all-clear, in the status scale's green. */
   tone?: PageCalloutTone;
+  /**
+   * A glyph that opens the callout, kept beside its text at every width: the
+   * callout's row wraps only to put the `action` below. Decorative, so the
+   * title and body carry the meaning. Left out, the tone's own glyph is drawn
+   * (info, warning, danger, blocked, all-clear); `null` draws none.
+   */
+  icon?: ReactNode;
+  /** Fills the callout with its tone's soft colour, for one that must be seen. */
+  filled?: boolean;
+  /**
+   * The title's element: a `<p>` unless a page owns the callout's place in its
+   * outline and passes `h2`.
+   */
+  titleAs?: 'p' | 'h2';
   /** The one line that says what this is. Optional for a single-sentence callout. */
   title?: ReactNode;
   /** The callout's own copy. */
@@ -66,6 +95,9 @@ interface PageCalloutProps {
 export function PageCallout({
   calloutId,
   tone = 'info',
+  icon: iconProp,
+  filled,
+  titleAs: Title = 'p',
   title,
   children,
   action,
@@ -75,6 +107,15 @@ export function PageCallout({
   className,
   'data-testid': testId,
 }: PageCalloutProps) {
+  // A busy callout holds a skeleton, not a message: it has no severity yet.
+  const icon =
+    iconProp === undefined ? (busy ? null : TONE_GLYPH[tone]()) : iconProp;
+  const text = (
+    <div className="page-callout__text">
+      {title ? <Title className="page-callout__title">{title}</Title> : null}
+      {children ? <div className="page-callout__body">{children}</div> : null}
+    </div>
+  );
   return (
     // A <p>, not a heading: a callout can render ABOVE its page's own <h1>,
     // and a heading there either outranks the page title or lands out of
@@ -83,6 +124,7 @@ export function PageCallout({
     <section
       className={[
         `page-callout page-callout--${tone}`,
+        filled && 'page-callout--filled',
         busy && 'page-callout--busy',
         className,
       ]
@@ -94,10 +136,16 @@ export function PageCallout({
       {...(busy ? { 'aria-busy': 'true' as const } : {})}
       {...(testId ? { 'data-testid': testId } : {})}
     >
-      <div className="page-callout__text">
-        {title ? <p className="page-callout__title">{title}</p> : null}
-        {children ? <div className="page-callout__body">{children}</div> : null}
-      </div>
+      {icon ? (
+        <div className="page-callout__main">
+          <span className="page-callout__icon" aria-hidden="true">
+            {icon}
+          </span>
+          {text}
+        </div>
+      ) : (
+        text
+      )}
       {action ? <div className="page-callout__action">{action}</div> : null}
     </section>
   );

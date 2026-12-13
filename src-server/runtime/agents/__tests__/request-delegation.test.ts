@@ -73,9 +73,20 @@ describe('createRequestDelegationResolver child fan-out', () => {
         parentSessionId: 'session-caller',
         rootConversationId: 'conversation-root',
         blockedTools: expect.arrayContaining(['shell_*']),
-        denyApprovals: true,
       },
     });
+  });
+
+  test('a grandchild asks a person by default, and keeps an inherited denial of approvals', async () => {
+    const asks = await resolver(childRecord())(request, {
+      tool: 'delegate_task',
+    });
+    expect(asks?.context).not.toHaveProperty('denyApprovals');
+    await expect(
+      resolver(childRecord({ denyApprovals: true }))(request, {
+        tool: 'delegate_task',
+      }),
+    ).resolves.toMatchObject({ context: { denyApprovals: true } });
   });
 
   test('refuses a child at the inherited depth limit', async () => {

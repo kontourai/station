@@ -1,0 +1,39 @@
+{
+  "revision": "bfc10b773b6c3dd6c4f71979694a39cc5311650b",
+
+  "notes": [
+    {"path":"deployment/telemetry/README.md","note":"Reviewed process cleanup and metrics. The existing process-group stop is reused for a timed-out worktree add. Current telemetry dimensions and hosts are unaffected.","inputs":["deployment/telemetry/README.md","src-server/utils/process-group-exec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Task dispatch through preparation, the intent binding, and the board route. The existing process-group helper now also lets Git clean up a timed-out checkout.","inputs":["docs/architecture/module-map.md","src-server/capabilities/station-intent-bindings.ts","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts","src-server/utils/process-group-exec.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked Task dispatch actor and tenant authority at preparation and provider start. The worktree refusal is transmitted prior to start, under the existing authority.","inputs":["docs/design/channel-home-authority.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked locked and interrupted Git checkout records, plain removal of unlocked missing records, and the Session discard inspection facts against the real Git route tests.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed portable Project admission and process-group deadlines. Only the worktree provisioning runner opts into the existing TERM-first helper on add timeouts.","inputs":["docs/design/portable-project-identity.md","src-server/utils/process-group-exec.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Traced normal adoption, missing-path retries and refusals before provider start. Confirmed Git retains a checkout interrupted before its index is written and Station checks its initializing lock.","inputs":["docs/design/task-dispatcher.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal reference cross-link and API section. The worktree inspection and Task dispatch edits do not change terminal access or cleanup.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/work-plane-composition.md","note":"Checked composition and Task Dispatcher authority. Typed preparation refusals precede reservation and provider start on the same effects boundary.","inputs":["docs/design/work-plane-composition.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shared process-group stop and Git process ownership. The existing Connect transport and CLI cleanup rules still hold.","inputs":["docs/guides/connections.md","src-server/utils/process-group-exec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked links and API error semantics. The ordinary and board Task dispatch responses carry worktree refusal codes through the existing request authority.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Tested the Task Details dispatch error locally. Recognized Git preparation problems have specific recovery copy and unknown errors say the Task could not start.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Task dispatch status, error code and path, and the locked or deleted-branch discard inspection against the Git and board route tests.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/task-graph-service.ts","src-server/utils/process-group-exec.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional missing-worktree lock fact, the Task preparation refusal, and successful dispatch and settlement contracts.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/task-graph-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Task Graph path. Worktree preparation can refuse before the existing Task room and adapter start; role and room authority rules are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Task dispatch preparation error and its existing wire envelope. The SDK retains the typed code and details without a new client surface.","inputs":["docs/reference/sdk.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the Task dispatch and MCP documentation inputs. Existing access, task identity, and operation guidance still route to the correct owners.","inputs":["docs/reference/station-docs.md","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the unfinished Task checkout recovery command against Apple Git. A lock with reason initializing requires two force options. Checked the Task and chat Details messages at both widths.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

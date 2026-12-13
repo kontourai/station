@@ -38,7 +38,9 @@
 
     "scripts/vite-offline-shell.ts",
 
-    "src-ui/src/hooks/useOutboundQueueFlush.ts"
+    "src-ui/src/hooks/useOutboundQueueFlush.ts",
+
+    "src-ui/src/__tests__/outboundQueueLiveReconcile.test.ts"
   ],
 
   "checks": [

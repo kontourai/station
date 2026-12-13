@@ -1,5 +1,5 @@
-/* The quiet sidebar's footer (`quiet-sidebar` preview): labelled Customize and
-   Settings rows pinned to the bottom, the account control beside Settings. */
+/* The quiet sidebar's footer: labelled Customize and Settings rows pinned to
+   the bottom, the account control beside Settings. */
 .sidebar__footer--quiet {
   display: flex;
   flex-direction: column;
@@ -46,12 +46,6 @@
   height: 1px;
   margin: var(--k-space-2);
   background: var(--k-line);
-}
-
-.sidebar--collapsed:has(.sidebar__footer--quiet)
-  .sidebar__section-label--boards
-  > * {
-  display: none;
 }
 
 /* New chat leads the sidebar as an outlined action, so it does not read as a

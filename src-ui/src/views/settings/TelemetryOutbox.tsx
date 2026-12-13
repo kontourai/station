@@ -41,7 +41,7 @@ export function TelemetryOutbox({
             ...(scope.requestScope ? { requestScope: scope.requestScope } : {}),
           })
         : await authenticatedFetch(url, { signal });
-      if (!response.ok) throw new Error('The outbox could not be loaded.');
+      if (!response.ok) throw new Error("Couldn't load the outbox.");
       return (await response.json()).data;
     },
     staleTime: 0,
@@ -76,7 +76,7 @@ export function TelemetryOutbox({
       {query.isError && (
         <ErrorState
           variant="compact"
-          title="The outbox could not be loaded"
+          title="Couldn't load the outbox"
           description="Use Refresh to try again."
         />
       )}

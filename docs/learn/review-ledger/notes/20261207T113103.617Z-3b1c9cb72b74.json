@@ -1,0 +1,57 @@
+{
+  "revision": "b4bc9df93e2407c32092de23f7f460564405a026",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Updated the local credential-read and startup adoption journeys for native engines, with macOS Keychain cases, recorded rejection behavior, and Copilot preview registration before sign-in. Reviewed the linked computer relationship guide.","inputs":["docs/guides/connections.md","src-server/providers/auth/claude-auth.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/connections-hub/connection-health.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Updated the read-only reference for local sign-in required at Claude Code, Codex and Muse startup adoption and registration ahead of sign-in for the Copilot SDK preview.","inputs":["docs/reference/station-docs.md","src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Updated current Codex app-home credential notes. File-backed sign-in uses auth.json and macOS direct Keychain sign-in is scoped to the canonical configured home.","inputs":["docs/design/connections-onboarding.md","src-server/providers/auth/claude-auth.ts","src-server/providers/auth/codex-auth.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the existing Claude environment and Keychain namespace rules. Startup now uses the same bounded local credential read as the profile path without invoking the CLI.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the existing Claude environment and Keychain namespace rules. Startup now uses the same bounded local credential read as the profile path without invoking the CLI.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the existing Claude environment and Keychain namespace rules. Startup now uses the same bounded local credential read as the profile path without invoking the CLI.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the existing Claude environment and Keychain namespace rules. Startup now uses the same bounded local credential read as the profile path without invoking the CLI.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the existing Claude environment and Keychain namespace rules. Startup now uses the same bounded local credential read as the profile path without invoking the CLI.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the Codex file-backed and macOS direct Keychain paths. Keychain reads use the canonical CODEX_HOME scope from upstream and follow the configured store. A copied profile does not inherit the source Keychain item.","inputs":["src-server/providers/auth/codex-auth.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced startup through the installed program lookup, local sign-in decision, persisted default Agent, and decline record. The Copilot SDK preview registers on install before checking sign-in.","inputs":["src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced startup through the installed program lookup, local sign-in decision, persisted default Agent, and decline record. The Copilot SDK preview registers on install before checking sign-in.","inputs":["src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced startup through the installed program lookup, local sign-in decision, persisted default Agent, and decline record. The Copilot SDK preview registers on install before checking sign-in.","inputs":["src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced startup through the installed program lookup, local sign-in decision, persisted default Agent, and decline record. The Copilot SDK preview registers on install before checking sign-in.","inputs":["src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced startup through the installed program lookup, local sign-in decision, persisted default Agent, and decline record. The Copilot SDK preview registers on install before checking sign-in.","inputs":["src-server/runtime/bootstrap/native-engine-adoption.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Prerequisite chips use the shared StatusChip semantic tones. Checked the existing label and off-state behavior and the existing public connection and chat contracts.","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Prerequisite chips use the shared StatusChip semantic tones. Checked the existing label and off-state behavior and the existing public connection and chat contracts.","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Prerequisite chips use the shared StatusChip semantic tones. Checked the existing label and off-state behavior and the existing public connection and chat contracts.","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Prerequisite chips use the shared StatusChip semantic tones. Checked the existing label and off-state behavior and the existing public connection and chat contracts.","inputs":["src-ui/src/utils/execution.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed engine page readiness and the linked captures. The Manage menu offers Remove only once ACP lookup settles and resolves ownership. Existing Models, account and readiness actions shown in the captures retain their placement.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed Customize and sidebar health against engine status, prerequisites and source provenance. Missing programs rest. Observed slow checks, limited operation, failed starts and runtime sign-in refusals surface even on Station-adopted engines. Station reports its missing model connection.","inputs":["src-ui/src/views/connections-hub/connection-health.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Machine relationship terminology and the link to engine and model connections still match. The edited credential details apply to installed native engines on the owning Station.","inputs":["docs/guides/connections.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "df5d9c5b0220cf8289cb7d25224942196e7983c7",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Home browser-test delta at df5d9c5b0: real account-menu project-help dispatch and rendered transcript retain independent exact Project/Agent target assertions; explicit New chat focus is a positive control, and collapsed More waits for the real resting prompt before requiring retained menu/first-row focus and normal Maximize/Restore clicks. Target-removal mutation fails the workspace assertion on unchanged dispatch/test bytes; guard-removal mutation fails intended menu visibility at ef723d092, with clean byte-identical restored pass. Six frozen production Chromium Home cases pass at df5d9c5b0, zero retries; focused E2E typecheck and fixture guard pass. Testing guide and representative E2E matrix remain accurate; no forced clicks, timeout increase, whole-app performance threshold or device/native claim.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed Home browser-test delta at df5d9c5b0: real account-menu project-help dispatch and rendered transcript retain independent exact Project/Agent target assertions; explicit New chat focus is a positive control, and collapsed More waits for the real resting prompt before requiring retained menu/first-row focus and normal Maximize/Restore clicks. Target-removal mutation fails the workspace assertion on unchanged dispatch/test bytes; guard-removal mutation fails intended menu visibility at ef723d092, with clean byte-identical restored pass. Six frozen production Chromium Home cases pass at df5d9c5b0, zero retries; focused E2E typecheck and fixture guard pass. Testing guide and representative E2E matrix remain accurate; no forced clicks, timeout increase, whole-app performance threshold or device/native claim.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

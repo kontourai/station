@@ -16,8 +16,8 @@ work where no Station tool belongs.
 - **Harness tools:** small `Bash`, `Read`, `Edit` and `Task` tools standing in
   for the engine's own (`tools.ts`). They are the eval's text, not Station's.
 - **System prompt:** a short coding-agent preamble. `--instructions` appends
-  Station's composed orchestration instructions (the
-  `station-orchestration-instructions` Feature Preview, off by default).
+  Station's composed orchestration instructions. In a Session the Agent's
+  `tools.stationInstructions` switch controls inclusion and defaults to on.
 - **Results:** refusals come from `stationControlRefusalBody` in
   `station-control-policy.ts`; other prior results are the case's own data.
 

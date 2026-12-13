@@ -71,4 +71,23 @@ test.describe('ensureChatDockOpen', () => {
       'open',
     );
   });
+
+  test('preserves a maximized phone dock with both state controls', async ({
+    page,
+  }) => {
+    await page.setContent(`
+      <section aria-label="Chat dock">
+        <button onclick="this.parentElement.hidden = true">Collapse chat</button>
+        <button onclick="this.textContent = 'Full screen chat'">Restore chat size</button>
+      </section>
+    `);
+    await ensureChatDockOpen(page);
+    const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
+    await expect(
+      dock.getByRole('button', { name: 'Collapse chat', exact: true }),
+    ).toBeVisible();
+    await expect(
+      dock.getByRole('button', { name: 'Restore chat size', exact: true }),
+    ).toBeVisible();
+  });
 });

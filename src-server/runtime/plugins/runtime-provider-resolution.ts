@@ -3,6 +3,7 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
+  managedModelPreference,
 } from '@kontourai/station-contracts/managed-model-binding';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
@@ -14,6 +15,8 @@ import type { BedrockAuthMode } from '../../providers/llm/bedrock-credentials.js
 import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import { resolveBedrockRegion } from '../../providers/llm/bedrock-region.js';
 import { resolveExactModelSelector } from '../../providers/llm/model-catalog.js';
+import { boundConnectionUnusableMessage } from '../../services/connections/bound-connection-usability.js';
+import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
@@ -202,14 +205,14 @@ export function resolveManagedModelIdentity(
     const label = providerConnection.name || providerConnection.id;
     throw new ManagedModelUnavailableError(
       gatingFault === 'unreachable'
-        ? `Model connection '${label}' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Customize › Providers.`
-        : `Model connection '${label}' was refused by its provider at its last check. Fix its settings and test it again in Customize › Providers.`,
+        ? `Provider '${label}' could not be reached at its last check. Check that the provider is running and reachable, then test it again in Customize › Providers.`
+        : `Provider '${label}' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.`,
     );
   }
-  const modelId = firstDefinedString(
+  const modelId = managedModelPreference(
     spec.execution?.modelId,
     spec.model,
-    getConnectionDefaultModel(providerConnection),
+    providerConnection.config.defaultModel,
     options.appConfig.defaultModel,
   );
   if (!modelId) {
@@ -300,6 +303,23 @@ export function resolveManagedAvailabilityReason(
     gatedConnectionIds?: ReadonlyMap<string, 'failed' | 'unreachable'>;
   },
 ): string | null {
+  // An Agent bound to a connection saved without a setting it cannot run
+  // without is not ready: the relay refuses it with this same sentence, so
+  // readiness must not report it runnable. The binding is judged before the
+  // model selector, so an Agent with neither hears about its connection, as
+  // the relay would tell it. Only the Agent's own binding is judged; a default
+  // chain is judged where it is chosen.
+  if (spec.execution?.modelConnectionId?.trim()) {
+    const bound = classifyManagedProviderConnection(
+      spec,
+      options.appConfig,
+      options.listProviderConnections?.() ?? [],
+    );
+    if (bound.kind === 'resolved') {
+      const unusable = boundConnectionUnusableMessage(bound.connection);
+      if (unusable) return unusable;
+    }
+  }
   try {
     resolveManagedModelIdentity(spec, options);
     return null;
@@ -413,12 +433,10 @@ function findRuntimeCapabilityConnection(
   providerService: Pick<ProviderService, 'listProviderConnections'>,
   capability: ProviderCapability,
 ): ProviderConnection | undefined {
-  return providerService
-    .listProviderConnections()
-    .find(
-      (connection) =>
-        connection.enabled && connection.capabilities.includes(capability),
-    );
+  return findUsableCapabilityConnection(
+    providerService.listProviderConnections(),
+    capability,
+  );
 }
 
 /**
@@ -479,15 +497,21 @@ function classifyManagedProviderConnection(
             reason: `Configured LLM provider connection '${binding.connectionId}' is unavailable.`,
           };
     }
-    case 'invalid':
+    case 'invalid': {
+      const connection = providerConnections.find(
+        (candidate) => candidate.id === binding.declaredConnectionId,
+      );
       return {
         kind: 'invalid',
         declaredConnectionId: binding.declaredConnectionId,
         reason:
-          binding.source === 'explicit'
-            ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
-            : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
+          connection?.capabilities.length === 0
+            ? `Provider '${connection.name || connection.id}' has not reported its capabilities.`
+            : binding.source === 'explicit'
+              ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
+              : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
       };
+    }
     case 'none':
       return {
         kind: 'none',
@@ -537,12 +561,13 @@ async function resolveManagedModelId(
     modelCatalog?: BedrockModelResolver;
   },
 ): Promise<string> {
-  const preferredModel = firstDefinedString(
-    spec.execution?.modelId,
-    spec.model,
-    getConnectionDefaultModel(options.providerConnection),
-    options.appConfig.defaultModel,
-  );
+  const preferredModel =
+    managedModelPreference(
+      spec.execution?.modelId,
+      spec.model,
+      options.providerConnection.config.defaultModel,
+      options.appConfig.defaultModel,
+    ) ?? '';
   if (options.providerConnection.type === 'bedrock') {
     const region = resolveEffectiveBedrockRegion(
       spec,

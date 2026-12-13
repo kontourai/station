@@ -1,0 +1,7 @@
+{
+  "revision": "facb538552a054cd5a54466e9d0adc184fb4548b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Corrected the refusal paragraph to say the sentence shows for every account that is not signed in, matching EngineAccountOverview. Checked acp-sign-in.ts: the 403 body now carries the same single sentence the panel shows, so the guide's panel line still holds. No other claim changed.","inputs":["docs/guides/connections.md","src-server/routes/connections/acp-sign-in.ts"]}
+  ]
+}

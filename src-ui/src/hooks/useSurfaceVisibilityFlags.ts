@@ -19,10 +19,14 @@ import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
  * behavior), and un-gated surfaces are never affected.
  */
 export function useSurfaceVisibilityFlags(): ReadonlySet<string> {
+  return useSurfaceVisibility().flags;
+}
+
+export function useSurfaceVisibility() {
   const previews = useFeaturePreviewsQuery();
   const { developerToolsEnabled } = useDeviceSettings();
   const previewsData = previews.data;
-  return useMemo(() => {
+  const flags = useMemo(() => {
     const flags = new Set<string>();
     for (const preview of previewsData ?? []) {
       if (preview.enabled) flags.add(preview.id);
@@ -30,4 +34,8 @@ export function useSurfaceVisibilityFlags(): ReadonlySet<string> {
     if (developerToolsEnabled) flags.add(DEVELOPER_TOOLS_FLAG);
     return flags;
   }, [previewsData, developerToolsEnabled]);
+  return {
+    flags,
+    previewsLoading: previewsData === undefined && previews.isLoading,
+  };
 }

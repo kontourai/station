@@ -1,0 +1,7 @@
+{
+  "revision": "461331e026732c3aa80f689160f80bd5c1fa6c5e",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Verified both generated targets against the Settings catalog and mounted rows. Account status is an account-scoped display without a write key. Dock position publishes the device-scoped dockSlotPlacement key. The deep-link, settings architecture, and public privacy claims still match the generated rows and their current owners.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

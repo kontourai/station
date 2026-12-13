@@ -13,6 +13,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../../tests/helpers/touch-target';
 import {
   ProjectRoomChannelHeader,
   type ProjectRoomChannels,
@@ -176,8 +177,8 @@ describe.skipIf(!chromiumAvailable)(
             settings.left - trigger.right,
             'gap between the name and settings touch areas',
           ).toBeGreaterThanOrEqual(0);
-          expect(trigger.height).toBeGreaterThanOrEqual(44);
-          expect(settings.height).toBeGreaterThanOrEqual(44);
+          expect(trigger.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+          expect(settings.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         } finally {
           await page.close();
         }

@@ -1,0 +1,165 @@
+{
+  "adapters": [
+    {
+      "protocol": "acp",
+      "schema": "acp-observed-schema.json",
+      "version": "2.9.1",
+      "checks": [
+        {
+          "file": "src-server/providers/adapters/acp-adapter-events.ts",
+          "symbol": "mapAcpSessionUpdate",
+          "kind": "SessionUpdate",
+          "selector": "update.sessionUpdate",
+          "messages": [
+            "agent_message_chunk",
+            "agent_thought_chunk",
+            "available_commands_update",
+            "config_option_update",
+            "current_mode_update",
+            "plan",
+            "session_info_update",
+            "tool_call",
+            "tool_call_update",
+            "usage_update"
+          ],
+          "payload": "update"
+        },
+        {
+          "file": "src-server/services/acp/acp-bridge-client.ts",
+          "symbol": "createACPClientApp",
+          "kind": "ServerRequest",
+          "selector": "method",
+          "messages": [
+            "elicitation/create",
+            "fs/read_text_file",
+            "fs/write_text_file",
+            "session/request_permission",
+            "terminal/create",
+            "terminal/kill",
+            "terminal/output",
+            "terminal/release",
+            "terminal/wait_for_exit"
+          ],
+          "call": "onRequest",
+          "compare": true
+        },
+        {
+          "file": "src-server/services/acp/acp-bridge-client.ts",
+          "symbol": "createACPClientApp",
+          "kind": "ServerNotification",
+          "selector": "",
+          "messages": ["session/update"],
+          "call": "onNotification"
+        },
+        {
+          "file": "src-server/services/acp/acp-process.ts",
+          "symbol": "ACPProcess",
+          "kind": "ClientRequest",
+          "selector": "",
+          "messages": [
+            "authenticate",
+            "initialize",
+            "providers/disable",
+            "providers/set",
+            "session/delete",
+            "session/fork",
+            "session/load",
+            "session/new",
+            "session/prompt",
+            "session/resume",
+            "session/set_config_option",
+            "session/set_mode",
+            "session/set_model"
+          ],
+          "call": "request"
+        },
+        {
+          "file": "src-server/services/acp/acp-process.ts",
+          "symbol": "ACPProcess",
+          "kind": "ClientNotification",
+          "selector": "",
+          "messages": ["session/cancel"],
+          "call": "notify"
+        }
+      ]
+    },
+    {
+      "protocol": "codex",
+      "schema": "codex-observed-schema.json",
+      "version": "0.174.0",
+      "checks": [
+        {
+          "file": "src-server/providers/adapters/codex-adapter-notifications.ts",
+          "symbol": "handleCodexNotification",
+          "kind": "ServerNotification",
+          "selector": "notification.method",
+          "messages": [
+            "account/rateLimits/updated",
+            "configWarning",
+            "error",
+            "item/agentMessage/delta",
+            "item/commandExecution/outputDelta",
+            "item/completed",
+            "item/fileChange/outputDelta",
+            "item/mcpToolCall/progress",
+            "item/reasoning/textDelta",
+            "item/started",
+            "mcpServer/startupStatus/updated",
+            "model/rerouted",
+            "thread/settings/updated",
+            "thread/started",
+            "thread/status/changed",
+            "thread/tokenUsage/updated",
+            "turn/completed"
+          ],
+          "payload": "notification.params"
+        },
+        {
+          "file": "src-server/providers/adapters/codex-adapter-events.ts",
+          "symbol": "mapServerRequestToEvent",
+          "kind": "ServerRequest",
+          "selector": "method",
+          "messages": [
+            "item/commandExecution/requestApproval",
+            "item/fileChange/requestApproval",
+            "item/permissions/requestApproval",
+            "item/tool/requestUserInput",
+            "mcpServer/elicitation/request"
+          ]
+        },
+        {
+          "file": "src-server/providers/adapters/codex-adapter-transport.ts",
+          "symbol": "handleServerRequest",
+          "kind": "ServerRequest",
+          "selector": "request.method",
+          "messages": ["item/tool/call"],
+          "compare": true
+        },
+        {
+          "file": "src-server/providers/adapters/codex-adapter-transport.ts",
+          "symbol": "handleNotification",
+          "kind": "ServerNotification",
+          "selector": "notification.method",
+          "messages": ["serverRequest/resolved"],
+          "compare": true
+        },
+        {
+          "file": "src-server/providers/adapters/codex-adapter.ts",
+          "symbol": "CodexAdapter",
+          "kind": "ClientRequest",
+          "selector": "",
+          "messages": [
+            "initialize",
+            "thread/resume",
+            "thread/start",
+            "turn/interrupt",
+            "turn/start",
+            "turn/steer"
+          ],
+          "call": "sendRequest",
+          "argument": 1
+        }
+      ]
+    }
+  ]
+}

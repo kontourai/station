@@ -1,0 +1,9 @@
+{
+  "revision": "a4c7de4356600c405cd3e0203f501cd9d1a75ec5",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md changed its Check again sentence (uses what the re-check's look saw). This guide only links to Connections for setup steps and says nothing about Check again or the status cache; no claim changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"examples/custom-branding/README.md","note":"requestSystemStatus lost the optional third options argument added earlier on this branch, so its signature is back to (apiBase?, signal?). The example calls it with at most those; unchanged.","inputs":["examples/custom-branding/README.md","packages/sdk/src/query-domains/systemRuntimeRequests.ts"]}
+  ]
+}

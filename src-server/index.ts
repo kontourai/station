@@ -28,6 +28,10 @@ import { writeBootRecord } from './routes/system/boot-history.js';
 import { captureBuildProvenance } from './routes/system/build-provenance.js';
 import { reportSelfUpdateRestartAtBoot } from './routes/system/self-update-boot-report.js';
 import { installSupervisedRestartResolver } from './routes/system/self-update-handoff.js';
+import {
+  type ActiveLocalPublication,
+  publishOwnActiveLocalStation,
+} from './runtime/bootstrap/active-local-publication.js';
 import { allocateFreePortBlock } from './runtime/bootstrap/allocate-port-block.js';
 import {
   installCrashHandlers,
@@ -58,6 +62,7 @@ import {
   parkUnderSupervisor,
   type SupervisorLink,
 } from './runtime/bootstrap/supervisor-link.js';
+import { API_DOCS_PATH } from './runtime/routes/api-docs-launch.js';
 import { installManagedApprovalCeiling } from './security/managed-approval-ceiling.js';
 import { installManagedCapabilityLimits } from './security/managed-capability-limits.js';
 import { installManagedEngineLimits } from './security/managed-engine-limits.js';
@@ -426,6 +431,7 @@ async function main() {
   try {
     await runtime.initialize();
     let shuttingDown = false;
+    let activeLocal: ActiveLocalPublication | undefined;
 
     // The read side of archive#1903: a self-update that never confirmed the
     // new server was healthy used to leave no trace at all past a log line
@@ -437,7 +443,9 @@ async function main() {
     console.log('  STATION STARTED');
     console.log('═══════════════════════════════════════════════════');
     console.log(`  ✓ HTTP Server:  http://${displayHost}:${port}`);
-    console.log(`  ✓ Swagger UI:   http://${displayHost}:${port}/ui`);
+    console.log(
+      `  ✓ API docs:     http://${displayHost}:${port}${API_DOCS_PATH}`,
+    );
     console.log('');
     const loadedAgents = runtime.listAgents();
     console.log('  Loaded agents:', loadedAgents.join(', '));
@@ -450,6 +458,8 @@ async function main() {
     ) => {
       if (shuttingDown) return;
       shuttingDown = true;
+      // First, so a CLI stops discovering a Station that is going away.
+      activeLocal?.remove();
       processLifecycle.observeShutdown(signal);
       console.log(`\n\nShutting down gracefully (${signal})...`);
       logger.info('Station shutting down', { signal });
@@ -505,6 +515,16 @@ async function main() {
       onUncaughtException: () => {
         void gracefulShutdown?.('uncaughtException');
       },
+    });
+
+    // The desktop sidecar's discovery record, for a CLI on this machine
+    // (#6048). After the shutdown handlers, so every graceful exit removes it.
+    activeLocal = publishOwnActiveLocalStation({
+      env: process.env,
+      homeDir: projectHomeDir,
+      host,
+      port,
+      logger,
     });
 
     // A supervisor may stop us immediately after readiness. Install all

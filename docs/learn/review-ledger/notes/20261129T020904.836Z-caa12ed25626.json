@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked: the gallery now shows New Project with More options open instead of its layout choices; the page's telemetry claims are unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

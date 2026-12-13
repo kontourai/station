@@ -74,7 +74,9 @@ const THIRD_PARTY = {
 const RECEIPT: StationInstructionsReceipt = {
   version: 1,
   sections: ['orchestration'],
-  digest: 'sha256:fixture',
+  digest: '123456789abcdef0',
+  appendText: INSTRUCTIONS,
+  bytes: Buffer.byteLength(INSTRUCTIONS),
   channel: 'system-prompt-append',
 };
 
@@ -165,6 +167,10 @@ describe('Claude station instructions append', () => {
       ...RECEIPT,
       delivered: true,
     });
+    const { append } = queryOptions.systemPrompt as { append: string };
+    expect(delivery.stationInstructions?.bytes).toBe(
+      Buffer.byteLength(append.slice(AUTHORED.length + 2)),
+    );
   });
 
   test('does not append when station-control is not in the delivered servers, and records delivered false', async () => {

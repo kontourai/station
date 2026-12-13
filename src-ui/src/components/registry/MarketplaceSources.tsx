@@ -1,14 +1,18 @@
-import type { RegistrySource } from '@kontourai/station-contracts/catalog';
+import './MarketplaceSources.css';
+import type {
+  RegistrySource,
+  RegistrySourceKind,
+} from '@kontourai/station-contracts/catalog';
 import {
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
 } from '@kontourai/station-sdk';
-import { Badge } from '@kontourai/ui/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { StatusChip } from '../StatusChip';
 import { SkeletonList } from '../state';
 import {
   countLabel,
@@ -57,10 +61,11 @@ function DetectedKinds({ source }: { source: RegistrySource }) {
         aria-label="What this source provides"
       >
         <li className="marketplaces__kind">
-          <Badge
-            value={coverage}
+          <StatusChip
             tone={source.itemCount === undefined ? 'neutral' : 'active'}
-          />
+          >
+            {coverage}
+          </StatusChip>
         </li>
       </ul>
     ) : null;
@@ -76,10 +81,9 @@ function DetectedKinds({ source }: { source: RegistrySource }) {
           className="marketplaces__kind"
           title={kind.managedDenial ?? kind.note}
         >
-          <Badge
-            value={countLabel(kind.kind, kind.count)}
-            tone={kindTone(kind)}
-          />
+          <StatusChip tone={kindTone(kind)}>
+            {countLabel(kind.kind, kind.count)}
+          </StatusChip>
           {kind.managedDenial !== undefined ? (
             <span> · blocked by policy</span>
           ) : !kind.installable ? (
@@ -131,7 +135,7 @@ export function MarketplaceSources({
    * catalog kind it supplies, so a view can keep its tab when it is one.
    */
   onSelect: OnSelect;
-  kinds?: readonly CatalogKind[];
+  kinds?: readonly RegistrySourceKind[];
   manage?: 'inline' | 'dialog';
   /** The source picker's name; a host with its own heading can hide it. */
   label?: string;
@@ -237,7 +241,7 @@ export function MarketplaceSources({
       </div>
       {sources.error && (
         <p role="alert">
-          Connected sources could not be loaded. Check your connection and
+          Couldn't load the connected sources. Check your connection and
           operator access.
           <Button variant="secondary" onClick={() => void sources.refetch()}>
             Retry
@@ -416,7 +420,7 @@ export function MarketplaceSourceManager({
 }: {
   selected: string;
   onSelect: OnSelect;
-  kinds?: readonly CatalogKind[];
+  kinds?: readonly RegistrySourceKind[];
   presentation?: 'details' | 'list';
 }) {
   const sources = useRegistrySourcesQuery();
@@ -473,13 +477,12 @@ export function MarketplaceSourceManager({
                 <header className="marketplaces__source-head">
                   <strong className="marketplaces__source-name">{label}</strong>
                   <span title={tier.detail}>
-                    <Badge value={tier.label} tone={tier.tone} />
+                    <StatusChip tone={tier.tone}>{tier.label}</StatusChip>
                   </span>
                   {source.status !== 'unknown' && (
-                    <Badge
-                      value={source.status}
-                      tone={statusTone(source.status)}
-                    />
+                    <StatusChip tone={statusTone(source.status)}>
+                      {source.status}
+                    </StatusChip>
                   )}
                 </header>
                 <p className="marketplaces__meta">{tier.detail}</p>

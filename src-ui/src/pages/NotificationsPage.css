@@ -112,7 +112,7 @@
 }
 
 .notifications-page__date-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
+  border-color: var(--st-danger);
 }
 
 .notifications-page__chip-row {
@@ -156,8 +156,8 @@
 }
 
 .notifications-page__category-chip[aria-pressed="true"] {
-  border-color: var(--k-action);
-  background: color-mix(in oklab, var(--k-action) 14%, transparent);
+  border-color: var(--st-accent);
+  background: color-mix(in oklab, var(--st-accent) 14%, transparent);
   color: var(--k-text);
 }
 

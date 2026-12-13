@@ -36,15 +36,27 @@
  * `sessionCommands.execute`/`startSessionInternal` directly and never
  * exercises the metadata strip at all.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type { ParallelWriterPolicy } from '@kontourai/station-contracts/workspace-isolation';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type {
   ProviderAdapterMetadata,
   ProviderAdapterShape,
+  ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
 } from '../../providers/adapter-shape.js';
@@ -83,7 +95,8 @@ function json(data: unknown, status = 200): Response {
  * time this adapter sees `input`.
  */
 class AcpFakeAdapter implements ProviderAdapterShape {
-  readonly provider = 'acp' as const;
+  constructor(readonly provider: 'acp' | 'opencode' = 'acp') {}
+  readonly openEngineWork = new Set<string>();
   readonly metadata: ProviderAdapterMetadata = {
     displayName: 'ACP Runtime',
     description: 'Fake ACP adapter for station#4543 regression coverage',
@@ -108,6 +121,7 @@ class AcpFakeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId: input.threadId,
       status: 'ready',
+      cwd: input.cwd,
       createdAt: now,
       updatedAt: now,
     };
@@ -123,6 +137,7 @@ class AcpFakeAdapter implements ProviderAdapterShape {
       method: 'session.started',
       sessionId: input.threadId,
       initialState: 'created',
+      cwd: input.cwd,
       metadata: { ...input.metadata },
     } as unknown as CanonicalRuntimeEvent);
     this.events.push({
@@ -138,18 +153,35 @@ class AcpFakeAdapter implements ProviderAdapterShape {
   }
 
   private turnCounter = 0;
+  private readonly invocationIds = new Map<string, string | undefined>();
 
-  async sendTurn(input: { threadId: string }) {
+  completeTurn(threadId: string, turnId: string): void {
+    this.events.push({
+      eventId: randomUUID(),
+      provider: this.provider,
+      threadId,
+      createdAt: new Date().toISOString(),
+      method: 'turn.completed',
+      turnId,
+      invocationId: this.invocationIds.get(turnId),
+      finishReason: 'stop',
+    });
+  }
+
+  hasOpenEngineWork(threadId: string): boolean {
+    return this.openEngineWork.has(threadId);
+  }
+
+  async sendTurn(input: ProviderSendTurnInput) {
     // A distinct turnId per call: OrchestrationService's turn-boundary
     // coordinator (session-execution-coordinator.ts) rejects a REPEATED
     // turnId on the same thread as indeterminate (`markTurnAccepted`
     // returns false once a turnId is already known), so a constant id here
     // would make every turn after the first look like a duplicate.
     this.turnCounter += 1;
-    return {
-      threadId: input.threadId,
-      turnId: `${this.provider}-turn-${this.turnCounter}`,
-    };
+    const turnId = `${this.provider}-turn-${this.turnCounter}`;
+    this.invocationIds.set(turnId, input.invocationId);
+    return { threadId: input.threadId, turnId };
   }
 
   async interruptTurn() {
@@ -209,11 +241,24 @@ async function waitFor<T>(
   throw new Error('Timed out waiting for test condition');
 }
 
-function installCurrentStationFetch(): void {
+function installCurrentStationFetch(
+  projectDirectory?: string,
+  provider: 'acp' | 'opencode' = 'acp',
+): void {
   fetchMock.mockImplementation(async (input) => {
     const url = String(input);
     if (url === `${CURRENT_API}/.well-known/station/v1`) {
       return json({ environmentId: 'environment-current' });
+    }
+    if (url === `${CURRENT_API}/api/projects/workspace` && projectDirectory) {
+      return json({
+        success: true,
+        data: {
+          slug: 'workspace',
+          workingDirectory: projectDirectory,
+          defaultWorkspaceIsolation: 'shared',
+        },
+      });
     }
     if (url === `${CURRENT_API}/api/agents/opencode-agent`) {
       return json({
@@ -236,7 +281,7 @@ function installCurrentStationFetch(): void {
           enabled: true,
           status: 'ready',
           capabilities: ['agent-runtime'],
-          config: { provider: 'acp' },
+          config: { provider },
         },
       });
     }
@@ -251,6 +296,9 @@ describe('station#4543: delegate create -> status/events binding survives for an
   let eventStore: EventStore;
   let service: OrchestrationService;
   let acp: AcpFakeAdapter;
+  let opencode: AcpFakeAdapter;
+  let policy: ParallelWriterPolicy | undefined;
+  let projectDirectory: string;
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -258,16 +306,22 @@ describe('station#4543: delegate create -> status/events binding survives for an
     installCurrentStationFetch();
 
     tmp = mkdtempSync(join(tmpdir(), 'station-delegation-binding-'));
+    projectDirectory = join(tmp, 'project');
+    policy = undefined;
     eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
     acp = new AcpFakeAdapter();
+    opencode = new AcpFakeAdapter('opencode');
     service = new OrchestrationService({
-      adapterRegistry: createRegistry([acp]),
+      adapterRegistry: createRegistry([acp, opencode]),
       eventBus: new EventBus(),
       eventStore,
       adoptionLedger: eventStore.createAdoptionLedger(),
       sessionOwnerCacheMaxEntries: 2,
       flowRunService: new FlowRunService(),
-      listProjects: () => [],
+      listProjects: () => [
+        { slug: 'workspace', workingDirectory: projectDirectory },
+      ],
+      readProjectParallelWriterPolicy: async () => policy,
       agentPolicyService: new AgentPolicyService({
         env: { ...process.env, SA_HOOK_PROFILE: '', SA_DISABLED_HOOKS: '' },
         logger: { debug: vi.fn(), warn: vi.fn() },
@@ -297,6 +351,365 @@ describe('station#4543: delegate create -> status/events binding survives for an
     rmSync(tmp, { recursive: true, force: true });
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+  });
+
+  async function delegateInProject(mode?: 'plan', callerSessionId?: string) {
+    const { delegateTask } = await import('../station-control-delegation.js');
+    return delegateTask(
+      {
+        prompt: 'Work on this Project',
+        userId: OWNER,
+        clientTurnId: randomUUID(),
+        ...(callerSessionId
+          ? { createRequestCallerSessionId: callerSessionId }
+          : {}),
+        delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(tmp),
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('opencode-agent'),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
+          ...(mode ? { model: { options: { mode } } } : {}),
+        },
+      },
+      service,
+    );
+  }
+
+  /** `send_message` as Station's route hands it on: a new conversation. */
+  async function messageInProject(
+    startedBy: { agentSessionId: string } | 'person',
+  ) {
+    const { executeExecutionTargetMessage } = await import(
+      '../station-control-delegation.js'
+    );
+    return executeExecutionTargetMessage(
+      {
+        message: 'Work on this Project',
+        userId: OWNER,
+        clientTurnId: randomUUID(),
+        target: {
+          environment: { kind: 'current' },
+          agent: agentId('opencode-agent'),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
+        },
+        ...(startedBy === 'person'
+          ? {}
+          : {
+              delegation: {
+                mode: 'isolated-child' as const,
+                depth: 1,
+                maxDepth: 3,
+                parentAgentSlug: agentId('opencode-agent'),
+                parentSessionId: startedBy.agentSessionId,
+                rootAgentSlug: agentId('opencode-agent'),
+              },
+              delegationProvenance: 'caller-derived' as const,
+            }),
+      },
+      service,
+    );
+  }
+
+  function makeProjectRepository() {
+    mkdirSync(projectDirectory);
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', projectDirectory, ...args], {
+        stdio: 'pipe',
+        windowsHide: true,
+      });
+    git('init', '-q');
+    git(
+      '-c',
+      'user.name=Station Test',
+      '-c',
+      'user.email=test@example.test',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '-qm',
+      'Fixture',
+      '--allow-empty',
+    );
+    return git('rev-parse', 'HEAD').toString().trim();
+  }
+
+  const decisions = (threadId: string) =>
+    eventStore
+      .listEvents(threadId)
+      .map(({ payload }) => payload)
+      .filter(
+        (event) =>
+          event.method === 'runtime.warning' &&
+          event.code === 'parallel_writer_workspace',
+      );
+
+  test('a second delegated writer receives a pinned worktree and both Sessions record why', async () => {
+    const baseCommit = makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const parent = await delegateInProject();
+    const first = await delegateInProject(undefined, parent.taskId);
+    const second = await delegateInProject(undefined, parent.taskId);
+
+    expect(eventStore.readSessionByThread(first.taskId)?.cwd).toBe(
+      projectDirectory,
+    );
+    const secondCwd = eventStore.readSessionByThread(second.taskId)?.cwd;
+    expect(secondCwd).toBeTruthy();
+    expect(secondCwd).not.toBe(projectDirectory);
+    expect(
+      execFileSync('git', ['-C', secondCwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
+        .toString()
+        .trim(),
+    ).toBe(baseCommit);
+    const reason =
+      'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
+    expect(second.parallelWriterDecision).toEqual({
+      policy: 'isolate',
+      reason,
+    });
+    expect(
+      eventStore.listEvents(second.taskId).map(({ payload }) => payload),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          method: 'session.started',
+          metadata: expect.objectContaining({
+            parallelWriterDecision: { policy: 'isolate', reason },
+            worktree: expect.objectContaining({ path: secondCwd, baseCommit }),
+          }),
+        }),
+      ]),
+    );
+    expect(decisions(first.taskId)).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('started in its own worktree'),
+      }),
+    ]);
+    expect(decisions(second.taskId)).toEqual([
+      expect.objectContaining({ message: reason }),
+    ]);
+    const transcript = projectRuntimeEventsToMessages(
+      eventStore.listEvents(second.taskId).map(({ payload }) => payload),
+    );
+    expect(transcript.flatMap(({ parts }) => parts ?? [])).toContainEqual(
+      expect.objectContaining({ text: reason }),
+    );
+  });
+
+  test('a second delegated writer gets its worktree while the first leaves the folder dirty (#5960)', async () => {
+    const baseCommit = makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const parent = await delegateInProject();
+    const first = await delegateInProject(undefined, parent.taskId);
+    // The first writer's work in progress, uncommitted in the shared folder.
+    writeFileSync(join(projectDirectory, 'in-progress.txt'), 'first writer\n');
+
+    const second = await delegateInProject(undefined, parent.taskId);
+
+    expect(eventStore.readSessionByThread(first.taskId)?.cwd).toBe(
+      projectDirectory,
+    );
+    const secondCwd = eventStore.readSessionByThread(second.taskId)?.cwd;
+    expect(secondCwd).toBeTruthy();
+    expect(secondCwd).not.toBe(projectDirectory);
+    expect(
+      execFileSync('git', ['-C', secondCwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
+        .toString()
+        .trim(),
+    ).toBe(baseCommit);
+    expect(existsSync(join(secondCwd!, 'in-progress.txt'))).toBe(false);
+    expect(
+      readFileSync(join(projectDirectory, 'in-progress.txt'), 'utf8'),
+    ).toBe('first writer\n');
+    expect(decisions(second.taskId)).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Its uncommitted changes there are not in this worktree.',
+        ),
+      }),
+    ]);
+  });
+
+  test('a new conversation another agent starts beside an active writer gets its own worktree (#5960)', async () => {
+    const baseCommit = makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const caller = await delegateInProject();
+    const writer = await delegateInProject(undefined, caller.taskId);
+    writeFileSync(join(projectDirectory, 'in-progress.txt'), 'writer\n');
+
+    const started = await messageInProject({ agentSessionId: caller.taskId });
+
+    const cwd = eventStore.readSessionByThread(started.sessionId)?.cwd;
+    expect(cwd).toBeTruthy();
+    expect(cwd).not.toBe(projectDirectory);
+    expect(
+      execFileSync('git', ['-C', cwd!, 'rev-parse', 'HEAD'], {
+        windowsHide: true,
+      })
+        .toString()
+        .trim(),
+    ).toBe(baseCommit);
+    expect(existsSync(join(cwd!, 'in-progress.txt'))).toBe(false);
+    expect(decisions(started.sessionId)).toEqual([
+      expect.objectContaining({
+        message:
+          'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.',
+      }),
+    ]);
+    expect(decisions(writer.taskId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          message:
+            'This folder was busy, so the new Session started in its own worktree.',
+        }),
+      ]),
+    );
+  });
+
+  test('a person-started conversation keeps the folder they chose beside an active writer (#5960)', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const writer = await delegateInProject();
+
+    const started = await messageInProject('person');
+
+    expect(eventStore.readSessionByThread(started.sessionId)?.cwd).toBe(
+      projectDirectory,
+    );
+    expect(decisions(started.sessionId)).toEqual([]);
+    expect(decisions(writer.taskId)).toEqual([]);
+  });
+
+  test("an agent's own writing does not make its new conversation isolate (#5960)", async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    const caller = await delegateInProject();
+
+    const started = await messageInProject({ agentSessionId: caller.taskId });
+
+    expect(eventStore.readSessionByThread(started.sessionId)?.cwd).toBe(
+      projectDirectory,
+    );
+    expect(decisions(started.sessionId)).toEqual([]);
+  });
+
+  test('an agent-started conversation beside an active writer is refused under the refuse policy (#5960)', async () => {
+    makeProjectRepository();
+    installCurrentStationFetch(projectDirectory);
+    policy = 'refuse';
+    const caller = await delegateInProject();
+    await delegateInProject(undefined, caller.taskId);
+
+    await expect(
+      messageInProject({ agentSessionId: caller.taskId }),
+    ).rejects.toMatchObject({ code: 'parallel_writer_refused' });
+  });
+
+  test.each(['share-with-warning', 'refuse', 'isolate'] as const)(
+    'a busy non-Git folder applies the %s policy',
+    async (selectedPolicy) => {
+      policy = selectedPolicy;
+      mkdirSync(projectDirectory);
+      installCurrentStationFetch(projectDirectory);
+      const first = await delegateInProject();
+      expect(eventStore.readSessionByThread(first.taskId)?.cwd).toBe(
+        projectDirectory,
+      );
+      if (selectedPolicy === 'share-with-warning') {
+        const second = await delegateInProject();
+        expect(eventStore.readSessionByThread(second.taskId)?.cwd).toBe(
+          projectDirectory,
+        );
+        expect(decisions(second.taskId)).toEqual([
+          expect.objectContaining({
+            message:
+              'Shared folder warning: another agent is writing in this folder',
+          }),
+        ]);
+      } else {
+        await expect(delegateInProject()).rejects.toMatchObject({
+          code:
+            selectedPolicy === 'refuse'
+              ? 'parallel_writer_refused'
+              : 'worktree_unavailable',
+          message: expect.stringContaining(
+            selectedPolicy === 'refuse'
+              ? 'policy refuses another writer'
+              : 'worktree is unavailable',
+          ),
+        });
+        expect(
+          (await acp.listSessions()).map(({ threadId }) => threadId),
+        ).toEqual([first.taskId]);
+      }
+      expect(decisions(first.taskId)).toEqual([
+        expect.objectContaining({
+          details: expect.objectContaining({ policy: selectedPolicy }),
+        }),
+      ]);
+    },
+  );
+
+  test('concurrent delegated starts in one folder cannot both see it as idle', async () => {
+    mkdirSync(projectDirectory);
+    installCurrentStationFetch(projectDirectory);
+    policy = 'refuse';
+
+    const outcomes = await Promise.allSettled([
+      delegateInProject(),
+      delegateInProject(),
+    ]);
+    expect(outcomes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'fulfilled' }),
+        expect.objectContaining({
+          status: 'rejected',
+          reason: expect.objectContaining({ code: 'parallel_writer_refused' }),
+        }),
+      ]),
+    );
+    expect(await acp.listSessions()).toHaveLength(1);
+  });
+
+  test('open engine work keeps a folder busy after its turn ends', async () => {
+    mkdirSync(projectDirectory);
+    installCurrentStationFetch(projectDirectory);
+    policy = 'refuse';
+    const first = await delegateInProject();
+    expect(first.turnId).toBeTruthy();
+    acp.openEngineWork.add(first.taskId);
+    expect(service.hasActiveTurn(first.taskId)).toBe(true);
+    acp.completeTurn(first.taskId, first.turnId!);
+    await waitFor(
+      () => service.hasActiveTurn(first.taskId),
+      (active) => !active,
+    );
+    await expect(delegateInProject()).rejects.toMatchObject({
+      code: 'parallel_writer_refused',
+    });
+    acp.openEngineWork.delete(first.taskId);
+    const next = await delegateInProject();
+    expect(eventStore.readSessionByThread(next.taskId)?.cwd).toBe(
+      projectDirectory,
+    );
+  });
+
+  test('a plan-mode child can start in the folder of an active writer', async () => {
+    mkdirSync(projectDirectory);
+    installCurrentStationFetch(projectDirectory, 'opencode');
+    const first = await delegateInProject();
+    const reader = await delegateInProject('plan');
+    expect(eventStore.readSessionByThread(reader.taskId)?.cwd).toBe(
+      projectDirectory,
+    );
+    expect(reader.parallelWriterDecision).toBeUndefined();
+    expect(decisions(first.taskId)).toEqual([]);
   });
 
   test('an ACP-target task created via delegateTask resolves through status, events, and continue — both id forms', async () => {

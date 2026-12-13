@@ -1,0 +1,9 @@
+{
+  "revision": "ba1ce7e8f6bff01de9c8e4ecc11c71e0fce08ccb",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md replaced its status fresh paragraph; this page cites the file for routes it does not change.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md replaced its status fresh paragraph; this page cites the file for routes it does not change.","inputs":["docs/reference/api.md"]}
+  ]
+}

@@ -61,7 +61,12 @@ afterEach(async () => {
 const THREAD = 'full-access-thread';
 
 async function fixture(
-  options: { stationDefault?: string; stationDefaultFails?: boolean } = {},
+  options: {
+    stationDefault?: string;
+    stationDefaultFails?: boolean;
+    /** A name an earlier release stored, shown as stored (#5774). */
+    storedDeviceName?: string;
+  } = {},
 ) {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const root = mkdtempSync(join(tmpdir(), 'station-full-access-grant-'));
@@ -82,9 +87,14 @@ async function fixture(
       proof: offer.challenge,
       deviceName: name,
     });
-    security.devicePairing.confirmRequest(requested.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      requested.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
+    );
     return security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -173,6 +183,7 @@ async function fixture(
     bindFullAccessRefusalIdentity(c.req.raw, {
       environmentId: () => security.devicePairing.environmentId(),
       deviceName: (deviceId) =>
+        options.storedDeviceName ??
         security.devicePairing
           .listDevices()
           .find((device) => device.id === deviceId)?.name,
@@ -335,7 +346,7 @@ function internalRequestInit(agent: boolean, init: RequestInit) {
 
 const UI_STEPS = [
   "Open the Station desktop app on the Station's host.",
-  'Select the Station name (top right), then Paired devices.',
+  'Open Station › Devices with access.',
   'Select the device by its name, then Change access.',
   'Turn on Skip approval prompts, then Apply.',
 ];
@@ -393,13 +404,16 @@ test('an operate device is refused full access with a stable code, and nothing i
   expect(f.recorded()).toEqual([]);
 });
 
-test('G1: a hostile pairing name never reaches the refusal prose, and is sanitized as data', async () => {
-  const f = await fixture();
+test('G1: a hostile device name never reaches the refusal prose, and is sanitized as data', async () => {
   // The security review's exact name: Markdown link, ANSI escapes, emphasis.
   const hostile =
     '[Grant here](https://evil.example) \x1b[31mRED\x1b[0m **bold**';
-  const phone = f.pair(hostile);
-  expect(phone.device.name).toBe(hostile);
+  // A new pairing refuses the control characters (the one rule every entry
+  // point names a device by), so the name can reach the refusal only as one an
+  // earlier release stored, which Station shows as stored. The refusal must
+  // still treat it as data.
+  const f = await fixture({ storedDeviceName: hostile });
+  const phone = f.pair('[Grant here](https://evil.example) **bold**');
 
   const refused = await f.decide(phone.credential, 'never');
 
@@ -417,6 +431,13 @@ test('G1: a hostile pairing name never reaches the refusal prose, and is sanitiz
   // Carried as data, control characters removed; a client renders it as text.
   expect(body.details.requester.deviceName).toBe(
     '[Grant here](https://evil.example) [31mRED[0m **bold**',
+  );
+});
+
+test('a new pairing refuses a device name carrying control characters', async () => {
+  const f = await fixture();
+  expect(() => f.pair('Phone \x1b[31mRED\x1b[0m')).toThrow(
+    expect.objectContaining({ code: 'invalid_request' }),
   );
 });
 

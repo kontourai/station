@@ -1,0 +1,13 @@
+{
+  "revision": "f5cf70c32e2ce79935c798a107dc74b74d5cf934",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked after registering providerAllowanceReceipts in the settings registry and design doc and adding the provider-honesty guard to the repo-scan lane; no other claim in this document is affected.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked after registering providerAllowanceReceipts in the settings registry and design doc and adding the provider-honesty guard to the repo-scan lane; no other claim in this document is affected.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked after registering providerAllowanceReceipts in the settings registry and design doc and adding the provider-honesty guard to the repo-scan lane; no other claim in this document is affected.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked after registering providerAllowanceReceipts in the settings registry and design doc and adding the provider-honesty guard to the repo-scan lane; no other claim in this document is affected.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}

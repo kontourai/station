@@ -2,6 +2,7 @@ import type { AttentionRequestReference } from '@kontourai/station-contracts/att
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
@@ -106,11 +107,20 @@ function ExactRequestDecisionRow({
     openApprovalConversation(openHref);
   }, [sent]);
   const { query, response, result } = decision;
+  const responseReconcile = useBackgroundStatusReconciliation({
+    active: response.isError && decision.current,
+    resetKey: `${authority.authorityKey}:${reference.threadId}:${reference.requestId}:${reference.requestEventId}`,
+    check: decision.recheck,
+    initialDelayMs: 1_500,
+    intervalsMs: [2_500, 5_000],
+  });
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const openLink = openHref ? (
     <a className="exact-request__link" href={openHref} onClick={onOpen}>
-      Open chat
+      {result?.state === 'open' && result.allowedDecisions === undefined
+        ? 'Open'
+        : 'Open chat'}
     </a>
   ) : null;
 
@@ -139,13 +149,15 @@ function ExactRequestDecisionRow({
         description={`${userFacingErrorMessage(response.error)} It may have gone through; check the chat first.`}
         action={
           <>
-            <Button
-              size="sm"
-              disabled={decision.checking}
-              onClick={decision.recheck}
-            >
-              Check again
-            </Button>
+            {responseReconcile.exhausted ? (
+              <Button
+                size="sm"
+                disabled={decision.checking}
+                onClick={() => void decision.recheck()}
+              >
+                Check again
+              </Button>
+            ) : null}
             {openLink}
           </>
         }
@@ -178,28 +190,50 @@ function ExactRequestDecisionRow({
       );
   }
 
+  const approvalContent = decision.contentPreview ? (
+    <section
+      className="request-inspection-full-content"
+      aria-label="Full request content"
+    >
+      <pre>{decision.contentPreview}</pre>
+    </section>
+  ) : result?.state === 'open' &&
+    result.approvalContentDigest &&
+    !decision.canApprove ? (
+    <p className="exact-request__note" role="status">
+      {decision.contentUnavailable
+        ? 'Open the chat to load the full request.'
+        : 'Loading the full request…'}
+    </p>
+  ) : null;
   const loading = query.isLoading;
+  if (result?.state === 'open' && result.allowedDecisions === undefined)
+    return openLink;
   const actions = (
     <div className="exact-request__actions">
       {open}
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={!decision.canDecide}
-        aria-busy={loading || response.isPending}
-        onClick={() => decision.decide('decline')}
-      >
-        Deny
-      </Button>
-      <Button
-        size="sm"
-        variant="primary"
-        disabled={!decision.canDecide}
-        aria-busy={loading || response.isPending}
-        onClick={() => decision.decide('accept')}
-      >
-        Approve once
-      </Button>
+      {(result?.state === 'open' ? (result.allowedDecisions ?? []) : [])
+        .slice()
+        .reverse()
+        .map((choice) => {
+          const kind = choice.decision;
+          if (kind !== 'accept' && kind !== 'decline') return null;
+          return (
+            <Button
+              key={kind}
+              size="sm"
+              aria-busy={loading || response.isPending}
+              variant={kind === 'accept' ? 'primary' : 'secondary'}
+              disabled={
+                !decision.canDecide ||
+                (kind === 'accept' && !decision.canApprove)
+              }
+              onClick={() => decision.decide(kind)}
+            >
+              {choice.label}
+            </Button>
+          );
+        })}
     </div>
   );
   if (conversationRow) {
@@ -216,6 +250,7 @@ function ExactRequestDecisionRow({
     return (
       <div className="exact-request inbox-row__approval">
         <p className="exact-request__body">{result.body}</p>
+        {approvalContent}
         {failure ??
           (note ? (
             <p className="exact-request__note" role="status">
@@ -257,6 +292,7 @@ function ExactRequestDecisionRow({
           )}
         </div>
       )}
+      {approvalContent}
       {failure}
       {note ? (
         <p className="exact-request__note" role="status">

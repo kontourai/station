@@ -58,7 +58,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -116,7 +116,7 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -209,7 +209,7 @@ jobs:
 
   # #2709: `fast-checks` is the required check. The affected-test selection
   # outgrew one runner's fifteen-minute budget, so it is computed once here,
-  # run as one to four planned slices in fast-checks-shard, and the fixed
+  # run as one to sixteen planned slices in fast-checks-shard, and the fixed
   # static invariants, browser smoke and bundle budget run in
   # fast-checks-statics. The `fast-checks` job below passes only when all of
   # them succeeded and every shard's receipt proves it ran its slice of this
@@ -253,7 +253,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -342,8 +342,9 @@ jobs:
           STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true'
           STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS: 'true'
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          # Parity with the lane step's env (review F1).
-          STATION_TYPECHECK_SLOTS: '4'
+          # Parity with the lane step's env (review F1). #5884: 2, as in
+          # fast-checks-statics (see the comment on its "Run fast CI lane" step).
+          STATION_TYPECHECK_SLOTS: '2'
         run: npm run fast-checks:shard -- plan --out="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json"
 
       # Verdict-bearing: the shards and the aggregator read this plan, so a
@@ -390,8 +391,8 @@ jobs:
       contents: read
     concurrency:
       # Five bounded PR shard groups retain every planned matrix leg. The
-      # group is (last PR digit mod 5 + shard - 1) mod 5, so one PR's shards
-      # never share a group and shard 1, which every plan has, spreads over
+      # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
+      # PR never share a group and shard 1, which every plan has, spreads over
       # all five. Measured 2026-11-12/14, three groups left PR shards waiting
       # a median 44 minutes for a group, the busiest occupied 93% of the time.
       #   last digit | shard 1 | shard 2 | shard 3 | shard 4
@@ -402,7 +403,17 @@ jobs:
       #   4 or 9     | fifth   | even    | odd     | third
       # The odd/even/third names are kept, now as plain labels, so runs
       # created under the previous mapping share those slots while both run.
-      # Shard 4 is each row's last arm; the planner never emits more than 4.
+      # A plan above 1,600 files runs 5 to 16 legs (#5829). The ring simply
+      # continues: leg n takes slot (last digit mod 5 + n - 1) mod 5, so legs
+      # 1-4 keep the table above and every leg to 16 stays inside these five
+      # slots. Legs 5 and up can share a group with an earlier leg of the same
+      # PR. `queue: max` holds an extra leg as pending until its slot is free,
+      # but GitHub bounds that queue: up to 100 jobs can be pending per
+      # concurrency group, and when the queue is full any additional job is
+      # cancelled. `cancel-in-progress: false` keeps the running job and
+      # only a failed merge-group shard cancels its siblings. PR
+      # source shard work therefore never exceeds five running slots, however
+      # many legs a plan has. Each row below lists legs 1-16.
       # The release-bot PR (same three-part identity as the build-ios.yml
       # heavy-lane guard) is re-pushed on every main push; its shard and
       # statics jobs share one slot of their own and never enter these five.
@@ -412,11 +423,36 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
         github.event_name == 'pull_request_target' && (
-        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || 'ci-pr-shards-fourth') ||
-        (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '6')) && (matrix.shard == 1 && 'ci-pr-shards-odd' || matrix.shard == 2 && 'ci-pr-shards-third' || matrix.shard == 3 && 'ci-pr-shards-fourth' || 'ci-pr-shards-fifth') ||
-        (endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '7')) && (matrix.shard == 1 && 'ci-pr-shards-third' || matrix.shard == 2 && 'ci-pr-shards-fourth' || matrix.shard == 3 && 'ci-pr-shards-fifth' || 'ci-pr-shards-even') ||
-        (endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '8')) && (matrix.shard == 1 && 'ci-pr-shards-fourth' || matrix.shard == 2 && 'ci-pr-shards-fifth' || matrix.shard == 3 && 'ci-pr-shards-even' || 'ci-pr-shards-odd') ||
-        (endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '9')) && (matrix.shard == 1 && 'ci-pr-shards-fifth' || matrix.shard == 2 && 'ci-pr-shards-even' || matrix.shard == 3 && 'ci-pr-shards-odd' || 'ci-pr-shards-third')
+        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
+        matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
+        matrix.shard == 5 && 'ci-pr-shards-fifth' || matrix.shard == 6 && 'ci-pr-shards-even' || matrix.shard == 7 && 'ci-pr-shards-odd' || matrix.shard == 8 && 'ci-pr-shards-third' ||
+        matrix.shard == 9 && 'ci-pr-shards-fourth' || matrix.shard == 10 && 'ci-pr-shards-fifth' || matrix.shard == 11 && 'ci-pr-shards-even' || matrix.shard == 12 && 'ci-pr-shards-odd' ||
+        matrix.shard == 13 && 'ci-pr-shards-third' || matrix.shard == 14 && 'ci-pr-shards-fourth' || matrix.shard == 15 && 'ci-pr-shards-fifth' || matrix.shard == 16 && 'ci-pr-shards-even'
+        ) ||
+        (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '6')) && (
+        matrix.shard == 1 && 'ci-pr-shards-odd' || matrix.shard == 2 && 'ci-pr-shards-third' || matrix.shard == 3 && 'ci-pr-shards-fourth' || matrix.shard == 4 && 'ci-pr-shards-fifth' ||
+        matrix.shard == 5 && 'ci-pr-shards-even' || matrix.shard == 6 && 'ci-pr-shards-odd' || matrix.shard == 7 && 'ci-pr-shards-third' || matrix.shard == 8 && 'ci-pr-shards-fourth' ||
+        matrix.shard == 9 && 'ci-pr-shards-fifth' || matrix.shard == 10 && 'ci-pr-shards-even' || matrix.shard == 11 && 'ci-pr-shards-odd' || matrix.shard == 12 && 'ci-pr-shards-third' ||
+        matrix.shard == 13 && 'ci-pr-shards-fourth' || matrix.shard == 14 && 'ci-pr-shards-fifth' || matrix.shard == 15 && 'ci-pr-shards-even' || matrix.shard == 16 && 'ci-pr-shards-odd'
+        ) ||
+        (endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '7')) && (
+        matrix.shard == 1 && 'ci-pr-shards-third' || matrix.shard == 2 && 'ci-pr-shards-fourth' || matrix.shard == 3 && 'ci-pr-shards-fifth' || matrix.shard == 4 && 'ci-pr-shards-even' ||
+        matrix.shard == 5 && 'ci-pr-shards-odd' || matrix.shard == 6 && 'ci-pr-shards-third' || matrix.shard == 7 && 'ci-pr-shards-fourth' || matrix.shard == 8 && 'ci-pr-shards-fifth' ||
+        matrix.shard == 9 && 'ci-pr-shards-even' || matrix.shard == 10 && 'ci-pr-shards-odd' || matrix.shard == 11 && 'ci-pr-shards-third' || matrix.shard == 12 && 'ci-pr-shards-fourth' ||
+        matrix.shard == 13 && 'ci-pr-shards-fifth' || matrix.shard == 14 && 'ci-pr-shards-even' || matrix.shard == 15 && 'ci-pr-shards-odd' || matrix.shard == 16 && 'ci-pr-shards-third'
+        ) ||
+        (endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '8')) && (
+        matrix.shard == 1 && 'ci-pr-shards-fourth' || matrix.shard == 2 && 'ci-pr-shards-fifth' || matrix.shard == 3 && 'ci-pr-shards-even' || matrix.shard == 4 && 'ci-pr-shards-odd' ||
+        matrix.shard == 5 && 'ci-pr-shards-third' || matrix.shard == 6 && 'ci-pr-shards-fourth' || matrix.shard == 7 && 'ci-pr-shards-fifth' || matrix.shard == 8 && 'ci-pr-shards-even' ||
+        matrix.shard == 9 && 'ci-pr-shards-odd' || matrix.shard == 10 && 'ci-pr-shards-third' || matrix.shard == 11 && 'ci-pr-shards-fourth' || matrix.shard == 12 && 'ci-pr-shards-fifth' ||
+        matrix.shard == 13 && 'ci-pr-shards-even' || matrix.shard == 14 && 'ci-pr-shards-odd' || matrix.shard == 15 && 'ci-pr-shards-third' || matrix.shard == 16 && 'ci-pr-shards-fourth'
+        ) ||
+        (endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '9')) && (
+        matrix.shard == 1 && 'ci-pr-shards-fifth' || matrix.shard == 2 && 'ci-pr-shards-even' || matrix.shard == 3 && 'ci-pr-shards-odd' || matrix.shard == 4 && 'ci-pr-shards-third' ||
+        matrix.shard == 5 && 'ci-pr-shards-fourth' || matrix.shard == 6 && 'ci-pr-shards-fifth' || matrix.shard == 7 && 'ci-pr-shards-even' || matrix.shard == 8 && 'ci-pr-shards-odd' ||
+        matrix.shard == 9 && 'ci-pr-shards-third' || matrix.shard == 10 && 'ci-pr-shards-fourth' || matrix.shard == 11 && 'ci-pr-shards-fifth' || matrix.shard == 12 && 'ci-pr-shards-even' ||
+        matrix.shard == 13 && 'ci-pr-shards-odd' || matrix.shard == 14 && 'ci-pr-shards-third' || matrix.shard == 15 && 'ci-pr-shards-fourth' || matrix.shard == 16 && 'ci-pr-shards-fifth'
+        )
         ) || format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}',
         matrix.shard, github.event_name, github.event.pull_request.number || github.ref,
         github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}
@@ -430,7 +466,11 @@ jobs:
     # ci-workflow-contract.test.ts pins the sum.
     timeout-minutes: 70
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'merge_group' }}
+      # One run keeps at most four shard legs in flight on every event, the
+      # concurrency the twelve-runner merge-group reserve was measured against
+      # (two candidates, eight shard jobs). A larger plan runs in waves (#5829).
+      max-parallel: 4
       matrix:
         # Older candidates do not emit adaptive outputs and retain their plan's
         # four-way split. Unplanned legs are absent, never runner-backed skips.
@@ -452,7 +492,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -569,13 +609,24 @@ jobs:
           echo "::error::Playwright install failed after 3 attempts"
           exit 1
 
+      - name: Stop rejected queue work
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
       # The same env as fast-checks-statics' lane step, minus the scope.
       - name: Run fast-checks shard
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.fast-checks-plan.outputs.shard-count || '4' }}
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          STATION_TYPECHECK_SLOTS: '4'
+          # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
+          # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
+          # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
+          # overlapping `veritas:readiness` appear to starve the runner on
+          # large diffs: the hosted runner is lost mid-job. Those losses are
+          # tracked in #5884; raise this again only with evidence they are gone.
+          # Kept equal to fast-checks-statics (ci-workflow-contract).
+          STATION_TYPECHECK_SLOTS: '2'
         run: npm run fast-checks:shard -- run --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --shard="$SHARD/$SHARD_COUNT" --receipt=".kontourai/fast-checks/fast-checks-shard-receipt.json"
 
       # Verdict-bearing: the aggregator fails on a missing receipt, so this
@@ -660,7 +711,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -689,6 +740,22 @@ jobs:
           mkdir "$RUNNER_TEMP/actionlint"
           tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint"
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
+
+      - id: feedback
+        name: Classify duplicate PR feedback
+        if: github.event_name == 'pull_request_target'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          classifier="$RUNNER_TEMP/feedback.mjs"
+          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
+             result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
+             [[ "$result" == 'relevant=false' ]]; then
+            echo 'Deferring duplicate feedback to the merge queue'
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          fi
 
       - run: npm run dependencies:ci
 
@@ -726,14 +793,13 @@ jobs:
         id: fast_ci
         env:
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          # station#2621: the typecheck slot default sizes from RAM alone
-          # (1 per 8 GiB) to protect SHARED dev hosts, so this 4 vCPU /
-          # ~15.6 GiB runner gets 2 slots and leaves half its CPUs idle
-          # through the 12-lane typecheck aggregate. One job per ephemeral VM
-          # has no sibling to protect. The heaviest lane peaks around 2.2 GB
-          # RSS, so 4 lanes fit. This is headroom: it does not explain the
-          # timed-out runs, which stalled inside the aggregate at low load.
-          STATION_TYPECHECK_SLOTS: '4'
+          # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
+          # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
+          # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
+          # overlapping `veritas:readiness` appear to starve the runner on
+          # large diffs: the hosted runner is lost mid-job. Those losses are
+          # tracked in #5884; raise this again only with evidence they are gone.
+          STATION_TYPECHECK_SLOTS: '2'
           # #2709: the affected-test selection runs in fast-checks-shard, so
           # this job runs only the fixed static invariants of the lane.
           STATION_CI_FAST_SCOPE: statics
@@ -750,15 +816,19 @@ jobs:
       - name: Run interactive workspace performance smoke
         run: npm run performance:workspace:smoke
 
+      - name: Stop rejected queue work
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
       # Keep critical browser journeys inside the existing required check.
-      # Heavy: skipped only on an explicit pr-admission `heavy=false`
-      # (STATION_PR_HEAVY_CHECKS=when-armed, unarmed pull request).
+      # PRs defer on an explicit cheap run or a non-runtime diff. Every
+      # viable merge group still runs the complete journey set.
       # The separate manual diagnostic below depends on full-regression and
       # cannot supply pre-merge evidence when that manual job is skipped.
       # Its clean instance startup runs build:ui, including the candidate bundle
       # budget, before serving that same fresh build. Do not build it twice.
       - name: Verify critical browser journeys before merge
-        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
         env:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
@@ -857,7 +927,7 @@ jobs:
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -939,7 +1009,7 @@ jobs:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, package-manager-cache: false }
       - id: plan
         name: Classify the complete candidate diff using trusted policy
@@ -1004,7 +1074,7 @@ jobs:
           repository: ${{ github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.workflow_sha || github.event.merge_group.base_sha }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -1036,17 +1106,8 @@ jobs:
   ui-bundle-delta:
     name: UI entry bundle delta (report only)
     # #1703: attribute entry-bundle bytes to the pull request that added them.
-    # Ceilings carry headroom, so fast-checks' budget step cannot say who grew
-    # the bundle. This job builds the PR head and its merge base, each with
-    # its own node_modules, and reports the difference as a notice. It is
-    # deliberately NOT part of fast-checks: that job is required and on the
-    # critical path, and a second install plus build there is the wrong trade
-    # for a report. Same-repository PRs only; merge_group is skipped because
-    # a queue candidate's share is not useful to a PR author and costs queue
-    # minutes. Not a required check. The script scopes itself first (a PR
-    # that touches no UI build input ends in seconds) and exits zero once
-    # started, naming the reason in a notice when it cannot measure.
-    # Heavy: under STATION_PR_HEAVY_CHECKS=when-armed it waits for arming.
+    # The report scopes itself before installing and runs alongside fast-checks.
+    # The browser gate measures the composed candidate separately in the queue.
     needs: pr-admission
     if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
@@ -1070,7 +1131,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -1107,7 +1168,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -1188,7 +1249,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -1278,7 +1339,7 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
@@ -1287,6 +1348,88 @@ jobs:
 
       - name: Run repository source scans
         run: npm run test:repo-scans
+
+  ui-first-paint:
+    name: Cold Home first paint
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.merge_group.head_sha }}
+
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+
+      - name: Materialize exact queue base
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          CANDIDATE_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$CANDIDATE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/station-first-paint-base" "$BASE_SHA"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ${{ runner.temp }}/station-first-paint-base/.nvmrc
+          package-manager-cache: false
+
+      - name: Build exact queue base
+        working-directory: ${{ runner.temp }}/station-first-paint-base
+        env:
+          STATION_BUILD_UI_DIR: dist-ui-first-paint
+          STATION_UI_BUNDLE_BUDGET: observe
+        run: |
+          npm run dependencies:ci
+          npm run build:ui
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Build exact queue candidate
+        env:
+          STATION_BUILD_UI_DIR: dist-ui-first-paint
+        run: |
+          npm run dependencies:ci
+          npm run build:ui
+
+      - name: Install Chromium
+        run: npm run install:playwright:ci
+
+      - name: Compare cold Home startup
+        id: first-paint-probe
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
+        run: >-
+          npm run ui:first-paint --
+          "$RUNNER_TEMP/station-first-paint-base/dist-ui-first-paint"
+          dist-ui-first-paint
+          "$RUNNER_TEMP/ui-first-paint.json"
+
+      - name: Upload cold Home samples
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-first-paint-${{ github.event.merge_group.head_sha }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: ignore
+
+      - name: Report first-paint infrastructure failure
+        if: ${{ failure() && steps.first-paint-probe.outputs.regression != 'true' }}
+        run: |
+          message='Cold Home first paint: infrastructure failure, not a regression'
+          echo "::error::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
   diff:
     if: github.event_name == 'merge_group'

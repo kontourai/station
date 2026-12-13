@@ -89,7 +89,12 @@ test.each([
       proof: offer.challenge,
       deviceName: 'Regression phone',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -241,9 +246,14 @@ async function authorAdmissionFixture(capability = true) {
       proof: offer.challenge,
       deviceName: 'Admission test device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     return security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -551,9 +561,14 @@ test.each([
       proof: offer.challenge,
       deviceName: 'Capability test device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -605,7 +620,7 @@ test.each([
       expect(disclosure.data.capabilities).toEqual({
         ...expected,
         // Not caller-specific: the baseline a write is compared against.
-        defaults: { kontour: 'lite', operator: 'lite' },
+        defaults: { kontour: 'off', operator: 'off' },
       });
       const status = await readJson<{
         data: { liteInventoryRevision: string };
@@ -663,11 +678,18 @@ test.each([
  */
 test.each([
   {
-    environmentTier: undefined,
+    environmentTier: 'lite',
     policy: undefined,
     doNotTrack: '1',
     baseline: 'lite',
     keepStatus: 200,
+  },
+  {
+    environmentTier: undefined,
+    policy: undefined,
+    doNotTrack: '1',
+    baseline: 'off',
+    keepStatus: 403,
   },
   {
     environmentTier: 'off',
@@ -729,9 +751,14 @@ test.each([
       proof: offer.challenge,
       deviceName: 'DNT baseline device',
     });
-    security.devicePairing.confirmRequest(pending.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      pending.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const device = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/guides/repository-layout.md","note":"Only HomeView changed; directory ownership and routing claims are unchanged.","inputs":["docs/guides/repository-layout.md","src-ui/src/views/HomeView.tsx"]}
+  ]
+}

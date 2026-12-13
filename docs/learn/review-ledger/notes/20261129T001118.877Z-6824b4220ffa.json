@@ -1,0 +1,17 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the pages citing the destination registry against the one change: the Automations destination's managementViewTypes now lists the automation view, so the sidebar keeps Automations active on one automation's page. None of them lists management view types, routes for Automations or the number of views per destination.","inputs":["src-ui/src/app-shell/destination-registry.ts"]}
+  ]
+}

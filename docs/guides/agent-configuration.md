@@ -17,60 +17,59 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Agent instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
-| `execution.modelConnectionId` | Model connection selection for Station's engine; separate from the engine binding |
+| `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
 | `execution.modelId` | Explicit model preference on that execution binding |
 | `execution.sharedTurns` | Optional operator declaration for separately negotiated shared model-only turns; shared execution is not yet available |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
-| (Station guidance) | With the `station-orchestration-instructions` Feature Preview on, Agents offered `station-control` also get Station-written guidance on using it, kept separate from `prompt`. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions) |
+| `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Inspect shared Task models
+
+Open **Runs on**. If the Agent has a saved list, choose the model count
+on **Shared Task models** to inspect the exact IDs. Station keeps the
+list when you change approval settings. It locks the engine and model
+selection while the list is present. A copy starts without the list.
+
+Shared Task requests are unavailable. Saving a list gives no one permission to
+run a model. If another editor changes the list while you work, reload the
+Agent and review the new selection before saving again.
+
 ### MCP Tool Configuration
 
-The **Tools** section is shared by creating, copying, and editing an Agent.
-Choose **Add tools**, search the list, then choose **Add**. The list covers MCP
-sources and tool-providing plugins. Engine-native tools use their engine’s
-settings. Each row shows its
-source: Station, a registry, a plugin, or a connection on this Station. Open a
-source for its description and actions. Click an action name for its description;
-approval choices sit beside selected actions. **About this source** holds
-provenance, Station-wide Project sharing and external connection settings. Click a registry name to browse its tools without leaving
-the draft. Catalog browsing retains Project permissions and approval defaults.
-**Origin not recorded** means provenance is missing, invalid, or no longer
-matches the saved connection; it does not describe connection health.
+In **Customize › Agents**, open an Agent and choose **Tools**. Use **Add tool
+server** to attach an installed server the Agent is allowed to use. Add, check
+and sign in to sources in **Customize › Tools**. **Choose tools** selects
+individual actions and their approval rules. Save applies the edits across
+all the Agent's tabs. Discard restores the saved configuration.
 
-When Station Control is available to an Agent, Personal Board authoring uses
-three actions from that source: `list_personal_boards` and `get_personal_board`
-are readers; `propose_personal_board` writes a private proposal. Search
-**Add tools** for `propose_personal_board`, then open the matching source and
-select those actions for an Agent that should build dashboards. Review the proposal action's approval choice beside its
-selection. These tools cannot publish: the person reviews and applies the
-proposal in the Board. **Build with chat** offers context in a new projectless
-chat without sending it; see [Personal Boards](../user/personal-boards.md).
+Station and Claude can ask before using an attached tool. New attachments
+start with **Ask me first**. **Run without asking** asks for confirmation
+before granting foreground access to the server's current and future tools.
+The grant identifies the reviewed server instance. Review access again if the
+server is replaced or if an older configuration has no recorded review.
+Individual tool decisions and Station's permission checks still apply.
+Autopilot can still run a tool without asking. Other engines use their own
+approval rules.
 
-Station Control publishes native MCP titles, behavioral annotations and
-`ai.kontour/tool-group` hints. Each tool's group is stated, not inferred from
-its name; device and browser tools are grouped as Devices and Browser. These catalog hints do not grant access or change
-approval rules. MCP has no standard category field; grouping does not require
-separate servers.
+Station Control is provided to Station Assistant and explicitly designated
+coordinator sessions through their authorized delivery paths. Ordinary Agents
+and Project tool defaults cannot attach it. If changing the engine or owning
+Project makes a tool setting unavailable, Save explains what must be reviewed
+before applying the change. The check includes the destination Project's
+inherited tools. For Board authoring, use an authorized chat and review the
+private proposal before applying it in the Board. See
+[Personal Boards](../user/personal-boards.md).
 
-On Station and Claude, newly added Station-classified reads default to **Always
-allow**. Changes, unknown actions and publisher-classified reads default to
-**Ask me**. Existing choices remain. Other engines show their supported controls;
-explicit Ask rules refuse startup on an engine that cannot deliver them.
-**Check for new tools** in source details fetches the current list without
-changing selections. **Edit connection** opens the server settings. Built-in
-Station sources need neither control. **Include new tools automatically** opts
-into actions added later, with Ask protection on Station and Claude.
-
-Operators can add catalog sources or **Connect your own source** without leaving
-the Agent draft. Sources that need configuration open setup before attachment.
-Tool-providing plugins use the existing package permission review. Catalogs mark
-these with `providesTools: true`; this is a browsing hint, not a permission grant.
+New chats use saved tool settings. Withdrawing a server or approval can also
+affect running chats. Copying an Agent preserves its portable configuration
+and restrictive choices. Set any foreground or unattended grants again on
+the copy.
 
 For a Task, the default-off **Task capabilities** Feature Preview adds
 **Overview → Inspect Project tools**. It searches this same Project catalog
@@ -113,8 +112,10 @@ retain their member-execution gate. Explicit Project Room Agent requests
 separately require current Project execution authority, transport permission,
 host execution permission and the selected execution root. These source paths
 do not by themselves qualify provider execution. The engine picker includes
-managed **Station** alongside installed engines. Station Agents keep no external
-engine binding; editing and saving preserves that choice and its tool approvals.
+managed **Station** alongside enabled external connections. Connections that
+still need setup appear with their status and cannot be newly selected. For an
+unavailable saved binding, use **Set up engine** to review the connection.
+Station Agents keep their managed choice and tool approvals when edited and saved.
 
 Explicit Room Agent requests capture only Task summaries already shared to the
 Project, even for an operator. The immutable snapshot includes Task/share
@@ -137,22 +138,23 @@ Station restricts ([`confinedNetwork`](../reference/config.md#optional-fields)):
 the browser runs outside that session's sandbox, so it is not offered there. Codex can use the same browser through
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
-unavailable. The editor's engine status may not reflect that preview. **Workflow
-files** holds the workflow editor. Browser access is independent of attaching
-MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
+unavailable. The editor's engine status may not reflect that preview. Browser
+access is independent of attaching MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
 
 On Claude Code, an authentic built-in Station browser request can offer **Allow the Station browser for this session** beside the per-tool choice. It covers later plain calls from that same in-process server while the session record lives. An explicit Ask rule, an escalation, a question or a plan exit still requires its own decision. Station offers and honors this grant only after the engine reports exactly one `station-browser` server with SDK provenance; a matching name alone is insufficient. Stopping or restarting the session drops the grant.
 
-Claude and Codex offer **Keep harness tools**. New Agents add integrations to
-the harness configuration; existing Agents keep their previous behavior until
-you change this switch. Turning it off replaces the configured MCP list; the harness keeps its built-in tools. Claude
-also offers **Harness default**, **On demand**, and **Always available** loading.
-On demand uses Claude's native tool search and requires a compatible model and
-endpoint; it is not a Station search proxy. Only On demand also adds Station's
-line telling Claude to load the Station tools it names with ToolSearch; under
-Harness default, Claude Code decides whether to defer tools. Other engines keep
-their own loading behavior.
+Claude and Codex offer **Keep them** and **Use only these** for the engine's
+own MCP servers. **Keep them** preserves the engine's configured servers under
+its own approval rules. When Claude asks Station to decide, a legacy Station
+wildcard requires consent unless Claude identifies the reviewed tool server
+that Station delivered. Each approval for an unreviewed wildcard covers one
+call. **Use only these** supplies the Agent's MCP list. The engine keeps its
+built-in tools. In **Advanced**, Claude offers **Engine
+default**, **Load up front**, and **Find tools as needed** under **Tool
+discovery**. **Find tools as needed** uses Claude's native tool search and
+requires a compatible model and endpoint. With **Engine default**, Claude
+decides whether to defer tools.
 
 `tools` selects MCP connections and exposed tools. Station applies its runtime
 filter; Claude applies SDK exclusions plus a pre-tool refusal, and Codex receives
@@ -175,7 +177,7 @@ External policy delivery follows the [engine policy contract](../conformance/too
 }
 ```
 
-- `mcpServers` — IDs of MCP servers to connect (each defined in `<STATION_HOME>/integrations/<id>/integration.json`)
+- `mcpServers` — IDs of MCP servers to connect (each defined in `<STATION_HOME>/integrations/<id>/integration.json`). Listing the built-in `station-browser` is redundant and harmless: with no integration of that id it is neither loaded, reported missing, counted in health nor refused by a Project's tool policy, and it does not add the browser to an engine that does not otherwise get it. The id is reserved, so no new integration can take it ([browser tools](../reference/browser-and-devices.md#agent-authority-and-human-input))
 - `mcpMode` — `add` preserves harness integrations; `replace` supplies only the Agent's list. Omission retains legacy engine behavior
 - `mcpLoading` — `on-demand` or `always`, delivered through Claude's `ENABLE_TOOL_SEARCH`; omission preserves the harness setting
 - `available` — allowlist of tool names exposed to the agent; omit or set `["*"]` to expose all tools from connected servers; an empty list exposes none from these integrations
@@ -196,11 +198,40 @@ that plugin does not replace it and another plugin does not inherit it. An
 explicit empty list records removal of a grant. Other approval and policy checks
 still apply.
 
+The engine and model of a plugin-owned Agent are the person's choice in the
+same way. A save that changes the Agent's engine selection
+(`execution.agentConnectionId`, `modelConnectionId`, `modelId`,
+`runtimeOptions`, `modelOptions` and `credentialProfileRef`) or its `model`
+records it in `<STATION_HOME>/plugin-agent-overrides.json`, scoped to the
+owning plugin, and leaves the plugin's own `agent.json` unchanged. The engine
+selection is kept as one choice: a field it leaves out is cleared, and
+`execution: null` moves the Agent onto Station's engine. A save that resends
+the values shown records nothing, so a plugin update can still change an Agent
+the person never configured. Every other field — name, description, prompt,
+tools, skills — belongs to the plugin author: the editor allows changing it
+after **Unlock**, and the next update of the plugin replaces it, as the lock
+banner says. To keep such changes, duplicate the Agent as your own. See
+[the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
+
+With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
+records this choice for each of its Agents whose definition names no engine:
+the engine Station's own Agent uses, or another one picked in the install
+preview. Installs from a source (Plugins) and from a registry (Apps › Discover)
+both show the picker. A plugin update gives that default to each Agent the new
+version adds; it does not change Agents that were already installed, and never
+replaces a recorded choice. Change any of them under **Agents** afterwards.
+With no engine set up, the Agent stays on Station's engine and needs a model
+connection, as before. See [plugin install](../reference/api.md#install-plugin),
+[registry install](../reference/api.md#install-plugin-from-registry) and
+[update](../reference/api.md#update-plugin).
+
 The picker writes approval keys as `mcp/<server>/<action>`, with
 `mcp/<server>/*` for future-tool Ask defaults. Legacy names remain readable;
 legacy flattened Always grants cannot override these source Ask defaults.
-Server and action components are percent-encoded; literal `*` becomes `%2A`
-except the terminal source wildcard. These approval keys are separate from `available` selections.
+Without a current source review, a legacy wildcard grant asks again. This
+includes the external engine spelling `mcp__<server>__*`. Server and action
+components are percent-encoded. A literal `*` becomes `%2A` except in the
+terminal source wildcard. These keys are separate from `available` selections.
 
 `tools.aliases` is retired. Older files still load because the loader removes
 that key before validation, and the next save omits it. It did not rename tools
@@ -233,6 +264,34 @@ Station guardrail declaration does not establish external enforcement:
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
 
+### Delegated tasks
+
+A task this Agent delegates (`delegate_task`, `send_message`) starts at the
+delegating chat's approval level and asks a person the same way: its approval
+requests are pending requests in the Inbox and in the task's Session, on
+Station's own engine as on Claude Code, Codex and ACP engines. To stop that, turn off **Delegated tasks can
+ask for approval** in the Agent editor, or set `delegation.denyApprovals`:
+
+```json
+{
+  "delegation": {
+    "denyApprovals": true,
+    "maxDepth": 1
+  }
+}
+```
+
+- `denyApprovals` — the delegated tasks never ask. A call that would need
+  approval is denied; on Station's engine `tools.unattendedAutoApprove` and an
+  approval-guardian allow still apply, as in [unattended runs](#unattended-runs).
+- `maxDepth` — `1` stops the delegated tasks from delegating again; the default
+  and maximum is `2`.
+- `blockedTools` — tool patterns refused to the delegated tasks, on top of the
+  built-in denials the editor lists under **Delegated-child denials**.
+
+These only restrict, and the delegated tasks' own delegated tasks keep them.
+See the [config reference](../reference/config.md#delegation).
+
 ---
 
 ## Agent Lifecycle
@@ -246,7 +305,7 @@ load → MCP connect → ready → chat → reload
 ```
 
 1. **load** — `station-runtime.ts` reads the Agent configuration and resolves its connection and model. Model preference is `execution.modelId` → `spec.model` → connection default → app `defaultModel`; the selected connection determines the provider, not a hardcoded Bedrock choice. The native runtime creates the Agent's conversation memory adapter.
-2. **MCP connect** — for each distinct entry in `tools.mcpServers`, Station owns one negotiated MCP connection, loads the raw tool schemas and metadata, and shares that connection across agents that use the integration
+2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station loads tool schemas and metadata and shares eligible connections across Agents.
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
@@ -355,6 +414,18 @@ every possible tool outcome:
 5. `ApprovalRegistry.resolve()` unblocks the hook; the tool executes or is skipped
 
 The `InjectableStream` wrapper ensures approval events are emitted in the correct position in the SSE stream, even when the model is mid-reasoning. An injected event is emitted as soon as it is injected rather than waiting for the model's next chunk, so a request raised while a tool call blocks (an MCP server's form elicitation, #3284) still reaches the person; see the [MCP host design](../design/mcp-ui-host.md#elicitation-path).
+
+### Pending approvals in a chat
+
+With the **Chat workspace** preview on, use **Deny** or **Allow once** on the
+approval card in the chat. The card's **⋯** menu offers the session grants
+available for that request.
+
+When several approvals are waiting, **Review all** opens the **Approvals**
+sheet. Select the requests to include, then choose **Allow all** to allow
+them once or **For this session** to see the available grants. Requests
+whose full details need to load and requests that require individual review
+have their own controls. Open each question to send its answer.
 
 ### Pending approvals in the Inbox
 
@@ -471,21 +542,22 @@ waits on an approval request where it used to run on the guardian's allow.
 
 ### A person's session answer, full access, and authority tools
 
-A person's own **Allow … for this session** is offered on every tool
-approval, including the escalations listed above (owner decision,
-2026-11-16). It covers what it was given on: an answer to a plain call
-covers later plain calls of that tool, and only an answer to an escalation
-also covers the tool's later escalations. A pattern and a guardian allow keep
-the limits above.
+An approval offers **Allow … for this session** when the engine can honour
+the grant for that request. A grant for a plain call covers later plain calls
+of that tool. A grant that covers an escalation can also apply to later
+escalations of that tool. A pattern and a guardian allow keep the limits above.
 
-On OpenCode and other ACP engines, a request that is not addressed to a
-person also offers **Allow everything for this session**: Station then
-answers every later request in that session itself, after the Agent's
-policy, never a plan exit, a question or an OpenCode configuration edit that
-must go to a person. It suits a session that cannot run at full access, such
-as a confined automation task, and changes neither its confinement nor its
-approval mode; a change of approval mode ends it. Claude and other engines
-take the answer as the per-tool grant.
+Claude, Codex and some ACP engines offer **Allow everything for this session**
+on eligible approvals. Station applies the grant to later eligible calls after
+checking the Agent's policy. The grant keeps the current confinement and
+approval mode and expires when the mode changes or the session ends.
+
+OpenCode, Copilot and the Station engine offer **Allow once** where they can
+approve the current call. This includes OpenCode over ACP. Older ACP edit
+requests without an engine marker also offer one-call approval at most. When
+a Codex MCP request asks for additional data or asks you to open a URL, the
+approval offers **Deny**. The terminal also offers **Cancel**. Restored
+approvals offer the same choices.
 
 Full access means no prompts: the untrusted-content ask is not raised at full
 access on Claude Code, Codex, OpenCode or a Station-governed ACP session; a
@@ -501,11 +573,13 @@ guardian you enabled may still allow one, as it may any mutation there
 ### Unattended runs
 
 A run with nobody to confirm a tool call — a scheduled job without a target,
-`/invoke`, the CLI, or a delegated child session that cannot grant approvals —
+`/invoke`, the CLI, or a delegated child session that cannot grant approvals
+(its delegating Agent sets [`delegation.denyApprovals`](#delegated-tasks)) —
 never waits on an approval request. Station's engine either allows the call
 without asking or denies it. An automation that runs in a conversation is not
 unattended in this sense: its turn uses the conversation's own approval mode,
-and a tool call that needs approval waits for the person there.
+and a tool call that needs approval waits for the person there. Nor is any
+other delegated task: it asks a person.
 
 Sessions started by an [inbound webhook](inbound-webhooks.md) or the
 [Discord gateway](discord-gateway.md) are also unattended: nobody can answer an
@@ -529,7 +603,7 @@ legacy `autoApprove` against the runtime name only, so the usual
 that match the runtime name, including `*`, keep working as before. Effective
 Ask rules still require a person.
 
-The Agent editor's Tools tab shows the configured patterns under **Unattended
+The Agent editor's Permissions tab shows the configured patterns under **Unattended
 approvals**. Removing an integration clears its integration-specific patterns.
 Disabling tools narrows those patterns to the remaining selected tools.
 Agent-wide patterns such as `*` remain in effect. Copies start without

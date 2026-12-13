@@ -289,10 +289,16 @@ export function useEngineSignInCheckMutation(
   });
 }
 
+/**
+ * The engine's current sign-in attempt. It is read once whenever `enabled`,
+ * and re-read every two seconds while it runs only when `poll` is true: an
+ * engine that is turned off keeps its one read and stops asking.
+ */
 export function useEngineSignInAttemptQuery(
   connectionId: string,
   scope: ApiRequestScope,
   enabled: boolean,
+  poll = true,
 ) {
   const client = useQueryClient();
   return useQuery({
@@ -320,7 +326,7 @@ export function useEngineSignInAttemptQuery(
     gcTime: 0,
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.state === 'running' ? 2000 : false,
+      poll && query.state.data?.state === 'running' ? 2000 : false,
   });
 }
 

@@ -1,0 +1,15 @@
+{
+  "revision": "49df5215e09619027a527c350641b24a43a6f032",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked against the testing.md edit: it rewords one sentence about the gallery's system-status handler (now also pins the reported stationName). This page makes no claim about the gallery fixture, the Station chip or host naming.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked against the testing.md edit to the gallery status-handler sentence. This page routes script and workflow scope and says nothing about the gallery's names; the lanes and gates it points to are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked against the testing.md edit to the gallery status-handler sentence. This page names no gallery fixture or reported-name behavior; the server's devicePresentation is unchanged, only a test fake of it.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked against the testing.md edit to the gallery status-handler sentence. This page makes no claim about gallery fixtures; the UI's name precedence (reported stationName over the saved label) is exactly what the new sentence describes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked against the testing.md edit to the gallery status-handler sentence. The page's fixture rules (audited test, no empty success for unmodeled reads, ordinary Playwright actions) still hold: the fake keeps the live status response and overrides only names.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

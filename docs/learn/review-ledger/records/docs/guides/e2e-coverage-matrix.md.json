@@ -100,7 +100,11 @@
 
     "tests/settings.spec.ts",
 
-    "tests/enterprise-pane-lifecycle.spec.ts"
+    "tests/enterprise-pane-lifecycle.spec.ts",
+
+    "tests/helpers/task-first-home.ts",
+
+    "tests/home-font-swap.spec.ts"
   ],
 
   "checks": [

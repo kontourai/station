@@ -1,0 +1,25 @@
+{
+  "revision": "c43f789e160bc83e7b1c8019f5f6da383e61da9a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked after formatting the stall attribution call sites; no documented behavior changed.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

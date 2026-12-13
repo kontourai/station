@@ -1,4 +1,5 @@
 import { linkedPullRequestMatches } from '@kontourai/station-contracts/conversation-pull-request-links';
+import type { InboxStatusFilter } from '@kontourai/station-contracts/device-settings';
 import {
   type RefObject,
   useCallback,
@@ -14,6 +15,9 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissal } from '../../utils/inbox-dismissal-store';
+import { migrateInboxPin } from '../../utils/inbox-pin-store';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   chatTaskSessionId,
   type HomeWorkItem,
@@ -24,7 +28,7 @@ import {
   type WorkItemOpenHandlers,
   workItemOpenFailureMessage,
 } from '../../views/home/work-item-open-policy';
-import { describeReadFailure } from '../state/describeReadFailure';
+import { workStatus } from '../../views/home/work-status';
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
@@ -35,11 +39,28 @@ import {
 } from './mobile-activity-groups';
 import { useInboxGroups } from './useInboxGroups';
 
+export {
+  INBOX_STATUSES,
+  type InboxStatusFilter,
+} from '@kontourai/station-contracts/device-settings';
+
+export const INBOX_STATUS_LABELS = {
+  'All statuses': 'All statuses',
+  'Needs attention': WORK_STATUS_WORDS.needsYou,
+  Running: WORK_STATUS_WORDS.working,
+  Waiting: 'Waiting or scheduled',
+  Open: WORK_STATUS_WORDS.idle,
+  Finished: 'Finished work',
+} satisfies Record<InboxStatusFilter, string>;
+
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];
-  taskQuestionsEnabled?: boolean;
   open: boolean;
-  panelRef: RefObject<HTMLElement | null>;
+  panelRef?: RefObject<HTMLElement | null>;
+  status?: {
+    statusFilter: InboxStatusFilter;
+    setStatusFilter: (next: InboxStatusFilter) => void;
+  };
   authority?: ReturnType<typeof useHostRequestAuthorityScope>;
   openChatSessionIds?: string[];
   workFacts?: WorkFactsById;
@@ -63,13 +84,14 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         item.chatSessionId,
       );
       migrateSnoozeKey(oldId, item.id, now, namespace);
+      migrateInboxPin(oldId, item.id, namespace);
       migrateInboxDismissal(oldId, item.id, namespace);
     }
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);
   const inboxGroups = useInboxGroups(scope.items, now, workFacts, query);
-  const groups = useMemo(() => {
+  const unfilteredGroups = useMemo(() => {
     if (scope.pullRequestFilter !== 'priority') return inboxGroups;
     const states = ['failing', 'awaiting-review', 'ready', 'merged'] as const;
     const ranks = new Map(
@@ -87,12 +109,68 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     );
     const compare = (a: HomeWorkItem, b: HomeWorkItem) =>
       (ranks.get(a.id) ?? states.length) - (ranks.get(b.id) ?? states.length);
-    return inboxGroups.map((group) => ({
-      ...group,
-      items: [...group.items].sort(compare),
-      ...(group.older ? { older: [...group.older].sort(compare) } : {}),
-    }));
+    return inboxGroups.map((group) =>
+      group.id === 'pinned'
+        ? group
+        : {
+            ...group,
+            items: [...group.items].sort(compare),
+            ...(group.older ? { older: [...group.older].sort(compare) } : {}),
+          },
+    );
   }, [inboxGroups, scope.items, scope.pullRequestFilter, workFacts]);
+  const [localStatus, setLocalStatus] =
+    useState<InboxStatusFilter>('All statuses');
+  const statusFilter = options.status?.statusFilter ?? localStatus;
+  const setStatusFilter = options.status?.setStatusFilter ?? setLocalStatus;
+  const matchesStatus = (item: HomeWorkItem) => {
+    const status = workStatus(item, now, workFacts?.get(item.id));
+    switch (statusFilter) {
+      case 'Needs attention':
+        return status.lane === 'needsYou';
+      case 'Running':
+        return status.lane === 'running' && status.rung !== 'scheduled';
+      case 'Waiting':
+        return status.rung === 'waiting' || status.rung === 'scheduled';
+      case 'Open':
+        return status.lane === 'idle';
+      case 'Finished':
+        return status.lane === 'finished';
+      default:
+        return true;
+    }
+  };
+  const groups =
+    statusFilter === 'All statuses'
+      ? unfilteredGroups
+      : unfilteredGroups
+          .map((group) => {
+            const matches = (item: HomeWorkItem) =>
+              matchesStatus(item) ||
+              !!group.childrenById?.get(item.id)?.some(matchesStatus);
+            return {
+              ...group,
+              childrenById:
+                group.childrenById &&
+                new Map(
+                  [...group.childrenById].map(([id, children]) => [
+                    id,
+                    children.filter(matchesStatus),
+                  ]),
+                ),
+              items: group.items.filter(matches),
+              older: group.older?.filter(matches),
+            };
+          })
+          .filter((group) => group.items.length || group.older?.length);
+  const hiddenAttention =
+    scope.hiddenAttention +
+    (statusFilter === 'All statuses' || statusFilter === 'Needs attention'
+      ? 0
+      : scope.visibleAttention);
+  const hasVisibleItems = groups.some(
+    (group) => group.items.length || group.older?.length,
+  );
   const openChatIds = useMemo(
     () =>
       new Set(
@@ -113,7 +191,11 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   const latest = useRef({
     open,
     authorityKey,
-    filter: JSON.stringify([scope.value, scope.pullRequestFilter]),
+    filter: JSON.stringify([
+      scope.effectiveValue,
+      scope.pullRequestFilter,
+      statusFilter,
+    ]),
     query,
     items,
     workFacts,
@@ -121,7 +203,11 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   latest.current = {
     open,
     authorityKey,
-    filter: JSON.stringify([scope.value, scope.pullRequestFilter]),
+    filter: JSON.stringify([
+      scope.effectiveValue,
+      scope.pullRequestFilter,
+      statusFilter,
+    ]),
     query,
     items,
     workFacts,
@@ -133,16 +219,18 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   useLayoutEffect(() => {
     void open;
     void authorityKey;
-    void scope.value;
+    void scope.effectiveValue;
     void scope.pullRequestFilter;
+    void statusFilter;
     void query;
     invalidate();
     return invalidate;
   }, [
     open,
     authorityKey,
-    scope.value,
+    scope.effectiveValue,
     scope.pullRequestFilter,
+    statusFilter,
     query,
     invalidate,
   ]);
@@ -150,6 +238,13 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   const activate = async (
     item: HomeWorkItem,
     taskView: 'overview' | 'plan' = 'overview',
+    callbacks: Pick<
+      InboxPanelControllerOptions,
+      'onOpenFailed' | 'onActivated'
+    > &
+      Partial<
+        Pick<InboxPanelControllerOptions, 'onOpenConversation'>
+      > = options,
   ) => {
     invalidate();
     if (!open || authority === null || authority?.isCurrent() === false) return;
@@ -174,7 +269,11 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       latest.current.open &&
       latest.current.authorityKey === authorityKey &&
       latest.current.filter ===
-        JSON.stringify([scope.value, scope.pullRequestFilter]) &&
+        JSON.stringify([
+          scope.effectiveValue,
+          scope.pullRequestFilter,
+          statusFilter,
+        ]) &&
       latest.current.query === query &&
       authority?.isCurrent() !== false &&
       latest.current.items.some(
@@ -191,7 +290,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
           surface: null,
           taskView,
         });
-        if (current()) options.onActivated?.();
+        if (current()) callbacks.onActivated?.();
         return;
       }
       const outcome = await openWorkItem(item, {
@@ -204,7 +303,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         },
         onOpenConversation: (id, agent, project, name, model, updated) => {
           if (!current()) return 'cancelled';
-          return options.onOpenConversation(
+          return (callbacks.onOpenConversation ?? options.onOpenConversation)(
             id,
             agent,
             project,
@@ -213,6 +312,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
             updated,
             undefined,
             {
+              conversationTitle: item.title,
               // A later selection retires focus, not history for this authority.
               isCurrent: () =>
                 latest.current.authorityKey === authorityKey &&
@@ -225,15 +325,17 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       if (!current() || outcome === 'cancelled') return;
       if (outcome === 'opened' || outcome === 'fallback') {
         options.onAcknowledgeConversation?.(item);
-        if (current()) options.onActivated?.();
-      } else options.onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
+        if (current()) callbacks.onActivated?.();
+      } else
+        callbacks.onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
     } catch (error) {
-      if (current()) options.onOpenFailed?.(describeReadFailure(error));
+      if (current())
+        callbacks.onOpenFailed?.(describeStationFailure(error).body);
     }
   };
   const beforeRemoval = (action: HTMLButtonElement) => {
     invalidate();
-    moveFocusBeforeRemovingInboxRow(panelRef.current, action);
+    moveFocusBeforeRemovingInboxRow(panelRef?.current ?? null, action);
   };
   return {
     stateKey: JSON.stringify([namespace, authorityKey]),
@@ -242,9 +344,13 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     query,
     setQuery,
     groups,
-    hasVisibleItems: groups.some(
-      (group) => group.items.length > 0 || Boolean(group.older?.length),
-    ),
+    hasVisibleItems,
+    hiddenAttention,
+    statusFilter,
+    setStatusFilter,
+    activate,
+    cancelActivation: invalidate,
+    unfilteredGroups,
     notice: dismissals.notice,
     dismissSelected: dismissals.dismissSelected,
     restore: dismissals.restore,
@@ -252,11 +358,9 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       onActivate: (item: HomeWorkItem) => {
         void activate(item);
       },
-      onOpenTaskQuestions: options.taskQuestionsEnabled
-        ? (item: HomeWorkItem) => {
-            void activate(item, 'plan');
-          }
-        : undefined,
+      onOpenTaskQuestions: (item: HomeWorkItem) => {
+        void activate(item, 'plan');
+      },
       onSnoozeWake: (
         item: HomeWorkItem,
         wakeAt: number | null,
@@ -278,6 +382,20 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       // A settled row stays listed (under Settled) and keeps its focus.
       onSettle: (conversationId: string, settled: boolean) =>
         dismissals.settle(conversationId, settled),
+      canCloseChat: (item: HomeWorkItem) =>
+        Boolean(
+          onCloseChat &&
+            item.chatSessionId &&
+            openChatIds.has(item.chatSessionId),
+        ),
+      onCloseChat: onCloseChat
+        ? (item: HomeWorkItem, action: HTMLButtonElement) => {
+            if (!item.chatSessionId || !openChatIds.has(item.chatSessionId))
+              return;
+            beforeRemoval(action);
+            onCloseChat(item.chatSessionId);
+          }
+        : undefined,
       onDraftDiscarded: (item: HomeWorkItem, action: HTMLButtonElement) => {
         if (action.closest('.inbox-row')?.contains(document.activeElement))
           beforeRemoval(action);

@@ -1,0 +1,7 @@
+{
+  "revision": "7fbdd52cddd618d939f23a9eb8603487535d1b76",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the merged runtime route composition. The operational catalog and shared recovery service are supplied to the plugin routes. Board and MCP App preview reads still bind conversation authority, and the merge retains the existing preview and pin route policy.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

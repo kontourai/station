@@ -9,10 +9,19 @@ const policyLabels: Record<UpdateDownloadPolicy, string> = {
   immediately: 'Immediately',
 };
 
-export function DownloadPolicyOptions() {
+/**
+ * The policy choices in their contract order. `labels` renames a choice for a
+ * field whose own label already carries the verb ("Download updates:
+ * Automatically").
+ */
+export function DownloadPolicyOptions({
+  labels,
+}: {
+  labels?: Partial<Record<UpdateDownloadPolicy, string>>;
+} = {}) {
   return UPDATE_DOWNLOAD_POLICIES.map((policy) => (
     <option key={policy} value={policy}>
-      {policyLabels[policy]}
+      {labels?.[policy] ?? policyLabels[policy]}
     </option>
   ));
 }

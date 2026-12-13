@@ -31,6 +31,7 @@ import {
 import type { ExecutionModelRequest } from '@kontourai/station-contracts/execution-target';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import type {
@@ -63,6 +64,7 @@ import {
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { WORKTREE_UNAVAILABLE_CODE } from '../projects/worktree-provisioning-service.js';
 import {
   type PostToolSteerInput,
   registerPostToolInbox,
@@ -874,6 +876,12 @@ export interface AutomationInboxPlacement {
     clientTurnId: string;
     payload: ThreadInboxPayload;
   }): { reasonCode: string; reason: string } | undefined;
+  /**
+   * Runs the entry's start under the automation's own authority. `start`
+   * takes `sameSessionOnly` when the turn may run only in the Session the
+   * run already has (#5869): the continuation then refuses, before any
+   * reservation or launch, rather than start a successor Session.
+   */
   runPlacement(
     input: {
       conversationId: string;
@@ -881,7 +889,9 @@ export interface AutomationInboxPlacement {
       clientTurnId: string;
       payload: ThreadInboxPayload;
     },
-    start: () => Promise<SessionStartResult>,
+    start: (options?: {
+      readonly sameSessionOnly?: true;
+    }) => Promise<SessionStartResult>,
   ): Promise<SessionStartResult>;
 }
 
@@ -981,6 +991,8 @@ export interface ThreadInboxDeliveryPorts {
     readonly threadId: string;
     readonly payload: ThreadInboxPayload;
     readonly clientTurnId: string;
+    /** #5869: this turn never starts a Session (see `runPlacement`). */
+    readonly sameSessionOnly?: true;
   }): Promise<SessionStartResult>;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
@@ -1063,11 +1075,13 @@ const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
   // A queued message's files the engine it reaches cannot take.
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   PROVIDER_SESSION_START_FAILED_CODE,
   MODEL_NOT_ADVERTISED_CODE,
   // Every `ContinuationWorkspaceError` code: its type is this list's.
   ...CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  WORKTREE_UNAVAILABLE_CODE,
 ]);
 
 /**
@@ -1222,6 +1236,11 @@ export class ThreadInboxDelivery {
       target &&
       JSON.stringify([target.threadId, target.turnId, target.openingSequence])
     );
+  }
+
+  currentSteerHead(conversationId: string): string | null {
+    const target = this.currentSteerTarget(conversationId);
+    return target === undefined ? null : `turn:${target}`;
   }
 
   private ownsSteerTurn(
@@ -1661,7 +1680,10 @@ export class ThreadInboxDelivery {
       kind,
       now,
       promoteKey,
-      readHead: () => this.currentHead(inbox),
+      readHead: () =>
+        (kind === 'steer' && input.expectedHead?.startsWith('turn:')
+          ? this.currentSteerHead(inbox)
+          : null) ?? this.currentHead(inbox),
     });
     if (result.kind === 'stale-head')
       return { outcome: 'stale-head', currentHead: result.currentHead };
@@ -2524,8 +2546,12 @@ export class ThreadInboxDelivery {
               };
               if (payload.serverAutomationIntentId) {
                 if (!this.ports.automation) return { outcome: 'indeterminate' };
-                return this.ports.automation.runPlacement(input, () =>
-                  this.ports.start(input),
+                return this.ports.automation.runPlacement(input, (options) =>
+                  this.ports.start(
+                    options?.sameSessionOnly
+                      ? { ...input, sameSessionOnly: true }
+                      : input,
+                  ),
                 );
               }
               return this.ports.start(input);

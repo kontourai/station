@@ -42,18 +42,25 @@ immediately so its reading timer pauses. The dismissal callback is what
 [General Undo](../../src-ui/src/components/undo/undoable-actions.tsx) uses to
 commit a deferred write, or to drop it when Station changes.
 [NotificationContainer](../../src-ui/src/components/notifications/NotificationContainer.tsx)
-adds **Troubleshoot** to an error-tone toast that has fewer than two actions
-and is not one of troubleshooting's own (`troubleshoot-*` deduplication keys);
-see [troubleshoot with an agent](troubleshoot-in-app.md).
+gives a transient toast one visible link action, taken in this order from the
+explicit actions, then navigation (**Open chat**, **View**), then **Troubleshoot**
+for an error-tone toast that has fewer than two actions of its own and is not one
+of troubleshooting's own (`troubleshoot-*` deduplication keys); every action after
+the first is in the card's **⋯** menu. Two cards show on a desktop and one on a
+phone; the rest wait behind one overflow row (**{n} more · View all**, with
+**Dismiss all**). A repeat reads `{message} ×3`. See
+[troubleshoot with an agent](troubleshoot-in-app.md).
 On touch, a sideways swipe dismisses a transient toast. Approval and pairing
 cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. **Mark done** clears a session
-failure from Needs attention. On phones with the **Sheet gestures** preview,
-drag the shared handle to resize the panel and swipe a row to reveal the
+Tap a notification to open its destination. A session failure leads with its
+next step: the cause's own recovery when Station knows one, otherwise
+**Open session**. **Mark done**, in the row menu and the swipe actions, clears
+it from Needs attention. On phones, drag the shared handle to resize the
+panel; with the **Swipe actions** preview, swipe a row to reveal the
 available management actions. The row menu offers the same snooze choices and
 dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
 dismissals offer **Undo** before Station saves them.
@@ -115,7 +122,12 @@ follow-up. One completion episode per thread gets one alert. A later turn's
 completion joins the episode and its turn id names the record. So a user turn
 followed by Claude's own reply after a background
 child settles is one "finished", not "finished" then "replied". An episode
-made only of engine-opened turns reads "replied".
+made only of engine-opened turns reads "replied". An episode whose latest
+turn stopped at the engine's output limit reads "Your agent's reply was cut
+off", with "Open “<chat>” to see where the reply stopped.", instead of
+"finished" or "replied". A later reply that finishes whole clears it. Amended
+while building: a cut-off reply is over but incomplete, so announcing it as
+finished would say the work is done when it is not.
 
 Completion, failure and stop notices name the chat when Station has its
 title and explain what to review there. The link uses the Session ID.
@@ -276,6 +288,17 @@ named no Project. That keeps an earlier inbox **Mute this project**, which write
 the same `perProject` level, from silently muting turn and approval alerts.
 
 ## Approval actions in the running client
+
+The Station hosting a Session attaches `allowedDecisions` to each approval
+opening and reconstructs it for stored openings whose policy it can recover.
+Paired observations and approval-inbox notifications carry those choices
+forward. A client that has only an older observation or notification opens the
+request in Station while it waits for the choice list. The host also checks
+the current opening before dispatching a notification action. Phone activity
+cards say **Open** because tapping opens Station. The sealed push carries the
+decision IDs without the request body or grant labels. Station marks the
+requests its own log reader creates. Only the owner in chat receives their
+decision buttons. Other viewers and notifications get Open.
 
 The in-app approval toast sends the selected decision and opens its originating
 conversation. An accepted approval action in notification history or Attention
@@ -710,7 +733,16 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   finish is held, see "Finished alerts" above), `failed` → `failed`;
   canceled sessions leave the card. Failed sessions leave after 15 minutes
   like any other finished one, and live phases require the session to be
-  attached in this process.
+  attached in this process. A completed session whose latest turn stopped at
+  the engine's output limit keeps the `completed` phase, but its row reads
+  "Cut off" and its alert is titled "Reply cut off". A grouped alert that
+  includes one, with no entry needing the user, is titled "N agent updates".
+  It alerts under the same episode rules as Done. A plugin that does not know
+  the label draws it in its neutral colour, and the sender's totals keep the
+  counts right. Until the plugins learn the label, the iOS finished chip still
+  reads "Done". Amended while building: the plugin matches row labels exactly
+  and has no cut-off phase, and a free-text label and alert title tell the
+  person the truth without a new wire value.
 - **Entries and alerts.** Which entry into a phase a session is in comes from
   its event log: the open request for approval or input, the turn for a live
   session, the terminal event for a finished one. So a second approval is a
@@ -1337,7 +1369,11 @@ and the right conversation.
   switches (`setActiveConnection`), and only then navigates, and only when
   this is still the newest tap and the store committed that Station (the
   connection provider resolves a selection a newer one overtook without
-  committing it). A tap for the active Station while an earlier tap is
+  committing it). The switch restores the committed Station's remembered
+  place as it commits, before `setActiveConnection` resolves (#6116), so the
+  tap's navigation lands after it and that place never replaces the tap's
+  conversation.
+  A tap for the active Station while an earlier tap is
   still switching away re-selects the active Station, so the last tap wins.
   A Station not saved on this device, or a failed or overtaken switch,
   shows a notice with Manage Stations (and Retry for a failed switch)

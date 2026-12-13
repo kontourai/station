@@ -1,0 +1,7 @@
+{
+  "revision": "3a8348032304fb702f7f93f1cc55e2f59dbc15c6",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked how the Session reader mounts with its existing composer and dock chrome. Ordinary action rows stay pinned, including the phone delegation return path. The detail header scrolls with the unknown-custody cleanup controls when they need more room.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

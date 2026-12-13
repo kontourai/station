@@ -1,0 +1,9 @@
+{
+  "revision": "18d0a97349b0c3500d3eca9ac4f1430615277502",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed against orchestration-service.ts: the change only passes each persisted event's global sequence into the session summary builder and adds two optional summary fields. The capture shows the inspect-request screen, which reads no turn identity or sequence, so the recorded evidence still matches the shipped behaviour.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed against orchestration-service.ts: the change only passes each persisted event's global sequence into the session summary builder and adds two optional summary fields. The capture shows the inspect-request screen, which reads no turn identity or sequence, so the recorded evidence still matches the shipped behaviour.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

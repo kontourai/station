@@ -2,7 +2,8 @@
 
 These captures illustrate the named inspection and connection journeys at the
 revisions recorded in the media manifest. Some show earlier controls; each
-caption retains its evidence limits. Onboarding comparisons live in the
+caption retains its evidence limits. Older images may use previous status
+tags, button styling or navigation. Onboarding comparisons live in the
 [October improvement round](../plans/onboarding-improvement-rounds.md).
 
 These captures put the architecture next to the application. They use isolated
@@ -32,7 +33,7 @@ establish that every part of that issue is resolved.
 
 ![A saved shared Task document and its revision history.](media/shared-task-document.png)
 
-The Project capture shows a saved Task in Backlog with Overview, Project room,
+The Project capture shows a saved Task in Backlog with Overview, Room,
 Tasks, and Files & connections in its navigation. It retains the revision and
 evidence limits recorded in the media manifest; it does not verify Room
 interaction or Agent execution. Use [the getting-started guide](../user/getting-started.md)
@@ -55,37 +56,23 @@ owns the server composition.
 
 ## Connections
 
-Model connections let Station's engine use a model service. Engine connections
-reach an agent app that owns its own loop. The tabs separate those responsibilities.
+Providers are what agents run on: a subscription signed in through an engine,
+or a key or local model Station keeps. Engine connections reach an agent app
+that owns its own loop. Customize lists Providers and Engines separately.
 
-This screenshot uses **sample API responses**. Its Ready label shows how that
-state is presented; it is not a successful test against a live model service.
-The detail pane exposes the endpoint, chosen model, last check and test action.
-The replacement screenshot shows the resting selection. Earlier captures
-recorded reduced selected-row hover contrast; [#2843](https://github.com/kontourai/station/issues/2843)
-tracks that usability work. The shared SplitPane stylesheet now preserves normal
-text colors over a selected-row tint and retains that treatment on hover. This
-capture alone does not measure hover contrast across every consuming view.
-Its connection headings and test explanation predate the newer intent-first
-wording and the disclosure before Create. The current form explains credential
-prerequisites and its immediate, potentially billable check before creating a
-connection; this older capture does not show that guidance. The recorded
-capture revision and sample-data limits remain explicit. Both captures here
-also predate the Customize page: they show the retired Connections section
-tabs, where Models is now **Customize → Providers** and Engines is
-**Customize → Engines**.
+The example provider's detail page shows its address, last check and **Retry
+check** action. The sample API reports **Ready** while the last check says
+**Not checked**. The browser fixture makes no requests to a live provider. This frame shows the
+resting page. The earlier selected-row hover finding is recorded in
+[#2843](https://github.com/kontourai/station/issues/2843).
 
-![The Models page with an example local connection selected.](media/connections-models.png)
+![Provider details for an example local connection.](media/connections-models.png)
 
-This short, silent walkthrough opens the model's settings, switches to Engines,
-and expands an engine's details. The sample engine still needs setup. It does
-not run a connection test or log in to an account. These Connections captures
-also predate the row status badges, the inset tab frame and the in-pane Add engine journey; use the
-Connections guide for current setup actions and layout.
-They also predate the optional Chat apps integration-status disclosure; they
-do not demonstrate its probes or write-back history.
+The silent walkthrough shows the Providers list, opens the example provider,
+and switches to the Engines overview. The fixture has no connected engines
+and the walkthrough ends before any check, sign-in or setup action.
 
-![Open model settings and inspect an engine that needs setup.](media/connections-tour.webm)
+![Browse Providers, inspect an example provider and open Engines.](media/connections-tour.webm)
 
 Read [Connections](../guides/connections.md) for the readiness states and
 [smoke confidence](../reference/agent-smoke-confidence.md) for what an explicitly
@@ -103,6 +90,9 @@ opening the panel does not approve the action.
 
 ![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
 
+The picture predates the shared dialog layout: the link under the buttons now
+reads **Open chat**, and it sits in a footer beside **Close**.
+
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
 an external provider. In ordinary work, read the request before choosing a response;
@@ -116,6 +106,8 @@ The silent clip follows those steps: open **Inspect request**, expand
 **Request identity**, then close the inspector. Neither decision button is used.
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
+
+The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
 
 ## Explore repository knowledge
 

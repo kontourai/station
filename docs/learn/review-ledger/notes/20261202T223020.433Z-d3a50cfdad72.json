@@ -1,0 +1,17 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked each page that cites ProjectSidebar.tsx against the change: the open phone drawer now makes the page behind it inert (cleared before focus returns). The recorded drawer, focus, navigation-inert and layout claims, and the dated review evidence, describe behaviour this change does not alter.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

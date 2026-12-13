@@ -19,11 +19,17 @@ import {
 } from 'react';
 import { stationPartitionKey } from '../../connections/station-state';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
+import {
+  childWorkResultText,
+  childWorkStatusLabel,
+  childWorkSummaryLabel,
+} from '../../utils/child-work-display';
 import { Button } from '../Button';
 import {
   type ChildInstructionDrafts,
   ChildWorkInstructionPanel,
 } from '../chat/ChildWorkInstructionPanel';
+import type { ChildTranscriptInstructions } from '../chat/childInstructionTimeline';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { registerDialogHistory } from '../dialog-history';
 import { ArrowLeftGlyph } from '../icons/Glyph';
@@ -57,6 +63,7 @@ export function ChildChatNavigation({
   onCoveredChange,
   onBeforeChildOpen,
   onInitialChildConsumed,
+  onSearchChats,
   dockOutlet = false,
   writableParent,
 }: {
@@ -69,6 +76,7 @@ export function ChildChatNavigation({
   onCoveredChange?: (covered: boolean) => void;
   onBeforeChildOpen?: () => void;
   onInitialChildConsumed?: () => void;
+  onSearchChats?: (trigger: HTMLElement) => void;
   controllerRef?: RefObject<ChildChatController | null>;
 }) {
   const [state, setState] = useState<{
@@ -184,6 +192,16 @@ export function ChildChatNavigation({
             <Button variant="ghost" onClick={() => pop(index)}>
               <span className="child-chat-trail__label">{entry.title}</span>
             </Button>
+          ) : onSearchChats ? (
+            <Button
+              variant="ghost"
+              aria-current="page"
+              aria-label={`Switch chat: ${entry.title}`}
+              aria-haspopup="dialog"
+              onClick={(event) => onSearchChats(event.currentTarget)}
+            >
+              <span className="child-chat-trail__label">{entry.title}</span>
+            </Button>
           ) : (
             <span aria-current="page">{entry.title}</span>
           )}
@@ -228,7 +246,11 @@ export function ChildChatNavigation({
             <ConversationConnectionProvider
               value={{ ...entry.connection, record: { readOnly: true } }}
             >
-              <div className="child-chat-pane__origin">
+              <div
+                className="child-chat-pane__origin"
+                // In the dock the header's breadcrumb is the way back.
+                hidden={dockOutlet}
+              >
                 <Button variant="ghost" onClick={() => pop(index)}>
                   <ArrowLeftGlyph /> Subagent of{' '}
                   {index === 0 ? title : entries[index - 1].title}
@@ -320,6 +342,9 @@ function LiveChildReader({
       item.childId === entry.childId,
   );
   const [observe, setObserve] = useState(true);
+  // The instructions the panel below sent, drawn in the transcript above it.
+  const [instructions, setInstructions] =
+    useState<ChildTranscriptInstructions | null>(null);
   const sessions = useOrchestrationSessionsQuery(
     {
       readTarget: entry.connection.station,
@@ -357,6 +382,8 @@ function LiveChildReader({
   const identity = [engine && engineDisplayLabel(engine), item?.model?.id]
     .filter(Boolean)
     .join(' · ');
+  const result =
+    item && !running && childWorkResultText(item, item.title ?? entry.title);
   return entry.childId ? (
     <>
       <div className="child-chat-pane__history">
@@ -370,6 +397,7 @@ function LiveChildReader({
             engineId: entry.engineId ?? parent?.provider,
             running,
             revision,
+            instructions: instructions ?? undefined,
           }}
           pending={<SkeletonBlock count={2} label="Reading subagent" />}
         />
@@ -386,6 +414,7 @@ function LiveChildReader({
           childId={entry.childId}
           turnId={item.controls?.steer?.turnId}
           running={running}
+          statusLabel={childWorkStatusLabel(item)}
           name={item.title || entry.title}
           historyAvailable={!!item.transcript}
           composer={{
@@ -397,8 +426,15 @@ function LiveChildReader({
               model: item.model?.id,
               images: item.controls?.steer?.images === true,
             },
+            result: result
+              ? {
+                  label: childWorkSummaryLabel(item?.result?.source),
+                  text: result,
+                }
+              : undefined,
             canContinue: mayInstruct,
             drafts,
+            onInstructions: setInstructions,
           }}
         />
       ) : (

@@ -1,4 +1,5 @@
 import type { DelegationFileRefusalCode } from './attachment-staging.js';
+import { COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE } from './coordinator.js';
 import {
   CLIENT_PROTOCOL_INVALID_ERROR_CODE,
   CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE,
@@ -6,6 +7,7 @@ import {
 import { CONFINEMENT_REFUSAL_CODES } from './execution-confinement.js';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from './execution-target.js';
 import { AUTH_RATE_LIMITED_ERROR_CODE } from './http.js';
@@ -85,6 +87,7 @@ import {
   WORKLOAD_MEMORY_PRESSURE_CODE,
 } from './provider.js';
 import { SESSION_ENDED_REJECTION_CODE } from './session-lifecycle.js';
+import { PARALLEL_WRITER_REFUSED_CODE } from './workspace-isolation.js';
 
 export const PROVIDER_PLAN_QUOTA_EXHAUSTED_CODE =
   'provider-plan-quota-exhausted';
@@ -105,6 +108,13 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  * port, never a payload or path).
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
+export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
+/**
+ * Station tools from chat: a running Session whose Agent now attaches Station
+ * Control could not gain it in place (a `runtime.warning`; the turn still ran).
+ */
+export const AGENT_STATION_TOOLS_UNAVAILABLE_CODE =
+  'agent_station_tools_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -214,7 +224,10 @@ export const PROVIDER_FAILURE_KINDS = {
   [SESSION_START_INDETERMINATE_CODE]: 'indeterminate',
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
+  [AGENT_STATION_TOOLS_UNAVAILABLE_CODE]: 'warning',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
+  [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
+  [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',
   [RESOURCE_ENGINE_START_CAPACITY_CODE]: 'busy',
   [RESOURCE_ENGINE_START_CANCELLED_CODE]: 'cancelled',
   [ADOPTION_CONTINUATION_IN_PROGRESS_CODE]: 'busy',
@@ -252,6 +265,7 @@ export const PROVIDER_FAILURE_KINDS = {
   async_event_queue_consumer_conflict: 'conflict',
   foreground_invocation_unavailable: 'conflict',
   delegation_attempt_capacity: 'busy',
+  delegation_attempt_indeterminate: 'indeterminate',
   create_request_capacity: 'busy',
   create_request_conflict: 'conflict',
   create_request_indeterminate: 'indeterminate',
@@ -275,6 +289,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]: 'input_unsupported',
   [CLIENT_PROTOCOL_INVALID_ERROR_CODE]: 'input_unsupported',
   [EXECUTION_ENGINE_CHANGED_CODE]: 'conflict',
+  [EXECUTION_CREDENTIAL_CHANGED_CODE]: 'conflict',
   [AUTH_RATE_LIMITED_ERROR_CODE]: 'rate_limited',
   [APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE]: 'permission_denied',
   [FOREGROUND_MESSAGE_INDETERMINATE_CODE]: 'indeterminate',
@@ -317,6 +332,7 @@ export const PROVIDER_FAILURE_KINDS = {
   // The engine's own scope neared its memory limit, or left that state.
   [WORKLOAD_MEMORY_PRESSURE_CODE]: 'warning',
   [WORKLOAD_MEMORY_PRESSURE_CLEARED_CODE]: 'warning',
+  engine_proxy_unavailable: 'provider_error',
   [ENGINE_SIGN_IN_REQUIRED_CODE]: 'auth',
   [ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE]: 'input_unsupported',
   [MUSE_TURN_IDLE_TIMEOUT_CODE]: 'timeout',
@@ -349,6 +365,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_TURN_INPUT_CONFLICT_CODE]: 'conflict',
   [INBOX_KEY_CONFLICT_CODE]: 'conflict',
   [CLIENT_TURN_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
+  [COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE]: 'input_unsupported',
+  'person-authored-turn-required': 'permission_denied',
   client_turn_settled: 'conflict',
   [ATTACHMENT_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
   [SESSION_ENDED_REJECTION_CODE]: 'session_gone',
@@ -363,6 +381,10 @@ export const PROVIDER_FAILURE_KINDS = {
   // #4520: an engine the managed policy does not allow, or a launch that
   // cannot honor a locked pin.
   [MANAGED_POLICY_ENGINE_REFUSED_CODE]: 'permission_denied',
+  // #5869: a turn of an automation that runs in steps, refused before it
+  // reaches an engine that may not run one. Asking again does not change the
+  // engine, so it is not retryable.
+  step_engine_unsupported: 'input_unsupported',
 } as const satisfies Readonly<
   Record<string, ProviderFailureKind> &
     Record<DelegationFileRefusalCode, ProviderFailureKind>

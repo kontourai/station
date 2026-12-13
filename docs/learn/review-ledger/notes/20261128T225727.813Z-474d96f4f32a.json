@@ -1,0 +1,53 @@
+{
+  "revision": "ecdb92304b2a9cff82472292fd10602b0f844d9b",
+
+  "notes": [
+    {"path":"README.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-product.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked for telemetry and startup-notice claims. This change stops treating a printed startup notice as a Lite receipt and prints how to confirm instead; lifecycle, build, install and restart behavior this document describes is unchanged.","inputs":["packages/cli/src/commands/lifecycle.ts"]}
+  ]
+}

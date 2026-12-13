@@ -252,6 +252,79 @@ describe('device setup wizard', () => {
     );
   });
 
+  test('a helper that is turned on but not installed offers Install, which re-sends consent', async () => {
+    const log = stub({
+      status: () =>
+        status({
+          hubEnabled: true,
+          hub: {
+            tool: 'expo-device-hub',
+            state: 'not-installed',
+            requiredVersion: '0.10.1',
+          },
+        }),
+    });
+    mountWizard();
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      'Install the device helper 0.10.1 to finish setup.',
+    );
+    expect(
+      (screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() =>
+      expect(log.posts).toEqual([
+        { path: 'toolchain/hub', body: { enabled: true, consent: true } },
+      ]),
+    );
+  });
+
+  test('agent access that is on but not installed offers Install for the agent tools', async () => {
+    const log = stub({
+      inventory: {
+        hostId: 'local',
+        state: 'ready',
+        observedAt: '2026-09-22T00:00:00.000Z',
+        devices: [],
+      },
+      status: () =>
+        status({
+          hubEnabled: true,
+          hub: INSTALLED_HUB,
+          hubSource: 'managed',
+          hubProcess: {
+            state: 'running',
+            version: '0.10.1',
+            startedAt: '2026-09-22T00:00:00.000Z',
+          },
+          agentAccess: true,
+          agentDevice: {
+            tool: 'agent-device',
+            state: 'not-installed',
+            requiredVersion: '0.21.12',
+          },
+        }),
+    });
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText('Install agent tools 0.21.12 to finish setup.'),
+    ).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() =>
+      expect(log.posts).toEqual([
+        {
+          path: 'toolchain/agent-access',
+          body: { enabled: true, consent: true },
+        },
+      ]),
+    );
+  });
+
   test('missing user Node/npm gives setup guidance and can be checked again', async () => {
     const log = stub({
       status: () =>
@@ -371,6 +444,108 @@ describe('device setup wizard', () => {
         },
       ]),
     );
+  });
+
+  const readyHub = {
+    hubEnabled: true,
+    hub: INSTALLED_HUB,
+    hubSource: 'managed' as const,
+    hubProcess: {
+      state: 'running' as const,
+      version: '0.10.1',
+      startedAt: '2026-09-22T00:00:00.000Z',
+    },
+  };
+  const noFfmpeg = [
+    {
+      platform: 'ios' as const,
+      ready: false,
+      reason: 'requires-macos' as const,
+    },
+    {
+      platform: 'android' as const,
+      ready: false,
+      reason: 'ffmpeg-missing' as const,
+    },
+  ];
+
+  test('missing ffmpeg offers Install ffmpeg, which says what it downloads and sends consent', async () => {
+    const log = stub({
+      status: () =>
+        status({
+          ...readyHub,
+          platforms: noFfmpeg,
+          ffmpeg: { state: 'installable', version: '8.0', bytes: 31_000_000 },
+        }),
+    });
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText(
+        /Clicking Install is your consent to download ffmpeg 8\.0 \(\s*31 MB\) into Station’s own folder, not system-wide\./,
+      ),
+    ).toBeTruthy();
+    expect(log.posts).toEqual([]);
+    await click(screen.getByRole('button', { name: 'Install ffmpeg' }));
+    await waitFor(() =>
+      expect(log.posts).toEqual([
+        { path: 'toolchain/ffmpeg', body: { consent: true } },
+      ]),
+    );
+  });
+
+  test('an ffmpeg install shows progress, and a failure says why and offers Retry', async () => {
+    let current: DeviceToolchainStatus['ffmpeg'] = {
+      state: 'installing',
+      receivedBytes: 12_000_000,
+      totalBytes: 31_000_000,
+    };
+    const log = stub({
+      status: () =>
+        status({ ...readyHub, platforms: noFfmpeg, ffmpeg: current }),
+    });
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText(/Installing ffmpeg… 12 MB of 31 MB/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Install/ })).toBeNull();
+    current = {
+      state: 'failed',
+      version: '8.0',
+      bytes: 31_000_000,
+      detail: 'Download failed (503).',
+    };
+    await click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText(
+      /ffmpeg did not install: Download failed \(503\)\./,
+    );
+    await click(screen.getByRole('button', { name: 'Retry install' }));
+    await waitFor(() =>
+      expect(log.posts).toEqual([
+        { path: 'toolchain/ffmpeg', body: { consent: true } },
+      ]),
+    );
+  });
+
+  test('where Station cannot offer ffmpeg, setup keeps the install-it-yourself message', async () => {
+    stub({
+      status: () =>
+        status({
+          ...readyHub,
+          platforms: noFfmpeg,
+          ffmpeg: { state: 'unavailable' },
+        }),
+    });
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText(
+        /ffmpeg was not found, so Android screens cannot be shown/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Install ffmpeg/ })).toBeNull();
   });
 
   test('a caller who is not the operator is told so, with no switch to press', async () => {

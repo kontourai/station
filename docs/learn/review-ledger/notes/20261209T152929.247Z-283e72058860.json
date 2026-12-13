@@ -1,0 +1,9 @@
+{
+  "revision": "f1943b7200eec5d306be16cbb6affc56409f9bd1",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"#6085 adds registry-install and update engine-choice paragraphs to docs/reference/sdk.md; this page only links to it and makes no registry install, update or plugin Agent engine claim that the addition changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"#6085 adds registry-install and update engine-choice paragraphs to docs/reference/sdk.md; this page only links to it and makes no registry install, update or plugin Agent engine claim that the addition changes.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

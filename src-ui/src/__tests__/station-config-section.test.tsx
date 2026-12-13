@@ -63,6 +63,10 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // the local device helper the Device pane lists simulators/emulators
   // through (env fallback STATION_MOBILE_DEVICE_HUB_URL).
   'mobileDeviceHubUrl',
+  // The Android SDK folder that host's emulator tools use (live).
+  'androidSdkPath',
+  // Java for that host's Android SDK tools (live).
+  'javaHomePath',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.
@@ -85,7 +89,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'terminalHistoryMaxAgeDays',
   'terminalHistoryMaxTerminalMiB',
   'terminalHistoryMaxTotalMiB',
-  // Past conversations in Knowledge, in the My knowledge store card; it was
+  // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
   'knowledgeStores',
 ] as const;

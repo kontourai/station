@@ -49,3 +49,10 @@
   align-items: center;
   gap: var(--space-3, 12px);
 }
+
+/* The vendor's install guide is an external link, so it cannot be an
+   `InlineLink`; it reads as one. */
+.engine-install-hint__docs {
+  color: var(--k-action);
+  text-decoration: underline;
+}

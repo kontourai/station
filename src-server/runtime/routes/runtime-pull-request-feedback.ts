@@ -45,6 +45,7 @@ import { readReviewRepositoryIdentity } from '../../services/evidence/git-review
 import type { ReviewEvidenceModule } from '../../services/evidence/review-evidence-module.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
+import type { DelegationResultDelivery } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { projectSessionLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
 import type { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
@@ -64,7 +65,10 @@ import {
   PullRequestFeedbackOwnership,
   pullRequestFeedbackSendsKind,
 } from '../../services/pull-requests/pull-request-feedback-ownership.js';
-import { PullRequestFeedbackPoller } from '../../services/pull-requests/pull-request-feedback-poller.js';
+import {
+  PullRequestFeedbackPoller,
+  type PullRequestFeedbackPollerPorts,
+} from '../../services/pull-requests/pull-request-feedback-poller.js';
 import {
   type PullRequestFeedbackStore,
   PullRequestFeedbackStoreHolder,
@@ -156,9 +160,18 @@ const REDELIVER_METHODS = new Set([
 export interface PullRequestFeedbackRuntimeDeps {
   homeDir: string;
   hosted: boolean;
+  coordination?: Pick<
+    DelegationResultDelivery,
+    'watchPullRequest' | 'watchedPullRequests' | 'observePullRequest'
+  >;
   featurePreviews: FeaturePreviewRegistry;
   eventStore: EventStore | undefined;
   inbox: ThreadInboxDelivery | undefined;
+  /**
+   * #5105: told, after a poll's deliveries, which pull requests that poll
+   * saw merge and for which chats (`PullRequestFeedbackPollerPorts`).
+   */
+  onMerged?: PullRequestFeedbackPollerPorts['onMerged'];
   orchestration: {
     currentConversationSessionId(conversationId: string): string;
     sessionRecordedOwnerId(threadId: string): string | undefined;
@@ -238,7 +251,24 @@ export interface PullRequestFeedbackRuntime {
   snapshotFor(
     identity: PullRequestLinkIdentity,
   ): LinkedPullRequestSnapshot | undefined;
+  subscribeStatus(
+    sourceConversationId: string,
+    projectId: string,
+    ref: string,
+    owner: Omit<
+      Parameters<DelegationResultDelivery['watchPullRequest']>[0],
+      'taskId' | 'childConversationId'
+    >,
+  ): { id: string; status: 'armed' | 'already-armed' | 'capacity' } | undefined;
+  mayReadStatusWatch(sourceConversationId: string, prKey: string): boolean;
   linkedSnapshotsEnabled(): boolean;
+  /**
+   * Every pull request linked to the chat now: what a person linked or kept
+   * on its Task, and what Station found on its Task's own branch.
+   */
+  linkedPullRequests(conversationId: string): ConversationPullRequestLink[];
+  /** Whether the poller's stored observation of a pull request is merged. */
+  recordedMerged(prKey: string): boolean;
   snapshotsForConversations(
     ids: readonly string[],
   ): ReadonlyMap<string, ConversationPullRequestLinkObservation[]>;
@@ -344,6 +374,28 @@ export function createFeedbackSessionReaders(deps: {
         .map((linked) => linked.sessionId),
     ]),
   ];
+  /**
+   * #5105: whether the chat's current Session stopped on a failed turn.
+   * The same projection `session` reads, kept apart so that reader, which
+   * feedback delivery uses, is unchanged.
+   */
+  const lastTurnFailed = (conversationId: string): boolean => {
+    const sessionId =
+      orchestration.currentConversationSessionId(conversationId);
+    const persisted = eventStore.readSessionByThread(sessionId);
+    return (
+      persisted !== undefined &&
+      projectSessionLifecycle({
+        session: persisted,
+        events: eventStore.listEventPayloads(
+          sessionId,
+          LIFECYCLE_METHODS,
+          false,
+          true,
+        ),
+      }).lifecycleState === 'failed'
+    );
+  };
   const session = (conversationId: string): FeedbackSessionState => {
     const sessionId =
       orchestration.currentConversationSessionId(conversationId);
@@ -415,6 +467,7 @@ export function createFeedbackSessionReaders(deps: {
     turnWindows,
     lastTurnAt,
     openTurnKey,
+    lastTurnFailed,
   };
 }
 
@@ -829,6 +882,10 @@ export function composePullRequestFeedbackRuntime(
     enabled,
     store: () => holder.forRead(),
     providers: deps.providers,
+    statusWatches: () => deps.coordination?.watchedPullRequests() ?? [],
+    observeStatus: (prKey, observation) =>
+      deps.coordination?.observePullRequest(prKey, observation),
+    ...(deps.onMerged ? { onMerged: deps.onMerged } : {}),
     session,
     lastTurnAt,
     delivery: () => delivery,
@@ -938,6 +995,36 @@ export function composePullRequestFeedbackRuntime(
       taskBranches?.nudge(conversationId, sessionId),
   });
   return {
+    mayReadStatusWatch: (sourceConversationId, prKey) =>
+      enabled() &&
+      linkedNow(sourceConversationId).some(
+        (link) => pullRequestFeedbackKey(link) === prKey,
+      ),
+    subscribeStatus(sourceConversationId, projectId, ref, owner) {
+      if (!enabled() || !deps.coordination) return undefined;
+      const matching = new Map(
+        linkedNow(sourceConversationId)
+          .filter((link) => link.ref === ref)
+          .map((link) => [pullRequestFeedbackKey(link), link] as const),
+      );
+      if (matching.size !== 1) return undefined;
+      const entry = matching.entries().next().value;
+      if (!entry) return undefined;
+      const [prKey, { host, provider, repository }] = entry;
+      holder.forWrite();
+      const id = `pr-watch:${JSON.stringify([owner.parentConversationId, prKey])}`;
+      const status = deps.coordination.watchPullRequest(
+        {
+          ...owner,
+          childConversationId: id,
+          taskId: prKey,
+        },
+        prKey,
+        { host, provider, repository, ref },
+        { sourceConversationId, projectId },
+      );
+      return { id, status };
+    },
     routeArgs: [
       ownership,
       () => delivery,
@@ -973,6 +1060,9 @@ export function composePullRequestFeedbackRuntime(
     snapshotFor,
     snapshotsForConversations,
     linkedSnapshotsEnabled: enabled,
+    linkedPullRequests: linkedNow,
+    recordedMerged: (prKey) =>
+      holder.forRead()?.observation(prKey)?.observation.state === 'MERGED',
     factFor: (identity, request, taskSessionId) => {
       const store = enabled() ? holder.forRead() : undefined;
       if (!store || !deps.access.current(request)) return undefined;

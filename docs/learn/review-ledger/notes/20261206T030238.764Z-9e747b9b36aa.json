@@ -1,0 +1,19 @@
+{
+  "revision": "c52e4c5e27bdda592a33de406312005bbfa7ed2b",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the lockfile changes for tar, cross-spawn, node-forge, ws and glob and the browser bundle fixture. The historical Forge remediation remains attributed to 1.4.3. The current resolution is 1.4.4 and all three installed Forge entrypoints pass the focused compatibility checks.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","scripts/__tests__/node-forge-rsa-backport.test.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the updated lockfile resolutions against the data inventory and telemetry, voice and provider transport owners. The WebSocket patch leaves Station's payloads, destination selection and consent checks at the existing callers. No telemetry SDK or data inventory changes are in this lockfile delta.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the lockfile resolutions with the generated data inventory claims. The WebSocket update changes the transport library, while the application still defines the audio payload, authentication and configured destinations. The classification and disclosure fields remain accurate.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The Fieldwork importer retains 0.15.0 with only the nested OpenAI WebSocket peer changing to 8.23.1. The Station facade, plugin authority, run storage and review routes are unchanged. The lockfile update does not renew live provider evidence.","inputs":["examples/fieldwork-review/README.md","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the peer's DTLS and transitive transport update against the lab's authenticated relay, peer launch and module prerequisites. The Pion WebRTC and Go versions remain as documented and the Go peer tests pass.","inputs":["docs/guides/local-collaboration-lab.md","src-server/services/connections/pion-peer/go.mod","src-server/services/connections/pion-peer/go.sum"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the peer module diff and its build, private descriptor and relay configuration callers. The DTLS update keeps the WebRTC API version, credential routing and TLS boundaries described here. Go tests passed for the peer module.","inputs":["docs/guides/self-hosted-broker.md","src-server/services/connections/pion-peer/go.mod","src-server/services/connections/pion-peer/go.sum"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Reviewed the module and checksum delta. DTLS moves to 3.1.14 and adds its transport/v5 dependency. The direct WebRTC pin and Go version stay as documented. Go module verification and peer tests passed.","inputs":["src-server/services/connections/pion-peer/README.md","src-server/services/connections/pion-peer/go.mod","src-server/services/connections/pion-peer/go.sum"]}
+  ]
+}

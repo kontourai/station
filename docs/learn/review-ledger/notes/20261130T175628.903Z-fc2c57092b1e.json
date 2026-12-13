@@ -1,0 +1,7 @@
+{
+  "revision": "b0e183acab80864ac3e6ee8d1b5c19de94688674",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's Automations row against the schedule spec: the list journey now waits for the authenticated shell under the shared startup wait (with its own test timeout) and gives the first appearance of the lazy Automations view the shared lazy-chunk allowance. Its journeys and assertions are unchanged, so the matrix's coverage claims for the spec still hold. The rest of the page was not re-read.","inputs":["tests/schedule.spec.ts"]}
+  ]
+}

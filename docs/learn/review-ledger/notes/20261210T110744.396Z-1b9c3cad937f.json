@@ -1,0 +1,7 @@
+{
+  "revision": "72bdb07aa38141628f6792867b4c4420d94012d8",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Traced Task Details and row-action dispatch refusals through the typed message helper. The same server sentence and changed-file fields are shown. Starter Work dispatch still uses the same claim flow.","inputs":["docs/guides/starter-work.md","src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

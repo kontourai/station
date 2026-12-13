@@ -1,3 +1,4 @@
+import { DEFAULT_REGION_ARRANGEMENT_RECORD } from '@kontourai/station-contracts/device-settings';
 /**
  * E2E: Project Architecture
  *
@@ -7,10 +8,7 @@
  * Uses page.route to mock API responses for isolation from backend state.
  */
 import { expect, type Page, test } from '@playwright/test';
-import {
-  CODING_STARTER_CATALOG,
-  ORGANIZATION_LAYOUT_CATALOG,
-} from './fixtures/project-layout-catalog';
+import { CODING_STARTER_CATALOG } from './fixtures/project-layout-catalog';
 import {
   chatDockShell,
   documentFitsViewportWidth,
@@ -277,10 +275,18 @@ function alphaProjectButton(page: Page) {
   return page.getByRole('button', { name: 'Alpha', exact: true });
 }
 
+function primaryNavigation(page: Page) {
+  return page.getByRole('navigation', { name: 'Primary navigation' });
+}
+
+async function openProjectWorkspace(page: Page) {
+  await page.getByText('Open workspace', { exact: true }).click();
+  return page.getByRole('region', { name: 'Workspace views' });
+}
+
 /** Opens the Customize page from the sidebar and returns its item list. */
 async function openCustomize(page: Page) {
-  await page
-    .getByRole('navigation', { name: 'Primary navigation' })
+  await primaryNavigation(page)
     .getByRole('button', { name: 'Customize', exact: true })
     .click();
   await expect(page).toHaveURL(/\/customize$/);
@@ -303,17 +309,14 @@ test.describe('Project Sidebar', () => {
     await expect(alphaProjectButton(page)).toBeVisible({
       timeout: 10000,
     });
+    const navigation = primaryNavigation(page);
     await expect(
-      page.getByRole('button', { name: /New Project/ }),
+      navigation.getByRole('button', { name: 'New Project', exact: true }),
     ).toBeVisible();
-    // The panel's own rows are places only now: Home and Activity.
-    const navigation = page.getByRole('navigation', {
-      name: 'Primary navigation',
-    });
     await expect(
-      navigation.getByRole('button', { name: 'Activity', exact: true }),
+      navigation.getByRole('button', { name: 'Home', exact: true }),
     ).toBeVisible();
-    for (const gone of ['Agents', 'Connections', 'System']) {
+    for (const gone of ['Activity', 'Agents', 'Connections', 'System']) {
       await expect(
         navigation.getByRole('button', { name: gone, exact: true }),
       ).toHaveCount(0);
@@ -390,17 +393,12 @@ test.describe('Project Sidebar', () => {
     await alphaProjectButton(page).click();
     await expect(page).toHaveURL(/\/projects\/alpha$/);
     await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
-    // `+ Add` became `+ Add layout` once `+ Add pane` joined it, and both live
-    // in the Open section header (`src-ui/src/views/ProjectPage.tsx`). `exact`
-    // stays because these are the only two add affordances the section has:
-    // #1536 E4 dropped the layouts empty state's duplicate `Add layout` button
-    // when embedded, so a loose matcher would now be ambiguous only if that
-    // duplicate came back.
+    const workspace = await openProjectWorkspace(page);
     await expect(
-      page.getByRole('button', { name: '+ Add layout', exact: true }),
+      workspace.getByRole('button', { name: '+ Add layout', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: '+ Add pane', exact: true }),
+      workspace.getByRole('button', { name: '+ Add pane', exact: true }),
     ).toBeVisible();
   });
 
@@ -408,10 +406,11 @@ test.describe('Project Sidebar', () => {
     page,
   }) => {
     await alphaProjectButton(page).click();
-    await page
+    const workspace = await openProjectWorkspace(page);
+    await workspace
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     await expect(dialog).toBeVisible();
     const projectUrl = page.url();
 
@@ -435,11 +434,12 @@ test.describe('Project Sidebar', () => {
     });
 
     await alphaProjectButton(page).click();
-    await page
+    const workspace = await openProjectWorkspace(page);
+    await workspace
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
 
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(0);
     await expect(
@@ -466,15 +466,16 @@ test.describe('Project Sidebar', () => {
         : route.fulfill({ status: 503, body: 'catalog unavailable' });
     });
     await alphaProjectButton(page).click();
+    const workspace = await openProjectWorkspace(page);
 
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 700 });
       if (width === 320) {
-        await page
+        await workspace
           .getByRole('button', { name: '+ Add layout', exact: true })
           .click();
       }
-      const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+      const dialog = page.getByRole('dialog', { name: 'Add layout' });
       await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
         0,
       );
@@ -493,14 +494,16 @@ test.describe('Project Sidebar', () => {
       ).toBeLessThanOrEqual(width);
     }
 
-    const dialog = page.getByRole('dialog', { name: 'Add Layout' });
+    const dialog = page.getByRole('dialog', { name: 'Add layout' });
     expect(catalogRequests).toBe(4);
     catalogAvailable = true;
     await dialog.getByRole('button', { name: 'Retry now' }).click();
     await expect(dialog.getByRole('button', { name: /Coding/ })).toBeVisible({
       timeout: 5_000,
     });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog
+      .getByRole('button', { name: 'Close layout picker', exact: true })
+      .click();
 
     const requestsAfterClose = catalogRequests;
     // Proving the absence of the former timer-driven request requires
@@ -542,18 +545,19 @@ test.describe('Project Sidebar', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/projects/alpha');
     await expect(page.getByRole('heading', { name: 'Alpha' })).toBeVisible();
-    await page
+    const workspace = await openProjectWorkspace(page);
+    await workspace
       .getByRole('button', { name: '+ Add layout', exact: true })
       .click();
     await page
-      .getByRole('dialog', { name: 'Add Layout' })
+      .getByRole('dialog', { name: 'Add layout' })
       .getByRole('button', { name: /Coding/ })
       .click();
 
     await expect
       .poll(() => appliedLayoutBody)
       .toMatchObject({ layoutId: 'builtin:coding' });
-    await expect(page.getByRole('dialog', { name: 'Add Layout' })).toHaveCount(
+    await expect(page.getByRole('dialog', { name: 'Add layout' })).toHaveCount(
       0,
     );
   });
@@ -595,79 +599,50 @@ test.describe('Project Navigation', () => {
   });
 
   test('new project form renders', async ({ page }) => {
-    await page.getByRole('button', { name: /New Project/ }).click();
+    await primaryNavigation(page)
+      .getByRole('button', { name: 'New Project', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/projects\/new/);
-    await expect(page.getByPlaceholder('My Project')).toBeVisible({
+    await expect(page.locator('#new-project-name')).toBeVisible({
       timeout: 5000,
     });
     await expect(
-      page.getByRole('button', { name: 'Create', exact: true }),
+      page.getByRole('button', { name: 'Create project', exact: true }),
     ).toBeVisible();
   });
 
-  test('layout browser preserves the draft, supports back and close, and restores focus', async ({
+  test('switching the source keeps the typed name and folder', async ({
     page,
   }) => {
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: ORGANIZATION_LAYOUT_CATALOG,
-        }),
-      }),
-    );
-
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Delivery notes');
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    const name = page.getByRole('textbox', { name: 'Name', exact: true });
+    await name.click();
+    await name.fill('Delivery notes');
+    // Drive the tiles the way a person does: click what is drawn.
+    const tile = (title: string) =>
+      page.locator('.new-project-modal__intent', { hasText: title });
+    await tile('A folder').click();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/delivery-notes');
-    const browse = page.getByRole('button', { name: 'Browse all' });
-    await browse.click();
-    const browser = page.getByRole('dialog', {
-      name: 'Browse installed layouts',
-    });
-    await expect(browser).toBeVisible();
-    await expect(
-      browser.getByText('Organization delivery receipt layout.'),
-    ).toBeVisible();
-
-    await browser.getByRole('button', { name: 'Back to project' }).click();
-    await expect(browser).toHaveCount(0);
-    await expect(page.getByPlaceholder('My Project')).toHaveValue(
-      'Delivery notes',
-    );
+    await tile('Start empty').click();
+    await expect(name).toHaveValue('Delivery notes');
+    await tile('A folder').click();
     await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
       '/tmp/delivery-notes',
     );
-    await expect(
-      page.getByRole('heading', { name: 'New Project' }),
-    ).toBeFocused();
-
-    await browse.click();
-    await browser.getByRole('button', { name: 'Close layout browser' }).click();
-    await expect(browser).toHaveCount(0);
-    await expect(
-      page.getByRole('heading', { name: 'New Project' }),
-    ).toBeFocused();
+    // No layout is chosen at creation, so there is nothing to browse.
+    await expect(page.getByRole('button', { name: 'Browse all' })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(/Starter layout/i)).toHaveCount(0);
   });
 
-  test('Git-aware coding setup stays contained on phone and preserves an explicit opt-out', async ({
+  test('a folder that is a Git repository says so, stays contained on phone and creates no layout', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     let layoutPosts = 0;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
     await page.route('**/api/coding/repos**', (route) =>
       route.fulfill({
         status: 200,
@@ -677,7 +652,15 @@ test.describe('Project Navigation', () => {
           data: {
             workspace: '/tmp/git-workspace',
             workspaceIsRepo: true,
-            repos: [{ root: '/tmp/git-workspace', name: 'git-workspace' }],
+            repos: [
+              {
+                root: '/tmp/git-workspace',
+                name: 'git-workspace',
+                relativePath: '.',
+                branch: 'main',
+              },
+            ],
+            workspaceStatus: { branch: 'main', uncommittedChanges: 2 },
           },
         }),
       }),
@@ -692,16 +675,18 @@ test.describe('Project Navigation', () => {
     });
 
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('New Project');
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await page
       .getByPlaceholder('~/code/my-project')
       .fill('/tmp/git-workspace/');
+    // What the server found in the folder, before anything is created.
+    await expect(
+      page.getByText('Git repository · branch main · 2 uncommitted changes'),
+    ).toBeVisible();
     const identityIcon = page.getByRole('button', {
       name: 'Choose project icon',
     });
-    const identityName = page.getByLabel('Project name');
+    const identityName = page.getByLabel('Name');
     await expect(identityIcon).toBeVisible();
     await expect(identityName).toBeVisible();
     await expect
@@ -713,157 +698,34 @@ test.describe('Project Navigation', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
-    const noLayout = page.getByRole('button', {
-      name: /Start without a layout/,
-    });
-    await noLayout.click();
-    await expect(noLayout).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(identityName).toHaveValue('Git Workspace');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/projects\/new-project$/);
     expect(layoutPosts).toBe(0);
   });
 
-  /**
-   * #1536 E4. This used to type a path with no trailing slash and assert that
-   * Coding was applied — while the modal still showed "Start without a layout"
-   * as the pressed option, because the recommendation was resolved at SUBMIT
-   * and never rendered. Repo discovery is now gated on the SHAPE of the typed
-   * path (idle-settled), so the recommendation appears first and Create applies
-   * exactly what the picker shows.
-   */
-  test('a manually typed path shows the Git recommendation, and Create applies what is shown', async ({
+  test('a malformed Git URL is caught on the form and makes no request', async ({
     page,
   }) => {
-    let createdLayoutBody: unknown = null;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
-    await page.route('**/api/coding/repos**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            workspace: '/tmp/typed-workspace',
-            workspaceIsRepo: true,
-            repos: [{ root: '/tmp/typed-workspace', name: 'typed-workspace' }],
-          },
-        }),
-      }),
-    );
-    // `seedRoutes`' POST /api/projects answers `slug: 'new-project'` whatever
-    // the body says, and the submission applies the starter to the slug the
-    // SERVER returned (`useNewProjectSubmit` uses `created.slug`: the create
-    // route is the authority on the slug). Routing this at the typed name would
-    // never match, and `createdLayoutBody` would stay null for a submission
-    // that applied the layout correctly.
-    await page.route('**/api/projects/new-project/layouts/apply', (route) => {
-      createdLayoutBody = route.request().postDataJSON();
-      return route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: { slug: 'coding' } }),
-      });
+    const acquisitionRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/repository-acquisitions'))
+        acquisitionRequests.push(request.url());
     });
-
     await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Typed Workspace');
-    // No trailing slash: the shape a user who pastes a path actually types.
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^Clone from Git/ }).check();
+    await page.getByLabel('Repository URL').fill('github.com owner repo');
     await page
-      .getByPlaceholder('~/code/my-project')
-      .fill('/tmp/typed-workspace');
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
 
-    // The recommendation is ON SCREEN before anything is created.
-    await expect(
-      page.getByText('Recommended for this Git directory'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    await expect(page.getByRole('alert')).toHaveText(
+      "That doesn't look like a Git URL",
     );
-    await expect(
-      page.getByRole('button', { name: /Start without a layout/ }),
-    ).toHaveAttribute('aria-pressed', 'false');
-
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-
-    await expect
-      .poll(() => createdLayoutBody)
-      .toMatchObject({ layoutId: 'builtin:coding' });
-  });
-
-  /**
-   * The other half of the same contract, and the E4 report itself: declining
-   * the recommendation that is now visible must create no layout at all.
-   */
-  test('declining the recommendation for a typed path creates no layout', async ({
-    page,
-  }) => {
-    let layoutPosts = 0;
-    await page.route('**/api/projects/layouts/available', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: CODING_STARTER_CATALOG }),
-      }),
-    );
-    await page.route('**/api/coding/repos**', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: {
-            workspace: '/tmp/typed-workspace',
-            workspaceIsRepo: true,
-            repos: [{ root: '/tmp/typed-workspace', name: 'typed-workspace' }],
-          },
-        }),
-      }),
-    );
-    // The slug the seeded create route returns — see the note in the test
-    // above. Pointed anywhere else, `layoutPosts` counts a route that can
-    // never be hit and the assertion below passes without proving anything.
-    await page.route('**/api/projects/new-project/layouts/apply', (route) => {
-      layoutPosts += 1;
-      return route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: { slug: 'coding' } }),
-      });
-    });
-
-    await page.goto('/projects/new');
-    await page.getByPlaceholder('My Project').fill('Typed Workspace');
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
-    await page
-      .getByPlaceholder('~/code/my-project')
-      .fill('/tmp/typed-workspace');
-
-    const noLayout = page.getByRole('button', {
-      name: /Start without a layout/,
-    });
-    // Wait for the recommendation to arrive before declining it, so this
-    // cannot pass merely by racing the discovery it is meant to override.
-    await expect(page.getByRole('button', { name: /Coding/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await noLayout.click();
-    await expect(noLayout).toHaveAttribute('aria-pressed', 'true');
-
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    // Created, navigated, and no starter applied. The slug is the server's.
-    await expect(page).toHaveURL(/\/projects\/new-project$/);
-    expect(layoutPosts).toBe(0);
+    expect(acquisitionRequests).toEqual([]);
+    await expect(page).toHaveURL(/\/projects\/new/);
   });
 });
 
@@ -965,7 +827,7 @@ test.describe('ChatDock', () => {
    * through the region bar's tab strip. `main` keeps displacement; the dock
    * does not.
    */
-  test('joins Activity to the dock region Chat holds and brings Chat back to the front', async ({
+  test('joins Agents to the dock region Chat holds and brings Chat back to the front', async ({
     page,
   }) => {
     // One dock shell, Chat's, in the bottom region. `is-collapsed` is
@@ -987,18 +849,18 @@ test.describe('ChatDock', () => {
     ).toHaveCount(0);
 
     // #2143: an occupied region's toolbar control is a toggle, so a JOIN is
-    // made the way a user makes one — show Activity in the empty Right region
+    // made the way a user makes one — show Agents in the empty Right region
     // through that region's control, then move the whole region onto Bottom
     // with its ⋮⋮ grab, which joins Chat's panes (`moveRegionPanes`).
-    await showSurfaceInEmptyRegion(page, 'Activity', 'Right');
+    await showSurfaceInEmptyRegion(page, 'Agents', 'Right');
     await moveRegionThroughGrab(
       page,
-      surfaceDockShell(page, 'Activity'),
+      surfaceDockShell(page, 'Agents'),
       'Bottom',
     );
 
-    // Activity joined the region rather than taking it. All three halves are
-    // asserted, because "Activity is showing at the bottom" would also be
+    // Agents joined the region rather than taking it. All three halves are
+    // asserted, because "Agents is showing at the bottom" would also be
     // true of a model that dropped Chat on the floor, and of one that pushed
     // it into a second region the user never asked for.
     await expect(
@@ -1007,10 +869,10 @@ test.describe('ChatDock', () => {
     ).toHaveCount(1);
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
     await expect(
-      surfaceDockShell(page, 'Activity'),
-      'the region still holds Chat, so its landmark stays the Dock, not Activity',
+      surfaceDockShell(page, 'Agents'),
+      'the region still holds Chat, so its landmark stays the Dock, not Agents',
     ).toHaveCount(0);
-    await expectRegionTabs(page, ['Chat', 'Activity'], 'Activity');
+    await expectRegionTabs(page, ['Chat', 'Agents'], 'Agents');
 
     // The arrangement is device state (#928 D), so a reload must render the
     // same region with the same panes in the same order and the same one
@@ -1019,9 +881,9 @@ test.describe('ChatDock', () => {
     // reload is the only thing that proves the mechanism ran.
     await page.reload();
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
-    await expectRegionTabs(page, ['Chat', 'Activity'], 'Activity');
+    await expectRegionTabs(page, ['Chat', 'Agents'], 'Agents');
 
-    // Chat is behind Activity's tab. Asking for it again is ⌘D — Chat's
+    // Chat is behind Agents's tab. Asking for it again is ⌘D — Chat's
     // chord, `toggleSurface`, which selects its tab within the region it
     // already holds (#2046 2a) rather than placing it anywhere.
     await page.keyboard.press('ControlOrMeta+d');
@@ -1030,7 +892,7 @@ test.describe('ChatDock', () => {
       chatDockShell(page),
       'asking for Chat at the bottom must leave it in the region it already held',
     ).toHaveClass(/chat-dock--bottom/);
-    await expectRegionTabs(page, ['Chat', 'Activity'], 'Chat');
+    await expectRegionTabs(page, ['Chat', 'Agents'], 'Chat');
     expect(
       await page.evaluate(
         () => document.querySelector('#chat-dock')?.parentElement?.className,
@@ -1039,12 +901,12 @@ test.describe('ChatDock', () => {
     ).toMatch(/app__main/);
 
     // #2143's tab route, driven end to end: with two panes in the region,
-    // Activity's TAB carries the move menu. "Move to Right" takes Activity
+    // Agents's TAB carries the move menu. "Move to Right" takes Agents
     // out of the joined region into an empty Right, leaving Chat alone at
     // the bottom — the strip is gone, the landmark is still Chat's.
-    await moveTabToRegion(page, 'Activity', 'Right');
+    await moveTabToRegion(page, 'Agents', 'Right');
     await expect(
-      surfaceDockShell(page, 'Activity'),
+      surfaceDockShell(page, 'Agents'),
       'the moved pane must render its own region on the right',
     ).toHaveClass(/chat-dock--right/);
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
@@ -1112,25 +974,55 @@ test.describe('Ambient chat dock host at 390x844', () => {
     await expect(page.locator('.chat-dock')).toHaveCount(1);
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
 
-    await showRegionThroughOverflowMenu(page, 'Show Activity in the dock');
+    // Catalog panes get a phone menu row once placed in a region.
+    await page.addInitScript(
+      (regionArrangement) => {
+        const key = 'station-device-settings-v1';
+        const current = JSON.parse(
+          localStorage.getItem(key) ?? '{"version":2,"values":{}}',
+        );
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            ...current,
+            values: { ...current.values, regionArrangement },
+          }),
+        );
+      },
+      {
+        ...DEFAULT_REGION_ARRANGEMENT_RECORD,
+        regions: {
+          ...DEFAULT_REGION_ARRANGEMENT_RECORD.regions,
+          right: {
+            ...DEFAULT_REGION_ARRANGEMENT_RECORD.regions.right,
+            visible: false,
+            occupant: { kind: 'surface', id: 'workspace-agents' },
+          },
+        },
+      },
+    );
+    await page.reload();
+    await showRegionThroughOverflowMenu(page, 'Show Agents in the dock');
 
-    // One slot still, and Activity holds it. Since #2549 (owner decision
+    // One slot still, and Agents holds it. Since #2549 (owner decision
     // 2026-09-24, placement.md) a pane opens OVER Chat inside Chat's one
-    // folded slot — the same `#chat-dock` shell, now carrying Activity and
+    // folded slot — the same `#chat-dock` shell, now carrying Agents and
     // its "Back to Chat" control — rather than replacing Chat's shell with a
-    // separate Activity one.
+    // separate Agents one.
     const slot = chatDockShell(page);
     await expect(page.locator('.chat-dock')).toHaveCount(1);
     await expect(slot).toHaveClass(/chat-dock--bottom/);
     await expect(
-      slot.getByRole('heading', { name: 'Activity', exact: true }),
+      slot
+        .getByRole('tabpanel')
+        .getByText('No agent work yet', { exact: true }),
     ).toBeVisible();
     await expect(
       slot.getByRole('button', { name: 'Back to Chat', exact: true }),
     ).toBeVisible();
     await expect(
-      surfaceDockShell(page, 'Activity'),
-      'the phone fold layers Activity over Chat; it does not mount a second shell',
+      surfaceDockShell(page, 'Agents'),
+      'the phone fold layers Agents over Chat; it does not mount a second shell',
     ).toHaveCount(0);
     await expect(page.getByTestId('chat-dock-mobile-header')).toHaveCount(0);
     expect(
@@ -1144,9 +1036,9 @@ test.describe('Ambient chat dock host at 390x844', () => {
     // (`useDockShellChrome`'s `applyDockSnap('collapsed')` →
     // `setRegion({ visible: false })`). Still scoped to the pane, though the
     // ⋯ menu's row no longer shares this name: since #1386 it says "Hide
-    // Activity from the dock".
+    // Agents from the dock".
     await slot
-      .getByRole('button', { name: 'Hide Activity', exact: true })
+      .getByRole('button', { name: 'Hide Agents', exact: true })
       .click();
 
     await expect(page.locator('.chat-dock')).toHaveCount(1);
@@ -1155,7 +1047,9 @@ test.describe('Ambient chat dock host at 390x844', () => {
       'hiding the placed pane must return the one phone dock slot to Chat',
     ).toHaveClass(/chat-dock--bottom/);
     await expect(
-      slot.getByRole('heading', { name: 'Activity', exact: true }),
+      slot
+        .getByRole('tabpanel')
+        .getByText('No agent work yet', { exact: true }),
     ).toHaveCount(0);
     await expect(
       slot.getByRole('button', { name: 'Back to Chat', exact: true }),

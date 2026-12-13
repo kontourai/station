@@ -284,8 +284,9 @@ describe('public product documentation source links', () => {
         return match?.[1] ?? '';
       },
     );
-    expect(readmeScreens).toContain('task-capabilities-dark-desktop');
-    expect(readmeScreens).toContain('task-capabilities-light-desktop');
+    // The hero picture pairs a dark and a light capture of the same screen.
+    expect(readmeScreens).toContain('room-task-thread-dark-desktop');
+    expect(readmeScreens).toContain('room-task-thread-light-desktop');
 
     const index = readFileSync('docs/pages/index.html', 'utf8');
     const pagesScreens = [

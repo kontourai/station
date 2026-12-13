@@ -1,0 +1,7 @@
+{
+  "revision": "0e4af48c165b0634928c559c3646dc26d2959561",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Corrected the card, failure and prompt-capability paragraphs: the card's choice and receipts are one request with rollback, Privacy and Advanced still write receipts separately, only Save choice records the notice. Checked against beginConsent, the config route and the atomic route tests.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/hooks/useTelemetryNotice.ts"]}
+  ]
+}

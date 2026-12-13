@@ -15,6 +15,8 @@
  * fails here.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -79,25 +81,28 @@ function statusCell(label: string): HTMLElement {
 }
 
 describe('JobDetail run-history status column', () => {
-  test('completed renders the ok tone', () => {
-    renderWithRuns([makeRun('completed', 'r1')]);
-    const cell = statusCell('Completed');
-    expect(cell.className).toContain('schedule__log-status--ok');
+  test.each<[RunStatus, string]>([
+    ['completed', 'Idle'],
+    ['cancelled', 'Canceled'],
+  ])('%s renders neutral status %s', (status, label) => {
+    renderWithRuns([makeRun(status, 'r1')]);
+    const cell = statusCell(label);
+    expect(cell.className).toContain('schedule__log-status--idle');
   });
 
-  test.each<[RunStatus, string]>([
-    ['failed', 'Failed'],
-    ['cancelled', 'Cancelled'],
-  ])('genuinely-failed status %s renders the fail tone', (status, label) => {
-    renderWithRuns([makeRun(status, `r-${status}`)]);
-    const cell = statusCell(label);
-    expect(cell.className).toContain('schedule__log-status--fail');
-  });
+  test.each<[RunStatus, string]>([['failed', 'Failed']])(
+    'genuinely-failed status %s renders the fail tone',
+    (status, label) => {
+      renderWithRuns([makeRun(status, `r-${status}`)]);
+      const cell = statusCell(label);
+      expect(cell.className).toContain('schedule__log-status--fail');
+    },
+  );
 
   test.each<[RunStatus, string]>([
     ['queued', 'Queued'],
     ['starting', 'Starting'],
-    ['running', 'Running'],
+    ['running', 'Working'],
   ])('in-flight status %s does NOT render the fail tone', (status, label) => {
     renderWithRuns([makeRun(status, `r-${status}`)]);
     const cell = statusCell(label);
@@ -107,7 +112,7 @@ describe('JobDetail run-history status column', () => {
 
   test('waiting_for_approval does NOT render the fail tone, and is distinguishable from plain running', () => {
     renderWithRuns([makeRun('waiting_for_approval', 'r-wait')]);
-    const cell = statusCell('Waiting for approval');
+    const cell = statusCell('Needs you');
     expect(cell.className).not.toContain('schedule__log-status--fail');
     expect(cell.className).toContain('schedule__log-status--attention');
     // Distinct from the plain in-flight tone used for queued/starting/running.
@@ -127,10 +132,47 @@ describe('JobDetail run-history status column', () => {
     renderWithRuns(runs);
 
     const failCells = document.querySelectorAll('.schedule__log-status--fail');
-    // Only the genuinely-failed statuses (failed, cancelled) get the fail tone.
-    expect(failCells.length).toBe(2);
+    // Only a failed run gets the fail tone.
+    expect(failCells.length).toBe(1);
     const failLabels = Array.from(failCells).map((el) => el.textContent);
-    expect(failLabels.sort()).toEqual(['Cancelled', 'Failed']);
+    expect(failLabels.sort()).toEqual(['Failed']);
+  });
+});
+
+describe('JobDetail run-history status: the shared chip and the reason row', () => {
+  test('a run’s status is the shared status chip, not an outlined capsule', () => {
+    renderWithRuns([makeRun('failed', 'r1'), makeRun('completed', 'r2')]);
+    const failed = screen.getByText('Failed');
+    expect(failed.className).toContain('status-pill');
+    expect(failed.className).toContain('status-pill--negative');
+    expect(screen.getByText('Idle').className).toContain(
+      'status-pill--neutral',
+    );
+    expect(document.querySelector('.schedule__status-pill')).toBeNull();
+  });
+
+  test('the reason is its own row under its run, across the table’s columns', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r-reason'),
+        failureMessage: 'The agent was not signed in',
+      },
+    ]);
+    const reason = screen.getByText('The agent was not signed in');
+    const reasonRow = reason.closest('tr') as HTMLTableRowElement;
+    expect(reasonRow.className).toContain('schedule__failure-row');
+    expect((reasonRow.firstElementChild as HTMLTableCellElement).colSpan).toBe(
+      6,
+    );
+    // The run's own row is the one before it, and does not hold the reason.
+    const runRow = reasonRow.previousElementSibling as HTMLElement;
+    expect(runRow.getAttribute('data-run-id')).toBe('r-reason');
+    expect(runRow.textContent).not.toContain('The agent was not signed in');
+  });
+
+  test('a run with no reason adds no second row', () => {
+    renderWithRuns([makeRun('completed', 'r-fine')]);
+    expect(document.querySelector('.schedule__failure-row')).toBeNull();
   });
 });
 
@@ -202,7 +244,7 @@ test('a monitor run that finished without usage says the monitor is paused and h
   expect(screen.queryByText(/isn't final yet/)).toBeNull();
 });
 
-test("the run output's title names the job by its display name", async () => {
+test('the run output is titled "Run output" and names the job in its subtitle, with no em-dash join', async () => {
   schedulerJobs.mockReturnValue({
     data: [
       {
@@ -216,7 +258,35 @@ test("the run output's title names the job by its display name", async () => {
   });
   renderWithRuns([{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }]);
   fireEvent.click(screen.getByRole('button', { name: 'Output' }));
-  expect(
-    await screen.findByRole('dialog', { name: 'Nightly sync — Run Output' }),
-  ).toBeTruthy();
+  const dialog = await screen.findByRole('dialog', { name: 'Run output' });
+  expect(dialog.textContent).toContain('Nightly sync');
+  expect(dialog.querySelector('.station-dialog__subtitle')?.textContent).toBe(
+    'Nightly sync',
+  );
+  expect(dialog.textContent).not.toContain('—');
+});
+
+describe('Run Output wrapping belongs to the run table', () => {
+  const sheet = (path: string) =>
+    readFileSync(join(import.meta.dirname, '..', path), 'utf8');
+  const outputRules = (css: string) =>
+    [...css.matchAll(/\.schedule__output-modal-body\s*\{([^}]*)\}/g)].map(
+      (match) => match[1],
+    );
+
+  test('a long unbroken output wraps by JobDetail.css alone, so a cold phone deep link fits its panel', () => {
+    // The surface that renders the output imports its own stylesheet…
+    expect(sheet('components/scheduler/JobDetail.tsx')).toContain(
+      "import './JobDetail.css';",
+    );
+    // …and that stylesheet wraps an unbroken line at any width.
+    const own = outputRules(sheet('components/scheduler/JobDetail.css'));
+    expect(own.some((rule) => /overflow-wrap:\s*anywhere/.test(rule))).toBe(
+      true,
+    );
+  });
+
+  test('the schedule list stylesheet does not carry a second, phone-only copy of the rule', () => {
+    expect(outputRules(sheet('views/ScheduleView.css'))).toEqual([]);
+  });
 });

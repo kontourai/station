@@ -249,3 +249,31 @@ paths = [
   '''(^|/)docs/learn/review-ledger/notes/20261126T105123\.425Z-e2620131155e\.json$''',
   '''(^|/)docs/learn/review-ledger/notes/archive/[0-9a-f]{40}\.json$''',
 ]
+
+# Device-registry test fixtures written by the real prior writers into a
+# throwaway temp home (lane plan round5-make-fixtures.mjs), which is deleted
+# after the copy. Each credentialHash is the SHA-256 of a random credential
+# that was never stored or used anywhere. AND binds the 43-character
+# base64url hash shape (matched as the secret, as the other entries here do)
+# to these generic-api-key findings in these fixture files only.
+[[allowlists]]
+description = "Synthetic credentialHash values in device-registry test fixtures"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^[A-Za-z0-9_-]{43}$''']
+paths = ['''(^|/)src-server/services/ssh/__tests__/fixtures/registry-[0-9a-f]{10}-[a-z0-9-]+\.json$''']
+
+# Synthetic scheduler request keys in the request-key replay tests: idempotency
+# keys a test sends and asserts on ('key-defaults-01', 'key-private-001', and
+# the same shape beside them), never credentials. AND binds that short
+# lowercase key-word-digits shape, matched as the secret, to generic-api-key
+# findings in this one test file, so the branch commits and the squash commit
+# on main are both covered and any other value in the file is still scanned.
+[[allowlists]]
+description = "Synthetic request-key fixtures in the scheduler service tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^(?:legacy-|swap-)?key-[a-z]{0,10}-?[0-9]{2,5}$''']
+paths = ['''(^|/)src-server/services/__tests__/scheduler\.test\.ts$''']

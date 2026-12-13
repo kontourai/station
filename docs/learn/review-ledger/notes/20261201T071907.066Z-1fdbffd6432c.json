@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Read the plan's use of the agent-configuration guide. The edit renames the noun in one table row (execution.modelConnectionId: Provider selection for Station's engine); the field name and the agent identity inventory it supports are unchanged.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

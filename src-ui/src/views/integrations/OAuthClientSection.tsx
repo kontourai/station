@@ -6,10 +6,10 @@ import {
   useSecretBindingsQuery,
   useUnbindOAuthClientSecretMutation,
 } from '@kontourai/station-sdk/secret-bindings-query';
-import { Badge } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ScopesField } from './ScopesField';
@@ -97,7 +97,9 @@ export function OAuthClientSection({
         >
           Use your own OAuth client
         </DisclosureToggle>
-        {clientRequired && <Badge value="Client ID required" tone="caution" />}
+        {clientRequired && (
+          <StatusChip tone="caution">Client ID required</StatusChip>
+        )}
       </div>
       {expanded && (
         <div id={ids.region}>
@@ -166,7 +168,7 @@ export function OAuthClientSection({
 }
 
 /** The secret lives in a secret binding; this control never sees its value. */
-function OAuthClientSecretBinding({
+export function OAuthClientSecretBinding({
   integrationId,
   unavailable,
   issuerDeclared,
@@ -231,7 +233,7 @@ function OAuthClientSecretBinding({
       ) : bindings.isError || configured.isError ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t load secrets"
+          title="Couldn't load secrets"
           description={userFacingErrorMessage(
             bindings.error ?? configured.error,
           )}
@@ -249,7 +251,7 @@ function OAuthClientSecretBinding({
         />
       ) : boundId ? (
         <div className="editor-kv-row">
-          <Badge value={bound?.name ?? boundId} tone="positive" />
+          <StatusChip tone="positive">{bound?.name ?? boundId}</StatusChip>
           <Button
             variant="secondary"
             pending={unbind.isPending}

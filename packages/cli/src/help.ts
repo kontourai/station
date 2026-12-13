@@ -20,10 +20,12 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
   isBundledDistribution,
 } from './distribution-info.js';
+import { ENVIRONMENT_ACCESS_ACTIONS } from './environment-access-actions.js';
 
 interface VerbSpec {
   /** One line in the top-level summary. */
@@ -89,6 +91,7 @@ const VERBS: Record<string, VerbSpec> = {
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
+      '  --safe-mode           Start the shell with plugin browser code disabled',
       '  --watch               Development mode: server restarts on source edits, UI is the Vite',
       '                        dev server (hot reload) proxying to it. Loopback only; use a',
       '                        distinct home and ports (see docs/guides/development.md)',
@@ -322,6 +325,8 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Install and manage Station as a user service',
     actions: ['install', 'start', 'status', 'stop', 'uninstall', 'run'],
     detail: [
+      'In a terminal, run station service with no action to manage the local server, connect devices or check for updates.',
+      '',
       'run is the foreground supervisor: it runs the server and UI in the',
       'current process and never returns. It is what the installed systemd',
       'unit, launchd plist, and container image invoke, and it is the way to',
@@ -374,9 +379,13 @@ const VERBS: Record<string, VerbSpec> = {
   open: {
     group: 'Stations',
     summary: 'Open an authorized browser session for a running local Station',
-    usage: ['station open [--home=<directory>] [--instance=<name>] [--print]'],
+    usage: [
+      'station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]',
+    ],
     detail: [
       'Uses the selected local Station home and one-time browser authorization. Never starts or stops a backend.',
+      '--manage opens the Station page for pairing, access and server updates.',
+      '--dev-ui-port signs in through an already running IPv4 loopback dev UI after validating its proxy target and exact allowed origin.',
       '--print prints the one-time sign-in link instead of launching a browser, for a browser this command cannot open (a simulator, another profile).',
       'Each link is single use, and a new one replaces any earlier unspent link, including the one `station start` printed.',
     ],
@@ -450,10 +459,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
       'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
-      'station environment access request --api-base=<url> [--station=<name>] [--device-name=<name>] [--timeout=<seconds>] [--force]',
-      'station environment access list [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access approve [<request-id-or-offer-id>|--latest] [--scope=<scope,…>] [--force] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]',
-      'station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]',
+      ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',
@@ -484,6 +490,9 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+    ],
+    detail: [
+      'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
     ],
   },
   'media-tools': {
@@ -522,13 +531,14 @@ const VERBS: Record<string, VerbSpec> = {
       'Read or change per-publisher telemetry tiers; manage telemetry producer tokens',
     usage: [
       'station telemetry status',
+      'station telemetry confirm [--tier lite|off]',
       'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
       'station telemetry producers revoke <name>',
     ],
-    actions: ['status', 'set', 'producers'],
+    actions: ['status', 'confirm', 'set', 'producers'],
     targets: true,
     group: 'Configuration',
     detail: [
@@ -684,6 +694,7 @@ const VERBS: Record<string, VerbSpec> = {
       'any denials configured for that Agent, as separate groups.',
       '',
       'create/update read JSON from --data=<json>, --file=<path>, or stdin.',
+      'Set tools.stationInstructions to false to turn off Station guidance for an Agent.',
     ],
   },
   chat: {
@@ -755,7 +766,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station sessions inspect <agent> <sessionId> <eventId> [--json]',
       'station sessions wait <sessionId> [--until=turn-settled|idle] [--after-cursor=<n>] [--timeout=<s>] [--json]',
       'station sessions digest <sessionId> [--turn-limit=<n>] [--cursor=<c>] [--json]',
-      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>] [--limit=<n>] [--json]',
+      'station sessions transcript <sessionId> [--around=<messageId>|--cursor=<c>|--from=start|end] [--limit=<n>] [--json]',
       'station sessions search <query...> [--continuation=<c>] [--json]',
     ],
     actions: [
@@ -802,6 +813,40 @@ const VERBS: Record<string, VerbSpec> = {
       '--project narrows to one Project you may view; --active-within keeps',
       'Sessions running a turn or active in that many minutes.',
       'Needs the Session reads from the station CLI Feature Preview.',
+    ],
+  },
+  milestones: {
+    group: 'Core Workspace',
+    summary:
+      'Follow turns that ended and chats that need you, across your chats',
+    targets: true,
+    usage: [
+      'station milestones --project=<slug> [--after=<cursor>] [--limit=<n>] [--json]',
+      'station milestones --project=<slug> --follow [--interval=<seconds>] [--after=<cursor>] [--json]',
+    ],
+    detail: [
+      'One line per milestone in one Project’s chats of your own: a turn',
+      'finished, was stopped or failed, or a chat needs a person. A Stop is',
+      'one line. Ids and times only; station sessions digest says what',
+      'happened. Only the Station’s operator reads it; any other credential',
+      'is refused.',
+      '  --project=<slug>     the Project to read (required)',
+      '  --after=<cursor>     continue from the cursor an earlier run printed;',
+      '                       without it a read starts from now',
+      '  --limit=<n>          at most n lines, 1 to 100 (default 50)',
+      '  --follow             ask again after --interval, printing what is found',
+      '  --interval=<seconds> pause between reads when caught up (1 to 3600, default 5)',
+      'It is a read you repeat: Station answers at once and holds nothing',
+      'open. It covers the events still in Station’s live record: a chat',
+      'archived before you read it is not in it, and a chat attached from',
+      'outside Station is not in it yet. --follow ends with Ctrl-C',
+      '(exit 130), or with one line and a non-zero exit when Station refuses,',
+      'a read takes over 30 seconds, an answer is not a page, or this Station',
+      'has no such route; it asks again only after a network failure, 408,',
+      '429 or a server error (not one that says who may read).',
+      'Needs the Milestone feed Feature Preview (Settings → Advanced →',
+      'Feature previews); with it off, or on a hosted Station, there is no',
+      'such route.',
     ],
   },
   board: {
@@ -896,6 +941,32 @@ const VERBS: Record<string, VerbSpec> = {
       'Requires an interactive terminal. For scripting use sessions/approvals/chat.',
     ],
   },
+  group: {
+    group: 'Core Workspace',
+    summary: 'Create, inspect, and supervise personal Station Session groups',
+    targets: true,
+    usage: [
+      'station group session-create --file=<group.json> [--json]',
+      'station group session-list [--after=<group>] [--include-context-sync] [--json]',
+      'station group session-get <group> [--include-context-sync] [--json]',
+      'station group session-run|session-cancel <group> [--json]',
+      'station group session-sync <group> --file=<sync.json> [--json]',
+    ],
+    actions: [
+      'session-create',
+      'session-list',
+      'session-get',
+      'session-run',
+      'session-cancel',
+      'session-sync',
+    ],
+    detail: [
+      'Requires the Session groups preview on a personal Station.',
+      'session-create records the plan. session-run and session-sync can spend provider credits.',
+      'Ctrl-C requests interruption. It does not establish provider termination.',
+      'Commands print terminal-safe JSON. Use session-get to inspect retained state.',
+    ],
+  },
   delegate: {
     group: 'Core Workspace',
     summary: 'Delegate tasks or continue conversations',
@@ -978,7 +1049,9 @@ const VERBS: Record<string, VerbSpec> = {
       'observation-lost (not a task failure), unknown, and interrupted,',
       'alongside the observed conversationId/currentSessionId.',
       '',
-      'decision (respond) is one of: accept, acceptForSession, decline, cancel.',
+      `decision (respond) is one of: ${terminalApprovalDecisions()
+        .map(({ decision }) => decision)
+        .join(', ')}.`,
       '',
       "An option key the target engine doesn't support (including a Station agent",
       'target) is rejected with an explicit error naming the option and target,',
@@ -1239,6 +1312,20 @@ const VERBS: Record<string, VerbSpec> = {
       'pass --start/--end/--user-id for a bounded query instead.',
     ],
   },
+  'setup-bundle': {
+    group: 'Core Workspace',
+    summary: 'Export, preview, and import portable Station setup',
+    targets: true,
+    actions: ['export', 'preview', 'import'],
+    detail: [
+      'station setup-bundle export <file.station-setup.json> --name=<name>',
+      '  Select records with --projects, --agents, --skills, and --schedules (comma-separated).',
+      'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
+      '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
+      'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
+    ],
+  },
   schedule: {
     group: 'Core Workspace',
     summary: 'Manage scheduled jobs and scheduler status',
@@ -1271,6 +1358,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station automation deliveries [--limit=<1-200>]',
       'station automation episodes [--limit=<1-200>]',
       'station automation retry-episode <rule-id> <episode-id>',
+      'station automation answer-step <run-id> <wait-id> <choice-id>',
       'station automation sources',
       'station automation source-create --data=<json>|--file=<path>',
       'station automation source-enable <source-id> [--expected-fingerprint=<sha256>]',
@@ -1291,6 +1379,9 @@ const VERBS: Record<string, VerbSpec> = {
       'in observe mode. enable/source-enable/rule-update read the current',
       'configuration fingerprint unless you pin one. retry-episode gives an',
       'exhausted episode exactly one more attempt under the current rule.',
+      'answer-step records your choice at a waiting run’s question; the Task',
+      'shows the run id, the question’s wait id and the choices (Automation',
+      'steps preview). An answer naming an earlier question is refused.',
     ],
   },
   runs: {
@@ -1433,6 +1524,15 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Manage voice session status and lifecycle',
     targets: true,
     actions: ['status', 'agent', 'create-session', 'delete-session'],
+  },
+  storage: {
+    group: 'Lifecycle',
+    summary: 'Report Station database sizes and growth as JSON',
+    usage: ['station storage'],
+    targets: true,
+    detail: [
+      'Requires operator access and the Database storage report preview.',
+    ],
   },
   doctor: {
     group: 'Setup',

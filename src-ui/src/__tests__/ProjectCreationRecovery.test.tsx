@@ -79,12 +79,6 @@ function Harness({
     isOpen: true,
     derivedSlug: empty ? '' : draft.slug,
     normalizedDirectory: empty ? '' : draft.workingDirectory,
-    starterLayoutId:
-      startIntent === 'knowledge'
-        ? null
-        : empty
-          ? 'builtin:review'
-          : 'builtin:coding',
     startIntent,
     onComplete: complete,
   });
@@ -267,9 +261,25 @@ test('lost creation and starter responses recover after remount without duplicat
       throw new Error(`Unexpected fixture request: ${url}`);
     }),
   );
+  // New Project no longer offers a starter layout, but a setup an earlier build
+  // saved still carries its choice and must apply it exactly once.
+  localStorage.setItem(
+    storageKey(),
+    JSON.stringify({
+      requestId: '3a7c1d5e-5b0f-4f2e-9d46-8f1e6a2b7c90',
+      draft,
+      starterLayoutId: 'builtin:coding',
+      startIntent: 'workspace',
+    }),
+  );
   const first = mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await screen.findByText('Saved creation');
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Continue' }).matches(':disabled'),
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(projectPosts).toBe(1));
   expect(localStorage.getItem(storageKey())).toContain(requestId);
   await waitFor(() =>
@@ -416,8 +426,6 @@ test('a successful first response clears the saved request before completion', a
         return response({ available: true });
       if (url === 'http://station.test/api/projects' && init?.method === 'POST')
         return response({ id: 'original', name: draft.name, slug: draft.slug });
-      if (url === 'http://station.test/api/projects/research/layouts/apply')
-        return response({ id: 'layout', slug: 'coding' });
       if (url.startsWith('http://station.test/api/projects/creation-requests/'))
         return response(undefined, 404);
       throw new Error(`Unexpected fixture request: ${url}`);
@@ -426,7 +434,7 @@ test('a successful first response clears the saved request before completion', a
   const view = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(view.complete).toHaveBeenCalledWith('research', 'coding'),
+    expect(view.complete).toHaveBeenCalledWith('research', undefined),
   );
   expect(localStorage.getItem(storageKey())).toBeNull();
 });
@@ -445,15 +453,13 @@ test('a Station predating the capability endpoint keeps the ordinary create prot
         received = JSON.parse(String(init.body));
         return response({ id: 'legacy', slug: draft.slug });
       }
-      if (url === 'http://station.test/api/projects/research/layouts/apply')
-        return response({ id: 'legacy-layout', slug: 'coding' });
       throw new Error(`Unexpected fixture request: ${url}`);
     }),
   );
   const view = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() =>
-    expect(view.complete).toHaveBeenCalledWith('research', 'coding'),
+    expect(view.complete).toHaveBeenCalledWith('research', undefined),
   );
   expect(received).toEqual(draft);
   expect(localStorage.getItem(storageKey())).toBeNull();

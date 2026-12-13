@@ -9,6 +9,10 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import {
+  CHAT_RETURN_HINT,
+  CHAT_RETURN_OPTIONS,
+} from '../../lib/composerReturnKey';
+import {
   ANSWER_DELIVERY_OPTIONS,
   type AnswerDeliveryMode,
   answerDeliveryModeOf,
@@ -127,15 +131,13 @@ export function ChatSettingsPanel({
             )
           }
         >
-          <option value="auto">
-            Automatic (desktop sends, touch adds a line)
-          </option>
-          <option value="send">Return sends</option>
-          <option value="newline">Return inserts a new line</option>
+          {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
-        <p className="chat-settings-modal__hint">
-          Shift+Return adds a line. Ctrl/Cmd+Return sends.
-        </p>
+        <p className="chat-settings-modal__hint">{CHAT_RETURN_HINT}</p>
       </div>
 
       <fieldset className="chat-settings-modal__section">
@@ -333,27 +335,32 @@ export function ChatSettingsPanel({
         </fieldset>
       )}
 
-      {developerToolsEnabled && onReplayConversation ? (
+      {developerToolsEnabled &&
+      (onReplayConversation || replayCaptureSource) ? (
         <fieldset className="chat-settings-modal__section">
           <legend className="chat-settings-modal__label">Event replay</legend>
           <ReplayCaptureControls
             source={replayCaptureSource}
             onOpen={onClose}
           />
-          <button
-            type="button"
-            className="chat-settings-modal__btn"
-            onClick={() => {
-              onReplayConversation();
-              onClose();
-            }}
-          >
-            Step through this chat
-          </button>
-          <p className="chat-settings-modal__hint">
-            Opens a copy of this chat and plays its recorded events one at a
-            time. The live chat isn't changed.
-          </p>
+          {onReplayConversation && (
+            <>
+              <button
+                type="button"
+                className="chat-settings-modal__btn"
+                onClick={() => {
+                  onReplayConversation();
+                  onClose();
+                }}
+              >
+                Step through this chat
+              </button>
+              <p className="chat-settings-modal__hint">
+                Opens a copy of this chat and plays its recorded events one at a
+                time. The live chat isn't changed.
+              </p>
+            </>
+          )}
         </fieldset>
       ) : null}
 

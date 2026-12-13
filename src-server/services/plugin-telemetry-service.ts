@@ -550,6 +550,9 @@ export class PluginTelemetryService {
         if (
           !state.previous ||
           state.previous.day !== yesterday ||
+          !Object.values(state.previous.counts).some(
+            (event) => event.count > 0,
+          ) ||
           state.attempted === today ||
           state.reported === yesterday
         )

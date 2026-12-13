@@ -176,6 +176,54 @@ describe('selectHelpPromptTarget', () => {
     },
   );
 
+  describe('with a preferred Agent', () => {
+    const codexConnection: ConnectionConfig = {
+      ...readyConnection,
+      id: 'codex',
+      type: 'acp',
+      name: 'Codex',
+    } as any;
+    const codex: AgentData = {
+      slug: 'codex',
+      name: 'Codex',
+      execution: { agentConnectionId: 'codex' },
+    } as any;
+
+    test('the Assistant still wins when it can start', () => {
+      expect(
+        selectHelpPromptTarget({
+          agents: [codex, kiro, station],
+          agentConnections: [
+            codexConnection,
+            kiroConnection,
+            stationConnection,
+          ],
+          preferredAgentSlug: 'kiro-cli',
+        }),
+      ).toEqual(station);
+    });
+
+    test('when the Assistant cannot start, the preferred Agent is chosen over one listed first', () => {
+      expect(
+        selectHelpPromptTarget({
+          agents: [codex, kiro],
+          agentConnections: [codexConnection, kiroConnection],
+          preferredAgentSlug: 'kiro-cli',
+        }),
+      ).toEqual(kiro);
+    });
+
+    test('a preferred Agent that cannot start falls back to the first that can', () => {
+      expect(
+        selectHelpPromptTarget({
+          agents: [codex, kiro],
+          agentConnections: [codexConnection],
+          preferredAgentSlug: 'kiro-cli',
+        }),
+      ).toEqual(codex);
+    });
+  });
+
   test('has no target when neither the Assistant nor any other Agent can start a chat', () => {
     expect(
       selectHelpPromptTarget({

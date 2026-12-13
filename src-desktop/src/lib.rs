@@ -9,6 +9,8 @@ mod bundled_server_state;
 mod channel_ports_generated;
 #[cfg(not(mobile))]
 mod desktop_companion;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+mod desktop_discovery;
 #[cfg(not(mobile))]
 mod desktop_installation;
 #[cfg(not(mobile))]
@@ -68,6 +70,8 @@ mod ssh_launcher;
 mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
+#[cfg(target_os = "windows")]
+mod windows_frame;
 mod windows_path_trust;
 
 #[cfg(not(mobile))]
@@ -99,14 +103,13 @@ use std::{
     net::{SocketAddr, TcpStream},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+#[cfg(all(not(mobile), not(target_os = "windows")))]
+use tauri::webview::{DownloadEvent, NewWindowResponse};
 #[cfg(not(mobile))]
 use tauri::Emitter;
 use tauri::{ipc::Channel, AppHandle, State};
 #[cfg(not(mobile))]
-use tauri::{
-    webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
-    Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-};
+use tauri::{webview::PageLoadEvent, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 #[cfg(not(mobile))]
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_opener::OpenerExt;
@@ -414,6 +417,8 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
 const STATION_CREDENTIAL_SERVICE: &str = "io.kontourai.station";
 #[cfg(not(mobile))]
 const NODE_BRIDGE_TIMEOUT: &str = "Station’s local helper did not respond in time. Exit and try again; if this continues, review the desktop logs.";
+#[cfg(not(mobile))]
+const DESKTOP_PROCESS_IDENTITY_FAILURE: &str = "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station. Your Station folder should be kept intact.";
 #[cfg(not(mobile))]
 const NODE_RUNTIME_FAILURE: &str = "Station’s built-in Node component could not start. Reinstall Station; your data was not changed.";
 const EMPTY_STATION_PROFILE_STORE: &str =
@@ -733,6 +738,25 @@ struct NativePairingExchangeError {
     error: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NativePairingMismatchReceipt {
+    error: NativePairingDenial,
+    reason: NativePairingDenialReason,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenial {
+    RequestDenied,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum NativePairingDenialReason {
+    MatchMismatch,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NativePairingExchangeSuccess {
@@ -761,6 +785,8 @@ struct NativePairingExchangeFailure {
     ok: bool,
     status: u16,
     error: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<NativePairingDenialReason>,
 }
 
 #[derive(Serialize)]
@@ -5680,11 +5706,23 @@ fn pairing_error_code(raw: &str) -> String {
 }
 
 fn sanitized_pairing_error(status: u16, raw: &str) -> NativePairingExchangeResult {
-    let error = pairing_error_code(raw);
+    let mismatch = if status == 403 {
+        serde_json::from_str::<NativePairingMismatchReceipt>(raw).ok()
+    } else {
+        None
+    };
+    let (error, reason) = match mismatch {
+        Some(NativePairingMismatchReceipt {
+            error: NativePairingDenial::RequestDenied,
+            reason,
+        }) => ("request_denied".to_string(), Some(reason)),
+        None => (pairing_error_code(raw), None),
+    };
     NativePairingExchangeResult::Failure(NativePairingExchangeFailure {
         ok: false,
         status,
         error,
+        reason,
     })
 }
 
@@ -6507,7 +6545,10 @@ fn profile_lock_birth_with_current_process_cache(
 }
 
 #[cfg(not(mobile))]
-fn native_profile_lock_birth(app: &AppHandle, pid: u32) -> Result<Option<String>, String> {
+fn native_profile_lock_birth<R: Runtime>(
+    app: &AppHandle<R>,
+    pid: u32,
+) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
         let resource_dir = desktop_runtime_resource_dir(app)
@@ -6525,7 +6566,9 @@ fn profile_lock_birth_observation(
         Ok(birth) => Ok(Some(birth)),
         Err(RegistryBridgeFailure::Invocation) => Err(NODE_RUNTIME_FAILURE.into()),
         Err(RegistryBridgeFailure::Timeout) => Err(NODE_BRIDGE_TIMEOUT.into()),
-        Err(RegistryBridgeFailure::Protocol) if pid == std::process::id() => Err("Station could not verify its own process identity. Check the desktop log before changing the data folder.".into()),
+        Err(RegistryBridgeFailure::Protocol) if pid == std::process::id() => {
+            Err(DESKTOP_PROCESS_IDENTITY_FAILURE.into())
+        }
         Err(_) => Ok(None),
     }
 }
@@ -9650,12 +9693,11 @@ fn discover_local_browser_preview_target(
 /// handle, geometry, cookie store, or renderer-health fact is persisted.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn open_local_browser_preview_window(
+async fn open_local_browser_preview_window(
     app: AppHandle,
     request: NativeBrowserPreviewWindowRequest,
-    grants: State<'_, NativeBrowserPreviewGrants>,
 ) -> NativeBrowserPreviewWindowResponse {
-    let grant_store = grants.inner().clone();
+    let grant_store = app.state::<NativeBrowserPreviewGrants>().inner().clone();
     let grant =
         match consume_browser_preview_grant(&request.grant_id, SystemTime::now(), &grant_store) {
             Ok(grant) => grant,
@@ -9664,6 +9706,10 @@ fn open_local_browser_preview_window(
     let session_id = request.grant_id;
     let label = format!("browser-preview-{session_id}");
     let origin = grant.target_origin.clone();
+    #[cfg(target_os = "windows")]
+    let response =
+        windows_frame::build_browser_preview_window(&app, &label, grant.target.clone(), origin);
+    #[cfg(not(target_os = "windows"))]
     let response =
         WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(grant.target.clone()))
             .title("Station Browser Preview")
@@ -9706,7 +9752,7 @@ fn open_local_browser_preview_window(
 /// all transient; this command deliberately writes no native state.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn open_workspace_pane_pop_out(
+async fn open_workspace_pane_pop_out(
     app: AppHandle,
     request: NativeWorkspacePanePopOutRequest,
 ) -> Result<(), String> {
@@ -9716,6 +9762,7 @@ fn open_workspace_pane_pop_out(
     let label = format!("workspace-pane-pop-out-{}", uuid::Uuid::new_v4());
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Station workspace pane")
+        .decorations(!cfg!(target_os = "windows"))
         .initialization_script(format!(
             "window.history.replaceState(null, '', {route_json});"
         ))
@@ -10037,11 +10084,18 @@ fn execute_registry_bridge_command(
         let _ = stdout_reader.join();
         return Err(error);
     }
-    // All bridge operations use the same bounded parent watchdog. A killed
-    // preparation child leaves a v2 birth-aware profile lock that its next
-    // acquisition can safely reclaim immediately.
-    const BRIDGE_TIMEOUT: Duration = Duration::from_secs(10);
-    let status = match wait_for_registry_bridge_child(&mut child, operation, BRIDGE_TIMEOUT) {
+    // Parent identity probes may need the shared Windows cold-start schedule
+    // (10s + 250ms + 20s). Other operations retain the ordinary watchdog.
+    let timeout = if cfg!(target_os = "windows")
+        && matches!(
+            operation,
+            "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
+        ) {
+        Duration::from_secs(35)
+    } else {
+        Duration::from_secs(10)
+    };
+    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout) {
         Ok(status) => status,
         Err(error) => {
             // The waiter reaps on every error path. Keep this explicit before
@@ -10220,13 +10274,13 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     not(mobile),
     not(all(target_os = "linux", feature = "appimage-runtime"))
 ))]
-fn desktop_runtime_resource_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
+fn desktop_runtime_resource_dir<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
     // Windows verbatim paths are not accepted by Node's module resolver.
     Ok(dunce::simplified(&app.path().resource_dir()?).to_path_buf())
 }
 
 #[cfg(all(target_os = "linux", feature = "appimage-runtime"))]
-fn desktop_runtime_resource_dir(_app: &AppHandle) -> tauri::Result<PathBuf> {
+fn desktop_runtime_resource_dir<R: Runtime>(_app: &AppHandle<R>) -> tauri::Result<PathBuf> {
     Ok(appimage_runtime_resource_dir(
         &tauri::utils::platform::current_exe()?,
     )?)
@@ -10419,6 +10473,10 @@ fn build_sidecar_command(
         .env_remove("NODE_COMPILE_CACHE")
         .env("STATION_HOST", "127.0.0.1")
         .env("STATION_STDOUT_HANDSHAKE", "1")
+        // The sidecar publishes and removes `runtime/active-local.json`
+        // itself, so `station environment offer` and other CLI commands find
+        // this Station the way they find one `station start` launched (#6048).
+        .env("STATION_PUBLISH_ACTIVE_LOCAL", "1")
         // Only the handshake line is read from stdout; every other line is
         // discarded. Pretty-printed logs there cost CPU per line, and a pipe
         // left full after this process dies wedges the server's exit hooks
@@ -13377,6 +13435,11 @@ fn desktop_home_preparation_failure_copy(detail: &str) -> (&'static str, &'stati
         ("Station’s built-in Node component could not start", "Reinstall Station to repair its built-in Node component. Your Station data was not changed.")
     } else if detail.contains(NODE_BRIDGE_TIMEOUT) {
         ("Station’s local helper timed out", NODE_BRIDGE_TIMEOUT)
+    } else if detail.contains(DESKTOP_PROCESS_IDENTITY_FAILURE) {
+        (
+            "Station could not verify its desktop process",
+            DESKTOP_PROCESS_IDENTITY_FAILURE,
+        )
     } else {
         ("Station could not validate its home folder", "Station could not validate its data folder. Review the detail below, correct the folder problem without deleting data, then launch Station again.")
     }
@@ -13397,7 +13460,7 @@ fn exit_desktop_home_preparation_failure(
     let app_handle = app.clone();
     app.dialog()
         .message(format!(
-            "No local backend was started.\n\n{}",
+            "Desktop startup stopped before connecting to a local backend.\n\n{}",
             desktop_failure_body(message, detail)
         ))
         .title(title)
@@ -15092,6 +15155,20 @@ pub fn run() {
     let (log_level, invalid_log_level) =
         resolve_desktop_log_level(std::env::var("STATION_DESKTOP_LOG_LEVEL").ok());
     let context = tauri::generate_context!();
+    #[cfg(target_os = "windows")]
+    let context = {
+        let mut context = context;
+        // Channel overlays can replace app.windows after the platform config is applied.
+        for window in &mut context.config_mut().app.windows {
+            window.decorations = false;
+            window.shadow = true;
+            if window.label == "main" {
+                // Keep the narrow toolbar actions clear of the caption buttons.
+                window.min_width = Some(window.min_width.unwrap_or_default().max(440.0));
+            }
+        }
+        context
+    };
 
     #[cfg(not(mobile))]
     if let Err(error) =
@@ -15251,6 +15328,13 @@ If a stable instance is running, this launch will focus its window and exit.",
         }
     }));
 
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("station-windows-frame")
+            .on_window_ready(|window| windows_frame::configure_window(&window))
+            .build(),
+    );
+
     #[cfg(not(mobile))]
     let builder = builder.plugin(
         tauri::plugin::Builder::<tauri::Wry>::new("station-plugin-capability")
@@ -15334,6 +15418,12 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = builder.plugin(tauri_plugin_station_agent_activity::init());
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_station_discovery::init());
+    // Windows and macOS desktop browse only after the selected authorized
+    // Station admits its default-off `desktop-nearby` Feature Preview.
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_station_discovery::init(
+        desktop_discovery::admitted,
+    ));
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_station_media_intake::init());
     // iOS-only, with its own capability file (ios-fold.json) for the same
@@ -15356,12 +15446,6 @@ If a stable instance is running, this launch will focus its window and exit.",
     let builder = builder
         .manage(NativeStartupBootstrap::default())
         .manage(desktop_companion::DesktopCompanion::default())
-        .menu(desktop_companion::desktop_menu)
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == desktop_companion::QUIT_MENU_ID {
-                desktop_companion::request_quit(app);
-            }
-        })
         .manage(desktop_companion::BackgroundTray(AtomicBool::new(
             desktop_companion::background_arguments(&std::env::args().collect::<Vec<_>>()),
         )))
@@ -15373,7 +15457,15 @@ If a stable instance is running, this launch will focus its window and exit.",
         .manage(ssh_launcher::SshLaunches::default());
 
     #[cfg(not(mobile))]
-    let builder = builder.invoke_handler(tauri::generate_handler![
+    let builder = desktop_companion::with_desktop_menu(builder);
+
+    #[cfg(not(mobile))]
+    let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        desktop_companion::station_desktop_quit,
+        #[cfg(target_os = "linux")]
+        desktop_companion::station_desktop_open_devtools,
+        #[cfg(target_os = "windows")]
+        windows_frame::station_windows_maximize_hit_target,
         native_capability_report,
         ios_network_path::station_native_network_path,
         native_relay_redemption::station_native_device_binding_candidate,
@@ -15478,7 +15570,25 @@ If a stable instance is running, this launch will focus its window and exit.",
         desktop_update::desktop_update_install,
         desktop_update::desktop_update_set_policy,
         html_reply_protocol::station_html_reply_stage
-    ]);
+    ];
+    #[cfg(not(mobile))]
+    let builder = builder.invoke_handler(move |invoke: tauri::ipc::Invoke<tauri::Wry>| {
+        let webview = invoke.message.webview();
+        if webview.label().starts_with("browser-preview-") {
+            let chrome = webview.label().starts_with("browser-preview-chrome-");
+            let caption_command = matches!(
+                invoke.message.command(),
+                "station_windows_maximize_hit_target" | "station_desktop_quit"
+            );
+            if !chrome || !caption_command {
+                invoke
+                    .resolver
+                    .reject("Station commands are unavailable in Browser Preview");
+                return true;
+            }
+        }
+        desktop_invoke_handler(invoke)
+    });
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         native_capability_report,
@@ -17809,6 +17919,40 @@ mod tests {
         );
     }
 
+    #[cfg(all(not(mobile), windows))]
+    #[test]
+    fn registry_bridge_allows_cold_parent_identity_but_bounds_ordinary_operations() {
+        fn delayed_response() -> Command {
+            let mut command = Command::new(crate::windows_path_trust::powershell_path().unwrap());
+            command
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    r#"[Console]::In.ReadToEnd() | Out-Null; Start-Sleep -Seconds 11; [Console]::Out.Write('{"ok":true}')"#,
+                ])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            apply_no_window(&mut command);
+            command
+        }
+        let response = execute_registry_bridge_command(
+            delayed_response(),
+            "profileLockIdentity",
+            serde_json::json!({}),
+        )
+        .expect("a cold parent identity response can arrive after the ordinary 10s watchdog");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&response).unwrap(),
+            serde_json::json!({"ok": true})
+        );
+        assert!(matches!(
+            execute_registry_bridge_command(delayed_response(), "read", serde_json::json!({})),
+            Err(RegistryBridgeFailure::Timeout)
+        ));
+    }
+
     #[cfg(not(mobile))]
     #[test]
     fn preparation_watchdog_is_unconditional_and_output_stays_bounded() {
@@ -20067,6 +20211,7 @@ mod tests {
             ("STATION_HOME", "/home/example/.station-nightly"),
             ("STATION_HOST", "127.0.0.1"),
             ("STATION_STDOUT_HANDSHAKE", "1"),
+            ("STATION_PUBLISH_ACTIVE_LOCAL", "1"),
             ("STATION_STDOUT_LOGS", "0"),
             ("STATION_INSTANCE_ID", "desktop-sidecar-nightly"),
             ("STATION_BOOT_ID", "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111"),
@@ -20086,6 +20231,41 @@ mod tests {
         );
         assert!(command_station_script_path(&context.resource_dir)
             .ends_with("dist-server/command-station.js"));
+    }
+
+    /// #6048: the Wi-Fi listener is the server's own saved setting
+    /// (`lanListenerEnabled`), read from the home. It adds listeners beside
+    /// the loopback one; it never moves the sidecar off loopback, so a home
+    /// that turned it on still gets exactly `STATION_HOST=127.0.0.1` and no
+    /// other bind address.
+    #[cfg(not(mobile))]
+    #[test]
+    fn sidecar_listener_stays_loopback_when_the_home_accepts_wifi_connections() {
+        let temp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(temp.path().join("config")).unwrap();
+        std::fs::write(
+            temp.path().join("config/app.json"),
+            r#"{"lanListenerEnabled":true,"lanDiscoveryEnabled":true}"#,
+        )
+        .unwrap();
+        let mut context = sample_sidecar_context(None);
+        context.station_home = temp.path().into();
+        let command =
+            build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
+        let env = command_env(&command);
+        let hosts: Vec<_> = env
+            .iter()
+            .filter(|(name, _)| name.contains("HOST"))
+            .collect();
+        assert_eq!(
+            hosts,
+            vec![&("STATION_HOST".to_string(), Some("127.0.0.1".to_string()))],
+            "the sidecar's only bind address is loopback"
+        );
+        assert!(
+            !env.iter().any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
+        );
     }
 
     #[cfg(not(mobile))]
@@ -23408,6 +23588,27 @@ mod tests {
     }
 
     #[test]
+    fn native_pairing_mismatch_reason_is_valid_only_on_denial() {
+        let mismatch = r#"{"error":"request_denied","reason":"match_mismatch"}"#;
+        let value = serde_json::to_value(sanitized_pairing_error(403, mismatch)).unwrap();
+        assert_eq!(value["error"], "request_denied");
+        assert_eq!(value["reason"], "match_mismatch");
+        for (status, body) in [
+            (409, mismatch),
+            (403, r#"{"error":"request_denied","reason":"other"}"#),
+            (403, r#"{"error":"request_denied","reason":null}"#),
+            (
+                403,
+                r#"{"error":"invalid_request","reason":"match_mismatch"}"#,
+            ),
+        ] {
+            let value = serde_json::to_value(sanitized_pairing_error(status, body)).unwrap();
+            assert_eq!(value["error"], "pairing_exchange_failed");
+            assert!(value.get("reason").is_none());
+        }
+    }
+
+    #[test]
     fn pairing_error_code_extracts_only_a_well_formed_snake_case_code() {
         assert_eq!(
             pairing_error_code(r#"{"error":"local_grant_forbidden"}"#),
@@ -24040,11 +24241,15 @@ mod tests {
         assert_eq!(title, "Station’s built-in Node component could not start");
         assert!(message.contains("Reinstall Station"));
         assert!(!message.contains("folder problem"));
-        assert!(profile_lock_birth_observation(
+        let identity = profile_lock_birth_observation(
             std::process::id(),
-            Err(RegistryBridgeFailure::Protocol)
+            Err(RegistryBridgeFailure::Protocol),
         )
-        .is_err());
+        .unwrap_err();
+        let (title, message) = desktop_home_preparation_failure_copy(&identity);
+        assert_eq!(title, "Station could not verify its desktop process");
+        assert!(message.contains("relaunch Station"));
+        assert!(!message.contains("folder problem"));
         for refusal in [
             RegistryBridgeFailure::Protocol,
             RegistryBridgeFailure::Untrusted,

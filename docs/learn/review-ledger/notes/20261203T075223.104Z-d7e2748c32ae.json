@@ -1,0 +1,7 @@
+{
+  "revision": "7bc72de85bbb4263c3e1c0d27e0138f43bca438e",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Added the stationName row (1-64 characters, one printable line, default the computer's name, operator-only, lockable by managed policy). Checked it against the registry entry, app.schema.json, the config route's operator check and devicePresentation.stationName.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/ssh/device-pairing-service.ts"]}
+  ]
+}

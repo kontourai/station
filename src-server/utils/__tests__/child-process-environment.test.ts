@@ -68,6 +68,18 @@ describe('childProcessEnvironment', () => {
     expect(env).not.toHaveProperty('STATION_SERVICE_LAUNCHER');
   });
 
+  it('does not pass the desktop sidecar discovery request to a child: a Station started from its terminal does not publish as the sidecar', () => {
+    expect(
+      scrubBootInternalSecrets({
+        STATION_PUBLISH_ACTIVE_LOCAL: '1',
+        KEEP: 'yes',
+      }),
+    ).toEqual({ KEEP: 'yes' });
+    expect(
+      childProcessEnvironment({ STATION_PUBLISH_ACTIVE_LOCAL: '1' }),
+    ).not.toHaveProperty('STATION_PUBLISH_ACTIVE_LOCAL');
+  });
+
   it('does not pass the process supervisor generation markers to a child: a Station started there does not believe it is a forked generation', () => {
     // Literal names, pinned independently of the protocol constants.
     const markers = {

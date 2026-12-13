@@ -1,0 +1,13 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The only change widens the native Nearby provider registration from mobile and Windows Tauri hosts to include macOS. Checked citing pages: their theming, layout and frontend-pattern claims do not describe that registration gate.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The only change widens the native Nearby provider registration from mobile and Windows Tauri hosts to include macOS. Checked citing pages: their theming, layout and frontend-pattern claims do not describe that registration gate.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"The only change widens the native Nearby provider registration from mobile and Windows Tauri hosts to include macOS. Checked citing pages: their theming, layout and frontend-pattern claims do not describe that registration gate.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The only change widens the native Nearby provider registration from mobile and Windows Tauri hosts to include macOS. Checked citing pages: their theming, layout and frontend-pattern claims do not describe that registration gate.","inputs":["src-ui/src/platform/PlatformProfileContext.tsx"]}
+  ]
+}

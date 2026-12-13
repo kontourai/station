@@ -59,7 +59,10 @@ export async function runBrowserCookieAdoptionScenario(
     requestPath: '/.well-known/station/v1/pairing/request',
     ...offer,
   });
-  await station.confirmBrowserCookieRequest(request.requestId);
+  await station.confirmBrowserCookieRequest(
+    request.requestId,
+    request.matchNumber,
+  );
   const exchange = await page.evaluate(browserExchangeCookieDevice, {
     apiBase,
     exchangePath: '/.well-known/station/v1/pairing/exchange',
@@ -311,7 +314,10 @@ export async function runBrowserAccountScenario(
     { offerId: replacementOffer.offerId, proof: replacementOffer.challenge },
   );
   assert.equal(replacementRequest.status, 202);
-  await accountStation.confirmBoundDevice(replacementRequest.body.requestId);
+  await accountStation.confirmBoundDevice(
+    replacementRequest.body.requestId,
+    replacementRequest.body.matchNumber,
+  );
   const boundDevice = await accountStation.exchangeBoundDevice(
     replacementOffer,
     replacementRequest.body.requestId,

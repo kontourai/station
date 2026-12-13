@@ -5,7 +5,7 @@ import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
- * The Sheet gestures device preview on a real `ResponsiveDialogSurface`,
+ * The phone sheet's drag handle on a real `ResponsiveDialogSurface`,
  * laid out by the production stylesheet in Chromium at phone width and driven
  * by real pointer input. jsdom has no layout, so it cannot see whether the
  * handle sits on the panel's top edge, whether the panel actually grows to
@@ -41,7 +41,7 @@ const fixture = `
         layer="dialog"
         ariaLabel="Fixture sheet"
         role={params.has('alert') ? 'alertdialog' : 'dialog'}
-        sheetGesture={!params.has('optout')}
+        sheetGesture={params.has('optout') ? false : params.has('optin') ? true : undefined}
         onClose={() => { setCloses(n => n + 1); if (!refuse) setOpen(false); }}
         overlayClassName="fixture-overlay"
         panelClassName="fixture-panel">
@@ -223,11 +223,14 @@ describe('sheet gesture preview', () => {
     expect(state.panel?.height).toBeCloseTo(300, 0);
   });
 
-  test('no handle with the preview off, on an alertdialog, or for a consumer that opts out', async () => {
+  test('the handle works without the preview, defaults off for alerts and respects explicit choices', async () => {
     await mount('off');
-    expect((await geometry()).handle).toBeNull();
+    expect((await geometry()).handle).not.toBeNull();
     await mount('alert');
     expect((await geometry()).handle).toBeNull();
+    // The approval sheet deliberately keeps its handle during confirmation.
+    await mount('alert&optin');
+    expect((await geometry()).handle).not.toBeNull();
     await mount('optout');
     expect((await geometry()).handle).toBeNull();
   });

@@ -1,0 +1,21 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Copy-only change (Model connection setup becomes Provider setup); the form's fields, checks and save behaviour are unchanged. Searched the citing pages for the old heading: none quote it.","inputs":["src-ui/src/views/provider-settings/ProviderConnectionForm.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked against the runtime cold-start test change: it only splits the boot priming case in two and bounds its waits. The telemetry disclosure cases in that file, which this reference cites, are untouched.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}

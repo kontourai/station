@@ -1,0 +1,7 @@
+{
+  "revision": "5b754edb07cb99523a26561a52c6d161a5f8fb03",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked the host-reachability preview row against runtime-routes.ts after #6074: reachability now reads only Station-owned Serve origins (resolveOwned) and a typed pairing address gets a separate same-Station check; the row's claims (why-not-reachable diagnosis, first free HTTPS port, address answers as this Station, Stop sharing, operator-only, no Funnel) still hold.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

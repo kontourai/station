@@ -1,0 +1,7 @@
+{
+  "revision": "4814b35db59d2f8a4ea67a9de746c0e6a4370bcc",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Updated only Home row to describe executed held-layout continuation coverage and its browser-fixture limitation. Checked passing fixed/positive control, intended pre-fix URL failure and restored pass at ff9a94334. The existing broad desktop priorities test has stale row/setup selectors and failed before its target action; it is not counted as new qualification.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

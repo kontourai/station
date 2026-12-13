@@ -1,0 +1,7 @@
+{
+  "revision": "47c02b045b4d92278f03e766f59fa7a43ce4a996",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Koffi moved to 3.3.8. Diffed the 3.3.7 and 3.3.8 tarballs: same top-level layout (src/koffi loader, lib, vendor, doc) and the same platform-package scheme, so the Windows-only staging and the pruning to metadata and license elsewhere still apply. Tauri and Flow Agents version moves don't affect this doc's claims.","inputs":["docs/guides/desktop-build.md","package.json#/dependencies/@kontourai~1flow-agents","package.json#/dependencies/@tauri-apps~1api","package.json#/dependencies/@tauri-apps~1plugin-notification","package.json#/devDependencies/@tauri-apps~1cli","pnpm-lock.yaml#/packages/koffi@3.3.7","pnpm-lock.yaml#/packages/koffi@3.3.8"]}
+  ]
+}

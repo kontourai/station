@@ -95,6 +95,25 @@ describe('native pairing transport', () => {
     });
   });
 
+  test.each([
+    [403, 'request_denied', 'match_mismatch', 'match_mismatch'],
+    [403, 'request_denied', undefined, undefined],
+    [403, 'request_denied', 'other_reason', undefined],
+    [403, 'invalid_request', 'match_mismatch', undefined],
+    [409, 'request_denied', 'match_mismatch', undefined],
+  ])(
+    'interprets native denial receipts for status %i and error %s',
+    async (status, error, reason, expected) => {
+      bridge.invoke.mockResolvedValue({ ok: false, status, error, reason });
+
+      const exchange = nativePairingExchangeTransport(input);
+      await expect(exchange).rejects.toMatchObject({ status, code: error });
+      if (expected)
+        await expect(exchange).rejects.toHaveProperty('reason', expected);
+      else await expect(exchange).rejects.not.toHaveProperty('reason');
+    },
+  );
+
   /**
    * archive#1818 — the parity gap the owner's follow-up flagged: a
    * rejected `invoke('station_native_pairing_exchange')` (Rust's

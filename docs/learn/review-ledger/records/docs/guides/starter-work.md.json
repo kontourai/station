@@ -136,7 +136,11 @@
 
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx",
 
-    "src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"
+    "src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx",
+
+    "src-ui/src/components/home/FoundEngines.tsx",
+
+    "src-ui/src/views/settings/AboutYouSettings.tsx"
   ],
 
   "checks": [

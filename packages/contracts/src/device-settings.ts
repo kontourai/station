@@ -77,7 +77,18 @@ export const NOTIFICATION_SOUND_VALUES = [
  */
 export const INBOX_SCOPE_CURRENT_PROJECT = 'current-project';
 
+export const INBOX_STATUSES = [
+  'All statuses',
+  'Needs attention',
+  'Running',
+  'Waiting',
+  'Open',
+  'Finished',
+] as const;
+export type InboxStatusFilter = (typeof INBOX_STATUSES)[number];
+
 export const INBOX_SECTION_IDS = [
+  'pinned',
   'needsYou',
   'running',
   'open',
@@ -91,6 +102,7 @@ export type InboxSectionId = (typeof INBOX_SECTION_IDS)[number];
 
 export interface InboxSectionsState {
   order?: InboxSectionId[];
+  pinned?: boolean;
   snoozed: boolean;
   earlier: boolean;
   needsYou?: boolean;
@@ -314,7 +326,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 /**
  * Interface density (#4692). `comfortable`, the default, reads at a 13px base;
- * `compact` keeps the 12px sizes Station used before. Applied as
+ * `compact` reads at a 12.5px base with 12px detail text. Applied as
  * `data-density` on the document root (src-ui/src/lib/display-preferences.ts).
  */
 export type DensityPreference = 'comfortable' | 'compact';
@@ -322,6 +334,32 @@ export const DENSITY_PREFERENCES = [
   'comfortable',
   'compact',
 ] as const satisfies readonly DensityPreference[];
+
+/**
+ * Interface text size, a percentage of the type scale. 100 is the scale as
+ * designed; every `--st-*` size role multiplies by `percent / 100` (applied as
+ * `--st-font-scale` on the document root, src-ui/src/lib/display-preferences.ts).
+ * Per device: a size that suits one screen is not another's. The settings page
+ * offers {@link TEXT_SIZE_STEPS}; the stored value may be any whole percent in
+ * range, so an import or a later control is not refused for a step this
+ * client does not list.
+ */
+export const TEXT_SIZE_DEFAULT = 100;
+export const TEXT_SIZE_MIN = 85;
+export const TEXT_SIZE_MAX = 130;
+export const TEXT_SIZE_STEPS = [90, 100, 110, 125] as const;
+
+/**
+ * The shape of a stored interface-font or code-font choice: a preset id
+ * (`default` follows Station's own font) or `custom:` and a family name of up
+ * to 64 characters. Presets are ids rather than font stacks so a newer client
+ * may name one this client does not know; the UI resolves any unknown id, and
+ * any family name it will not quote safely, to the default
+ * (src-ui/src/lib/font-preferences.ts). The pattern bounds shape and length;
+ * the UI sanitizer is the authority on what reaches CSS.
+ */
+export const FONT_CHOICE_PATTERN =
+  '^(?:[a-z][a-z-]{1,23}|custom:[^\\r\\n]{1,64})$';
 
 /**
  * Interface motion (#4692). `system`, the default, follows the device's
@@ -359,12 +397,22 @@ export interface DeviceSettings {
   density: DensityPreference;
   /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
   motion: MotionPreference;
+  /** Interface text size in percent of the type scale; see {@link TEXT_SIZE_DEFAULT}. */
+  textSize: number;
+  /**
+   * Interface font: `default`, a preset id, or `custom:<family>`; see
+   * {@link FONT_CHOICE_PATTERN}. Per device, because an installed font is.
+   */
+  interfaceFont: string;
+  /** Code font, the same shape as {@link DeviceSettings.interfaceFont}. */
+  codeFont: string;
   featureSettings: FeatureSettings;
   sttProvider: string;
   ttsProvider: string;
   chatDockAutoHide: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
+  chatInboxWidth: number;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -372,11 +420,22 @@ export interface DeviceSettings {
    * `INBOX_SCOPE_CURRENT_PROJECT` (the project page on screen, else all work).
    */
   inboxScope: string;
+  inboxStatus: InboxStatusFilter;
   inboxOpen: boolean;
   inboxSections: InboxSectionsState;
+  chatRowDetails: {
+    subagents: boolean;
+    pullRequests: boolean;
+    issues: boolean;
+    browserTabs: boolean;
+    engine: boolean;
+  };
+  chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
+  /** The expanded project sidebar's width in px; `null` keeps its default. */
+  projectSidebarWidth: number | null;
   /** The Device pane draws a foldable's bent posture in 3D instead of flat. */
   deviceFoldBentView: boolean;
   /** The Device pane turns a landscape inner display to fill a portrait view. */
@@ -389,6 +448,10 @@ export interface DeviceSettings {
   chatShowReasoning: boolean;
   /** Allow expanding tool calls to view arguments/results. */
   chatShowToolDetails: boolean;
+  showEstimatedCosts: boolean;
+  replySignature: Partial<
+    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+  >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
    * default" (`AppConfig.defaultChatFontSize`) — a number is stored only once
@@ -453,7 +516,10 @@ export interface DeviceSettings {
   experimentalTrustEnabled?: boolean;
   /** Station routes (docs/design/station-routes.md): learn and show every route to a saved Station. */
   experimentalStationRoutesEnabled?: boolean;
+  experimentalStationUpdatesEnabled?: boolean;
   experimentalSheetGesturesEnabled?: boolean;
+  experimentalInboxRowActionsEnabled?: boolean;
+  experimentalLinkedPullRequestsEnabled?: boolean;
   /**
    * archive#4525: the chat dock's own remembered project binding. Owned by
    * the persistent `DockShell`/`useDockShellChrome` (archive#4484), not by
@@ -806,7 +872,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: DENSITY_PREFERENCES },
     label: 'Density',
-    help: 'Comfortable reads at a 13px base; Compact keeps the smaller 12px text.',
+    help: 'Comfortable reads at a 13px base; Compact reads a little smaller, with 12px detail text.',
     description: 'Interface text size and density: Comfortable or Compact.',
     defaultValue: 'comfortable',
   }),
@@ -818,6 +884,42 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
     description: 'Interface motion: follow the device, or always reduce.',
     defaultValue: 'system',
+  }),
+  // Per device, not per account: a size and an installed font belong to the
+  // screen they were chosen on, and nothing about them is stored on a Station.
+  defineDeviceSetting({
+    key: 'textSize',
+    scope: 'device',
+    descriptor: {
+      kind: 'number',
+      integer: true,
+      min: TEXT_SIZE_MIN,
+      max: TEXT_SIZE_MAX,
+    },
+    label: 'Text size',
+    help: 'Text across Station is scaled by this percentage on this device.',
+    description: 'Interface text size as a percentage of the default (85-130).',
+    defaultValue: TEXT_SIZE_DEFAULT,
+  }),
+  defineDeviceSetting({
+    key: 'interfaceFont',
+    scope: 'device',
+    descriptor: { kind: 'string', pattern: FONT_CHOICE_PATTERN },
+    label: 'Interface font',
+    help: 'Buttons, lists and chat text on this device use this font when it is installed.',
+    description:
+      'Interface font: default, a preset, or custom:<family name> for an installed font.',
+    defaultValue: 'default',
+  }),
+  defineDeviceSetting({
+    key: 'codeFont',
+    scope: 'device',
+    descriptor: { kind: 'string', pattern: FONT_CHOICE_PATTERN },
+    label: 'Code font',
+    help: 'Code blocks and file paths on this device use this font when it is installed.',
+    description:
+      'Code font: default, a preset, or custom:<family name> for an installed font.',
+    defaultValue: 'default',
   }),
   defineDeviceSetting({
     key: 'featureSettings',
@@ -889,6 +991,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 400,
   }),
   defineDeviceSetting({
+    key: 'chatInboxWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true },
+    label: 'Chats column width',
+    help: 'The Chats column reopens at this width on this device.',
+    description: 'Last committed Chats column width in pixels.',
+    defaultValue: 300,
+  }),
+  defineDeviceSetting({
     key: 'diffStyle',
     scope: 'account',
     descriptor: { kind: 'enum', values: ['unified', 'split'] },
@@ -921,6 +1032,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: INBOX_SCOPE_CURRENT_PROJECT,
   }),
   defineDeviceSetting({
+    key: 'inboxStatus',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: INBOX_STATUSES },
+    label: 'Chat status',
+    help: 'Filter Chats by status on this device.',
+    description: 'Saved Chat status filter.',
+    defaultValue: 'All statuses',
+  }),
+  defineDeviceSetting({
     key: 'inboxOpen',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -944,6 +1064,30 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
+    key: 'chatRowDetails',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Row details',
+    help: 'Choose which details appear on Chats rows on this device.',
+    description: 'The details shown at the end of each Chats row.',
+    defaultValue: {
+      subagents: true,
+      pullRequests: true,
+      issues: false,
+      browserTabs: false,
+      engine: true,
+    },
+  }),
+  defineDeviceSetting({
+    key: 'chatDetailsCollapsed',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Chat Details sections',
+    help: 'Setup, Usage and Work reopen as you left them on this device.',
+    description: 'Collapsed sections in chat Details.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
     key: 'sidebarSections',
     scope: 'device',
     descriptor: { kind: 'composite' },
@@ -965,6 +1109,17 @@ export const DEVICE_SETTINGS_REGISTRY = [
     // Confirmed against project-sidebar/utils.ts's readInitialSidebarCollapsed:
     // defaults to expanded so labels are visible on first run.
     defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'projectSidebarWidth',
+    scope: 'device',
+    descriptor: { kind: 'number', integer: true, min: 160, max: 640 },
+    label: 'Project sidebar width',
+    help: 'The expanded project sidebar reopens at the width you dragged it to on this device.',
+    description:
+      'Last committed expanded project sidebar width in pixels. Unset keeps the default width.',
+    // `null` is the default width, which the stylesheet owns.
+    defaultValue: null,
   }),
   defineDeviceSetting({
     key: 'deviceFoldBentView',
@@ -1017,12 +1172,12 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'The guided first run resumes where you left it on this device.',
-    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Records
-    // only how far the guided first run got on this device and whether its
-    // automatic presentation was deferred; the About-you ANSWERS are
+    help: 'The sample walkthrough a phone shows before it is paired resumes where you left it on this device.',
+    // archive#2652. Persisted as `{ chapter, deferred?, tourStepId? }`. Home no
+    // longer has a guided first run or a tour; this records only how far the
+    // unpaired sample walkthrough got on this device. The About-you ANSWERS are
     // server-scope (`AppConfig.userProfile`) because the model reads them.
-    description: 'Guided first-run progress on this device.',
+    description: 'Where the unpaired sample walkthrough got to on this device.',
     defaultValue: DEFAULT_FIRST_RUN_PROGRESS,
   }),
   defineDeviceSetting({
@@ -1073,6 +1228,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
     // Matches the prior `useChatDockState.ts` default:
     // `useState(true)`.
     defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'showEstimatedCosts',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Show estimated costs',
+    help: 'Show estimated costs alongside reported costs on this device.',
+    description: 'Display cost estimates marked est.',
+    defaultValue: true,
+  }),
+  defineDeviceSetting({
+    key: 'replySignature',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Reply signature',
+    help: 'Choose reply fields.',
+    description: 'Choose reply fields.',
+    defaultValue: {},
   }),
   defineDeviceSetting({
     key: 'chatReturnBehavior',
@@ -1225,13 +1398,44 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'experimentalStationUpdatesEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Station updates preview',
+    help: 'See saved Stations and browse app and server releases separately in Updates.',
+    description:
+      'Show saved Stations and separate release histories in Updates.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'experimentalSheetGesturesEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
-    label: 'Sheet gestures preview',
-    help: 'Opt in to phone sheet handles and swipe-to-reveal Snooze and Mark done in Chats.',
+    // The key keeps its name: phone sheet handles graduated out of this
+    // preview, and swipe row actions are what remains behind it.
+    label: 'Swipe actions preview',
+    help: 'Swipe rows in Chats and notifications to reveal Snooze and Mark done.',
+    description: 'Swipe rows in Chats and notifications left for actions.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'experimentalInboxRowActionsEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Inbox row actions preview',
+    help: 'Try pinning rows, copying IDs and opening details from the Inbox.',
     description:
-      'Drag phone sheets to resize or close them; swipe rows in Chats left for actions.',
+      'Pin rows and open their actions with a right-click or touch hold.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
+    key: 'experimentalLinkedPullRequestsEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Linked pull requests preview',
+    help: 'Show linked pull requests as state icons in Chats and find chats by pull request number or title.',
+    description:
+      'Show linked pull request state on inbox rows and search chats by pull request.',
     defaultValue: false,
   }),
   defineDeviceSetting({
@@ -1332,6 +1536,7 @@ export const DEVICE_SETTINGS_PRIOR_KEYS: readonly string[] =
 export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
+  'chatInboxWidth',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',
@@ -1339,7 +1544,9 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxScope',
   'inboxOpen',
   'inboxSections',
+  'chatDetailsCollapsed',
   'projectSidebarCollapsed',
+  'projectSidebarWidth',
   'deviceFoldBentView',
   'deviceFoldTurnToFit',
   'firstRunProgress',
@@ -1366,18 +1573,25 @@ export const PREFERENCE_DEVICE_KEYS = [
   'colorThemeAccent',
   'density',
   'motion',
+  'textSize',
+  'interfaceFont',
+  'codeFont',
   'featureSettings',
   'sttProvider',
   'ttsProvider',
   'chatDockAutoHide',
   'diffStyle',
   'diffWrap',
+  'inboxStatus',
+  'chatRowDetails',
   'sidebarSections',
   'shortcutOverrides',
   'skillShortcuts',
   'modelPickerPreferences',
   'chatShowReasoning',
   'chatShowToolDetails',
+  'showEstimatedCosts',
+  'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
   'chatReturnBehavior',
@@ -1390,7 +1604,10 @@ export const PREFERENCE_DEVICE_KEYS = [
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',
   'experimentalStationRoutesEnabled',
+  'experimentalStationUpdatesEnabled',
   'experimentalSheetGesturesEnabled',
+  'experimentalInboxRowActionsEnabled',
+  'experimentalLinkedPullRequestsEnabled',
   'confirmConversationDelete',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 

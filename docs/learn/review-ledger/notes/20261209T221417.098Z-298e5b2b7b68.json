@@ -1,0 +1,9 @@
+{
+  "revision": "ed780c2918a97a26f5f14d6e2f38caff0cd97d3c",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked Browse layouts lifecycle guidance against the selected detail, current catalogue read after the mutation, and the built-in enable, disable, remove and install controls. The detail and list now render the same current lifecycle, and reviewed Skills and Tools acquisition retain their selected revision.","inputs":["src-ui/src/views/RegistryView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked Browse layouts lifecycle guidance against the selected detail, current catalogue read after the mutation, and the built-in enable, disable, remove and install controls. The detail and list now render the same current lifecycle, and reviewed Skills and Tools acquisition retain their selected revision.","inputs":["src-ui/src/views/RegistryView.tsx"]}
+  ]
+}

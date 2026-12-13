@@ -1,3 +1,4 @@
+import { engineApprovalDecisions } from '@kontourai/station-contracts/provider';
 import {
   boundedJoinedLines,
   compactDisplaySource,
@@ -273,6 +274,7 @@ const MCP_TOOL_NAME = /^mcp__(.+?)__(.+)$/;
  *   (`bypassPermissions`).
  */
 export type ToolRequestSessionGrant =
+  | 'matching'
   | 'tool'
   | 'edit-mode'
   | 'read-folder'
@@ -281,6 +283,8 @@ export type ToolRequestSessionGrant =
 
 /** The request fields a session grant depends on (Claude's `canUseTool`). */
 export type ToolRequestGrantInput = {
+  /** The adapter requires a decision for this individual call. */
+  singleCallApproval?: unknown;
   toolName?: string;
   suggestions?: unknown;
   blockedPath?: unknown;
@@ -549,6 +553,7 @@ export function sessionGrantPermissionUpdates<T>(
       return suggestions.filter(
         (update) => directoryPermissionUpdateKind(update) !== undefined,
       );
+    case 'matching':
     case 'none':
       return [];
   }
@@ -764,8 +769,8 @@ export type BashWarningReading = 'plain' | 'escalate';
  * directories, a safety check, a rule- or hook-forced ask, an untrusted-content
  * ask). Where the narrower grants below apply (`edit-mode`, a folder) they are
  * still offered as the session answer; everywhere else the whole-tool grant
- * is. Only a request addressed to a person (`toolRequestNeedsPerson`: a plan
- * exit, a question, a per-host sandbox network ask) offers none. A pattern,
+ * is. Requests addressed to a person and calls the adapter marks as
+ * single-call approvals offer no session grant. A pattern,
  * the guardian and a delegated child still answer plain calls only
  * (`toolRequestIsPlainCall`), since a person's own session answer is the only
  * grant the owner extended to escalations.
@@ -775,7 +780,8 @@ export function toolRequestSessionGrant(
 ): ToolRequestSessionGrant {
   const grant = sessionGrantFor(request, 'plain');
   if (grant !== 'none') return grant;
-  return toolRequestNeedsPerson(request.toolName?.trim(), request.toolKind)
+  return request.singleCallApproval === true ||
+    toolRequestNeedsPerson(request.toolName?.trim(), request.toolKind)
     ? 'none'
     : 'tool';
 }
@@ -800,6 +806,7 @@ export function toolRequestStrictSessionGrantFromPayload(
   return toolRequestStrictSessionGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -819,6 +826,7 @@ function sessionGrantFor(
 ): ToolRequestSessionGrant {
   const toolName = request.toolName?.trim();
   if (
+    request.singleCallApproval === true ||
     toolRequestNeedsPerson(toolName, request.toolKind) ||
     // The engine says no standing allowance may answer this ask.
     request.suppressAlwaysAllowRule === true
@@ -895,14 +903,117 @@ export function toolRequestServerGrant(
     : 'none';
 }
 
+/**
+ * Whether an ACP permission request is an OpenCode file change, or a step
+ * toward one: the `edit` tool kind, or a request whose input names a file
+ * (`edit`, `write` and `apply_patch` metadata, and `external_directory` for
+ * a file outside the project).
+ */
+export function isOpenCodeEditShaped(
+  kind: unknown,
+  rawInput: unknown,
+): boolean {
+  if (kind === 'edit') return true;
+  if (!rawInput || typeof rawInput !== 'object') return false;
+  const input = rawInput as { filepath?: unknown; files?: unknown };
+  return input.filepath !== undefined || input.files !== undefined;
+}
+
+export function isEmptyMcpElicitationSchema(schema: unknown): boolean {
+  if (!isRecord(schema) || schema.type !== 'object') return false;
+  if (!isRecord(schema.properties) || Object.keys(schema.properties).length) {
+    return false;
+  }
+  if (
+    schema.required !== undefined &&
+    (!Array.isArray(schema.required) || schema.required.length)
+  ) {
+    return false;
+  }
+  return schema.minProperties === undefined || schema.minProperties === 0;
+}
+
+/** Resolve what can be offered for this recorded request. */
+export function toolApprovalPolicy(
+  payload: Record<string, unknown> | undefined,
+  provider: string,
+) {
+  const variant = payload?.approvalDecisionEngine;
+  const engine =
+    provider === 'acp' && (variant === 'kiro' || variant === 'opencode')
+      ? variant
+      : provider;
+  const declared = engineApprovalDecisions(engine);
+  // Older URL elicitations carry mode and URL fields without a form schema.
+  const requiresMcpInput =
+    engine === 'codex' &&
+    payload &&
+    (payload.mode === 'url' ||
+      (Object.hasOwn(payload, 'requestedSchema') &&
+        !isEmptyMcpElicitationSchema(payload.requestedSchema)));
+  const once =
+    declared.once &&
+    payload?.approvalOnceUnavailable !== true &&
+    !requiresMcpInput;
+  // Older ACP edit requests lack an engine marker. Their edit shape can
+  // represent OpenCode's governed edit path, so only offer a one-call grant.
+  const unclassifiedAcpEdit =
+    engine === 'acp' &&
+    isOpenCodeEditShaped(payload?.toolKind, payload?.rawInput);
+  return {
+    once,
+    session:
+      once &&
+      payload?.singleCallApproval !== true &&
+      !unclassifiedAcpEdit &&
+      !(
+        (provider === 'acp' || provider === 'kiro') &&
+        payload?.requiresUserInteraction === true
+      )
+        ? declared.session
+        : false,
+    always: declared.always,
+  };
+}
+
+export interface ToolApprovalChoiceLimits {
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+}
+
+/** The compact approval scope carried by terminal request summaries. */
+export function toolApprovalChoiceLimits(
+  payload: unknown,
+  provider: unknown,
+): ToolApprovalChoiceLimits {
+  const data =
+    isRecord(payload) && !Array.isArray(payload) ? payload : undefined;
+  const engine = typeof provider === 'string' ? provider : '';
+  return {
+    ...(!toolApprovalPolicy(data, engine).once
+      ? { approvalOnceUnavailable: true }
+      : {}),
+    ...(toolRequestSessionGrantFromPayload(data, engine) === 'none'
+      ? { singleCallApproval: true }
+      : {}),
+  };
+}
+
 /** `toolRequestServerGrant` over a whole `request.opened` payload. */
 export function toolRequestServerGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestServerGrant {
+  if (
+    provider !== undefined &&
+    (provider !== 'claude' || !toolApprovalPolicy(payload, provider).session)
+  )
+    return 'none';
   const { toolName, toolInput } = toolRequestFromPayload(payload);
   return toolRequestServerGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -929,21 +1040,35 @@ export function toolRequestServerGrantFromPayload(
  */
 export function toolRequestAllGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): boolean {
   return (
     payload?.sessionGrantAll === true &&
-    toolRequestSessionGrantFromPayload(payload) !== 'none'
+    toolRequestSessionGrantFromPayload(payload) !== 'none' &&
+    (provider === undefined ||
+      Boolean(toolApprovalPolicy(payload, provider).session))
   );
 }
 
 /** `toolRequestSessionGrant` over a whole `request.opened` payload. */
 export function toolRequestSessionGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestSessionGrant {
+  const session =
+    provider === undefined
+      ? 'tool'
+      : toolApprovalPolicy(payload, provider).session;
+  if (
+    !session ||
+    (provider !== undefined && payload?.toolSessionGrantUnavailable === true)
+  )
+    return 'none';
   const { toolName, toolInput } = toolRequestFromPayload(payload);
-  return toolRequestSessionGrant({
+  const grant = toolRequestSessionGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -955,6 +1080,7 @@ export function toolRequestSessionGrantFromPayload(
     permissionMode: payload?.permissionMode,
     toolKind: payload?.toolKind,
   });
+  return grant !== 'none' && session === 'matching' ? 'matching' : grant;
 }
 
 /**
@@ -1077,11 +1203,18 @@ export function toolRequestRuleGrant(
 /** `toolRequestRuleGrant` over a whole `request.opened` payload. */
 export function toolRequestRuleGrantFromPayload(
   payload: Record<string, unknown> | undefined,
+  provider?: string,
 ): ToolRequestRuleGrant | undefined {
+  if (
+    provider !== undefined &&
+    (provider !== 'claude' || !toolApprovalPolicy(payload, provider).session)
+  )
+    return undefined;
   const { toolName, toolInput } = toolRequestFromPayload(payload);
   return toolRequestRuleGrant({
     toolName,
     toolInput,
+    singleCallApproval: payload?.singleCallApproval,
     decisionReason: payload?.decisionReason,
     suppressAlwaysAllowRule: payload?.suppressAlwaysAllowRule,
     defaultToNo: payload?.defaultToNo,
@@ -1119,6 +1252,8 @@ export function toolRequestGrantLabel(
   grant: ToolRequestSessionGrant,
 ): string | undefined {
   switch (grant) {
+    case 'matching':
+      return 'Allow matching calls for this session';
     case 'none':
       return undefined;
     case 'edit-mode':

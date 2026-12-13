@@ -1,0 +1,15 @@
+{
+  "revision": "94c059a727249bbe87a69b092a6a53630ee9538b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the EphemeralEnd doc comment changed: it now carries the rule (never dismissed for a changeable condition) and points to the chat-composer table. No behavior changed; citing pages' claims still hold.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the EphemeralEnd doc comment changed: it now carries the rule (never dismissed for a changeable condition) and points to the chat-composer table. No behavior changed; citing pages' claims still hold.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Only the EphemeralEnd doc comment changed: it now carries the rule (never dismissed for a changeable condition) and points to the chat-composer table. No behavior changed; citing pages' claims still hold.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the EphemeralEnd doc comment changed: it now carries the rule (never dismissed for a changeable condition) and points to the chat-composer table. No behavior changed; citing pages' claims still hold.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the EphemeralEnd doc comment changed: it now carries the rule (never dismissed for a changeable condition) and points to the chat-composer table. No behavior changed; citing pages' claims still hold.","inputs":["src-ui/src/contexts/active-chats-state.ts"]}
+  ]
+}

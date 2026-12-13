@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 
 /** SIGTERM first; SIGKILL the group if anything is still there after this. */
-const GROUP_KILL_GRACE_MS = 1000;
+export const GROUP_KILL_GRACE_MS = 1000;
 const DEFAULT_MAX_BUFFER = 1024 * 1024;
 
 /** A child started in its own process group (POSIX). */
@@ -63,7 +63,7 @@ export function stopLiveProcessGroups(): number {
 }
 
 /** SIGTERM the group, then SIGKILL it if the leader has not closed. */
-function stopProcessTree(child: ReturnType<typeof spawn>): void {
+export function stopProcessTree(child: ReturnType<typeof spawn>): void {
   killProcessTree(child, 'SIGTERM');
   const escalate = setTimeout(() => {
     killProcessTree(child, 'SIGKILL');

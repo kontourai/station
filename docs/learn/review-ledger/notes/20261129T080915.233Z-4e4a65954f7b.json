@@ -1,0 +1,7 @@
+{
+  "revision": "0bb0116a74ce97e8af5d02b5041f88e3f31dcc62",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"Schema declaration and one-sentence help copy for androidSdkPath, plus test key lists; the documented behaviour (precedence, live application) is unchanged.","inputs":["docs/guides/discord-gateway.md","packages/contracts/src/settings-registry.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "c9c40743456194326e22ac8c9f45ce0d6295993d",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Read the Agent Runtime relationship lines against the edited agent-runtime context. The noun change (providers) does not alter any stated relationship between contexts.","inputs":["CONTEXT-MAP.md","docs/contexts/agent-runtime/CONTEXT.md"]}
+  ]
+}

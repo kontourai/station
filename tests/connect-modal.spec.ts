@@ -3,7 +3,7 @@
  *
  * Opens the app, seeds localStorage with a connection, verifies:
  *  - the connection chip appears in the header
- *  - its chooser opens the manager through Manage Stations
+ *  - the Stations dialog opens (the Station menu's Manage Station opens the Station page)
  *  - approving a Device grant saves its connection without switching
  *  - switching active connection updates the chip label
  *  - editing a connection works
@@ -19,7 +19,12 @@ import {
   type AuthorityObservation,
 } from '@kontourai/station-contracts/authority-observation';
 import type { AppConfig } from '@kontourai/station-contracts/config';
-import type { PublicStationHandshake } from '@kontourai/station-contracts/environment-security';
+import {
+  type DevicePairingCodeRequestResponse,
+  PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  type PublicStationHandshake,
+} from '@kontourai/station-contracts/environment-security';
 import type { StarterWorkStatus } from '@kontourai/station-contracts/starter-work';
 import type { ACPConnectionInfo } from '@kontourai/station-sdk';
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -30,7 +35,7 @@ import {
 } from '../src-server/services/ssh/device-pairing-service';
 import { requireE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
+import { openStationsDialog } from './helpers/station-chrome';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 /**
@@ -52,15 +57,7 @@ async function openConnectionActionsMenu(scope: Locator, name: string) {
 }
 
 async function openStationManager(page: Page) {
-  await page.getByTestId('app-toolbar-connection').click();
-  const chooser = page.getByRole('menu', {
-    name: 'Choose Station',
-    exact: true,
-  });
-  await expect(chooser).toBeVisible();
-  await chooser
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   await expect(
     page
       .getByRole('dialog')
@@ -141,6 +138,7 @@ async function receiverFixture(
     environmentId,
     authentication: { scheme: 'bearer', protocolVersion: 1 },
     transports: { http: 1, sse: 1, websocket: 1 },
+    capabilities: { accessRequestMatchNumberV1: true },
     compatibility: {
       serverVersion: '0.0.0-test',
       protocolVersion: 1,
@@ -167,20 +165,31 @@ async function receiverFixture(
       return route.fulfill({ json: handshake });
     }
     if (
-      request.method() === 'POST' &&
-      path === '/.well-known/station/v1/pairing/access-request'
+      request.method() === 'GET' &&
+      path === PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH
     ) {
-      const input = request.postDataJSON() as Pick<
-        Parameters<DevicePairingService['requestAccess']>[0],
-        'deviceName' | 'clientInstanceId' | 'kind'
-      >;
-      const pending = pairing.requestAccess({
-        endpoint: origin,
-        deviceName: input.deviceName,
-        clientInstanceId: input.clientInstanceId,
-        requesterPosition: 'off-box',
-        kind: input.kind ?? 'device',
-      });
+      return route.fulfill({ json: { accepts: true } });
+    }
+    if (
+      request.method() === 'POST' &&
+      path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH
+    ) {
+      const { deviceName, clientInstanceId, offerId, proof, showsMatchNumber } =
+        request.postDataJSON() as Parameters<
+          DevicePairingService['requestPairing']
+        >[0] & { showsMatchNumber?: unknown };
+      expect(showsMatchNumber).toBe(true);
+      const pending = pairing.requestPairing(
+        {
+          offerId,
+          proof,
+          deviceName,
+          clientInstanceId,
+          requesterPosition: 'off-box',
+          source: 'pairing-code',
+        },
+        showsMatchNumber === true,
+      );
       return route.fulfill({ status: 202, json: pending });
     }
     if (
@@ -235,6 +244,45 @@ async function receiverFixture(
       return route.fulfill({
         json: { success: true, data: starterTaskStatus },
       });
+    }
+    if (request.method() === 'GET' && path === '/acp/registry') {
+      // The engine catalogue the selected Station offers; this receiver
+      // registers and lists no engine (its `/acp/connections` answer is the
+      // connections the test declares).
+      return route.fulfill({ json: { success: true, data: [] } });
+    }
+    if (
+      request.method() === 'GET' &&
+      /^\/acp\/registry\/[^/]+\/install-terminal$/.test(path)
+    ) {
+      // Home reads each engine's installer to decide what its card offers. The
+      // installer belongs to the Station operator; this receiver is a paired
+      // Device, not the operator in person, so the route refuses it exactly
+      // as `engine-setup-actions.ts` does, and the card reads that as "not
+      // yours to install".
+      return route.fulfill({
+        status: 403,
+        json: {
+          success: false,
+          code: 'operator_only',
+          error: 'Complete this step from the Station operator’s device.',
+        },
+      });
+    }
+    if (request.method() === 'GET' && path === '/api/setup-imports/sources') {
+      // Home asks which setup imports this Station can offer. The receiver has
+      // no Codex prompts folder, so the one source is there but unavailable,
+      // exactly as the route answers on a Station without one.
+      return route.fulfill({
+        json: {
+          success: true,
+          data: [{ id: 'codex-prompts', available: false }],
+        },
+      });
+    }
+    if (request.method() === 'GET' && path === '/integrations') {
+      // The tool servers this Station has connected; the receiver has none.
+      return route.fulfill({ json: { success: true, data: [] } });
     }
     if (request.method() === 'GET' && path === '/events') {
       // This fixture owns no EventBus; it proves no live SSE delivery.
@@ -299,16 +347,31 @@ async function receiverFixture(
   return { pairing, environmentId, releaseDiscovery };
 }
 
-async function identifyReceiver(page: Page, origin: string) {
+async function identifyReceiver(
+  page: Page,
+  origin: string,
+  receiver: Awaited<ReturnType<typeof receiverFixture>>,
+) {
   await openStationManager(page);
   const dialog = page.getByRole('dialog');
   await dialog
     .getByRole('button', { name: 'Connect a Station', exact: true })
     .click();
   await dialog
-    .getByRole('textbox', { name: 'Station address', exact: true })
+    .getByRole('button', { name: 'Pairing code', exact: true })
+    .click();
+  const proceed = dialog.getByRole('button', { name: 'Continue', exact: true });
+  await expect(proceed).toBeDisabled();
+  await dialog
+    .getByRole('textbox', {
+      name: 'Station address for a short code',
+      exact: true,
+    })
     .fill(origin);
-  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await dialog
+    .getByRole('textbox', { name: 'Pairing code', exact: true })
+    .fill(receiver.pairing.createOffer({ endpoint: origin }).manualCode);
+  await proceed.click();
   return dialog;
 }
 
@@ -338,25 +401,37 @@ async function approveReceiverDevice(
   await dialog
     .getByRole('button', { name: 'Request selected access', exact: true })
     .click();
+  const connect = dialog.getByRole('button', { name: 'Connect', exact: true });
   if (new URL(origin).protocol === 'http:') {
     const consent = dialog.getByRole('checkbox', {
       name: 'Allow an unencrypted connection',
     });
     await expect(consent).not.toBeChecked();
-    await expect(
-      dialog.getByRole('button', { name: 'Request access', exact: true }),
-    ).toBeDisabled();
+    await expect(connect).toBeDisabled();
     await consent.check();
   }
-  await dialog
-    .getByRole('button', { name: 'Request access', exact: true })
-    .click();
+  await expect(connect).toBeEnabled();
+  const receipt = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url() === origin + PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  );
+  await connect.click();
+  const pending = (await (
+    await receipt
+  ).json()) as DevicePairingCodeRequestResponse;
+  if (pending.status !== 'pending')
+    throw new Error(
+      'Expected the requester to receive a pending pairing receipt',
+    );
   await expect.poll(() => receiver.pairing.listRequests().length).toBe(1);
   expect(receiver.pairing.listDevices()).toHaveLength(0);
-  const pending = receiver.pairing.listRequests()[0];
-  receiver.pairing.confirmRequest(pending.requestId, {
-    kind: 'presented-credential',
-  });
+  receiver.pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   await expect
     .poll(async () =>
       page.evaluate((address) => {
@@ -459,17 +534,33 @@ test.describe('Connection Manager Modal', () => {
         hasText: 'Loading connection recovery…',
       }),
     ).toHaveCount(0, { timeout: 10_000 });
-    await dismissSetupLauncher(page);
   });
 
-  test('the chip chooser opens the connection manager', async ({ page }) => {
+  test('Manage Station in the chip menu opens the Station page and its Details', async ({
+    page,
+  }) => {
+    await page.getByTestId('app-toolbar-connection').click();
+    await page.getByRole('menuitem', { name: 'Manage Station' }).click();
+    await expect(page).toHaveURL(/\/station(?:\/|$)/);
+    // The page's Details group: where the Station is reached, and its health.
+    const details = page.getByRole('region', { name: /^Details/ });
+    await expect(details).toBeVisible();
+    await expect(details.getByText('Address', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the Stations dialog still lists the saved Station once it is open', async ({
+    page,
+  }) => {
+    // The dialog is opened by the app event here: this test is about what the
+    // dialog shows, not about how a person gets to it.
     await openStationManager(page);
     await expect(page.getByRole('heading', { name: 'Stations' })).toBeVisible();
-    // The existing connection should appear in the modal list. A row's name
-    // renders in two nested elements (`.station-connect-row__name-line` and
-    // its child `.station-connect-row__name`, station#994), so `div`
-    // `hasText` matches both and is a strict-mode violation — the row's own
-    // details control is a stable, unique handle instead.
+    // A row's name renders in two nested elements
+    // (`.station-connect-row__name-line` and its child
+    // `.station-connect-row__name`, station#994), so `div` `hasText` matches
+    // both and is a strict-mode violation — the row's own details control is a
+    // stable, unique handle instead.
     await expect(
       page.getByRole('dialog').getByRole('button', {
         name: 'View details for Dev Server',
@@ -496,7 +587,7 @@ test.describe('Connection Manager Modal', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(
       dialog.getByRole('button', {
-        name: 'Paired devices',
+        name: 'Devices with access',
         exact: true,
       }),
     ).toBeFocused();
@@ -518,7 +609,7 @@ test.describe('Connection Manager Modal', () => {
   }) => {
     const origin = 'http://10.0.0.5:3141';
     const receiver = await receiverFixture(page, origin, true);
-    const dialog = await identifyReceiver(page, origin);
+    const dialog = await identifyReceiver(page, origin, receiver);
     await expect(
       dialog.getByRole('button', { name: 'Checking Station…', exact: true }),
     ).toBeVisible();
@@ -622,7 +713,7 @@ test.describe('Connection Manager Modal', () => {
   test('can switch between approved Device connections', async ({ page }) => {
     const origin = 'http://10.0.0.6:3141';
     const receiver = await receiverFixture(page, origin);
-    await identifyReceiver(page, origin);
+    await identifyReceiver(page, origin, receiver);
     const dialog = await approveReceiverDevice(
       page,
       origin,
@@ -708,7 +799,7 @@ test.describe('Connection Manager Modal', () => {
       });
     });
     const receiver = await receiverFixture(page, address);
-    await identifyReceiver(page, address);
+    await identifyReceiver(page, address, receiver);
     const dialog = await approveReceiverDevice(
       page,
       address,
@@ -753,7 +844,7 @@ test.describe('Connection Manager Modal', () => {
   test('can remove a connection', async ({ page }) => {
     const origin = 'https://delete-me.example.test';
     const receiver = await receiverFixture(page, origin);
-    await identifyReceiver(page, origin);
+    await identifyReceiver(page, origin, receiver);
     await approveReceiverDevice(page, origin, 'ToDelete', receiver);
 
     // Modal is still open. Forget lives behind the row's "More actions"
@@ -837,19 +928,21 @@ test.describe('Connection Manager Modal', () => {
     await page
       .getByRole('button', { name: 'Connections', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Paired devices' }).click();
+    await page.getByRole('button', { name: 'Devices with access' }).click();
 
     await expect(
-      page.getByRole('heading', { name: 'Paired Devices' }),
+      page.getByRole('heading', { name: 'Devices with access' }),
     ).toBeVisible();
     await expect(
       page.getByText('Pixel 9 Pro XL · Chrome Canary'),
     ).toBeVisible();
     await expect(page.getByText('Active recently')).toBeVisible();
 
-    // Revoking is destructive, so it takes a deliberate second step.
-    const revoke = page.getByRole('button', { name: /^Revoke / });
-    await revoke.click();
+    const remove = page.getByRole('button', {
+      name: 'Remove Pixel 9 Pro XL · Chrome Canary',
+      exact: true,
+    });
+    await remove.click();
     await expect(
       page.getByRole('button', { name: 'Confirm', exact: true }),
     ).toBeVisible();
@@ -858,7 +951,7 @@ test.describe('Connection Manager Modal', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(revoke).toBeVisible();
+    await expect(remove).toBeVisible();
   });
 
   test('the manager reflects current healthy status and offers a reachability check', async ({
@@ -894,7 +987,13 @@ test.describe('Connection Manager Modal', () => {
     });
     await page.reload();
     await expect(page.locator('body')).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
+    // The shell is up when the chip is: the startup screen and the recovery
+    // status both hold the page until then, and the second would pass at once
+    // while the first is still on screen. The seeded Dev Server is gone, so the
+    // chip names the app's own connection instead.
+    const chip = page.getByTestId('app-toolbar-connection');
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    await expect(chip).not.toHaveAccessibleName(/Dev Server/);
     await expect(
       page.getByRole('status').filter({
         hasText: 'Loading connection recovery…',

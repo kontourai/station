@@ -1,0 +1,7 @@
+{
+  "revision": "6c41523177b68c150b855b62739cc2007cccc515",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the claim that cites docs/guides/connections.md: this guide explains Computers, pairing and SSH relationships and points to Connections for setup steps. The change adds a sentence about the sidebar and header Unpin and Move controls following the card pin's rule; nothing here depends on it.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

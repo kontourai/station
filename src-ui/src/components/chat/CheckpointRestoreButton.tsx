@@ -52,9 +52,11 @@ function restoreFailureMessage(cause: unknown): string {
 export function CheckpointRestoreButton({
   sessionId,
   turnId,
+  undoTurn = false,
 }: {
   sessionId: string;
   turnId: string;
+  undoTurn?: boolean;
 }) {
   const host = useApiBase();
   const hostAuthority = useHostRequestAuthorityScope();
@@ -100,7 +102,10 @@ export function CheckpointRestoreButton({
         sessionId,
         turnId,
         authority,
+        ...(undoTurn ? (['undo'] as const) : []),
       );
+      if (undoTurn && result.undoTurn !== true)
+        throw new Error('Undo is unavailable on this Station.');
       if (operation === generation.current && authority.isCurrent())
         setPreview(result);
     } catch (cause) {
@@ -119,12 +124,16 @@ export function CheckpointRestoreButton({
         disabled={busy || !authority || !allowed}
         onClick={() => void load()}
       >
-        {busy ? 'Checking workspace…' : 'Restore workspace to here…'}
+        {busy
+          ? 'Checking workspace…'
+          : undoTurn
+            ? 'Undo turn changes…'
+            : 'Restore workspace to here…'}
       </button>
       {error && !preview && <span role="alert">{error}</span>}
       {preview && (
         <Dialog
-          title="Restore workspace?"
+          title={undoTurn ? 'Undo turn changes?' : 'Restore workspace?'}
           closeLabel="Cancel workspace restore"
           onClose={() => {
             if (!busy) setPreview(undefined);
@@ -171,7 +180,11 @@ export function CheckpointRestoreButton({
                       ])
                         void queryClient.invalidateQueries({ queryKey });
                       setPreview(undefined);
-                      showToast('Workspace restored.');
+                      showToast(
+                        undoTurn
+                          ? 'Turn changes undone.'
+                          : 'Workspace restored.',
+                      );
                     })
                     .catch((cause: unknown) => {
                       if (
@@ -189,7 +202,7 @@ export function CheckpointRestoreButton({
                     });
                 }}
               >
-                Restore workspace
+                {undoTurn ? 'Undo turn changes' : 'Restore workspace'}
               </button>
             </>
           }

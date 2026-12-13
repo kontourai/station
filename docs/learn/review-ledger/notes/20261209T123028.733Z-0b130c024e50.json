@@ -1,0 +1,21 @@
+{
+  "revision": "39fe108e66569621b71ca8e7779c1247e5e0efee",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"PairedDeviceList now reads its remove label from PAIRING_LABELS.removeDevice ('Remove'). The rendered text ('Remove') and accessible name ('Remove <device>') are byte-identical to before, so these captures still show the current UI; no recapture needed.","inputs":["packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]}
+  ]
+}

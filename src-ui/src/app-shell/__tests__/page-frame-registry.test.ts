@@ -16,6 +16,7 @@ const ROUTES: NavigationView[] = [
   { type: 'personal-board', boardSlug: 'daily' },
   { type: 'home' },
   { type: 'agents' },
+  { type: 'standing-agents' },
   { type: 'agent-new' },
   { type: 'agent-edit', slug: 'a' },
   { type: 'guidance' },
@@ -140,20 +141,34 @@ describe('page-frame registry', () => {
   });
 
   it('gives every split-pane route the same frame shape', () => {
-    for (const type of [
-      'agents',
-      'connections-models',
-      'connections-engines',
-      'connections-tools',
-      'apps',
-      'guidance',
-    ] as const) {
+    for (const type of ['standing-agents', 'apps', 'guidance'] as const) {
       const spec = resolvePageFrame({ type } as NavigationView);
       expect({ type, ...spec }).toMatchObject({
         width: 'full',
         body: 'fill',
         flush: true,
       });
+    }
+  });
+
+  it('gives Agents, Tools, Providers and Engines their own flow pages', () => {
+    for (const view of [
+      { type: 'agents' },
+      { type: 'agent-new' },
+      { type: 'agent-edit', slug: 'a' },
+      { type: 'connections-tools' },
+      { type: 'connections-tool-edit', id: 't' },
+      { type: 'connections-models' },
+      { type: 'connections-model-edit', id: 'p' },
+      { type: 'connections-subscription', id: 'claude' },
+      { type: 'connections-engines' },
+      { type: 'connections-engine-edit', id: 'codex' },
+    ] as NavigationView[]) {
+      expect(resolvePageFrame(view), view.type).toMatchObject({
+        width: 'full',
+        body: 'flow',
+      });
+      expect(resolvePageFrame(view)?.flush, view.type).not.toBe(true);
     }
   });
 

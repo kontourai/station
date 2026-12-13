@@ -185,11 +185,13 @@ the reusable environment credential:
    docker compose exec station ./station environment access list
    ```
 
-3. Approve the exact request ID shown:
+3. Approve the exact request ID using the six digits shown on the requesting device:
 
    ```bash
-   docker compose exec station ./station environment access approve <request-id> --force
+   docker compose exec station ./station environment access approve <request-id>
    ```
+
+   A script needs both `--number <six-digits>` and `--force`.
 
 On successful completion the browser receives a revocable HttpOnly Device
 session and can reconnect. A paired browser is not automatically an approver:
@@ -197,7 +199,7 @@ approval requires the route's current operator/local-home authority,
 owner-device standing, or an
 explicitly promoted `access:approve` Device (one tied to a person only while
 that person's Station group is Admin). Use the connection manager's
-**Paired devices** view to revoke access. Registration, successful enrollment
+**Devices with access** view to remove access. Registration, successful enrollment
 and an authenticated subsequent request are separate observations.
 
 The production Compose file is intentionally not a source-mounted development
@@ -832,7 +834,10 @@ app and approval mappings distinct and preserve other applications' listeners.
 With LAN publication enabled, the preview can advertise a single discovered
 HTTPS app origin as Nearby Stations TXT `appOrigin`. Native discovery treats it
 only as an untrusted address hint after validating the resolved private LAN
-endpoint; rejected hints retain the legacy LAN URL. It grants no trust or
+endpoint; rejected hints retain the legacy LAN URL. A loopback-only Station,
+such as the desktop app, advertises only through this hint, with
+`transport=https`; such an advertisement has no LAN URL to fall back to. See
+[loopback-only hosts](connections.md#loopback-only-hosts). It grants no trust or
 consent and does not bypass Request Access or the identity handshake. Physical
 Android/iOS validation is still needed for multicast visibility, OS permissions,
 TLS, lifecycle and pairing; unit tests do not qualify those journeys or native
@@ -923,11 +928,11 @@ credential:
 ./station environment access approve <request-id>
 ```
 
-The second command asks for confirmation and uses the host credential only over
-loopback. The phone receives a revocable HttpOnly device session and reconnects
+The second command prompts for the six digits displayed on the phone and uses
+the host credential only over loopback. The phone receives a revocable HttpOnly device session and reconnects
 automatically. If several requests are waiting, use the exact ID shown by
-`access list`; `--latest` is an explicit convenience. Noninteractive SSH also
-requires `--force`. For a non-default instance, export the same `STATION_HOME`
+`access list`; `--latest` is an explicit convenience. Noninteractive SSH requires both
+`--number <six-digits>` and `--force`. For a non-default instance, export the same `STATION_HOME`
 and `STATION_PORT` used at startup (or pass the matching loopback `--api-base`)
 before running either command. The CLI verifies the Station's nonce/HMAC proof
 before it sends authorization, so a wrong local port fails closed.
@@ -1196,6 +1201,32 @@ short-lived operation ID and expiry plus a completed, already-absent, or failed
 result; failed, orphaned, and expired operations cannot classify later exits as
 expected.
 
+On Windows, the journal uses retained native file handles rather than POSIX
+mode bits: a file must belong to the current user and grant only that user
+FullControl. An existing inherited owner-only DACL is verified through the
+retained handle, protected on that same handle, then reverified before content
+is read or appended; existing bytes are preserved. Existing broader file ACLs
+are refused, not silently repaired. New files start with a protected DACL.
+Handles retain non-reparse ancestors and deny concurrent
+write/delete sharing; reads check file identity and the handle's DACL before
+and after reading. The default rotation threshold is 10 MiB, not a record-size
+or read limit: configured larger thresholds and single larger records remain
+readable, subject to Node's existing whole-file read size ceiling (2 GiB minus
+one byte). Content is transferred in bounded chunks, not command-line arguments.
+Rotation copies and flushes the
+current generation before atomically replacing the previous generation; its
+parent must also pass Station's execution-safe Windows directory policy. This
+check first verifies a protected current-user-only DACL on the retained parent
+handle. Other ACL shapes use the existing synchronous PowerShell trust runner
+with its 120-second timeout; rotation is not universally all-native or
+constant-latency. This
+does not harden arbitrary existing parent directories or defend against the
+same user or an administrator. POSIX ownership/mode checks remain unchanged.
+The separate runtime log and instance-state files use the same native
+private-file owner, with different publication and append policies described
+in [development](development.md). These source guarantees do not establish
+that an installed Nightly build contains or exercises them.
+
 The terminal and voice `/__station/health` upgrades are identity-only: they
 close before registering a business client, allocating a terminal, starting a
 voice provider, or creating a voice session. Managed instance state also pins
@@ -1204,9 +1235,10 @@ Station verifies that fingerprint immediately before signaling; absent
 processes are already stopped, while reused PIDs and unrelated port owners are
 reported and never killed. Recovery stops on failed proof before rotating logs
 or starting another process. Modern instance state is an owned mode-0600 file
-inside an owned mode-0700 directory; publication fsyncs the exact record and
-directory, verifies the final inode and bytes, and guarded removal quarantines
-only the securely read record.
+inside an owned mode-0700 directory on POSIX. Windows verifies current-user-only
+DACLs on both boundaries and rejects reparse paths. Publication fsyncs the exact
+record (and its directory on supported platforms), verifies final file identity
+and bytes, and guarded removal quarantines only the securely read record.
 For dependency/build failure, `active` was never stopped. For start, local
 health, provenance, or tailnet health failure, `active` still names the prior
 release after that release has been restarted and verified. If rollback itself

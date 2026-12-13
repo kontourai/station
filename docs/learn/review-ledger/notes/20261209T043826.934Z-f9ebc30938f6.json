@@ -1,0 +1,7 @@
+{
+  "revision": "7e1863306cba327ee23159ebefd6793237528350",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the adapter migration against the legacy SQLite DDL and an in-memory upgrade. The rebuilt tables retain their head lookup indexes and reject updates and deletes. The app column accepts canonical ids through the 129-character limit. The guide's Discord storage description still applies. The target comparison runs in the registered custom transport path, while the live Discord gateway continues to supply its own authorization and transport callback.","inputs":["docs/guides/discord-gateway.md","src-server/domain/migrations/032-chat-channel-adapters.ts"]}
+  ]
+}

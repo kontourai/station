@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { STARTER_CATALOG } from './fixtures/project-layout-catalog';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -168,6 +168,7 @@ async function seedProjectFormRoutes(page: Page) {
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 }
 
 async function fillStable(page: Page, selector: string, value: string) {
@@ -222,73 +223,73 @@ async function routeLongPathProject(page: Page) {
   return project;
 }
 
-/**
- * A start-truncated path line: its text reads as one path. Laid out as flex
- * items, the parent and leaf read (innerText) and selected as two lines with
- * a line break between them (#2799 review). The Settings preview can be
- * selected and copied; the Project page line sits inside its edit button.
- */
 async function expectPathReadsWhole(
   line: Locator,
-  parts: { parent: string; leaf: string },
   value: string,
-  label: string,
   context: string,
 ) {
-  expect(
-    await line.evaluate((node) => {
-      const selection = window.getSelection()!;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      const selected = selection.toString();
-      selection.removeAllRanges();
-      return { innerText: (node as HTMLElement).innerText, selected };
-    }),
-    `${context}: read and copied text`,
-  ).toEqual({ innerText: value, selected: value });
-
-  // The line keeps its end: the leaf finishes at the line's right edge, and
-  // it is cut only when it alone is wider than the line (the Project page
-  // header gives a phone about 140px, less than many folder names). One
-  // snapshot: the shell's sidebar can still be settling after a resize.
-  const geometry = await line.evaluate((node, selectors) => {
-    const lineBox = node.getBoundingClientRect();
-    const leaf = node.querySelector(selectors.leaf)!.getBoundingClientRect();
-    const text = node.querySelector(selectors.parent)!.firstChild!;
+  const path = await line.evaluate((node) => {
+    const selection = window.getSelection()!;
     const range = document.createRange();
-    range.setStart(text, text.textContent!.length - 1);
-    range.setEnd(text, text.textContent!.length);
+    range.selectNodeContents(node);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const selected = selection.toString();
+    selection.removeAllRanges();
+
+    const segments = Array.from(node.querySelector('span')!.childNodes).filter(
+      (part) => part.nodeType === Node.TEXT_NODE,
+    );
+    const textRows = segments.flatMap((part) => {
+      range.selectNodeContents(part);
+      return Array.from(range.getClientRects(), (rect) => rect.top);
+    });
+    const leaf = segments.at(-1)!;
+    range.selectNodeContents(leaf);
+    const leafBox = range.getBoundingClientRect();
+    const parent = segments.at(-2)!;
+    const end = parent.textContent!.length;
+    range.setStart(parent, end - 1);
+    range.setEnd(parent, end);
+    const lineBox = node.getBoundingClientRect();
     return {
-      lineLeft: lineBox.left,
-      lineRight: lineBox.right,
-      lineWidth: lineBox.width,
-      leafLeft: leaf.left,
-      leafRight: leaf.right,
-      leafWidth: leaf.width,
-      separatorRight: range.getBoundingClientRect().right,
+      innerText: (node as HTMLElement).innerText,
+      selected,
+      textRows,
+      line: { left: lineBox.left, right: lineBox.right, width: lineBox.width },
+      leaf: {
+        left: leafBox.left,
+        right: leafBox.right,
+        width: leafBox.width,
+      },
+      separator: {
+        right: range.getBoundingClientRect().right,
+      },
     };
-  }, parts);
+  });
+  expect(path.innerText, `${context}: rendered text`).toBe(value);
+  expect(path.selected, `${context}: copied text`).toBe(value);
   expect(
-    Math.abs(geometry.leafRight - geometry.lineRight),
-    `${context}: leaf ends the line`,
-  ).toBeLessThanOrEqual(1);
-  if (geometry.leafLeft < geometry.lineLeft - 0.5) {
+    path.leaf.right,
+    `${context}: leaf ends inside the preview`,
+  ).toBeLessThanOrEqual(path.line.right + 1);
+  if (path.leaf.width > path.line.width) {
     expect(
-      geometry.leafWidth,
-      `${context}: leaf cut only when wider than the line`,
-    ).toBeGreaterThan(geometry.lineWidth);
-    return;
+      Math.abs(path.leaf.right - path.line.right),
+      `${context}: the clipped leaf keeps its end`,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    expect(
+      path.leaf.left,
+      `${context}: a leaf that fits stays whole`,
+    ).toBeGreaterThanOrEqual(path.line.left - 0.5);
   }
-  expect(label, `${context}: leaf shown whole`).not.toBe(
-    'one unbroken segment',
-  );
-  // The parent's last separator is drawn against the leaf. Without the ltr
-  // isolate the rtl line reorders the neutral separators: the parent's
-  // trailing `/` is drawn at its far (cut) end instead.
   expect(
-    Math.abs(geometry.separatorRight - geometry.leafLeft),
+    Math.max(...path.textRows) - Math.min(...path.textRows),
+    `${context}: path stays on one line`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(path.separator.right - path.leaf.left),
     `${context}: separator adjoins the leaf`,
   ).toBeLessThanOrEqual(1);
 }
@@ -330,15 +331,16 @@ test.describe('Project forms', () => {
     ).toBeVisible();
     await expect.poll(() => nonexistentProjectRequests).toEqual([]);
 
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp');
 
-    const nameInput = page.locator('input[placeholder="My Project"]');
+    const nameInput = page.locator('#new-project-name');
     await expect(nameInput).toHaveValue('Tmp');
 
-    await fillStable(page, 'input[placeholder="My Project"]', 'Launchpad');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await fillStable(page, '#new-project-name', 'Launchpad');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
 
     await expect(page).toHaveURL(/\/projects\/launchpad$/);
     expect(nonexistentProjectRequests).toEqual([]);
@@ -446,11 +448,12 @@ test.describe('Project forms', () => {
         ).toBeGreaterThanOrEqual(240);
 
         // Nothing in the header sits on anything else.
-        const eyebrow = await inside('.page-section__eyebrow');
+        await expect(
+          section.getByRole('heading', { name: 'Workspace', exact: true }),
+        ).toBeVisible();
         const title = await inside('.page-section__title');
         const preview = await inside('.project-settings__identity-preview');
         for (const [name, rect] of [
-          ['eyebrow', eyebrow],
           ['title', title],
           ['description', description],
         ] as const) {
@@ -511,7 +514,9 @@ test.describe('Project forms', () => {
     }
     project.workingDirectory = '/srv/demo';
     await page.goto('/projects/long-path/edit');
-    const short = section.locator('.project-settings__identity-path');
+    const short = section.locator(
+      '.project-settings__identity-path .station-path__value',
+    );
     await expect(short).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -519,34 +524,22 @@ test.describe('Project forms', () => {
     }
   });
 
-  /**
-   * The Project page header draws the same start-truncated path (#304's
-   * treatment) and had the same flex split, so its text read as two lines
-   * (#2799 review). It sits inside the edit button, which names the path.
-   */
-  test('the Project page header path reads and copies as one path with its leaf in view at 360px, 768px and 1280px (#2799)', async ({
+  test('the Project working directory keeps its complete text and visible leaf at 360px, 768px and 1280px (#2799)', async ({
     page,
   }) => {
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
+    const line = page.locator(
+      '#section-workspace .project-settings__identity-path .station-path__value',
+    );
     for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
       project.workingDirectory = value;
-      await page.goto('/projects/long-path');
-      const line = page.locator('.project-page__dir-path');
-      await expect(line).toBeVisible();
+      await page.goto('/projects/long-path/edit?section=workspace');
+      await expect(line).toHaveText(value);
       for (const width of [360, 768, 1280]) {
         const context = `${label} at ${width}px`;
         await page.setViewportSize({ width, height: 900 });
-        await expectPathReadsWhole(
-          line,
-          {
-            parent: '.project-page__dir-parent',
-            leaf: '.project-page__dir-leaf',
-          },
-          value,
-          label,
-          context,
-        );
+        await expectPathReadsWhole(line, value, context);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -556,12 +549,11 @@ test.describe('Project forms', () => {
       }
     }
     project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path');
-    const short = page.locator('.project-page__dir-path');
-    await expect(short).toHaveText('/srv/demo');
+    await page.goto('/projects/long-path/edit?section=workspace');
+    await expect(line).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      await expectShortPathStartsLeft(short, `short path at ${width}px`);
+      await expectShortPathStartsLeft(line, `short path at ${width}px`);
     }
   });
 
@@ -578,15 +570,6 @@ test.describe('Project forms', () => {
       });
       await page.setViewportSize(viewport);
       await installVisualViewportFixture(page);
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'recentLayouts',
-          JSON.stringify(['plugin:planning-board']),
-        );
-      });
-      await page.route('**/api/projects/layouts/available', (route) =>
-        route.fulfill(json({ success: true, data: STARTER_CATALOG })),
-      );
       await page.goto('/projects/new');
 
       await page.evaluate(() => {
@@ -601,29 +584,18 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('height', '360px');
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
-      await page.getByPlaceholder('My Project').fill('Keyboard-safe project');
-      await page.getByRole('radio', { name: /^From a repository/ }).check();
-      await page.getByText('Use an existing folder', { exact: true }).click();
+      const name = page.getByRole('textbox', { name: 'Name', exact: true });
+      await name.click();
+      await name.fill('Keyboard-safe project');
+      await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
         .fill('/tmp/keyboard-safe');
-      await expect(page.getByText('Recent on this device')).toBeVisible();
-      await page.getByRole('button', { name: 'Browse all' }).click();
-      const browser = page.getByRole('dialog', {
-        name: 'Browse installed layouts',
-      });
-      await expect(browser).toBeVisible();
-      const browserBox = await browser.boundingBox();
-      expect(browserBox?.height).toBeLessThanOrEqual(360);
-      expect(browserBox?.x).toBeGreaterThanOrEqual(0);
-      expect(
-        (browserBox?.x ?? 0) + (browserBox?.width ?? 0),
-      ).toBeLessThanOrEqual(viewport.width);
-      await browser.getByRole('button', { name: /Planning board/ }).click();
-      await expect(browser).toHaveCount(0);
-      await expect(page.getByPlaceholder('My Project')).toHaveValue(
-        'Keyboard-safe project',
-      );
+      await expect(page.getByText('Recent on this device')).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Browse all' }),
+      ).toHaveCount(0);
+      await expect(name).toHaveValue('Keyboard-safe project');
       await expect(page.getByPlaceholder('~/code/my-project')).toHaveValue(
         '/tmp/keyboard-safe',
       );
@@ -638,12 +610,12 @@ test.describe('Project forms', () => {
         expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
         );
-        await page.getByPlaceholder('My Project').click();
+        await page.locator('#new-project-name').click();
         await expect(option).toBeHidden();
       }
 
       const create = page.getByRole('button', {
-        name: 'Create',
+        name: 'Create project',
         exact: true,
       });
       await create.scrollIntoViewIfNeeded();
@@ -700,12 +672,9 @@ test.describe('Project forms', () => {
       page.getByRole('heading', { name: 'New Project' }),
     ).toBeVisible();
 
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     const directory = page.getByPlaceholder('~/code/my-project');
-    const browseButton = page.getByRole('button', {
-      name: 'Browse for a folder',
-    });
+    const browseButton = page.getByRole('button', { name: 'Browse…' });
     const browseBox = await browseButton.boundingBox();
     expect(browseBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(browseBox?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
@@ -747,25 +716,19 @@ test.describe('Project forms', () => {
     { width: 390, height: 844 },
     { width: 360, height: 800 },
   ]) {
-    test(`new project footer clears the starter card at ${viewport.width}x${viewport.height} (#959)`, async ({
+    test(`new project footer clears the last control at ${viewport.width}x${viewport.height} (#959)`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'recentLayouts',
-          JSON.stringify(['plugin:planning-board']),
-        );
-      });
-      await page.route('**/api/projects/layouts/available', (route) =>
-        route.fulfill(json({ success: true, data: STARTER_CATALOG })),
-      );
       await page.goto('/projects/new');
 
-      const starter = page.locator('.new-project-modal__starter');
+      // Clone with More options open is the tallest form the dialog has.
+      await page.getByRole('radio', { name: /^Clone from Git/ }).check();
+      await page.getByText('More options').click();
+      const last = page.locator('.new-project-modal__options');
+      await expect(last).toBeVisible();
+      await last.scrollIntoViewIfNeeded();
       const footer = page.locator('.new-project-modal__actions');
-      await expect(starter).toBeVisible();
-      await starter.scrollIntoViewIfNeeded();
 
       const geometry = await page.evaluate(() => {
         const overlay = document.querySelector('.responsive-surface-overlay');
@@ -774,22 +737,24 @@ test.describe('Project forms', () => {
         const scroll = document.querySelector(
           '.new-project-modal__draft-scroll',
         );
-        const card = document.querySelector('.new-project-modal__starter');
+        const lastControl = document.querySelector(
+          '.new-project-modal__options',
+        );
         const actions = document.querySelector('.new-project-modal__actions');
-        if (!overlay || !panel || !form || !scroll || !card || !actions)
+        if (!overlay || !panel || !form || !scroll || !lastControl || !actions)
           return null;
         const overlayBox = overlay.getBoundingClientRect();
         const panelBox = panel.getBoundingClientRect();
         const formBox = form.getBoundingClientRect();
         const scrollBox = scroll.getBoundingClientRect();
-        const cardBox = card.getBoundingClientRect();
+        const lastBox = lastControl.getBoundingClientRect();
         const actionsBox = actions.getBoundingClientRect();
         return {
           overlayBottom: overlayBox.bottom,
           panelBottom: panelBox.bottom,
           formBottom: formBox.bottom,
           scrollBottom: scrollBox.bottom,
-          cardBottom: cardBox.bottom,
+          lastBottom: lastBox.bottom,
           footerTop: actionsBox.top,
           footerBottom: actionsBox.bottom,
           scrollHeight: scroll.scrollHeight,
@@ -805,17 +770,81 @@ test.describe('Project forms', () => {
       expect(geometry!.formBottom).toBeLessThanOrEqual(geometry!.panelBottom);
       expect(geometry!.overflowY).toBe('auto');
       expect(geometry!.scrollHeight).toBeGreaterThan(geometry!.clientHeight);
-      // The card must be reachable and clear of the footer; an exact scroll
-      // offset is incidental and changes when fonts or viewport metrics settle.
-      expect(geometry!.cardBottom).toBeLessThanOrEqual(
+      // The last control must be reachable and clear of the footer; an exact
+      // scroll offset is incidental and changes when fonts or viewport
+      // metrics settle.
+      expect(geometry!.lastBottom).toBeLessThanOrEqual(
         geometry!.scrollBottom + 1,
       );
       expect(geometry!.scrollBottom).toBeLessThanOrEqual(geometry!.footerTop);
-      expect(geometry!.cardBottom).toBeLessThanOrEqual(geometry!.footerTop);
+      expect(geometry!.lastBottom).toBeLessThanOrEqual(geometry!.footerTop);
       expect(geometry!.footerBottom).toBeLessThanOrEqual(geometry!.panelBottom);
       await expect(footer).toBeInViewport();
     });
   }
+
+  test('a clone failure keeps Details a full touch target, with its reason beside the address, on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const records = new Map<string, unknown>();
+    await page.route(
+      '**/api/projects/repository-acquisitions**',
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          const body = request.postDataJSON() as { requestId: string };
+          const record = {
+            request: body,
+            phase: 'failed',
+            checkoutPath: '',
+            error: 'Repository acquisition failed.',
+          };
+          records.set(body.requestId, record);
+          return route.fulfill(json({ success: true, data: record }));
+        }
+        const id = decodeURIComponent(
+          new URL(request.url()).pathname.split('/').pop() ?? '',
+        );
+        const record = records.get(id);
+        return route.fulfill(
+          record
+            ? json({ success: true, data: record })
+            : json({ success: false, error: 'not found' }, 404),
+        );
+      },
+    );
+    await page.goto('/projects/new');
+    await page
+      .locator('.new-project-modal__intent', { hasText: 'Clone from Git' })
+      .click();
+    await page
+      .getByLabel('Repository URL')
+      .fill('https://git.example.com/acme/notes-api.git');
+    await page
+      .getByRole('button', { name: 'Create project', exact: true })
+      .click();
+
+    await expect(
+      page.getByText("Station couldn't clone this repository."),
+    ).toBeVisible();
+    const details = page.getByRole('button', { name: 'Details', exact: true });
+    await expect(details).toBeVisible();
+    expect((await details.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    // The footer's primary is Try again; the block does not repeat it.
+    await expect(
+      page.getByRole('button', { name: 'Try again', exact: true }),
+    ).toHaveCount(1);
+    await expect(page.getByLabel('Repository URL')).toHaveAttribute(
+      'aria-describedby',
+      /.+/,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+  });
 
   /**
    * #765 residue (F7-class): two independent audit passes saw real pointer
@@ -840,15 +869,12 @@ test.describe('Project forms', () => {
 
     // A trailing slash keeps every mocked suggestion eligible, so the
     // dropdown is genuinely open when the pointer goes for the footer.
-    await page.getByRole('radio', { name: /^From a repository/ }).check();
-    await page.getByText('Use an existing folder', { exact: true }).click();
+    await page.getByRole('radio', { name: /^A folder/ }).check();
     await fillStable(page, 'input[placeholder="~/code/my-project"]', '/tmp/');
     await expect(page.locator('.path-autocomplete__option')).toBeVisible();
-    await expect(page.locator('input[placeholder="My Project"]')).toHaveValue(
-      'Tmp',
-    );
+    await expect(page.locator('#new-project-name')).toHaveValue('Tmp');
 
-    for (const name of ['Cancel', 'Create']) {
+    for (const name of ['Cancel', 'Create project']) {
       const control = page.getByRole('button', { name, exact: true });
       const box = await control.boundingBox();
       expect(box, `${name} rendered no box`).toBeTruthy();
@@ -866,7 +892,10 @@ test.describe('Project forms', () => {
       await control.click({ trial: true, timeout: 3_000 });
     }
 
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
     const createBox = (await create.boundingBox())!;
     await page.mouse.click(
       createBox.x + createBox.width / 2,
@@ -874,4 +903,62 @@ test.describe('Project forms', () => {
     );
     await expect(page).toHaveURL(/\/projects\/tmp$/);
   });
+});
+
+test('kept worktree actions fit the phone viewport and reach the touch target floor', async ({
+  page,
+}) => {
+  await seedProjectFormRoutes(page);
+  await page.route('**/api/projects/demo/worktrees', async (route) => {
+    await route.fulfill(
+      json({
+        success: true,
+        data: {
+          kept: [
+            {
+              conversationId: 'worktree-chat',
+              title: 'Review the release',
+              path: '/repo/chat',
+              branch: 'chat/' + 'long-branch-'.repeat(10),
+              lastActivityAt: '2026-07-20T00:00:00.000Z',
+              turnRunning: true,
+              folderState: 'present',
+              canDiscard: true,
+              discardPending: false,
+            },
+          ],
+          unrecorded: [
+            {
+              path: LONG_WORKING_DIRECTORIES['one unbroken segment'],
+              branch: 'manual',
+              folderName: 'manual checkout',
+              removeCommand: `git -C '/repo' worktree remove -- '${LONG_WORKING_DIRECTORIES['one unbroken segment']}'`,
+            },
+          ],
+          repositories: [],
+          inventoryLimited: false,
+        },
+      }),
+    );
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects/demo/edit?section=thread-execution');
+  const list = page.getByRole('region', { name: 'Kept worktrees 1' });
+  await expect(list).toBeVisible();
+  for (const name of [
+    'Review the release',
+    'Discard worktree of Review the release',
+    'Copy command for manual checkout',
+  ]) {
+    const action = list.getByRole('button', { name, exact: true });
+    await expect(action).toBeVisible();
+    const box = await action.boundingBox();
+    expect(box?.height, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(box?.width, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  }
+  expect(
+    await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
 });

@@ -15,8 +15,10 @@
  * code composed without a forwarder fails closed instead of relaying to
  * itself, and a remote target not minted by the forwarder is refused.
  */
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   continueDelegatedTask,
@@ -71,8 +73,21 @@ beforeEach(() => {
         body,
         signal: init?.signal,
       });
-      // Every relayed call is answered by a refusal: this suite pins where
-      // the call went, not what the route answers.
+      if (
+        (init?.method ?? 'GET') === 'GET' &&
+        new URL(url).pathname === '/api/orchestration/delegations/task%3A1'
+      ) {
+        return Response.json({
+          success: true,
+          data: {
+            pendingRequest: {
+              id: 'request-1',
+              allowedDecisions: approvalDecisions(),
+            },
+          },
+        });
+      }
+      // Mutation responses are refused so the test can check their destination.
       return new Response(
         JSON.stringify({ success: false, error: 'recorded' }),
         { status: 503, headers: { 'content-type': 'application/json' } },

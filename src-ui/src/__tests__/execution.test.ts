@@ -127,7 +127,7 @@ describe('execution utils', () => {
     });
   });
 
-  test('uses model connection options for provider-managed selection', () => {
+  test('uses provider options for provider-managed selection', () => {
     expect(
       resolveEffectiveModel({
         agent: { model: 'llama3.2' },
@@ -916,7 +916,7 @@ describe('execution utils', () => {
   // `defaultModel` and nothing wrote `defaultProviderId`, and this leg passes
   // `allowSingleProviderDefault: false` — so the saved model resolved to
   // nothing however many connections existed. The pair is what applies.
-  test('a project model without a model connection resolves to nothing', () => {
+  test('a project model without a provider resolves to nothing', () => {
     const connections = [
       {
         id: 'ollama-local',

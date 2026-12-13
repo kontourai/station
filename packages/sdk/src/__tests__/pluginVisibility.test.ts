@@ -93,3 +93,43 @@ test('a successful read returns the directory', async () => {
     'http://station.test/api/plugins/visibility',
   );
 });
+
+test.each([
+  ['a refusal (403)', () => json({ success: false, error: 'no' }, 403)],
+  ['a server error (500)', () => json({ success: false, error: 'boom' }, 500)],
+])(
+  'after an answer, %s keeps the old data but no longer reports success (what the Device hosts gates rest on)',
+  async (_label, failure) => {
+    const { QueryObserver, QueryClient } = await import(
+      '@tanstack/react-query'
+    );
+    const { PLUGIN_VISIBILITY_QUERY_KEY } = await import(
+      '../query-domains/pluginVisibility'
+    );
+    const client = new QueryClient();
+    const observer = new QueryObserver(client, {
+      queryKey: PLUGIN_VISIBILITY_QUERY_KEY,
+      queryFn: fetchPluginVisibility,
+      retry: false,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    try {
+      authenticatedFetch.mockResolvedValueOnce(
+        json({ success: true, data: { principals: [] } }),
+      );
+      await observer.refetch();
+      expect(observer.getCurrentResult().isSuccess).toBe(true);
+
+      authenticatedFetch.mockResolvedValueOnce(failure());
+      await observer.refetch();
+
+      const result = observer.getCurrentResult();
+      expect(result.data).toEqual({ principals: [] });
+      expect(result.isSuccess).toBe(false);
+      expect(result.isError).toBe(true);
+    } finally {
+      unsubscribe();
+      client.clear();
+    }
+  },
+);

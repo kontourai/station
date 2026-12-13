@@ -1,0 +1,11 @@
+{
+  "revision": "534a04a927a428b4ab058dee9450614b26cc2831",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the connected message search entry, input and return action against the mounted palette, the Project re-entry reset, and the focused integration tests. The documented search entry points and SDK interactions remain accurate.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the connected message search entry, input and return action against the mounted palette, the Project re-entry reset, and the focused integration tests. The documented search entry points and SDK interactions remain accurate.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the connected message search entry, input and return action against the mounted palette, the Project re-entry reset, and the focused integration tests. The documented search entry points and SDK interactions remain accurate.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

@@ -5,12 +5,12 @@ import {
   useTrustBundlesQuery,
   useTrustReportQuery,
 } from '@kontourai/station-sdk';
-import { Badge, toneClass } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { surfaceClaimTone } from '../kontour/station-tones';
 import { Empty, SkeletonBlock } from '../state';
 import './TrustPanel.css';
+import { StatusChip } from '../StatusChip';
 
 // ─── TrustPanel ───────────────────────────────────────────────────────────────
 // Surface trust state for project artifacts (roadmap). Renders the trust
@@ -55,11 +55,12 @@ function ClaimRow({
   return (
     <li className="trust-panel__claim">
       <div className="trust-panel__claim-row">
-        <Badge
-          value={claim.status}
+        <StatusChip
           tone={surfaceClaimTone(claim.status)}
           className="trust-panel__claim-status"
-        />
+        >
+          {claim.status}
+        </StatusChip>
         <span className="trust-panel__claim-type">{claim.claimType}</span>
         <button
           type="button"
@@ -137,13 +138,14 @@ function ReportBody({ result }: { result: TrustReportResultVM }) {
     <>
       <div className="trust-panel__chips">
         {statuses.map(([status, count]) => (
-          <span
+          <StatusChip
             key={status}
-            className={`badge ${toneClass(surfaceClaimTone(status))} trust-panel__chip`}
+            tone={surfaceClaimTone(status)}
+            className="trust-panel__chip"
           >
             {formatStatusLabel(status)}
             <strong>{count}</strong>
-          </span>
+          </StatusChip>
         ))}
       </div>
       <ul className="trust-panel__claims">

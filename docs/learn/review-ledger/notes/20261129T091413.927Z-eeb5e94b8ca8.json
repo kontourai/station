@@ -1,0 +1,9 @@
+{
+  "revision": "64632363b0aa53b47a421533003e0249fdfd824a",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked for delegation result, child liveness, stall and start-deadline claims after #5707: exited children wake the parent once without an invocation terminal, stalls are surfaced and never terminated, children that never start are reported after the deadline, and SSH or peer children deliver through bounded polling. Nothing else this document says is affected.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked for delegation result, child liveness, stall and start-deadline claims after #5707: exited children wake the parent once without an invocation terminal, stalls are surfaced and never terminated, children that never start are reported after the deadline, and SSH or peer children deliver through bounded polling. Nothing else this document says is affected.","inputs":["docs/reference/config.md"]}
+  ]
+}

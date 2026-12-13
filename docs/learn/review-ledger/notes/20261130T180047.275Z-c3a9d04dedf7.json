@@ -1,0 +1,9 @@
+{
+  "revision": "c25485826cc40d04d04be5fb65e71d8a034e8f1b",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference now says tier writes take the lock, what plugin telemetry the journal holds, and the telemetry_consent_failed answer; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference now says tier writes take the lock, what plugin telemetry the journal holds, and the telemetry_consent_failed answer; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]}
+  ]
+}

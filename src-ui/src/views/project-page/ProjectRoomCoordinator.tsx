@@ -4,7 +4,6 @@ import {
   type ProjectRoomCoordinatorProposal,
   type ProjectRoomCoordinatorTask,
 } from '@kontourai/station-contracts/project-room-coordinator';
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import {
   useProjectRoomCoordinator,
   useProjectRoomCoordinatorCapability,
@@ -12,13 +11,15 @@ import {
   useStartProjectRoomCoordinatorTasks,
 } from '@kontourai/station-sdk/project-room-coordinator';
 import type { ApiRequestScope } from '@kontourai/station-sdk/project-rooms';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import { type SemanticTone } from '@kontourai/ui/react';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './ProjectRoomCoordinator.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /** What the coordinator's card and bar need from the room on screen. */
 export interface RoomCoordinatorPorts {
@@ -54,9 +55,9 @@ const STATES: Record<
   proposed: { word: 'Proposed', tone: 'neutral' },
   waiting: { word: 'Waiting for a slot', tone: 'caution' },
   starting: { word: 'Starting', tone: 'active' },
-  working: { word: 'Working', tone: 'active' },
-  done: { word: SESSION_STATUS_WORDS.done, tone: 'positive' },
-  failed: { word: 'Stopped', tone: 'negative' },
+  working: { word: WORK_STATUS_WORDS.working, tone: 'active' },
+  done: { word: WORK_STATUS_WORDS.idle, tone: 'neutral' },
+  failed: { word: WORK_STATUS_WORDS.failed, tone: 'negative' },
   refused: { word: 'Not started', tone: 'negative' },
 };
 
@@ -99,7 +100,7 @@ function CoordinatorTaskRow({
         )}
       </div>
       <div className="room-coordinator-card__side">
-        <Badge tone={state.tone} value={state.word} />
+        <StatusChip tone={state.tone}>{state.word}</StatusChip>
         {task.state === 'proposed' && canStart && (
           <Button
             size="sm"

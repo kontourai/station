@@ -1,9 +1,18 @@
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
+import * as childWorkload from '@kontourai/station-shared/child-workload';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -18,12 +27,16 @@ import { deploymentAccountPrincipal } from '../../../services/identity/deploymen
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { FileTreeService } from '../../../services/projects/file-tree-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
+import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
-import { execGit } from '../../../utils/git-exec.js';
+import * as gitProcess from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
@@ -74,6 +87,7 @@ async function fixture(
   options: {
     codeReviewCheckout?: boolean;
     legacyConversationRead?: () => Promise<unknown[]>;
+    keptWorktrees?: boolean;
   } = {},
 ) {
   const root = realpathSync(makeTempDir('task-room-members-'));
@@ -92,15 +106,16 @@ async function fixture(
   });
   const featurePreviews = new FeaturePreviewRegistry(home, logger);
   await featurePreviews.setEnabled('task-review', true);
-  let checkout: string | undefined;
+  const checkout = join(root, 'checkout');
+  mkdirSync(checkout);
+  const git = async (...args: string[]) =>
+    (
+      await gitProcess.execGit(args, { cwd: checkout, timeout: 5000 })
+    ).stdout.trim();
+  await git('init', '-b', 'main');
   let base: string | undefined;
   let head: string | undefined;
   if (options.codeReviewCheckout) {
-    checkout = join(root, 'checkout');
-    mkdirSync(checkout);
-    const git = async (...args: string[]) =>
-      (await execGit(args, { cwd: checkout, timeout: 5000 })).stdout.trim();
-    await git('init', '-b', 'main');
     await git('config', 'user.name', 'Room fixture');
     await git('config', 'user.email', 'room@example.test');
     writeFileSync(join(checkout, 'work.txt'), 'Task source\n');
@@ -121,6 +136,7 @@ async function fixture(
     { stationId, homeDirectory: home },
     membership.service,
   );
+  security.devicePairing.setAccountDirectory(accounts.accountDirectory);
   closers.push(() => accounts.service.close());
   const applicationSessions = createApplicationSessionRuntime(
     home,
@@ -137,6 +153,27 @@ async function fixture(
     resolveProjectWorkspace: () => checkout,
   });
   const app = new Hono();
+  const eventBus = new EventBus();
+  const orchestration = options.keptWorktrees
+    ? new OrchestrationService({
+        adapterRegistry: {
+          register() {},
+          get: () => undefined,
+          list: () => [],
+        } as never,
+        eventBus,
+        eventStore: store,
+        logger,
+      })
+    : undefined;
+  if (orchestration) closers.push(() => orchestration.shutdown());
+  const settlements = options.keptWorktrees
+    ? new WorktreeOutputSettlementService({
+        store: store.worktreeOutputSettlementStore(),
+        worktrees: new WorktreeProvisioningService(),
+        pullRequestProviders: () => [],
+      })
+    : undefined;
   const context = deepStub({
     app,
     port: 4321,
@@ -158,10 +195,17 @@ async function fixture(
     storageAdapter: storage,
     knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
     projectService: projects,
+    fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
     environmentSecurityService: security,
-    eventBus: new EventBus(),
+    eventBus,
+    ...(orchestration
+      ? {
+          orchestrationService: orchestration,
+          worktreeOutputSettlements: () => settlements,
+        }
+      : {}),
     activeAgents: new Map(),
     agentMetadataMap: new Map(),
     agentFixedTokens: new Map(),
@@ -188,7 +232,7 @@ async function fixture(
   const project = await projects.createProject({
     name: 'Review Project',
     slug: 'review-project',
-    ...(checkout ? { workingDirectory: checkout } : {}),
+    workingDirectory: checkout,
   });
   const { scope } = await membership.service.enable(
     project.slug,
@@ -297,6 +341,7 @@ async function fixture(
         ).id,
         kind: 'account',
       },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const paired = pairing.exchange({
       offerId: offer.offerId,
@@ -329,6 +374,7 @@ async function fixture(
     runtime,
     membership,
     security,
+    projects,
     project,
     checkout,
     base,
@@ -341,8 +387,305 @@ async function fixture(
     publication,
     people,
     request,
+    graph,
+    featurePreviews,
+    store,
   };
 }
+
+async function codingFixture() {
+  const f = await fixture({ codeReviewCheckout: true });
+  const extraCheckouts = makeTempDir('coding-checkouts-');
+  const privateCheckout = join(extraCheckouts, 'private');
+  const unregisteredCheckout = join(extraCheckouts, 'unregistered');
+  cpSync(f.checkout, privateCheckout, { recursive: true });
+  cpSync(f.checkout, unregisteredCheckout, { recursive: true });
+  const unrelated = await f.projects.createProject({
+    name: 'Private Project',
+    slug: 'private-project',
+    workingDirectory: privateCheckout,
+  });
+  const targets = [
+    { slug: f.project.slug, path: f.checkout },
+    { slug: unrelated.slug, path: privateCheckout },
+    { slug: 'missing-project', path: unregisteredCheckout },
+  ];
+  return { ...f, unrelated, targets };
+}
+
+const projectNotFound = '{"success":false,"error":"Project not found"}';
+
+async function expectUniformCodingRefusal(
+  leaf: string,
+  targets: Awaited<ReturnType<typeof codingFixture>>['targets'],
+  request: (target: (typeof targets)[number]) => Response | Promise<Response>,
+  expectedStatus: number,
+  expectedBody: string,
+) {
+  const responses = await Promise.all(targets.map(request));
+  const admittedHeaders = Array.from(responses[0]!.headers);
+  for (const [index, response] of responses.entries()) {
+    const label = `${leaf} for ${targets[index]!.slug}`;
+    expect.soft(response.status, label).toBe(expectedStatus);
+    expect.soft(await response.text(), label).toBe(expectedBody);
+    if (index > 0) {
+      expect.soft(Array.from(response.headers), label).toEqual(admittedHeaders);
+    }
+  }
+}
+
+test('Project coding reads refuse an account session uniformly and preserve operator access', async () => {
+  const f = await codingFixture();
+  const member = f.people[0]!;
+  const authorization = {
+    Authorization: `Bearer ${f.operatorCredential}`,
+    Origin: origin,
+  };
+  const memberHeaders = { ...authorization, Cookie: member.cookie };
+  const admitted = await f.request(member, `/api/projects/${f.project.slug}`);
+  expect(admitted.status).toBe(200);
+  const notAdmitted = await f.request(
+    member,
+    `/api/projects/${f.unrelated.slug}`,
+  );
+  expect(notAdmitted.status).toBe(404);
+
+  for (const [leaf, query] of [
+    ['git/status', ''],
+    ['git/diff', ''],
+    ['git/log', ''],
+    ['git/branches', ''],
+    ['files/content', '&file=work.txt'],
+    ['files/search', '&query=work'],
+    ['files', ''],
+    ['repos', ''],
+  ] as const) {
+    const path = (slug: string) =>
+      `${origin}/api/coding/${leaf}?projectSlug=${slug}${query}`;
+    const operatorRead = await f.app.request(path(f.project.slug), {
+      headers: authorization,
+    });
+    expect(operatorRead.status, leaf).toBe(200);
+    expect(await operatorRead.json(), leaf).toMatchObject({ success: true });
+
+    await expectUniformCodingRefusal(
+      leaf,
+      f.targets,
+      ({ slug }) => f.app.request(path(slug), { headers: memberHeaders }),
+      404,
+      projectNotFound,
+    );
+  }
+});
+
+test('Project coding uniformly refuses member writes without changing disk or starting processes', async () => {
+  const f = await codingFixture();
+  const checkouts = f.targets.map(({ path }) => path);
+  const checkoutState = (path: string) =>
+    Object.fromEntries(
+      readdirSync(path, { recursive: true, withFileTypes: true }).map(
+        (entry) => {
+          const file = join(entry.parentPath, entry.name);
+          return [file, entry.isFile() ? readFileSync(file) : null];
+        },
+      ),
+    );
+  const before = checkouts.map(checkoutState);
+  const runGit = vi.spyOn(gitProcess, 'execGit');
+  const runGitSync = vi.spyOn(gitProcess, 'execGitSync');
+  const spawnGit = vi.spyOn(gitProcess, 'spawnGit');
+  const runCommand = vi
+    .spyOn(childWorkload, 'execFileChildWorkload')
+    .mockRejectedValue(new Error('Unexpected coding command in refusal test'));
+
+  for (const [leaf, args] of [
+    ['files/create', { target: 'new-file.txt', type: 'file' }],
+    ['files/rename', { from: 'work.txt', to: 'renamed.txt' }],
+    ['files/delete', { target: 'work.txt' }],
+    ['git/checkout', { branch: 'new-branch', create: true }],
+    ['exec', { command: 'echo coding-fixture' }],
+    ['git/commit', { message: 'Fixture commit' }],
+    ['git/push', { remote: 'origin', branch: 'main' }],
+  ] as const) {
+    const operatorAction = leaf === 'git/commit' || leaf === 'git/push';
+    await expectUniformCodingRefusal(
+      leaf,
+      f.targets,
+      ({ slug, path }) =>
+        f.request(f.people[0]!, `/api/coding/${leaf}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${f.operatorCredential}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            projectSlug: slug,
+            ...(leaf === 'exec' ? { cwd: path } : { path }),
+            ...args,
+          }),
+        }),
+      operatorAction ? 403 : 404,
+      operatorAction
+        ? JSON.stringify({
+            success: false,
+            error: `Only the Station operator can ${leaf.slice(4)} from Station.`,
+          })
+        : projectNotFound,
+    );
+  }
+  expect.soft(runGit).not.toHaveBeenCalled();
+  expect.soft(runGitSync).not.toHaveBeenCalled();
+  expect.soft(spawnGit).not.toHaveBeenCalled();
+  expect.soft(runCommand).not.toHaveBeenCalled();
+  expect(checkouts.map(checkoutState)).toEqual(before);
+});
+
+test('paired devices and personal tokens bound to an account are refused Project coding by the allowlist', async () => {
+  const f = await codingFixture();
+  const member = f.people[0]!;
+  const minted = await f.request(member, '/api/access/tokens', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Coding fixture',
+      scope: 'orchestration:read',
+    }),
+  });
+  expect(minted.status).toBe(201);
+  const { secret } = (await minted.json()) as { secret: string };
+  const requestWithToken = (path: string) =>
+    f.app.request(`${origin}${path}`, {
+      headers: { Authorization: `Bearer ${secret}`, Origin: origin },
+    });
+  expect(
+    (await requestWithToken(`/api/projects/${f.project.slug}`)).status,
+  ).toBe(200);
+  const body = JSON.stringify({
+    error: { code: 'account_bound_device_route_forbidden' },
+  });
+  for (const [caller, request] of [
+    ['paired device', (path: string) => f.request(member, path)],
+    ['personal token', requestWithToken],
+  ] as const) {
+    await expectUniformCodingRefusal(
+      `git/status (${caller})`,
+      f.targets,
+      ({ slug }) => request(`/api/coding/git/status?projectSlug=${slug}`),
+      403,
+      body,
+    );
+  }
+});
+
+test('a Project member sees their own chat worktree and no cleanup suggestions for other checkouts', async () => {
+  const f = await fixture({ codeReviewCheckout: true, keptWorktrees: true });
+  for (const [index, person] of f.people.entries()) {
+    const threadId = `member-chat-${index}`;
+    const path = join(f.checkout, '..', threadId);
+    await gitProcess.execGit(
+      ['worktree', 'add', '--quiet', '-b', threadId, path],
+      { cwd: f.checkout, timeout: 5000 },
+    );
+    const createdAt = new Date().toISOString();
+    f.store.upsertSession({
+      threadId,
+      provider: 'station-agent',
+      status: 'ready',
+      cwd: path,
+      createdAt,
+      updatedAt: createdAt,
+    });
+    f.store.appendEvent({
+      eventId: `${threadId}:started`,
+      threadId,
+      sessionId: threadId,
+      provider: 'station-agent',
+      method: 'session.started',
+      createdAt,
+      initialState: 'created',
+      metadata: {
+        userId: person.principal.id,
+        localProjectId: f.project.id,
+        projectSlug: f.project.slug,
+        worktree: {
+          mode: 'worktree',
+          path,
+          branch: threadId,
+          repoPath: f.checkout,
+        },
+      },
+    });
+  }
+  await gitProcess.execGit(
+    [
+      'worktree',
+      'add',
+      '--quiet',
+      '--detach',
+      join(f.checkout, '..', 'manual'),
+    ],
+    { cwd: f.checkout, timeout: 5000 },
+  );
+  const response = await f.request(
+    f.people[0]!,
+    `/api/projects/${f.project.slug}/worktrees`,
+  );
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { data } = (await response.json()) as { data: ProjectWorktreesRead };
+  expect(data.kept).toEqual([
+    expect.objectContaining({
+      conversationId: 'member-chat-0',
+      canDiscard: false,
+    }),
+  ]);
+  expect(data.unrecorded).toEqual([]);
+});
+
+test('an account contributor with current shared Task access cannot resume it (#4554)', async () => {
+  const f = await fixture();
+  await f.featurePreviews.setEnabled('task-resume', true);
+  const { task } = await f.graph.createTaskForWorkItem(
+    {
+      projectId: f.task.projectId,
+      title: 'Ended tracker Task',
+      workItemRef: 'github:example/widgets#42',
+    },
+    '2026-11-01T00:00:00.000Z',
+  );
+  await f.graph.updateTaskStatus(task.id, 'in_progress');
+  await f.graph.updateTaskStatus(task.id, 'done');
+  const done = f.graph.readTask(task.id)!;
+  f.membership.sharedTasks.share({
+    scope: f.scope,
+    taskId: done.id,
+    taskCreatedAt: done.createdAt,
+    sharedBy: operator.id,
+  });
+  const member = f.people[0]!;
+  const read = await f.request(member, `/api/tasks/${done.id}/room`);
+  expect(read.status, await read.clone().text()).toBe(200);
+  for (const method of ['GET', 'POST']) {
+    const response = await f.request(member, `/api/tasks/${done.id}/resume`, {
+      method,
+      ...(method === 'POST'
+        ? {
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              resumeId: 'member-resume',
+              expectedCreatedAt: done.createdAt,
+              expectedEndedAt: done.endedAt,
+              reason: 'A contributor asks for more work',
+            }),
+          }
+        : {}),
+    });
+    expect(response.status, await response.clone().text()).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'account_bound_device_route_forbidden' },
+    });
+  }
+  expect(f.graph.readTask(done.id)).toEqual(done);
+});
 
 test('legacy Project conversations stay unavailable without reading unbound records', async () => {
   const legacyRead = vi.fn(async () => [
@@ -506,12 +849,15 @@ test('Project readers hide Task reviews from members while preserving ordinary P
     ),
   ).toEqual(['project-review']);
   writeFileSync(join(f.checkout, 'work.txt'), 'Next review change\n');
-  await execGit(['commit', '-am', 'Next review change'], {
+  await gitProcess.execGit(['commit', '-am', 'Next review change'], {
     cwd: f.checkout,
     timeout: 5000,
   });
   const head = (
-    await execGit(['rev-parse', 'HEAD'], { cwd: f.checkout, timeout: 5000 })
+    await gitProcess.execGit(['rev-parse', 'HEAD'], {
+      cwd: f.checkout,
+      timeout: 5000,
+    })
   ).stdout.trim();
   const taskReceipt = receipts.find(
     (receipt) => receipt.requestId === 'task-review',
@@ -566,7 +912,12 @@ test('Task code review refuses account identity even with valid operator or unbo
     requesterPosition: 'unproven',
     source: 'same-origin',
   });
-  pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   const paired = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Fix round 2: the last sentence of the installer paragraph no longer says anyone else sees the command; Claude Code and Codex pages show a non-operator nothing and a catalogue engine's page still shows its copyable command. Checked against the not-operator screenshot and EngineInstallTerminal.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts","src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

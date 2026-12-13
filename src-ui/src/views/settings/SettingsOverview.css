@@ -1,0 +1,43 @@
+.settings-overview > p {
+  color: var(--k-text-muted);
+}
+
+.settings-overview__scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--k-space-3);
+}
+
+.settings-overview__station-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--k-space-3);
+  margin: var(--k-space-2) 0 0;
+}
+
+.settings-overview__station-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+fieldset.settings__scope-group,
+.settings-overview__station-fields {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.settings-overview__token-bars {
+  display: flex;
+  align-items: end;
+  block-size: var(--k-space-6);
+  gap: var(--k-space-1);
+  inline-size: min(100%, 7rem);
+}
+
+.settings-overview__token-bars > span {
+  flex: 1;
+  background: var(--st-accent);
+  border-radius: var(--k-radius-sm);
+}

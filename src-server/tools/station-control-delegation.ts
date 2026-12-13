@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { resolve as resolveFilesystemPath } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
@@ -25,14 +25,26 @@ import {
   type ExecutionConfinementRecord,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import {
+  EXECUTION_PREPARATION_PROTOCOL,
+  isFullGitCommit,
+  parseVerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import type {
   EnvironmentRef,
   ExecutionModelRequest,
   ExecutionResolutionReceipt,
   ExecutionTarget,
+  ResolvedWorkspaceTarget,
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  type AllowedApprovalDecision,
+  approvalChoicesOutsideOwnerChat,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import type { StagedConversationHandoff } from '@kontourai/station-contracts/orchestration';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
@@ -82,6 +94,10 @@ import {
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import {
+  PARALLEL_WRITER_REFUSED_CODE,
+  type ParallelWriterDecision,
+} from '@kontourai/station-contracts/workspace-isolation';
+import {
   type ApprovalDecision,
   fetchApprovalContentBinding,
   getAgent,
@@ -95,6 +111,8 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import { DelegationFileRefusal } from '@kontourai/station-shared/delegation-files';
+import { type ToolApprovalChoiceLimits } from '@kontourai/station-shared/tool-request-preview';
+import { codexDelegatedGitPlan } from '../providers/adapters/codex-confinement.js';
 import {
   ACP_UNKNOWN_FAILURE_GUIDANCE,
   delegatedRuntimeFailureGuidance,
@@ -111,7 +129,15 @@ import { isHostedTenantExecutionRequired } from '../runtime/bootstrap/runtime-te
 import type { FullAccessGrant } from '../security/coding-authority.js';
 import { WORKING_DIRECTORY_NOT_GRANTED_CODE } from '../security/coding-authority.js';
 import { readConfinementRecord } from '../security/confinement/confinement-provider.js';
+import {
+  type DelegationGrant,
+  type DelegationLaunch,
+  isHighRiskDelegationGitPath,
+  selectDelegationGrant,
+  type VerifiedDelegationGrantParent,
+} from '../security/confinement/delegation-grants.js';
 import { managedEngineRefusalFor } from '../security/managed-engine-limits.js';
+import { legacyWorktreeContinuationRefusal } from '../services/execution-target/continuation-workspace-error.js';
 import {
   assertPreparationRequirementSupported,
   verifyPreparedCheckout,
@@ -124,6 +150,7 @@ import {
   ForegroundMessageIndeterminateError,
   type ForegroundMessageInput,
   ForegroundMessageTurnIdentityUnavailableError,
+  provisionProjectWorktree,
 } from '../services/execution-target/execution-target-execution.js';
 import {
   agentExecutionBindingMetadata,
@@ -133,9 +160,12 @@ import {
   resolveExecutionTarget,
 } from '../services/execution-target/execution-target-resolver.js';
 import {
+  CreateRequestConflictError,
   isCreateRequestHandle,
   markCreateRequestStarting,
   recordCreateRequestStartResult,
+  reservedParallelWriterIsolation,
+  reserveParallelWriterIsolation,
   runDelegationCreate,
 } from '../services/orchestration/create-request-claims.js';
 import {
@@ -158,6 +188,7 @@ import {
 import {
   DISPATCH_CANONICAL_CWD_METADATA_KEY,
   type DispatchCwdAdmission,
+  DispatchCwdRefusedError,
 } from '../services/orchestration/dispatch-cwd-admission.js';
 import { captureExecutionWorkspaceBinding } from '../services/orchestration/execution-workspace-binding.js';
 import {
@@ -168,6 +199,11 @@ import type {
   OrchestrationService,
   PeerReportedPendingRequest,
 } from '../services/orchestration/orchestration-service.js';
+import type {
+  PeerAttemptObservation,
+  PeerDispatchAttempt,
+  PeerDispatchReservation,
+} from '../services/orchestration/peer-delegation-recovery.js';
 import {
   type PresentableOpenRequest,
   presentOpenRequest,
@@ -186,9 +222,15 @@ import {
 import type { TaskDispatchAgentStart } from '../services/projects/task-dispatcher.js';
 import type { TaskRoomInvocationAdmission } from '../services/projects/task-room-work-module.js';
 import {
+  WorktreeBaseRefError,
+  WorktreeProvisioningService,
+  WorktreeUnavailableError,
+} from '../services/projects/worktree-provisioning-service.js';
+import {
   fetchRemoteStation,
   isRemoteStationTarget,
   type RemoteStationForwarder,
+  RemoteStationPeerRequiredError,
   RemoteStationTimeoutError,
 } from '../services/remote-stations/remote-station-forwarder.js';
 import {
@@ -351,6 +393,7 @@ interface StationHandshake {
   capabilities?: {
     portableExecutionOffers?: boolean;
     delegationAttemptClaims?: boolean;
+    delegationAttemptSettlement?: boolean;
     executionPreparation?: boolean;
     delegatedInputAnswers?: boolean;
   };
@@ -433,8 +476,17 @@ export interface DelegateTaskInput {
   /** Reserved by the server's group owner for exactly one initial dispatch. */
   sessionGroupAdmission?: import('../services/orchestration/cli-session-group.js').CliSessionGroupDispatchAdmission;
   appearanceProposal?: boolean;
+  /** Server callbacks bound by the owning dispatch route. */
+  onLocalStartPending?: (
+    handle: Pick<
+      DelegatedTaskHandle,
+      'conversationId' | 'taskId' | 'environment' | 'target'
+    >,
+  ) => void;
+  onLocalStartRefused?: (sessionId: string, reason: string) => void;
   /** Composed from the verified parent at the local route. */
   delegatedAppearance?: { ownerId: string; parentSessionId: string };
+  delegationGrantParent?: VerifiedDelegationGrantParent;
   /** Server-only current-host staging authority, composed by the authenticated route. */
   stagedFiles?: DelegationStagedFiles;
   prompt: string;
@@ -536,6 +588,7 @@ export interface DelegateTaskInput {
    * than silently executing unclaimed.
    */
   delegationAttemptClaimStore?: DelegationAttemptClaimStore;
+  peerAttemptRecovery?: PeerDispatchReservation;
 }
 
 type AuthorityBearingForegroundMessageInput = ForegroundMessageInput & {
@@ -621,6 +674,7 @@ interface ResolvedDelegationProject {
 }
 
 export interface DelegatedTaskHandle {
+  parallelWriterDecision?: ParallelWriterDecision;
   turnId?: string;
   clientTurnId?: string;
   /** Durable conversation identity; `taskId` is the legacy compatibility alias. */
@@ -749,6 +803,8 @@ export interface DelegatedTaskReferenceInput {
   userId?: string;
   /** Internal-only bound for best-effort Activity reconciliation reads. */
   readTimeoutMs?: number;
+  includeSettlement?: '1';
+  settlementTurnId?: string;
   /** Trusted request authority supplied only by runtime composition. */
   readAuthority?: SessionReadAuthority;
   /** Resolved at the authenticated request seam; never accepted as tool input. */
@@ -1158,6 +1214,89 @@ export interface DelegatedTaskReason {
 
 /** Upper bound accepted for forwarded supervision limits (24 h; mirrors the muse adapter cap). */
 const DELEGATED_SUPERVISION_LIMIT_MAX_MS = 24 * 60 * 60_000;
+
+/**
+ * #5960: what an isolated delegated writer and its Session record say. The
+ * worktree starts from a commit, so the other writer's uncommitted changes
+ * in the Project folder are not in it, and the reason says so.
+ */
+const PARALLEL_WRITER_ISOLATED_REASON =
+  'Own worktree: another agent is writing in this folder. Its uncommitted changes there are not in this worktree.';
+
+/** A new Session that may edit its folder; plan-mode starts only read. */
+function startsAsWorkspaceWriter(
+  provider: EngineId,
+  modelOptions: Record<string, unknown> | undefined,
+): boolean {
+  return !(
+    (provider === 'opencode' && modelOptions?.mode === 'plan') ||
+    (provider === 'claude' && modelOptions?.permissionMode === 'plan')
+  );
+}
+
+/**
+ * The Project's parallel-writer policy for one new writer in a shared folder
+ * (`docs/design/isolated-agent-runs.md#parallel-station-writers`). Returns
+ * the decision, if another writer is active there, and who those writers
+ * are; a `refuse` policy records why on them and throws. `excluded` names
+ * the starting Session and the Session that asked for it, which never count
+ * as the other writer. `reserved` is a retried create's earlier decision.
+ */
+async function decideParallelWriterPlacement(
+  orchestrationService: OrchestrationService,
+  sharedProject: { projectSlug: string; cwd: string },
+  excluded: ReadonlySet<string>,
+  reserved: ParallelWriterDecision | undefined,
+): Promise<{
+  decision: ParallelWriterDecision | undefined;
+  activeWriters: string[];
+}> {
+  if (!orchestrationService.findActiveWorkspaceWriters)
+    return { decision: reserved, activeWriters: [] };
+  const policy = await orchestrationService.projectParallelWriterPolicy(
+    sharedProject.projectSlug,
+  );
+  const activeWriters = orchestrationService.findActiveWorkspaceWriters(
+    sharedProject.cwd,
+    excluded,
+  );
+  if (activeWriters.length === 0) return { decision: reserved, activeWriters };
+  if (policy === 'refuse') {
+    const reason =
+      'Project folder busy: another agent is writing in this folder and the Project policy refuses another writer.';
+    for (const id of activeWriters)
+      orchestrationService.recordParallelWriterDecision(id, {
+        policy,
+        reason,
+      });
+    throw Object.assign(new Error(reason), {
+      code: PARALLEL_WRITER_REFUSED_CODE,
+    });
+  }
+  return {
+    decision: reserved ?? {
+      policy,
+      reason:
+        policy === 'isolate'
+          ? PARALLEL_WRITER_ISOLATED_REASON
+          : 'Shared folder warning: another agent is writing in this folder',
+    },
+    activeWriters,
+  };
+}
+
+/** What each writer already in a busy folder records about a new one. */
+function existingWriterDecision(
+  decision: ParallelWriterDecision,
+): ParallelWriterDecision {
+  return {
+    ...decision,
+    reason:
+      decision.policy === 'isolate'
+        ? 'This folder was busy, so the new Session started in its own worktree.'
+        : decision.reason,
+  };
+}
 
 function optionalPositiveBoundedMs(value: unknown): number | undefined {
   return typeof value === 'number' &&
@@ -1646,6 +1785,7 @@ export interface DelegatedTaskSnapshot {
   status:
     | 'queued'
     | 'running'
+    | 'stalled'
     | 'needs_input'
     | 'review_pending'
     | 'blocked'
@@ -1666,6 +1806,8 @@ export interface DelegatedTaskSnapshot {
   /** Derived delivery disclosure; see `DelegatedCapabilityDelivery`. */
   capabilityDelivery?: DelegatedCapabilityDelivery;
   eventCount: number;
+  /** Identifies the current watchdog observation, when stalled. */
+  stallEpisode?: string;
   lastEvent?: { method: string; createdAt?: string };
   /** #2880: the latest recorded decision and its delivery, if any. */
   lastDecision?: DelegatedTaskDecision;
@@ -1699,6 +1841,9 @@ export interface DelegatedTaskSnapshot {
   transitionReason?: string;
   pendingRequest?: {
     id: string;
+    singleCallApproval?: true;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     title?: string;
     type?: string;
     /**
@@ -2192,31 +2337,56 @@ export class PeerDelegationAttemptDuplicateError extends Error {
   }
 }
 
+export const PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE =
+  'The selected Station did not confirm the delegation attempt. It may have started. Check the original attempt before starting another.';
+
+export class PeerDelegationAttemptIndeterminateError extends Error {
+  readonly code = 'delegation_attempt_indeterminate';
+
+  constructor(
+    readonly attemptId: string,
+    readonly environmentId: string,
+  ) {
+    super(PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE);
+    this.name = 'PeerDelegationAttemptIndeterminateError';
+  }
+}
+
 /**
- * The portable peer dispatch's own poster: identical wire behavior to
- * {@link postCanonical} for success, but on a non-2xx it consults
- * {@link peerPortableRefusalFor} BEFORE falling back to the plain-error
- * path, so a receiver's closed portable refusal keeps its code and 403 at
- * this Station. A receiver's 409 attempt-duplicate outcome keeps ITS code
- * and attempt reference (#485). Non-portable delegation keeps
- * `postCanonical` byte-for-byte.
+ * A claimed peer dispatch needs a receipt with the initial turn. Without
+ * one, preserve the attempt identity unless the peer reported a typed
+ * refusal or duplicate outcome.
  */
-async function postPeerPortableDelegation<T>(
-  target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
+async function postPeerPortableDelegation(
+  target: Pick<
+    DelegationTarget,
+    'apiBase' | 'requestOptions' | 'kind' | 'environmentId'
+  >,
   path: string,
   body: unknown,
   unavailableMessage: string,
-): Promise<T> {
+  attemptId?: string,
+  redirect?: 'error',
+): Promise<DelegatedTaskHandle> {
+  const trackedAttemptId = target.kind === 'peer' ? attemptId : undefined;
+  const missingReceipt = () =>
+    trackedAttemptId
+      ? new PeerDelegationAttemptIndeterminateError(
+          trackedAttemptId,
+          target.environmentId,
+        )
+      : new Error(unavailableMessage);
   let response: Response;
   try {
-    response = await postDelegationJson(target, path, body);
+    response = await postDelegationJson(target, path, body, redirect);
   } catch {
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  let payload: (ApiEnvelope<T> & PeerPortableErrorEnvelope) | null;
+  type CreateReply = ApiEnvelope<DelegatedTaskHandle> &
+    PeerPortableErrorEnvelope;
+  let payload: CreateReply | null;
   try {
-    payload = (await response.json()) as ApiEnvelope<T> &
-      PeerPortableErrorEnvelope;
+    payload = (await response.json()) as CreateReply;
   } catch {
     payload = null;
   }
@@ -2235,12 +2405,22 @@ async function postPeerPortableDelegation<T>(
     }
     const refusal = peerPortableRefusalFor(response.status, payload);
     if (refusal) throw refusal;
-    throw new Error(unavailableMessage);
+    throw missingReceipt();
   }
-  if (!payload?.success || payload.data === undefined) {
-    throw new Error(unavailableMessage);
+  const handle = payload?.data;
+  if (
+    payload?.success !== true ||
+    handle === undefined ||
+    (trackedAttemptId &&
+      (handle?.status !== 'dispatched' ||
+        !optionalString(handle.taskId) ||
+        !optionalString(handle.turnId) ||
+        handle.target?.kind !== 'agent' ||
+        !optionalString(handle.target.id)))
+  ) {
+    throw missingReceipt();
   }
-  return payload.data;
+  return handle;
 }
 
 /**
@@ -2311,9 +2491,11 @@ async function postDelegationJson(
   target: Pick<DelegationTarget, 'apiBase' | 'requestOptions' | 'kind'>,
   path: string,
   body: unknown,
+  redirect?: 'error',
 ): Promise<Response> {
   return stationFetch(target, `${target.apiBase}${path}`, {
     method: 'POST',
+    ...(redirect ? { redirect } : {}),
     headers: {
       'content-type': 'application/json',
       ...(target.requestOptions?.headers ?? {}),
@@ -2400,6 +2582,7 @@ async function getCanonical<T>(
   path: string,
   unavailableMessage: string,
   signal?: AbortSignal,
+  redirect?: 'error',
 ): Promise<T> {
   let response: Response;
   try {
@@ -2407,6 +2590,7 @@ async function getCanonical<T>(
       method: 'GET',
       headers: target.requestOptions?.headers,
       signal,
+      ...(redirect ? { redirect } : {}),
     });
   } catch (cause) {
     throw new CanonicalDelegationReadError(
@@ -2639,7 +2823,12 @@ async function currentHandshake(): Promise<StationHandshake> {
  *   credentials for another Station.
  */
 async function resolveTarget(
-  input: Pick<DelegationEnvironmentSelection, 'environmentId' | 'projectPath'>,
+  input: Pick<
+    DelegationEnvironmentSelection,
+    'environmentId' | 'projectPath'
+  > & {
+    peerOnly?: boolean;
+  },
   remote?: RemoteStationForwarder,
   orchestrationService?: OrchestrationService,
 ): Promise<DelegationTarget> {
@@ -2665,7 +2854,11 @@ async function resolveTarget(
     }
     return { ...here, relayEnvironmentId: input.environmentId };
   }
-  const target = await remote.resolve(input.environmentId, input.projectPath);
+  const target = input.peerOnly
+    ? await remote.resolve(input.environmentId, input.projectPath, {
+        peerOnly: true,
+      })
+    : await remote.resolve(input.environmentId, input.projectPath);
   if (!isRemoteStationTarget(target))
     throw new Error('A remote Station target must come from its forwarder');
   return {
@@ -2714,6 +2907,10 @@ function executionResolverDependencies(
       readTargetAgent(access, id),
     getConnection: async (access: EnvironmentAccess, id: string) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id: string) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: (access: EnvironmentAccess, slug: string) =>
       readExecutionProject(access, slug, orchestrationService),
     getStationDefaultWorkspaceIsolation: async (access: EnvironmentAccess) =>
@@ -3367,16 +3564,14 @@ export async function discoverDelegationOptions(
       target,
       `${target.apiBase}/api/connections/models`,
       target.requestOptions,
-      'Model connections are unavailable on the selected Station',
+      'Providers are unavailable on the selected Station',
     );
     if (
       !inventory.success ||
       !Array.isArray(inventory.data) ||
       (inventory.failures?.length ?? 0) > 0
     )
-      throw new Error(
-        'Model connections are unavailable on the selected Station',
-      );
+      throw new Error('Providers are unavailable on the selected Station');
     stationModels = safeModels(
       inventory.data
         .filter(
@@ -3618,6 +3813,11 @@ function assertSessionBinding(
       'The requested session belongs to a different environment, user, or delegation target',
     );
   }
+  if (
+    record(metadata?.workspaceIsolation).mode === 'worktree' &&
+    !metadata?.worktree
+  )
+    throw legacyWorktreeContinuationRefusal();
 }
 
 function delegationTargetBinding(
@@ -3782,6 +3982,18 @@ function receiverEffectAdmissionFor(
   };
 }
 
+function taskStallEpisode(
+  session: Record<string, unknown>,
+): string | undefined {
+  const progress = record(session.turnProgress);
+  const silence = record(progress.progressSilence);
+  const turnId = optionalString(progress.turnId, 256);
+  const detectedAt = optionalString(silence.detectedAt, 64);
+  return turnId && detectedAt
+    ? JSON.stringify([turnId, detectedAt])
+    : undefined;
+}
+
 function taskStatus(
   session: Record<string, unknown>,
 ): DelegatedTaskSnapshot['status'] {
@@ -3789,6 +4001,12 @@ function taskStatus(
   // #2540: a delegated session whose turn finished is at rest and reusable;
   // to the delegator the task is done.
   if (lifecycle === 'idle') return 'completed';
+  if (
+    (lifecycle === 'running' ||
+      (lifecycle === undefined && session.status === 'running')) &&
+    taskStallEpisode(session)
+  )
+    return 'stalled';
   if (
     lifecycle === 'queued' ||
     lifecycle === 'running' ||
@@ -3989,6 +4207,8 @@ export function snapshotFor(options: {
     );
   const lastEvent = events.at(-1);
   const status = taskStatus(session);
+  const stallEpisode =
+    status === 'stalled' ? taskStallEpisode(session) : undefined;
   const capabilityDelivery = delegatedCapabilityDelivery(events);
   const sessionId = String(session.threadId ?? options.metadata.taskId);
   const conversationId = delegatedConversationId(options.metadata, sessionId);
@@ -3998,6 +4218,7 @@ export function snapshotFor(options: {
     sessionId,
     currentSessionId: sessionId,
     status,
+    ...(stallEpisode ? { stallEpisode } : {}),
     environment: {
       id: options.target.environmentId,
       name:
@@ -4083,7 +4304,7 @@ export function snapshotFor(options: {
             ...(typeof pendingRequest.eventId === 'string'
               ? { eventId: pendingRequest.eventId }
               : {}),
-            ...pendingRequestBody(pendingRequest),
+            ...pendingRequestPresentation(pendingRequest),
             // The TARGET Station's own observation, forwarded as-is. Never
             // re-derived here: this process holds neither that environment's
             // adapter registry nor its thread attachments (ADR 0012).
@@ -4091,23 +4312,47 @@ export function snapshotFor(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
 
 /**
- * The presented question text of an open request — the same
- * `presentOpenRequest` wording a local attention item shows — when the
- * request carries a known type. Bounded by that presentation.
+ * The open request's shared presentation and adapter-supplied approval scope.
  */
-function pendingRequestBody(event: Record<string, unknown>): {
+function pendingRequestPresentation(
+  event: Record<string, unknown>,
+): ToolApprovalChoiceLimits & {
   body?: string;
+  allowedDecisions?: AllowedApprovalDecision[];
 } {
   const request = presentableOpenRequest(event);
   if (!request) return {};
   const body = presentOpenRequest(request).body;
-  return body ? { body } : {};
+  const allowedDecisions = approvalChoicesOutsideOwnerChat(
+    readAllowedApprovalDecisions(event.allowedDecisions),
+  )?.filter(
+    (choice) =>
+      choice.decision === 'cancel' ||
+      (!choice.requiresApprovalMode && !choice.sessionGrantScope),
+  );
+  return {
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(body ? { body } : {}),
+    ...(allowedDecisions
+      ? {
+          ...(!allowedDecisions.some(
+            ({ decision }) => decision === 'acceptForSession',
+          )
+            ? { singleCallApproval: true as const }
+            : {}),
+          ...(!allowedDecisions.some(({ decision }) => decision === 'accept')
+            ? { approvalOnceUnavailable: true as const }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 /**
@@ -4711,7 +4956,8 @@ async function verifyDelegatedTaskListItem(options: {
           },
         }
       : {}),
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
 }
@@ -4948,9 +5194,115 @@ export async function observeDelegatedTaskEvents(
     events,
     nextCursor: taskEventCursor(rawNextSequence),
     hasMore: page.hasMore,
-    canInterrupt: status === 'queued' || status === 'running',
+    canInterrupt:
+      status === 'queued' || status === 'running' || status === 'stalled',
     resumable: conversationCanAcceptFollowUp(status),
   };
+}
+
+function peerGrantBinding(
+  target: Pick<
+    DelegationTarget,
+    'kind' | 'apiBase' | 'environmentId' | 'requestOptions'
+  >,
+): string | undefined {
+  if (target.kind !== 'peer') return;
+  const authorization = new Headers(target.requestOptions?.headers).get(
+    'authorization',
+  );
+  if (!authorization?.startsWith('Bearer ')) return;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([target.environmentId, target.apiBase, authorization]),
+    )
+    .digest('hex');
+}
+
+export async function inspectRemoteDelegationAttempt(
+  attempt: PeerDispatchAttempt,
+  remote: RemoteStationForwarder,
+): Promise<PeerAttemptObservation | undefined> {
+  try {
+    const target = await remote.resolve(attempt.environmentId);
+    if (
+      !isRemoteStationTarget(target) ||
+      peerGrantBinding(target) !== attempt.grantBinding
+    )
+      return;
+    const reply = record(
+      await getCanonical<unknown>(
+        target,
+        `/api/orchestration/delegations/attempts/${encodeURIComponent(attempt.attemptId)}`,
+        'The selected Station could not read the delegation attempt',
+        undefined,
+        'error',
+      ),
+    );
+    if (reply.attemptId !== attempt.attemptId) return;
+    const current = await remote.resolve(attempt.environmentId);
+    if (
+      !isRemoteStationTarget(current) ||
+      peerGrantBinding(current) !== attempt.grantBinding
+    )
+      return;
+    if (reply.state === 'refused') return { kind: 'refused' };
+    if (
+      reply.state === 'accepted' &&
+      typeof reply.taskId === 'string' &&
+      TASK_SESSION_ID_PATTERN.test(reply.taskId) &&
+      typeof reply.turnId === 'string' &&
+      reply.turnId.trim().length > 0 &&
+      reply.turnId.length <= 512
+    ) {
+      const workspaceRevision = parseVerifiedWorkspaceRevision(
+        reply.workspaceRevision,
+      );
+      return {
+        kind: 'accepted',
+        taskId: reply.taskId,
+        turnId: reply.turnId,
+        ...(workspaceRevision ? { workspaceRevision } : {}),
+      };
+    }
+  } catch {
+    // An unavailable read supplies no evidence of whether the POST took effect.
+  }
+}
+
+/** Poll an already selected saved Station using the same task read and transport bound. */
+export async function observeRemoteDelegatedChild(
+  environmentId: string,
+  taskId: string,
+  remote: RemoteStationForwarder,
+  attempt?: { readonly grantBinding: string; readonly attemptId: string },
+): Promise<DelegatedTaskSnapshot> {
+  const target = await remote.resolve(environmentId);
+  const authorityChanged = () =>
+    new Error('The selected Station no longer matches the delegated task');
+  if (
+    !isRemoteStationTarget(target) ||
+    target.environmentId !== environmentId ||
+    (attempt && peerGrantBinding(target) !== attempt.grantBinding)
+  )
+    throw authorityChanged();
+  const query = new URLSearchParams({ includeSettlement: '1' });
+  if (attempt) query.set('settlementAttemptId', attempt.attemptId);
+  const child = await getCanonical<DelegatedTaskSnapshot>(
+    target,
+    `/api/orchestration/delegations/${encodeURIComponent(taskId)}?${query}`,
+    'The selected Station could not read the delegated task',
+    undefined,
+    attempt ? 'error' : undefined,
+  );
+  if (attempt) {
+    const current = await remote.resolve(environmentId);
+    if (
+      !isRemoteStationTarget(current) ||
+      peerGrantBinding(current) !== attempt.grantBinding
+    )
+      throw authorityChanged();
+  }
+  return normalizeDelegatedIdentity(child);
 }
 
 /** Read a secret-free, provider-neutral delegated task snapshot. */
@@ -4968,13 +5320,14 @@ export async function observeDelegatedTask(
   localServiceRequiredInHostedMode(target, readAuthority, orchestrationService);
   if (target.kind !== 'current' || !orchestrationService) {
     try {
+      const query = new URLSearchParams(relayQuery(target));
+      if (input.includeSettlement)
+        query.set('includeSettlement', input.includeSettlement);
       const snapshot = normalizeDelegatedIdentity(
         await getCanonical<DelegatedTaskSnapshot>(
           target,
           `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}${
-            target.relayEnvironmentId
-              ? `?${new URLSearchParams(relayQuery(target))}`
-              : ''
+            query.size ? `?${query}` : ''
           }`,
           'The selected Station could not read the delegated task',
           input.readTimeoutMs
@@ -5061,6 +5414,9 @@ function peerPendingRequestOf(
   const request = snapshot.pendingRequest;
   if (!request || typeof request.id !== 'string' || !request.id.trim())
     return null;
+  const allowedDecisions = readAllowedApprovalDecisions(
+    request.allowedDecisions,
+  );
   const eventId =
     typeof request.eventId === 'string' && request.eventId.trim()
       ? request.eventId
@@ -5077,6 +5433,10 @@ function peerPendingRequestOf(
     ...(typeof request.body === 'string' ? { body: request.body } : {}),
     ...(typeof request.callerCanRespond === 'boolean'
       ? { callerCanRespond: request.callerCanRespond }
+      : {}),
+    ...(allowedDecisions ? { allowedDecisions } : {}),
+    ...(request.approvalOnceUnavailable === true
+      ? { approvalOnceUnavailable: true as const }
       : {}),
   };
 }
@@ -5383,6 +5743,14 @@ export async function continueDelegatedTask(
   };
 }
 
+function requireDelegatedApprovalChoice(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  decision: RespondToDelegatedTaskRequestInput['decision'],
+): void {
+  if (!choices?.some((choice) => choice.decision === decision))
+    throw new Error('Open the request in Station to use its current choices.');
+}
+
 /** Resolve one currently open provider request through the task's binding. */
 export async function respondToDelegatedTaskRequest(
   input: RespondToDelegatedTaskRequestInput,
@@ -5407,14 +5775,14 @@ export async function respondToDelegatedTaskRequest(
         'receiver_execution_forwarding_refused',
         RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_forwarding_refused,
       );
-    if (
-      input.isRequestAuthorityCurrent &&
-      input.isRequestAuthorityCurrent() !== true
-    )
-      throw new ReceiverExecutionRefusal(
-        'receiver_execution_authority_changed',
-        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
-      );
+    const checkSender = () => {
+      if (input.isRequestAuthorityCurrent?.() === false)
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    };
+    checkSender();
     // A decision goes only to the paired Station this Station recorded as
     // hosting the task: a body naming another environment is refused before
     // any outbound request, so a request id is never decided elsewhere.
@@ -5426,6 +5794,25 @@ export async function respondToDelegatedTaskRequest(
       );
       if (!hosted) throw new Error(PEER_RESPOND_ENVIRONMENT_MISMATCH_MESSAGE);
     }
+    const statusPath = `/api/orchestration/delegations/${encodeURIComponent(input.taskId)}`;
+    const statusQuery = new URLSearchParams(relayQuery(selectedTarget));
+    const observed = await getCanonical<DelegatedTaskSnapshot>(
+      selectedTarget,
+      statusQuery.size ? `${statusPath}?${statusQuery}` : statusPath,
+      'The selected Station could not read the delegated task',
+    ).catch((error: unknown) => {
+      if (error instanceof CanonicalDelegationReadError && error.status === 404)
+        return undefined;
+      throw error;
+    });
+    const pending = observed?.pendingRequest;
+    requireDelegatedApprovalChoice(
+      pending?.id === input.requestId
+        ? readAllowedApprovalDecisions(pending.allowedDecisions)
+        : undefined,
+      input.decision,
+    );
+    checkSender();
     // Same follow-up poster as the continue path — a receiver's closed
     // portable refusal keeps its code/403 here too.
     const handle = normalizeDelegatedIdentity(
@@ -5469,18 +5856,24 @@ export async function respondToDelegatedTaskRequest(
     input,
   );
   const events = loaded.detail.events ?? [];
-  const requestIsOpen = events.some(
-    (event) =>
-      event.method === 'request.opened' && event.requestId === input.requestId,
-  );
+  const readRequest = [...events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'request.opened' &&
+        event.requestId === input.requestId,
+    );
   const requestWasResolved = events.some(
     (event) =>
       event.method === 'request.resolved' &&
       event.requestId === input.requestId,
   );
-  if (!requestIsOpen || requestWasResolved) {
+  if (!readRequest || requestWasResolved)
     throw new Error('Delegated task request is not open');
-  }
+  requireDelegatedApprovalChoice(
+    pendingRequestPresentation(readRequest).allowedDecisions,
+    input.decision,
+  );
   // docs/design/event-content-spill.md: the server defines what an allow
   // must load (the request and the tool calls bound to it) and the digest
   // its gate checks. This tool fetches that binding and echoes its digest
@@ -5508,13 +5901,6 @@ export async function respondToDelegatedTaskRequest(
             loaded.target.requestOptions,
           ),
         ).catch(() => undefined);
-  const readRequest = [...events]
-    .reverse()
-    .find(
-      (event) =>
-        event.method === 'request.opened' &&
-        event.requestId === input.requestId,
-    );
   const readRequestEventId =
     typeof readRequest?.eventId === 'string' ? readRequest.eventId : undefined;
   const contentBinding = binding?.required
@@ -5742,10 +6128,52 @@ export function isInboundDelegationPeer(
   return inboundDeviceKind === 'delegation';
 }
 
+function bindDelegationGrantSelection(
+  readGrants: () => readonly DelegationGrant[],
+  orchestration: OrchestrationService,
+  parent: VerifiedDelegationGrantParent,
+  project: string,
+  agent: string,
+  model: string,
+): () => DelegationGrant | undefined {
+  return () => {
+    if (!parent.credentialCurrent()) return undefined;
+    const grant = selectDelegationGrant(
+      readGrants(),
+      {
+        agent,
+        model,
+        project,
+        parentConversationId: parent.conversationId,
+        parentSessionActive: orchestration.delegationParentActive(
+          parent.sessionId,
+        ),
+      },
+      Date.now(),
+    );
+    if (grant?.scope.kind === 'project' && parent.projectSlug !== project)
+      return undefined;
+    return grant?.access === 'full-access' &&
+      !orchestration.delegationParentHasFullAccess(parent.sessionId)
+      ? undefined
+      : grant;
+  };
+}
+
+function bindDelegationGrantCurrent(
+  read: (() => DelegationGrant | undefined) | undefined,
+  id: string,
+): () => boolean {
+  return () => read?.()?.id === id;
+}
+
 export async function delegateTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
+  readDelegationGrants?: () => readonly DelegationGrant[],
+  operatorOnlyAgent?: (agentId: string) => Promise<boolean>,
+  delegationWorktrees?: WorktreeProvisioningService,
 ): Promise<DelegatedTaskHandle> {
   assertInheritedDelegationToolPolicy(input.delegation);
   input = snapshotTurnSubmissionFields(
@@ -5809,6 +6237,7 @@ export async function delegateTask(
   // facts only (never body/userId/metadata) — see isInboundDelegationPeer.
   const inboundPeer =
     portableIntent === true && isInboundDelegationPeer(input.inboundDeviceKind);
+  const managedPreparation = input.peerAttemptRecovery && preparedWorkspace;
   // The ONE environment resolution for this dispatch: the route never
   // resolves, so there is no second resolution to race these endpoints.
   const selectedTarget = await resolveTarget(
@@ -5817,10 +6246,18 @@ export async function delegateTask(
         input.target.environment.kind === 'saved'
           ? input.target.environment.id
           : undefined,
+      ...(managedPreparation ? { peerOnly: true } : {}),
     },
     remote,
     orchestrationService,
-  );
+  ).catch((error: unknown) => {
+    if (managedPreparation && error instanceof RemoteStationPeerRequiredError)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
+    throw error;
+  });
   if (
     group &&
     (portableIntent ||
@@ -5863,6 +6300,14 @@ export async function delegateTask(
       );
     }
   }
+  if (input.peerAttemptRecovery && selectedTarget.kind !== 'peer') {
+    if (managedPreparation)
+      throw new ReceiverExecutionRefusal(
+        'execution_preparation_attempt_required',
+        RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_attempt_required,
+      );
+    throw new CreateRequestConflictError();
+  }
   // #484 phase A: a portable intent aimed at a PEER is gated on the peer's
   // own advertised capability (its public handshake). An older receiver
   // would refuse the unknown workspace variant at its schema anyway; the
@@ -5879,6 +6324,7 @@ export async function delegateTask(
       `${selectedTarget.apiBase}/.well-known/station/v1`,
       {
         headers: selectedTarget.requestOptions?.headers ?? {},
+        ...(input.peerAttemptRecovery ? { redirect: 'error' as const } : {}),
       },
       'The selected Station could not be reached to confirm portable execution support',
     );
@@ -5913,8 +6359,10 @@ export async function delegateTask(
     // would silently strip the field and the sender would believe a durable
     // claim exists when none does.
     if (
-      input.delegationAttemptId &&
-      handshake.capabilities?.delegationAttemptClaims !== true
+      ((input.delegationAttemptId || input.peerAttemptRecovery) &&
+        handshake.capabilities?.delegationAttemptClaims !== true) ||
+      (input.peerAttemptRecovery &&
+        handshake.capabilities?.delegationAttemptSettlement !== true)
     ) {
       throw new ReceiverExecutionRefusal(
         'delegation_attempt_unsupported',
@@ -5939,6 +6387,30 @@ export async function delegateTask(
       selectedTarget,
       input.target,
     );
+    const grantBinding = input.peerAttemptRecovery
+      ? peerGrantBinding(selectedTarget)
+      : undefined;
+    if (input.peerAttemptRecovery) {
+      const current = await (managedPreparation
+        ? remote?.resolve(selectedTarget.environmentId, undefined, {
+            peerOnly: true,
+          })
+        : remote?.resolve(selectedTarget.environmentId)
+      )?.catch((error: unknown) => {
+        if (error instanceof RemoteStationPeerRequiredError) return;
+        throw error;
+      });
+      if (
+        !grantBinding ||
+        !current ||
+        !isRemoteStationTarget(current) ||
+        peerGrantBinding(current) !== grantBinding
+      )
+        throw new ReceiverExecutionRefusal(
+          'receiver_execution_authority_changed',
+          RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
+        );
+    }
     // #2601: settled before the authority recheck below, so no await sits
     // between that recheck and the forward.
     const forwarded = input.stationControlToolCall
@@ -5961,8 +6433,40 @@ export async function delegateTask(
     // a 409 attempt-duplicate outcome keeps its code and attempt reference
     // (#485). Non-portable peer dispatch below keeps the plain postCanonical
     // path.
+    let attemptId = input.delegationAttemptId;
+    if (input.peerAttemptRecovery && grantBinding) {
+      const preparation = preparedWorkspace?.preparation;
+      attemptId = input.peerAttemptRecovery.reserve({
+        environmentId: selectedTarget.environmentId,
+        grantBinding,
+        intentDigest: delegationAttemptIntentDigest(
+          {
+            prompt: input.prompt,
+            target: pinnedTarget,
+            parentTaskId: input.parentTaskId,
+          },
+          input.delegation,
+        ),
+        ...(preparedWorkspace &&
+        preparation?.protocol === EXECUTION_PREPARATION_PROTOCOL &&
+        preparation.mode === 'existing-realization' &&
+        preparation.guarantees.length > 0 &&
+        preparation.guarantees.every(
+          (value) => value === 'version-matched-when-checked',
+        ) &&
+        preparation.version.scheme === 'git-commit' &&
+        isFullGitCommit(preparation.version.value)
+          ? {
+              preparation: {
+                resourceId: preparedWorkspace.resourceId,
+                version: preparation.version,
+              },
+            }
+          : {}),
+      });
+    }
     const remoteHandle = portableIntent
-      ? await postPeerPortableDelegation<DelegatedTaskHandle>(
+      ? await postPeerPortableDelegation(
           selectedTarget,
           '/api/orchestration/delegations',
           {
@@ -5977,11 +6481,11 @@ export async function delegateTask(
             // #485: the opt-in correlation rides the portable forward body
             // ONLY (validated at both seams; the receiver re-derives its
             // claim key from its OWN verified view of the caller grant).
-            ...(input.delegationAttemptId
-              ? { attemptId: input.delegationAttemptId }
-              : {}),
+            ...(attemptId ? { attemptId } : {}),
           },
           'The selected Station could not start the delegated task',
+          attemptId,
+          input.peerAttemptRecovery ? 'error' : undefined,
         )
       : await postCanonical<DelegatedTaskHandle>(
           selectedTarget,
@@ -6003,6 +6507,16 @@ export async function delegateTask(
       selectedTarget.kind === 'peer'
         ? normalizeDelegatedIdentity(remoteHandle)
         : remoteHandle;
+    if (
+      input.peerAttemptRecovery &&
+      TASK_SESSION_ID_PATTERN.test(handle.taskId) &&
+      handle.turnId
+    )
+      input.peerAttemptRecovery.confirm(
+        handle.taskId,
+        handle.turnId,
+        verifiedWorkspaceRevisionFromReceipt(handle.resolution?.preparation),
+      );
     if (selectedTarget.kind === 'peer' && orchestrationService) {
       orchestrationService.recordPeerDelegationActivityDispatch({
         taskId: handle.taskId,
@@ -6282,20 +6796,8 @@ export async function delegateTask(
       input.target,
       resolverDependencies,
     );
-    // #484 receiver placement: a portable intent that resolves to worktree
-    // isolation refuses HERE — before any session exists, before any
-    // filesystem provisioning, and before any provider effect. This
-    // delegation path has no worktree provisioning owner (only the
-    // foreground execution path provisions, via `provisionProjectWorktree`),
-    // and the admitted coordinate names the shared repo path, so starting
-    // there would silently ignore the receiver operator's worktree policy
-    // while provisioning elsewhere would re-target the admission-bound
-    // checkout the effect guards verify. Full portable worktree support
-    // needs a later slice that provisions through the admission owners;
-    // until then the unsupported mode refuses with the existing typed
-    // `receiver_execution_unavailable` (same 403 + peer-hop mapping, no new
-    // code), never falls back to shared. `resolveTarget` above performed
-    // only handshake/agent reads — no effect to undo.
+    // Portable receiver admission binds the exact checkout. This path
+    // cannot move execution to a newly provisioned worktree.
     if (
       portableIntent &&
       receiverAdmission &&
@@ -6310,8 +6812,8 @@ export async function delegateTask(
           RECEIVER_EXECUTION_REFUSAL_COPY.execution_preparation_isolation_unsupported,
         );
       throw new ReceiverExecutionRefusal(
-        'receiver_execution_unavailable',
-        'The offered Project resource is unavailable.',
+        'receiver_worktree_provisioning_unsupported',
+        RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
       );
     }
     const target: DelegationTarget = {
@@ -6342,8 +6844,61 @@ export async function delegateTask(
           path: resolved.workspace.cwd,
         }
       : undefined;
-    const create = async (sessionId: string): Promise<DelegatedTaskHandle> => {
+    let discardUnstartedWorktree: (() => Promise<void>) | undefined;
+    let releaseWorktreeStart: (() => void) | undefined;
+    const startsAsWriter = startsAsWorkspaceWriter(
+      resolved.provider,
+      resolved.modelOptions,
+    );
+    const sharedProject =
+      resolved.workspace?.kind === 'project' &&
+      resolved.workspace.workspaceIsolation.mode === 'shared'
+        ? resolved.workspace
+        : undefined;
+    const create = async (
+      sessionId: string,
+      canAdoptUnstartedWorktree: boolean,
+    ): Promise<DelegatedTaskHandle> => {
       const resolvedCwd = resolved.workspace?.cwd;
+      const grantWorkspace = resolved.workspace;
+      const parent = input.delegationGrantParent;
+      const applicableGrant =
+        readDelegationGrants &&
+        parent &&
+        input.delegationProvenance === 'caller-derived' &&
+        input.delegation?.depth === 1 &&
+        input.delegation.parentSessionId === parent.sessionId &&
+        grantWorkspace?.kind === 'project' &&
+        resolved.modelId
+          ? bindDelegationGrantSelection(
+              readDelegationGrants,
+              orchestrationService,
+              parent,
+              grantWorkspace.projectSlug,
+              resolved.agentId,
+              resolved.modelId,
+            )
+          : undefined;
+      const selected = applicableGrant?.();
+      const grant =
+        selected && (await operatorOnlyAgent?.(resolved.agentId))
+          ? selected
+          : undefined;
+      if (
+        grant &&
+        (resolved.provider !== 'codex' || grant.network.mode === 'allowlist')
+      ) {
+        throw new LocalStationRefusal(
+          'delegation_grant_network_unavailable',
+          'The selected delegation grant requires a network policy this engine cannot apply.',
+        );
+      }
+      if (grant && (input.stagedFiles || portableIntent || input.sessionId)) {
+        throw new LocalStationRefusal(
+          'delegation_grant_workspace_unavailable',
+          'This delegation cannot apply its grant to an existing or prepared workspace.',
+        );
+      }
       // #484 phase A: the server-minted admitted coordinate for the provider
       // effect path — the EXACT admitted cwd (execution root when it selects
       // the resource, else the resource's bound path), normalized exactly as
@@ -6435,17 +6990,55 @@ export async function delegateTask(
           );
         }
       }
+      const session = await orchestrationService.readSession(
+        sessionId,
+        readAuthority,
+        SESSION_BINDING_EVENTS,
+      );
+      // Stage refusals take precedence over admission as another writer.
       fileBinding = { threadId: sessionId, clientTurnId: randomUUID() };
+      const attachments = input.stagedFiles?.resolve(fileBinding);
+      let workspace = resolved.workspace;
+      let parallelWriterDecision =
+        !session && canAdoptUnstartedWorktree
+          ? reservedParallelWriterIsolation()
+          : undefined;
+      let activeWriters: string[] = [];
+      if (!session && startsAsWriter && sharedProject) {
+        const placement = await decideParallelWriterPlacement(
+          orchestrationService,
+          sharedProject,
+          new Set([sessionId, input.createRequestCallerSessionId ?? '']),
+          parallelWriterDecision,
+        );
+        parallelWriterDecision = placement.decision;
+        activeWriters = placement.activeWriters;
+        if (parallelWriterDecision?.policy === 'isolate') {
+          if (attachments)
+            throw Object.assign(
+              new Error(
+                'Project folder busy: another writer requires a separate worktree, which cannot receive staged delegation files.',
+              ),
+              { code: PARALLEL_WRITER_REFUSED_CODE },
+            );
+          workspace = {
+            ...sharedProject,
+            workspaceIsolation: {
+              ...sharedProject.workspaceIsolation,
+              mode: 'worktree',
+            },
+          };
+        }
+      }
       let delegatePrompt = input.prompt;
-      if (input.stagedFiles) {
+      if (attachments) {
         if (!resolvedCwd)
           throw new DelegationFileRefusal('delegation_files_unsupported');
         if (
-          resolved.workspace?.kind === 'project' &&
-          resolved.workspace.workspaceIsolation.mode !== 'shared'
+          workspace?.kind === 'project' &&
+          workspace.workspaceIsolation.mode !== 'shared'
         )
           throw new DelegationFileRefusal('delegation_files_unsupported');
-        const attachments = input.stagedFiles.resolve(fileBinding);
         input.dispatchCwdAdmission?.recheck(resolvedCwd, 'session');
         workspaceFiles = await materializeDelegationFiles(
           resolvedCwd,
@@ -6453,11 +7046,11 @@ export async function delegateTask(
         );
         delegatePrompt += `\n\nAttached files in your workspace (read their bytes; do not transcribe exact values):\n${workspaceFiles.paths.map((path) => JSON.stringify(path)).join('\n')}`;
       }
-      const session = await orchestrationService.readSession(
-        sessionId,
-        readAuthority,
-        SESSION_BINDING_EVENTS,
-      );
+      const pendingHandle = () =>
+        input.onLocalStartPending?.({
+          ...handleFor(input, target, project, sessionId),
+          target: bindingTarget,
+        });
       if (session) {
         assertSessionBinding(
           session,
@@ -6465,6 +7058,7 @@ export async function delegateTask(
           bindingTarget,
           readAuthority.userId,
         );
+        pendingHandle();
         // #2875: the reattach path starts no session, so its version check
         // runs here instead, before the claim advances and before the turn.
         if (preparedWorkspace)
@@ -6517,12 +7111,194 @@ export async function delegateTask(
         // check — and only "when checked": nothing fences later writers.
         if (preparedWorkspace)
           preparationReceipt = await checkPreparedCheckout();
+        let startCwd = resolvedCwd;
+        let startSignal = group?.signal;
+        let worktree: Awaited<
+          ReturnType<WorktreeProvisioningService['provision']>
+        > = null;
+        let executionWorkspace:
+          | Awaited<ReturnType<typeof captureExecutionWorkspaceBinding>>
+          | undefined;
+        if (
+          workspace?.kind === 'project' &&
+          (workspace.workspaceIsolation.mode === 'worktree' ||
+            grant?.ownWorktree)
+        ) {
+          if (input.taskRoomInvocationAdmission)
+            throw new WorktreeUnavailableError(
+              new Error(
+                'Task-room starts cannot provision a worktree for this Project. Start the work in a fresh Project Session instead.',
+              ),
+            );
+          if (receiverEffectAdmission)
+            throw new ReceiverExecutionRefusal(
+              'receiver_worktree_provisioning_unsupported',
+              RECEIVER_EXECUTION_REFUSAL_COPY.receiver_worktree_provisioning_unsupported,
+            );
+          if (!startSignal && readAuthority.userId) {
+            const cancel = orchestrationService.registerWorktreeStartCancel?.(
+              sessionId,
+              readAuthority.userId,
+              readAuthority.tenantExecutionContext,
+              input.clientTurnId,
+            );
+            startSignal = cancel?.signal;
+            releaseWorktreeStart = cancel?.release;
+          }
+          if (parallelWriterDecision)
+            await reserveParallelWriterIsolation(parallelWriterDecision);
+          const worktreeGrant =
+            grant?.ownWorktree || grant?.access === 'confined'
+              ? grant
+              : undefined;
+          if (worktreeGrant) {
+            if (
+              !delegationWorktrees ||
+              applicableGrant?.()?.id !== worktreeGrant.id
+            )
+              throw new LocalStationRefusal(
+                'delegation_grant_workspace_unavailable',
+                'The grant or worktree service is no longer available to start this delegation.',
+              );
+          }
+          const provisioner =
+            delegationWorktrees ?? new WorktreeProvisioningService();
+          const provisionWorkspace = worktreeGrant
+            ? {
+                ...workspace,
+                workspaceIsolation: {
+                  mode: 'worktree' as const,
+                  policy: {
+                    ...workspace.workspaceIsolation.policy,
+                    ...(worktreeGrant.access === 'confined'
+                      ? { cleanupOnCompletion: false }
+                      : {}),
+                    branchPrefix: `station-delegation/${createHash('sha256').update(sessionId).digest('hex').slice(0, 32)}`,
+                    baseRef:
+                      workspace.workspaceIsolation.policy?.baseRef ??
+                      'refs/remotes/origin/HEAD',
+                  },
+                },
+              }
+            : workspace;
+          let sourceProjectDirectory = provisionWorkspace.cwd;
+          try {
+            worktree = await provisionProjectWorktree(
+              provisionWorkspace,
+              sessionId,
+              resolved.provider,
+              {
+                admitWorktreeProvisioning: async (_threadId, provision) => {
+                  sourceProjectDirectory =
+                    input.dispatchCwdAdmission?.recheck(
+                      provisionWorkspace.cwd,
+                      'session',
+                    ) ?? provisionWorkspace.cwd;
+                  return provision();
+                },
+                provisionWorktree: async (request) =>
+                  provisioner.provision({
+                    ...request,
+                    repoPath: sourceProjectDirectory,
+                    // #5960: isolated from another writer, this child must
+                    // not inherit that writer's uncommitted work, so a
+                    // busy folder being dirty is expected, not a refusal.
+                    ...(parallelWriterDecision?.policy === 'isolate' &&
+                    !worktreeGrant
+                      ? { excludeUncommittedSource: true as const }
+                      : {}),
+                    ...(canAdoptUnstartedWorktree &&
+                    !(await orchestrationService.hasSessionStartRecord(
+                      sessionId,
+                    ))
+                      ? { adoptUnstartedWorktree: true }
+                      : {}),
+                  }),
+              },
+              startSignal,
+            );
+            if (!worktree) throw new WorktreeUnavailableError();
+            const created = worktree;
+            discardUnstartedWorktree = () =>
+              provisioner.discardUnstarted(created);
+            startSignal?.throwIfAborted();
+            executionWorkspace = await captureExecutionWorkspaceBinding({
+              threadId: sessionId,
+              ownerThreadId: sessionId,
+              projectSlug: workspace.projectSlug,
+              cwd: worktree.path,
+              sourceProjectDirectory,
+              worktree,
+            });
+            startCwd = worktree.path;
+            workspace = {
+              ...workspace,
+              workspaceIsolation: {
+                ...workspace.workspaceIsolation,
+                mode: 'worktree',
+              },
+            };
+          } catch (cause) {
+            if (startSignal?.aborted && cause === startSignal.reason)
+              throw cause;
+            if (cause instanceof DispatchCwdRefusedError) throw cause;
+            if (worktreeGrant && cause instanceof WorktreeBaseRefError)
+              throw new LocalStationRefusal(
+                'delegation_grant_base_ref_unavailable',
+                cause.message,
+              );
+            if (parallelWriterDecision) {
+              const reason = `Project folder busy and its own worktree is unavailable: ${cause instanceof Error ? cause.message : String(cause)}`;
+              for (const id of activeWriters)
+                orchestrationService.recordParallelWriterDecision(id, {
+                  policy: 'isolate',
+                  reason:
+                    'The Project folder is busy. Station refused another writer because it could not provision a separate worktree.',
+                });
+              throw new WorktreeUnavailableError(new Error(reason, { cause }));
+            }
+            throw new WorktreeUnavailableError(cause);
+          }
+        }
+        const delegationLaunch: DelegationLaunch | undefined =
+          grant && workspace?.kind === 'project'
+            ? {
+                grant,
+                highRiskGitWrites: Boolean(
+                  worktree &&
+                    grant.access === 'confined' &&
+                    grant.extraGitWritePaths[workspace.projectSlug]?.some(
+                      isHighRiskDelegationGitPath,
+                    ),
+                ),
+                current: bindDelegationGrantCurrent(applicableGrant, grant.id),
+                ...(grant.access === 'confined'
+                  ? {
+                      codexGit: worktree
+                        ? await codexDelegatedGitPlan(
+                            worktree,
+                            grant.extraGitWritePaths[workspace.projectSlug] ??
+                              [],
+                            true,
+                            grant.highRiskGitWritesConfirmed,
+                          )
+                        : {
+                            writableDirectories: [],
+                            readOnlyPaths: [],
+                            openNetwork: true,
+                          },
+                    }
+                  : {}),
+              }
+            : undefined;
+        startSignal?.throwIfAborted();
         // #485: from this point the invocation may happen — classification
         // below (and in the outer catch) flips to `unresolved`.
         attemptStartInvoked = true;
         // A thrown/indeterminate start may have spawned an engine that can read files.
         retainFiles = true;
         await markCreateRequestStarting(sessionId);
+        pendingHandle();
         const started = await orchestrationService.startSessionInternal(
           {
             type: 'start-session',
@@ -6531,11 +7307,13 @@ export async function delegateTask(
               provider: resolved.provider,
               // Durable Tasks must retain the native transcript their resume cursor names.
               persistSession: true,
-              ...(group ? { signal: group.signal } : {}),
-              ...(resolvedCwd ? { cwd: resolvedCwd } : {}),
-              ...(resolved.workspace?.kind === 'project'
-                ? { workspaceIsolation: resolved.workspace.workspaceIsolation }
-                : {}),
+              ...(startSignal ? { signal: startSignal } : {}),
+              ...(startCwd ? { cwd: startCwd } : {}),
+              ...(worktree
+                ? { workspaceIsolation: { mode: 'worktree' as const } }
+                : workspace?.kind === 'project'
+                  ? { workspaceIsolation: workspace.workspaceIsolation }
+                  : {}),
               ...(resolved.modelId ? { modelId: resolved.modelId } : {}),
               ...(resolved.modelOptions
                 ? { modelOptions: { ...resolved.modelOptions } }
@@ -6543,6 +7321,9 @@ export async function delegateTask(
               metadata: {
                 agentId: resolved.agentId,
                 agentSlug: resolved.agentId,
+                ...(worktree
+                  ? { worktree, workspaceIsolation: { mode: 'worktree' } }
+                  : {}),
                 ...(input.title ? { delegationTitle: input.title } : {}),
                 ...(resolved.expectedDefinitionFingerprint
                   ? {
@@ -6564,9 +7345,9 @@ export async function delegateTask(
                 ...(project?.slug ? { projectSlug: project.slug } : {}),
                 // Preserve the resolved creation policy for continuation. The
                 // current Project default cannot certify an earlier launch.
-                ...(resolved.workspace?.kind === 'project'
+                ...(!worktree && workspace?.kind === 'project'
                   ? {
-                      workspaceIsolation: resolved.workspace.workspaceIsolation,
+                      workspaceIsolation: workspace.workspaceIsolation,
                     }
                   : {}),
                 // archive#1463: record the resolved project join on every Agent.
@@ -6611,10 +7392,16 @@ export async function delegateTask(
               environmentId: target.environmentId,
             },
             resourceAdmissionIntent: 'delegated_background',
-            ...(group
+            ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
+            ...(executionWorkspace ? { executionWorkspace } : {}),
+            ...(delegationLaunch ? { delegationLaunch } : {}),
+            ...(group || releaseWorktreeStart
               ? {
-                  beforeProviderStart: (threadId: string) =>
-                    assertGroupDispatch(threadId, input.clientTurnId),
+                  beforeProviderStart: (threadId: string) => {
+                    if (group)
+                      assertGroupDispatch(threadId, input.clientTurnId);
+                    releaseWorktreeStart?.();
+                  },
                 }
               : {}),
             // #3323: stamped beside `delegation` after the reserved-key strip.
@@ -6650,6 +7437,8 @@ export async function delegateTask(
               : {}),
           },
         );
+        if (started.status === 'accepted' || started.status === 'indeterminate')
+          discardUnstartedWorktree = undefined;
         await recordCreateRequestStartResult(sessionId, started.status);
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
@@ -6660,6 +7449,10 @@ export async function delegateTask(
         }
         retainFiles = false;
         if (started.status !== 'accepted') {
+          input.onLocalStartRefused?.(
+            sessionId,
+            started.code ?? 'engine_start_refused',
+          );
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_start_refused');
           const startupGuidance =
@@ -6672,6 +7465,17 @@ export async function delegateTask(
           const error = new Error(started.message) as Error & { code?: string };
           error.code = started.code;
           throw error;
+        }
+        if (parallelWriterDecision) {
+          orchestrationService.recordParallelWriterDecision(
+            sessionId,
+            parallelWriterDecision,
+          );
+          for (const id of activeWriters)
+            orchestrationService.recordParallelWriterDecision(
+              id,
+              existingWriterDecision(parallelWriterDecision),
+            );
         }
         // #485: the reserved session start is durably accepted (the existing
         // SessionStartBoundary / session.started evidence path owns that
@@ -6857,10 +7661,12 @@ export async function delegateTask(
         target: { kind: 'agent', id: resolved.agentId },
         resolution: {
           ...resolved.receipt,
+          ...(workspace ? { workspace } : {}),
           ...(preparationReceipt ? { preparation: preparationReceipt } : {}),
           ...(confinement ? { confinement } : {}),
         },
         provider: resolved.provider,
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
         ...(capabilityDelivery ? { capabilityDelivery } : {}),
       };
     };
@@ -6868,7 +7674,31 @@ export async function delegateTask(
       input,
       readAuthority,
       attemptClaim?.taskId,
-      create,
+      async (id, canAdoptUnstartedWorktree) => {
+        try {
+          const start = () => create(id, canAdoptUnstartedWorktree);
+          return sharedProject &&
+            startsAsWriter &&
+            orchestrationService.serializeDelegatedWorkspaceStart
+            ? await orchestrationService.serializeDelegatedWorkspaceStart(
+                sharedProject.cwd,
+                start,
+              )
+            : await start();
+        } catch (error) {
+          try {
+            await discardUnstartedWorktree?.();
+          } catch (cause) {
+            throw new AggregateError(
+              [error, cause],
+              'Could not remove the unstarted worktree.',
+            );
+          }
+          throw error;
+        } finally {
+          releaseWorktreeStart?.();
+        }
+      },
       async (id) => orchestrationService.hasSessionStartRecord(id),
     );
   } catch (attemptError) {
@@ -6982,6 +7812,7 @@ export async function executeExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const capturedProject = admission?.project;
   const capturedAgent = admission?.agentSpec;
@@ -7000,6 +7831,7 @@ export async function executeExecutionTargetMessage(
       input.attachments?.length ||
       input.resolveAttachments ||
       input.ambientContext ||
+      input.clientObservation ||
       input.delegation ||
       input.automaticBackground ||
       input.ephemeral ||
@@ -7087,6 +7919,7 @@ export async function executeExecutionTargetMessage(
     // derives its own from the credential that reaches it.
     const {
       automaticBackground: _automaticBackground,
+      clientObservation: _clientObservation,
       fullAccessGrant: _fullAccessGrant,
       // #2873: this Station's own scope decision; never forwarded.
       dispatchCwdAdmission: _dispatchCwdAdmission,
@@ -7121,7 +7954,56 @@ export async function executeExecutionTargetMessage(
       'The selected Station could not execute the Agent message',
     );
   }
+  // #5960: an agent Session starting a new conversation is a new writer in
+  // the Project folder, as its delegated child would be. A person's own new
+  // chat keeps the folder they chose. Any delegation context marks an agent
+  // start (a claimed one only ever adds isolation); only a context Station
+  // derived or attested may name the caller, whose own writing never counts.
+  const agentStartedNewConversation =
+    input.delegation !== undefined && !input.conversationId;
+  const verifiedCallerSessionId =
+    input.delegationProvenance === 'caller-derived' ||
+    input.delegationProvenance === 'runtime-attested'
+      ? input.delegation?.parentSessionId
+      : undefined;
+  let busyFolderWriters: string[] = [];
   const resolverDependencies = {
+    ...(agentStartedNewConversation
+      ? {
+          placeNewWriter: async (
+            workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+            sessionId: string,
+            writer: {
+              provider: EngineId;
+              modelOptions: Record<string, unknown> | undefined;
+            },
+          ) => {
+            if (!startsAsWorkspaceWriter(writer.provider, writer.modelOptions))
+              return { workspace };
+            const placement = await decideParallelWriterPlacement(
+              orchestrationService,
+              workspace,
+              new Set([sessionId, verifiedCallerSessionId ?? '']),
+              reservedParallelWriterIsolation(),
+            );
+            busyFolderWriters = placement.activeWriters;
+            const decision = placement.decision;
+            if (!decision) return { workspace };
+            if (decision.policy !== 'isolate') return { workspace, decision };
+            await reserveParallelWriterIsolation(decision);
+            return {
+              workspace: {
+                ...workspace,
+                workspaceIsolation: {
+                  ...workspace.workspaceIsolation,
+                  mode: 'worktree' as const,
+                },
+              },
+              decision,
+            };
+          },
+        }
+      : {}),
     readInitialConversationContext: async (
       access: EnvironmentAccess,
       initial: {
@@ -7164,6 +8046,10 @@ export async function executeExecutionTargetMessage(
     },
     getConnection: async (access: EnvironmentAccess, id) =>
       readConnection(access as DelegationTarget, id),
+    readCredentialSelection: async (access: EnvironmentAccess, id) =>
+      access.kind === 'current'
+        ? await orchestrationService.readCredentialSelection?.(id)
+        : undefined,
     getProject: async (access: EnvironmentAccess, slug: string) => {
       if (capturedProject) {
         if (capturedProject.slug !== slug)
@@ -7186,6 +8072,20 @@ export async function executeExecutionTargetMessage(
     acpApprovalControl: (connectionId) =>
       // A service without ACP connections (or a narrowed test double) answers none.
       orchestrationService.acpApprovalControlOf?.(connectionId),
+    ...(input.userId && !input.automaticBackground && !input.ephemeral
+      ? {
+          registerWorktreeStartCancel: (
+            threadId: string,
+            clientTurnId: string | undefined,
+          ) =>
+            orchestrationService.registerWorktreeStartCancel?.(
+              threadId,
+              input.userId!,
+              readAuthority.tenantExecutionContext,
+              clientTurnId,
+            ),
+        }
+      : {}),
     ...(admission
       ? {
           admitWorktreeProvisioning: (
@@ -7413,6 +8313,7 @@ export async function executeExecutionTargetMessage(
         connectionId?: string;
         modelOverride?: string;
         expectedInboxSessionId?: string;
+        sameSessionOnly?: true;
       },
     ) => {
       // The runtime service always owns this seam. Keep explicitly scoped
@@ -7675,6 +8576,12 @@ export async function executeExecutionTargetMessage(
             ? { personChatStart: true as const }
             : {}),
           pendingStartClientTurnId: startContext?.pendingStartClientTurnId,
+          ...(startContext?.parallelWriterDecision
+            ? { parallelWriterDecision: startContext.parallelWriterDecision }
+            : {}),
+          ...(startInput.expectedCredential
+            ? { expectedCredential: startInput.expectedCredential }
+            : {}),
           resourceAdmissionIntent:
             startContext?.resourceAdmissionIntent ??
             (ephemeral
@@ -7699,6 +8606,20 @@ export async function executeExecutionTargetMessage(
         },
       );
       await recordCreateRequestStartResult(startInput.threadId, started.status);
+      if (
+        started.status === 'accepted' &&
+        startContext?.parallelWriterDecision
+      ) {
+        orchestrationService.recordParallelWriterDecision(
+          started.session.threadId,
+          startContext.parallelWriterDecision,
+        );
+        for (const id of busyFolderWriters)
+          orchestrationService.recordParallelWriterDecision(
+            id,
+            existingWriterDecision(startContext.parallelWriterDecision),
+          );
+      }
       if (started.status === 'indeterminate') {
         if (!started.session)
           throw new SessionStartIndeterminateError(started, started.message);
@@ -7808,6 +8729,9 @@ export async function executeExecutionTargetMessage(
             dispatchContext,
             {
               nativeMemoryReadAuthority: readAuthority,
+              ...(context?.clientObservation
+                ? { clientObservation: context.clientObservation }
+                : {}),
               ...(input.taskRoomInvocationAdmission
                 ? {
                     receiverExecutionAdmission:
@@ -8083,6 +9007,7 @@ export async function continueExecutionTargetMessage(
       'attachments',
       'expectedInputRequest',
       'skillExperience',
+      'clientObservation',
     ]);
   const readAuthority = readAuthorityForInput(input);
   const selectedTarget = await resolveTarget(

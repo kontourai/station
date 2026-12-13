@@ -147,7 +147,7 @@ On a phone: As the previous screen.
 | Continue after restart (merged with Continue unattended work) | Turn on by default | On by default, with no toggle. |
 | Chat images from the host | Turn on by default | Already on. Becomes an ordinary feature. |
 | Crash-durable Station Agent | Turn on by default | On by default, with no toggle. |
-| Guided engine setup | Turn on by default | Needed for setup from chat. |
+| Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
 | Attention snooze | Turn on by default | On by default, with no toggle. |
 | Task review | Hide for the first release | Owned by Projects. Stays off and is not listed for users: it depends on a second preview, and its code-review panel has no tests. |
@@ -156,7 +156,7 @@ On a phone: As the previous screen.
 | Project Library | Turn on by default | Owned by Projects. Both designs agree. |
 | Pause and archive Projects | Turn on by default | Only Archive graduates. Pause stays hidden. |
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
-| Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and is not listed for users: rows cannot be edited or deleted after creation. |
+| Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: working picture, project supervision, and Coordinator in #general (owned by Projects). |
 | Private memory | Keep | Stays visible, with its cost stated. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
@@ -175,7 +175,7 @@ On a phone: As the previous screen.
 | Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Fleet consumer probes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Member passkeys | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Station orchestration instructions | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
 | Codex browser and device tools | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Codex tool families | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

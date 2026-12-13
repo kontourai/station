@@ -1,0 +1,173 @@
+{
+  "revision": "d6602a6e8690aa527ffd21ebf8954e801ae8a4d6",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["docs/architecture.md","packages/sdk/package.json#/exports","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope. Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/design/connection-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/design/inference-fleet.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the described worktree list against the Session activity reader, Git inventory and settlement lookup. The real repository route case exercises retained, removed and unrecorded rows. Matched the Project worktree response fields to the route and SDK. Session settlement and the existing ownership types retain their shapes. Checked both provisioning callers of the shared NUL-delimited Git parser. Branch matching, canonical paths and the prunable fact retain their existing meaning.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/design/native-capabilities.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/design/native-relay-enrollment.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the read mounts in Chat workspace, below Execution environment, and that the existing settings form does not own or save the list.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked that the read mounts in Chat workspace, below Execution environment, and that the existing settings form does not own or save the list.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Checked the Project worktree route, its response and its permissions against the composed router and the real repository fixture.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the workspace-isolation entry against the additive ProjectWorktreesRead export. Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["docs/guides/agent-development.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["docs/guides/build-your-first-plugin.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/guides/connections.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the added 390-pixel measurements for the chat, Discard and Copy command controls. The existing Project form cases retain their coverage.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Project worktree route, its response and its permissions against the composed router and the real repository fixture. Checked the workspace-isolation entry against the additive ProjectWorktreesRead export. Checked the worktree subpath, function arguments and envelope read against the SDK client.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the test wrapper and the added Chat workspace case. They exercise the list with a query cache and do not change the Project knowledge cases.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/guides/native-shell-verification.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new Project row and shared confirmation records against PageRow, ConfirmModal and the 390-pixel test. This was a source review of the geometry route.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/guides/self-hosted-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the new Project row and shared confirmation records against PageRow, ConfirmModal and the 390-pixel test. This was a source review of the geometry route.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the new Project row and shared confirmation records against PageRow, ConfirmModal and the 390-pixel test. This was a source review of the geometry route. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the new Project row and shared confirmation records against PageRow, ConfirmModal and the 390-pixel test. This was a source review of the geometry route.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Project worktree route, its response and its permissions against the composed router and the real repository fixture. Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/routes/projects/project-worktree-routes.ts","src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope. Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workspace-isolation entry against the additive ProjectWorktreesRead export. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope. Matched the Project worktree response fields to the route and SDK. Session settlement and the existing ownership types retain their shapes. Checked both provisioning callers of the shared NUL-delimited Git parser. Branch matching, canonical paths and the prunable fact retain their existing meaning. Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope. Checked that the Project settings reader uses the first Session for ownership and the current Session for activity. The agent-facing activity rows retain their path and branch projection.","inputs":["docs/reference/outside-agent-oauth.md","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/session-activity-reader.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the worktree subpath, function arguments and envelope read against the SDK client. Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope. Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","packages/sdk/src/client/project-worktrees.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware. Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the Chat workspace instructions to the live settings component and the shared discard confirmation.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the read mounts in Chat workspace, below Execution environment, and that the existing settings form does not own or save the list.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the Project worktree GET mount after the Project read guard and its request authority binding. It adds a leaf without modifying the other route handlers or middleware.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["packages/connect/README.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the workspace-isolation entry against the additive ProjectWorktreesRead export.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the read-only start record query that suppresses already recorded paths from the Git-only rows. It adds no event, schema or migration.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the worktree subpath, function arguments and envelope read against the SDK client. Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the new Project worktrees subpath against its client entry. It adds one read to the existing SDK package.","inputs":["packages/sdk/README.md","packages/sdk/package.json#/exports"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the exact worktree GET and HEAD entries, their orchestration read scope, and the separate settlement POST scope.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the cited route delta against the captured browser sign-in and step-up flow. The worktree list mounts under Project settings. This review does not recapture the image.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the cited route delta against the captured browser sign-in and step-up flow. The worktree list mounts under Project settings. This review does not recapture the image.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the cited route delta against the captured browser sign-in and step-up flow. The worktree list mounts under Project settings. This review does not recapture the image.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the cited route delta against the captured browser sign-in and step-up flow. The worktree list mounts under Project settings. This review does not recapture the image.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

@@ -7,12 +7,13 @@ The [glossary](../../glossary.md) owns product vocabulary; the
 ## Identities and ownership
 
 An Agent is a working identity. Its engine executes it. Station's engine uses
-Model connections; external engines own their agent loop. The reserved Agent
+providers; external engines own their agent loop. The reserved Agent
 named Station can use a separately selected capable engine. An engine name,
 Agent name, and transport name are not interchangeable.
 
 Default Agents are persisted by the [Agent registry](../../../src-server/domain/agent-registry.ts).
-Startup can adopt detected native CLIs; a deliberate removal is retained so
+Startup can adopt detected Claude Code, Codex, and Muse CLIs when their
+sign-in is available locally. A deliberate removal is retained so
 detection cannot undo it. Disabled and unavailable engines keep their Agent
 records. Do not recreate the retired synthetic “virtual agent” model.
 

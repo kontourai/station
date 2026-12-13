@@ -1,0 +1,9 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Slice 1.10b changed one comment on the install field of an external engine row, to say it also appears on a Claude Code or Codex row whose program a completed lookup found missing. No type changed. Checked the citing pages: contracts.md and shared.md describe the row's fields and match.","inputs":["packages/contracts/src/system-status.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Slice 1.10b changed one comment on the install field of an external engine row, to say it also appears on a Claude Code or Codex row whose program a completed lookup found missing. No type changed. Checked the citing pages: contracts.md and shared.md describe the row's fields and match.","inputs":["packages/contracts/src/system-status.ts"]}
+  ]
+}

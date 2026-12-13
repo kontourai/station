@@ -1,0 +1,7 @@
+{
+  "revision": "aa5a2acb26e24cfc3a4d5433979af5473b2e6211",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"One phrase changed in the Steps section's \"One Session\" paragraph: the resolver's refusal is named by its error class, ConversationSameSessionRequiredError, instead of a code string that the error no longer carries. Checked against conversation-same-session.ts (the class and isConversationSameSessionRequired, which tests instanceof) and conversation-lineage.ts (both places that throw it). Nothing else in the page changed since its last review.","inputs":["docs/design/automations.md"]}
+  ]
+}

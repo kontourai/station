@@ -358,6 +358,7 @@ async function probeUntilAnswered(
       new URL(PUBLIC_STATION_HANDSHAKE_PATH, url),
       {
         headers: { Accept: 'application/json' },
+        priority: 'high',
         signal,
       },
       brokerRoute,
@@ -419,7 +420,7 @@ async function probeUntilAnswered(
       // It is carried as an untyped init field on purpose: the native
       // transport reads it (`authenticatedTransport.ts`), and nothing else is
       // meant to set it. Plain `fetch` ignores unknown init members.
-      { signal, livenessProbe: true } as RequestInit,
+      { signal, priority: 'high', livenessProbe: true } as RequestInit,
       brokerRoute,
     );
     if (!identityResponse.ok) {

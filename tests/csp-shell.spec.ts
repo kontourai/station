@@ -9,6 +9,8 @@ import {
   uiRequestHandler,
 } from '../packages/cli/src/commands/lifecycle';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { openStationsDialog } from './helpers/station-chrome';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 let uiServer: http.Server;
 let upstream: http.Server;
@@ -82,6 +84,12 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   });
   await page.route('**/api/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/api/attention') {
+      await route.fulfill({
+        json: { success: true, data: { items: [], pendingCount: 0 } },
+      });
+      return;
+    }
     if (pathname === '/api/system/status') {
       await route.fulfill({
         json: {
@@ -116,6 +124,7 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
     }
     await route.fulfill({ json: { success: true, data: [] } });
   });
+  await mockShellRecoveryStatus(page, uiOrigin);
   await page.route('**/config/app', (route) =>
     route.fulfill({ json: { success: true, data: {} } }),
   );
@@ -139,16 +148,16 @@ test('boots the built shell under CSP and opens its connection recovery UI', asy
   );
   const connectionControl = page.getByTestId('app-toolbar-connection');
   await expect(connectionControl).toBeVisible({ timeout: 15_000 });
-  // The chip carries the name twice: the phone label and the desktop
-  // identity, with CSS showing one at each width.
+  // The chip shows the name once, beside a chevron.
   await expect(
     connectionControl.getByText('CSP Station').filter({ visible: true }),
   ).toBeVisible();
   await connectionControl.click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await expect(
+    page.getByRole('menu', { name: 'Choose Station', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openStationsDialog(page);
   await expect(page.getByRole('heading', { name: 'Stations' })).toBeVisible();
   browserHealth.assertHealthy();
 });

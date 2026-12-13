@@ -18,7 +18,9 @@ import {
 } from '../device-toolchain.js';
 import {
   DeviceActionRefusedError,
+  DeviceFfmpegUnavailableError,
   DeviceToolchainService,
+  type DeviceToolchainServiceOptions,
   DeviceToolNotConsentedError,
 } from '../device-toolchain-service.js';
 import {
@@ -33,7 +35,14 @@ afterEach(() => {
     rmSync(home, { recursive: true, force: true });
 });
 
-function setup(options: { configuredHubUrl?: string } = {}) {
+function setup(
+  options: Partial<
+    Pick<
+      DeviceToolchainServiceOptions,
+      'configuredHubUrl' | 'resolveFfmpeg' | 'ffmpegDownloads'
+    >
+  > = {},
+) {
   const home = mkdtempSync(join(tmpdir(), 'station-device-service-'));
   homes.push(home);
   const installs: string[] = [];
@@ -58,6 +67,7 @@ function setup(options: { configuredHubUrl?: string } = {}) {
     },
   });
   const spawned: string[][] = [];
+  const ffmpegAtLaunch: (string | undefined)[] = [];
   const supervisor = new DeviceHubSupervisor({
     resolveRuntime: async () => ({ nodePath: '/usr/bin/node' }),
     resolveLaunch: () => {
@@ -72,8 +82,11 @@ function setup(options: { configuredHubUrl?: string } = {}) {
           }
         : undefined;
     },
-    spawn: (_command, args) => {
+    resolveFfmpeg: options.resolveFfmpeg,
+    mayRestartForSdkChange: () => true,
+    spawn: (_command, args, options) => {
       spawned.push(args);
+      ffmpegAtLaunch.push(options.env.SERVE_EMU_FFMPEG);
       const stdout = new PassThrough();
       let exit:
         | ((code: number | null, signal: string | null) => void)
@@ -100,7 +113,7 @@ function setup(options: { configuredHubUrl?: string } = {}) {
     probePlatforms: async () => [],
     ...options,
   });
-  return { home, service, installs, spawned };
+  return { home, service, installs, spawned, ffmpegAtLaunch };
 }
 
 describe('device toolchain service', () => {
@@ -245,5 +258,154 @@ describe('device toolchain service', () => {
       );
       expect(s.spawned).toEqual([]);
     });
+  });
+});
+
+describe('ffmpeg for Android screens', () => {
+  type Row = Awaited<
+    ReturnType<
+      NonNullable<DeviceToolchainServiceOptions['ffmpegDownloads']>['status']
+    >
+  >['components'][number];
+  function downloads(row: Partial<Row>) {
+    const current: Row = {
+      component: 'ffmpeg',
+      version: '8.0',
+      bytes: 31_000_000,
+      resolution: { status: 'needs-consent', downloads: [] },
+      ...row,
+    } as Row;
+    let finish: () => void = () => {};
+    const startDownload = vi.fn(
+      async (_request: { consent: true; components?: readonly string[] }) => ({
+        status: { components: [current] },
+        completion: new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      }),
+    );
+    return {
+      current,
+      finish: () => finish(),
+      api: {
+        status: async () => ({ components: [current] }),
+        startDownload,
+      } as unknown as NonNullable<
+        DeviceToolchainServiceOptions['ffmpegDownloads']
+      > & {
+        startDownload: typeof startDownload;
+      },
+    };
+  }
+
+  test('a host ffmpeg is ready, and status reports it', async () => {
+    const s = setup({ resolveFfmpeg: async () => '/usr/bin/ffmpeg' });
+    expect((await s.service.status()).ffmpeg).toEqual({ state: 'ready' });
+  });
+
+  test('without a pinned build or download side, setup cannot offer one', async () => {
+    expect(
+      await setup({ resolveFfmpeg: async () => null }).service.ffmpegState(),
+    ).toEqual({ state: 'unavailable' });
+    const unsupported = downloads({
+      resolution: { status: 'unsupported-platform', platform: 'freebsd-x64' },
+    });
+    const s = setup({
+      resolveFfmpeg: async () => null,
+      ffmpegDownloads: unsupported.api,
+    });
+    expect(await s.service.ffmpegState()).toEqual({ state: 'unavailable' });
+    await expect(
+      s.service.installFfmpeg({ consent: true }),
+    ).rejects.toBeInstanceOf(DeviceFfmpegUnavailableError);
+    expect(unsupported.api.startDownload).not.toHaveBeenCalled();
+  });
+
+  test('installing needs the literal consent and downloads only ffmpeg', async () => {
+    const d = downloads({});
+    const s = setup({
+      resolveFfmpeg: async () => null,
+      ffmpegDownloads: d.api,
+    });
+    expect(await s.service.ffmpegState()).toEqual({
+      state: 'installable',
+      version: '8.0',
+      bytes: 31_000_000,
+    });
+    await expect(
+      s.service.installFfmpeg({} as { consent: true }),
+    ).rejects.toBeInstanceOf(DeviceToolConsentRequiredError);
+    expect(d.api.startDownload).not.toHaveBeenCalled();
+    const { completion } = await s.service.installFfmpeg({ consent: true });
+    expect(d.api.startDownload).toHaveBeenCalledWith({
+      consent: true,
+      components: ['ffmpeg'],
+    });
+    d.finish();
+    await completion;
+  });
+
+  test('progress and a failure are reported as they are', async () => {
+    const installing = downloads({
+      progress: { receivedBytes: 5, totalBytes: 31_000_000 },
+    });
+    expect(
+      await setup({
+        resolveFfmpeg: async () => null,
+        ffmpegDownloads: installing.api,
+      }).service.ffmpegState(),
+    ).toEqual({
+      state: 'installing',
+      receivedBytes: 5,
+      totalBytes: 31_000_000,
+    });
+    const failed = downloads({
+      progress: { receivedBytes: 5, totalBytes: 31_000_000 },
+      failure: 'Download failed (503).',
+    });
+    expect(
+      await setup({
+        resolveFfmpeg: async () => null,
+        ffmpegDownloads: failed.api,
+      }).service.ffmpegState(),
+    ).toEqual({
+      state: 'failed',
+      version: '8.0',
+      bytes: 31_000_000,
+      detail: 'Download failed (503).',
+    });
+  });
+
+  test('the next device request uses ffmpeg after a consented install', async () => {
+    let ffmpeg: string | null = null;
+    const download = downloads({});
+    const { service, ffmpegAtLaunch } = setup({
+      resolveFfmpeg: async () => ffmpeg,
+      ffmpegDownloads: download.api,
+    });
+    service.setHubIdleCheck(() => true);
+    try {
+      await service.enableHub({ consent: true }).completion;
+      expect(ffmpegAtLaunch).toEqual([undefined]);
+
+      const { completion } = await service.installFfmpeg({ consent: true });
+      ffmpeg = '/opt/station/ffmpeg';
+      download.finish();
+      await completion;
+      expect((await service.ensureHub())?.ready).toBe(true);
+      expect(ffmpegAtLaunch).toEqual([undefined, ffmpeg]);
+    } finally {
+      await service.disableHub();
+    }
+  });
+
+  test('an ffmpeg already present is not downloaded again', async () => {
+    const d = downloads({});
+    const s = setup({
+      resolveFfmpeg: async () => '/usr/bin/ffmpeg',
+      ffmpegDownloads: d.api,
+    });
+    await (await s.service.installFfmpeg({ consent: true })).completion;
+    expect(d.api.startDownload).not.toHaveBeenCalled();
   });
 });

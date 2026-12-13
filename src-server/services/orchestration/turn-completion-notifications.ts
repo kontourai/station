@@ -298,6 +298,12 @@ async function deliverTurnCompletionPush(input: {
    * not a terminal event the card folds.
    */
   onActivityCard?: boolean;
+  /**
+   * The finish being announced is a turn whose reply stopped at the engine's
+   * output limit (`finishReason: 'max-tokens'`): it is over, but incomplete.
+   * Only a `done` or `replied` outcome carries it.
+   */
+  cutOff?: boolean;
   resolveProjectId?: (threadId: string) => string | undefined;
   resolveChatTitle?: (threadId: string) => string | undefined;
 }): Promise<'scheduled' | 'skipped_no_recipient' | 'skipped_external'> {
@@ -308,6 +314,7 @@ async function deliverTurnCompletionPush(input: {
     turnId,
     outcome,
     onActivityCard,
+    cutOff,
   } = input;
   // Decoration only: a lookup that throws leaves the record Project-less,
   // never undelivered.
@@ -372,10 +379,12 @@ async function deliverTurnCompletionPush(input: {
             ? "Your agent's reply failed"
             : outcome === 'stopped'
               ? 'Your agent stopped'
-              : outcome === 'replied'
-                ? 'Your agent replied'
-                : 'Your agent finished',
-      body: `Open ${chat} to ${next}.`,
+              : cutOff
+                ? "Your agent's reply was cut off"
+                : outcome === 'replied'
+                  ? 'Your agent replied'
+                  : 'Your agent finished',
+      body: `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',
       dedupeTag: `turn-completion:${threadId}:${turnId}`,
@@ -605,6 +614,8 @@ export function wireTurnCompletionNotifications(
     turnId: string;
     outcome: 'done' | 'replied';
     onActivityCard: boolean;
+    /** The episode's latest turn stopped at the output limit. */
+    cutOff?: true;
     /** The episode's last terminal event: the card's entry key. */
     terminalEventId?: string;
     /** A turn started after the episode's latest completion and has not ended. */
@@ -620,6 +631,7 @@ export function wireTurnCompletionNotifications(
     turnId: string;
     outcome: 'done' | 'replied';
     onActivityCard: boolean;
+    cutOff?: true;
     terminalEventId?: string;
     attempts: number;
     nextAttemptAt?: number;
@@ -660,6 +672,7 @@ export function wireTurnCompletionNotifications(
       turnId: episode.turnId,
       outcome: episode.outcome,
       onActivityCard: episode.onActivityCard,
+      ...(episode.cutOff ? { cutOff: true as const } : {}),
       ...(episode.terminalEventId
         ? { terminalEventId: episode.terminalEventId }
         : {}),
@@ -834,6 +847,7 @@ export function wireTurnCompletionNotifications(
         turnId: writing.turnId,
         outcome: writing.outcome,
         onActivityCard: writing.onActivityCard,
+        cutOff: writing.cutOff === true,
         resolveProjectId: options.resolveProjectId,
         resolveChatTitle: options.resolveChatTitle,
       });
@@ -1001,6 +1015,7 @@ export function wireTurnCompletionNotifications(
       turnId: pending.turnId,
       outcome: pending.outcome,
       onActivityCard: pending.onActivityCard,
+      ...(pending.cutOff ? { cutOff: true as const } : {}),
       ...(pending.terminalEventId
         ? { terminalEventId: pending.terminalEventId }
         : {}),
@@ -1189,6 +1204,7 @@ export function wireTurnCompletionNotifications(
                 turnId: waiting.turnId,
                 outcome: waiting.outcome,
                 onActivityCard: waiting.onActivityCard,
+                ...(waiting.cutOff ? { cutOff: true as const } : {}),
                 ...(waiting.terminalEventId
                   ? { terminalEventId: waiting.terminalEventId }
                   : {}),
@@ -1374,6 +1390,12 @@ export function wireTurnCompletionNotifications(
                 orchestrationService,
                 event,
               ),
+              // The latest turn decides, as the summary's `lastTurnCutOff`
+              // does: a later reply that finished whole clears it.
+              ...(event.method === 'turn.completed' &&
+              event.finishReason === 'max-tokens'
+                ? { cutOff: true as const }
+                : {}),
               turnOpen: false,
             });
             turnCompletionNotificationOps.add(1, {
@@ -1451,6 +1473,7 @@ export function wireTurnCompletionNotifications(
         turnId: row.turnId,
         outcome: row.outcome,
         onActivityCard: row.onActivityCard,
+        ...(row.cutOff ? { cutOff: true as const } : {}),
         ...(row.terminalEventId
           ? { terminalEventId: row.terminalEventId }
           : {}),

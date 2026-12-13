@@ -720,56 +720,61 @@ describe('Escape with the app shortcut dispatcher', () => {
   });
 });
 
-test('Scroll to bottom retires an unloaded indexed jump before a late history response', async () => {
-  const first = { ...session(36), conversationId: 'conversation' };
-  directory.mockResolvedValue({
-    session: { conversationId: 'conversation', turnCount: 37 },
-    turns: [
-      ...Array.from({ length: 36 }, (_, index) => ({
-        turnId: `t-${35 - index}`,
-        request: `Question ${35 - index}`,
-        outcome: 'completed',
-      })),
-      {
-        turnId: 'older-t-0',
-        request: 'Original request',
-        outcome: 'completed',
-      },
-    ],
-    nextCursor: null,
-  });
-  let finish!: (found: boolean) => void;
-  const load = vi.fn(
-    (_id: string, _signal?: AbortSignal) =>
-      new Promise<boolean>((resolve) => {
-        finish = resolve;
-      }),
-  );
-  const { scroller, rerender } = renderList(first, {
-    hasOlderMessages: true,
-    onLoadTurn: load,
-  });
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(100);
-  });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Turn 1 of 37: Original request' }),
-  );
-  readerScrollsTo(scroller, 200);
-  settle(scroller);
-  fireEvent.click(screen.getByRole('button', { name: 'Scroll to bottom' }));
-  expect(load.mock.calls[0][1]?.aborted).toBe(true);
-  await act(async () => {
-    rerender(withOlderTurns(first, 1));
-    finish(true);
-    await vi.advanceTimersByTimeAsync(100);
-  });
-  expect(
-    virtualizerProps.some(
-      (props) => props.revealRowId === `${SESSION_ID}:message:older-u-0`,
-    ),
-  ).toBe(false);
-});
+test.each(['Scroll to bottom', 'End'])(
+  '%s retires an unloaded indexed jump before a late history response',
+  async (command) => {
+    const first = { ...session(36), conversationId: 'conversation' };
+    directory.mockResolvedValue({
+      session: { conversationId: 'conversation', turnCount: 37 },
+      turns: [
+        ...Array.from({ length: 36 }, (_, index) => ({
+          turnId: `t-${35 - index}`,
+          request: `Question ${35 - index}`,
+          outcome: 'completed',
+        })),
+        {
+          turnId: 'older-t-0',
+          request: 'Original request',
+          outcome: 'completed',
+        },
+      ],
+      nextCursor: null,
+    });
+    let finish!: (found: boolean) => void;
+    const load = vi.fn(
+      (_id: string, _signal?: AbortSignal) =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { scroller, rerender } = renderList(first, {
+      hasOlderMessages: true,
+      onLoadTurn: load,
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn 1 of 37: Original request' }),
+    );
+    readerScrollsTo(scroller, 200);
+    settle(scroller);
+    if (command === 'End') fireEvent.keyDown(scroller, { key: 'End' });
+    else
+      fireEvent.click(screen.getByRole('button', { name: 'Scroll to bottom' }));
+    expect(load.mock.calls[0][1]?.aborted).toBe(true);
+    await act(async () => {
+      rerender(withOlderTurns(first, 1));
+      finish(true);
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(
+      virtualizerProps.some(
+        (props) => props.revealRowId === `${SESSION_ID}:message:older-u-0`,
+      ),
+    ).toBe(false);
+  },
+);
 
 test('an indexed step announces its destination after loading an older history window', async () => {
   const first = { ...session(1), conversationId: 'conversation' };

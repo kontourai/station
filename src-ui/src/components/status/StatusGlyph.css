@@ -4,7 +4,7 @@
   justify-content: center;
   width: 0.9rem;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--st-meta);
   font-weight: 700;
   line-height: 1;
 }

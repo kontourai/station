@@ -1,0 +1,7 @@
+{
+  "revision": "d605526b7b441c57fb3f38d7515a3bd25eebca82",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"acp-adapter-events.ts now also publishes a Station-minted kiro-acp/context-compacted notification after a completed Kiro compaction report and drops engine notifications in marker namespaces; the opaque extension.notification for every other method is unchanged. Checked the citing pages: none claims otherwise.","inputs":["docs/guides/acp.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "9bf7ec3dd244f217ceaed146e44280096fc7bf47",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed this branch's edits against the implementation: the provider-honesty decision, Station-only handshake identity, confined credential access, opt-in allowance readers that start off, and the provider-terms docs check.","inputs":["docs/guides/connections.md"]}
+  ]
+}

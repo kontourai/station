@@ -28,6 +28,7 @@
  * delivery-capable provider.
  */
 
+import { createHash } from 'node:crypto';
 import {
   type AgentDelegationContext,
   type AgentSpec,
@@ -38,6 +39,7 @@ import {
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   CapabilityDeliveryCapability,
   CapabilityUndelivered,
@@ -72,11 +74,15 @@ import {
 import { builtinStationApiServerId } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { SC_AUTO_APPROVED_TOOLS } from '../../runtime/tools/runtime-control-tools.js';
 import { agentCapabilityUndelivered } from '../../telemetry/metrics.js';
+import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
-import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
-import { ToolLibraryRefusal } from '../plugins/tool-library-service.js';
+import { matchesAgentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
+import {
+  guardUnreviewedToolGrants,
+  ToolLibraryRefusal,
+} from '../plugins/tool-library-service.js';
 import { withProjectToolDefaults } from '../projects/project-tools.js';
 
 export { sessionAgentStartUnavailableReason } from './session-agent-start-policy.js';
@@ -94,6 +100,7 @@ interface SessionAgentResolverOptions {
   loadAgentSpec: (slug: string) => Promise<AgentSpec | null>;
   /** Resolve a Station tool-server id (`ToolDef.id`, kind 'mcp'); `null` when unknown. */
   resolveToolServer: (id: string) => Promise<ToolDef | null>;
+  toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
   resolveSkillDir: (id: string) => Promise<string | null>;
   logger?: { warn?: (message: string, ...args: unknown[]) => void };
@@ -104,12 +111,6 @@ interface SessionAgentResolverOptions {
    */
   isCoordinatorSession?: (threadId: string) => boolean;
   coordinatorGenerationForSession?: (threadId: string) => number;
-  /**
-   * The `station-orchestration-instructions` Feature Preview. Read at each
-   * resolution, never cached: off (or absent) stamps no receipt and attaches
-   * no `stationInstructions`.
-   */
-  stationInstructionsEnabled?: () => boolean;
   /**
    * #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted` (the
    * `codex-tool-families` preview and a qualified Codex version). Asked only
@@ -281,6 +282,23 @@ function recordUndelivered(
  * authored id is receipted `engine-unsupported` and nothing is attached —
  * matching decided ambiguity resolution #3.
  */
+/**
+ * #5997: an Agent may list the built-in `station-browser` server in
+ * `tools.mcpServers`. With no catalog integration under that id the entry
+ * names the in-process built-in, which the engine adapter delivers (or not)
+ * on its own terms, so it is neither resolved as a tool server nor receipted
+ * as one that was not found. A catalog integration reusing the id is kept
+ * and resolved as itself, so the browser's squatting checks still see it.
+ */
+async function withoutUncataloguedBuiltinBrowser(
+  ids: string[] | undefined,
+  resolveToolServer: (id: string) => Promise<ToolDef | null>,
+): Promise<string[] | undefined> {
+  if (!ids?.includes(STATION_BROWSER_MCP_SERVER_ID)) return ids;
+  if (await resolveToolServer(STATION_BROWSER_MCP_SERVER_ID)) return ids;
+  return ids.filter((id) => id !== STATION_BROWSER_MCP_SERVER_ID);
+}
+
 async function resolveCapability<T>(
   capability: CapabilityDeliveryCapability,
   ids: string[],
@@ -314,16 +332,14 @@ class ToolApprovalDeliveryError extends Error {}
 
 /**
  * Station-owned orchestration instructions for this session, composed from
- * the station-control tools it is actually offered. Preview-gated, and only
- * when station-control resolved onto the definition.
+ * the station-control tools it is actually offered, when enabled for the Agent.
  *
  * Channel: Claude with an authored prompt appends after it
  * (`definition.stationInstructions`); setting an append with no authored
  * prompt would flip Claude to the preset prompt, so Claude without one, and
  * every engine whose matrix names `instructionsInFirstTurn`, receipts the
- * first turn instead. A resumed engine thread gets NO first-turn stamp (it
- * would duplicate into the thread). Claude's append is per-process, so it is
- * re-attached on resume.
+ * first turn instead. First-turn guidance is due only for a fresh native
+ * transcript. Claude's append is per-process and is reattached on resume.
  */
 async function resolveStationInstructions(args: {
   options: SessionAgentResolverOptions;
@@ -334,7 +350,17 @@ async function resolveStationInstructions(args: {
   spec: AgentSpec;
 }): Promise<void> {
   const { options, input, definition, report, authoredPrompt, spec } = args;
-  if (options.stationInstructionsEnabled?.() !== true) return;
+  if (spec.tools?.stationInstructions === false) {
+    report.stationInstructions = {
+      version: 1,
+      sections: [],
+      bytes: 0,
+      channel: 'none',
+      delivered: false,
+      reason: 'agent-disabled',
+    };
+    return;
+  }
   const control = definition.toolServers?.find(
     (server) => server.id === 'station-control',
   );
@@ -349,7 +375,19 @@ async function resolveStationInstructions(args: {
   // resume fallback never reaches this.
   const codexBoundCatalog = boundChannel && !control.coordinatorDerived;
   const assurance = stationControlAssuranceFor(provider, codexBoundCatalog);
-  if (!assurance) return;
+  if (!assurance) {
+    if (provider === 'opencode') {
+      report.stationInstructions = {
+        version: 1,
+        sections: [],
+        bytes: 0,
+        channel: 'none',
+        delivered: false,
+        reason: 'opencode-assurance-unavailable',
+      };
+    }
+    return;
+  }
   const catalog = stationControlToolCatalog().map((tool) => tool.name);
   const controlTools = effectiveStationControlTools(
     control,
@@ -408,7 +446,6 @@ async function resolveStationInstructions(args: {
   const base = {
     version: 1 as const,
     sections: composed.sections.map((section) => section.id),
-    digest: composed.digest,
   };
   if (
     provider === 'claude' &&
@@ -416,19 +453,33 @@ async function resolveStationInstructions(args: {
     definition.systemPrompt !== undefined
   ) {
     definition.stationInstructions = composed.text;
-    report.stationInstructions = { ...base, channel: 'system-prompt-append' };
+    report.stationInstructions = {
+      ...base,
+      channel: 'system-prompt-append',
+      digest: composed.digest,
+      bytes: Buffer.byteLength(composed.text),
+      appendText: composed.text,
+    };
     return;
   }
-  if (input.resumeCursor !== undefined) return;
+  // ACP can fall back to a fresh native session. Its adapter publishes the
+  // prepared first-turn receipt only once it knows that a resume failed.
+  if (input.resumeCursor !== undefined && provider !== 'acp') return;
   const firstTurnChannel =
     provider === 'claude' ||
     ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
       'session';
   if (!firstTurnChannel) return;
+  const firstTurnText = wrapFirstTurnStationInstructions(composed.text);
   report.stationInstructions = {
     ...base,
     channel: 'first-turn',
-    firstTurnText: wrapFirstTurnStationInstructions(composed.text),
+    digest: createHash('sha256')
+      .update(firstTurnText)
+      .digest('hex')
+      .slice(0, 16),
+    bytes: Buffer.byteLength(firstTurnText),
+    firstTurnText,
   };
 }
 
@@ -458,11 +509,26 @@ export function createSessionAgentResolver(
       if (
         expectedFingerprint !== undefined &&
         (!authored ||
-          agentDefinitionFingerprint(authored, slug) !== expectedFingerprint)
+          !matchesAgentDefinitionFingerprint(
+            authored,
+            slug,
+            expectedFingerprint,
+          ))
       ) {
         throw new Error(
           'The selected Agent definition changed before execution; select it again',
         );
+      }
+      if (
+        slug !== 'station' &&
+        authored?.tools?.mcpServers?.includes('station-control')
+      ) {
+        authored.tools = {
+          ...authored.tools,
+          mcpServers: authored.tools.mcpServers.filter(
+            (id) => id !== 'station-control',
+          ),
+        };
       }
       let spec = captured
         ? authored
@@ -487,16 +553,14 @@ export function createSessionAgentResolver(
           );
         return input;
       }
-      if (
-        spec.tools?.askBeforeUse?.length &&
-        !['station-agent', 'claude'].includes(input.provider)
-      ) {
-        throw new ToolApprovalDeliveryError(
-          'This engine cannot enforce the Agent’s Ask me tool rules.',
-        );
-      }
-
       if (!channels) {
+        if (
+          spec.tools?.askBeforeUse?.length &&
+          input.provider !== 'station-agent'
+        )
+          throw new ToolApprovalDeliveryError(
+            `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
+          );
         if (
           input.provider === 'station-agent' &&
           !spec.execution?.agentConnectionId
@@ -510,10 +574,26 @@ export function createSessionAgentResolver(
       try {
         if (options.resolveProjectToolServers) {
           const projectServers = await options.resolveProjectToolServers(input);
-          for (const id of projectServers) coordinatorAdded.delete(id);
+          for (const id of projectServers) {
+            if (id !== 'station-control') coordinatorAdded.delete(id);
+          }
           spec = withProjectToolDefaults(spec, projectServers);
         }
-        await options.validateProjectTools?.(slug, spec, input);
+        // The designated session supplies its own Control capability. Project
+        // source policy still covers all other servers in the launch inventory.
+        const projectSpec =
+          coordinatorAdded.has('station-control') && spec.tools
+            ? {
+                ...spec,
+                tools: {
+                  ...spec.tools,
+                  mcpServers: (spec.tools.mcpServers ?? []).filter(
+                    (id) => id !== 'station-control',
+                  ),
+                },
+              }
+            : spec;
+        await options.validateProjectTools?.(slug, projectSpec, input);
       } catch (error) {
         if (error instanceof ToolLibraryRefusal) throw error;
         throw new ToolLibraryRefusal(
@@ -521,14 +601,36 @@ export function createSessionAgentResolver(
           'Project tool permissions could not be verified. Try again after restoring the Project and its policy.',
         );
       }
+      if (spec.tools) {
+        spec = {
+          ...spec,
+          tools: guardUnreviewedToolGrants(
+            spec.tools,
+            (spec.tools.mcpServers ?? []).filter(
+              (id) => id !== 'station-control',
+            ),
+          ),
+        };
+      }
+      if (
+        spec.tools?.askBeforeUse?.length &&
+        !['station-agent', 'claude'].includes(input.provider)
+      ) {
+        throw new ToolApprovalDeliveryError(
+          `${engineDisplayLabel(input.provider) ?? 'Engine'} can't ask before running this agent's tools.`,
+        );
+      }
+
       const definition: ResolvedAgentDefinition = { slug };
       const report: SessionCapabilityDeliveryMetadata = { agentSlug: slug };
 
       if (spec.tools?.mcpLoading !== undefined)
         definition.toolServerLoading = spec.tools.mcpLoading;
-      const authoredToolServers =
+      const authoredToolServers = await withoutUncataloguedBuiltinBrowser(
         spec.tools?.mcpServers ??
-        (spec.tools?.mcpMode !== undefined ? [] : undefined);
+          (spec.tools?.mcpMode !== undefined ? [] : undefined),
+        resolveToolServer,
+      );
       if (authoredToolServers !== undefined) {
         // Station#1157 (extended archive#1195): the canonical built-in
         // station-control server is the ONE exemption from the blanket
@@ -608,6 +710,12 @@ export function createSessionAgentResolver(
             async (id) => {
               const toolDef = await resolveToolServer(id);
               if (!toolDef) return { ok: false, reason: 'not-found' };
+              const reviewed = spec.tools?.mcpServerInstances?.[id];
+              if (reviewed && options.toolServerInstanceId?.(id) !== reviewed)
+                throw new ToolLibraryRefusal(
+                  'conflict',
+                  'The tool server changed. Review it again before starting a chat.',
+                );
               if (
                 toolDef.credentialOwnership &&
                 input.provider !== 'station-agent' &&
@@ -676,6 +784,9 @@ export function createSessionAgentResolver(
                     : {}),
                   ...(coordinatorAdded.has(id)
                     ? { coordinatorGeneration }
+                    : {}),
+                  ...(reviewed && toolDef.id === id
+                    ? { wildcardReviewed: true as const }
                     : {}),
                   displayName: toolDef.displayName,
                   transport: toolDef.transport,

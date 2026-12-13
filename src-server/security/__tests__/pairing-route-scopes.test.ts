@@ -94,7 +94,13 @@ test.each([
   ['GET', '/acp/connections/cursor/sign-in/attempt', true],
   ['PUT', '/acp/connections/cursor/credentials/CURSOR_API_KEY', true],
   ['GET', '/api/connections/agent/claude/device-code-profiles', false],
-  ['POST', '/api/connections/agent/claude/account-login', false],
+  ['POST', '/api/connections/agent/claude/enrolment/work/device-code', false],
+  // The default account's sign-in sheet (Home and Customize): the person at the
+  // host is admitted on exactly these leaves.
+  ['GET', '/api/connections/agent/claude/account-login', true],
+  ['POST', '/api/connections/agent/claude/account-login', true],
+  ['DELETE', '/api/connections/agent/codex/account-login', true],
+  ['PUT', '/api/connections/agent/claude/account-login', false],
 ] as const)(
   'a home-possession operator passes engine:login on %s %s only where the sign-in handler admits it (%s)',
   (method, path, admitted) => {
@@ -118,6 +124,39 @@ test.each([
     ).toBe(false);
   },
 );
+test('the host person reads the accounts index for the sign-in sheet, a read-only grant does not', () => {
+  const route = {
+    method: 'GET',
+    path: '/api/connections/agent/claude/accounts',
+  };
+  expect(requiredPairingScope(route.method, route.path)).toBe('engine:login');
+  // The launcher's signed-in session holds no engine:login grant of its own.
+  expect(
+    pairingScopeSatisfiesHttpRoute('orchestration:read', 'engine:login', route),
+  ).toBe(false);
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      route,
+      false,
+      true,
+    ),
+  ).toBe(true);
+  // Reading accounts is not managing profiles.
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      {
+        method: 'GET',
+        path: '/api/connections/agent/claude/device-code-profiles',
+      },
+      false,
+      true,
+    ),
+  ).toBe(false);
+});
 const RUNTIME_ROUTES_PATH = join(
   __dirname,
   '../../runtime/routes/runtime-routes.ts',
@@ -291,6 +330,7 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
   });
 
   test.each([
+    ['GET', '/api/orchestration/session-groups', 'orchestration:read'],
     ['POST', '/api/orchestration/session-groups', 'orchestration:operate'],
     [
       'GET',
@@ -305,6 +345,11 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     [
       'POST',
       '/api/orchestration/session-groups/group-one/cancel',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/orchestration/session-groups/group-one/sync',
       'orchestration:operate',
     ],
   ] as const)('Session groups %s %s requires %s', (method, path, scope) => {
@@ -1234,7 +1279,8 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     // archive#1398 §10 OQ-2: the model-inventory leaf override.
     ['GET', '/api/connections/model-inventory', 'inference:invoke'],
     ['HEAD', '/api/connections/model-inventory', 'inference:invoke'],
-    ['GET', '/api/connections/codex/quota', 'orchestration:read'],
+    // Quota starts the engine and reads the same account limits as account-usage.
+    ['GET', '/api/connections/codex/quota', 'access:manage'],
     // archive#1398: the fleet receipt leaves
     // name OTHER Stations — peer ids, operator-facing labels, contributed
     // model ids, and the fingerprints of peers that called in. Their source,
@@ -1324,6 +1370,39 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     expect(
       isLeafScopeDeclared('POST', '/api/me/layouts/:layoutSlug/promote'),
     ).toBe(true);
+  });
+
+  // The saved-provider format check sends the provider's saved key to its saved
+  // address. It has an explicit row of its own, not the connections family's
+  // tier, so a read-only device is refused by the table and a device that only
+  // holds the operate tier is refused by the handler (the operator in person).
+  test('gives the saved-provider format check an explicit row that a read-only device does not satisfy', () => {
+    expect(
+      matchPairingScopeRule('POST', '/api/connections/proxy-1/formats'),
+    ).toMatchObject({
+      id: '/api/connections/:id/formats:operator-probe',
+      origin: 'explicit',
+      exact: true,
+      scope: 'orchestration:operate',
+    });
+    expect(
+      isLeafScopeDeclared('POST', '/api/connections/proxy-1/formats'),
+    ).toBe(true);
+    const request = {
+      method: 'POST',
+      path: '/api/connections/proxy-1/formats',
+    };
+    expect(
+      pairingScopeSatisfiesHttpRoute(
+        pairingScopePresetString('read-only'),
+        'orchestration:operate',
+        request,
+      ),
+    ).toBe(false);
+    // The draft check beside it is held to the same floor.
+    expect(requiredPairingScope('POST', '/api/connections/check')).toBe(
+      'orchestration:operate',
+    );
   });
 
   // Re-detection runs the host user's login shell, so it is a POST at the

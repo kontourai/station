@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e3f32a9f9c7443ca17da756ab53d4be585d8d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Media tools paragraph now records device setup as a second, preview-independent consent path for ffmpeg alone through the same acquisition; checked the device toolchain section stays accurate.","inputs":["docs/architecture/module-map.md","src-server/routes/device-toolchain.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

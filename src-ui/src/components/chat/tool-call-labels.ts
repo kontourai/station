@@ -30,6 +30,7 @@ import {
   formatToolName,
   isProgrammaticToolName,
 } from '../../utils/chat-progress';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { toolDisplayView } from './tool-display-view';
 
 export type ToolCallKind =
@@ -211,7 +212,7 @@ export function deriveToolProgressSummary(
       ? latest.progressMessage.trim()
       : '';
   return {
-    label: progressMessage || `Running ${toolName}`,
+    label: progressMessage || `${WORK_STATUS_WORDS.working} · ${toolName}`,
     toolName,
   };
 }
@@ -244,6 +245,75 @@ export function toolCallPhase(part: ToolCallPhaseInput): ToolCallPhase {
   return failed && !cancelled && !denied && !sessionUnresolved
     ? 'failed'
     : 'unresolved';
+}
+
+/**
+ * How a call's outcome is worded and toned: the ONE place both are decided.
+ * The collapsed row's flag and the expanded status line read these, so one
+ * outcome is never two phrases. `negative` is a failure or a refusal by a
+ * person, `caution` a refusal by Station's own gate, `neutral` an outcome that
+ * is simply not known.
+ */
+export const TOOL_CALL_OUTCOME_WORDS = {
+  failed: 'Failed',
+  cancelled: 'Canceled',
+  noResult: 'No result recorded',
+  userDenied: 'User denied',
+  blocked: 'Blocked by Station',
+  truncated: 'Output truncated',
+  success: 'Success',
+} as const;
+
+export type ToolCallOutcomeTone = 'negative' | 'caution' | 'neutral';
+
+export interface ToolCallOutcome {
+  word: (typeof TOOL_CALL_OUTCOME_WORDS)[keyof typeof TOOL_CALL_OUTCOME_WORDS];
+  tone: ToolCallOutcomeTone;
+}
+
+/**
+ * The flags a call's row shows beside its label, in order. A completed or
+ * running call has none: its verb is its outcome. More than one can apply
+ * (a cancelled call that was also denied), and each says one thing.
+ */
+export function toolCallOutcomes(
+  part: ToolCallPhaseInput & { outputTruncated?: boolean },
+): ToolCallOutcome[] {
+  const error = part.error ?? part.errorText;
+  const failed = Boolean(error) || part.state === 'error';
+  const cancelled = part.cancelled === true || part.state === 'cancelled';
+  const sessionUnresolved = part.state === 'unresolved';
+  const userDenied = part.approvalStatus === 'user-denied';
+  const policyDenied = part.approvalStatus === 'policy-denied';
+  const outcomes: ToolCallOutcome[] = [];
+  if (failed && !userDenied && !policyDenied)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.failed, tone: 'negative' });
+  if (cancelled && !failed)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.cancelled, tone: 'neutral' });
+  // Reported by the engine (the session ended with the call open), or only
+  // noticed (a call that started and never ended): one phrase for both.
+  // A call a person or Station refused is not "no result": the refusal is
+  // its outcome, whether the engine then closed it open, failed or not at all.
+  const noResult =
+    !userDenied &&
+    !policyDenied &&
+    ((sessionUnresolved && !failed && !cancelled) ||
+      (toolCallPhase(part) === 'unresolved' &&
+        !failed &&
+        !cancelled &&
+        !sessionUnresolved));
+  if (noResult)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.noResult, tone: 'neutral' });
+  if (userDenied)
+    outcomes.push({
+      word: TOOL_CALL_OUTCOME_WORDS.userDenied,
+      tone: 'negative',
+    });
+  if (policyDenied)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.blocked, tone: 'caution' });
+  if (part.outputTruncated === true)
+    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.truncated, tone: 'caution' });
+  return outcomes;
 }
 
 /**
@@ -409,6 +479,7 @@ function stringField(args: Record<string, unknown>, keys: string[]) {
 const FILE_PATH_KEYS = [
   'file_path',
   'path',
+  'Path',
   'filePath',
   'filepath',
   'notebook_path',
@@ -557,7 +628,7 @@ function hasCallTarget(args: unknown): boolean {
 function hasCommandArgument(args: unknown): boolean {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false;
   const a = args as Record<string, unknown>;
-  const command = a.command ?? a.cmd ?? a.cmdline;
+  const command = a.command ?? a.cmd ?? a.cmdline ?? a.CommandLine;
   return (
     (typeof command === 'string' && command.trim().length > 0) ||
     (Array.isArray(command) && command.length > 0)
@@ -605,7 +676,7 @@ function stationToolOfCall(call: { toolName?: unknown; server?: unknown }) {
  * 1. a command argument: whatever the call is called, if it carries a
  *    command it runs one, and the row must say so and show it — a `read`
  *    kind on `bash {command: 'rm -rf ~'}` must never read "Read bash";
- * 2. the engine's own `toolKind` (ACP engines report one per call);
+ * 2. the engine's own specific `toolKind` (ACP engines report one per call);
  * 3. a tool NAME — any single token, including dotted or colon-scoped MCP
  *    names (`fs.write_file`, `filesystem:edit_file`, `shell.exec`) — by its
  *    words; a write shown as a read on an approval card is the unsafe
@@ -621,9 +692,12 @@ export function classifyToolCall(call: ToolCallIdentity): ToolCallKind {
   // run …", never "Ran …".
   if (stationToolOfCall(call)) return 'station';
   if (hasCommandArgument(call.args)) return 'exec';
-  if (typeof call.toolKind === 'string' && call.toolKind in ENGINE_KIND) {
-    return ENGINE_KIND[call.toolKind]!;
-  }
+  const engineKind =
+    typeof call.toolKind === 'string' &&
+    Object.hasOwn(ENGINE_KIND, call.toolKind)
+      ? ENGINE_KIND[call.toolKind]
+      : undefined;
+  if (engineKind && call.toolKind !== 'other') return engineKind;
   const name = call.toolName?.trim();
   if (name && !/\s/.test(name)) {
     const byName = classifyToolName(name);
@@ -634,7 +708,7 @@ export function classifyToolCall(call: ToolCallIdentity): ToolCallKind {
     }
     if (byName !== 'other') return byName;
   }
-  return classifyToolArgs(call.args);
+  return engineKind ?? classifyToolArgs(call.args);
 }
 
 /** Every displayed target passes through here: sanitised (`displayText`)
@@ -709,6 +783,35 @@ function commandTarget(command: string, trimEnv: boolean): string {
     if (inner !== command) return commandTarget(inner, trimEnv);
   }
   return withHiddenLines(firstLineTarget(command, trimEnv), command);
+}
+
+// Codex rollouts can store the source of an exec tool call as its argument.
+// Recognize literal shell calls in that source without interpreting the script.
+const CODE_MODE_SHELL_CALL =
+  /(?<![\w$.])tools\.exec_command\s*\(\s*\{\s*(?:cmd|"cmd"|'cmd')\s*:\s*("(?:\\.|[^"\\\r\n])*"|'[^'\\\r\n]*'|`[^`\\]*`)\s*(?=[,}])|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
+
+function codeModeCommandTarget(source: string): string | undefined {
+  const commands: string[] = [];
+  for (const [, literal] of source.matchAll(CODE_MODE_SHELL_CALL)) {
+    if (!literal) continue;
+    let command: string;
+    if (literal.startsWith('"')) {
+      try {
+        command = JSON.parse(literal);
+      } catch {
+        continue;
+      }
+    } else {
+      if (literal.startsWith('`') && literal.includes('${')) continue;
+      command = literal.slice(1, -1);
+    }
+    if (command.trim()) commands.push(command);
+  }
+  const [first, ...rest] = commands;
+  if (!first) return undefined;
+  const target = commandTarget(first, true);
+  if (!rest.length) return target;
+  return `${target} (+${rest.length} ${rest.length === 1 ? 'command' : 'commands'})`;
 }
 
 const SHELL_PROGRAM = /^(?:\S*\/)?(?:bash|sh|zsh|dash)$/;
@@ -873,7 +976,7 @@ function extractTarget(
   }
 
   if (kind === 'exec') {
-    const command = a.command ?? a.cmd ?? a.cmdline;
+    const command = a.command ?? a.cmd ?? a.cmdline ?? a.CommandLine;
     if (typeof command === 'string' && command.trim()) {
       return commandTarget(command, trimEnv);
     }
@@ -974,7 +1077,14 @@ export function callLabel(
         : cfg.verb;
   // What a user is asked to allow is shown whole (see `commandTarget`).
   const trimEnv = resolved !== 'proposed';
-  const target = extractTarget(kind, args, trimEnv);
+  const codeModeTarget =
+    kind === 'exec' &&
+    trimEnv &&
+    baseToolName(toolName) === 'exec' &&
+    typeof args === 'string'
+      ? codeModeCommandTarget(args)
+      : undefined;
+  const target = codeModeTarget ?? extractTarget(kind, args, trimEnv);
   // #4266: the engine's own description of a command leads, as written (it
   // is already a verb phrase), and the command follows it on the same line:
   // a terse description ("Gate") still shows what ran.

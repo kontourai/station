@@ -1,7 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
-import { LITE_TELEMETRY_INVENTORY_REVISION } from '@kontourai/station-shared/product-telemetry';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs.js';
 import { createUsageTelemetryDisclosureRoutes } from '../../../src-server/routes/operations/usage-telemetry-disclosure.js';
@@ -16,7 +15,7 @@ vi.mock('../../../src-server/domain/telemetry-build-constants.js', () => ({
 }));
 const makeTempDir = trackTempDirs();
 
-test('a Stable Station sends only a noticed daily report to the Lite-only Kontour Worker', async () => {
+test('a Stable Station sends only a confirmed daily report to the Lite-only Kontour Worker', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime('2026-10-12T10:00:00Z');
   const worker = fakeReceiver();
@@ -76,7 +75,7 @@ test('a Stable Station sends only a noticed daily report to the Lite-only Kontou
     });
     expect(refused.status).toBe(409);
     expect(await live.canSaveAuthorFull()).toBe(false);
-    await live.recordLiteNotice('kontour', LITE_TELEMETRY_INVENTORY_REVISION);
+    await live.track('engine_turn', { engine: 'claude', outcome: 'completed' });
     vi.setSystemTime('2026-10-13T10:00:00Z');
     await live.flushDaily();
     expect(sends).toEqual([

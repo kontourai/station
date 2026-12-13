@@ -1,0 +1,7 @@
+{
+  "revision": "217e3b2dc008e3caca40228c8d970e60143ce7bd",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Slice 1.7: read the page against the diff. First-run wizard, launcher, Set up Station card and tour are removed; Home lists what Station found (FoundEngines); About you is a Settings section. Page text updated to match; claims re-checked in code and tests.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs","tests/agents-pane.spec.ts","tests/android/mobile-layout.spec.ts","tests/connect-modal.spec.ts","tests/connect-remote-auth-recovery.spec.ts","tests/default-agent-workflow.spec.ts","tests/e2e-manifest.mjs","tests/mobile-chat-composer.spec.ts","tests/plugin-update.spec.ts","tests/registry.spec.ts","tests/schedule.spec.ts","tests/settings.spec.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

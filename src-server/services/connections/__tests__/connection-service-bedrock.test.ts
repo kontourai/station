@@ -246,7 +246,7 @@ describe('getModelConnectionCheck', () => {
     ).toBe('not-checked');
   });
 
-  test('answers null for an id that is not a model connection', () => {
+  test('answers null for an id that is not a provider', () => {
     expect(serviceFor().getModelConnectionCheck('nope')).toBeNull();
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed AboutYouSettings.tsx: the About you radios are larger touch targets on a phone; the wording, the save-as-you-choose behaviour and the preview are unchanged.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

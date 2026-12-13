@@ -14,3 +14,13 @@
   .page-create-action {
   display: none;
 }
+
+/* The inline phone form: the button takes its own line at the page's edge. */
+.page-create-action--inline {
+  display: flex;
+  padding-block-end: var(--k-space-4);
+}
+/* The touch floor on a phone; the control height everywhere else. */
+.page-create-action--inline > button {
+  min-block-size: var(--touch-target-min, var(--st-control-h));
+}

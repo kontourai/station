@@ -1,0 +1,7 @@
+{
+  "revision": "474fc9671a74b9c9cb5cefb069fec1bb3415a80b",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Read the pages' links to the Connections guide (setup steps and the fresh/separate readiness). The edit renames the noun, adds a Providers section and changes one sentence in the list intro; the machine-relationship claims about relays, saved Stations and fresh status are unchanged.","inputs":["docs/guides/connections.md"]}
+  ]
+}

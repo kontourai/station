@@ -236,10 +236,13 @@ describe('useReposQuery', () => {
       { wrapper: wrapperFor(client()) },
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    // No repositories, marked as a read that did not succeed, so a caller can
+    // tell "could not read" from "nothing there".
     expect(result.current.data).toEqual({
       workspace: '/work/acme',
       workspaceIsRepo: false,
       repos: [],
+      answered: false,
     });
     expect(onUnauthorized).toHaveBeenCalledOnce();
 

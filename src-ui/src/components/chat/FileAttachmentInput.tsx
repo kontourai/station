@@ -5,6 +5,7 @@ interface FileAttachmentInputProps {
   attachments: FileAttachment[];
   onFilesSelected: (files: File[]) => void | Promise<void>;
   disabled?: boolean;
+  disabledDescriptionId?: string;
   supportsImages?: boolean;
   supportsFiles?: boolean;
   /**
@@ -24,13 +25,18 @@ export function FileAttachmentInput({
   attachments,
   onFilesSelected,
   disabled,
+  disabledDescriptionId,
   supportsImages,
   supportsFiles,
   unavailableReason,
   onUnavailable,
 }: FileAttachmentInputProps) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
-    useFileAttachment({ onFilesSelected });
+    useFileAttachment({
+      onFilesSelected: (files) => {
+        if (!disabled) return onFilesSelected(files);
+      },
+    });
 
   const accept = [];
   // Some desktop pickers do not classify HEIF under image/*, even though the
@@ -54,7 +60,11 @@ export function FileAttachmentInput({
         disabled={disabled || !canAttach}
         // #4403: the Attach button below is the control; this input is only
         // what it clicks. Exposed, it was a second, 1x1 "Choose File" button
-        // in every composer. Same treatment as the Home composer's input.
+        // in every composer. Same treatment as the Home composer's input,
+        // which is `hidden`: a clipped 1x1 input is still a 1x1 touch target
+        // to the Gallery's audit (and a click on the paperclip opens it all
+        // the same).
+        hidden
         tabIndex={-1}
         aria-hidden="true"
       />
@@ -77,6 +87,7 @@ export function FileAttachmentInput({
               : 'Attach files'
         }
         aria-label="Attach files"
+        aria-describedby={disabledDescriptionId}
       >
         <svg
           aria-hidden="true"

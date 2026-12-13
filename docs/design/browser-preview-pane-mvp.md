@@ -71,6 +71,9 @@ opaque Pane instance and state keys do not encode the address or grant.
   confines every navigation to the exact approved loopback origin, and denies
   popups/downloads. It receives no Station command,
   plugin, credential, proxy, header-rewrite, or persisted browser authority.
+  On Windows, a bundled webview renders the caption above the separate,
+  incognito webview that loads the approved page. Window-control permissions
+  apply to the bundled caption webview.
   Native selection observes only TCP reachability. Its typed projection
   distinguishes `reachable`, `refused`, `dns-failed`, `unreachable`, and
   `not-observed`; TLS is `not-applicable` for HTTP and `not-observed` for

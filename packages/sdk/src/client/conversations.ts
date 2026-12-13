@@ -12,7 +12,10 @@
  * this `/agents/:slug/conversations[...]` family).
  */
 
-import type { ConversationReadPage } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationForkRelation,
+  ConversationReadPage,
+} from '@kontourai/station-contracts/orchestration';
 import { envelopeError } from './api-error-message';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
 import { rethrowDeadline } from './request-deadline';
@@ -27,13 +30,20 @@ interface ConversationEnvelope<T> {
 export async function readConversation(
   apiBase: string,
   conversationId: string,
-  query: { cursor?: string; aroundMessageId?: string; limit?: number } = {},
+  query: {
+    cursor?: string;
+    aroundMessageId?: string;
+    /** `end` reads the newest page first; not with cursor or aroundMessageId. */
+    from?: 'start' | 'end';
+    limit?: number;
+  } = {},
   opts?: ClientRequestOptions,
 ): Promise<ConversationReadPage> {
   const params = new URLSearchParams();
   if (query.cursor !== undefined) params.set('cursor', query.cursor);
   if (query.aroundMessageId !== undefined)
     params.set('aroundMessageId', query.aroundMessageId);
+  if (query.from !== undefined) params.set('from', query.from);
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   const response = await getJson(
     `${apiBase}/api/conversations/${encodeURIComponent(conversationId)}/read${params.size ? `?${params}` : ''}`,
@@ -136,12 +146,19 @@ export interface ForkConversationResult {
   continuation: 'native' | 'replay-seed';
   disclosure?: string;
   idempotent: boolean;
+  /** Present when the fork was recorded as a side chat of its source. */
+  relation?: ConversationForkRelation;
 }
 
 export interface ForkConversationOptions extends ClientRequestOptions {
   branchPointTurnId?: string;
   targetProjectSlug?: string;
   idempotencyKey?: string;
+  /**
+   * `side-chat` records the fork as a side chat of its source. A host offers
+   * it only while its Side chats preview is on, and refuses it otherwise.
+   */
+  relation?: ConversationForkRelation;
 }
 
 export async function forkConversation(
@@ -164,6 +181,7 @@ export async function forkConversation(
         ? { targetProjectSlug: opts.targetProjectSlug }
         : {}),
       ...(opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : {}),
+      ...(opts?.relation ? { relation: opts.relation } : {}),
     },
   );
   const result =
@@ -189,9 +207,10 @@ export async function listAgentConversations(
 export async function listAgentConversationPage(
   apiBase: string,
   agentSlug: string,
-  opts?: ConversationInventoryOptions,
+  opts?: ConversationInventoryOptions & { source?: 'runtime' | 'store' },
 ): Promise<ConversationInventoryPage> {
   const params = new URLSearchParams();
+  if (opts?.source) params.set('source', opts.source);
   if (opts?.cursor) params.set('cursor', opts.cursor);
   if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
   const query = params.size ? `?${params.toString()}` : '';
@@ -325,10 +344,15 @@ export async function acknowledgeConversation(
  * Personal explicit resolution. A 404 means this host does not offer the
  * preview. `hidden` (third-party Session thread id to when it was hidden) is
  * absent from a host that cannot hide third-party Sessions.
+ *
+ * `autoSettled` is, per chat, when the host settled it because its pull
+ * requests merged (the `settle-when-done` preview). That settlement stands
+ * while the value equals the chat's `settled` time.
  */
 export interface ConversationWorkState {
   settled: Record<string, string>;
   hidden?: Record<string, string>;
+  autoSettled?: Record<string, string>;
 }
 export async function getConversationWorkState(
   apiBase: string,

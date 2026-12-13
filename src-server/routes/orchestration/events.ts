@@ -50,6 +50,7 @@ import { SSE_KEEPALIVE_INTERVAL_MS } from '../../constants.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { ClientConnectionLease } from '../../services/ssh/client-connection-presence.js';
 import { sseOps } from '../../telemetry/metrics.js';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../projects/ui-commands.js';
 import { SSE_KEEPALIVE_FRAME, streamSSE } from '../sse-response.js';
 
@@ -252,33 +253,38 @@ export function createEventStreamProducer({
       pendingBytes = 0;
     });
     const enqueue = (evt: BroadcastEvent) => {
-      if (stopped || resyncPending) return;
-      // Do not serialize an unsupported scoped channel, even for buffering.
-      if (
-        SERVER_EVENT_BROADCAST_SAFETY[evt.event] !== 'broadcast' &&
-        !isPluginIdentityEvent(evt.event) &&
-        !isPluginDraftEvent(evt.event) &&
-        !isNotificationEvent(evt.event) &&
-        !isApprovalEvent(evt.event) &&
-        !isUiNavigateEvent(evt.event) &&
-        !isAnswerAssessmentEvent(evt.event) &&
-        !isAnswerNarrativeEvent(evt.event)
-      )
-        return;
-      const data = serialize(evt);
-      const bytes = Buffer.byteLength(data);
-      if (
-        pendingEvents.length >= 1024 ||
-        pendingBytes + bytes > 8 * 1024 * 1024
-      ) {
-        pendingEvents.length = 0;
-        pendingBytes = 0;
-        resyncPending = true;
-      } else {
-        pendingEvents.push({ evt, data, bytes });
-        pendingBytes += bytes;
+      const startedAt = beginSyncWork();
+      try {
+        if (stopped || resyncPending) return;
+        // Do not serialize an unsupported scoped channel, even for buffering.
+        if (
+          SERVER_EVENT_BROADCAST_SAFETY[evt.event] !== 'broadcast' &&
+          !isPluginIdentityEvent(evt.event) &&
+          !isPluginDraftEvent(evt.event) &&
+          !isNotificationEvent(evt.event) &&
+          !isApprovalEvent(evt.event) &&
+          !isUiNavigateEvent(evt.event) &&
+          !isAnswerAssessmentEvent(evt.event) &&
+          !isAnswerNarrativeEvent(evt.event)
+        )
+          return;
+        const data = serialize(evt);
+        const bytes = Buffer.byteLength(data);
+        if (
+          pendingEvents.length >= 1024 ||
+          pendingBytes + bytes > 8 * 1024 * 1024
+        ) {
+          pendingEvents.length = 0;
+          pendingBytes = 0;
+          resyncPending = true;
+        } else {
+          pendingEvents.push({ evt, data, bytes });
+          pendingBytes += bytes;
+        }
+        void drain();
+      } finally {
+        endSyncWork('sse.live-enqueue', startedAt);
       }
-      void drain();
     };
     const canRelay = async (evt: BroadcastEvent): Promise<boolean> => {
       if (SERVER_EVENT_BROADCAST_SAFETY[evt.event] === 'broadcast') return true;

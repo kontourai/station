@@ -18,7 +18,9 @@ cannot reveal a newer sidecar.
 
 If an installed service owns the home, or Desktop owns no sidecar, the host can
 instead reveal the mounted connection/recovery surface. That does not establish
-that a backend is reachable or ready. On macOS, an activation request can make
+that a backend is reachable or ready. If Desktop cannot find its local service
+profile, it can still reconnect to the remote Station you previously selected.
+On macOS, an activation request can make
 a native startup cover visible while readiness is pending. It looks like
 Station's own startup screen, with the Station wordmark and **Starting
 Station**, and it does not expose application content.
@@ -119,6 +121,12 @@ reinstall the app. A helper timeout has a separate message: exit and try again,
 then collect desktop logs if it continues. A timeout alone does not establish
 that the installed component is damaged.
 
+If Station says it could not verify its desktop process, keep your Station
+folder intact and relaunch the app. This check happens before the desktop
+connects to a local backend; an already running service can still be healthy.
+If it happens again, collect the desktop logs below. Resetting your data folder
+does not repair a process identity check.
+
 ## Missing saved connections
 
 If Station finds an existing shared folder without its saved `profiles.json` connection list, it
@@ -196,11 +204,17 @@ tray-only launch can suppress activation. While readiness is pending, content
 reveal is deferred; macOS may show the native startup cover described above.
 Once ready, the same reveal authority focuses the window.
 
-The tray is a different surface: it reports the currently selected local
-backend. For an installed service it can offer service actions; for a
-Desktop-owned sidecar it labels the built-in service and does not use service
-controls. Neither a tray click nor a second launch proves that startup readiness
-completed.
+The [desktop tray](https://github.com/kontourai/station/blob/main/docs/guides/desktop-tray.md) controls the local Station
+server even when you are viewing a remote Station. Choose **Refresh server
+status** to check it now. **Restart built-in server…** is available while the
+server is running or after automatic retries run out. It stays disabled during
+transitions and when a home or policy problem needs fixing first. For an
+installed service, use **Start installed service** or **Stop installed
+service…** when available. Stop and Restart ask for confirmation because they
+can disconnect other devices.
+
+Opening the tray or launching Desktop again does not confirm that startup
+has completed.
 
 ## When Station on your phone stops starting
 

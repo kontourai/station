@@ -34,7 +34,7 @@ import {
 } from '../components/project-icon/ProjectIconPicker';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { StationPath } from '../components/StationPath';
-import { ErrorState, Skeleton } from '../components/state';
+import { ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -60,6 +60,7 @@ import { MemorySection } from './project-settings/MemorySection';
 import { NewChatDefaultsSection } from './project-settings/NewChatDefaultsSection';
 import { OverviewNotificationsSection } from './project-settings/OverviewNotificationsSection';
 import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectCheckoutFreshnessNotice';
+import { ProjectKeptWorktrees } from './project-settings/ProjectKeptWorktrees';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
 import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
@@ -241,7 +242,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
     isError: isLoadError,
     error: loadError,
     refetch: refetchProject,
-  } = useScopedProjectQuery(slug) as {
+  } = useScopedProjectQuery(slug, {
+    // A form edits what it was opened on: serve the cached copy at once, but
+    // always revalidate it. A copy restored from an earlier visit (or from
+    // before a save made elsewhere) shows a stale Default agent, and saving
+    // from it writes that stale value back.
+    refetchOnMount: 'always',
+  }) as {
     data?: ProjectConfig;
     isLoading: boolean;
     isError: boolean;
@@ -351,7 +358,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
       <div className="page page--full">
         <div className="project-settings__body">
           <ErrorState
-            title="Could not load project settings"
+            title="Couldn't load project settings"
             description={userFacingErrorMessage(loadError)}
             action={<Button onClick={() => refetchProject()}>Retry</Button>}
           />
@@ -363,14 +370,8 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   if (isLoading || !form) {
     return (
       <div className="page page--full">
-        <div
-          className="project-settings__body"
-          role="status"
-          aria-label="Loading project"
-        >
-          <Skeleton variant="block" />
-          <Skeleton variant="block" />
-          <Skeleton variant="block" />
+        <div className="project-settings__body">
+          <SkeletonBlock count={3} label="Loading project" />
         </div>
       </div>
     );
@@ -586,7 +587,10 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                 </div>
               </div>
               <div className="project-settings__checkout-freshness">
-                <ProjectCheckoutFreshnessNotice slug={slug} />
+                <ProjectCheckoutFreshnessNotice
+                  slug={slug}
+                  projectName={project?.name ?? form.name}
+                />
               </div>
             </PageSection>
           </div>
@@ -718,13 +722,13 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               description="Choose a connection and model, or follow the Station default."
             >
               <PageRow
-                label="Model connection"
+                label="Provider"
                 description="The connection used for this project’s model."
                 control={
                   <select
                     id="project-default-provider"
                     className="editor-input"
-                    aria-label="Model connection"
+                    aria-label="Provider"
                     value={form.defaultProviderId ?? ''}
                     onChange={(event) => {
                       const providerId = event.target.value;
@@ -798,7 +802,7 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               {modelConnectionsQuery.isError && (
                 <ErrorState
                   variant="compact"
-                  title="Could not load model connections"
+                  title="Couldn't load providers"
                   description={userFacingErrorMessage(
                     modelConnectionsQuery.error,
                   )}
@@ -890,6 +894,12 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                   </select>
                 }
               />
+              {activeSection === 'thread-execution' && (
+                <ProjectKeptWorktrees
+                  slug={slug}
+                  projectName={project?.name ?? form.name}
+                />
+              )}
             </PageSection>
           </div>
 

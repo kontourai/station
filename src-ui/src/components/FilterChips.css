@@ -1,0 +1,20 @@
+.filter-chips {
+  display: flex;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+}
+
+.filter-chips .button {
+  min-height: 44px;
+  border-radius: var(--st-radius-pill);
+}
+
+.filter-chips .button[aria-pressed="true"] {
+  border-color: var(--k-action);
+  background: color-mix(in srgb, var(--st-accent) 12%, var(--k-bg));
+  color: var(--k-action);
+}

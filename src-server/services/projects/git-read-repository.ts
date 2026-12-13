@@ -147,6 +147,12 @@ export interface ProjectRepositoryReadOptions {
   timeoutMs?: number;
   /** See `GitDirectoryCheckOptions.storage`. */
   storage?: GitDirectoryCheckOptions['storage'];
+  /**
+   * The environment of the discovery calls. A caller that already owns the
+   * checkout and needs no account configuration passes
+   * `NO_GLOBAL_GIT_CONFIG_ENV`.
+   */
+  env?: NodeJS.ProcessEnv;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -184,7 +190,11 @@ type Discovery =
  * anything but exactly three lines (a path holding a line break) is
  * `unparseable` and is never guessed at.
  */
-async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
+async function discover(
+  cwd: string,
+  timeoutMs: number,
+  env?: NodeJS.ProcessEnv,
+): Promise<Discovery> {
   let stdout: string;
   try {
     ({ stdout } = await execGit(
@@ -195,7 +205,7 @@ async function discover(cwd: string, timeoutMs: number): Promise<Discovery> {
         '--git-dir',
         '--git-common-dir',
       ],
-      { cwd, encoding: 'utf-8', timeout: timeoutMs },
+      { cwd, encoding: 'utf-8', timeout: timeoutMs, ...(env ? { env } : {}) },
     ));
   } catch (error) {
     if (timedOut(error)) throw error;
@@ -275,7 +285,7 @@ export async function resolveProjectRepositoryForRead(
   options: ProjectRepositoryReadOptions = {},
 ): Promise<ProjectRepositoryForRead> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const found = await discover(folder, timeoutMs);
+  const found = await discover(folder, timeoutMs, options.env);
   if (!found.found) {
     return found.unparseable ? refused(UNPARSEABLE) : NOT_A_REPOSITORY;
   }
@@ -291,7 +301,7 @@ export async function resolveProjectRepositoryForRead(
   if (within(projectRoot, top)) {
     const confirmed = within(found.gitDir, projectRoot)
       ? null
-      : await discover(top, timeoutMs);
+      : await discover(top, timeoutMs, options.env);
     if (
       !confirmed?.found ||
       confirmed.top !== top ||
@@ -330,7 +340,7 @@ export async function resolveProjectRepositoryForRead(
 export async function requireProjectRepository(
   folder: string,
   projectRoot: string,
-  options: Pick<ProjectRepositoryReadOptions, 'storage'> = {},
+  options: Pick<ProjectRepositoryReadOptions, 'storage' | 'env'> = {},
 ): Promise<Extract<ProjectRepositoryForRead, { ok: true }>> {
   let root: string;
   let target: string;
@@ -1102,6 +1112,35 @@ export type ProjectRepositoryRead<T> =
   /** It kept changing while it was read. Not a refusal: try again. */
   | { ok: false; state: 'busy' };
 
+/** A quiet, silent exit 1 means HEAD names no commit. Other failures propagate. */
+export async function repositoryHasHeadCommit(
+  { top, repoArgs }: ReadRepository,
+  timeout: number,
+): Promise<boolean> {
+  try {
+    await execGit(
+      [...repoArgs, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
+      {
+        cwd: top,
+        timeout,
+      },
+    );
+    return true;
+  } catch (error) {
+    const failure = error as {
+      code?: unknown;
+      stderr?: unknown;
+    };
+    if (
+      failure?.code === 1 &&
+      !timedOut(error) &&
+      (typeof failure.stderr !== 'string' || failure.stderr.trim() === '')
+    )
+      return false;
+    throw error;
+  }
+}
+
 /**
  * Runs `read` against a snapshot of the repository {@link
  * resolveProjectRepositoryForRead} admits, after judging the snapshot's
@@ -1116,7 +1155,10 @@ export type ProjectRepositoryRead<T> =
 export async function readProjectRepository<T>(
   projectRoot: string,
   folder: string,
-  options: ProjectRepositoryReadOptions,
+  options: ProjectRepositoryReadOptions & {
+    index?: boolean;
+    signal?: AbortSignal;
+  },
   read: (repository: ReadRepository) => Promise<T>,
 ): Promise<ProjectRepositoryRead<T>> {
   for (let attempt = 0; attempt < READ_ATTEMPTS; attempt += 1) {
@@ -1125,14 +1167,16 @@ export async function readProjectRepository<T>(
         setTimeout(done, READ_RETRY_PAUSE_MS * attempt),
       );
     }
+    options.signal?.throwIfAborted();
     const repository = await resolveProjectRepositoryForRead(
       projectRoot,
       folder,
       { ...options, storage: 'read' },
     );
+    options.signal?.throwIfAborted();
     if (!repository.ok) return repository;
     const opened = await openRepositorySnapshot(repository, {
-      index: true,
+      index: options.index ?? true,
       timeoutMs: options.timeoutMs,
     });
     if (!opened.ok) {
@@ -1144,6 +1188,7 @@ export async function readProjectRepository<T>(
     const { snapshot } = opened;
     let outcome: { value: T } | { error: unknown };
     try {
+      options.signal?.throwIfAborted();
       const verdict = judgeRepositoryConfigEntries(snapshot.config, 'read');
       if (!verdict.ok) {
         if (!(await repository.unchanged())) continue;
@@ -1164,6 +1209,7 @@ export async function readProjectRepository<T>(
     } finally {
       await snapshot.dispose();
     }
+    options.signal?.throwIfAborted();
     if (!(await repository.unchanged())) continue;
     if ('error' in outcome) throw outcome.error;
     return { ok: true, top: repository.top, value: outcome.value };

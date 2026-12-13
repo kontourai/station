@@ -1,0 +1,17 @@
+{
+  "revision": "99027cd488ace6a52af8a301de6502256a51b843",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"#6116 follow-up: the constructor's history-index stamp now omits the URL (replaceState keeps the entry's own URL) and enterStation replaces with a path instead of an absolute URL. Both write the same URL as before; no route, restore, guard or history claim changes.","inputs":["src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

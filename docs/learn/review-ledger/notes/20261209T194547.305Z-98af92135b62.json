@@ -1,0 +1,11 @@
+{
+  "revision": "6509827105389ebc034fe7616979ca634a08562d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the Station switcher name and health state remain separately styled and now have a word boundary in the accessible visible text. Station name resolution and the Header Help load, dismissal, and focus flows still use their existing owners.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified the Station switcher name and health state remain separately styled and now have a word boundary in the accessible visible text. Station name resolution and the Header Help load, dismissal, and focus flows still use their existing owners.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Verified the Station switcher name and health state remain separately styled and now have a word boundary in the accessible visible text. Station name resolution and the Header Help load, dismissal, and focus flows still use their existing owners.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

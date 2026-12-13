@@ -69,7 +69,7 @@ On a phone: A pushed screen titled "‹ Chat" with the same tabs. Meters and bar
 3. **"This chat used": Tokens, Turns and Tool calls, then a thin bar: New input, Output, Reused from cache.** The figures are backed. Cache write is counted inside New input, and the legend says so: 18.2K uncached plus 96.4K cache write is 114.6K. With 41.8K output and 1.24M cache read, the total is 1.40M. If an engine reports no cache figures, "Reused from cache" reads "Not reported". _(layout; slice 4.2)_
 4. **"By agent": ranked bars for this chat, subagents and delegated tasks. A task not added to the total is a grey bar labelled "own chat".** The usage tree already exists. The earlier by-model bars were removed because the by-model breakdown is empty for outside-engine chats today. _(layout; slice 4.2)_
 5. **A chart and table toggle.** Every chart has a table twin. _(new screen state; slice 4.2)_
-6. **"More: cost estimate, averages" is collapsed.** Averages and the engine's own cost estimate are not at-a-glance answers. On a subscription the dollar figure is Claude Code's API-equivalent, not a bill. _(layout; slice 4.2)_
+6. **Cost is visible alongside the usage figures. "More" keeps averages collapsed.** All costs estimated from API prices carry an `est.` label and follow the device’s **Show estimated costs** setting. For a subscription, More explains that API pricing determines the estimate. _(layout; slice 4.2)_
 7. **Removed from this surface: "Engine MCP servers" (now in Setup), the context breakdown for outside engines, and every helper subtitle.** Outside engines do not report the breakdown. _(layout; slice 4.2)_
 
 ### `chat-02b` Usage tab, hovering a bar
@@ -104,8 +104,8 @@ On a phone: Same as the Usage tab.
 
 On a phone: Same as the Usage tab.
 
-1. **An empty state: "No usage for this chat. It runs on Build Box. Usage stays there.", with "Open on Build Box".** Relay chats get no stats today. The relay wording and whether the link can open the other Station need a backend check. _(backend check first; slice 4.2)_
-2. **"Tool calls · at least 4".** Inventory counts can be a lower bound. The screen says so in place. _(copy; slice 4.2)_
+1. **An empty state: "No usage for this chat. It runs on Build Box. Usage stays there.", with "Open on Build Box".** The chat relay does not expose usage or inventory reads. Open on the host is available when this device has a saved connection for that Station. _(backend check first; slice 4.2)_
+2. **"Tool calls · at least 4".** Inventory counts can be a lower bound. The screen says so when the session inventory is available, including after opening a relay chat directly on its host. _(copy; slice 4.2)_
 
 ### `chat-06` Tokens per turn (not v1)
 
@@ -115,6 +115,15 @@ On a phone: Same as the Usage tab.
 2. **One sentence: "Most of each turn is the chat re-read from cache."** It states the reading so the chart is not decoration. It is recommended not to ship this chart in v1. _(copy; not in the first release)_
 
 ### `chat-07` Work tab, whole chat
+
+The **Chat workspace** preview starts in **Jump to a turn…** (#6303, #6304).
+`ChatMessageList` owns the last focused event in the current reader window.
+`TranscriptTurnBrowser` links replies and checkpoint paths to their source
+rows, and sends open decisions to the existing review sheet. It fetches
+checkpoint lists on opening Files and a single patch on demand with
+**Parallel worktree changes**. Off keeps ordinary turn navigation. The
+whole-chat Work tab below remains planned. Keep the current entry until the
+replacement covers partial history, handoffs and review by revision.
 
 On a phone: A pushed screen with the same tabs.
 
@@ -193,7 +202,7 @@ On a phone: An identical sheet. The separate "Branch" icon is removed.
 On a phone: The same choices in the request sheet, with the grants in its menu.
 
 1. **The row offers Deny, Allow once (primary), a menu named "Allow for this session", and the row's details disclosure. The approval toast uses the same order and tones. A request whose content must load first offers Deny and Review instead of Allow once, in that order ([event-content spill](event-content-spill.md)).** The inline card already had two labelled buttons with the session grants behind a menu. The toast was the surface that showed up to five buttons, one per choice. The button cap of two labelled actions holds, so the menu is not a third labelled button. _(layout; slice 4.10)_
-2. **The menu holds only the session grants the request offered, each in its own words and each "for this session".** These are a command prefix (`Allow "gh pr create *" for this session`), every call of one tool, file edits, folder access, or the Station browser. Eligible OpenCode and ACP requests also offer **Allow everything for this session** for later calls that a session grant may answer. Requests that require a person still prompt, and changing the approval mode clears the session-wide grant. A grant lasts only until the agent's session ends, so the menu is not called "Always allow". There is no grant for all of an arbitrary tool server's tools; adding one would be new, broader safety work. The only server-wide grant is the Station browser's, offered only for a call the adapter found to be an authentic Station browser call. There is no "Manage rules in Settings" link, because nothing in Settings shows or revokes these grants. _(layout, copy; slice 4.10)_
+2. **The menu holds only the session grants the request offered, each in its own words and each "for this session".** These are a command prefix (`Allow "gh pr create *" for this session`), every call of one tool, file edits, folder access, or the Station browser. Eligible Claude, Codex, OpenCode, and ACP requests also offer **Allow everything for this session** for later calls that a session grant may answer. Requests that require a person still prompt, and changing the approval mode clears the session-wide grant. A grant lasts only until the agent's session ends, so the menu is not called "Always allow". There is no grant for all of an arbitrary tool server's tools; adding one would be new, broader safety work. The only server-wide grant is the Station browser's, offered only for a call the adapter found to be an authentic Station browser call. There is no "Manage rules in Settings" link, because nothing in Settings shows or revokes these grants. _(layout, copy; slice 4.10)_
 
 ### `chat-15` Chat menu (⋯)
 

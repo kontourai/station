@@ -35,6 +35,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
+import { enterStationScope, useStationScope } from '../hooks/useStationScope';
 import {
   browserRelayAccountScopeKey,
   getBrowserRelayAccountScope,
@@ -63,6 +64,32 @@ import {
 import { useBundledServerStatus } from '../platform/useBundledServerStatus';
 
 const rejectingDesktopCredentialStorage = new RejectingCredentialStorage();
+
+/**
+ * #6116: a person's switch carries this tab's chats and place with it. What
+ * the tab shows is the previous connection's, so it is entered first: a tab
+ * that never settled has no owner yet, and the entering Station must not
+ * adopt what it holds.
+ */
+function enterSelectedStation({
+  previousId,
+  id,
+}: {
+  previousId: string | null;
+  id: string;
+}) {
+  if (previousId) enterStationScope(previousId);
+  enterStationScope(id);
+}
+
+/**
+ * #6116: follows a change of the active connection nobody chose only once it
+ * has settled (`useStationScope`).
+ */
+function StationScope({ settled }: { settled: boolean }) {
+  useStationScope(settled);
+  return null;
+}
 type ClientRequestSelector = Parameters<ClientCredentialResolver>[0];
 
 function selectorIsWithinBase(
@@ -220,9 +247,22 @@ export function ApiBaseProvider({ children }: { children: ReactNode }) {
     };
   }, [bundledStatus]);
 
+  // #6116: desktop's own Station known, and neither starting nor stopping.
+  // Until then the store's fallback to another saved connection is the
+  // connection settling, not a switch.
+  const activeConnectionSettled =
+    Boolean(CLI_INJECTED_BASE) ||
+    !profile.supervisesBundledServer ||
+    (bundledStatus !== null &&
+      bundledStatus.phase !== 'starting' &&
+      bundledStatus.phase !== 'restarting' &&
+      bundledStatus.phase !== 'stopping');
+
   return (
     <ConnectionsProvider
       defaultUrl={profile.isTauri ? NATIVE_DEFAULT_API_BASE : DEFAULT_API_BASE}
+      // #6116: a person's switch carries this tab's chats and place.
+      onActiveConnectionSelected={enterSelectedStation}
       seedDefault={!profile.isTauri}
       injectedConnection={injectedConnection}
       credentialStorage={
@@ -303,7 +343,10 @@ export function ApiBaseProvider({ children }: { children: ReactNode }) {
       // not an inline `window` check re-derived downstream.
       nativeShell={profile.isTauri}
     >
-      <StationCredentialBridge>{children}</StationCredentialBridge>
+      <StationCredentialBridge>
+        <StationScope settled={activeConnectionSettled} />
+        {children}
+      </StationCredentialBridge>
     </ConnectionsProvider>
   );
 }

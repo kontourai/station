@@ -27,9 +27,9 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { trackRecentLayout } from '../hooks/useRecentLayouts';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -130,7 +130,7 @@ export function ProjectPage({ slug }: { slug: string }) {
       <div className="project-page">
         <div className="project-page__inner">
           <ErrorState
-            title="Could not load project"
+            title="Couldn't load project"
             description={
               projectQuery.error instanceof StationHttpError &&
               [401, 403, 404].includes(projectQuery.error.status)
@@ -270,7 +270,7 @@ function ProjectOperatorPage({
   const layoutOpenNotice = layoutsPending
     ? 'Layouts are still loading.'
     : layoutsError
-      ? 'Could not load layouts. Close this picker and retry.'
+      ? "Couldn't load layouts. Close this picker and retry."
       : undefined;
   const { data: gitStatus } = useGitStatus(slug, project?.workingDirectory);
   const { data: gitLog = [] } = useGitLog(slug, project?.workingDirectory, 5);
@@ -305,7 +305,6 @@ function ProjectOperatorPage({
     setApplyError(null);
     try {
       await applyLayoutMutation.mutateAsync(item.id);
-      trackRecentLayout(item.id);
       setShowAddLayout(false);
     } catch (error: unknown) {
       // 4-HOME-014, same defect as the Settings picker: this was
@@ -635,6 +634,7 @@ function ProjectOperatorPage({
                 slug={slug}
                 active={destination === 'tasks'}
                 projectId={project.id}
+                projectName={project.name}
                 projectWorkingDirectory={project.workingDirectory}
                 gitStatus={gitStatus}
                 agents={project.agents}
@@ -657,7 +657,7 @@ function ProjectOperatorPage({
               />
               {namespacesQuery.isError && (
                 <ErrorState
-                  title="Could not load document categories"
+                  title="Couldn't load document categories"
                   description={errorText(namespacesQuery.error)}
                   action={
                     <Button onClick={() => void namespacesQuery.refetch()}>
@@ -668,7 +668,7 @@ function ProjectOperatorPage({
               )}
               {knowledgeStatusQuery.isError && (
                 <ErrorState
-                  title="Could not load indexing status"
+                  title="Couldn't load indexing status"
                   description={errorText(knowledgeStatusQuery.error)}
                   action={
                     <Button onClick={() => void knowledgeStatusQuery.refetch()}>
@@ -697,6 +697,7 @@ function ProjectOperatorPage({
         </div>
         <ProjectAddLayoutModal
           show={showAddLayout}
+          slug={slug}
           available={available}
           appliedLayouts={layouts}
           adding={adding}
@@ -714,6 +715,14 @@ function ProjectOperatorPage({
           entries={paneCatalog.entries}
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}
+          projectSlug={slug}
+          projectName={project.name}
+          retainedAt={paneCatalog.dataUpdatedAt}
+          failure={
+            paneCatalog.error
+              ? describeStationFailure(paneCatalog.error).title
+              : undefined
+          }
           hasData={paneCatalog.data !== undefined}
           retrying={paneCatalog.isFetching}
           onRetry={() => void paneCatalog.refetch()}

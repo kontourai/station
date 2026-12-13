@@ -37,3 +37,24 @@ test.each([
     expect(screen.getByText(description)).toBeTruthy();
   },
 );
+
+test('a missing binding is the whole pane body, so it is centred, not a list row', () => {
+  const { container } = render(
+    <WorkspacePaneBindingUnavailable
+      identity={{ state: 'project-unresolvable', reason: 'missing' }}
+    />,
+  );
+  expect(container.querySelector('.empty--prominent')).not.toBeNull();
+  expect(container.querySelector('.empty--compact')).toBeNull();
+});
+
+test('a failed read of what the pane needs is a centred error with no hand-built row', () => {
+  const { container } = render(
+    <WorkspacePaneBindingUnavailable
+      identity={{ state: 'query-error', query: 'projects' }}
+    />,
+  );
+  expect(
+    container.querySelector('.error-state .empty--prominent'),
+  ).not.toBeNull();
+});

@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Read the two places it links to the Connections guide. The guide's Providers section changed (proxied engines, failure wording); the relay, saved-Station and readiness claims the links point at are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

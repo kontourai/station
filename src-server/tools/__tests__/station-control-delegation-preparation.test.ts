@@ -282,6 +282,18 @@ describe('receiver-local version check', () => {
     const { checkedAt: _first, ...bound } = record!.admitted!.preparation!;
     const { checkedAt: _last, ...returned } = receipt!;
     expect(bound).toEqual(returned);
+    expect(projectDelegationAttemptClaim(record, 'attempt-1')).toEqual({
+      attemptId: 'attempt-1',
+      state: 'accepted',
+      taskId: handle.taskId,
+      turnId: handle.turnId,
+      workspaceRevision: {
+        resourceId: RESOURCE_ID,
+        scheme: 'git-commit',
+        value: head,
+        checkedAt: _first,
+      },
+    });
   });
 
   test('a different HEAD refuses before any session and records the code', async () => {
@@ -545,7 +557,13 @@ describe('sender capability gate', () => {
         forwarded.push(JSON.parse(String(init?.body)));
         return json({
           success: true,
-          data: { taskId: 'task:remote-1', sessionId: 'task:remote-1' },
+          data: {
+            taskId: 'task:remote-1',
+            sessionId: 'task:remote-1',
+            status: 'dispatched',
+            turnId: 'turn:remote-1',
+            target: { kind: 'agent', id: 'planner' },
+          },
         });
       }
       throw new Error(`Unexpected request: ${url}`);

@@ -62,6 +62,16 @@ export const sendToSessionInputSchema = z
         '`auto` (default): steer a running Session, start an idle one. `start`: only start a turn on an idle Session (a running one answers session_busy). `steer`: only add to a running turn (an idle one answers no_active_turn).',
       ),
     requestKey,
+    notifyOnSettle: z
+      .boolean()
+      .optional()
+      .describe('Wake the sending Session when this turn settles.'),
+    notifyOnAttention: z
+      .boolean()
+      .optional()
+      .describe(
+        'Also wake the sending Session when this turn needs the person.',
+      ),
   })
   .strict();
 
@@ -116,7 +126,7 @@ const SEND_TO_SESSION_DESCRIPTION =
 const INTERRUPT_SESSION_DESCRIPTION =
   'Interrupt the turn another Session in your Project is running. It stops the Session cooperatively (forcing it only if the engine does not stop). Answers `no-active-turn` when nothing is running (nothing happened, so the same requestKey may be reused). Repeating a call that interrupted returns its first answer; use a new requestKey for a new interrupt.';
 
-const WAIT_SESSION_DESCRIPTION = `Wait, for at most ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000} seconds, until a Session you can read finishes a turn (\`turn-settled\`) or has no turn running (\`idle\`). It only observes: when it times out, the Session is left running and you can call it again. After send_to_session, wait with until=turn-settled and the returned afterEventCursor (idle can read true before the turn has begun). Returns \`settled\`, \`timedOut\`, the Session's \`state\` and, when a turn finished, \`settledTurn\` with its outcome. It watches only the Session you name: if a newer Session now serves its conversation, the answer carries \`superseded: true\` and \`currentSessionId\`, so wait on that one instead. At most 4 waits per session and 256 in all run at once.`;
+const WAIT_SESSION_DESCRIPTION = `Wait, up to ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000} seconds, until a Session you can read finishes a turn (\`turn-settled\`) or has no turn running (\`idle\`). It only observes: on timeout the Session keeps running; call again. After send_to_session, wait with until=turn-settled and the returned afterEventCursor (idle can read true before the turn has begun). Returns \`settled\`, \`timedOut\`, the Session's \`state\`, \`settledTurn\` once a turn finished, and \`waitingOnPerson\` when its turn is blocked on an unanswered approval or question: tell the person instead. If a newer Session serves the conversation, the answer carries \`superseded: true\` and \`currentSessionId\`; wait on that one. At most 4 waits per session, 256 in all.`;
 
 type ToolBody = Record<string, unknown>;
 
@@ -154,6 +164,37 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
     sendToSessionInputSchema,
     async (input) =>
       callRoute(`${SESSION_CONTROL_API}/send`, {
+        method: 'POST',
+        body: input,
+      }),
+  );
+
+  registry.toolWithSchema(
+    'cancel_coordination_subscription',
+    'Cancel a Session or pull request subscription this conversation created. A delivery already in flight may still arrive.',
+    z.object({ subscriptionId: z.string().min(1).max(2048) }).strict(),
+    async (input) =>
+      callRoute(`${SESSION_CONTROL_API}/cancel-subscription`, {
+        method: 'POST',
+        body: input,
+      }),
+  );
+
+  registry.toolWithSchema(
+    'watch_pull_request_status',
+    'Wake this Session when a linked pull request in its Project merges, closes, leaves the merge queue, or changes required-check status. Requires the Pull request agent feedback preview. The subscription sends status updates.',
+    z
+      .object({
+        sessionId,
+        ref: z
+          .string()
+          .regex(/^[1-9]\d*$/)
+          .max(32)
+          .describe('Pull request number linked to the source Session.'),
+      })
+      .strict(),
+    async (input) =>
+      callRoute(`${SESSION_CONTROL_API}/watch-pull-request`, {
         method: 'POST',
         body: input,
       }),

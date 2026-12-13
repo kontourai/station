@@ -47,7 +47,7 @@
 .mcp-tool-ui-frame__eyebrow {
   margin: 0 0 8px;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: var(--st-meta);
   font-weight: 700;
   letter-spacing: 0;
   text-transform: uppercase;
@@ -56,14 +56,14 @@
 .mcp-tool-ui-frame__title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 18px;
+  font-size: var(--st-lead);
   line-height: 1.35;
 }
 
 .mcp-tool-ui-frame__description {
   margin: 10px 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--st-prose);
   line-height: 1.5;
 }
 
@@ -75,7 +75,7 @@
   border-left: 3px solid var(--warning-text);
   padding-left: 10px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -86,15 +86,13 @@
   margin-top: 16px;
 }
 
-.mcp-tool-ui-frame__pill {
+.mcp-tool-ui-frame__meta .mcp-tool-ui-frame__fact {
+  display: inline-block;
   max-width: 100%;
+  height: auto;
+  line-height: var(--k-leading-normal);
+  white-space: normal;
   overflow-wrap: anywhere;
-  border: 1px solid var(--border-primary);
-  border-radius: 999px;
-  background: var(--bg-secondary);
-  padding: 4px 10px;
-  color: var(--text-tertiary);
-  font-size: 12px;
 }
 
 .mcp-tool-ui-frame__fallback {
@@ -160,4 +158,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+}
+.mcp-tool-ui-frame__actions button {
+  min-height: 44px;
 }

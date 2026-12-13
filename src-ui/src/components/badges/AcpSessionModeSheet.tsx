@@ -1,4 +1,3 @@
-import { Badge } from '@kontourai/ui/react';
 import type { RefObject } from 'react';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -8,6 +7,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { Tag } from '../Tag';
 
 interface AcpSessionModeSheetProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
@@ -31,6 +31,7 @@ export function AcpSessionModeSheet({
   return (
     <ResponsiveDialogSurface
       layer="popover"
+      preserveComposerFocus
       ariaLabel="Session mode"
       onClose={onClose}
       historyMode="entry"
@@ -87,7 +88,7 @@ export function AcpSessionModeSheet({
                   {managed ? (
                     <>
                       {' '}
-                      <Badge value="Managed" tone="neutral" />
+                      <Tag>Managed</Tag>
                     </>
                   ) : null}
                 </strong>

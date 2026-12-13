@@ -164,9 +164,9 @@ export const addJobSchema = z
     cron: optionalCron,
     schedule: scheduleSchema.optional(),
     prompt: jobPrompt,
+    enabled: z.boolean().optional(),
     agent: z.string().optional(),
     provider: z.string().optional(),
-    notifyStart: z.boolean().optional(),
     trustAllTools: z.boolean().optional(),
     retryCount: z.number().int().min(0).max(10).optional(),
     retryDelaySecs: z.number().int().min(0).max(3600).optional(),
@@ -183,6 +183,8 @@ export const addJobSchema = z
      * then records the proposal approved. Never passed to the scheduler.
      */
     proposalId: z.string().min(1).max(100).optional(),
+    /** See `AddJobOpts.requestKey`. */
+    requestKey: z.string().min(8).max(100).optional(),
   })
   .superRefine(rejectAmbiguousSchedule)
   .superRefine(rejectTargetConflicts)
@@ -224,12 +226,6 @@ export const addJobSchema = z
         message: 'External monitor cannot use generic retries',
       });
     }
-    if (value.notifyStart)
-      context.addIssue({
-        code: 'custom',
-        path: ['notifyStart'],
-        message: 'External monitor cannot use generic start notifications',
-      });
   });
 
 export const editJobSchema = z
@@ -245,7 +241,6 @@ export const editJobSchema = z
     prompt: jobPrompt.optional(),
     agent: z.string().optional(),
     enabled: z.boolean().optional(),
-    notifyStart: z.boolean().optional(),
     trustAllTools: z.boolean().optional(),
     retryCount: z.number().int().min(0).max(10).optional(),
     retryDelaySecs: z.number().int().min(0).max(3600).optional(),

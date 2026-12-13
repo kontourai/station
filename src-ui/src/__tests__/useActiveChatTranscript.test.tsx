@@ -2166,18 +2166,18 @@ describe('useActiveChatTranscript', () => {
     ).toEqual([
       ['turn-1', 0, 'No reply', undefined],
       // The engine's reason is not drawn as text in its place.
-      ['turn-2', 0, 'Stopped', undefined],
-      ['turn-3', 0, 'Stopped', { text: 'No progress for too long' }],
+      ['turn-2', 0, 'Canceled', undefined],
+      ['turn-3', 0, 'Canceled', { text: 'No progress for too long' }],
       [
         'turn-4',
         0,
-        'Stopped',
+        'Canceled',
         { text: 'No progress for too long', title: stallText },
       ],
-      ['turn-5', 0, 'Stopped', { text: 'Station restarted mid-turn' }],
-      ['turn-5c', 1, 'Stopped', undefined],
-      ['turn-5b', 0, 'Stopped', { text: 'Station restarted mid-turn' }],
-      ['turn-6', 0, 'Stopped', { text: 'The agent exited before starting' }],
+      ['turn-5', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      ['turn-5c', 1, 'Canceled', undefined],
+      ['turn-5b', 0, 'Canceled', { text: 'Station restarted mid-turn' }],
+      ['turn-6', 0, 'Canceled', { text: 'The agent exited before starting' }],
     ]);
     expect(
       result.current.messages.filter((message) => message.role === 'user'),
@@ -3828,7 +3828,7 @@ describe('useActiveChatTranscript', () => {
     ).toBe(false);
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
     expect(fetchWindow).toHaveBeenCalledTimes(3);
@@ -3900,7 +3900,7 @@ describe('useActiveChatTranscript', () => {
 
     let found = false;
     await act(async () => {
-      found = await view.result.current.loadTurn('chosen');
+      found = (await view.result.current.loadTurn('chosen')) === true;
     });
     expect(found).toBe(true);
 
@@ -4455,6 +4455,7 @@ describe('useActiveChatTranscript', () => {
           ],
         })
         .mockRejectedValueOnce(new Error('gap failed'))
+        .mockRejectedValueOnce(new Error('page unavailable'))
         .mockResolvedValueOnce({
           protocolVersion: 1,
           watermark: 21,
@@ -4488,9 +4489,17 @@ describe('useActiveChatTranscript', () => {
           ? result.current.partialTurnStartEventIds.has('e6')
           : undefined,
       ).toBe(true);
-      await act(async () => result.current.loadOlder());
+      await act(async () => {
+        await expect(
+          result.current.loadOlder({ throwOnError: true }),
+        ).rejects.toThrow('page unavailable');
+      });
       expect(cursorOf(5)).toBe('gap2');
-      expect(cursorOf(6)).toBe('gap3');
+      expect(result.current.error?.message).toBe('page unavailable');
+      await act(async () => result.current.loadOlder());
+      expect(cursorOf(6)).toBe('gap2');
+      expect(cursorOf(7)).toBe('gap3');
+      expect(result.current.error).toBeUndefined();
       expect(sequences(result.current.events)).toContain(15);
       expect(
         'partialTurnStartEventIds' in result.current

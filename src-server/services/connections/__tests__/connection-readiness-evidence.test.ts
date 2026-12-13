@@ -137,7 +137,7 @@ describe('connection readiness evidence', () => {
     expect(evidence.level).toBe('prerequisite-ready');
   });
 
-  test('an unasked model connection stays below catalog-ready', () => {
+  test('an unasked provider stays below catalog-ready', () => {
     const evidence = deriveConnectionReadinessEvidence(
       modelConnection(),
       null,

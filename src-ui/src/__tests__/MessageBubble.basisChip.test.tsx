@@ -451,7 +451,7 @@ describe.skipIf(!chromiumAvailable)('Basis chip at rest, in Chromium', () => {
     async (_entry, fixtureTiming) => {
       const { container } = renderTranscript([answer('turn-7')]);
       await screen.findByRole('button', { name: CHIP });
-      const css = `${resolveCssImports(resolve(HERE, '../index.css'))}\n${resolveCssImports(resolve(HERE, '../components/chat/chat.css'))}`;
+      const css = `${resolveCssImports(resolve(HERE, '../index.css'))}\n${resolveCssImports(resolve(HERE, '../components/control-surfaces.css'))}\n${resolveCssImports(resolve(HERE, '../components/chat/chat.css'))}`;
       assertNoImportsSurvive(css);
       const page = await browser.newPage({
         viewport: { width: 1280, height: 800 },

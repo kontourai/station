@@ -203,6 +203,9 @@ process.stdin.on('data', (chunk) => {
       command: 'kiro-cli',
       enabled: true,
     };
+    const status = (probe: ACPProbe) =>
+      getACPManagerStatus(new Map([[config.id, probe]]), new Map(), 0)
+        .connections[0];
     const base = {
       newSession: vi.fn(),
       destroy: vi.fn().mockResolvedValue(undefined),
@@ -223,7 +226,11 @@ process.stdin.on('data', (chunk) => {
       10,
     );
     await expect(missing.probe()).resolves.toBe(false);
-    expect(missing.lastError).toMatchObject({ phase: 'spawn' });
+    expect(status(missing)).toMatchObject({
+      status: 'unavailable',
+      deadlineMissStreak: 0,
+      lastError: { phase: 'spawn' },
+    });
 
     const spawnRefused = new ACPProbe(
       config,
@@ -244,7 +251,11 @@ process.stdin.on('data', (chunk) => {
       10,
     );
     await expect(spawnRefused.probe()).resolves.toBe(false);
-    expect(spawnRefused.lastError).toMatchObject({ phase: 'spawn' });
+    expect(status(spawnRefused)).toMatchObject({
+      status: 'unavailable',
+      deadlineMissStreak: 0,
+      lastError: { phase: 'spawn' },
+    });
 
     const exited = new ACPProbe(
       config,
@@ -260,7 +271,11 @@ process.stdin.on('data', (chunk) => {
       10,
     );
     await expect(exited.probe()).resolves.toBe(false);
-    expect(exited.lastError).toMatchObject({ phase: 'initialize' });
+    expect(status(exited)).toMatchObject({
+      status: 'unavailable',
+      deadlineMissStreak: 0,
+      lastError: { phase: 'initialize' },
+    });
 
     await Promise.all([
       missing.dispose(),
@@ -273,6 +288,7 @@ process.stdin.on('data', (chunk) => {
   // never-connected engine that ran out of time, not one that failed.
   test('reports a first contact that timed out, and not one that failed outright', async () => {
     const hung = {
+      isAlive: true,
       start: vi.fn(() => new Promise(() => {})),
       newSession: vi.fn(),
       destroy: vi.fn().mockResolvedValue(undefined),
@@ -2339,6 +2355,7 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
   function makeProcess() {
     const start = deferred<any>();
     const proc = {
+      isAlive: true,
       start: vi.fn(() => start.promise),
       newSession: vi.fn(
         async () =>
@@ -2495,6 +2512,106 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
     );
   }
 
+  test.each([
+    ['one missed session deadline followed by success', 1, 'available'],
+    ['two consecutive missed session deadlines', 2, 'unavailable'],
+  ] as const)('%s', async (_scenario, misses, finalStatus) => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'],
+    });
+    const { proc, start } = makeProcess();
+    const probe = makeProbe(proc);
+    const status = () =>
+      getACPManagerStatus(new Map([['opencode', probe]]), new Map(), 0)
+        .connections[0];
+    try {
+      start.resolve({ protocolVersion: 1, agentCapabilities: {} });
+      await expect(probe.probe('background')).resolves.toBe(true);
+
+      for (let miss = 1; miss <= misses; miss++) {
+        proc.newSession.mockImplementationOnce(() => new Promise(() => {}));
+        const pending = probe.probe('background');
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(3000);
+        await expect(pending).resolves.toBe(false);
+        expect(status()).toMatchObject({
+          status: miss === 1 ? 'slow' : 'unavailable',
+          deadlineMissStreak: miss,
+          lastProbeDurationMs: 3000,
+          lastError: { phase: 'session creation' },
+        });
+      }
+
+      if (finalStatus === 'available') {
+        await expect(probe.probe('background')).resolves.toBe(true);
+        expect(status()).toMatchObject({
+          status: finalStatus,
+          deadlineMissStreak: 0,
+        });
+        expect(status().lastError).toBeUndefined();
+      }
+    } finally {
+      await probe.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  test('a request waits only its own budget for a warm background session check', async () => {
+    vi.useFakeTimers();
+    const { proc, start } = makeProcess();
+    const probe = makeProbe(proc);
+    try {
+      start.resolve({ protocolVersion: 1, agentCapabilities: {} });
+      await expect(probe.probe('background')).resolves.toBe(true);
+
+      const session = deferred<Awaited<ReturnType<typeof proc.newSession>>>();
+      proc.newSession.mockReturnValueOnce(session.promise);
+      const background = probe.probe('background');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(proc.newSession).toHaveBeenCalledTimes(2);
+      let requestResult: boolean | undefined;
+      const request = probe.probe('request').then((ok) => {
+        requestResult = ok;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(requestResult).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1_001);
+      // The request's own budget ran out first; the background check goes on.
+      expect(requestResult).toBe(false);
+      await request;
+      expect(proc.destroy).toHaveBeenCalledTimes(1);
+      session.resolve({ sessionId: 'warm-session' });
+      await expect(background).resolves.toBe(true);
+      expect(proc.destroy).toHaveBeenCalledTimes(2);
+    } finally {
+      await probe.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  test('a request reports a warm background session check that answers within its budget', async () => {
+    vi.useFakeTimers();
+    const { proc, start } = makeProcess();
+    const probe = makeProbe(proc);
+    try {
+      start.resolve({ protocolVersion: 1, agentCapabilities: {} });
+      await expect(probe.probe('background')).resolves.toBe(true);
+
+      const session = deferred<Awaited<ReturnType<typeof proc.newSession>>>();
+      proc.newSession.mockReturnValueOnce(session.promise);
+      const background = probe.probe('background');
+      await vi.advanceTimersByTimeAsync(0);
+      const request = probe.probe('request');
+      await vi.advanceTimersByTimeAsync(500);
+      session.resolve({ sessionId: 'warm-session' });
+      await expect(request).resolves.toBe(true);
+      await expect(background).resolves.toBe(true);
+    } finally {
+      await probe.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   test('a first attempt that never reached the engine does not consume the cold budget', async () => {
     vi.useFakeTimers();
     try {
@@ -2577,6 +2694,7 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
       const start = deferred<any>();
       const session = deferred<any>();
       const proc = {
+        isAlive: true,
         start: vi.fn(() => start.promise),
         newSession: vi.fn(() => session.promise),
         destroy: vi.fn(async () => {}),
@@ -2638,6 +2756,7 @@ describe('ACPProbe cold/warm deadline split (station#3404)', () => {
       // `lastSuccess` went undetected in both directions.
       const makeProc = (start: () => Promise<any>) => {
         const proc = {
+          isAlive: true,
           start: vi.fn(start),
           newSession: vi.fn(
             async () =>

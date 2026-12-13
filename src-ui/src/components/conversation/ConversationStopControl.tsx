@@ -18,6 +18,11 @@ interface StopProps {
   /** A list menu can open the same confirmation without another trigger. */
   confirmation?: { open: boolean; onClose: () => void; message: string };
   error?: unknown;
+  /**
+   * The composer's round stop button instead of a text button, named by
+   * this label (a row's stop). A task stop still confirms first.
+   */
+  iconLabel?: string;
 }
 
 /** Turn interruption uses the controller's keyed cancel; Task stop stays confirmed. */
@@ -31,6 +36,7 @@ export function ConversationStopControl({
   children,
   confirmation,
   error,
+  iconLabel,
 }: StopProps) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -81,10 +87,13 @@ export function ConversationStopControl({
   return (
     <>
       {!confirmation &&
-        (intent.kind === 'turn' && !children ? (
+        ((intent.kind === 'turn' && !children) || iconLabel ? (
           <ComposerStopButton
+            label={iconLabel}
             onCancel={() => {
-              if (allowed) void stop();
+              if (!allowed) return;
+              if (confirmed) setOpen(true);
+              else void stop();
             }}
             disabled={!allowed}
             stopPending={pending}

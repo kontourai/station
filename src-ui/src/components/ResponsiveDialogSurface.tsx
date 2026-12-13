@@ -1,5 +1,6 @@
 import {
   captureReturnFocus,
+  enterDismissLayer,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
@@ -18,15 +19,20 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../utils/focusable';
+import { tabStops, wrapTabFocus } from '../utils/focusable';
+import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { registerDialogHistory } from './dialog-history';
-import { type OverlayLayer, OverlayLayerContext } from './overlay-layer';
 import {
-  useResponsiveSheetGesture,
-  useSheetGesturesPreview,
-} from './useResponsiveSheetGesture';
+  hostLayerOf,
+  layerToken,
+  type OverlayLayer,
+  OverlayLayerContext,
+} from './overlay-layer';
+import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
+import './ResponsiveDialogSurface.css';
 
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
@@ -44,6 +50,7 @@ export interface ResponsiveDialogSurfaceProps {
   onClose: () => void;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   /**
    * `alertdialog` for a prompt that INTERRUPTS with something the user must
    * act on — an unsaved-changes confirmation, a destructive action. ARIA
@@ -57,10 +64,28 @@ export interface ResponsiveDialogSurfaceProps {
   insetSheetMinHeight?: number;
   overlayStyle?: CSSProperties;
   panelStyle?: CSSProperties;
+  panelRef?: RefObject<HTMLDivElement | null>;
+  panelAttributes?: {
+    id?: string;
+    'aria-describedby'?: string;
+    'aria-modal'?: boolean;
+    [attribute: `data-${string}`]: string | undefined;
+  };
+  /** Return true when a key must bypass the surface handler. */
+  onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
+  /** Respect focus a child already took while mounting. */
+  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
+  /** Set false when the caller restores or hands off focus on close. */
+  restoreFocusOnClose?: boolean;
+  /** A compact composer popover can leave an already focused draft active. */
+  preserveComposerFocus?: boolean;
+  composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   dismissible?: boolean;
+  /** Keep Escape available when clicking the scrim should leave the dialog open. */
+  dismissOnBackdrop?: boolean;
   /** Required: see {@link ResponsiveSurfaceLayer}. There is no default. */
   layer: ResponsiveSurfaceLayer;
   historyMode?: DialogHistoryMode;
@@ -74,16 +99,13 @@ export interface ResponsiveDialogSurfaceProps {
    * the un-anchored fallback (edge-docked, scrim-less on desktop).
    */
   anchorRef?: RefObject<HTMLElement | null>;
-  /**
-   * The shared phone-sheet drag handle (Sheet gestures device preview). On by
-   * default; `false` for a consumer that owns its own grab gesture, so the
-   * sheet never carries two.
-   */
+  /** Defaults to enabled for ordinary dialogs. Opt in for a sheet that keeps its drag handle during confirmation. */
   sheetGesture?: boolean;
+  startFull?: boolean;
   /**
    * Desktop only: while a `popover` opened from inside this surface is open,
    * this panel hides and the child takes its place at this surface's anchor,
-   * so the two never show stacked (Run setup and its pickers). A click
+   * so the two never show stacked (the composer settings and its pickers). A click
    * outside the child closes both; Escape returns to this surface.
    */
   yieldToChildPopover?: boolean;
@@ -193,30 +215,60 @@ export function ResponsiveSurfaceActions({
  * geometry and labels, but no longer reimplement the failure-prone mobile
  * keyboard and modal lifecycle seams.
  */
-export function ResponsiveDialogSurface({
+export function ResponsiveDialogSurface(
+  props: ResponsiveDialogSurfaceProps | { anchored: true; children: ReactNode },
+) {
+  return createPortal(
+    'anchored' in props ? props.children : <ResponsiveDialogFrame {...props} />,
+    document.body,
+  );
+}
+
+function ResponsiveDialogFrame({
   role = 'dialog',
   open = true,
   children,
   onClose,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   overlayClassName = '',
   panelClassName = '',
   insetSheetMinHeight,
   overlayStyle,
   panelStyle,
+  panelRef: suppliedPanelRef,
+  panelAttributes,
+  onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
+  preserveInitialFocus = false,
   returnFocusTarget,
+  restoreFocusOnClose = true,
+  preserveComposerFocus = false,
+  composerTextareaRef,
   dismissible = true,
+  dismissOnBackdrop = true,
   layer,
   historyMode = 'entry',
   anchorRef,
-  sheetGesture = true,
+  sheetGesture = role === 'dialog',
+  startFull,
   yieldToChildPopover = false,
 }: ResponsiveDialogSurfaceProps) {
+  const inheritedTextareaRef = useContext(ComposerTextarea);
+  const textareaRef = composerTextareaRef ?? inheritedTextareaRef;
+  const [preservedTextarea, setPreservedTextarea] =
+    useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const attachPanel = useMemo(
+    () => (panel: HTMLDivElement | null) => {
+      panelRef.current = panel;
+      if (suppliedPanelRef) suppliedPanelRef.current = panel;
+    },
+    [suppliedPanelRef],
+  );
   const onCloseRef = useRef(onClose);
   const isMobile = useIsMobile();
   const resolvedLayer =
@@ -262,21 +314,13 @@ export function ResponsiveDialogSurface({
 
   onCloseRef.current = onClose;
 
-  // Drag the sheet up to expand it, down to close it (Sheet gestures device
-  // preview). Only a dismissible, ordinary dialog on a phone: an alertdialog
-  // asks for a decision a stray swipe must not make for the user. A consumer
-  // with its own grab gesture opts out.
-  const sheetGestures = useSheetGesturesPreview();
+  // Drag the sheet up to expand it, down to close it.
+  const sheetCanDrag = sheetGesture && isMobile && open && dismissible;
   const sheetHandle = useResponsiveSheetGesture({
-    enabled:
-      sheetGesture &&
-      sheetGestures &&
-      isMobile &&
-      open &&
-      dismissible &&
-      role === 'dialog',
+    enabled: sheetCanDrag,
     overlayRef,
     panelRef,
+    startFull,
     onDismiss: () => onCloseRef.current(),
   });
 
@@ -360,15 +404,54 @@ export function ResponsiveDialogSurface({
     };
   }, [anchorRef, isMobile, open, yieldingParent]);
 
+  // A popover opened from a surface on a higher layer — a picker inside a
+  // dialog, a sheet from the system layer — would paint BEHIND its own host
+  // at `--layer-surface-popover`. It takes the layer just above whatever hosts
+  // its trigger instead, read from computed style (`hostLayerOf`), so no
+  // caller has to know which host it sits in.
+  const [hostRaisedLayer, setHostRaisedLayer] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open || resolvedLayer !== 'popover') {
+      setHostRaisedLayer(null);
+      return;
+    }
+    const ownLayer = layerToken('--layer-surface-popover');
+    const hostLayer = hostLayerOf(
+      anchorRef?.current ?? returnFocusTarget ?? null,
+      parentOverlay,
+    );
+    setHostRaisedLayer(
+      Number.isFinite(ownLayer) && hostLayer >= ownLayer ? hostLayer + 1 : null,
+    );
+  }, [anchorRef, open, parentOverlay, resolvedLayer, returnFocusTarget]);
+
   useLayoutEffect(() => {
     if (!open) {
       capturedReturnFocus.current = false;
+      setPreservedTextarea(null);
       return;
     }
     if (!capturedReturnFocus.current) {
+      const textarea = textareaRef?.current;
+      if (
+        preserveComposerFocus &&
+        textarea &&
+        textarea === document.activeElement
+      ) {
+        capturedReturnFocus.current = true;
+        returnFocusRef.current = captureReturnFocus(textarea);
+        setPreservedTextarea(textarea);
+        return;
+      }
       returnFocusRef.current = captureReturnFocus(returnFocusTarget);
       capturedReturnFocus.current = true;
     }
+    if (
+      preservedTextarea ||
+      (preserveInitialFocus &&
+        panelRef.current?.contains(document.activeElement))
+    )
+      return;
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -376,7 +459,33 @@ export function ResponsiveDialogSurface({
       ? (initialFocusRef?.current ?? panelRef.current)
       : panelRef.current;
     focusTarget?.focus();
-  }, [initialFocusPolicy, initialFocusRef, isMobile, returnFocusTarget, open]);
+  }, [
+    initialFocusPolicy,
+    initialFocusRef,
+    isMobile,
+    returnFocusTarget,
+    open,
+    preservedTextarea,
+    preserveInitialFocus,
+    preserveComposerFocus,
+    textareaRef,
+  ]);
+
+  useEffect(() => {
+    if (!open || !preservedTextarea || !dismissible) return;
+    const dismissFromDraft = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const surfaces = document.querySelectorAll(
+        '[data-preserved-draft-focus]',
+      );
+      if (surfaces[surfaces.length - 1] !== overlayRef.current) return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    preservedTextarea.addEventListener('keydown', dismissFromDraft);
+    return () =>
+      preservedTextarea.removeEventListener('keydown', dismissFromDraft);
+  }, [dismissible, open, preservedTextarea]);
 
   // Focus restoration, with a fallback for the case the trigger did not
   // survive (archive#1126). The behaviour lives in
@@ -385,7 +494,7 @@ export function ResponsiveDialogSurface({
   // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
   // React nulls refs as it tears the tree down.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !restoreFocusOnClose) return;
     // StrictMode replays effect cleanup while the dialog remains mounted.
     // Cancel that provisional restore before it can pull focus out of the
     // live dialog. A real unmount still schedules the normal return path.
@@ -395,26 +504,94 @@ export function ResponsiveDialogSurface({
     return () => {
       restoreFrame.current = restoreReturnFocus(returnFocusRef.current, panel);
     };
-  }, [open]);
+  }, [open, restoreFocusOnClose]);
+
+  // A control that is disabled or removed while it holds focus (a primary
+  // button that goes off while its write is pending) strands focus on `body`,
+  // where this surface's Escape and Tab handlers never run. Keep focus in the
+  // dialog: when that happens, the panel takes it, and the feature may then
+  // move it somewhere better. The observer runs as a microtask, before the
+  // browser's own focus fix-up can drop focus to `body`.
+  useEffect(() => {
+    if (!open || preservedTextarea) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    let focusWithin = panel.contains(document.activeElement);
+    let lastFocused: Element | null = null;
+    const onFocusIn = (event: FocusEvent) => {
+      focusWithin = true;
+      lastFocused = event.target instanceof Element ? event.target : null;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (
+        event.relatedTarget instanceof Node &&
+        !panel.contains(event.relatedTarget)
+      ) {
+        focusWithin = false;
+      }
+    };
+    const keepFocusInside = () => {
+      const active = document.activeElement;
+      const stranded =
+        !active ||
+        active === document.body ||
+        (panel.contains(active) && active.matches(':disabled'));
+      // Focus last sat in a surface or dialog of its own opened from this one
+      // (a model picker, a menu): it returns focus to its own opener when it
+      // closes, so this one leaves it be. `closest` still walks a removed
+      // subtree, so a nested dialog that just unmounted is recognised.
+      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      if (nested && nested !== panel) return;
+      if (stranded && focusWithin) panel.focus();
+    };
+    panel.addEventListener('focusin', onFocusIn);
+    panel.addEventListener('focusout', onFocusOut);
+    const observer = new MutationObserver(keepFocusInside);
+    observer.observe(panel, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert'],
+    });
+    return () => {
+      panel.removeEventListener('focusin', onFocusIn);
+      panel.removeEventListener('focusout', onFocusOut);
+      observer.disconnect();
+    };
+  }, [open, preservedTextarea]);
+
+  // While open, this surface is a layer: a menu opened inside it is newer, and
+  // Escape goes to the newest layer first. A layout effect, so the surface is
+  // registered before a menu that mounts open in the same commit registers its
+  // own layer in a passive effect.
+  const dismissLayerRef = useRef<ReturnType<typeof enterDismissLayer> | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    if (!open || !dismissible) return;
+    const layer = enterDismissLayer();
+    dismissLayerRef.current = layer;
+    return () => {
+      layer.leave();
+      dismissLayerRef.current = null;
+    };
+  }, [open, dismissible]);
 
   const containFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented) return;
     if (event.key === 'Escape' && dismissible) {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
+      if (dismissLayerRef.current && !dismissLayerRef.current.isTop()) return;
+      dismissOnEscape(event, onClose);
       return;
     }
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || preservedTextarea) return;
     const panel = panelRef.current;
     // React portal events bubble through owners outside their DOM subtree;
     // Tab order there belongs to the portaled content, not this panel.
     // Escape above still dismisses from a portaled child that leaves it
     // unhandled, as it did before Tab containment learned about portals.
     if (!panel?.contains(event.target as Node)) return;
-    const controls = Array.from(
-      panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-    ).filter((element) => !element.hasAttribute('disabled'));
+    const controls = tabStops(panel);
     if (!controls.length) {
       event.preventDefault();
       panel.focus();
@@ -429,18 +606,21 @@ export function ResponsiveDialogSurface({
     }
   };
 
-  const panelProps = {
-    ref: panelRef,
-    // A stable custom-appearance hook (APPEARANCE_HOOKS).
-    'data-surface': 'dialog',
-    className: `${panelClassName} responsive-surface-panel`.trim(),
-    style: panelStyle,
-    'aria-modal': true,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    tabIndex: -1,
-    onKeyDown: containFocus,
-  };
+  const panelProps = open
+    ? {
+        'data-surface': 'dialog',
+        'aria-modal': preservedTextarea ? undefined : true,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledBy,
+        'aria-describedby': ariaDescribedBy,
+        tabIndex: -1,
+        onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+          if (!onPanelKeyDown?.(event)) containFocus(event);
+        },
+        ...panelAttributes,
+        role,
+      }
+    : { inert: true };
 
   // #1638/#1662: rendered at `document.body`, never where the consumer sits.
   //
@@ -467,13 +647,18 @@ export function ResponsiveDialogSurface({
   // every other value the panels read is root- or theme-scoped, so none of it
   // depends on where the node sits. React events still bubble through the
   // component tree, and no listener in the dock is bound to a dock ELEMENT.
-  return createPortal(
+  return (
     <div
       ref={overlayRef}
       className={`${overlayClassName} responsive-surface-overlay`.trim()}
       style={{
         ...visualViewport.style,
         ...anchorVars,
+        ...(hostRaisedLayer !== null
+          ? ({
+              '--responsive-host-raised-layer': hostRaisedLayer,
+            } as CSSProperties)
+          : {}),
         ...overlayStyle,
         ...(!open ? { display: 'none' } : {}),
       }}
@@ -525,12 +710,26 @@ export function ResponsiveDialogSurface({
       // What this surface decided it is on this viewport, so a consumer
       // styles its sheet without restating the mobile media query.
       data-sheet={isMobile ? '' : undefined}
+      data-sheet-start-full={sheetCanDrag && startFull ? '' : undefined}
       data-anchored={anchorVars ? '' : undefined}
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
       data-yielded={yieldedTo > 0 && open ? '' : undefined}
+      onMouseDown={(event) => {
+        if (event.button === 0 && preservedTextarea === document.activeElement)
+          event.preventDefault();
+      }}
+      data-preserved-draft-focus={preservedTextarea ? '' : undefined}
       onPointerDown={(event) => {
-        if (dismissible && event.target === event.currentTarget) {
+        if (event.button === 0 && preservedTextarea === document.activeElement)
+          event.preventDefault();
+        if (
+          dismissible &&
+          dismissOnBackdrop &&
+          event.target === event.currentTarget
+        ) {
+          if (returnFocusTarget instanceof HTMLTextAreaElement)
+            event.preventDefault();
           onClose();
           // Outside both: the hidden parent closes too.
           yieldingParent?.dismiss();
@@ -541,27 +740,20 @@ export function ResponsiveDialogSurface({
         {/* A closed surface stays mounted to keep its state, but it is not
             a dialog: no role, no modal claim, and nothing in it reachable
             (#4403 — the closed Coding tool sheet still read as one). */}
-        {!open ? (
-          <div
-            ref={panelRef}
-            className={panelProps.className}
-            style={panelStyle}
-            inert
-          >
-            {children}
-          </div>
-        ) : (
-          <div {...panelProps} role={role}>
-            {children}
-          </div>
-        )}
+        <div
+          {...panelProps}
+          ref={attachPanel}
+          className={`${panelClassName} responsive-surface-panel`.trim()}
+          style={panelStyle}
+        >
+          {children}
+        </div>
         {sheetHandle.showHandle && (
           <div {...sheetHandle.handleProps}>
             <span className="responsive-sheet-handle__grip" />
           </div>
         )}
       </OverlayLayerContext.Provider>
-    </div>,
-    document.body,
+    </div>
   );
 }

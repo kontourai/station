@@ -40,7 +40,7 @@ export function ConversationComposer(
       unavailable={(retry) => (
         <div className="chat-input">
           <ErrorState
-            title="Could not load the composer"
+            title="Couldn't load the composer"
             description="Your draft is retained. Retry to continue writing."
             action={<Button onClick={retry}>Retry composer</Button>}
           />

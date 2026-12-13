@@ -1,0 +1,9 @@
+{
+  "revision": "437bd47bce1595238749242cea6a74cece54e0de",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"#5960: dirty-repository refusal message now names a count and up to three paths with guidance, keeping the 'dirty repository' substring the failure classifier reads (dirty_repo metric unchanged). New excludeUncommittedSource request option skips the refusal; only the delegation parallel-writer isolate path sets it. contracts.md and isolated-agent-runs.md checked; contracts has no claim about this message.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#5960: dirty-repository refusal message now names a count and up to three paths with guidance, keeping the 'dirty repository' substring the failure classifier reads (dirty_repo metric unchanged). New excludeUncommittedSource request option skips the refusal; only the delegation parallel-writer isolate path sets it. contracts.md and isolated-agent-runs.md checked; contracts has no claim about this message.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]}
+  ]
+}

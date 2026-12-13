@@ -164,7 +164,13 @@ export type TaskQuestionWakeSkip =
   /** The lead wrote it itself. */
   | 'own'
   /** No lead, the Task is done or canceled, or the lead has stopped. */
-  | 'no-live-lead';
+  | 'no-live-lead'
+  /**
+   * A question an automation run wrote and marked as its own
+   * (`TaskMemoryRecord.automation`): never told. The mark decides this, not
+   * the key; an ordinary question under any key is told as usual.
+   */
+  | 'automation-question';
 
 export type TaskQuestionWakeOutcome =
   | { readonly kind: 'skipped'; readonly reason: TaskQuestionWakeSkip }
@@ -184,6 +190,26 @@ export type TaskQuestionWakeOutcome =
         | 'error';
       readonly clientTurnId: string;
     };
+
+/**
+ * Whether a queued wake may still be placed into `conversationId`: the Task
+ * is live and that conversation is its current lead's. A Task with no lead
+ * attached, such as one just resumed (#4554), places nothing, so a wake
+ * queued for an earlier lead is refused at placement.
+ */
+export function taskLeadPlacementCurrent(
+  task: Pick<TaskRecord, 'status' | 'sessionId'>,
+  conversationId: string,
+  conversationOf: (sessionId: string) => string,
+): boolean {
+  return (
+    task.status !== 'done' &&
+    task.status !== 'canceled' &&
+    task.sessionId !== undefined &&
+    task.sessionId !== '' &&
+    conversationOf(task.sessionId) === conversationId
+  );
+}
 
 /** The inbox key: one per Task incarnation, record key, version and action. */
 export function taskQuestionWakeKey(
@@ -230,7 +256,7 @@ function composeTaskQuestionWakeText(record: TaskMemoryRecord): string {
       ...quotedRecordText(record.text),
       'Answer:',
       ...quotedRecordText(record.answer ?? ''),
-      'It is recorded in Task memory; get_task_brief shows it.',
+      'The full answer is in Task memory. Call get_task_brief with include: "all_records" to read it again.',
     ].join('\n');
   return [
     wakeHeader(record, 'opened'),
@@ -259,6 +285,10 @@ function taskQuestionWakeClientOrigin(record: TaskMemoryRecord): ClientOrigin {
 /** Which records wake the lead, before the lead is known. */
 function wakeKind(record: TaskMemoryRecord): TaskQuestionWakeSkip | undefined {
   if (record.kind !== 'question') return 'not-a-wake';
+  // #5869: an automation's own step question is asked of a person, and its
+  // answer is a recorded choice the automation runtime acts on. Telling the
+  // lead Session either would be an extra turn nobody admitted.
+  if (record.automation) return 'automation-question';
   if (record.action === 'answer') return undefined;
   if (record.action !== 'set') return 'not-a-wake';
   return record.author.kind === 'session' ? undefined : 'person-opened';
@@ -305,7 +335,9 @@ export class TaskQuestionWake {
     try {
       let settled =
         outcome.kind === 'queued' ||
-        (outcome.kind === 'skipped' && outcome.reason === 'own');
+        (outcome.kind === 'skipped' &&
+          (outcome.reason === 'own' ||
+            outcome.reason === 'automation-question'));
       if (outcome.kind === 'skipped' && outcome.reason === 'no-live-lead') {
         const task = this.ports.readTask(input.incarnation.taskId);
         settled =

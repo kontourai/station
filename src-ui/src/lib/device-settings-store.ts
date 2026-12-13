@@ -268,7 +268,23 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'bufferedDelivery',
     'autoFloatAgentBrowserSessions',
   ],
+  chatDetailsCollapsed: ['setup', 'usage', 'work'],
+  chatRowDetails: [
+    'subagents',
+    'pullRequests',
+    'issues',
+    'browserTabs',
+    'engine',
+  ],
+  sidebarSections: [
+    'openChatsCollapsed',
+    'openChatsHidden',
+    'draftsCollapsed',
+    'draftsHidden',
+  ],
+  replySignature: ['model', 'cost', 'duration', 'tokens', 'time'],
   inboxSections: [
+    'pinned',
     'snoozed',
     'earlier',
     'needsYou',
@@ -278,12 +294,6 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'settled',
     'drafts',
     'external',
-  ],
-  sidebarSections: [
-    'openChatsCollapsed',
-    'openChatsHidden',
-    'draftsCollapsed',
-    'draftsHidden',
   ],
 };
 
@@ -449,10 +459,7 @@ function validateImportedValue<K extends keyof DeviceSettings>(
       return { valid: true, value: candidate as DeviceSettings[K] };
     case 'number': {
       if (candidate === null) {
-        // `chatFontSize` is the one nullable number-kind device setting —
-        // `null` is its legitimate "follow the Station default" value (see
-        // the field doc on `DeviceSettings.chatFontSize`).
-        return definition.key === 'chatFontSize'
+        return definition.defaultValue === null
           ? { valid: true, value: null as DeviceSettings[K] }
           : { valid: false };
       }
@@ -558,7 +565,7 @@ function validateImportedValue<K extends keyof DeviceSettings>(
         )
           return { valid: false };
       }
-      const fields = COMPOSITE_BOOLEAN_FIELDS[definition.key as string];
+      const fields = COMPOSITE_BOOLEAN_FIELDS[definition.key];
       const structurallyValid =
         !fields ||
         fields.every(

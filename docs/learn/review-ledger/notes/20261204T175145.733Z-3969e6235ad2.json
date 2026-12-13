@@ -1,0 +1,9 @@
+{
+  "revision": "faae41bdc82ac5d0eef037412a27983f95581173",
+
+  "notes": [
+    {"path":"docs/guides/repository-layout.md","note":"Checked the fallow-baselines row: it says the gate reads baselines from the base revision. The fix only tightens how a clone region's attribution is validated against its groups, so the row stays accurate.","inputs":["docs/guides/repository-layout.md","scripts/code-health-gate.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the code-health review and heavy-check-slot guidance. The change only makes the gate reject a clone-region report whose flags disagree with its groups or whose group lacks a valid region. The advice to review introduced findings and the slot wrapping is unchanged.","inputs":["scripts/AGENTS.md","scripts/code-health-gate.mjs"]}
+  ]
+}

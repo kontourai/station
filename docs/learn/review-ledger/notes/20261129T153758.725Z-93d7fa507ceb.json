@@ -1,0 +1,7 @@
+{
+  "revision": "eda4884501ee146b3aef88077e60be69ffa40f14",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked the dev UI attachment instructions against CLI origin and target preflight, the existing runtime origin gate, and an isolated Nightly browser sign-in and navigation. The active Nightly home was not used for authenticated browser verification.","inputs":["docs/guides/development.md"]}
+  ]
+}

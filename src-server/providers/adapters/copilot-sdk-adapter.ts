@@ -30,6 +30,7 @@
  * it off stops new sessions and new turns at once. Stop, interrupt and
  * answering an open request stay available so nothing is stranded.
  */
+
 import crypto from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -48,6 +49,7 @@ import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-c
 import {
   ACP_SESSION_REWOUND_CODE,
   type ApprovalMode,
+  ENGINE_APPROVAL_DECISIONS,
   type ModelLaunchCapabilities,
   NATIVE_RESUME_BINDING_METADATA_KEY,
   PROVIDER_COPILOT_SDK,
@@ -69,8 +71,16 @@ import type {
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import {
   assertEngineAllowedByManagedPolicy,
+  managedEngineLaunch,
+  managedEngineLaunchRefusal,
   managedEnginePrerequisites,
 } from '../../security/managed-engine-limits.js';
+import {
+  ENGINE_PROGRAM_UNAVAILABLE,
+  type EngineProgram,
+  engineProgramPrerequisite,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
@@ -81,10 +91,12 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
   AttachmentInputUnsupportedError,
-  type ProviderAdapterMetadata,
-  type ProviderAdapterShape,
   type ProviderInterruptTurnResult,
   type ProviderSendTurnInput,
   type ProviderSession,
@@ -99,6 +111,7 @@ import {
   buildCliRuntimePrerequisites,
   findCliBinary,
   resolveAugmentedPathSync,
+  runCliCommand,
 } from '../auth/cli-auth.js';
 import { providerFailureForCode } from '../provider-failure.js';
 import {
@@ -163,6 +176,7 @@ interface CopilotSdkAdapterOptions {
   clientFactory?: CopilotSdkClientFactory;
   /** Resolves the Copilot CLI to launch, or `null` when none is installed. */
   resolveCliPath?: () => string | null;
+  getConnectionLaunch?: () => Promise<{ binaryPath?: unknown }>;
   env?: NodeJS.ProcessEnv;
   now?: () => Date;
   newId?: () => string;
@@ -191,6 +205,22 @@ interface PendingPermission {
   resolve: (result: PermissionRequestResult) => void;
 }
 
+/**
+ * Whether a model call (`assistant.usage`'s `interactionType`) is the root
+ * agent's own reply. A session-level call carries no `agentId` but is not the
+ * reply: a sampling request an engine tool made, background work or a
+ * compaction ends at its own limit and says nothing about the reply. Absent:
+ * the runtime did not classify the call, which is how an ordinary reply
+ * arrives. A class this build does not know is not read.
+ */
+function isReplyInteraction(interactionType: string | undefined): boolean {
+  return (
+    interactionType === undefined ||
+    interactionType === 'conversation-agent' ||
+    interactionType === 'conversation-user'
+  );
+}
+
 interface ActiveTurn {
   turnId: string;
   /** The runtime echoed this turn's `user.message` (its `clientTurnId`). */
@@ -202,6 +232,12 @@ interface ActiveTurn {
   messageId?: string;
   /** An interrupt was asked for: an aborted idle ends the turn even unechoed. */
   interruptRequested: boolean;
+  /**
+   * The finish reason the runtime reported for the root agent's latest model
+   * call (`assistant.usage`'s `finishReason`, in the OpenAI vocabulary). A
+   * turn whose last call ended `length` stopped at the output limit.
+   */
+  lastFinishReason?: string;
   settled: Promise<void>;
   settle: () => void;
 }
@@ -260,12 +296,8 @@ export function resolveCopilotCliLaunchPath(found: string): string | null {
   return existsSync(entry) ? entry : null;
 }
 
-/**
- * The Copilot CLI on PATH. A managed policy cannot pin this engine's binary:
- * its engine ids (`managed-policy-engines.ts`) do not name `copilot-sdk`.
- */
-function defaultResolveCliPath(): string | null {
-  const found = findCliBinary('copilot');
+function defaultResolveCliPath(program: EngineProgram): string | null {
+  const found = program.command && findCliBinary(program.command);
   return found ? resolveCopilotCliLaunchPath(found) : null;
 }
 
@@ -276,7 +308,8 @@ function copilotHome(env: NodeJS.ProcessEnv): string {
 
 export class CopilotSdkAdapter implements ProviderAdapterShape {
   readonly provider = PROVIDER_COPILOT_SDK;
-  readonly metadata: ProviderAdapterMetadata = {
+  readonly metadata: BuiltinProviderAdapterMetadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['copilot-sdk'],
     displayName: COPILOT_SDK_DISPLAY_NAME,
     description:
       'GitHub Copilot through the Copilot SDK, over your installed Copilot CLI (Feature Preview).',
@@ -306,7 +339,6 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   /** Threads whose start is between its first check and its record. */
   private readonly starting = new Set<string>();
   private readonly clientFactory: CopilotSdkClientFactory;
-  private readonly resolveCliPath: () => string | null;
   private readonly env: NodeJS.ProcessEnv;
   private readonly now: () => Date;
   private readonly newId: () => string;
@@ -315,7 +347,6 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
 
   constructor(private readonly options: CopilotSdkAdapterOptions) {
     this.clientFactory = options.clientFactory ?? createCopilotSdkClient;
-    this.resolveCliPath = options.resolveCliPath ?? defaultResolveCliPath;
     this.env = options.env ?? process.env;
     this.now = options.now ?? (() => new Date());
     this.newId = options.newId ?? (() => crypto.randomUUID());
@@ -352,8 +383,16 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   private bindingKey(): string {
     return nativeResumeBindingKey(
       PROVIDER_COPILOT_SDK,
-      copilotHome(this.env),
+      copilotHome(this.managedLaunch('', this.env).env),
       null,
+    );
+  }
+
+  private managedLaunch(command: string, env: NodeJS.ProcessEnv) {
+    return managedEngineLaunch(
+      PROVIDER_COPILOT_SDK,
+      { command, args: [], env },
+      'station',
     );
   }
 
@@ -367,22 +406,48 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     cwd: string,
     tmpDir: string | undefined,
   ): CopilotSdkLaunch {
+    const launch = this.managedLaunch(cliPath, {
+      ...this.env,
+      PATH: resolveAugmentedPathSync(),
+    });
     const env = Object.fromEntries(
       Object.entries(
         childProcessEnvironment({
-          ...this.env,
-          PATH: resolveAugmentedPathSync(),
+          ...launch.env,
           TMPDIR: tmpDir ?? ensureEngineSpawnTmpDir(),
         } as Record<string, string | undefined>),
       ).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string',
       ),
     );
-    return { cliPath, args: [], env, cwd };
+    return { cliPath, args: [...launch.args], env, cwd };
+  }
+
+  private async resolveProgram(): Promise<EngineProgram> {
+    return resolveEngineProgram(
+      PROVIDER_COPILOT_SDK,
+      await this.options.getConnectionLaunch?.(),
+    );
+  }
+
+  private async resolveCliPath(): Promise<string | null> {
+    const program = await this.resolveProgram();
+    if (program.source === 'auto' && this.options.resolveCliPath)
+      return this.options.resolveCliPath();
+    const path = defaultResolveCliPath(program);
+    if (!path && program.source === 'connection')
+      throw new Error(ENGINE_PROGRAM_UNAVAILABLE);
+    if (!path && program.source === 'managed')
+      throw managedEngineLaunchRefusal(
+        PROVIDER_COPILOT_SDK,
+        'the pinned executable could not be launched',
+      );
+    return path;
   }
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     if (!this.previewEnabled()) {
       return [
@@ -401,13 +466,25 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       COPILOT_SDK_DISPLAY_NAME,
     );
     if (managed) return managed;
+    const program = await this.resolveProgram();
     return buildCliRuntimePrerequisites({
       command: 'copilot',
+      ...engineProgramPrerequisite(program),
+      ...(program.source === 'auto'
+        ? this.options.findBinary
+          ? { findBinary: this.options.findBinary }
+          : {}
+        : {
+            findBinary: () => defaultResolveCliPath(program),
+            runCommand: (command, args, signal) =>
+              command.toLowerCase().endsWith('.js')
+                ? runCliCommand(process.execPath, [command, ...args], signal)
+                : runCliCommand(command, args, signal),
+          }),
       displayName: COPILOT_SDK_DISPLAY_NAME,
       versionArgs: ['--version'],
-      ...(this.options.findBinary
-        ? { findBinary: this.options.findBinary }
-        : {}),
+      // Not added and turned on: found on the path, `--version` not run.
+      ...(options?.detectOnly ? { detectOnly: true as const } : {}),
       installStep:
         'Install the GitHub Copilot CLI (https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) and ensure `copilot` is on PATH.',
       authStep:
@@ -475,7 +552,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   ): Promise<ProviderSession> {
     await this.preflightStart(input);
     const threadId = input.threadId;
-    const cliPath = this.resolveCliPath();
+    const cliPath = await this.resolveCliPath();
     if (!cliPath)
       throw new Error(
         'The GitHub Copilot CLI is not installed or not on PATH. Install it and run `copilot login`.',
@@ -820,6 +897,13 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       }
       return;
     }
+    if (
+      event.type === 'assistant.usage' &&
+      active &&
+      !event.agentId &&
+      isReplyInteraction(event.data.interactionType)
+    )
+      active.lastFinishReason = event.data.finishReason;
     for (const body of record.translator.translate(event, {
       threadId,
       turnId,
@@ -874,7 +958,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           : {
               method: 'turn.completed',
               turnId: active.turnId,
-              finishReason: 'stop',
+              finishReason:
+                active.lastFinishReason === 'length' ? 'max-tokens' : 'stop',
             },
       );
     }
@@ -1014,6 +1099,9 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           toolInput: view.toolInput,
           ...(request.toolCallId ? { toolCallId: request.toolCallId } : {}),
           ...(managed ? { managedApprovalRequired: true } : {}),
+          ...(!copilotSessionGrantKey(request, record.realCwd, managed)
+            ? { singleCallApproval: true }
+            : {}),
         },
       });
     });
@@ -1209,7 +1297,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       models = await live.client.listModels();
     } else {
       assertEngineAllowedByManagedPolicy(PROVIDER_COPILOT_SDK);
-      const cliPath = this.resolveCliPath();
+      const cliPath = await this.resolveCliPath();
       if (!cliPath) return [];
       signal?.throwIfAborted();
       const cwd = homedir();

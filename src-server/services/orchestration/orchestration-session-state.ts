@@ -1,3 +1,4 @@
+import { readAllowedApprovalDecisions } from '@kontourai/station-contracts/input-request';
 import type { OwnedSessionActivity } from '@kontourai/station-contracts/orchestration';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { SESSION_RECOVERY_FAILED_CODE } from '@kontourai/station-contracts/provider-failure';
@@ -98,6 +99,7 @@ import {
   projectReadTurnOutcomes,
   projectSessionLifecycle,
   type TurnIdentityAnchor,
+  turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
 import { SessionStartIndeterminateError } from './session-turn-boundary-binding.js';
 
@@ -106,75 +108,28 @@ const ATTACHED_SESSION_PROJECT_SLUG_MAX_LENGTH = 512;
 const ATTACHED_SESSION_PROJECT_CANDIDATES_MAX = 16;
 const DISPLAY_TITLE_MAX_LENGTH = 120;
 
-/**
- * A turn is in-flight (roadmap archive#761) exactly when the most recent of
- * {turn.started, turn.completed, turn.aborted, runtime.error, session.exited}
- * in the thread's event log is a `turn.started` — i.e. a turn.started with no
- * matching completion yet. Deliberately NOT derived from `lifecycleState`:
- * that fold's `running` value is overloaded to also mean "session is
- * live/connected" (session.started/session.configured both project to
- * `running` before any turn has ever begun), so it cannot distinguish an
- * idle-but-connected session from one mid-turn. Approval pauses
- * (request.opened/resolved) intentionally do not touch this — a turn stays
- * open across an in-turn approval, which is exactly the case a deploy must
- * not restart through.
- *
- * `runtime.error` closes the turn (archive#761 review finding): none of the four
- * adapters that can fail a turn (claude-adapter's `consumeMessages` catch,
- * codex-adapter-notifications' `'error'` notification case, acp-adapter's
- * `prompt().catch()`, station-agent-adapter's stream-`failed` and
- * `failTurn()` paths — plus orchestration-service's own dead-adapter-stream
- * handler) ever emits `turn.aborted`/`turn.completed` on failure; without
- * this, the latest tracked event stays `turn.started` forever and
- * `hasActiveTurn` is permanently stuck `true`, rotting the deploy-drain
- * safety property (every future deploy would need `--force`). Audited every
- * `runtime.error` publish site (2026-07-24): all are the final event for
- * that turn along every code path that reaches them — claude-adapter's and
- * station-agent-adapter's turn/session loops always clear their active-turn
- * tracking in the same branch, and acp-adapter's is one arm of a mutually
- * exclusive `.then()`/`.catch()` pair with `turn.completed`. Two sites
- * (codex's `retriable`/`willRetry` error, and orchestration-service's
- * adapter-stream-restart error) are not airtight proof the underlying turn
- * itself is over — codex may retry the same turn without a new
- * `turn.started`, and a restarted adapter-stream consumer may still receive
- * a legitimate later `turn.completed` for a turn that kept running through
- * the hiccup. Both are safe here regardless, because this function folds
- * events in order and always keeps the *latest* tracked event: a genuine
- * later `turn.completed`/`turn.started` still overrides an earlier
- * `runtime.error` exactly as it would override any other stale signal. The
- * only residual gap is a transient window — between a non-terminal
- * `runtime.error` and that eventual real completion event, `hasActiveTurn`
- * under-reports (reads false while the turn is technically still live) —
- * which self-heals the moment the real event arrives and is a strictly
- * smaller, self-correcting risk than the permanent-stuck-`true` bug this
- * closes. The canonical fix (adapters emitting a proper terminal turn event
- * on failure instead of relying on this compensating fold) is deferred to
- * phase 2.
- */
+/** Approval pauses and an engine retry of the open turn keep it in flight. */
 function hasOpenTurn(events: CanonicalRuntimeEvent[]): boolean {
   return activeTurnIdForEvents(events) !== undefined;
 }
 
 /**
- * Whether the latest turn boundary in `events` is a completion at the
- * engine's output limit, with no turn open after it: the Session's last
- * reply is incomplete although its turn completed.
+ * Whether the Session's latest turn ended with a completion at the engine's
+ * output limit, with no turn open after it: the Session's last reply is
+ * incomplete although its turn completed. Read from the same turn-scoped
+ * terminal fact as the turn's end time ({@link latestTurnTerminalEvent}), so
+ * the two can never describe different turns: a delayed completion of an
+ * earlier turn is neither this turn's end nor its finish reason.
  */
 function latestTurnCutOff(
   events: CanonicalRuntimeEvent[],
 ): 'max-tokens' | undefined {
   if (hasOpenTurn(events)) return undefined;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index]!;
-    if (event.method === 'turn.completed')
-      return event.finishReason === 'max-tokens' ? 'max-tokens' : undefined;
-    if (
-      event.method === 'turn.aborted' ||
-      (event.method === 'turn.started' && event.inputKind !== 'steer')
-    )
-      return undefined;
-  }
-  return undefined;
+  const terminal = latestTurnTerminalEvent(events);
+  return terminal?.method === 'turn.completed' &&
+    terminal.finishReason === 'max-tokens'
+    ? 'max-tokens'
+    : undefined;
 }
 
 /**
@@ -586,6 +541,14 @@ export function buildOrchestrationSessionSummary(options: {
   loaded?: ProviderSession;
   events?: CanonicalRuntimeEvent[];
   /**
+   * The event store's global sequence of each event, by `eventId`, for events
+   * read from persisted rows. It lets the summary say where its terminal fact
+   * and its running turn sit in the host's own order
+   * (`lastTurnTerminalSequence`, `activeTurnSequence`). Absent for callers that
+   * hold payloads only: the summary then names no sequence.
+   */
+  eventSequences?: ReadonlyMap<string, number>;
+  /**
    * Overrides `events.length` for the summary's `eventCount` (archive#1867).
    * Callers that read only a bounded recent tail of events still report the
    * thread's true total via a separate `COUNT(*)`; without this override the
@@ -839,6 +802,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(latestTurnCutOff(events)
       ? { lastTurnCutOff: 'max-tokens' as const }
       : {}),
+    ...turnIdentityFields(events, options.eventSequences),
     ...(options.turnProgress ? { turnProgress: options.turnProgress } : {}),
     ...(options.engineStartWait
       ? { engineStartWait: options.engineStartWait }
@@ -1451,7 +1415,11 @@ export function extractPeerPendingRequestObservation(
     const observedAt =
       typeof record.observedAt === 'string' ? record.observedAt : '';
     if (!id || !observedAt) return undefined;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      record.allowedDecisions,
+    );
     return {
+      ...(allowedDecisions ? { allowedDecisions } : {}),
       id,
       ...(typeof record.type === 'string' && PEER_REQUEST_TYPES.has(record.type)
         ? {
@@ -1473,6 +1441,9 @@ export function extractPeerPendingRequestObservation(
         : {}),
       ...(typeof record.callerCanRespond === 'boolean'
         ? { callerCanRespond: record.callerCanRespond }
+        : {}),
+      ...(record.approvalOnceUnavailable === true
+        ? { approvalOnceUnavailable: true as const }
         : {}),
       observedAt,
     };
@@ -1599,17 +1570,23 @@ function stringMeta(
 }
 
 /**
- * #2459: when the session's latest turn actually ended — the time of that
- * turn's own terminal fact. Undefined when none was observed. A terminal fact
- * that names a different turn (a delayed completion of an earlier turn,
- * arriving after a reopened delegate's next `turn.started`) is not this
- * turn's end. Deliberately not `lastEventAt`: after a Station restart the
- * last event is the restart's, and a finished delegate would read as having
- * run until then.
+ * The terminal fact of the session's latest turn of its latest invocation:
+ * its own `turn.completed`, `turn.aborted` or `runtime.error`, read with the
+ * lifecycle's own identity rule (`acceptsTurnTerminalEvent` against
+ * `turnIdentityAnchorForEvents`). That anchor is the turn and invocation the
+ * latest start accepted, and a steer that carries no invocation keeps the
+ * invocation it steers, so a delayed completion of an earlier invocation that
+ * reuses a native turn id is not this turn's. Undefined when none was
+ * observed.
+ *
+ * A `runtime.error` that names no turn (a process-level error) is not a turn's
+ * outcome once the turn has its own terminal fact; it is the fact only for a
+ * turn that has none, which the process error ended. The turn's end time and
+ * its cut-off both read this one fact.
  */
-function extractTerminalTurnAt(
+function latestTurnTerminalEvent(
   events: CanonicalRuntimeEvent[],
-): string | undefined {
+): CanonicalRuntimeEvent | undefined {
   let latestStart = -1;
   for (let index = events.length - 1; index >= 0; index -= 1) {
     if (events[index]?.method === 'turn.started') {
@@ -1618,24 +1595,135 @@ function extractTerminalTurnAt(
     }
   }
   if (latestStart < 0) return undefined;
-  const turnId = events[latestStart]?.turnId;
+  const anchor = turnIdentityAnchorForEvents(events);
+  let unattributedError: CanonicalRuntimeEvent | undefined;
   for (let index = events.length - 1; index > latestStart; index -= 1) {
     const event = events[index];
     if (!event) continue;
-    if (turnId && event.turnId && event.turnId !== turnId) continue;
-    if (
-      events[latestStart]?.invocationId !== undefined &&
-      event.invocationId !== events[latestStart]?.invocationId
-    )
+    if (event.method === 'runtime.error' && isDeferredRetriableTurnError(event))
       continue;
+    if (isUnattributedRuntimeError(event)) {
+      unattributedError ??= event;
+      continue;
+    }
     if (
-      event.method === 'turn.completed' ||
-      event.method === 'turn.aborted' ||
-      (event.method === 'runtime.error' && !isDeferredRetriableTurnError(event))
+      (event.method === 'turn.completed' ||
+        event.method === 'turn.aborted' ||
+        event.method === 'runtime.error') &&
+      acceptsTurnTerminalEvent(event, anchor)
     )
-      return event.createdAt;
+      return event;
   }
-  return undefined;
+  return unattributedError;
+}
+
+/**
+ * The identity of the terminal fact the summary's end time and cut-off come
+ * from ({@link latestTurnTerminalEvent}), and of the turn running now (the
+ * lifecycle's own anchor, while a turn is open), with the host's global
+ * sequence of each when the caller supplied it. Identity says whether a client's
+ * card names the same turn as this summary; only the sequence says which of
+ * the two is later, and only within one stream epoch (a replacement event store
+ * restarts the numbering). The sequence fields are absent where the caller
+ * holds payloads only, and when the terminal fact is a process-level error that
+ * names no turn.
+ */
+function turnIdentityFields(
+  events: CanonicalRuntimeEvent[],
+  sequences?: ReadonlyMap<string, number>,
+): Pick<
+  OrchestrationSessionSummary,
+  | 'lastTurnTerminalTurnId'
+  | 'lastTurnTerminalInvocationId'
+  | 'lastTurnTerminalSequence'
+  | 'activeTurnId'
+  | 'activeInvocationId'
+  | 'activeTurnSequence'
+> {
+  const terminal = latestTurnTerminalEvent(events);
+  const anchor = hasOpenTurn(events)
+    ? turnIdentityAnchorForEvents(events)
+    : undefined;
+  const active =
+    typeof anchor === 'string'
+      ? { turnId: anchor }
+      : anchor
+        ? { turnId: anchor.turnId, invocationId: anchor.invocationId }
+        : undefined;
+  const terminalSequence =
+    terminal?.turnId && terminal.eventId
+      ? sequences?.get(terminal.eventId)
+      : undefined;
+  const activeStart = active
+    ? activeTurnStartEvent(events, active.turnId)
+    : undefined;
+  const activeSequence = activeStart?.eventId
+    ? sequences?.get(activeStart.eventId)
+    : undefined;
+  return {
+    ...(terminalSequence !== undefined
+      ? { lastTurnTerminalSequence: terminalSequence }
+      : {}),
+    ...(activeSequence !== undefined
+      ? { activeTurnSequence: activeSequence }
+      : {}),
+    ...(terminal?.turnId ? { lastTurnTerminalTurnId: terminal.turnId } : {}),
+    ...(terminal?.turnId && terminal.invocationId
+      ? { lastTurnTerminalInvocationId: terminal.invocationId }
+      : {}),
+    ...(active ? { activeTurnId: active.turnId } : {}),
+    ...(active?.invocationId
+      ? { activeInvocationId: active.invocationId }
+      : {}),
+  };
+}
+
+/**
+ * The start of the turn running now: the latest non-steer `turn.started` for
+ * the anchored turn (a steer joins a running turn), else the latest start of
+ * any kind.
+ */
+function activeTurnStartEvent(
+  events: CanonicalRuntimeEvent[],
+  turnId: string,
+): CanonicalRuntimeEvent | undefined {
+  let latest: CanonicalRuntimeEvent | undefined;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event?.method !== 'turn.started') continue;
+    latest ??= event;
+    if (event.turnId === turnId && event.inputKind !== 'steer') return event;
+  }
+  return latest;
+}
+
+/**
+ * Each persisted event's global sequence by `eventId`, for
+ * `buildOrchestrationSessionSummary`'s `eventSequences`.
+ */
+export function eventSequencesOf(
+  rows: ReadonlyArray<{
+    payload: { eventId?: string };
+    globalSequence: number;
+  }>,
+): ReadonlyMap<string, number> {
+  const sequences = new Map<string, number>();
+  for (const row of rows)
+    if (row.payload.eventId)
+      sequences.set(row.payload.eventId, row.globalSequence);
+  return sequences;
+}
+
+/**
+ * #2459: when the session's latest turn actually ended — the time of that
+ * turn's own terminal fact ({@link latestTurnTerminalEvent}). Deliberately not
+ * `lastEventAt`: after a Station restart the last event is the restart's, and
+ * a finished delegate would read as having run until then.
+ */
+function extractTerminalTurnAt(
+  events: CanonicalRuntimeEvent[],
+): string | undefined {
+  return latestTurnTerminalEvent(events)?.createdAt;
 }
 
 /**
@@ -1867,6 +1955,8 @@ export interface RecoveredSessionStartOptions {
   assertAdapterReady: (
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being restarted, for an adapter that reads it. */
+    threadId?: string,
   ) => Promise<void>;
   /** Binds the started session to the adapter now holding its engine. */
   trackStartedSession: (
@@ -2059,7 +2149,7 @@ export async function startRecoveredOrchestrationSession(options: {
         ? recoveredMetadata.connectionId
         : undefined;
     await raceWithSignal(
-      deps.assertAdapterReady(adapter, recoveredConnectionId),
+      deps.assertAdapterReady(adapter, recoveredConnectionId, session.threadId),
       deps.signal,
     );
     if (deps.applyApprovalPosture) {
@@ -2395,47 +2485,7 @@ function deriveAgentRunStatus(options: {
   hasOpenRequest: boolean;
 }): AgentRunStatus {
   let status: AgentRunStatus | null = null;
-  // archive#3558: tracked in lockstep with `deriveLifecycleTransition`'s own
-  // identity fold (`session-lifecycle-service.ts`'s `projectSessionLifecycle`)
-  // so `turn.completed`/`turn.aborted` below can apply the SAME identity
-  // guard that fold already applies — the two functions read the identical
-  // events and must not answer a stale/orphaned terminal event differently.
-  //
-  // archive#3581 (FIXED): this used to guard only a stale terminal that
-  // arrived while `activeTurnId` was still the PRECEDING turn's id.
-  // `nextActiveTurnId` resolves `runtime.error`/`session.exited` to
-  // `activeTurnId = undefined` (no `preserveDeferredRetry` here), and
-  // `acceptsTurnTerminalEvent(event, undefined)` is unconditionally `true`
-  // — so a stale terminal arriving AFTER either of those two events used to
-  // pass this guard exactly as if no guard existed. `deriveLifecycleTransition`
-  // shared the identical hole. Both now fold `nextTurnIdentityAnchor`
-  // instead of `nextActiveTurnId` for exactly this local variable — that
-  // fold retains a turn's id across the error/exit that used to discard it,
-  // so a terminal naming an EARLIER, already-superseded turn is rejected
-  // while a turn's own later completion (after its own earlier error) is
-  // still accepted (the discriminator is TURN IDENTITY, not the provenance
-  // of `undefined` — see `nextTurnIdentityAnchor`'s doc and the
-  // `orchestration-session-state.test.ts` test formerly named
-  // "the turn-identity guard does not protect ..." (archive#3581), now
-  // rewritten to assert the correct `failed` outcome). archive#3557's
-  // turn-scoped `latestTerminalEventForTurn` (event-store.ts) already
-  // prevents a stale-turn terminal from reaching either fold through the
-  // BOUNDED projection most callers use; `readSession`'s full-log path was
-  // never inside that protection to begin with — turn-scoping narrows what
-  // the bounded projection retains, not what the full log contains — so this
-  // guard was the only thing standing between that caller and the gap, and
-  // is now closed at the source rather than merely belt-and-braces over a
-  // defense that already covered it.
-  //
-  // archive#3581 review round 2: this fold (no stamp early-return of its
-  // own) was never the bypassable half — `deriveLifecycleTransition`'s
-  // stamp early-return was (see that function's `isStaleTurnTerminal`,
-  // BLOCK 1), which is why the two folds could disagree on a STAMPED,
-  // already-persisted stale terminal even after the fold-level fix above.
-  // Also `nextTurnIdentityAnchor` no longer clears on an accepted
-  // terminal — it retains the last-started turn's id for the session's
-  // life (MEDIUM 3) — so this variable's name understates it slightly:
-  // "the identity anchor", not merely "the preceding turn's id".
+  // The run and session summaries must agree on which turn a terminal settles.
   let turnIdentityAnchor: TurnIdentityAnchor | undefined;
   for (const event of projectReadTurnOutcomes(options.events)) {
     switch (event.method) {

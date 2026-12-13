@@ -1,10 +1,60 @@
-import { type ReactNode, type RefObject, useId } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
   type ResponsiveDialogSurfaceProps,
   ResponsiveSurfaceActions,
 } from './ResponsiveDialogSurface';
+
+/**
+ * Whether the element's content overflows it. The dialog body is a keyboard
+ * stop only while there is something to scroll: a short confirmation has
+ * nothing to scroll, so the Tab order is its own controls.
+ */
+function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () =>
+      setOverflows(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    // A box that is capped (the viewport limit) keeps its size while its
+    // content grows, so resizes alone miss that. A child that updates below
+    // this component also never re-renders it. The subtree's own changes
+    // are the signal for both.
+    const mutations =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(measure);
+    mutations?.observe(element, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    const resizes =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(measure);
+    if (resizes) {
+      resizes.observe(element);
+      for (const child of Array.from(element.children)) resizes.observe(child);
+    }
+    return () => {
+      mutations?.disconnect();
+      resizes?.disconnect();
+    };
+  });
+  return overflows;
+}
 
 interface DialogProps {
   open?: boolean;
@@ -34,8 +84,10 @@ interface DialogProps {
    * contract lives.
    */
   role?: ResponsiveDialogSurfaceProps['role'];
+  ariaDescribedBy?: string;
   dismissible?: boolean;
   historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
+  startFull?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
   returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
@@ -76,6 +128,10 @@ interface DialogProps {
  * whichever consumer opens first, which is exactly the bug
  * `ResponsiveDialogHeader` was created to fix.
  *
+ * On a phone every dialog is the shared bottom sheet (`responsive-sheet`,
+ * `index.css`): docked to the bottom edge, edge to edge, with a rounded top.
+ * A dialog that wants another phone shape owns it in its own sheet class.
+ *
  * The classes are `station-dialog__*`, not `dialog__*`: @kontourai/ui already
  * owns a `.dialog` contract for its own Dialog primitive — one built on the
  * native `<dialog>` element, which is why Station does not consume it (no
@@ -95,8 +151,10 @@ export function Dialog({
   footer,
   children,
   role,
+  ariaDescribedBy,
   dismissible,
   historyMode,
+  startFull,
   initialFocusRef,
   initialFocusPolicy,
   returnFocusTarget,
@@ -106,6 +164,8 @@ export function Dialog({
   hideClose = false,
 }: DialogProps) {
   const titleId = useId();
+  const bodyRef = useRef<HTMLElement>(null);
+  const bodyScrolls = useOverflows(bodyRef);
 
   return (
     <ResponsiveDialogSurface
@@ -114,12 +174,14 @@ export function Dialog({
       role={role}
       onClose={onClose}
       ariaLabelledBy={titleId}
+      ariaDescribedBy={ariaDescribedBy}
       dismissible={dismissible}
       historyMode={historyMode}
+      startFull={startFull}
       initialFocusRef={initialFocusRef}
       initialFocusPolicy={initialFocusPolicy}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName={`station-dialog__overlay ${overlayClassName}`.trim()}
+      overlayClassName={`station-dialog__overlay responsive-sheet ${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
     >
       <div className="station-dialog__header">
@@ -135,10 +197,10 @@ export function Dialog({
         )}
       </div>
       <section
+        ref={bodyRef}
         className="station-dialog__body"
         aria-labelledby={titleId}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: Text-only scrollable content needs keyboard focus; the tool-result mobile accessibility journey covers this.
-        tabIndex={0}
+        tabIndex={bodyScrolls ? 0 : undefined}
       >
         {children}
       </section>

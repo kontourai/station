@@ -1,0 +1,7 @@
+{
+  "revision": "fab1a3619c4d0fcfc25f95e3620b770bf4444255",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Schedule run history browser coverage against tests/schedule-runs.spec.ts. The exact POSIX product run passed all three cases after the fixture supplied the current same-origin Station connection, ready status and an event stream with no scheduler updates. Keyboard and pointer history access, exact-run deep links and failed-run output still use controlled scheduler responses; live authorization and persistence remain outside this evidence.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]}
+  ]
+}

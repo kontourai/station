@@ -1,0 +1,184 @@
+import { mkdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { StorageReport } from '@kontourai/station-contracts/system-status';
+import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
+import { Hono } from 'hono';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { DiagnosticsService } from '../diagnostics-service.js';
+import { createServerLogReader } from '../server-log-reader.js';
+import { createStorageReport } from '../storage-report.js';
+
+describe('database storage report', () => {
+  // Created first, so its after-hook removes the home after connections close.
+  const tempDir = trackTempDirs();
+  let home: string;
+  const connections: DatabaseSync[] = [];
+
+  beforeEach(() => {
+    home = tempDir('station-storage-test-');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const db of connections.splice(0)) db.close();
+  });
+
+  function open(path: string, wal = true) {
+    mkdirSync(dirname(path), { recursive: true });
+    const db = new DatabaseSync(path, { timeout: 0 });
+    connections.push(db);
+    if (wal) db.exec('PRAGMA journal_mode = WAL');
+    return db;
+  }
+
+  test('the Diagnostics report discovers a new store and reports its real file and page sizes', async () => {
+    const storePath = 'new-owner/nested/added.db';
+    const path = join(home, storePath);
+    const db = open(path);
+    db.exec(`
+      CREATE TABLE "new data" (value BLOB);
+      INSERT INTO "new data" VALUES (zeroblob(10000)), (zeroblob(5000));
+      PRAGMA wal_checkpoint(TRUNCATE);
+      INSERT INTO "new data" VALUES (zeroblob(100));
+    `);
+
+    const logger = createLogger({ name: 'storage-report-test' });
+    const previews = new FeaturePreviewRegistry(home, logger);
+    const preview = previews.bind({
+      id: 'storage-report',
+      label: 'Database storage report',
+      description: 'Database sizes',
+    });
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      if (c.req.header('Authorization') === 'Bearer fixture-operator') {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          source: 'bearer',
+          credential: 'fixture-operator',
+          authority: 'operator-credential',
+        });
+      }
+      await next();
+    });
+    app.route(
+      '/api/diagnostics',
+      createDiagnosticsRoutes(
+        new DiagnosticsService(home),
+        logger,
+        createServerLogReader({ directory: join(home, 'logs') }),
+        { storage: { preview, report: createStorageReport(home).report } },
+      ),
+    );
+    const read = () =>
+      app.request('/api/diagnostics/storage', {
+        headers: { Authorization: 'Bearer fixture-operator' },
+      });
+
+    expect((await app.request('/api/diagnostics/storage')).status).toBe(403);
+    const disabled = await read();
+    expect(disabled.status).toBe(404);
+    expect(await disabled.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'storage-report',
+    });
+    await previews.setEnabled('storage-report', true);
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const { data } = (await response.json()) as { data: StorageReport };
+    expect(data.inventoryComplete).toBe(true);
+    const store = data.stores.find(
+      (entry: { path: string }) => entry.path === storePath,
+    );
+    expect(store).toMatchObject({
+      fileBytes: statSync(path).size,
+      walBytes: statSync(`${path}-wal`).size,
+      pages: {
+        count: db.prepare('PRAGMA page_count').get()?.page_count,
+        size: db.prepare('PRAGMA page_size').get()?.page_size,
+        freelistCount: db.prepare('PRAGMA freelist_count').get()
+          ?.freelist_count,
+      },
+      largestTables: [{ name: 'new data', rows: 3 }],
+    });
+    if (!store?.pages) throw new Error('The added store was not inspected');
+    expect(store.pages.count * store.pages.size).toBe(statSync(path).size);
+    expect(store.walBytes).toBeGreaterThan(0);
+  });
+
+  test('reads committed WAL metrics while the live writer holds a write transaction', async () => {
+    const db = open(orchestrationStorePath(home));
+    db.exec(`
+      CREATE TABLE orchestration_events (thread_id TEXT, payload TEXT);
+      CREATE TABLE orchestration_event_content (thread_id TEXT, bytes INTEGER);
+      INSERT INTO orchestration_events VALUES ('one', 'é'), ('two', 'longer');
+      INSERT INTO orchestration_event_content VALUES ('one', 10);
+      BEGIN IMMEDIATE;
+      INSERT INTO orchestration_events VALUES ('pending', 'uncommitted');
+    `);
+
+    const report = await createStorageReport(home).report();
+    expect(report.largestSessions).toEqual([
+      { sessionId: 'one', estimatedBytes: 12 },
+      { sessionId: 'two', estimatedBytes: 6 },
+    ]);
+    expect(report.stores[0]?.largestTables).toContainEqual({
+      name: 'orchestration_events',
+      bytes: 4096,
+      rows: 2,
+    });
+    db.exec("INSERT INTO orchestration_events VALUES ('next', 'more'); COMMIT");
+    expect(
+      db.prepare('SELECT count(*) AS rows FROM orchestration_events').get()
+        ?.rows,
+    ).toBe(4);
+
+    let commits = 0;
+    const writeFailures: unknown[] = [];
+    const writes = setInterval(() => {
+      try {
+        db.exec(
+          "BEGIN IMMEDIATE; INSERT INTO orchestration_events VALUES ('live', 'data'); COMMIT",
+        );
+        commits += 1;
+      } catch (error) {
+        writeFailures.push(error);
+      }
+    }, 5);
+    try {
+      const concurrent = await createStorageReport(home).report();
+      expect(concurrent.stores[0]?.pages).not.toBeNull();
+      expect(commits).toBeGreaterThan(0);
+      expect(writeFailures).toEqual([]);
+    } finally {
+      clearInterval(writes);
+    }
+  });
+
+  test('retains one scan per UTC day and reports signed growth from real prior samples', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 10, 1));
+    const path = join(home, 'rollback.sqlite');
+    const db = open(path, false);
+    db.exec('CREATE TABLE items (value BLOB)');
+    const storage = createStorageReport(home);
+    const before = (await storage.report()).stores[0]!;
+    expect(before.pages).toBeNull();
+    expect(before.growth1DayBytes).toBeNull();
+    await storage.sample();
+    db.exec('INSERT INTO items VALUES (zeroblob(10000))');
+    await storage.sample();
+    clock.mockReturnValue(Date.UTC(2026, 10, 7));
+    await storage.sample();
+    clock.mockReturnValue(Date.UTC(2026, 10, 8));
+    db.exec('DELETE FROM items; VACUUM');
+    const after = (await createStorageReport(home).report()).stores[0]!;
+    expect(after.growth7DaysBytes).toBe(after.fileBytes - before.fileBytes);
+    expect(after.growth1DayBytes).toBeLessThan(0);
+  });
+});

@@ -16,6 +16,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   assertNoImportsSurvive,
@@ -27,9 +28,38 @@ import {
 const flags = vi.hoisted(() => ({ current: new Set<string>() }));
 const navigate = vi.hoisted(() => vi.fn());
 
+const read = { data: [], isSuccess: true, isError: false };
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({ data: [] }),
   useSkillsQuery: () => ({ data: [] }),
+  useModelConnectionsQuery: () => read,
+  useEngineConnectionsQuery: () => read,
+  useIntegrationsQuery: () => read,
+  useGlobalKnowledgeStatusQuery: () => ({ data: undefined }),
+  useRecordNewChatDefaultMutation: () => ({ mutate: vi.fn() }),
+  useModelPickerCatalogQuery: () => ({ data: undefined, isLoading: false }),
+  useACPConnectionsQuery: () => ({ data: [] }),
+  useReconnectACPConnectionMutation: () => ({ mutate: vi.fn() }),
+  useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
+  useTestModelConnectionMutation: () => ({ mutate: vi.fn() }),
+  telemetry: { track: vi.fn() },
+}));
+vi.mock('../hooks/useManagedEngines', () => ({
+  useManagedEngineStateFor: () => () => null,
+}));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [],
+  useAgentsLoaded: () => true,
+}));
+vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => undefined }));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: '' }),
+}));
+vi.mock('../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({ namespace: null }),
+}));
+vi.mock('../hooks/useActiveChatSessions', () => ({
+  useLaunchChat: () => vi.fn(),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags.current,
@@ -37,14 +67,17 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
 vi.mock('../views/connections-hub/connection-section-signals', () => ({
   useConnectionSectionSignals: () => ({
     count: () => null,
+    problems: () => [],
     needsAttention: () => false,
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ setDockState: vi.fn() }),
 }));
 
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
+import { STATION_PATH } from '../views/station/station-sections';
 
 afterEach(() => {
   cleanup();
@@ -53,30 +86,36 @@ afterEach(() => {
 });
 
 describe('the Customize landing links to Apps', () => {
-  test.each([
-    ['off', new Set<string>()],
-    ['on', new Set(['quiet-sidebar'])],
-  ])('with the sidebar preview %s', (_state, enabled) => {
-    flags.current = enabled;
+  test('Elsewhere contains the Apps and Station card links and both open from the keyboard', async () => {
+    const user = userEvent.setup();
     render(<CustomizeLanding />);
 
-    const apps = screen.getByRole('link', { name: 'Apps' });
-    expect(apps.getAttribute('href')).toBe('/apps');
-    // A note beside the list, not a seventh item in it.
-    expect(apps.closest('ul')).toBeNull();
-    expect(apps.closest('p')?.textContent).toBe(
-      'Apps finds screens built for one job and manages the ones you added.',
+    const elsewhere = within(
+      screen.getByRole('region', { name: /^Elsewhere/ }),
     );
-    const items = screen
-      .getAllByRole('list')
-      .flatMap((list) => within(list).getAllByRole('link'));
-    expect(items).toHaveLength(6);
+    expect(elsewhere.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(8);
+    const apps = elsewhere.getByRole('link', { name: 'Apps' });
+    const station = elsewhere.getByRole('link', { name: 'Station' });
+    for (const [link, path] of [
+      [apps, '/apps'],
+      [station, STATION_PATH],
+    ] as const) {
+      expect(link.getAttribute('href')).toBe(path);
+      expect(
+        link.closest('h3')?.closest('li')?.classList.contains('customize-card'),
+      ).toBe(true);
+    }
 
-    // A plain link, so Tab reaches it and Enter follows it.
-    apps.focus();
+    station.focus();
+    await user.tab({ shift: true });
     expect(document.activeElement).toBe(apps);
-    fireEvent.click(apps);
-    expect(navigate).toHaveBeenCalledWith('/apps');
+    await user.keyboard('{Enter}');
+    expect(navigate).toHaveBeenLastCalledWith('/apps');
+    await user.tab();
+    expect(document.activeElement).toBe(station);
+    await user.keyboard('{Enter}');
+    expect(navigate).toHaveBeenLastCalledWith(STATION_PATH);
   });
 
   test('a modified click is left to the browser', () => {

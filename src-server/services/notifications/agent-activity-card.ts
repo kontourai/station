@@ -10,13 +10,16 @@
  * Nothing here reads transcripts, prompts, tool output, code or paths — the
  * input type does not carry them.
  */
+
 import { createHash } from 'node:crypto';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   isNativePushSessionReference,
   NATIVE_PUSH_SESSION_REFERENCE_FIELDS,
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
 } from '@kontourai/station-contracts/session-attention';
@@ -30,6 +33,14 @@ export type AgentActivityPhase =
   | 'stale'
   | 'completed'
   | 'failed';
+
+/**
+ * The row label for a `completed` session whose latest reply stopped at the
+ * output limit. The phase stays `completed` on the wire: a plugin that does
+ * not know the label draws it in its neutral colour, and the sender's totals
+ * keep its counts right.
+ */
+const CUT_OFF_STATUS = SESSION_STATUS_WORDS.cutOff;
 
 /** The plugin's `ActivityPhase.status` row labels (matched exactly on the phone). */
 const PHASE_STATUS: Record<AgentActivityPhase, string> = {
@@ -95,6 +106,12 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
    * returns to its parent. Done shows, without an "Agent finished" alert.
    */
   finishQuiet?: true;
+  /**
+   * The session's latest turn stopped at the engine's output limit
+   * (`lastTurnCutOff`). Read only for a `completed` phase: the phase stays
+   * `completed`, and the row and alert say the reply was cut off.
+   */
+  cutOff?: true;
 }
 
 /**
@@ -164,23 +181,29 @@ export interface AgentActivitySnapshot {
    * session is a different entry even when no observation saw it leave.
    */
   entryKey: string;
+  allowedDecisions?: AllowedApprovalDecision['decision'][];
   /**
    * Done, but raises no "Agent finished": the finish is held (a detached
    * session awaiting its release) or announced elsewhere (`finishQuiet`).
    */
   quietFinish?: true;
+  /** Done, but the latest reply stopped at the output limit (`AgentActivitySessionFacts.cutOff`). */
+  cutOff?: true;
 }
 
 /** One alertable entry: an approval/input request, or a recent finish. */
 export interface AgentActivityAlertEntry {
   /** Stable across rebuilds and restarts; see {@link agentActivityEntryId}. */
   id: string;
+  allowedDecisions?: AllowedApprovalDecision['decision'][];
   /** What a tap on a single-session alert opens; see {@link agentActivitySessionReference}. */
   session?: AgentActivitySessionReference;
   phase: AgentActivityPhase;
   title: string;
   project: string;
   enteredAt: number;
+  /** A `completed` entry whose latest reply stopped at the output limit. */
+  cutOff?: true;
 }
 
 /** A session a tap opens: sent only when both parts pass the contract grammar. */
@@ -270,6 +293,23 @@ export function agentActivityEntryId(input: {
     .digest('hex');
 }
 
+const CUT_OFF_ALERT_TITLE = 'Reply cut off';
+
+/** A `completed` entry whose latest reply stopped at the output limit. */
+function isCutOff(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): boolean {
+  return entry.phase === 'completed' && entry.cutOff === true;
+}
+
+function statusLabel(entry: {
+  phase: AgentActivityPhase;
+  cutOff?: true;
+}): string {
+  return isCutOff(entry) ? CUT_OFF_STATUS : PHASE_STATUS[entry.phase];
+}
+
 const ALERT_TITLE: Partial<Record<AgentActivityPhase, string>> = {
   waiting_for_approval: 'Approval needed',
   waiting_for_input: 'Input needed',
@@ -300,7 +340,7 @@ export function buildAgentActivityCard(input: {
     .slice(0, MAX_ROWS)
     .map((session) =>
       [
-        clean(PHASE_STATUS[session.phase], STATUS_MAX),
+        clean(statusLabel(session), STATUS_MAX),
         clean(session.title, TITLE_MAX) || 'Untitled session',
         clean(session.project, PROJECT_MAX),
       ].join('\t'),
@@ -314,6 +354,9 @@ export function buildAgentActivityCard(input: {
     active: active ? 'true' : 'false',
     activity_active_count: String(activeCount),
     activity_attention_count: String(attentionCount),
+    ...(ordered[0]?.allowedDecisions
+      ? { allowedDecisions: ordered[0].allowedDecisions.join(',') }
+      : {}),
   };
   const topPhase = ordered[0]?.phase;
   const hero = ordered[0]
@@ -336,10 +379,12 @@ export function buildAgentActivityCard(input: {
       return {
         id: agentActivityEntryId({ stationId, ...s }),
         ...(session ? { session } : {}),
+        ...(s.allowedDecisions ? { allowedDecisions: s.allowedDecisions } : {}),
         phase: s.phase,
         title: clean(s.title, TITLE_MAX) || 'Untitled session',
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
+        ...(isCutOff(s) ? { cutOff: true as const } : {}),
       };
     });
   return {
@@ -369,8 +414,13 @@ export function agentActivityAlertFields(
   if (entries.length === 1) {
     return {
       alert_id: first.id,
+      ...(first.allowedDecisions
+        ? { alert_allowedDecisions: first.allowedDecisions.join(',') }
+        : {}),
       alert_title: clean(
-        ALERT_TITLE[first.phase] ?? 'Agent activity',
+        isCutOff(first)
+          ? CUT_OFF_ALERT_TITLE
+          : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
@@ -384,12 +434,12 @@ export function agentActivityAlertFields(
   const title =
     attention === entries.length
       ? `${entries.length} agents need you`
-      : attention === 0
+      : attention === 0 && !entries.some(isCutOff)
         ? `${entries.length} agents finished`
         : `${entries.length} agent updates`;
   const lines = entries
     .slice(0, ALERT_LIST_MAX)
-    .map((e) => `${PHASE_STATUS[e.phase]}: ${e.title}`);
+    .map((e) => `${statusLabel(e)}: ${e.title}`);
   if (entries.length > ALERT_LIST_MAX)
     lines.push(`and ${entries.length - ALERT_LIST_MAX} more`);
   let body = lines.join('\n');
@@ -428,6 +478,8 @@ export function composeAgentActivityPlaintext(
       active: card.base.active ?? 'false',
     };
     if (rowCount > 0 && card.topPhase) fields.activity_phase = card.topPhase;
+    if (rowCount > 0 && card.base.allowedDecisions !== undefined)
+      fields.allowedDecisions = card.base.allowedDecisions;
     card.rows.slice(0, rowCount).forEach((row, index) => {
       fields[`activity_line_${index}`] = row;
     });

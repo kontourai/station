@@ -539,7 +539,7 @@ describe('isolated transcript read owner and existing session policy', () => {
           ? {
               ...actual,
               matches: actual.matches.map(
-                ({ matchedEventId: _event, ...match }) => match,
+                ({ matchedEventId: _event, title: _title, ...match }) => match,
               ),
             }
           : actual,
@@ -837,6 +837,45 @@ describe('isolated transcript read owner and existing session policy', () => {
       cause: { kind: 'authority-invalid', stage: 'admission' },
     });
   });
+
+  test.each([
+    ['personal', undefined],
+    ['existing tenant', 'alpha'],
+  ] as const)(
+    'a concurrent %s session list refresh preserves message search',
+    async (_mode, tenant) => {
+      const store = storeAt();
+      populate(store, 'thread-a', 'user-a', 'cobalt', tenant);
+      const authz = new SessionAuthorization({ eventStore: store });
+      authz.hydratePersistedTenantContexts(store.readSessions());
+      const source = store.createIsolatedTranscriptReads();
+      readers.push(source);
+      await source.whenReady();
+      const read = source.search.bind(source);
+      vi.spyOn(source, 'search').mockImplementationOnce(async (...args) => {
+        const rows = await read(...args);
+        authz.hydratePersistedTenantContexts(store.readSessions());
+        return rows;
+      });
+      const search = createIsolatedSessionTranscriptSearch(
+        source,
+        authz,
+        () => true,
+      );
+      await expect(
+        search.search({
+          query: 'cobalt',
+          authority: personal(),
+          current: () => true,
+        }),
+      ).resolves.toMatchObject({
+        state: 'available',
+        matches: expect.arrayContaining([
+          expect.objectContaining({ conversationId: 'thread-a' }),
+        ]),
+      });
+    },
+  );
 
   test.each(
     ['search', 'message-open', 'session-open'].flatMap((operation) =>

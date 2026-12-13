@@ -27,7 +27,7 @@ const CLI_MISSING: ReadinessAgent = {
 
 const MODEL_MISSING: ReadinessAgent = {
   available: false,
-  unavailableReason: 'No model connection is configured.',
+  unavailableReason: 'No provider is configured.',
   unavailableFix: { kind: 'model-connection' },
 };
 
@@ -140,7 +140,7 @@ describe('AgentReadinessCell — the compact header form (station#4521)', () => 
       'a caution row shortens ONLY its label, keeping its caution tone',
       MODEL_MISSING,
       'Not set up',
-      'Needs: No model connection is configured.',
+      'Needs: No provider is configured.',
       'caution',
     ],
     [
@@ -160,10 +160,10 @@ describe('AgentReadinessCell — the compact header form (station#4521)', () => 
   ] as const)('%s', (_label, agent, compactLabel, fullLabel, tone) => {
     const compactChip = chip(agent, true);
     expect(compactChip.textContent).toBe(compactLabel);
-    expect(compactChip.classList.contains(`tone-${tone}`)).toBe(true);
+    expect(compactChip.classList.contains(`status-pill--${tone}`)).toBe(true);
 
     const fullChip = chip(agent, false);
     expect(fullChip.textContent).toBe(fullLabel);
-    expect(fullChip.classList.contains(`tone-${tone}`)).toBe(true);
+    expect(fullChip.classList.contains(`status-pill--${tone}`)).toBe(true);
   });
 });

@@ -150,6 +150,30 @@ export function offerUndoableAction(action: UndoableAction): void {
   });
 }
 
+/**
+ * Undoes the pending offer for `key` from a second control (a row that shows
+ * "Marked done" in place). It is the entry the notice's own Undo runs: one
+ * entry, one write, two buttons onto it. The notice is closed with it. Does
+ * nothing once the write has started or the offer is gone.
+ */
+export function undoPendingAction(key: string): void {
+  const entry = entries.find(
+    (candidate) => candidate.key === key && candidate.state === 'pending',
+  );
+  if (!entry) return;
+  try {
+    undo(entry);
+  } catch (error) {
+    toastStore.upsert({
+      message: errorText(error) ?? 'Could not undo this change.',
+      tone: 'error',
+      duration: 6000,
+    });
+    return;
+  }
+  toastStore.dismiss(entry.toastId);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -159,13 +183,32 @@ function subscribe(listener: () => void) {
 
 /** Keys whose write is pending or in flight; their records read as gone. */
 export function pendingUndoKeys(): ReadonlySet<string> {
-  return new Set(
-    entries
-      .filter(
-        (entry) => entry.state === 'pending' || entry.state === 'committing',
-      )
-      .map((entry) => entry.key),
+  return new Set(pendingUndoPhases().keys());
+}
+
+function pendingUndoPhases(): ReadonlyMap<string, 'pending' | 'committing'> {
+  const phases = new Map<string, 'pending' | 'committing'>();
+  for (const entry of entries) {
+    if (entry.state === 'pending' || entry.state === 'committing')
+      phases.set(entry.key, entry.state);
+  }
+  return phases;
+}
+
+/**
+ * Like `usePendingUndoKeys`, for a surface that keeps the record in place:
+ * `pending` can still be undone, `committing` is being written.
+ */
+export function usePendingUndoPhases(): ReadonlyMap<
+  string,
+  'pending' | 'committing'
+> {
+  useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => version,
   );
+  return pendingUndoPhases();
 }
 
 /** Subscribes to `pendingUndoKeys` for a surface that hides those records. */

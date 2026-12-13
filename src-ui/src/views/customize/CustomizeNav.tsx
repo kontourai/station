@@ -1,7 +1,9 @@
+import { NavRow } from '../../components/NavRow';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { CustomizeItemLink } from './CustomizeItemLink';
 import { OVERVIEW_GLYPH } from './customize-glyphs';
 import { useCustomizeGroups } from './useCustomizeGroups';
+import { useCustomizePins } from './useCustomizePins';
 import './customize.css';
 
 /**
@@ -9,27 +11,26 @@ import './customize.css';
  * Hidden on a phone, where the landing's list is the way in.
  */
 export function CustomizeNav({ activeId }: { activeId: string | null }) {
-  const groups = useCustomizeGroups();
+  const groups = useCustomizeGroups({ withCounts: true });
+  const { isPinned } = useCustomizePins();
   const { navigate } = useNavigation();
   return (
     <nav className="customize-nav" aria-label="Customize">
       <p className="customize-nav__title" aria-hidden="true">
         Customize
       </p>
-      <a
+      <NavRow
         href="/customize"
-        className="customize-nav__item"
-        aria-current={activeId === 'customize' ? 'page' : undefined}
+        icon={OVERVIEW_GLYPH}
+        label="Overview"
+        current={activeId === 'customize'}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
             return;
           event.preventDefault();
           navigate('/customize');
         }}
-      >
-        {OVERVIEW_GLYPH}
-        <span className="customize-item__label">Overview</span>
-      </a>
+      />
       {groups.map((group) => (
         <section
           key={group.id}
@@ -48,7 +49,7 @@ export function CustomizeNav({ activeId }: { activeId: string | null }) {
                 <CustomizeItemLink
                   item={item}
                   current={item.id === activeId}
-                  className="customize-nav__item"
+                  pinned={isPinned(item.id)}
                 />
               </li>
             ))}

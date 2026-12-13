@@ -55,7 +55,8 @@ npm install @kontourai/station-sdk
 ## Exact tool results
 
 `@kontourai/station-sdk/client` also exports
-`readConversation(apiBase, conversationId, { cursor, aroundMessageId, limit })`.
+`readConversation(apiBase, conversationId, { cursor, aroundMessageId, from, limit })`;
+`from: 'end'` reads the newest page first.
 It returns the canonical compact history page with message Session/model
 attribution and optional versioned continuity provenance. Provider switches
 remain linked Sessions in one Conversation; explicit fork ancestry is separate.

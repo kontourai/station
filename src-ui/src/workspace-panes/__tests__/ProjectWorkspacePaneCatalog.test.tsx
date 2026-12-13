@@ -3,6 +3,9 @@
 import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-file-preview';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../../contexts/AuthorityPersistenceContext';
+import { HiddenWarnings } from '../../views/settings/HiddenWarnings';
 import { createFilePreviewPaneInstance } from '../filePreviewPaneInstance';
 import { ProjectWorkspacePaneModal } from '../ProjectWorkspacePaneCatalog';
 import type { ResolvedWorkspacePaneCatalogEntry } from '../resolvedWorkspacePaneCatalog';
@@ -150,7 +153,7 @@ test('marks a cached list whose background refresh failed, with Retry, and keeps
   expect(
     within(dialog).getByRole('list', { name: 'Workspace panes' }),
   ).toBeTruthy();
-  expect(within(dialog).queryByText('Couldn’t load panes')).toBeNull();
+  expect(within(dialog).queryByText("Couldn't load panes")).toBeNull();
   fireEvent.click(within(marker).getByRole('button', { name: 'Retry' }));
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
@@ -162,7 +165,7 @@ test('shows no refresh marker when the list is current (#2345)', () => {
   ).toBeNull();
 });
 
-test('a cached EMPTY list whose refresh failed gets the marker, not "Could not load" (#2345)', () => {
+test('a cached EMPTY list whose refresh failed gets the marker, not "Couldn\'t load" (#2345)', () => {
   const onRetry = vi.fn();
   render(
     <ProjectWorkspacePaneModal
@@ -179,7 +182,7 @@ test('a cached EMPTY list whose refresh failed gets the marker, not "Could not l
     />,
   );
   const dialog = screen.getByRole('dialog', { name: 'Add workspace pane' });
-  expect(within(dialog).queryByText('Couldn’t load panes')).toBeNull();
+  expect(within(dialog).queryByText("Couldn't load panes")).toBeNull();
   const marker = within(dialog).getByRole('status', {
     name: 'Pane list not refreshed',
   });
@@ -202,8 +205,51 @@ test('a list that never loaded still reads as an error (#2345)', () => {
       canExecuteAction={vi.fn(() => false)}
     />,
   );
-  expect(screen.getByText('Couldn’t load panes')).toBeTruthy();
+  expect(screen.getByText("Couldn't load panes")).toBeTruthy();
   expect(
     screen.queryByRole('status', { name: 'Pane list not refreshed' }),
   ).toBeNull();
+});
+
+test('lists a hidden pane refresh warning until the observed failure changes', () => {
+  const ui = (failure: string) => (
+    <HiddenWarningsPreviewContext.Provider value={true}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'pane-warning-test',
+          observation: null,
+        }}
+      >
+        <ProjectWorkspacePaneModal
+          show
+          projectSlug="demo"
+          projectName="Demo Project"
+          retainedAt={1000}
+          failure={failure}
+          entries={entries}
+          loading={false}
+          error
+          onClose={vi.fn()}
+          onRetry={vi.fn()}
+          onSelect={vi.fn()}
+          onAction={vi.fn(() => '')}
+          canExecuteAction={() => false}
+        />
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
+    </HiddenWarningsPreviewContext.Provider>
+  );
+  const { rerender } = render(ui('Could not reach Station'));
+  const hide = { name: 'Hide until it changes' };
+  const again = {
+    name: 'Show again: Panes for Demo Project could not be refreshed',
+  };
+  fireEvent.click(screen.getByRole('button', hide));
+  expect(screen.queryByRole('button', hide)).toBeNull();
+  expect(screen.getByLabelText(again.name)).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Workspace panes' })).toBeTruthy();
+  rerender(ui('Station refused access'));
+  expect(screen.getByRole('button', hide)).toBeTruthy();
+  expect(screen.queryByLabelText(again.name)).toBeNull();
 });

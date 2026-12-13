@@ -1,0 +1,11 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Fix round 2: closeInternal runs the caller's last look inside the service queue and checks the attempt, and listInternal reports whether a launch's process is still alive. Checked the citing pages (terminal.md, module-map.md): terminal.md was edited; module-map.md names the service and the installer scope without describing the close.","inputs":["src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Fix round 2: closeInternal runs the caller's last look inside the service queue and checks the attempt, and listInternal reports whether a launch's process is still alive. Checked the citing pages (terminal.md, module-map.md): terminal.md was edited; module-map.md names the service and the installer scope without describing the close.","inputs":["src-server/services/terminal/terminal-sessions.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Fix round 2: closeInternal runs the caller's last look inside the service queue and checks the attempt, and listInternal reports whether a launch's process is still alive. Checked the citing pages (terminal.md, module-map.md): terminal.md was edited; module-map.md names the service and the installer scope without describing the close.","inputs":["src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

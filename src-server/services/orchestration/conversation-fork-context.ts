@@ -255,6 +255,8 @@ const snapshotSchema = z
     idempotencyKey: z.string().min(1).optional(),
     branchPointTurnId: z.string().min(1).optional(),
     sourceSessionId: z.string().min(1).optional(),
+    /** `side-chat` marks the fork as a side chat of its source; absent, an ordinary fork. */
+    relation: z.literal('side-chat').optional(),
     title: z.string(),
     createdAt: z.string(),
     copiedMessagesJson: z.string(),
@@ -305,6 +307,9 @@ function contextDigest(
         snapshot.createdAt,
         snapshot.copiedMessagesJson,
         snapshot.seedPinJson,
+        // Appended only when set, so a snapshot saved before the marker
+        // existed keeps the digest it was stored with.
+        ...(snapshot.relation ? [snapshot.relation] : []),
       ]),
     )
     .digest('hex');
@@ -693,8 +698,9 @@ export class ConversationForkContextModule {
     const reference = this.reference(id, scope);
     if (reference === undefined) {
       if (
-        store?.readConversationForkProvenance(id).forkedFrom?.continuation ===
-        'replay-seed'
+        // A side chat always has a saved context, so it never reaches here.
+        store?.readConversationForkProvenance(id, { includeSideChats: false })
+          .forkedFrom?.continuation === 'replay-seed'
       )
         throw new ConversationForkContextError(
           'This legacy fork has no verified saved context. Create a new fork explicitly.',

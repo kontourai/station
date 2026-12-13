@@ -1,0 +1,13 @@
+{
+  "revision": "9667323e90366498585e9649ebb7cd6bb4c1427c",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The test's SDK fixture gained one stub, useBoardAvailabilityQuery returning no data, because the project layout catalog now reads board availability. The invitation flow these dated captures show is unchanged; they remain evidence of that earlier change.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The test's SDK fixture gained one stub, useBoardAvailabilityQuery returning no data, because the project layout catalog now reads board availability. The invitation flow these dated captures show is unchanged; they remain evidence of that earlier change.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The test's SDK fixture gained one stub, useBoardAvailabilityQuery returning no data, because the project layout catalog now reads board availability. The invitation flow these dated captures show is unchanged; they remain evidence of that earlier change.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The test's SDK fixture gained one stub, useBoardAvailabilityQuery returning no data, because the project layout catalog now reads board availability. The invitation flow these dated captures show is unchanged; they remain evidence of that earlier change.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

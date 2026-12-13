@@ -152,9 +152,14 @@ test.describe('related panes from an installed plugin', () => {
         .click();
       const legacyHandle = await seedLegacyKeptPluginOpener(page);
       await page.reload();
-      await expect(
-        page.getByRole('article', { name: 'Weekly report' }),
-      ).toContainText('Seven days of work, summarised.');
+      const restoredReport = page.getByRole('article', {
+        name: 'Weekly report',
+        exact: true,
+      });
+      await expect(restoredReport).toBeVisible({ timeout: 30_000 });
+      await expect(restoredReport).toContainText(
+        'Seven days of work, summarised.',
+      );
       if (width === 390) {
         await expect(
           page.getByRole('button', { name: 'Back to Reports', exact: true }),

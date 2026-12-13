@@ -1,13 +1,19 @@
 import {
   type AgentConnectionView,
   type ConnectionReadinessEvidence,
+  type ConnectionSmokeEvidence,
+  type ConnectionSmokeFailureReason,
   connectionCheckOutranksSmoke,
   type Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import type { ReactNode } from 'react';
+import {
+  ACP_SLOW_DETAIL,
+  ACP_SLOW_LABEL,
+} from '../../components/acp-connections/utils';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
 import type { ProviderConnection, ProviderTypeOption } from './types';
-import './provider-status-dot.css';
+import { savedKeyIsUsed } from './utils';
 
 /**
  * The provider catalog is the one source of truth for provider choices and
@@ -15,117 +21,6 @@ import './provider-status-dot.css';
  * the server; catalog-only discovery cards explicitly carry no such
  * observation. Screens must not manufacture a setup state from booleans.
  */
-
-interface ProviderPreset {
-  id: string;
-  name: string;
-  desc: string;
-  type: string;
-  config: Record<string, string>;
-  icon?: string;
-}
-
-export const PROVIDER_PRESETS: ProviderPreset[] = [
-  {
-    id: 'openai',
-    name: 'OpenAI',
-    desc: 'GPT models · api.openai.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.openai.com/v1', apiKey: '' },
-    icon: 'brand:codex',
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    desc: 'Many models, one API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://openrouter.ai/api/v1', apiKey: '' },
-  },
-  {
-    id: 'groq',
-    name: 'Groq',
-    desc: 'Fast open-model inference',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.groq.com/openai/v1', apiKey: '' },
-  },
-  {
-    id: 'fireworks',
-    name: 'Fireworks AI',
-    desc: 'Open models · api.fireworks.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.fireworks.ai/inference/v1', apiKey: '' },
-  },
-  {
-    id: 'meta',
-    name: 'Meta',
-    desc: 'Muse Spark models · api.meta.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.meta.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'xai',
-    name: 'xAI',
-    desc: 'Grok models · api.x.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.x.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'mistral',
-    name: 'Mistral',
-    desc: 'Mistral models · api.mistral.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.mistral.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek',
-    desc: 'DeepSeek models · api.deepseek.com',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.deepseek.com/v1', apiKey: '' },
-  },
-  {
-    id: 'together',
-    name: 'Together AI',
-    desc: 'Open models · api.together.xyz',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.together.xyz/v1', apiKey: '' },
-  },
-  {
-    id: 'cerebras',
-    name: 'Cerebras',
-    desc: 'Fast open-model inference · api.cerebras.ai',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://api.cerebras.ai/v1', apiKey: '' },
-  },
-  {
-    id: 'vercel-gateway',
-    name: 'Vercel AI Gateway',
-    desc: 'Many models, one API key · ai-gateway.vercel.sh',
-    type: 'openai-compat',
-    config: { baseUrl: 'https://ai-gateway.vercel.sh/v1', apiKey: '' },
-  },
-  {
-    id: 'azure-foundry',
-    name: 'Azure AI Foundry',
-    desc: 'Your resource endpoint + /openai/v1',
-    type: 'openai-compat',
-    config: { baseUrl: '', apiKey: '' },
-  },
-  {
-    id: 'lmstudio',
-    name: 'LM Studio',
-    desc: 'Local models · no API key',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:1234/v1', apiKey: '' },
-  },
-  {
-    id: 'litellm',
-    name: 'LiteLLM',
-    desc: 'Self-hosted model router/proxy',
-    type: 'openai-compat',
-    config: { baseUrl: 'http://localhost:4000/v1', apiKey: '' },
-  },
-];
 
 function providerTypeIcon(children: ReactNode) {
   return (
@@ -204,50 +99,19 @@ export const PROVIDER_TYPES: ProviderTypeOption[] = [
   },
 ];
 
-const OPENAI_COMPATIBLE_PROVIDER_TYPE = PROVIDER_TYPES.find(
-  (option) => option.type === 'openai-compat',
-)!;
-
-type ModelProviderChoice = {
-  id: string;
-  type: string;
-  name: string;
-  desc: string;
-  config?: Record<string, string>;
-  icon?: string;
-};
-
-export const MODEL_PROVIDER_CHOICES: ModelProviderChoice[] = [
-  ...PROVIDER_PRESETS.map((preset) => ({
-    ...preset,
-    id: `preset:${preset.id}`,
-  })),
-  ...PROVIDER_TYPES.filter((option) => option.type !== 'openai-compat').map(
-    (option) => ({
-      id: `type:${option.type}`,
-      type: option.type,
-      name: option.name,
-      desc: option.desc,
-    }),
-  ),
-  {
-    id: 'type:openai-compat',
-    type: 'openai-compat',
-    name: OPENAI_COMPATIBLE_PROVIDER_TYPE.name,
-    desc: OPENAI_COMPATIBLE_PROVIDER_TYPE.desc,
-  },
-];
-
 export type ProviderReadiness =
   | 'Ready'
+  | typeof ACP_SLOW_LABEL
+  | 'Unavailable'
   | 'Sign in required'
   /** A key is pasted into this page -- there is no sign-in to perform. */
   | 'API key required'
   /** An ambient credential chain, configured outside Station entirely. */
   | 'Credentials required'
   | 'Found, not connected'
-  /** A catalogue engine whose command was not found on the host. */
+  /** An engine whose program was not found on the host. */
   | 'Not installed'
+  | 'Program not found'
   /**
    * The endpoint answered but exposes no usable model catalogue. Reachability
    * is proven; chat is not. Never Ready, never a refusal.
@@ -275,7 +139,7 @@ export type ProviderReadiness =
   | 'Disabled'
   | 'Unreachable';
 
-export type ProviderTone = 'ready' | 'warn' | 'error' | 'disabled';
+type ProviderTone = 'ready' | 'warn' | 'error' | 'disabled';
 
 type ProviderCatalogKind = 'model' | 'agent' | 'command';
 
@@ -287,6 +151,8 @@ interface ProviderCatalogInputBase {
   brand?: string;
   enabled: boolean;
   status: string;
+  acpProbeStatus?: { status: 'slow' | 'unavailable'; reason?: string };
+  addedBy?: 'station';
   href: string;
   prerequisites?: Prerequisite[];
   /** Provider-specific setup copy when no stronger readiness applies. */
@@ -298,6 +164,11 @@ interface ProviderCatalogInputBase {
    * this Station has never observed).
    */
   readinessEvidence?: ConnectionReadinessEvidence;
+  /**
+   * A model connection Station holds a key for. A refused key is replaced, so
+   * its fix reads "Update key"; a keyless connection has no key to update.
+   */
+  holdsKey?: boolean;
 }
 
 /**
@@ -364,12 +235,14 @@ function normalizeBrand(input: ProviderCatalogInput): string {
 }
 
 /**
- * What an unmet prerequisite is asking the user to DO. Four remedies, because
- * the four are performed in four different places: a sign-in runs the engine's
- * own login, a key is pasted into this page, an ambient credential chain is
- * configured outside Station entirely, and setup is everything else.
+ * The action that satisfies an unmet prerequisite.
  */
-type PrerequisiteRemedy = 'sign-in' | 'api-key' | 'credentials' | 'setup';
+type PrerequisiteRemedy =
+  | 'install'
+  | 'sign-in'
+  | 'api-key'
+  | 'credentials'
+  | 'setup';
 
 /**
  * Matched against `id` and `name` only, never `description`. Descriptions are
@@ -384,6 +257,7 @@ type PrerequisiteRemedy = 'sign-in' | 'api-key' | 'credentials' | 'setup';
 export function prerequisiteRemedy(
   prerequisite: Prerequisite,
 ): PrerequisiteRemedy {
+  if (prerequisite.id.endsWith('-cli')) return 'install';
   const subject = `${prerequisite.id} ${prerequisite.name}`;
   if (/api[\s-]?key/i.test(subject)) return 'api-key';
   if (/log[\s-]?in|sign[\s-]?in|auth/i.test(subject)) return 'sign-in';
@@ -428,8 +302,41 @@ export function blockingPrerequisite(
   // its prerequisites in dependency order -- a contract nothing enforces.
   return (
     unmet.find(
+      (prerequisite) => prerequisiteRemedy(prerequisite) === 'install',
+    ) ??
+    unmet.find(
       (prerequisite) => prerequisiteRemedy(prerequisite) === 'setup',
-    ) ?? unmet[0]
+    ) ??
+    unmet[0]
+  );
+}
+
+/** What a failed check says when it recorded no reason Station can show. */
+const SMOKE_FAILURE_WORDS: Partial<
+  Record<ConnectionSmokeFailureReason, string>
+> = {
+  'start-failed': "The engine didn't start.",
+  timeout: "The engine didn't answer in time.",
+  'turn-failed': "The engine couldn't finish a turn.",
+  'empty-response': 'The engine answered with nothing.',
+  'unexpected-response': "The engine's answer wasn't one Station could read.",
+};
+
+/** A recorded reason that reads as an error message, not as a sentence. */
+const TRANSPORT_TEXT =
+  /\b(?:ECONN\w*|ENOENT|EPIPE|ETIMEDOUT|EAI_AGAIN)\b|fetch failed|json-?rpc|stderr|^\s*[{[]|\bat\s.+:\d+:\d+|\w+Error:/i;
+
+/**
+ * Why the last connection check failed, in the words the check recorded.
+ * Text that reads as a transport error is never shown: the reason's code says
+ * it in Station's words instead.
+ */
+function smokeFailureDetail(smoke: ConnectionSmokeEvidence): string {
+  const reason = smoke.reason?.trim();
+  if (reason && !TRANSPORT_TEXT.test(reason)) return reason;
+  return (
+    (smoke.reasonCode && SMOKE_FAILURE_WORDS[smoke.reasonCode]) ||
+    "The last connection check didn't finish."
   );
 }
 
@@ -465,6 +372,11 @@ const REMEDY_PRESENTATION: Record<
   PrerequisiteRemedy,
   { readiness: ProviderReadiness; actionLabel: string; fallbackDetail: string }
 > = {
+  install: {
+    readiness: 'Not installed',
+    actionLabel: 'Install',
+    fallbackDetail: 'Install its program on the Station computer.',
+  },
   'sign-in': {
     readiness: 'Sign in required',
     actionLabel: 'Sign in',
@@ -505,7 +417,18 @@ export function resolveProviderPresentation(
 
   const blocker = blockingPrerequisite(prerequisites);
   if (blocker) {
-    const presentation = REMEDY_PRESENTATION[prerequisiteRemedy(blocker)];
+    const remedy = prerequisiteRemedy(blocker);
+    if (remedy === 'install' && blocker.status === 'error') {
+      return {
+        brand,
+        readiness: 'Check failed',
+        tone: 'error',
+        detail:
+          blocker.description?.trim() || 'The engine did not answer its check.',
+        actionLabel: 'Check connection',
+      };
+    }
+    const presentation = REMEDY_PRESENTATION[remedy];
     return {
       brand,
       readiness: presentation.readiness,
@@ -518,6 +441,19 @@ export function resolveProviderPresentation(
     };
   }
 
+  if (input.acpProbeStatus) {
+    const slow = input.acpProbeStatus.status === 'slow';
+    return {
+      brand,
+      readiness: slow ? ACP_SLOW_LABEL : 'Unavailable',
+      tone: slow ? 'warn' : 'error',
+      detail: slow
+        ? ACP_SLOW_DETAIL
+        : (input.acpProbeStatus.reason ?? 'The engine check failed.'),
+      actionLabel: 'Retry check',
+    };
+  }
+
   if (
     input.kind === 'agent' &&
     input.readinessEvidence?.smoke.status === 'failed' &&
@@ -527,8 +463,7 @@ export function resolveProviderPresentation(
       brand,
       readiness: 'Check failed',
       tone: 'error',
-      detail:
-        'The last connection check did not complete. Check your connection settings and try again.',
+      detail: smokeFailureDetail(input.readinessEvidence.smoke),
       actionLabel: 'Check connection',
     };
   }
@@ -616,7 +551,7 @@ export function resolveProviderPresentation(
           detail:
             evidence.summary ||
             'The last connection test was refused by the service.',
-          actionLabel: 'Fix and test again',
+          actionLabel: input.holdsKey ? 'Update key' : 'Fix and test again',
         };
       }
       /*
@@ -741,11 +676,6 @@ export function resolveProviderChoicePresentation(
   return { badge: presentation.readiness, detail: presentation.detail };
 }
 
-/**
- * How a saved model connection presents, for every place that lists one. The
- * list row and the summary card both read this, so they cannot disagree about
- * whether the same connection is ready.
- */
 /** The catalog input for a model connection; the one shape every reader uses. */
 export function modelCatalogInput(
   connection: ProviderConnection,
@@ -761,38 +691,8 @@ export function modelCatalogInput(
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }
       : {}),
+    ...(savedKeyIsUsed(connection) ? { holdsKey: true } : {}),
     setup: null,
     href: '',
   };
-}
-
-export function modelConnectionPresentation(
-  connection: ProviderConnection,
-): ProviderPresentation {
-  return resolveProviderPresentation(modelCatalogInput(connection));
-}
-
-/**
- * The status dot for a connection's tone. Decorative: the row states the
- * status in words. `row` is the list row's slightly larger size.
- */
-export function ProviderStatusDot({
-  tone,
-  row = false,
-}: {
-  tone: ProviderTone;
-  row?: boolean;
-}) {
-  const toneClass =
-    tone === 'ready'
-      ? ' provider-overview__dot--active'
-      : tone === 'disabled'
-        ? ''
-        : ` provider-overview__dot--${tone}`;
-  return (
-    <span
-      aria-hidden="true"
-      className={`provider-overview__dot${toneClass}${row ? ' provider-overview__dot--row' : ''}`}
-    />
-  );
 }

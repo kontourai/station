@@ -10,10 +10,10 @@ import {
   useReopenTaskOnOverviewMutation,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import { useMemo, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
+import { Count } from '../../components/Count';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
@@ -22,12 +22,14 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 import { errorText } from '../../utils/errorText';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { projectOverviewGroups } from './project-overview-model';
 import { useProjectOverviewPreview } from './projectOverviewPreview';
 import { ProjectPullRequestRollup } from './TaskPullRequestRollup';
 import { TASK_TONE } from './taskStatusPresentation';
 import { useTaskBoardModel } from './useTaskBoardModel';
 import './ProjectOverviewSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 /**
  * The checks line a pull request link carries, from the readiness the forge
@@ -121,7 +123,7 @@ function ProjectOverviewGroups({
       <section className="project-overview" aria-label="Tasks by next step">
         <ErrorState
           variant="compact"
-          title="Could not load Tasks"
+          title="Couldn't load Tasks"
           description={errorText(tasksError)}
           action={
             <Button onClick={() => void refetchTasks()}>Retry Tasks</Button>
@@ -229,8 +231,10 @@ function ProjectOverviewGroups({
         className={`project-overview__group project-overview__group--${group.id}`}
       >
         <h3 id={headingId} className="project-overview__heading">
-          {group.label}
-          <span className="project-overview__count">{group.total}</span>
+          {group.id === 'waiting_on_you'
+            ? WORK_STATUS_WORDS.needsYou
+            : group.label}
+          <Count value={group.total} className="project-overview__count" />
         </h3>
         <ul className="project-overview__rows" aria-labelledby={headingId}>
           {group.taskIds.map(renderRow)}
@@ -307,14 +311,11 @@ function ProjectOverviewRow({
         )}
       </button>
       <span className="project-overview__trailing">
-        <StatusBadge
-          tone={TASK_TONE[tone].badge}
-          status={
-            placement.note === 'not-queued'
-              ? `${placement.word} · Not queued`
-              : placement.word
-          }
-        />
+        <StatusChip tone={TASK_TONE[tone].badge}>
+          {placement.note === 'not-queued'
+            ? `${placement.word} · Not queued`
+            : placement.word}
+        </StatusChip>
         {pullRequest && (
           <button
             type="button"

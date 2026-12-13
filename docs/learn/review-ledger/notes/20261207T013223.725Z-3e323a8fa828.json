@@ -1,0 +1,9 @@
+{
+  "revision": "228000803e3b074905055f4dec9e12c5f11cac0b",
+
+  "notes": [
+    {"path":"deployment/telemetry/README.md","note":"Reviewed passive-signals instructions against the changed broker README and collector: public npm and published GitHub release metadata remain the inputs; optional GitHub-only authentication and draft exclusion preserve these claims. Companion storage, SQL qualification and publication claims are outside this change.","inputs":["deployment/telemetry/README.md","packages/telemetry-broker/README.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the changed hosted Worker deployment paragraph against live public/private reachability and authenticated daily reports. The Worker is deployed; reports do not establish complete installation coverage or packaged sender qualification. Existing exact private versus noisy weekly metric distinctions remain accurate against the broker and Worker sources.","inputs":["docs/guides/monitoring.md","packages/telemetry-broker/README.md"]}
+  ]
+}

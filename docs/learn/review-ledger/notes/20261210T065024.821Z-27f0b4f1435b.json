@@ -1,0 +1,7 @@
+{
+  "revision": "0773c4395937e22b8ff406645ea283027572a82c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Workspace path preview in StationPath and Project Settings. The Project-only rule keeps the preview on one line and preserves the full copied path. Chromium exercised the narrow and wide layouts and the deliberate wrapping fault.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "4cb2ae008c834b1920990fd54aa88d02dc238784",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the e2e coverage matrix's Automations row against the history spec: its Output presses now wait for the Chat dock's loading skeleton to be gone first, so a layout change at the dock's handoff cannot land between pointer-down and pointer-up. The journeys and assertions the row describes are unchanged. The rest of the page was not re-read.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage of the API reference that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. The component now shares its deep-link match with the schedule view, can leave its history notice to a host that draws it above the table, and takes the page's arrival stamp for focus; none of that touches the route or the output contract. The rest of the page was not re-read.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

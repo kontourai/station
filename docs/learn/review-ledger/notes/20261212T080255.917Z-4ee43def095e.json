@@ -1,0 +1,59 @@
+{
+  "revision": "88d13e588b2ab28a0b49c538ffd890686c84128d",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the Home and routed header entry points after deferring breadcrumbs. Home keeps the same controls. On Project and Settings routes the breadcrumb retains its location text during loading, then exposes the existing links and layout picker. Header interaction tests and real Chromium measurements covered both desktop and phone-width breadcrumbs.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the existing connection and error-copy contracts after co-locating the read adapters with describeStationFailure. The read failure and Station failure suites confirm the original retry, refusal and unavailable messages. The load path now shares a module.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the existing connection and error-copy contracts after co-locating the read adapters with describeStationFailure. The read failure and Station failure suites confirm the original retry, refusal and unavailable messages. The load path now shares a module.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the existing connection and error-copy contracts after co-locating the read adapters with describeStationFailure. The read failure and Station failure suites confirm the original retry, refusal and unavailable messages. The load path now shares a module.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the existing connection and error-copy contracts after co-locating the read adapters with describeStationFailure. The read failure and Station failure suites confirm the original retry, refusal and unavailable messages. The load path now shares a module.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the existing connection and error-copy contracts after co-locating the read adapters with describeStationFailure. The read failure and Station failure suites confirm the original retry, refusal and unavailable messages. The load path now shares a module.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the moved breadcrumb against the Header interaction tests and the two-theme, two-width Chromium cases. The code split keeps the same breadcrumb geometry, routes and mobile visibility.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the moved breadcrumb against the Header interaction tests and the two-theme, two-width Chromium cases. The code split keeps the same breadcrumb geometry, routes and mobile visibility.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the moved breadcrumb against the Header interaction tests and the two-theme, two-width Chromium cases. The code split keeps the same breadcrumb geometry, routes and mobile visibility.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the moved breadcrumb against the Header interaction tests and the two-theme, two-width Chromium cases. The code split keeps the same breadcrumb geometry, routes and mobile visibility.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d5700924281207f824429cf9a0a224df17254000",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the credential-free Corpus bundle from canonical Markdown and checked it with docs:mcp:check. The generated bundle includes the updated workspace checkpoint guide.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

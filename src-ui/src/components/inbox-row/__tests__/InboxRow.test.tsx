@@ -20,6 +20,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FOLD_FIXTURES,
@@ -31,11 +32,12 @@ import {
   type HomeWorkItem,
 } from '../../../views/home/home-view-model';
 import { buildWorkFacts, type WorkFacts } from '../../../views/home/work-facts';
-import { workStatus } from '../../../views/home/work-status';
+import { workStatus, workStatusText } from '../../../views/home/work-status';
 import {
   CONVERSATION_REFERENCE_DRAG_TYPE,
   draggedConversationReference,
   publishReferenceableConversations,
+  type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
 import { InboxGroupList, InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import {
@@ -43,7 +45,7 @@ import {
   undoLatestAction,
 } from '../../undo/UndoableActionShortcut';
 import { inboxRowChips } from '../inbox-row-chips';
-import { snoozeChoices } from '../snooze-presets';
+import * as snoozePresets from '../snooze-presets';
 
 // The details sheet's on-demand reads (git, pull requests, basis) need a
 // connection scope; with none they stay disabled, which is all these tests
@@ -178,16 +180,6 @@ function describedText(): string {
     .join(' ');
 }
 
-const SILENCE = {
-  lastProgressEventAt: '2026-09-30T09:55:15.000Z',
-  progressSilence: {
-    detectedAt: '2026-09-30T10:00:15.000Z',
-    windowMs: 300_000,
-    silentSinceEventAt: '2026-09-30T09:55:15.000Z',
-    provider: 'claude',
-  },
-} satisfies OrchestrationSessionSummary['turnProgress'];
-
 const FAILED = {
   lifecycleState: 'failed',
   hasActiveTurn: false,
@@ -233,7 +225,9 @@ describe('the row says exactly what the ladder says', () => {
     const row = rowFor(over);
     renderRow(row);
     const status = workStatus(row.item, NOW, row.facts);
-    expect(statusText()).toBe(status.line);
+    expect(statusText()).toBe(
+      status.rung === 'running' ? workStatusText(status) : status.line,
+    );
     const element = screen.getByTestId('inbox-row');
     expect(element.dataset.statusRung).toBe(status.rung);
     expect(element.dataset.lane).toBe(status.lane);
@@ -241,7 +235,14 @@ describe('the row says exactly what the ladder says', () => {
 
   it('without its facts a row says only what its label says', () => {
     renderRow({ item: rowFor().item, facts: undefined });
-    expect(statusText()).toBe('Running');
+    expect(statusText()).toBe('Working');
+  });
+
+  it('draws a square for a canceled row', () => {
+    renderRow(rowFor({ lifecycleState: 'canceled' }));
+    expect(statusText()).toBe('Canceled');
+    const icon = screen.getByTestId('inbox-row-status').querySelector('svg');
+    expect(icon?.querySelector('path')?.getAttribute('d')).toBe('M4 4h8v8H4z');
   });
 
   it('a needs-approval row shows the status and opens the chat; it offers no inline decision', () => {
@@ -252,7 +253,7 @@ describe('the row says exactly what the ladder says', () => {
       pendingReview: true,
     });
     renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
-    expect(statusText()).toBe('Needs approval');
+    expect(statusText()).toBe('Needs you');
     expect(screen.queryByRole('button', { name: /approve|deny/i })).toBeNull();
     screen
       .getByRole('button', { name: /^Migrate sessions table.*station/ })
@@ -292,8 +293,26 @@ describe('the row says exactly what the ladder says', () => {
     expect(healthyTone).toBe('active');
     healthy.unmount();
 
-    renderRow(rowFor({ turnProgress: SILENCE }));
-    expect(statusText()).toBe('No progress · Bash · 6m 0s');
+    const now = Date.parse('2026-09-30T10:06:05.000Z');
+    vi.setSystemTime(now);
+    const quiet = FOLD_FIXTURES.silentRun.summary;
+    const activity = quiet.conversationActivity;
+    if (!activity?.openTurn) throw new Error('Expected the quiet turn start');
+    renderRow(
+      rowFor({
+        ...quiet,
+        conversationActivity: {
+          ...activity,
+          openTurn: {
+            ...activity.openTurn,
+            startedAt: '2026-09-30T09:59:03.000Z',
+          },
+        },
+      }),
+      { now },
+    );
+    expect(statusText()).toBe('No progress');
+    expect(screen.getByText('7m · quiet 6m')).toBeTruthy();
     expect(screen.getByTestId('inbox-row-status').dataset.tone).toBe('caution');
     expect(glyphPath()).toBeTruthy();
     expect(glyphPath()).not.toBe(healthyGlyph);
@@ -303,30 +322,28 @@ describe('the row says exactly what the ladder says', () => {
 });
 
 describe('what a screen reader and a ticking clock each get', () => {
-  it('names the visible status once and describes the coarse duration', () => {
+  it('names the visible status and describes the compact running duration', () => {
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
-    // The per-second number is hidden from the description; a duration that
-    // only moves with the host's clock stands in for it.
+    expect(statusText()).toBe('Working · Bash');
+    expect(screen.getByText('1m').getAttribute('aria-hidden')).toBe('true');
     expect(
       screen.getByRole('button', {
-        name: /^Migrate sessions table.*Running · Bash.*station/,
-        description: /^for about 1 minute$/,
+        name: /^Migrate sessions table.*Working · Bash.*station/,
+        description: 'Running for 1 minute',
       }),
     ).toBeTruthy();
-    expect(describedText()).toBe('for about 1 minute');
   });
 
-  it('ticks once a second', () => {
+  it('updates the time slot at the next elapsed minute', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     renderRow(rowFor());
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
+    expect(screen.getByText('1m')).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(48_000);
     });
     // 72s + 48s: the shared clock moved the duration to the next minute.
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
   });
 
   it('shows the real elapsed time even when the list clock is 30s stale', () => {
@@ -335,11 +352,11 @@ describe('what a screen reader and a ticking clock each get', () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
     renderRow(rowFor(), { now: NOW - 30_000 });
-    expect(statusText()).toBe('Running · Bash · 1m 12s');
+    expect(screen.getByText('1m')).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(48_000);
     });
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
   });
 
   it('a host re-rendering with a fresh now does not restart the ticker', () => {
@@ -366,7 +383,7 @@ describe('what a screen reader and a ticking clock each get', () => {
       </QueryClientProvider>,
     );
     expect(setIntervalSpy.mock.calls.length).toBe(started);
-    expect(statusText()).toBe('Running · Bash · 2m 0s');
+    expect(screen.getByText('2m')).toBeTruthy();
     setIntervalSpy.mockRestore();
   });
 
@@ -434,6 +451,31 @@ describe('a reason is readable in full on every surface', () => {
     expect(describedText()).toBe(FAILED.terminalAttribution.detail);
   });
 
+  it('a chat that runs in a folder names the folder, with a folder mark, so it never reads as a project', () => {
+    const { container } = renderRow(
+      rowFor({ projectSlug: undefined, cwd: '/work/notes-folder' }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'notes-folder',
+    );
+    expect(container.querySelector('.inbox-row__folder-glyph')).not.toBeNull();
+    expect(container.textContent).not.toContain('Directory');
+  });
+
+  it('a folder Station made for the chat reads Chat workspace, never its hash path', () => {
+    const { container } = renderRow(
+      rowFor({
+        projectSlug: undefined,
+        cwd: '/station-home/scratch/7d4a21fd9c0e4b1a',
+        cwdManagedWorkspace: true,
+      }),
+    );
+    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
+      'Chat workspace',
+    );
+    expect(container.textContent).not.toContain('7d4a21fd');
+  });
+
   it('touch chrome opens the card as a sheet holding every fact the row leaves off', async () => {
     const row = rowFor({
       ...FAILED,
@@ -455,7 +497,9 @@ describe('a reason is readable in full on every surface', () => {
     // The whole reason, the model and the folder.
     expect(sheet.textContent).toContain(FAILED.terminalAttribution.detail);
     expect(sheet.textContent).toContain(row.item.modelLabel);
-    expect(sheet.textContent).toContain('…/kontourai/station');
+    // The folder by its own name, not a shortened path.
+    expect(sheet.textContent).toContain('station');
+    expect(sheet.textContent).not.toContain('…/');
     expect(sheet.textContent).toContain('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(screen.queryByTestId('inbox-row-details')).toBeNull();
@@ -510,6 +554,29 @@ describe('a reason is readable in full on every surface', () => {
 });
 
 describe('the chip line exists only when a chip does', () => {
+  it('a finished row another agent messaged names the sender until it is read', () => {
+    const base = rowFor();
+    const fromAgent = (unread: boolean): Row => ({
+      ...base,
+      item: {
+        ...base.item,
+        lifecycleLabel: 'Completed',
+        receivedAgentMessage: 'From Codex',
+        unread,
+      },
+    });
+    const { unmount } = renderRow(fromAgent(true));
+    expect(
+      [...document.querySelectorAll('.inbox-row__chip')].map((chip) => [
+        chip.getAttribute('data-chip'),
+        chip.textContent?.trim(),
+      ]),
+    ).toEqual([['agent-message', 'From Codex']]);
+    unmount();
+    renderRow(fromAgent(false));
+    expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
+  });
+
   it('renders no chip line for a row with no chip facts', () => {
     renderRow(rowFor());
     expect(screen.queryByTestId('inbox-row-chips')).toBeNull();
@@ -583,13 +650,51 @@ describe('the chip line exists only when a chip does', () => {
 
   it('the chip derivation, fact by fact', () => {
     expect(inboxRowChips({})).toEqual([]);
-    expect(inboxRowChips({ receivedAgentMessage: true })).toEqual([
-      { kind: 'agent-message', label: 'Agent message' },
+    expect(inboxRowChips({ receivedAgentMessage: 'From Codex' })).toEqual([
+      { kind: 'agent-message', label: 'From Codex' },
     ]);
     expect(inboxRowChips({}, { isWoken: false })).toEqual([]);
     expect(inboxRowChips({ environmentLabel: 'box' })).toEqual([
       { kind: 'remote', label: 'Station: box' },
     ]);
+  });
+});
+
+describe('the agent-message chip names the sender while it needs a look', () => {
+  const fromCodex = { receivedAgentMessage: 'From Codex' } as const;
+  const agentChip = { kind: 'agent-message', label: 'From Codex' };
+
+  it('shows on live work, whatever the read state', () => {
+    for (const lifecycleLabel of [
+      'Running',
+      'Needs attention',
+      'Ready',
+    ] as const)
+      expect(inboxRowChips({ ...fromCodex, lifecycleLabel })).toEqual([
+        agentChip,
+      ]);
+  });
+
+  it('shows on finished work the person has not read', () => {
+    for (const lifecycleLabel of ['Completed', 'Failed', 'Stopped'] as const)
+      expect(
+        inboxRowChips({ ...fromCodex, lifecycleLabel }, { unread: true }),
+      ).toEqual([agentChip]);
+  });
+
+  it('drops from finished work once read, so a Done row keeps one line', () => {
+    for (const lifecycleLabel of ['Completed', 'Failed', 'Stopped'] as const) {
+      expect(inboxRowChips({ ...fromCodex, lifecycleLabel })).toEqual([]);
+      expect(
+        inboxRowChips({ ...fromCodex, lifecycleLabel }, { unread: false }),
+      ).toEqual([]);
+    }
+  });
+
+  it('never shows for input a person sent', () => {
+    expect(
+      inboxRowChips({ lifecycleLabel: 'Running' }, { unread: true }),
+    ).toEqual([]);
   });
 });
 
@@ -673,6 +778,40 @@ describe('two sizes and two chromes', () => {
     );
   });
 
+  it.each(['hover', 'touch'] as const)(
+    '%s chrome builds snooze choices only when its actions open',
+    (chrome) => {
+      const buildChoices = vi.spyOn(snoozePresets, 'snoozeChoices');
+      const firstChoiceDate = new Date(NOW + 60 * 60_000);
+      const firstChoiceDay =
+        firstChoiceDate.toDateString() === new Date(NOW).toDateString()
+          ? ''
+          : 'tomorrow ';
+      const firstChoiceTime = firstChoiceDate.toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      try {
+        renderRow(rowFor(), { chrome, hoverCard: true, onSnoozeWake: vi.fn() });
+        expect(buildChoices).not.toHaveBeenCalled();
+        fireEvent.click(
+          screen.getByRole('button', {
+            name:
+              chrome === 'hover'
+                ? 'Actions for Migrate sessions table'
+                : 'Snooze Migrate sessions table',
+          }),
+        );
+        expect(
+          screen.getByRole('menuitem', { name: /^In 1 hour,/ }).textContent,
+        ).toBe(`In 1 hour, ${firstChoiceDay}${firstChoiceTime}`);
+        expect(buildChoices).toHaveBeenCalledWith(NOW);
+      } finally {
+        buildChoices.mockRestore();
+      }
+    },
+  );
+
   it('hover chrome puts the row actions behind one ⋯ menu, in the one order', () => {
     const row = rowFor({ hasActiveTurn: false });
     const onActivate = vi.fn();
@@ -699,10 +838,10 @@ describe('two sizes and two chromes', () => {
     ).toEqual([
       'Open chat',
       'Mark done',
-      ...snoozeChoices(NOW).map((choice) => choice.label),
+      ...snoozePresets.snoozeChoices(NOW).map((choice) => choice.label),
     ]);
     // Each snooze choice says the time it ends.
-    const [first] = snoozeChoices(NOW);
+    const [first] = snoozePresets.snoozeChoices(NOW);
     expect(
       within(menu).getByRole('menuitem', {
         name: new RegExp(`^${first.label},`),
@@ -822,7 +961,7 @@ describe('shared inbox actions', () => {
       {},
       { timeout: 8000 },
     );
-    const [first] = snoozeChoices(NOW);
+    const [first] = snoozePresets.snoozeChoices(NOW);
     fireEvent.click(
       within(actions).getByRole('button', {
         name: new RegExp(`^${first.label},`),
@@ -1339,7 +1478,9 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
       ),
     ).toEqual([
       ['Open chat'],
-      snoozeChoices(NOW).map((choice) => `${choice.label}, ${choice.hint}`),
+      snoozePresets
+        .snoozeChoices(NOW)
+        .map((choice) => `${choice.label}, ${choice.hint}`),
       ['Discard draft'],
     ]);
     expect(
@@ -1358,7 +1499,7 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
     expect(discard.className).toContain('action-overflow__row--danger');
     // A preset goes through the sheet: closes it, hands over the trigger.
     const details = screen.getByRole('button', { name: /^Details for/ });
-    const last = snoozeChoices(NOW).at(-1)!;
+    const last = snoozePresets.snoozeChoices(NOW).at(-1)!;
     fireEvent.click(
       within(menu).getByRole('button', { name: new RegExp(`^${last.label},`) }),
     );
@@ -1375,19 +1516,20 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
     ).toBeNull();
   });
 
-  it('opens on the dialog layer when its row sits inside a dialog-layer host, and as a popover otherwise', async () => {
+  it('opens above a dialog-layer host that holds its row, and on the plain popover layer otherwise', async () => {
     // A popover-layer sheet opened from the mobile task switcher (a dialog)
-    // would paint UNDER the switcher. The layer follows the host's computed
-    // layer, not which host it is.
+    // would paint UNDER the switcher. The shared surface raises it above the
+    // host's computed layer, whichever host that is.
     document.documentElement.style.setProperty(
       '--layer-surface-popover',
       '9250',
     );
-    const layerOf = () =>
+    const overlayOf = () =>
       screen
         .getByTestId('inbox-row-details')
-        .closest('.responsive-surface-overlay')
-        ?.getAttribute('data-responsive-layer');
+        .closest<HTMLElement>('.responsive-surface-overlay');
+    const raisedLayerOf = () =>
+      overlayOf()?.style.getPropertyValue('--responsive-host-raised-layer');
     try {
       const inDialog = render(
         <div style={{ position: 'fixed', zIndex: 10000 }}>
@@ -1404,25 +1546,44 @@ describe('the Details sheet’s actions are a menu list, never a row of buttons'
         </div>,
       );
       await openSheet();
-      expect(layerOf()).toBe('dialog');
+      expect(overlayOf()?.getAttribute('data-responsive-layer')).toBe(
+        'popover',
+      );
+      expect(raisedLayerOf()).toBe('10001');
       inDialog.unmount();
 
       renderRow(rowFor(), { chrome: 'touch', hoverCard: true });
       await openSheet();
-      expect(layerOf()).toBe('popover');
+      expect(overlayOf()?.getAttribute('data-responsive-layer')).toBe(
+        'popover',
+      );
+      expect(raisedLayerOf()).toBe('');
     } finally {
       document.documentElement.style.removeProperty('--layer-surface-popover');
     }
   });
 });
 
+function EligibilityPublisher({
+  inventory,
+}: {
+  inventory: ReferenceableConversations;
+}) {
+  useEffect(() => publishReferenceableConversations(inventory), [inventory]);
+  return null;
+}
+
 describe('#3159: a row whose conversation may be referenced is a drag source', () => {
   const scope = { apiBase: 'http://station.test' };
-  afterEach(() => publishReferenceableConversations(null));
+  let releaseEligibility: (() => void) | undefined;
+  afterEach(() => {
+    releaseEligibility?.();
+    releaseEligibility = undefined;
+  });
 
   it('drags its conversation, from its Station, onto a composer', () => {
     const row = rowFor();
-    publishReferenceableConversations({
+    releaseEligibility = publishReferenceableConversations({
       apiBase: scope.apiBase,
       ids: new Set([row.item.id]),
     });
@@ -1449,7 +1610,7 @@ describe('#3159: a row whose conversation may be referenced is a drag source', (
 
   it('is not draggable when the inventory does not mark it referenceable', () => {
     const row = rowFor();
-    publishReferenceableConversations({
+    releaseEligibility = publishReferenceableConversations({
       apiBase: scope.apiBase,
       ids: new Set(['another-conversation']),
     });
@@ -1459,6 +1620,27 @@ describe('#3159: a row whose conversation may be referenced is a drag source', (
         .getByRole('button', { name: new RegExp(row.item.title) })
         .hasAttribute('draggable'),
     ).toBe(false);
+  });
+
+  it('keeps the surviving pane’s drag eligibility and removes it when the final pane closes', () => {
+    const row = rowFor();
+    const inventory = { apiBase: scope.apiBase, ids: new Set([row.item.id]) };
+    const dock = render(<EligibilityPublisher inventory={inventory} />);
+    renderRow(row);
+    const button = screen.getByRole('button', {
+      name: new RegExp(row.item.title),
+    });
+    expect(button.draggable).toBe(true);
+
+    const fullscreen = render(
+      <EligibilityPublisher inventory={{ ...inventory, ids: new Set() }} />,
+    );
+    expect(button.draggable).toBe(false);
+    fullscreen.unmount();
+    expect(button.draggable).toBe(true);
+
+    dock.unmount();
+    expect(button.draggable).toBe(false);
   });
 });
 
@@ -1612,7 +1794,7 @@ it('renders the answer rung for an input request after server projection', () =>
       pendingReview: false,
     }),
   );
-  expect(statusText()).toBe('Needs input');
+  expect(statusText()).toBe('Needs you');
 });
 
 describe('a collapsed inbox section that holds the open chat', () => {

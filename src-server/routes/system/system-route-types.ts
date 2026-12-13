@@ -7,6 +7,7 @@ import type { ServerEventName } from '@kontourai/station-contracts/runtime-event
 import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import type {
   HomeRecoveryDisclosure,
+  HostResourceSnapshot,
   ServerUpdateRunningTurns,
 } from '@kontourai/station-contracts/system-status';
 import type { TerminalCapability } from '@kontourai/station-shared/terminal-capability';
@@ -18,9 +19,15 @@ import type { RuntimeResourcePostureProbe } from '../../services/infra/resource-
 import type { ServerUpdateCoordinator } from '../../services/server-update/server-update-coordinator.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import type { BootHistoryRecord } from './boot-history.js';
+import type { StatusDiscovery } from './system-status-routes.js';
 import type { WorkloadRouteDeps } from './workload-routes.js';
 
 export interface SystemStatusDeps {
+  /**
+   * The host's one engine discovery, shared with the routes that ask it to look
+   * again. Absent, the status routes keep their own.
+   */
+  discovery?: StatusDiscovery;
   /** Workload budget routes; absent leaves them unmounted (404). */
   workload?: WorkloadRouteDeps;
   /**
@@ -64,11 +71,13 @@ export interface SystemStatusDeps {
    * legitimately falls back to the existential question.
    */
   resolveManagedChatBinding?: () => ManagedChatBinding;
-  checkOllamaAvailability?: () => Promise<boolean>;
+  checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   getAppConfig: () => {
     region?: string;
     defaultModel: string;
     runtime?: string;
+    /** The name the operator saved for this Station, when there is one. */
+    stationName?: string;
   };
   /**
    * Deployment/distribution facts, distinct from Station's static handshake
@@ -145,6 +154,7 @@ export interface SystemStatusDeps {
    * 503 on the read route instead of a fabricated healthy reading.
    */
   resourcePosture?: RuntimeResourcePostureProbe;
+  stationStorage?: () => Promise<HostResourceSnapshot['storage']>;
   /**
    * The terminal surface's live PTY capability (#1244), wired to the
    * runtime PTY adapter's `probeCapability()`. Optional so older route hosts keep

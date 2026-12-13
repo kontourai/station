@@ -9,7 +9,7 @@
 }
 
 /* #4694: the visible command palette entry. A field-shaped pill on wider
-   screens; on a phone it is one more 44px toolbar glyph (chat.css lifts
+   screens; on a phone it is one more 44px toolbar glyph (control-surfaces.css lifts
    `.app-toolbar__icon-btn` to the touch floor). */
 .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
   display: inline-flex;

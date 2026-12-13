@@ -275,6 +275,7 @@ describe.skipIf(!chromiumAvailable)('channel colours painted as text', () => {
     browser = await chromium.launch();
     css = [
       '../index.css',
+      '../components/Tag.css',
       '../components/project-sidebar/ProjectSidebar.css',
       '../components/readiness/ReadinessPanel.css',
       '../components/trust/TrustPanel.css',

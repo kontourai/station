@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -431,7 +430,6 @@ async function openRuntimeSession(
       .locator('#chat-dock')
       .getByRole('button', { name: 'New chat', exact: true }),
   ).toBeVisible({ timeout: 15_000 });
-  await dismissSetupLauncher(page);
   await page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
@@ -464,9 +462,9 @@ async function openRuntimeSession(
     .fill(firstMessage);
   await composer.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('button', { name: 'Earlier' }).click();
   const selectedChat = page
     .getByRole('complementary', { name: 'Chats' })
+    .getByRole('region', { name: 'Working', exact: true })
     .locator('button[aria-current="true"]');
   await expect(selectedChat).toBeVisible();
   // A hover row draws the runtime as its mark, named in the mark's tooltip;
@@ -507,19 +505,28 @@ test.describe('Built-in runtime chat workflows', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
-
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const browse = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('button', { name: 'Browse all conversations', exact: true });
+    await expect(browse).toBeVisible({ timeout: 15_000 });
+    await browse.click();
     await expect(page.locator('.conversation-history')).toContainText(
       'Claude history',
     );
     await page
-      .locator('.session-item__content', { hasText: 'Claude history' })
+      .getByRole('button', {
+        name: 'Open conversation Claude history',
+        exact: true,
+      })
       .click();
-    await page.getByRole('button', { name: 'Earlier' }).click();
+    const reopened = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('button', {
+        name: /^Claude history default Claude Runtime Idle .+$/,
+      });
+    await expect(reopened).toBeVisible();
+    await expect(reopened).toHaveAttribute('aria-current', 'true');
 
     await expect(
       page
@@ -538,19 +545,28 @@ test.describe('Built-in runtime chat workflows', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', { name: 'History', exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-    await dismissSetupLauncher(page);
-
-    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const browse = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('button', { name: 'Browse all conversations', exact: true });
+    await expect(browse).toBeVisible({ timeout: 15_000 });
+    await browse.click();
     await expect(page.locator('.conversation-history')).toContainText(
       'Codex history',
     );
     await page
-      .locator('.session-item__content', { hasText: 'Codex history' })
+      .getByRole('button', {
+        name: 'Open conversation Codex history',
+        exact: true,
+      })
       .click();
-    await page.getByRole('button', { name: 'Earlier' }).click();
+    const reopened = page
+      .getByRole('complementary', { name: 'Chats', exact: true })
+      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('button', {
+        name: /^Codex history default Codex Runtime Idle .+$/,
+      });
+    await expect(reopened).toBeVisible();
+    await expect(reopened).toHaveAttribute('aria-current', 'true');
 
     await expect(
       page
@@ -935,7 +951,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
     const approvalQueue = page.getByRole('button', {
-      name: 'Needs approval — show the request',
+      name: 'Needs you — show the request',
     });
     await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
     const approvalPanel = page.getByTestId('approval-queue-panel');

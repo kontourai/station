@@ -1,0 +1,39 @@
+{
+  "revision": "b1cd98a8fa8708f9de4f8530f18ca9eb071c22fc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the development guide landing change against the module map. The runner retry lives in repository automation and leaves the application boundaries intact.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the development guide delta. The new iOS dequeue guidance leaves the linked Linux workload budgets and supervisor behavior intact.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the actionlint change against the delegation boundary. The reviewed landing-workflow digest and dequeue FIFO rule apply to GitHub jobs.","inputs":["docs/guides/delegation-attempt-claims.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the landing automation authority against the base-policy and candidate-token guidance. The enqueue receipt job has no token permissions. Dequeue still loads trusted policy and reads check and status evidence, with queue writes using the existing app.","inputs":["docs/guides/dependency-security.md","scripts/actionlint-gate.mjs","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the iOS runner-acquisition retry against the trusted landing workflow, the dequeue command and its loopback fixtures. The guide describes the exact human-enqueued head, required evidence, busy-queue fallback and two attempts. Hosted retry remains unverified.","inputs":["docs/guides/development.md",".github/workflows/landing-automation.yml","scripts/merge-queue-dequeue.mjs","scripts/__tests__/merge-queue-dequeue.test.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the actionlint change against the transfer guidance. The reviewed credential and FIFO changes are limited to merge-queue reporting and leave transfer authority intact.","inputs":["docs/guides/home-transfer-controller.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Verified that build-ios.yml matches main and the required iOS check still runs on the queued candidate. The new landing paragraph describes the separate dequeue retry and diagnostic fallback, as exercised by the command fixtures.","inputs":["docs/guides/mobile-release.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked that the human-enqueue receipt and dequeue jobs use GitHub-hosted runners. The actionlint compatibility change concerns FIFO within the dequeue job and leaves persistent runner routing intact.","inputs":["docs/guides/private-runner-partition.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the actionlint delta against product-law execution and evidence. The new credential and FIFO policy applies to the trusted landing workflow.","inputs":["docs/guides/product-law-authoring.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the landing and actionlint delta against release-ring and attribution claims. The change applies to merge-queue retries and leaves the release and author-telemetry workflow policies intact.","inputs":["docs/guides/release-rings.md",".github/workflows/build-ios.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the landing workflow, retention of failure and conflict reports, repository-wide FIFO group, and exact-head retry against the dequeue command and focused workflow and API fixtures. The retry writes its attempt marker before calling GitHub and updates the visible result.","inputs":["docs/guides/releasing.md",".github/workflows/landing-automation.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/actionlint-gate.mjs","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the actionlint and landing workflow changes against the tooling and repository navigation descriptions. The owners are the existing workflow and scripts directories.","inputs":["docs/guides/repository-layout.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the development guide and actionlint deltas against the inventory and CI evidence rules. The new enqueue receipt records queue intent, and candidate verification still belongs to the existing required iOS job.","inputs":["docs/guides/testing.md","docs/guides/development.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/actionlint-gate.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked that the landing approval digest and FIFO compatibility changes are separate from Work Board authority and projection.","inputs":["docs/guides/work-board-security.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the landing actionlint changes against the package and install guide. The workspace graph, verified pnpm policy, and dependency lifecycle retain their existing behavior.","inputs":["docs/guides/workspace-packages.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the development guide delta against the shared package README. The iOS landing change does not change its linked Linux workload budget guidance.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the linked development guide change. The iOS dequeue policy is separate from server lifecycle, security, and testing instructions.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

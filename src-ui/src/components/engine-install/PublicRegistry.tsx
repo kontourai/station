@@ -1,8 +1,8 @@
 /**
- * The public agent registry's part of the Add engine catalogue: where the
- * listing came from and how fresh it is, each listed engine's publisher,
- * version and availability, and an added engine's "the registry lists
- * something else now" notice. Nothing here changes a saved connection.
+ * The public agent registry's part of Add engine: where the listing came from
+ * and how fresh it is, a listed engine's provenance on its confirm step, and
+ * an added engine's "the registry lists something else now" notice. Nothing
+ * here changes a saved connection.
  */
 
 import type {
@@ -10,17 +10,15 @@ import type {
   ACPPublicRegistryListing,
   ACPPublicRegistrySourceStatus,
 } from '@kontourai/station-contracts/acp';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   refreshACPPublicRegistrySource,
   useACPConnectionRegistry,
-  useACPPublicRegistrySource,
 } from '../../hooks/useACPConnections';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import { Button } from '../Button';
-import { RegistryEntryInstallHint } from './RegistryEntryInstallHint';
-import { registryEntryDiscovery } from './registryEntryDiscovery';
+import { DisclosureToggle } from '../DisclosureToggle';
 import './PublicRegistry.css';
 
 /**
@@ -79,12 +77,18 @@ function publicRegistrySourceSentence(
 /** How often the line re-reads the status while a download is running. */
 const REFRESHING_POLL_MS = 2_000;
 
-function PublicRegistrySourceLine({
+/**
+ * One quiet line under the registry's list: how fresh the list is, or that
+ * reading it failed, and the button that asks Station to check again.
+ */
+export function PublicRegistrySourceLine({
   status,
   refetch,
+  className,
 }: {
   status: ACPPublicRegistrySourceStatus;
   refetch: () => unknown;
+  className?: string;
 }) {
   const { refetch: refetchEntries } = useACPConnectionRegistry() as {
     refetch: () => unknown;
@@ -102,11 +106,19 @@ function PublicRegistrySourceLine({
     return () => clearTimeout(timer);
   }, [status, refetch, refetchEntries]);
   return (
-    <div className="public-registry__source" role="status">
+    <div
+      className={
+        className
+          ? `public-registry__source ${className}`
+          : 'public-registry__source'
+      }
+      role="status"
+    >
       <span>{publicRegistrySourceSentence(status, Date.now())}</span>
       <Button
         size="sm"
-        variant="secondary"
+        variant="ghost"
+        tone="link"
         disabled={checking || status.refreshing}
         onClick={() => {
           setChecking(true);
@@ -134,7 +146,7 @@ function PublicRegistrySourceLine({
 }
 
 /** Publisher, version and licence, as the registry states them. */
-export function PublicRegistryFacts({
+function PublicRegistryFacts({
   listing,
 }: {
   listing: ACPPublicRegistryListing;
@@ -163,157 +175,97 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-/** Everything the listing says, open for an entry that cannot connect too. */
-function PublicRegistryDetails({
+/**
+ * Where a listing came from, on the confirm step of every registry engine,
+ * installed or not: who lists it, what connecting runs, and, closed, the rest
+ * of what the registry says about it.
+ */
+export function PublicRegistryProvenance({
   entry,
-  listing,
 }: {
   entry: ACPConnectionRegistryEntry;
-  listing: ACPPublicRegistryListing;
 }) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const listing =
+    entry.source === 'registry' ? entry.publicRegistry : undefined;
+  if (!listing) return null;
+  const launch = listing.hostLaunch;
   return (
-    <details className="public-registry__details">
-      <summary>About this listing</summary>
-      <dl>
-        <dt>Registry id</dt>
-        <dd>{listing.id}</dd>
-        <dt>Ways it is distributed</dt>
-        <dd>{listing.distributions.join(', ')}</dd>
-        {listing.binaryPlatforms.length > 0 ? (
-          <>
-            <dt>Builds for</dt>
-            <dd>{listing.binaryPlatforms.join(', ')}</dd>
-          </>
-        ) : null}
-        {listing.packages?.map((pkg) => (
-          <div key={`${pkg.kind}:${pkg.package}`}>
-            <dt>Package ({pkg.kind})</dt>
-            <dd>
-              <code>{pkg.package}</code>
-            </dd>
-          </div>
-        ))}
-        {listing.hostLaunch ? (
-          <>
-            <dt>Connecting runs</dt>
-            <dd>
-              <code>{publicRegistryCommandLine(listing.hostLaunch)}</code>
-            </dd>
-          </>
-        ) : null}
-        {listing.recommendedEnv ? (
-          <>
-            <dt>Settings the registry recommends</dt>
-            <dd>
-              {Object.entries(listing.recommendedEnv)
-                .map(([name, value]) => `${name}=${value}`)
-                .join(', ')}{' '}
-              (Station does not apply these.)
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      <div className="public-registry__links">
-        {listing.websiteUrl ? (
-          <ExternalLink href={listing.websiteUrl}>
-            {`${entry.name} website (${linkHost(listing.websiteUrl)})`}
-          </ExternalLink>
-        ) : null}
-        {listing.repositoryUrl ? (
-          <ExternalLink href={listing.repositoryUrl}>
-            {`${entry.name} source (${linkHost(listing.repositoryUrl)})`}
-          </ExternalLink>
-        ) : null}
-      </div>
-    </details>
-  );
-}
-
-/**
- * The "From the public registry" group. Listings that cannot connect on this
- * computer stay in the list, with the reason and their details.
- */
-export function PublicRegistryCatalogGroup({
-  entries,
-  onChoose,
-}: {
-  entries: ACPConnectionRegistryEntry[];
-  onChoose: (entry: ACPConnectionRegistryEntry) => void;
-}) {
-  const { data: status, refetch } = useACPPublicRegistrySource() as {
-    data?: ACPPublicRegistrySourceStatus;
-    refetch: () => unknown;
-  };
-  if (status?.enabled !== true && entries.length === 0) return null;
-  return (
-    <section
-      className="public-registry"
-      aria-labelledby="public-registry-heading"
+    <div
+      className="acp-add-dialog__confirm-registry"
+      data-testid="public-registry-provenance"
     >
-      <h3 id="public-registry-heading" className="public-registry__heading">
-        From the public registry
-      </h3>
-      <p className="public-registry__intro">
-        Listed by their publishers, not by Station. Station connects only a
-        program you installed yourself, and shows exactly what it runs before it
-        does.
+      <p>
+        {entry.name} is listed in the public registry, not by Station. Station
+        runs the copy of <code>{launch?.command}</code> it finds on the computer
+        it runs on and does not download anything.
       </p>
-      {status ? (
-        <PublicRegistrySourceLine status={status} refetch={refetch} />
+      <PublicRegistryFacts listing={listing} />
+      {listing.recommendedEnv ? (
+        <p>
+          The registry also recommends these settings, which Station does not
+          apply:{' '}
+          {Object.entries(listing.recommendedEnv)
+            .map(([name, value]) => `${name}=${value}`)
+            .join(', ')}
+          .
+        </p>
       ) : null}
-      <div className="plugins__registry-list">
-        {entries.map((entry) => {
-          const listing = entry.publicRegistry;
-          if (!listing) return null;
-          const available = Boolean(listing.hostLaunch);
-          const discovery = registryEntryDiscovery(entry);
-          const label = !available
-            ? 'Unavailable'
-            : discovery === 'detected-unconfigured'
-              ? 'Found'
-              : 'Not installed';
-          return (
-            <div
-              className="plugins__registry-item"
-              key={entry.id}
-              data-testid={`public-registry-entry-${entry.id}`}
-            >
-              <div className="plugins__registry-info">
-                <div className="plugins__registry-name">
-                  {entry.name}
-                  <span className="plugins__cap plugins__cap--ref">
-                    {label}
-                  </span>
+      <div className="page-disclosure public-registry__disclosure">
+        <DisclosureToggle
+          expanded={open}
+          onToggle={() => setOpen((value) => !value)}
+          controls={detailsId}
+        >
+          About this listing
+        </DisclosureToggle>
+        {open ? (
+          <div id={detailsId} className="public-registry__details">
+            <dl>
+              <dt>Registry id</dt>
+              <dd>{listing.id}</dd>
+              <dt>Ways it is distributed</dt>
+              <dd>{listing.distributions.join(', ')}</dd>
+              {listing.binaryPlatforms.length > 0 ? (
+                <>
+                  <dt>Builds for</dt>
+                  <dd>{listing.binaryPlatforms.join(', ')}</dd>
+                </>
+              ) : null}
+              {listing.packages?.map((pkg) => (
+                <div key={`${pkg.kind}:${pkg.package}`}>
+                  <dt>Package ({pkg.kind})</dt>
+                  <dd>
+                    <code>{pkg.package}</code>
+                  </dd>
                 </div>
-                <PublicRegistryFacts listing={listing} />
-                {entry.description ? (
-                  <div className="plugins__registry-desc">
-                    {entry.description}
-                  </div>
-                ) : null}
-                {listing.unavailableReason ? (
-                  <p className="public-registry__reason">
-                    {listing.unavailableReason}
-                  </p>
-                ) : null}
-                {available ? <RegistryEntryInstallHint entry={entry} /> : null}
-                <PublicRegistryDetails entry={entry} listing={listing} />
-              </div>
-              {available ? (
-                <button
-                  type="button"
-                  className="editor-btn"
-                  onClick={() => onChoose(entry)}
-                  aria-label={`Review ${entry.name}`}
-                >
-                  Review
-                </button>
+              ))}
+              {launch ? (
+                <>
+                  <dt>Connecting runs</dt>
+                  <dd>
+                    <code>{publicRegistryCommandLine(launch)}</code>
+                  </dd>
+                </>
+              ) : null}
+            </dl>
+            <div className="public-registry__links">
+              {listing.websiteUrl ? (
+                <ExternalLink href={listing.websiteUrl}>
+                  {`${entry.name} website (${linkHost(listing.websiteUrl)})`}
+                </ExternalLink>
+              ) : null}
+              {listing.repositoryUrl ? (
+                <ExternalLink href={listing.repositoryUrl}>
+                  {`${entry.name} source (${linkHost(listing.repositoryUrl)})`}
+                </ExternalLink>
               ) : null}
             </div>
-          );
-        })}
+          </div>
+        ) : null}
       </div>
-    </section>
+    </div>
   );
 }
 

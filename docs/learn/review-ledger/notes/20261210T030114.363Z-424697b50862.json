@@ -1,0 +1,7 @@
+{
+  "revision": "5d9e66ea6add979742ed9c11b3771c15eb3eca70",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed both narrow Station manager notice states. Headless Chromium still exercises the QR entry and exact no-camera fallback, invite details, and the return to Station management while preserving the existing profile and keyboard checks.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

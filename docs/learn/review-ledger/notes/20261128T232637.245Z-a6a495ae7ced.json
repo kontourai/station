@@ -1,0 +1,7 @@
+{
+  "revision": "ecdb92304b2a9cff82472292fd10602b0f844d9b",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed this branch's edits against the implementation: Lite sends only after a confirmed choice (saved choice, onboarding, station telemetry confirm, or explicit STATION_TELEMETRY_TIER), a shown or printed notice no longer authorizes sending, idle days send nothing, and the confirm button names the selected choice.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

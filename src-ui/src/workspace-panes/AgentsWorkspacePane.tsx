@@ -1,4 +1,7 @@
-import { childWorkKindOf } from '@kontourai/station-contracts/child-work';
+import {
+  type ChildWorkItem,
+  childWorkKindOf,
+} from '@kontourai/station-contracts/child-work';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,6 +22,12 @@ import {
 } from '../components/chat-dock/backgroundTaskRows';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
+import type { StationConnection } from '../connections/station-connection';
+import {
+  type StationStateSource,
+  stationPartitionKey,
+} from '../connections/station-state';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
@@ -44,7 +53,9 @@ import {
   useChatStoreKey,
 } from '../hooks/useBackgroundTasks';
 import { useElapsedClock } from '../hooks/useElapsedClock';
+import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
   type AllChatsGroup,
@@ -55,6 +66,7 @@ import {
   type ChildWorkSelectorInput,
   countWork,
   emptyStateFor,
+  isCutOffRow,
   isListedTaskCard,
   selectAllChatsWork,
   selectChatChildWork,
@@ -64,6 +76,8 @@ import {
   uniqueChatKey,
   workCountLabel,
 } from './agents/childWorkSelectors';
+import { withReportedChildWork } from './agents/reportedChildWork';
+import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
 
 /**
@@ -178,14 +192,14 @@ function useChildWorkPartition(apiBase: string): GlobalChildWorkState {
 function useChildWorkInput(
   sessions: readonly OrchestrationSessionSummary[],
   global: GlobalChildWorkState,
-  apiBase: string,
+  source: StationStateSource,
 ): {
   input: ChildWorkSelectorInput;
   tasks: ReturnType<typeof backgroundTasksStore.getSnapshot>;
 } {
   const readTasks = useCallback(
-    () => backgroundTasksStore.getSnapshot(apiBase),
-    [apiBase],
+    () => backgroundTasksStore.getSnapshot(source),
+    [source],
   );
   const tasks = useSyncExternalStore(
     backgroundTasksStore.subscribe,
@@ -200,7 +214,8 @@ function useChildWorkInput(
   const input = useMemo(
     () => ({
       sessions,
-      engine: global.registry,
+      // The same merge the status pill reads, so the two never disagree.
+      engine: withReportedChildWork(global.registry, sessions),
       settledObservedAt: global.settledObservedAt,
       delegateParentOf: (threadId: string) => tasks.delegateParents[threadId],
       // Declines an ambiguous match (R-B) rather than taking the first chat.
@@ -234,30 +249,53 @@ function engineItemFor(
   ];
 }
 
-export function AgentsWorkspacePane() {
+/**
+ * `station` scopes the pane to the chat's own Station when it is hosted as
+ * that chat's sheet: a peer chat's work lives on the peer, and child-task
+ * controls outside the peer conversation protocol stay unavailable there.
+ * The region pane passes nothing and reads this host.
+ */
+export function AgentsWorkspacePane({
+  station,
+  runningFor,
+  onNavigate,
+}: {
+  station?: StationConnection;
+  runningFor?: string;
+  onNavigate?: () => void;
+} = {}) {
   const activeChat = useNavigation((state) => state.activeChat);
   // Navigation carries the chat's DURABLE id; the stores are keyed by the
   // session key. `useChatStoreKey` is the store's own resolution.
-  const chatKey = useChatStoreKey(activeChat ?? null);
+  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null);
   const [storedScope, setStoredScope] = useState(readScope);
   // No chat on screen: there is no "this conversation" to show.
-  const scope: ChildWorkScope = chatKey ? (storedScope ?? 'chat') : 'all';
+  const scope: ChildWorkScope = runningFor
+    ? 'chat'
+    : chatKey
+      ? (storedScope ?? 'chat')
+      : 'all';
   const { apiBase } = useApiBase();
-  const stationName = useActiveStationName();
+  const source: StationStateSource = station ?? apiBase;
+  const activeStationName = useActiveStationName();
+  const stationName = station?.stationName ?? activeStationName;
   const tools = useChatBackgroundTasks(
     scope === 'chat' ? chatKey : null,
-    apiBase,
+    source,
   );
   const agents = useAgents();
-  const sessionsQuery = useOrchestrationSessionsQuery();
+  const sessionsQuery = useOrchestrationSessionsQuery(
+    station ? { readTarget: station } : undefined,
+  );
   const sessions = sessionsQuery.data ?? EMPTY_SESSIONS;
-  const global = useChildWorkPartition(apiBase);
+  const global = useChildWorkPartition(stationPartitionKey(source));
   const { input, tasks: tasksState } = useChildWorkInput(
     sessions,
     global,
-    apiBase,
+    source,
   );
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const chatTitle = chatKey ? input.chatFacts?.(chatKey).title : undefined;
   const showSurface = useShowSurface();
 
   // #2307, the mechanism ChatDock uses: register this authority's client
@@ -267,7 +305,8 @@ export function AgentsWorkspacePane() {
   const bootstrap = useClientBootstrapReadiness();
   const streamAuthorityKey = bootstrap.authorityKey;
   useEffect(() => {
-    if (bootstrap.status !== 'settled') return;
+    // A peer chat's own dock already streams that Station.
+    if (station || bootstrap.status !== 'settled') return;
     return ensureOrchestrationEventStream(
       apiBase,
       queryClient,
@@ -276,6 +315,7 @@ export function AgentsWorkspacePane() {
       bootstrap.sharedRealtime,
     );
   }, [
+    station,
     apiBase,
     queryClient,
     streamAuthorityKey,
@@ -420,8 +460,34 @@ export function AgentsWorkspacePane() {
         })
       : undefined;
 
-  const openSession = (threadId: string) =>
+  const openSession = (threadId: string) => {
+    onNavigate?.();
     showSurface('chat', { session: threadId });
+  };
+  const navigateChildWork = useOpenChildWork(
+    (threadId) => tasksState.delegateParents[threadId],
+  );
+  const openChildWork = (item: ChildWorkItem, title: string) => {
+    onNavigate?.();
+    navigateChildWork(item, title);
+  };
+  // A task card whose work has a chat: a delegate's session, or the engine
+  // subagent a provider-task card stands for, when it has a transcript.
+  const taskChild = (entry: BackgroundTaskEntry): ChildWorkItem | undefined => {
+    if (entry.delegateThreadId)
+      return {
+        producer: 'station-delegate',
+        reporterThreadId: entry.delegateThreadId,
+        childId: entry.delegateThreadId,
+        status: entry.state === 'running' ? 'running' : 'completed',
+        title: entry.title,
+      };
+    const item =
+      entry.source === 'provider-task'
+        ? engineItemFor(global, entry)
+        : undefined;
+    return item?.transcript ? item : undefined;
+  };
 
   const sessionByThread = useMemo(
     () => new Map(sessions.map((session) => [session.threadId, session])),
@@ -431,27 +497,34 @@ export function AgentsWorkspacePane() {
     const session = threadId ? sessionByThread.get(threadId) : undefined;
     return session ? sessionIconAgent(session, agents) : undefined;
   };
-  const taskRow = (entry: BackgroundTaskEntry) => (
-    <TaskRow
-      key={entry.id}
-      entry={entry}
-      agent={delegateIcon(entry.delegateThreadId)}
-      provider={
-        sessionByThread.get(
-          entry.sessionThreadId ?? entry.delegateThreadId ?? '',
-        )?.provider
-      }
-      elapsedMs={backgroundTaskElapsedMs(entry, now)}
-      // Every row in this pane carries its status, as `ChildWorkRow` does:
-      // All mixes running and finished work in one chat's group.
-      outcomeChip={entry.state}
-      onOpenTranscript={openSession}
-    />
-  );
+  const taskRow = (entry: BackgroundTaskEntry) => {
+    const child = taskChild(entry);
+    return (
+      <TaskRow
+        key={entry.id}
+        entry={entry}
+        chatPanelChild={runningFor ? child : undefined}
+        onOpen={child ? () => openChildWork(child, entry.title) : undefined}
+        agent={delegateIcon(entry.delegateThreadId)}
+        provider={
+          sessionByThread.get(
+            entry.sessionThreadId ?? entry.delegateThreadId ?? '',
+          )?.provider
+        }
+        elapsedMs={backgroundTaskElapsedMs(entry, now)}
+        station={station}
+        // Every row in this pane carries its status, as `ChildWorkRow` does:
+        // All mixes running and finished work in one chat's group.
+        outcomeChip={entry.state}
+        onOpenTranscript={openSession}
+      />
+    );
+  };
   const childRow = (row: ChildWorkRowModel, showProvenance: boolean) => (
     <ChildWorkRow
       key={row.key}
       row={row}
+      station={station}
       stationName={stationName}
       now={now}
       agent={
@@ -460,29 +533,9 @@ export function AgentsWorkspacePane() {
           : undefined
       }
       showProvenance={showProvenance}
+      inChatPanel={Boolean(runningFor)}
       onOpenSession={openSession}
-      onOpenChild={(item, title) => {
-        if (item.producer === 'station-delegate') {
-          const handle = item.result?.handle;
-          const sessionId =
-            handle?.kind === 'session' ? handle.threadId : item.childId;
-          showSurface(
-            'chat',
-            item.reporterThreadId === sessionId
-              ? { session: sessionId }
-              : {
-                  session: item.reporterThreadId,
-                  childSessionId: sessionId,
-                  childTitle: title,
-                },
-          );
-        } else
-          showSurface('chat', {
-            session: item.reporterThreadId,
-            childId: item.childId,
-            childTitle: title,
-          });
-      }}
+      onOpenChild={openChildWork}
     />
   );
   // Inside a chat's group the chat is the heading; only work from outside
@@ -491,6 +544,17 @@ export function AgentsWorkspacePane() {
     row.kind === 'task'
       ? taskRow(row.entry)
       : childRow(row.row, showProvenance);
+
+  if (runningFor) {
+    return runningRows.length > 0 ? (
+      <ul
+        className="background-tasks-sheet__list"
+        aria-label="Running background tasks"
+      >
+        {runningRows.map((row) => workRow(row, false))}
+      </ul>
+    ) : null;
+  }
 
   const toggleGroup = (key: string) =>
     setCollapsed((current) => {
@@ -519,7 +583,9 @@ export function AgentsWorkspacePane() {
       <span>{label}</span>{' '}
       <span className="agents-pane__section-qualifier">
         · {workCountLabel(countWork(rows))}
-        {scope === 'chat' && toolHistoryLimited && label === 'Running'
+        {scope === 'chat' &&
+        toolHistoryLimited &&
+        label === WORK_STATUS_WORDS.working
           ? ' shown'
           : ''}
       </span>
@@ -534,7 +600,7 @@ export function AgentsWorkspacePane() {
         variant="compact"
         title={
           readModelFailed
-            ? 'Could not load agent work'
+            ? "Couldn't load agent work"
             : 'Could not refresh agent work'
         }
         description="Delegated tasks come from this Station's session list, which did not answer."
@@ -571,8 +637,8 @@ export function AgentsWorkspacePane() {
         )}
         {readModelFailed && (
           <p className="agents-pane__note" role="status">
-            Delegated tasks could not be loaded.{' '}
-            <Button size="sm" variant="link" onClick={retry}>
+            Couldn't load delegated tasks.{' '}
+            <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
           </p>
@@ -580,7 +646,7 @@ export function AgentsWorkspacePane() {
         {readModelStale && (
           <p className="agents-pane__note" role="status">
             Delegated tasks may be out of date: the last refresh failed.{' '}
-            <Button size="sm" variant="link" onClick={retry}>
+            <Button size="sm" variant="ghost" tone="link" onClick={retry}>
               Retry
             </Button>
           </p>
@@ -597,7 +663,10 @@ export function AgentsWorkspacePane() {
           <>
             <p className="agents-pane__summary">
               {runningCount > 0 && (
-                <span>Running: {workCountLabel(countWork(runningRows))}</span>
+                <span>
+                  {WORK_STATUS_WORDS.working}:{' '}
+                  {workCountLabel(countWork(runningRows))}
+                </span>
               )}
               {finishedCount > 0 && (
                 <span>Finished: {workCountLabel(countWork(finishedRows))}</span>
@@ -632,7 +701,7 @@ export function AgentsWorkspacePane() {
           <>
             {runningCount > 0 && (
               <section className="background-tasks-sheet__section">
-                {sectionLabel('Running', runningRows)}
+                {sectionLabel(WORK_STATUS_WORDS.working, runningRows)}
                 <ul className="background-tasks-sheet__list">
                   {runningRows.map((row) => workRow(row, false))}
                 </ul>
@@ -658,29 +727,40 @@ export function AgentsWorkspacePane() {
 
   return (
     <div className="agents-pane">
-      <fieldset className="agents-pane__scope-actions">
-        <legend className="sr-only">Show</legend>
-        <Button
-          size="sm"
-          variant="ghost"
-          active={scope === 'chat'}
-          aria-pressed={scope === 'chat'}
-          disabled={!chatKey}
-          onClick={() => chooseScope('chat')}
-        >
-          This chat
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          active={scope === 'all'}
-          aria-pressed={scope === 'all'}
-          onClick={() => chooseScope('all')}
-        >
-          All chats
-        </Button>
-      </fieldset>
-      {body}
+      {/* Without a chat on screen there is only "All chats" to show. */}
+      {chatKey && (
+        <Tabs
+          id="agents-pane-scope"
+          aria-label="Show agent work from"
+          fill
+          activation="automatic"
+          activeKey={scope}
+          onSelect={(key) => chooseScope(key as ChildWorkScope)}
+          items={[
+            { key: 'chat', label: 'This chat' },
+            { key: 'all', label: 'All chats' },
+          ]}
+        />
+      )}
+      <div
+        className="agents-pane__body"
+        // The tabs' panel only while there are tabs (a chat on screen).
+        {...(chatKey
+          ? {
+              role: 'tabpanel',
+              id: tabPanelElementId('agents-pane-scope', scope),
+              'aria-labelledby': tabElementId('agents-pane-scope', scope),
+            }
+          : {})}
+      >
+        {/* "This chat" names the chat it means: the pane can sit far from it. */}
+        {scope === 'chat' && chatTitle && (
+          <p className="agents-pane__scope-chat" title={chatTitle}>
+            {chatTitle}
+          </p>
+        )}
+        {body}
+      </div>
     </div>
   );
 }
@@ -706,9 +786,14 @@ function ChatWorkGroup({
   const title = group.outsideChat
     ? 'Started outside a chat'
     : (group.title ?? 'Untitled chat');
+  // A delegate whose latest reply stopped at the output limit is over but not
+  // whole, so the group names it apart from the finished ones.
+  const cutOff = group.finished.filter(isCutOffRow).length;
+  const whole = group.finished.length - cutOff;
   const counts = [
     ...(group.running.length > 0 ? [`${group.running.length} running`] : []),
-    ...(group.finished.length > 0 ? [`${group.finished.length} finished`] : []),
+    ...(whole > 0 ? [`${whole} finished`] : []),
+    ...(cutOff > 0 ? [`${cutOff} ${CHILD_WORK_GROUP_CUT_OFF_LABEL}`] : []),
   ].join(' · ');
   const openThreadId = group.openThreadId;
   return (

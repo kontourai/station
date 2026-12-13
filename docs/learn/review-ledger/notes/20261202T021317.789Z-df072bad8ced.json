@@ -1,0 +1,7 @@
+{
+  "revision": "0cead4f2bedfedaa4ffe32b5fa6fd3becc42cee6",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Wizard consent copy shortened to one sentence (same facts: version, size, Station's own folder, not system-wide, click is consent).","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

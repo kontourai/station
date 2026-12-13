@@ -1,0 +1,17 @@
+{
+  "revision": "14d80fa390de5c4c6880dc03e0bcb51ea16e65b6",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed both tokens.css resets and the schedule presence callers. OS and Appearance Reduced now suppress CSS transitions; keyframes still get one near-instant iteration and delays still need explicit treatment. Production Chromium covered dock, direct-link Back and route motion, and matched timings covered both preference paths. The schedule regression exercises Cancel and removal without a lingering section. No native-shell claim.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the shell and theming relationship against startup theme, Appearance and tokens.css. The change only alters CSS transition durations under Reduced and schedule exit retention; shell slots, layout admission, distribution and trust boundaries are unchanged. Dated examples remain historical.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared motion-reset references and dock token use. Only transition duration under Reduced changes, not the spacing or size aliases, responsive predicates, layout geometry, dialog focus nor Back routing. Production Chromium exercised direct-link mobile Back and desktop dock geometry.","inputs":["docs/guides/responsive-ui.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared Appearance System and Reduced against tokens.css, the startup theme preference path and prefersReducedMotion. The documented CSS transition versus keyframe distinction matches both production controls. Theme tokens, startup preference precedence and the OS-only component exceptions are unchanged.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced the schedule cancellation regression through its cancel and subsequent schedule-read fixtures. The changed token is used only by the browser; the schedule exit policy is local presentation and changes no endpoint, persistence, domain policy or backend example in this guide.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the token guidance and the schedule rows against the shared presence hook. The opt-in applies only to transition-backed schedule exits under Reduced; keyframe-driven toast and queued-message callers keep their existing lifecycle, and default-motion behavior and visual token aliases are unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/tokens.css"]}
+  ]
+}

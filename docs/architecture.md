@@ -83,7 +83,7 @@ flowchart TB
     Domain -->|execution intent| Adapter[Selected engine adapter]
     Adapter --> StationEngine[Station engine and private chat pipeline]
     Adapter --> ExternalEngine[External engine process or service]
-    StationEngine -->|configured inference| Model[Model connection]
+    StationEngine -->|configured inference| Model[Provider]
     StationEngine -->|admitted tool invocation| Tools[Station tool wrappers and MCP]
     ExternalEngine -->|engine-owned execution| ExternalTools[Engine tools and configured integrations]
     Adapter -->|canonical runtime facts| Domain
@@ -116,7 +116,7 @@ Disclosed product observations use a separate
 [UsageTelemetryService](../src-server/services/usage-telemetry-service.ts) and
 [standalone receiver](../packages/telemetry-broker/README.md), with an explicit
 destination. Full requires current disclosure and supports source credentials;
-Built-in Lite is identifier-free and requires a shown notice. Plugin publishers default Off and require opt-in; their plugin-chosen counts can encode identifiers even though Station adds none. The receiver's dedicated
+Built-in Lite is identifier-free and sends only after the person confirms a choice. Plugin publishers default Off and require opt-in; their plugin-chosen counts can encode identifiers even though Station adds none. The receiver's dedicated
 PostgreSQL store returns a commit receipt for retained source/event identities.
 This optional product path does not feed canonical EventStore accounting or
 establish collector delivery. Settings health describes the current process;
@@ -253,7 +253,7 @@ sequenceDiagram
     Route->>Execution: Validate and dispatch intent
     Execution->>Adapter: Start or send through the selected adapter
     Adapter->>Engine: Invoke the owning engine
-    Note over Engine: Station engine uses private chat, Model connection and admitted tools. External engines own their loop
+    Note over Engine: Station engine uses private chat, a provider and admitted tools. External engines own their loop
     Route-->>UI: JSON dispatch receipt
     Engine-->>Adapter: Output and execution facts
     Adapter-->>Execution: Canonical runtime events

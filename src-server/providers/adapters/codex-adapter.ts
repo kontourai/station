@@ -21,6 +21,7 @@ import type {
   ProviderSessionSourceAffinity,
 } from '@kontourai/station-contracts/provider';
 import {
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
@@ -37,6 +38,8 @@ import type {
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import { validateInputRequestContent } from '@kontourai/station-shared/input-request';
+import { toolRequestNeedsPerson } from '@kontourai/station-shared/tool-request-preview';
+import { codexInitialize } from '../../provider-handshakes.js';
 import type {
   PreToolPolicyDecision,
   StagedPreToolPolicyEvaluator,
@@ -49,10 +52,11 @@ import {
   ConfinementRefusedError,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
+import { managedEnginePrerequisites } from '../../security/managed-engine-limits.js';
 import {
-  managedEngineBinaryPath,
-  managedEnginePrerequisites,
-} from '../../security/managed-engine-limits.js';
+  engineProgramPrerequisite,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import type { engineProxyLaunch } from '../../services/connections/engine-proxy-routing.js';
 import { engineSpawnTmpDirPath } from '../../services/infra/engine-spawn-tmpdir.js';
 import { prepareManagedEngineWorkspace } from '../../services/infra/managed-engine-workspace.js';
@@ -86,6 +90,7 @@ import {
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import { onNdjsonLines } from '../../utils/ndjson-lines.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
@@ -104,10 +109,14 @@ import {
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import {
-  CredentialProfileEnvironmentError,
   type ResolvedAppHome,
   usageCredentialAccountKey,
 } from '../app-home/app-home-profiles.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
+import {
+  type ConnectionLaunchGuard,
+  resolveAppHomeEnvForStart,
+} from '../app-home/credential-profile-env.js';
 import {
   buildCliRuntimePrerequisites,
   type CliAuthState,
@@ -116,6 +125,10 @@ import {
   parseCliAuthState,
   runCliCommand,
 } from '../auth/cli-auth.js';
+import {
+  defaultCodexGlobalConfigDir,
+  detectCodexAuthState,
+} from '../auth/codex-auth.js';
 import {
   effectiveModelMetadata,
   reportedModelMetadata,
@@ -242,6 +255,7 @@ interface CodexAdapterOptions {
     appHomeEnv?: Record<string, string>,
     extraArgs?: string[],
     tmpDir?: string,
+    binaryPath?: unknown,
   ) => ReturnType<typeof createCodexProcess>;
   now?: () => Date;
   /**
@@ -255,7 +269,8 @@ interface CodexAdapterOptions {
    * byte-identical global env (Ambiguity C).
    */
   getAppHomeEnv?: (
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ) => Promise<ResolvedAppHome | undefined>;
   nativeSessionOwnership?: NativeSessionOwnership;
   /**
@@ -272,7 +287,9 @@ interface CodexAdapterOptions {
    * credentials, so it never blocks a spawn.
    */
   getConnectionEnv?: () => Promise<Record<string, string> | undefined>;
-  getConnectionLaunch?: () => Promise<ReturnType<typeof engineProxyLaunch>>;
+  getConnectionLaunch?: (
+    guard?: ConnectionLaunchGuard,
+  ) => Promise<ReturnType<typeof engineProxyLaunch>>;
   /**
    * Readiness seams, injectable so the installed branch and the probe's
    * environment are exercised on any host (a host without `codex` would
@@ -843,6 +860,10 @@ function requireValidGroup(
   }
 }
 
+function isCodexAccountLimit(limitId: unknown): boolean {
+  return limitId === undefined || limitId === 'codex';
+}
+
 /** Projects only values explicitly supplied by Codex; it never fills a missing window. */
 /**
  * Projects the Codex app-server protocol only. The snake_case transcript
@@ -897,6 +918,9 @@ export function projectCodexQuotaUpdate(
     return [
       {
         id,
+        ...(isCodexAccountLimit(limits.limitId)
+          ? { scope: 'account' as const }
+          : {}),
         usedPercent: validUsedPercent,
         observedAt,
         ...(label ? { label } : {}),
@@ -1034,9 +1058,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     resumeIdentity: 'require-match',
   };
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.codex,
     // #2880: Codex's `serverRequest/resolved` acknowledges the request closed.
     approvalAcknowledgement: CODEX_APPROVAL_ACKNOWLEDGEMENT,
     displayName: 'Codex',
+    sessionGrantScopes: ['all'] as const,
     description: 'Codex app-server runtime over the local Codex CLI.',
     capabilities: [
       'agent-runtime',
@@ -1053,6 +1079,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     connectionId: engineConnectionId('codex'),
     builtin: true,
     engineId: engineId('codex'),
+    privateMemoryFirstTurn: true as const,
     abortSettlement: 'await',
     workloadScope: 'engine-process' as const,
     recovery: {
@@ -1073,7 +1100,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   nativeSessionIdentity(
     resumeCursor: unknown,
@@ -1102,11 +1129,9 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   private readonly transport: CodexAdapterTransport;
   readonly goals: CodexGoals;
-  private readonly processFactory: (
-    appHomeEnv?: Record<string, string>,
-    extraArgs?: string[],
-    tmpDir?: string,
-  ) => ReturnType<typeof createCodexProcess>;
+  private readonly processFactory: NonNullable<
+    CodexAdapterOptions['processFactory']
+  >;
   private readonly now: () => Date;
   private modelCatalogCache: {
     value: ProviderAdapterModelCatalog;
@@ -1132,9 +1157,15 @@ export class CodexAdapter implements ProviderAdapterShape {
   constructor(private readonly options: CodexAdapterOptions = {}) {
     // The binary a session spawn resolves (`spawnCodexProcess`).
     this.toolFamilyQualification = new CodexToolFamilyQualification(
-      () =>
-        managedEngineBinaryPath('codex') ??
-        (options.findBinary ?? findCliBinary)(CODEX_CLI_COMMAND),
+      async () => {
+        const program = resolveEngineProgram(
+          'codex',
+          await this.resolveConnectionLaunch(),
+        );
+        return program.command
+          ? (options.findBinary ?? findCliBinary)(program.command)
+          : null;
+      },
       (command, args) => (options.runCommand ?? runCliCommand)(command, args),
       () => this.now().getTime(),
     );
@@ -1142,8 +1173,8 @@ export class CodexAdapter implements ProviderAdapterShape {
       this.continuity.nativeReturn = 'same-binding';
     this.processFactory =
       options.processFactory ??
-      ((env, extraArgs, tmpDir) =>
-        createCodexProcess(undefined, env, extraArgs, tmpDir));
+      ((env, extraArgs, tmpDir, binaryPath) =>
+        createCodexProcess(undefined, env, extraArgs, tmpDir, binaryPath));
     this.now = options.now ?? (() => new Date());
     this.transport = new CodexAdapterTransport(
       this.now,
@@ -1223,6 +1254,7 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async getPrerequisites(options?: {
     signal?: AbortSignal;
+    detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
     // #4515: an engine the managed policy does not allow is never run, not
     // even for `--version` or `login status`.
@@ -1232,6 +1264,38 @@ export class CodexAdapter implements ProviderAdapterShape {
       'Codex',
     );
     if (managed) return managed;
+    const launch = await this.resolveConnectionLaunch();
+    const program = resolveEngineProgram('codex', launch);
+    const programOptions = engineProgramPrerequisite(program);
+    // An engine that is not added and turned on is only looked for on the
+    // path, and its sign-in is read from the credential file in the home the
+    // connection would use, as the Accounts read does. `codex login status`
+    // is the only thing that could answer beyond that file, and it runs the
+    // program, so where the file cannot be read the row reads "could not be
+    // verified".
+    if (options?.detectOnly)
+      return buildCliRuntimePrerequisites({
+        command: CODEX_CLI_COMMAND,
+        ...programOptions,
+        displayName: 'Codex',
+        versionArgs: ['--version'],
+        detectOnly: true,
+        detectAuthStateFromFiles: async (): Promise<CliAuthState> => {
+          // A proxy-routed connection authenticates with the route's key.
+          if (launch.route) return 'authenticated';
+          const home = defaultCodexGlobalConfigDir({
+            ...process.env,
+            ...launch.env,
+          });
+          return detectCodexAuthState(home);
+        },
+        ...(this.options.findBinary
+          ? { findBinary: this.options.findBinary }
+          : {}),
+        installStep: 'Install the Codex CLI and ensure `codex` is on PATH.',
+        authStep: 'Run `codex login` before starting Station.',
+        signal: options.signal,
+      });
     // The `codex login status` probe runs under the connection env, as every
     // `codex app-server` child of this connection does — so a configured
     // configHome (→ CODEX_HOME) is the account readiness reports on. The
@@ -1241,11 +1305,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     // Resolve the LAUNCH, not just the env: the route is part of the answer
     // for a proxy-routed connection (see the `detectAuthState` comment below),
     // and only the launch resolves it.
-    const launch = await this.resolveConnectionLaunch();
     const connectionEnv = launch.env;
     const runCommand = this.options.runCommand ?? runCliCommand;
     const prerequisites = await buildCliRuntimePrerequisites({
       command: CODEX_CLI_COMMAND,
+      ...programOptions,
       displayName: 'Codex',
       versionArgs: ['--version'],
       authArgs: ['login', 'status'],
@@ -1280,10 +1344,9 @@ export class CodexAdapter implements ProviderAdapterShape {
       // a proxy route, keep the plain probe under the connection env, where
       // a configured configHome (→ CODEX_HOME) is the account it reports on.
       detectAuthState: async () => {
-        const launch = await this.resolveConnectionLaunch();
         if (launch.route) return 'authenticated';
         const result = await runCommand(
-          'codex',
+          program.command,
           ['login', 'status'],
           options?.signal,
           launch.env,
@@ -1306,16 +1369,21 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async readQuotaSnapshot(options: {
     connectionId: string;
-    credentialProfileRef?: string;
+    credentialProfileRef?: string | null;
   }): Promise<ConnectionQuotaResult> {
     // Resolve the credential namespace before consulting cache: the same
     // connection can legitimately address a profile or global Codex account.
-    const appHomeEnv = (
-      await this.resolveAppHomeEnv(options.credentialProfileRef)
-    )?.env;
+    const account = await this.resolveAppHomeEnv(options.credentialProfileRef);
+    if (
+      options.credentialProfileRef !== undefined &&
+      account?.profileRef !== options.credentialProfileRef
+    ) {
+      return { kind: 'unavailable', reason: 'not-reported' };
+    }
+    const appHomeEnv = account?.env;
     const { accountScope, cacheKey } = quotaCacheIdentity({
       connectionId: options.connectionId,
-      credentialProfileRef: options.credentialProfileRef,
+      credentialProfileRef: account?.profileRef ?? undefined,
       accountScope: appHomeEnv ? 'profile' : 'global',
     });
     const cacheTtlMs = this.options.quotaCacheTtlMs ?? CODEX_QUOTA_CACHE_TTL_MS;
@@ -1345,9 +1413,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       const quotaEnv = appHomeEnv
         ? { ...connectionEnvForQuota, ...appHomeEnv }
         : connectionEnvForQuota;
-      processHandle = quotaLaunch.args.length
-        ? this.processFactory(quotaEnv, quotaLaunch.args)
-        : this.processFactory(quotaEnv);
+      processHandle = this.createConnectionProcess(quotaLaunch, quotaEnv);
       detachStdout = onNdjsonLines(processHandle.stdout, (line) => {
         let message: any;
         try {
@@ -1406,13 +1472,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           this.options.quotaTimeoutMs ?? CODEX_QUOTA_TIMEOUT_MS,
         ),
       );
-      await Promise.race([
-        send('initialize', {
-          clientInfo: { name: 'station', title: 'Station', version: '0.1.0' },
-          capabilities: { experimentalApi: false },
-        }),
-        timeout,
-      ]);
+      await Promise.race([send('initialize', codexInitialize()), timeout]);
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -1475,12 +1535,12 @@ export class CodexAdapter implements ProviderAdapterShape {
   }
 
   private mergeQuotaNotification(
-    record: CodexSessionRecord,
+    session: CodexSessionRecord,
     payload: unknown,
   ): void {
-    const connectionId = record.quotaConnectionId;
-    const accountScope = record.quotaAccountScope;
-    const cacheKey = record.quotaCacheKey;
+    const connectionId = session.quotaConnectionId;
+    const accountScope = session.quotaAccountScope;
+    const cacheKey = session.quotaCacheKey;
     if (!connectionId || !accountScope || !cacheKey) {
       this.options.logger?.warn?.('Codex quota notification dropped', {
         provider: 'codex',
@@ -1488,6 +1548,10 @@ export class CodexAdapter implements ProviderAdapterShape {
       });
       return;
     }
+
+    const envelope = record(payload);
+    const limits = record(envelope?.rateLimits) ?? envelope;
+    if (!isCodexAccountLimit(limits?.limitId)) return;
 
     const observedAt = this.now().toISOString();
     try {
@@ -1674,12 +1738,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     // pin above) — profile homes are per-account credential state, the
     // connection env is connection-level routing.
     const connectionLaunch = await this.resolveConnectionLaunch();
-    const connectionEnv = connectionLaunch.env;
-    const processHandle = connectionLaunch.args.length
-      ? this.processFactory(connectionEnv, connectionLaunch.args)
-      : connectionEnv
-        ? this.processFactory(connectionEnv)
-        : this.processFactory();
+    const processHandle = this.createConnectionProcess(
+      connectionLaunch,
+      connectionLaunch.env,
+    );
     let termination: Promise<void> | null = null;
     const terminate = () => {
       termination ??= terminateCodexProcess(processHandle);
@@ -1789,16 +1851,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     };
 
     try {
-      await sendRequest('initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: false,
-        },
-      });
+      await sendRequest('initialize', codexInitialize());
       processHandle.stdin.write(
         `${JSON.stringify({ jsonrpc: '2.0', method: 'initialized' })}\n`,
       );
@@ -2045,14 +2098,13 @@ export class CodexAdapter implements ProviderAdapterShape {
     const externalThreadId = `codex-maintenance:${crypto.randomUUID()}`;
     // station#2072: routing keys ride this maintenance child; the source
     // home always owns CODEX_HOME (same precedence as the session spawn).
-    const connectionEnvForMaintenance = await this.resolveConnectionEnv();
+    const launch = await this.resolveConnectionLaunch();
     const record = createCodexSessionRecord({
       externalThreadId,
-      process: this.processFactory({
-        ...connectionEnvForMaintenance,
-        ...sourceHomeEnv,
-        CODEX_HOME: sourceHome,
-      }),
+      process: this.createConnectionProcess(
+        { ...launch, args: [] },
+        { ...launch.env, ...sourceHomeEnv, CODEX_HOME: sourceHome },
+      ),
       provider: this.provider,
       threadId: externalThreadId,
       model: '',
@@ -2062,14 +2114,12 @@ export class CodexAdapter implements ProviderAdapterShape {
     transport.registerSession(record);
     transport.handleProcess(record);
     try {
-      await this.boundedProviderRequest(transport, record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: { experimentalApi: false },
-      });
+      await this.boundedProviderRequest(
+        transport,
+        record,
+        'initialize',
+        codexInitialize(),
+      );
       transport.sendNotification(record, 'initialized');
       return await operation({ transport, record, sourceHome });
     } finally {
@@ -2312,10 +2362,17 @@ export class CodexAdapter implements ProviderAdapterShape {
       };
       appHome = 'source';
     } else {
-      resolvedHome = await this.resolveAppHomeEnv(input.credentialProfileRef);
+      resolvedHome = await this.resolveAppHomeEnv(
+        input.credentialProfileRef,
+        input.expectedCredential,
+      );
       appHomeEnv = resolvedHome?.env;
       appHome = appHomeEnv ? 'profile' : 'global';
     }
+    // A start shown an account is judged where the environment is selected; a
+    // source home selects none, so it cannot be.
+    if (sourceAffinity && input.expectedCredential)
+      throw new CredentialSelectionChangedError('unreadable');
     const quotaConnectionId = string(input.metadata?.connectionId);
     // #2376 slice 2: with the bound channel on, station-control travels as
     // `dynamicTools` at `bound` and no header token is minted. Codex keeps a
@@ -2378,7 +2435,16 @@ export class CodexAdapter implements ProviderAdapterShape {
     // the ambient env. An explicit configHome lands here exactly when no
     // profile/affinity home did (the runtime resolves only one of
     // configHome/useAppHome into these layers).
-    const connectionLaunch = await this.resolveConnectionLaunch();
+    const connectionLaunch = await this.resolveConnectionLaunch(
+      input.expectedCredential
+        ? {
+            ...(input.credentialProfileRef
+              ? { credentialProfileRef: input.credentialProfileRef }
+              : {}),
+            expectedCredential: input.expectedCredential,
+          }
+        : undefined,
+    );
     const connectionEnv = connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv
@@ -2421,7 +2487,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     const spawnArgs = [
       ...connectionLaunch.args,
       ...(toolServers.configArgs ?? []),
-      ...codexConfinementConfigArgs(input.confinement),
+      ...codexConfinementConfigArgs(
+        input.confinement,
+        input.confinementPlan?.delegatedCodexGit,
+      ),
     ];
     // Only a session start gets the per-session TMPDIR; quota, model and
     // maintenance probes keep the shared engine-spawn directory.
@@ -2433,16 +2502,18 @@ export class CodexAdapter implements ProviderAdapterShape {
     };
     // Without a session folder the call is exactly the two-argument one
     // the workload change made.
-    const processHandle = sessionTmpDir
-      ? this.processFactory(
-          sessionSpawnEnv,
-          spawnArgs.length ? spawnArgs : undefined,
-          sessionTmpDir,
-        )
-      : this.processFactory(
-          sessionSpawnEnv,
-          spawnArgs.length ? spawnArgs : undefined,
-        );
+    const extraArgs = spawnArgs.length ? spawnArgs : undefined;
+    const processHandle =
+      connectionLaunch.binaryPath !== undefined
+        ? this.processFactory(
+            sessionSpawnEnv,
+            extraArgs,
+            sessionTmpDir,
+            connectionLaunch.binaryPath,
+          )
+        : sessionTmpDir
+          ? this.processFactory(sessionSpawnEnv, extraArgs, sessionTmpDir)
+          : this.processFactory(sessionSpawnEnv, extraArgs);
     const record = createCodexSessionRecord({
       externalThreadId: input.threadId,
       process: processHandle,
@@ -2455,6 +2526,12 @@ export class CodexAdapter implements ProviderAdapterShape {
     record.childModelAcceptsImages = (modelId) =>
       this.modelCatalogCache?.value.models.find((model) => model.id === modelId)
         ?.capabilities?.imageInput !== false;
+    const delegation = input.metadata?.delegation;
+    record.denyApprovals =
+      typeof delegation === 'object' &&
+      delegation !== null &&
+      'denyApprovals' in delegation &&
+      delegation.denyApprovals === true;
     record.preparedResumeBindingKey = resumeBindingKey;
     // Where Codex writes this session's thread rollouts, children included:
     // a child's transcript ref names it, never a file path.
@@ -2578,16 +2655,11 @@ export class CodexAdapter implements ProviderAdapterShape {
         input.metadata,
         toolServers.report?.undelivered ?? [],
       );
-      await this.transport.sendRequest(record, 'initialize', {
-        clientInfo: {
-          name: 'station',
-          title: 'Station',
-          version: '0.1.0',
-        },
-        capabilities: {
-          experimentalApi: !!boundTools,
-        },
-      });
+      await this.transport.sendRequest(
+        record,
+        'initialize',
+        codexInitialize(!!boundTools),
+      );
       this.transport.sendNotification(record, 'initialized');
       const authoredSelection = await this.authoredMcpConfig(
         record,
@@ -2839,6 +2911,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         permittedRoots: [
           ...(sessionTmpDir ? [sessionTmpDir] : []),
           engineSpawnTmpDirPath(),
+          ...(plan?.delegatedCodexGit?.writableDirectories ?? []),
         ],
         // #3800: Station relies on its profile wherever it sent no mode.
         ...(sandboxRequest && !sandboxWire
@@ -3453,22 +3526,19 @@ export class CodexAdapter implements ProviderAdapterShape {
    * claim or commit a candidate that was never applied.
    */
   private async resolveAppHomeEnv(
-    credentialProfileRef?: string,
+    credentialProfileRef?: string | null,
+    expectedCredential?: ProviderSessionStartInput['expectedCredential'],
   ): Promise<ResolvedAppHome | undefined> {
-    try {
-      return await this.options.getAppHomeEnv?.(credentialProfileRef);
-    } catch (error) {
-      if (
-        credentialProfileRef ||
-        error instanceof CredentialProfileEnvironmentError
-      ) {
-        throw new CredentialProfileEnvironmentError();
-      }
-      (this.options.logger ?? console).warn?.(
-        `Codex app-home profile lookup failed; continuing with the global Codex config: ${errorMessage(error)}`,
-      );
-      return undefined;
-    }
+    return resolveAppHomeEnvForStart(
+      this.options.getAppHomeEnv,
+      credentialProfileRef,
+      expectedCredential,
+      (error) => {
+        (this.options.logger ?? console).warn?.(
+          `Codex app-home profile lookup failed; continuing with the global Codex config: ${errorMessage(error)}`,
+        );
+      },
+    );
   }
 
   /**
@@ -3478,11 +3548,27 @@ export class CodexAdapter implements ProviderAdapterShape {
    * block a spawn (the credential-profile branch of `resolveAppHomeEnv`
    * above stays the only fail-closed one).
    */
-  private async resolveConnectionLaunch(): Promise<
-    ReturnType<typeof engineProxyLaunch>
-  > {
+  private createConnectionProcess(
+    launch: ReturnType<typeof engineProxyLaunch>,
+    env: Record<string, string> | undefined,
+  ): ReturnType<typeof createCodexProcess> {
+    if (launch.binaryPath !== undefined)
+      return this.processFactory(
+        env,
+        launch.args.length ? launch.args : undefined,
+        undefined,
+        launch.binaryPath,
+      );
+    if (launch.args.length) return this.processFactory(env, launch.args);
+    if (env) return this.processFactory(env);
+    return this.processFactory();
+  }
+
+  private async resolveConnectionLaunch(
+    guard?: ConnectionLaunchGuard,
+  ): Promise<ReturnType<typeof engineProxyLaunch>> {
     if (this.options.getConnectionLaunch)
-      return this.options.getConnectionLaunch();
+      return this.options.getConnectionLaunch(guard);
     return { env: await this.resolveConnectionEnv(), args: [] };
   }
 
@@ -3589,11 +3675,14 @@ export class CodexAdapter implements ProviderAdapterShape {
       };
       // The mode this turn really runs at: Station's own bound-tool approvals
       // read it, so full access asks nothing there either.
-      if (postured)
-        record.appliedApprovalMode = mapCodexKnobsToApprovalMode({
+      if (postured) {
+        const mode = mapCodexKnobsToApprovalMode({
           approvalPolicy: postured.knobs.approvalPolicy,
           sandbox: postured.plan.applied,
         });
+        if (record.appliedApprovalMode !== mode) record.allGranted = false;
+        record.appliedApprovalMode = mode;
+      }
 
       this.transport.publish({
         eventId: crypto.randomUUID(),
@@ -4153,13 +4242,22 @@ export class CodexAdapter implements ProviderAdapterShape {
     )
       return true;
     if (delegation?.denyApprovals) return false;
+    const allOffered =
+      decision.behavior === 'defer' && !toolRequestNeedsPerson(name);
+    if (allOffered && record.allGranted) return true;
     record.boundToolApprovals ??= new Map();
     const pending = record.boundToolApprovals;
     if (pending.size >= 16 || record.cancelledBoundTurns?.has(turnId))
       return false;
     const requestId = crypto.randomUUID();
     return new Promise((resolve) => {
-      pending.set(requestId, { resolve, turnId, rpcKey, toolName: name });
+      pending.set(requestId, {
+        resolve,
+        turnId,
+        rpcKey,
+        toolName: name,
+        allOffered,
+      });
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: 'codex',
@@ -4173,7 +4271,11 @@ export class CodexAdapter implements ProviderAdapterShape {
         ...(decision.behavior === 'ask' && decision.guardianReason
           ? { guardianReason: decision.guardianReason }
           : {}),
-        payload: { toolName: name, toolInput: args },
+        payload: {
+          toolName: name,
+          toolInput: args,
+          ...(allOffered ? { sessionGrantAll: true } : {}),
+        },
       });
     });
   }
@@ -4242,8 +4344,13 @@ export class CodexAdapter implements ProviderAdapterShape {
         throw new Error('This Codex approval request is not open.');
       }
       record.boundToolApprovals!.delete(requestId);
-      if (decision === 'acceptForSession')
-        record.approvedTools.add(bound.toolName);
+      if (decision === 'acceptForSession') {
+        if (context?.sessionGrantScope !== 'all') {
+          record.approvedTools.add(bound.toolName);
+        } else if (bound.allOffered) {
+          record.allGranted = true;
+        }
+      }
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: 'codex',
@@ -4294,11 +4401,14 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (context?.inputContent !== undefined)
       throw new Error('This request does not accept question answers.');
     record.pendingApprovals.delete(requestId);
+    const allScoped =
+      decision === 'acceptForSession' && context?.sessionGrantScope === 'all';
     const outcome = resolveApprovalOutcome(
       pending.method,
       pending.payload,
-      decision,
+      allScoped ? 'accept' : decision,
     );
+    if (allScoped && pending.allOffered) record.allGranted = true;
     // Tool-level session grant (mirrors claude-adapter `approvedTools`): on
     // top of the decision `resolveApprovalOutcome` sends Codex, Station
     // remembers the tool itself so a later, different call of it does not
@@ -4307,6 +4417,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     // the wire even for `acceptForSession`, and must not mint a grant.
     if (
       decision === 'acceptForSession' &&
+      !allScoped &&
       pending.toolName &&
       resolveSessionGrantAutoApproval(pending.method, pending.payload) !== null
     ) {
@@ -4348,6 +4459,13 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async listSessions(): Promise<ProviderSession[]> {
     return this.transport.listSessions().map((record) => record.session);
+  }
+
+  isSessionWorkspaceReadOnly(threadId: string): boolean {
+    return (
+      this.transport.getSession(threadId)?.threadSandbox?.policy?.type ===
+      'readOnly'
+    );
   }
 
   async hasSession(threadId: string): Promise<boolean> {

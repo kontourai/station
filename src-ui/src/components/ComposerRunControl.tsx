@@ -3,6 +3,7 @@ import {
   cloneElement,
   isValidElement,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -13,6 +14,8 @@ import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
+  ComposerRunSetupTrigger,
+  ComposerTextarea,
 } from './ComposerChoiceSummary';
 import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
 import {
@@ -39,6 +42,8 @@ export function ComposerRunControl({
   notice,
   description,
   closeHandle,
+  textareaRef,
+  triggerRef,
 }: {
   label: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
@@ -55,7 +60,9 @@ export function ComposerRunControl({
    * Receives the panel's close, for a picker rendered outside the panel whose
    * choice opens a dialog that should replace it (an engine switch on a phone).
    */
+  textareaRef?: RefObject<HTMLTextAreaElement | null>;
   closeHandle?: { current: (() => void) | null };
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const agent =
     isValidElement<React.ComponentProps<typeof AgentIcon>>(icon) &&
@@ -88,7 +95,8 @@ export function ComposerRunControl({
       closeHandle.current = null;
     };
   }, [closeHandle, close]);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const ownTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? ownTrigger;
   const [summaries, setSummaries] = useState<
     Record<string, { label: string; safety?: string; changed?: boolean }>
   >({});
@@ -227,11 +235,13 @@ export function ComposerRunControl({
       )}
       <ResponsiveDialogSurface
         open={open}
+        preserveComposerFocus
+        composerTextareaRef={textareaRef}
         layer="popover"
         // A picker opened from a choice here replaces this panel rather than
         // stacking on it.
         yieldToChildPopover
-        ariaLabel="Agent & model"
+        ariaLabel="Run settings"
         onClose={() => setOpen(false)}
         anchorRef={trigger}
         returnFocusTarget={trigger.current}
@@ -239,14 +249,18 @@ export function ComposerRunControl({
         panelClassName="composer-popover-panel composer-run-panel"
       >
         <ResponsiveDialogHeader
-          title="Agent & model"
+          title="Run settings"
           closeLabel="Close settings"
           onClose={() => setOpen(false)}
         />
         <ComposerChoiceSummary.Provider value={publish}>
           <ComposerRunSetupClose.Provider value={close}>
             <div id={contentId} className="composer-run-panel__choices">
-              {children}
+              <ComposerRunSetupTrigger.Provider value={trigger}>
+                <ComposerTextarea.Provider value={textareaRef}>
+                  {children}
+                </ComposerTextarea.Provider>
+              </ComposerRunSetupTrigger.Provider>
             </div>
           </ComposerRunSetupClose.Provider>
         </ComposerChoiceSummary.Provider>

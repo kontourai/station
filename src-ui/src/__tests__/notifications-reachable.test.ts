@@ -17,9 +17,8 @@ describe('the notification inbox is a destination', () => {
   });
 
   it('is advertised where a person can find it without a notification', () => {
-    // #2059 (D3) moved it out of the sidebar's row list and into the panel
-    // footer's bell, which renders this destination and its badge by id
-    // (ProjectSidebarFooter.test.tsx drives that control). The registry's
+    // #2059 (D3) moved it out of the sidebar's row list; the header's bell
+    // renders this destination and its badge by id. The registry's
     // half of #872 is that it stays advertised at all: the palette entry is
     // the one that survives on every device, including the collapsed rail
     // and the mobile drawer.

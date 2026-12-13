@@ -1,13 +1,16 @@
 /**
  * How to install an engine Station did not find, on the computer Station runs
  * on. The recipe is the server's projection for the host's platform
- * (`hostInstall`); Station only shows it and never runs it. On a paired
- * device the command moves into `HostAction`'s guidance, which names the host.
+ * (`hostInstall`); this hint only shows it. The Station operator can run a
+ * reviewed recipe from the engine page (`EngineInstallTerminal`); anyone else
+ * gets the command to copy. On a paired device the command moves into
+ * `HostAction`'s guidance, which names the host.
  */
 
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import { useState } from 'react';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { copyToClipboard } from '../../lib/clipboard';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { Button } from '../Button';
@@ -38,6 +41,18 @@ export function EngineInstallHint({
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const command = recipe?.command;
+  useBackgroundStatusReconciliation({
+    active: Boolean(onCheckAgain && !checking),
+    resetKey: name,
+    initialDelayMs: null,
+    recheckOnFocus: true,
+    recheckOnVisible: true,
+    recheckOnOnline: false,
+    eventDebounceMs: 1_500,
+    check: () => {
+      onCheckAgain?.();
+    },
+  });
   return (
     <fieldset
       className="engine-install-hint"

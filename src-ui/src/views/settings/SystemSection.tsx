@@ -12,6 +12,7 @@ import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
+import { useThisStationName } from '../../hooks/useActiveStationName';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { AppConfig } from '../../types';
@@ -24,6 +25,7 @@ import { DesktopUpdateCheck } from './DesktopUpdateCheck';
 import { DownloadPolicyOptions } from './DownloadPolicyOptions';
 import { ManagedFieldset, ManagedSettingBadge } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
+import { StationNameControl } from './StationNameControl';
 import { settingsRow } from './settings-catalog';
 import { buildDeviceResetPlan } from './station-reset';
 
@@ -54,6 +56,7 @@ export function SystemSection({
   provenance?: Record<string, SettingProvenanceEntry>;
 }) {
   const [buildDetailsOpen, setBuildDetailsOpen] = useState(false);
+  const stationName = useThisStationName() ?? '';
   const platformProfile = usePlatformProfile();
   // #2144 slice 6 item F. Local state and local hooks: unlike the Station
   // reset, this needs neither the draft config nor a server request, so
@@ -88,6 +91,10 @@ export function SystemSection({
           <DesktopUpdateCheck title="Desktop app updates" />
         </div>
       )}
+
+      <div {...settingsRow('station-name')} tabIndex={-1}>
+        <StationNameControl currentName={stationName} />
+      </div>
 
       <div {...settingsRow('show-release-notes')} tabIndex={-1}>
         <ChangelogPreference />

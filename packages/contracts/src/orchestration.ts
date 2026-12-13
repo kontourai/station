@@ -7,6 +7,7 @@ import type { ConnectionRecoveryProjection } from './connection-recovery.js';
 import type { ConversationPullRequestLinkObservation } from './conversation-pull-request-links.js';
 import type { HarnessQuestionAnswers } from './harness-questions.js';
 import type {
+  AllowedApprovalDecision,
   InputRequestContent,
   SessionGrantScope,
 } from './input-request.js';
@@ -64,11 +65,14 @@ export interface OrchestrationSendTurnInput
 /**
  * Public orchestration commands never accept a credential-profile selector.
  * That opaque ref is server-only recovery state and may only reach a provider
- * spawn through the internal restart/resume seam.
+ * spawn through the internal restart/resume seam. They carry no credential
+ * expectation either: which account a first send was shown is a refuse-only
+ * precondition the server's foreground composition adds to the start itself.
  */
 export type OrchestrationStartSessionInput = Omit<
   ProviderSessionStartInput,
   | 'credentialProfileRef'
+  | 'expectedCredential'
   | 'reviewIsolation'
   | 'confinement'
   | 'requireNativeResumeIdentity'
@@ -128,6 +132,17 @@ export interface AttachedSourceActivity {
 export const ATTACHED_SOURCE_ACTIVE_WINDOW_MS = 5 * 60_000;
 
 export const EXTERNAL_SESSION_HISTORY_PREVIEW = 'external-session-history';
+
+/** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
+export const SIDE_CHATS_PREVIEW = 'side-chats';
+
+/**
+ * What a fork is to its source beyond a copy. `side-chat`: a question asked
+ * beside the source conversation, in its Project, and nested under it in a
+ * History list. Absent (every fork recorded before this, and every ordinary
+ * fork): an ordinary fork.
+ */
+export type ConversationForkRelation = 'side-chat';
 
 export interface ExternalSessionHistoryEntry {
   id: string;
@@ -386,6 +401,81 @@ export interface ApprovalFullAccessRefusalDetails {
       readonly cli?: string;
     };
   } | null;
+}
+
+/** A turn, and the invocation of it when the engine stamps one. */
+export interface TurnIdentity {
+  turnId: string;
+  invocationId?: string;
+}
+
+/**
+ * The identity of the terminal fact a summary's end time and cut-off come
+ * from, or undefined on a host that sends none (an older host, a session with
+ * no turn-scoped terminal fact).
+ */
+export function summaryTerminalIdentity(
+  summary: Pick<
+    OrchestrationSessionSummary,
+    'lastTurnTerminalTurnId' | 'lastTurnTerminalInvocationId'
+  >,
+): TurnIdentity | undefined {
+  return summary.lastTurnTerminalTurnId
+    ? {
+        turnId: summary.lastTurnTerminalTurnId,
+        ...(summary.lastTurnTerminalInvocationId
+          ? { invocationId: summary.lastTurnTerminalInvocationId }
+          : {}),
+      }
+    : undefined;
+}
+
+/** The identity of the turn a summary says is running, or undefined. */
+export function summaryActiveIdentity(
+  summary: Pick<
+    OrchestrationSessionSummary,
+    'activeTurnId' | 'activeInvocationId'
+  >,
+): TurnIdentity | undefined {
+  return summary.activeTurnId
+    ? {
+        turnId: summary.activeTurnId,
+        ...(summary.activeInvocationId
+          ? { invocationId: summary.activeInvocationId }
+          : {}),
+      }
+    : undefined;
+}
+
+/**
+ * Whether a fact the host ordered is older than what a client already took:
+ * both carry the host's global sequence, and the fact's is lower. A fact or a
+ * record with no sequence (an older host, a summary built without one) is
+ * never older: the client then orders by identity, and by time without that.
+ * Both numbers must come from one stream epoch: a replacement event store
+ * restarts the numbering, so a client drops what it recorded in another epoch.
+ */
+export function isOlderHostSequence(
+  incoming: number | undefined,
+  recorded: number | undefined,
+): boolean {
+  return (
+    incoming !== undefined && recorded !== undefined && incoming < recorded
+  );
+}
+
+/**
+ * Whether two identities name the same turn: the same turn id, and the same
+ * invocation when both state one (a start with no invocation, such as a steer,
+ * names the invocation it steers).
+ */
+export function sameTurnIdentity(a: TurnIdentity, b: TurnIdentity): boolean {
+  return (
+    a.turnId === b.turnId &&
+    (a.invocationId === undefined ||
+      b.invocationId === undefined ||
+      a.invocationId === b.invocationId)
+  );
 }
 
 /**
@@ -831,6 +921,8 @@ export interface OrchestrationPeerPendingRequest {
    * older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   /** When this Station observed it on the paired Station's status read. */
   observedAt: string;
 }
@@ -1280,7 +1372,13 @@ export interface OrchestrationEngineStartWaitFrame {
   pendingStart?: true;
 }
 
+export interface WorkspaceFileCollision {
+  otherSessionId: string;
+  paths: string[];
+}
+
 export interface OrchestrationSessionSummary extends ProviderSession {
+  workspaceFileCollisions?: WorkspaceFileCollision[];
   /** Soonest armed check-back in this conversation; approval proposals are excluded. */
   nextWakeUpAt?: string;
   /** Aggregate owned execution activity; the parent's own event fold is retained. */
@@ -1367,6 +1465,44 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * older hosts.
    */
   lastTurnCutOff?: 'max-tokens';
+  /**
+   * The identity of the terminal fact this summary's end time and
+   * `lastTurnCutOff` come from: the turn (and, when the engine stamps one, the
+   * invocation) of the Session's latest turn that has its own `turn.completed`,
+   * `turn.aborted` or `runtime.error`. A client orders this summary's outcome
+   * against a card by identity, never by timestamp, which a host clock that
+   * steps backward can invert. Absent when no terminal fact was observed, when
+   * the only error names no turn, and on older hosts, whose clients fall back
+   * to time. See `summaryTerminalIdentity`.
+   */
+  lastTurnTerminalTurnId?: string;
+  /** The invocation of the terminal fact in `lastTurnTerminalTurnId`, when it has one. */
+  lastTurnTerminalInvocationId?: string;
+  /**
+   * The host's own order for that terminal fact: the event store's global
+   * sequence of the same terminal event, monotonic across every Session. Turn
+   * and invocation ids say whether two facts name the same turn, never which
+   * is later; this says which is later, so an older summary never restores a
+   * cut-off or reopens a card for a turn that has since finished. Absent where
+   * the host built the summary without it, and on older hosts.
+   */
+  lastTurnTerminalSequence?: number;
+  /**
+   * The identity of the turn running now, by the lifecycle's own anchor (the
+   * latest turn and invocation a start accepted). Present only while a turn is
+   * open. A client that reopens a card from this summary waits on this turn,
+   * not on the turn the card last finished. Absent on older hosts. See
+   * `summaryActiveIdentity`.
+   */
+  activeTurnId?: string;
+  /** The invocation of the running turn in `activeTurnId`, when it has one. */
+  activeInvocationId?: string;
+  /**
+   * The global sequence of the running turn's start event, present with
+   * `activeTurnId`. Compared against a card's recorded sequence it tells a
+   * summary of an earlier moment from the current one.
+   */
+  activeTurnSequence?: number;
   /** Present only while this process is watching this session's active turn. */
   turnProgress?: TurnProgressObservation;
   /**
@@ -1887,6 +2023,12 @@ export const CONVERSATION_FORK_REFUSAL_CODES = Object.freeze({
   sourceAgentMismatch: 'conversation_fork_source_agent_mismatch',
   /** The idempotency key already names a different request or a deleted fork (409). */
   idempotencyConflict: 'conversation_fork_idempotency_conflict',
+  /** A side chat was asked of a conversation that is itself a side chat (409). */
+  sideChatOfSideChat: 'conversation_fork_side_chat_of_side_chat',
+  /** The conversation already has the most side chats it may have (409). */
+  sideChatLimit: 'conversation_fork_side_chat_limit',
+  /** A side chat names a Project other than its source's (409). */
+  sideChatOtherProject: 'conversation_fork_side_chat_other_project',
 } as const);
 export type ConversationForkRefusalCode =
   (typeof CONVERSATION_FORK_REFUSAL_CODES)[keyof typeof CONVERSATION_FORK_REFUSAL_CODES];
@@ -2453,6 +2595,21 @@ export interface ConversationForkProvenance {
   targetConversationId: string;
   targetAgent: string;
   forkedAt: string;
+  branchPointTurnId?: string;
+  sourceSessionId?: string;
+  continuation?: 'native' | 'replay-seed';
+  /**
+   * Absent on an ordinary fork and on older hosts. Where the fork is a side
+   * chat, the conversation list rows and the conversation point read carry it,
+   * and only while the Side chats preview is on. `read_conversation` and every
+   * other read of fork provenance are an ordinary fork's and never carry it.
+   * With the preview off those two reads do not look at side chats at all, so a
+   * side chat has no fork facts in them (`read_conversation`'s provenance still
+   * names its parent, without the marker). A side chat's fact carries
+   * `branchPointTurnId` but not `sourceSessionId`: both are optional here, and
+   * no list reader uses the second.
+   */
+  relation?: ConversationForkRelation;
 }
 
 /** Bounded exact-answer text for user-selected quotation, never evidence standing. */

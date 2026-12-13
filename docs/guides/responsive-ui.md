@@ -27,6 +27,31 @@ owning primitive when it needs shared behavior; keep Station-specific routing,
 history and viewport integration at the Station boundary. See [theming](theming.md)
 for the actual token cascade and channel overrides.
 
+### Stylesheet loading ownership
+
+[Header](../../src-ui/src/components/header/Header.tsx) loads
+[control-surfaces.css](../../src-ui/src/components/control-surfaces.css) for
+shared shell controls, Station menus, composer controls, transcript actions,
+Inbox Details and Snooze popovers, and coarse-pointer touch targets. Non-chat
+dock regions need these styles before a conversation opens. Control families
+keep their base rules, variants, states and responsive overrides together in
+original source order; moving only a media override ahead of its deferred base
+can remove phone touch floors when the base loads. The six shared responsive
+conditions remain counted against the existing aggregate ceiling.
+[chat.css](../../src-ui/src/components/chat/chat.css) retains transcript content,
+message Details, tool and source-quote styling; do not import it into the eager
+Header just to style shared controls.
+Conversation consumers import both sheets explicitly. Browser fixtures that
+mount these consumers must compose the same owners, while cold non-chat
+fixtures must work before conversation styles load. The
+[cold-region browser test](../../src-ui/src/__tests__/region-tabs-narrow.browser.test.tsx)
+checks touch-target size and geometry across that late load; it does not prove
+full-application navigation or physical-device behavior.
+The [cold Inbox browser test](../../src-ui/src/__tests__/inbox-swipe.browser.test.tsx)
+loads eager sheets before component styles and checks opaque popovers and stable
+Details geometry after conversation styles arrive. Preserve cascade order when
+composing fixtures: identical rules alone do not establish identical layout.
+
 ## Dialogs and sheets
 
 Use `Dialog` for standard Station dialog chrome: labelled title, close action,
@@ -34,6 +59,21 @@ scrollable body and footer. It composes `ResponsiveDialogSurface`. Use the lower
 level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
+
+On a phone every `Dialog` is the shared bottom sheet (`responsive-sheet`): it
+rests on the bottom edge with no border under it and stops a little short of
+the top, so the screen underneath still shows. Its body reads at body size in
+the page's ink. A dialog that wants another phone shape owns it in its own
+sheet class.
+
+Use `startFull` on a dismissible `Dialog` whose phone form should open at full
+height with its footer visible. Its body scrolls within the docked sheet.
+[Initial Full height stylesheet](../../src-ui/src/components/ResponsiveDialogSurface.css).
+
+The `Dialog` body is a keyboard stop only while its content overflows it, so a
+short confirmation tabs through its own controls and a long body can still be
+scrolled from the keyboard. It follows the content as it changes, including a
+child that grows by its own state while the capped box keeps its size.
 
 `ResponsiveDialogSurface` currently owns:
 
@@ -47,11 +87,23 @@ by themselves produce a complete visual dialog.
 - the `responsive-surface-overlay` and `responsive-surface-panel` markers, and
   `data-sheet` on the overlay while it presents as a phone sheet (the
   `useIsMobile` query), so a consumer styles its sheet without a page-local
-  media query;
+  media query. A consumer that wants the plain bottom sheet adds
+  `responsive-sheet` to its overlay class (`index.css`): docked to the bottom
+  edge, edge to edge inside the side safe areas, with a rounded top. It keeps
+  its own scrim, height cap, border, bottom safe-area inset and content, and
+  does not restate the geometry;
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
-- the phone-sheet drag handle, behind the Sheet gestures device preview
-  (see [Sheet drag handle](#sheet-drag-handle)).
+- the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
+
+Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
+press leaves the draft textarea focused, the surface opens without moving focus
+and Escape dismisses it from the draft. A keyboard-focused trigger opens the
+modal surface with its usual focus management.
+
+A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+Open chat uses this to return focus to its opener on dismissal and move focus
+to the selected chat's composer when it becomes ready.
 
 A consumer may keep its content mounted with `open={false}` to preserve a
 pending decision. The closed surface is hidden, is not a `dialog` (no role, no
@@ -60,7 +112,40 @@ the same node and captures a new return-focus target. The approval sheet uses
 this lifecycle so dismissal cannot reset an in-flight answer.
 
 Give the surface an accessible name. Do not add a second document Escape
-listener, backdrop handler, focus trap or mount-time input focus. On a phone,
+listener, backdrop handler, focus trap or mount-time input focus.
+
+A dialog, a confirmation or a phone sheet opens through `Dialog` or
+`ResponsiveDialogSurface`, never a hand-built overlay: the command launcher, the
+delegation dialog, the share picker, the layout
+picker, the request and learning-source inspectors and the Active work phone
+sheet all do. Their scrim, panel and header come from `Dialog`; a sheet that
+owns its own header (Active work) adds `responsive-sheet` to its overlay class.
+The keyboard contract lives in
+[`packages/shared/src/return-focus.ts`](../../packages/shared/src/return-focus.ts):
+`handleSurfaceKey` (Escape dismisses, Tab wraps over `tabStops`, a key something
+nearer already handled is left alone), the dismissal stack, and the
+`captureReturnFocus` and `restoreReturnFocus` walk. The SDK's
+`useDialogFocusTrap` (`AutoSelectModal`, `AuthStatusBadge`) calls
+`handleSurfaceKey`. The shell's `ResponsiveDialogSurface` handles Escape and Tab
+itself, on its own panel, and shares the dismissal stack and the focus
+primitives with the SDK, so the two cannot drift on what dismisses first or
+where focus goes back. Escape goes to the innermost open surface: every dialog,
+sheet and menu registers in one stack in `return-focus.ts`
+(`enterDismissLayer`), and only the top layer dismisses, so a menu inside a
+dialog closes first whichever of the two parents hosts it. A popover or menu
+closes on Escape through `useMenuFocus`, and a key a nearer surface marked
+handled is not closed twice. The desktop bell and Help are non-modal popovers:
+Tab past the last item closes them and focus moves to the next element in page
+order, never to `body`; the phone bell sheet stays modal and keeps its Tab trap.
+When the whole return chain is gone, focus falls to the page's `main` landmark.
+A control that is disabled or removed while it holds focus (a primary button
+that goes off while its write is pending) would leave focus on `body`, where
+the surface's Escape and Tab handlers never run, so the panel takes focus and
+the feature may then move it somewhere better, as a taken schedule name moves it
+to the Name field.
+`return-focus.ts` is safe to call with no DOM. Package stylesheets take their stacking
+from the `--layer-*` tokens, with a literal fallback for a host that lacks them
+(`layer-tokens.test.ts` scans the SDK too). On a phone,
 automatic input focus should follow an explicit request to type, rather than
 summoning the keyboard when a person opened a chooser. `dismissible={false}`
 suppresses the shared dismissal paths; the feature still owns a meaningful
@@ -94,16 +179,16 @@ its sheet together. Desktop keeps the feature's inline card.
 
 ### Sheet drag handle
 
-With the Sheet gestures developer preview on, a phone-width surface renders a
-drag handle centred over its panel's top edge
-([`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts),
-snap math in [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)). It
-appears only while the panel is measured within 12px of its overlay's bottom
-edge, so floating cards and centred dialogs get none, and only for a
-dismissible `role="dialog"`: never for an `alertdialog`. The handle is a
-sibling of the panel, not a child, so consumer markup, scrolling and controls
-are untouched; its 44px hit area is 120px wide so it covers no title or close
-control.
+On a phone, a dismissible dialog shows a drag handle when the panel rests
+within 12px of the bottom of its overlay. Floating cards and centred dialogs
+omit it. The handle defaults to off for alerts. A surface can opt in with
+`sheetGesture`, as the [approval mode sheet](../../src-ui/src/components/badges/ComposerModeSheet.tsx)
+does to keep the handle visible during confirmation.
+
+[`useResponsiveSheetGesture`](../../src-ui/src/components/useResponsiveSheetGesture.ts)
+positions the handle above the panel as a sibling, with a 120px by 44px hit
+area clear of the title and close control. [`sheetSnap.ts`](../../src-ui/src/components/sheetSnap.ts)
+chooses the resting height.
 
 Dragging up grows the panel, past the consumer's own `max-height`, to Full:
 from where the panel rests up to the top safe area plus `--k-space-4`. Dragging
@@ -143,18 +228,24 @@ arrow keys move one level for keyboards and assistive technology.
 **Full screen chat** and **Restore chat size** in the bar, the region bar's
 maximize control and the `dock.maximize` chord share one toggle
 ([`useDockShellChrome.ts`](../../src-ui/src/hooks/useDockShellChrome.ts)).
-Restore returns the dock to where it last rested before it was maximized,
-however it was maximized: its bar, the level it rested on, or on a computer the
-exact height it was dragged to. A dock maximized from its bar goes back to the
-bar. A navigation restore is separate: it returns a maximized dock to its
+Restore returns the dock to the open level it last rested on before it was
+maximized, however it was maximized: the level, or on a computer the exact
+height it was dragged to. Restore never closes the dock; hiding it is the
+chevron's job, so a dock maximized from its bar restores open. The chevron
+points the way the dock will move: toward its edge while open, back out while
+collapsed. A navigation restore is separate: it returns a maximized dock to its
 docked size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
 anchored surface-popover, navigation, notification, toolbar-menu and palette
 tiers as well as sticky/dialog/system. A desktop surface popover stays above
-the dock and below navigation and notification chrome. An anchored popover
-takes the dialog layer when it presents as a phone sheet. The dock's command
+the dock and below navigation and notification chrome. A popover opened from a
+higher-layer host, such as a picker inside a dialog, takes the layer just above
+that host; the surface reads it from computed style, so callers do not choose
+it. An anchored popover takes the dialog layer when it presents as a phone
+sheet. An anchored composer popover aligns to its trigger's start edge unless
+it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
@@ -168,6 +259,21 @@ notices together, not only in isolation.
 Package-owned surfaces such as Station Connect retain their package boundary.
 They need their own behavior evidence; similar class names are not proof that
 they use Station's local component or inherit all of its behavior.
+
+## Anchored menus
+
+Use [AnchoredMenu](../../src-ui/src/components/AnchoredMenu.tsx) for a floating
+action list, contextual popover, or help tip. Pass the trigger ref for
+placement and focus return, and give the panel an accessible name. Action
+lists use `menu` and menu items so the arrow keys stay inside the list. Mixed
+popovers keep normal Tab order, and help tips leave focus on the trigger.
+Escape dismisses the topmost surface. Use a backdrop when the outside press
+should close the menu before the next press acts on the control underneath.
+
+The [anchored menu ratchet](../../scripts/anchored-menu-ratchet.mjs) counts
+portal calls and Escape key checks per UI source file outside the shared
+primitives. After removing an old implementation, run
+`node scripts/anchored-menu-ratchet.mjs --update` to lower its ceilings.
 
 ## Viewport and full-height workspaces
 
@@ -247,8 +353,10 @@ The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline, within the existing scrollable
-reader; it does not add another modal. Closing returns focus to the opener.
+above. Selecting a row reveals detail inline within the existing scrollable
+reader. Closing the full reader returns focus to the menu button. Closing the
+compact inventory restores focus to the **This chat** chip, then to the card's
+**Chat inventory** button when the card has room again.
 
 ### Coding tools on phones
 
@@ -292,14 +400,33 @@ not a universal accessibility, keyboard or device certificate.
 
 ### Mobile sheet typography
 
-At the shared mobile breakpoint, `responsive-surface-panel` raises the compact
-Station text aliases to the published Kontour UI tokens: supporting text uses
-`--k-text-md` (14px), and shared sheet headings and action-menu labels use
-`--k-text-lg` (18px). Desktop density remains owned by each surface; the
+At the shared mobile breakpoint, `responsive-surface-panel` raises the small
+Station type roles to the published Kontour UI tokens: inside the sheet
+`--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
+(14px), and shared sheet headings and action-menu labels use `--k-text-lg`
+(18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-Desktop and mobile Chats list cards allow two lines for the title. The metadata reads project first, then agent, as it does on Home. The status column shows one elapsed, scheduled or recency time. A task opens
-from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
+With the Chat workspace preview off, Chats list cards allow two lines for the title. The
+metadata reads project first, then agent, as it does on Home. The status
+column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
+Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+A running row with no recorded start leaves the time slot blank. On phones,
+this also applies to sub-agent work without an open turn. When the watchdog
+detects silence, the status reads **No progress** and the time slot shows
+elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
+is known, the slot shows `quiet 5m`. The hover card shows the same durations
+as the row. Screen readers get the durations in words.
+
+With the Chat workspace preview on, Chats rows put the project and run time
+above the title. Another machine, a branch that differs from its recorded
+comparison base, and a failure reason appear below the title when available.
+**Row details** in the list chooses which indicators appear at the lower right.
+The choice is saved on this device. Issues and browser tabs are optional reads
+and start off. The phone layout uses one line for the title and keeps approvals
+and swipe actions in the list.
+
+A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
@@ -348,11 +475,10 @@ rechecks on foreground or network return. A refused credential waits for explici
 pairing; Request access opens the selected Station directly. Pairing inputs keep
 a 16px floor on phones to avoid Safari zoom, and the dialog includes its padding
 inside the available width. A disconnected
-phone starts with pairing and a computer-setup handoff. **Enter a pairing code**
-and **Enter Station address** sit under the QR action; nearby discovery and saved
-Stations are under **More ways to connect**. Native capability and coarse-pointer
-presentation determine that screen; narrow desktop browsers retain access to
-their current Station.
+device sees one **Connect to your Station** screen in a single column on every
+width: the steps and the code form inline, with a sticky 48px Connect on a phone,
+then quieter rows to ask for access or to get Station. Nearby discovery and saved
+Stations are on the Stations page, not this screen.
 
 The collapsed mobile chat-list bar’s **New chat** uses an icon-only chat-bubble-plus control in
 the same toolbar button family as its neighbours, retaining its accessible
@@ -379,19 +505,18 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and the connected Station's name in
-every state. The app wordmark wraps away whole before the Station name yields
-space, and the home logo stays. The Station name can then ellipsize to keep
-the toolbar's controls inside the side gutters. Holding the Station chip
-reveals the full name. The notification badge shows `9+` above nine, and the
+On a phone the Station chip shows its dot and a chevron in every state; its
+accessible name carries the Station's name and any state word. The app wordmark
+wraps away whole before the chip yields space, and the home logo stays.
+Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
 button's accessible name states the exact count.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks
 each visible control's center and the right gutter with a long Station name
 and the capped badge, including widths on either side of the tight-gap rule.
 
-Shared tooltips use Station's 12px label size. Secondary metadata such as
-message timestamps may use 11px.
+Shared tooltips use the 12px meta size (`--st-meta`), which Compact density
+keeps. Secondary metadata such as message timestamps may use 11px.
 
 ### Action rows
 
@@ -409,7 +534,8 @@ destination after an action disappears.
 Write a row with [`ActionRow`](../../src-ui/src/components/ActionRow.tsx). It
 takes a `primary` action, a `secondary` action and `overflow` items, so there
 is no slot for a third labelled button. `overflowLabel` names the `⋯` trigger
-and its menu. An overflow item marked `tone: 'danger'` is painted as
+and its menu. A page's own steps (Add provider, Add engine) pass `primaryFirst`, which
+puts the primary action before the secondary one. An overflow item marked `tone: 'danger'` is painted as
 destructive and moved last, behind a separator. An item with `checked` is a
 toggle row (`menuitemcheckbox`); adding `exclusive` makes it one of a set
 (`menuitemradio`), such as a merge method. `separatorBefore` draws a separator
@@ -420,11 +546,20 @@ it refuses activation. A row with neither `primary` nor `secondary` shows the
 first word of `overflowLabel` beside the `⋯` ("Manage ⋯" for "Manage Kiro
 CLI"), which is then the row's one labelled action. The row's buttons and the trigger have an always-on 44px
 hit area, and the trigger takes the height of the buttons beside it, so a row
-needs no page-local responsive rule for its touch targets.
+needs no page-local responsive rule for its touch targets. A row's write
+outcome (a `WriteOutcome` chip) goes in its `status` slot: the slot is the
+row's first item, beside the action that was used, and where a header stacks
+(phone width) it takes its own line under the buttons. A chip's own action
+(Check, Retry) is a link-tone button and does not count toward the two
+labelled actions. A `PageRow` takes the same chip in its
+`outcome` slot. The rules for both live in the shared `@media` blocks of
+`index.css` and `page-layout.css`.
 
 The menu is
 [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx),
-which the dock header's More menu also uses. It is placed from measured
+which the dock header's More menu also uses. A creation menu can use its
+primary caret trigger, as **New skill** does. The page header gives that
+trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its
@@ -446,6 +581,23 @@ component and element, never by line. A recorded row that shrinks only prints
 a note; `--record` lowers the baseline and refuses to raise it or add a row.
 `--report` lists every row over the cap with its labels. A baseline entry
 with a `reason` is one the scan misreads; one without is a row still to fold.
+
+The same script holds **one filled button per route view**. In a file under
+`views/` or `pages/` (not a dialog), the most one component can return may hold
+a single explicit primary: a `Button` with `variant="primary"` or a `button`
+with a `--primary` class, wherever it is written, including inside an
+`ActionRow` slot (`primary={<Button variant="primary">…</Button>}`). The arms of a ternary and early returns are
+alternatives, a `Dialog` or `ConfirmModal` inside the file is its own surface,
+and the other actions are secondary or sit in the overflow. The baseline's
+`primaryViews` (file: count) is empty and may not take an entry; `--record`
+lowers a recorded count and drops a view that conforms. The scan reads one
+component's own source: a primary a child component renders is not counted
+beside the parent's, so check such a view by eye. An `ActionRow` `primary` slot
+does not set a variant, so it is not a filled button by itself: only the two
+explicit forms count here, a `Button` with `variant="primary"` and a native
+`button` with a `--primary` class. Slot counting belongs to the labelled-
+action row cap above, where the `primary` and `secondary` slots each count as a
+labelled action.
 
 The scan reads source structure, not layout. It does not see actions assembled
 from an array or split across components, anchors styled as buttons, whether
@@ -536,7 +688,7 @@ Android device.
 
 ### Chat list swipe actions
 
-The Sheet gestures device preview also enables a left swipe on touch inbox rows
+The Swipe actions device preview enables a left swipe on touch inbox rows
 in the dock panel and embedded mobile Chats list. The row reveals 72px-wide
 controls, Snooze then Mark done. A swipe only reveals the
 controls. Snooze opens the time choices; Mark done offers Undo. A right swipe closes the

@@ -1,3 +1,4 @@
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
@@ -31,7 +32,7 @@ import type {
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import {
   type SharingCounts,
   type SharingDisclosure,
@@ -69,6 +70,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
     'mobileDeviceHubUrl',
+    'androidSdkPath',
+    'javaHomePath',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -84,7 +87,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'otelTelemetryKeyRef',
   ],
   // What agents may do without asking.
-  permissions: ['approvalGuardian', 'defaultApprovalMode'],
+  permissions: ['defaultApprovalMode', 'approvalGuardian'],
   // What a run starts with and what bounds it.
   'agent-runs': [
     'builtinAgentEngineConnectionId',
@@ -103,7 +106,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   // The Station default this device's chat-font-size slider falls back to.
   chat: ['defaultChatFontSize', 'titleModel'],
-  // Embedded in the My knowledge store card, after the personal store row.
+  // Embedded in the Your knowledge card, after the personal store row.
   knowledge: ['knowledgeStores'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 
@@ -173,11 +176,13 @@ const OVERRIDABLE: ReadonlySet<string> = new Set(
 
 export function StationConfigSection({
   section,
+  settingKeys = STATION_SETTING_KEYS_BY_SECTION[section],
   config,
   provenance,
   onChange,
   icon = '⚙',
   embedded = false,
+  readOnly = false,
   containerScope,
   projectOverride,
   telemetryPublishers,
@@ -190,12 +195,11 @@ export function StationConfigSection({
   showTelemetryOutbox,
   telemetryAdvanced,
   telemetryCounts,
-  telemetryNoticeRef,
-  telemetryNoticeError,
   onTelemetryDetailedIntent,
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
   section: StationSettingsSectionId;
+  settingKeys?: readonly string[];
   config: AppConfig;
   provenance?: Record<string, SettingProvenanceEntry>;
   onChange: (config: AppConfig) => void;
@@ -207,6 +211,7 @@ export function StationConfigSection({
    * instead of opening a second one under the same section id.
    */
   embedded?: boolean;
+  readOnly?: boolean;
   /** The rule the enclosing scope group's caption states (`registry-row-types.ts`). */
   /**
    * Required, not optional (#2182 review M6): for a Station row, an ABSENT
@@ -233,17 +238,17 @@ export function StationConfigSection({
   showTelemetryOutbox?: boolean;
   telemetryAdvanced?: ReactNode;
   telemetryCounts?: SharingCounts;
-  telemetryNoticeRef?: Ref<HTMLElement>;
-  telemetryNoticeError?: boolean;
   onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
   const developerFeatures = useDeveloperFeatures();
-  const rows = (
-    STATION_SETTING_KEYS_BY_SECTION[section] as readonly (keyof AppConfig)[]
-  ).map((key) => {
+  const { developerToolsEnabled: developerTools } = useDeviceSettings();
+  const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
     if (key === 'surfaceTrustFromVeritasEvidence' && !developerFeatures.trust)
       return null;
     if (key === 'telemetryTier') return null;
+    // Hidden for the first release: the phone-under-test helper is shown only
+    // with Developer tools on.
+    if (key === 'mobileDeviceHubUrl' && !developerTools) return null;
     const definition = REGISTRY_BY_KEY.get(key);
     if (!definition) return null;
     // A project may override only the keys the contract lists, and only
@@ -258,6 +263,7 @@ export function StationConfigSection({
       ? projectOverride.values[overrideKey]
       : undefined;
     return renderSettingRow({
+      readOnly,
       definition:
         key === 'defaultMaxTurns' && config.runtime === 'strands'
           ? {
@@ -322,8 +328,6 @@ export function StationConfigSection({
           choiceAuthority={telemetryChoiceAuthority}
           onChoiceRetry={onTelemetryChoiceRetry}
           counts={telemetryCounts}
-          noticeRef={telemetryNoticeRef}
-          noticeError={telemetryNoticeError}
           onDetailedIntent={onTelemetryDetailedIntent}
           savedChoices={savedTelemetryChoices}
           statusError={telemetryStatusError}

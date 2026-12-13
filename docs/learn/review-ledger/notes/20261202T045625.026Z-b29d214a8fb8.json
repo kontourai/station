@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Fix round 2: added that the installer read names the failure kinds the client knows and that the preview list drops a transitional entry, as in packages/sdk/src/engine-setup.ts and featurePreviews.ts and their tests.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","scripts/__tests__/provider-failure-inventory.test.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

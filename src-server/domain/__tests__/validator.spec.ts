@@ -154,27 +154,13 @@ describe('Agent schema validation', () => {
     expect(() => validator.validateAgentSpec(spec)).not.toThrow();
   });
 
-  it('an unbound spec is a STATION-engine spec, so it needs a prompt (#3662)', () => {
-    // Absent `agentConnectionId` means Station's own engine, which delivers
-    // the system prompt natively — so the managed rule applies to it exactly
-    // as it does to a bedrock/ollama binding.
+  it('accepts empty authored instructions for a custom Station-engine agent', () => {
     expect(() =>
-      validator.validateAgentSpec({ name: 'Unbound Agent', prompt: '' }),
-    ).toThrowError(/System prompt is required for managed agents/);
-  });
-
-  it('exempts the reserved station Agent, and only when named (#3662)', () => {
-    // Station's own Agent record is an overlay: the runtime builds its one
-    // instance under the internal `default` key, never from this spec, and
-    // the prompt that instance runs with is Station's own. An empty prompt
-    // here is the truth about the record, not an omission — which is why the
-    // seed can write it. The exemption is keyed to the identity, so the same
-    // bytes under any other slug still fail.
-    const spec = { name: 'Station', prompt: '' };
-    expect(() => validator.validateAgentSpec(spec, 'station')).not.toThrow();
-    expect(() => validator.validateAgentSpec(spec, 'my-agent')).toThrowError(
-      /System prompt is required for managed agents/,
-    );
+      validator.validateAgentSpec(
+        { name: 'Unbound Agent', prompt: '' },
+        'my-agent',
+      ),
+    ).not.toThrow();
   });
 
   // #2436: an Agent's default approval posture is part of its execution

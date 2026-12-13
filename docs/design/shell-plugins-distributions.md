@@ -119,8 +119,8 @@ given; the engineering reading that follows them says where it adds rules.
    package. It names:
    - plugins, with pinned versions and required keys;
    - defaults: the Home layout, project layout templates and default panes;
-   - setup: onboarding steps, and the offered sign-in providers with their
-     configuration;
+   - setup: the offered sign-in providers with their configuration (first run
+     is Home itself, so there are no onboarding steps to name);
    - branding, built on #2902's theming;
    - policy: trust defaults, personal-layout policy and similar.
 
@@ -635,10 +635,12 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The Personal Boards `+` creates an "Untitled Board" and enters rename.
-    The section and its `+` remain visible when no Board exists
+  - The section stays visible when no Board exists, with its hint and Discover
     ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
-  - The palette offers "New Board".
+    (When this was verified it carried a `+` that created an "Untitled Board"
+    and entered rename; the quiet sidebar removed it.)
+  - The palette has no "New Board" entry; the Apps library's New Board button
+    asks for a name first.
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).
@@ -688,7 +690,16 @@ behavior.
   ([workspace-home-role.ts](../../packages/contracts/src/workspace-home-role.ts)).
   That contract's docstring still says the grant constructor has "NO
   production caller". The routes above now call it, so the docstring is stale
-  (a code-comment fix, outside this docs change).
+  (a code-comment fix, outside this docs change). A Home role reads a cut-off
+  reply the way built-in Home does: from the session summary's
+  `lastTurnCutOff`, which its code can already read. Built-in Home words it
+  **Cut off** from a fact beside the item (`WorkFacts.cutOff`), not from a new
+  item field. The consent record's "Each item's current state" already covers
+  that state, so the projection is not widened and no existing grant is asked
+  again. Station cannot change the words a third-party Home prints. Amended
+  while building: widening the projection to carry cut-off would have made
+  every grant lapse and be approved again, without changing anything the
+  granted code can read.
 
 **Runtime tiers, CSP and grants**
 
@@ -754,7 +765,8 @@ behavior.
 - Operator-configured sign-in exists: an OIDC configuration file and an
   authentication module
   ([deployment authentication](../guides/deployment-authentication.md)).
-- Safe mode does not exist. Only per-plugin recovery exists.
+- The [kernel's Safe mode](../guides/plugins.md#safe-mode) opens the installed
+  plugin manager with browser bundles paused.
 - No documented white-label *build* path exists. Desktop, iOS and Android
   identity is set in build configuration
   ([tauri.conf.json](../../src-desktop/tauri.conf.json)).
@@ -1028,7 +1040,7 @@ the install prompt shows them. It cannot pre-grant:
 | Brand | Typography within the token contract | new (not in the allowlist) | — |
 | Brand | Splash | new | — |
 | Brand | Copy | needs a hook (small catalog, many literal "Station" strings) | [catalog.en-US.ts](../../src-ui/src/i18n/catalog.en-US.ts) |
-| Setup | Onboarding steps and copy | needs a hook (code-defined steps) | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
+| Setup | Onboarding steps and copy | none to hook: first run is Home itself, with no steps. Only the unpaired phone sample keeps a labelled walkthrough | [tour-steps.ts](../../src-ui/src/components/first-run/tour-steps.ts) |
 | Setup | Welcome message | exists, unused by any view | `branding.getWelcomeMessage` |
 | Setup | Empty states, help and docs links | needs a hook | e.g. [ChatEmptyState.tsx](../../src-ui/src/components/chat/ChatEmptyState.tsx) |
 | Setup | Sign-in providers and pairing policy (configuration only) | exists as operator deployment configuration; needs a manifest hook | [deployment authentication](../guides/deployment-authentication.md) |
@@ -1100,8 +1112,12 @@ Safe mode is a kernel boot state. Station enters it when:
 
 - the operator requests it: a CLI flag, a Settings action, or a reserved URL
   that plugins cannot claim;
-- or no required slot and no working layout can be resolved even after
-  default-filler fallback.
+- a required default cannot load or be selected after fallback;
+- a render failure sequence in a required default continues through two
+  failed explicit retries.
+
+A healthy commit resets the sequence, including a loading state that commits
+before an asynchronous failure.
 
 It mounts:
 
@@ -2193,28 +2209,18 @@ or release qualification.
 
 Implementation note (#3002): [required slots](../guides/plugins.md#required-home-and-inboxchat-slots)
 now models the built-in Home and shared Inbox/Chat pane as defaults. Existing
-Home-role grants are adapted on every installation read; the original consent
-file is retained. The shared UI host reports non-authoritative default-failure diagnostics;
-slice f must establish its own kernel-owned recovery channel.
-Distribution preferences do not assign roles, and bundled extraction remains
-k/l. OPEN-1's approval-slot split remains undecided. Source and focused tests
-are separate from independent security and hosted qualification.
+Home-role grants are adapted on every installation read and retain the original
+consent file. Distribution preferences do not assign roles. Bundled extraction
+remains in #3010 and #3011. OPEN-1's approval-slot split remains undecided.
 
 - One resolver for the required slots (OPEN-1). It is derived on every read
   from the live installation.
 - Overrides can be added and removed. The default filler can be neither
   uninstalled nor disabled.
-- The resolver returns the safe-mode result for an unavailable default. Home
-  computes selection refusal; Chat mounts its built-in directly. Neither
-  production caller computes a module-load failure. Default render errors retain the pane frame’s recovery actions. Renderer
-  diagnostics report the third default boundary catch per pane occurrence,
-  including render/effect/update crashes and a failing remount after Chat’s
-  Close clears the conversation. The count persists across healthy renders,
-  elapsed time, and conversation changes; the third catch emits once. Removing
-  the occurrence from the host document, or switching the host to another
-  document, prunes its history. A standalone frame retains history until that
-  frame unmounts; Chat placements without a pane frame report no repeated-render
-  diagnostic. Home’s Close navigates away.
+- The resolver returns the safe-mode result for an unavailable default. The
+  boot check owns module loading and selection before plugin admission.
+  Broken overrides fall back locally. The built-in content has its own
+  render boundary, including when it is shown after a Home override fails.
 
 Acceptance:
 
@@ -2225,24 +2231,39 @@ Acceptance:
   - disabling a default filler.
 - A broken, disabled or uninstalled override resolves to the default filler.
 
-Proof: resolver unit tests and route tests for the refusals. A resolver
-that can return an empty slot must fail them.
+Proof uses resolver and route tests for refusals and a Chromium journey for
+the live installation and legacy consent read-through.
 
 ### f. Safe mode [security]
 
+The current implementation checks the built-in Home and Inbox/Chat module
+loads and Home renderer selection before admitting any plugin bundles. The
+CLI boot option, Settings action and reserved `/safe-mode` URL open the
+kernel's recovery manager. Browser-code disablement keeps the package,
+installation state and grants intact. The
+[shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
+tracks explicit retries of the built-ins. See
+[Safe mode](../guides/plugins.md#safe-mode) for the operator flow.
+
 - Kernel boot state with explicit entry: a CLI flag, a Settings action and a
   reserved URL.
-- Automatic entry when no working layout resolves, a default cannot load or
-  be selected, or the initial default render failure is followed by two failed
-  explicit retries. Two retries allow transient recovery without an endless
-  crash loop; a successful render resets the count and Close remains usable.
-- Recovery signals and retry accounting must come from a kernel-owned channel.
-  Never consume `station:required-slot-safe-mode` window events or the slice e
-  renderer diagnostic callbacks as authority. A granted in-page Home plugin
-  can forge or suppress same-realm observations; module privacy does not solve
-  that trust boundary. Slice e removed the window event and exposes only
-  module-local diagnostics. Slice f must validate kernel-owned failure state
-  independently, including the claimed pane and retry sequence.
+- Automatic entry when a required default cannot load or be selected, or
+  when two explicit retries fail in the same render failure sequence.
+- The shell installs one capture listener at module load. It accepts
+  browser-trusted clicks on recovery buttons registered by the built-in
+  boundary of the active kernel and keeps its priority across kernel
+  remounts. A healthy commit clears the sequence. Close and an unmount end
+  it. The shell replaces the document with `/safe-mode` when the second
+  explicit retry fails.
+- The boot imports register the Home and Chat boundaries before the shell
+  opens the app. Registration closes before the first plugin runs, so a live
+  plugin cannot register its renderer as a required default.
+- Window events, renderer diagnostics, synthetic clicks and page-supplied
+  click callbacks carry no recovery authority. The browser supplies trusted
+  activation, and the shell supplies the protected subtree and attempt state.
+  A same-realm plugin can still alter the DOM, interfere with React, or
+  navigate to the public recovery URL directly. Isolation begins at the clean
+  recovery document, where plugin browser code is never admitted.
 - It loads no plugin browser code.
 - Add its path to the reserved plugin identities.
 
@@ -2257,9 +2278,10 @@ Acceptance:
 - An operator can disable a plugin and leave.
 - A plugin claiming the safe-mode path is refused at install.
 
-Proof: a real-browser spec with a broken plugin set, asserting both the
-rendered surface and zero bundle requests. Removing the automatic entry must
-fail it.
+Proof uses `tests/shell-safe-mode.spec.ts` to assert live fallback, the visible
+recovery screen and zero installed or draft plugin bundle requests in the new
+document. Home and Inbox/Chat still run as built-ins. #3010 and #3011 must
+preserve boot and render failure ownership when they replace those fillers.
 
 ### g. Distribution manifest, precedence and reset [security]
 
@@ -2293,17 +2315,17 @@ key, and a catalog-equality test for the legacy profile.
 - Manifest sections for brand, setup and defaults, grounded on the existing
   `branding` provider, the theme validator, the OIDC configuration file and
   the profile service.
-- New hooks for favicon, title, onboarding copy, empty states, help links and
-  legal links.
+- New hooks for favicon, title, empty states, help links and legal links. First
+  run is Home itself, so there are no onboarding steps or onboarding copy to
+  hook.
 - A fixed kernel-prompt frame with a provenance line.
 - Use the `validateBrandOverride` path that #2952 landed; add no second
   validator.
 
 Acceptance:
 
-- The acme example changes the product name, logo, favicon, theme tokens and
-  onboarding copy. Each is asserted from the rendered DOM and computed
-  styles.
+- The acme example changes the product name, logo, favicon and theme tokens.
+  Each is asserted from the rendered DOM and computed styles.
 - Under acme branding, the kernel prompts (consent, approval, sign-in
   recovery, safe mode) keep the Station frame and the provenance line
   "acme-distribution by <publisher>". A theme that tries to hide or restyle

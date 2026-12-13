@@ -217,6 +217,40 @@ describe('ui-bootstrap mint', () => {
     expect(body.device.scope).toBe(DEFAULT_GRANT_PAIRING_SCOPE);
   });
 
+  test('a redeemed bootstrap names its browser and system, so two sign-ins can be told apart (#5774)', async () => {
+    const harness = createHarness();
+    const redeemAs = async (userAgent?: string) => {
+      const response = await redeem(
+        harness,
+        await mintedToken(harness),
+        userAgent === undefined ? {} : { 'User-Agent': userAgent },
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { device: { name: string } }).device
+        .name;
+    };
+
+    expect(
+      await redeemAs(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      ),
+    ).toBe('Windows · Chrome');
+    expect(
+      await redeemAs(
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+      ),
+    ).toBe('iPhone · Safari');
+    // A client that names nothing is a browser, never the old fixed label.
+    const unnamed = await redeemAs('');
+    expect(unnamed).toBe('Browser');
+    expect(unnamed).not.toContain('Station local UI');
+    expect(harness.pairing.listDevices().map((device) => device.name)).toEqual([
+      'Windows · Chrome',
+      'iPhone · Safari',
+      'Browser',
+    ]);
+  });
+
   test('minting for the API docs leaves a pending start link usable (#1259)', async () => {
     // The regression #1118 shipped. There was ONE server-held capability, so
     // the tray minting for the docs replaced an unspent `station start` link,
@@ -398,7 +432,7 @@ describe('same-user native access decisions', () => {
       ).toBe(403);
     }
   });
-  test('lists and approves the exact request without returning a reusable credential', async () => {
+  test('lists the exact request, requires review for approval, and still accepts denial', async () => {
     const h = createHarness();
     const offer = h.pairing.createOffer({ endpoint: 'http://localhost' });
     const pending = h.pairing.requestPairing({
@@ -414,16 +448,40 @@ describe('same-user native access decisions', () => {
       loopback(),
     );
     expect(listed.status).toBe(200);
-    const response = await h.request(
+    const listedBody = await listed.json();
+    expect(listedBody).toEqual({
+      requests: [
+        expect.objectContaining({
+          requestId: pending.requestId,
+          status: 'pending',
+        }),
+      ],
+    });
+    expect(listedBody).not.toHaveProperty('requests.0.matchNumber');
+    const approve = await h.request(
       PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
       { action: 'approve', requestId: pending.requestId, secret: h.secret() },
       loopback(),
     );
-    expect(response.status).toBe(200);
-    const body = await response.json();
+    expect(approve.status).toBe(400);
+    const refusal = await approve.json();
+    expect(refusal).toMatchObject({ error: 'review_in_station' });
+    expect(refusal).not.toHaveProperty('credential');
+    expect(refusal).not.toHaveProperty('proof');
+    expect(h.pairing.listRequests()[0]).toMatchObject({
+      requestId: pending.requestId,
+      status: 'pending',
+    });
+    const deny = await h.request(
+      PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
+      { action: 'deny', requestId: pending.requestId, secret: h.secret() },
+      loopback(),
+    );
+    expect(deny.status).toBe(200);
+    const body = await deny.json();
     expect(body).toMatchObject({
       requestId: pending.requestId,
-      status: 'confirmed',
+      status: 'denied',
     });
     expect(body).not.toHaveProperty('credential');
     expect(body).not.toHaveProperty('proof');

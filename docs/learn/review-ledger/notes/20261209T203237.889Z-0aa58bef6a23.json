@@ -1,0 +1,7 @@
+{
+  "revision": "21155ad507ebf906931a3ec16fc9cfdd7e4bc963",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Automation actions still reuse the same Task dispatcher and supervision; the runtime change only adds a failure reason for an unmarkable outside-author conversation.","inputs":["docs/guides/agent-efficiency.md","src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

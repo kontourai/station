@@ -1,4 +1,3 @@
-import { Badge } from '@kontourai/ui/react';
 import { useMemo } from 'react';
 import {
   useConversationInbox,
@@ -6,6 +5,7 @@ import {
 } from '../../hooks/useConversationInbox';
 import { type HeldMessages, QueuedMessages } from './QueuedMessages';
 import './ConversationInboxMessages.css';
+import { Tag } from '../Tag';
 
 type QueuedMessagesProps = Parameters<typeof QueuedMessages>[0];
 
@@ -103,7 +103,7 @@ export function ConversationInboxMessages({
                 {entry.message}
               </span>
               <span className="conversation-inbox-note__kind">
-                <Badge value="Display only" />
+                <Tag>Display only</Tag>
               </span>
             </div>
           ))}

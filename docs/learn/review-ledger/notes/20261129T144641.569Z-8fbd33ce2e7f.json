@@ -1,0 +1,7 @@
+{
+  "revision": "5c41fdaa109372182ad6865cfe441f53b53faf24",
+
+  "notes": [
+    {"path":"docs/design/settings-launch-triage.md","note":"Added java-location row (Keep, live) beside Android SDK location; the row exists in the settings catalog under host-runtime.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/settings-registry.ts","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

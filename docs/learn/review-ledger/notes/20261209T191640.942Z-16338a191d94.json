@@ -1,0 +1,17 @@
+{
+  "revision": "ab7418ceb34bfb85da90c4195b1763e325823c30",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the old-Station refusal in the existing Gallery interaction. The copy now directs the requester to update the receiving Station. Capture timing, layout transitions, and motion settings use the existing path.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked Device, Allowed address, and Matching number against the updated Connect reference. The address check controls whether the typed-code form offers Connect. The public handshake still requires matching-number support before that form sends the code.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the old-Station Gallery fixture and its source of truth. Its explicit handshake lacks matching-number support, unexpected access-request writes still fail the fixture, and the check requires the visible update wording.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the typed-code address check and public handshake through the Connect panel and requester. An unchecked address can present Connect, but a reachable Station without matching-number support is refused before it receives the pairing code. The focused test checks that the entered code stays in the field, and the four Gallery variants cover the displayed update action.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery requester fixture with the revised update wording. Its handshake failure, route matching, and pairing journal cleanup still use the existing shared protocol and fixtures.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the old-Station Gallery path and requester gate. It stops before it sends a pairing request. The new update wording does not change any telemetry event, field, or collection trigger.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

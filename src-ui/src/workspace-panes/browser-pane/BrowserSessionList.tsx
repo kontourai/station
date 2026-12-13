@@ -9,6 +9,7 @@ import { Button } from '../../components/Button';
 import {
   Empty,
   ErrorState,
+  FilteredEmpty,
   SkeletonBlock,
   SkeletonList,
   useRetainedReadFailure,
@@ -312,15 +313,21 @@ export function BrowserSessionList({
       ) : sessions.isPending ? (
         <SkeletonList count={2} label="Loading browser sessions" />
       ) : !displayedSessions?.length ? (
-        <Empty
-          variant="compact"
-          label={
-            filtered ? 'No browser sessions from this chat' : 'Nothing open yet'
-          }
-          description={
-            filtered ? undefined : 'Sessions you or an agent open appear here.'
-          }
-        />
+        filtered ? (
+          <FilteredEmpty
+            query=""
+            title="Nothing matches this filter"
+            description="Only sessions from this chat are shown."
+            clearLabel="Show all sessions"
+            onClear={() => setChatOnly(false)}
+          />
+        ) : (
+          <Empty
+            variant="compact"
+            label="Nothing open yet"
+            description="Sessions you or an agent open appear here."
+          />
+        )
       ) : (
         <ul className="browser-pane__list" aria-label="Browser sessions">
           {displayedSessions.map((session) => {

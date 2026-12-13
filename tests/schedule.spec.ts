@@ -1,13 +1,31 @@
+import { copyFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { nextOccurrences } from '@kontourai/ephemeris';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import {
+  type SchedulerAutomationTarget,
   type SchedulerSchedule,
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import { expect, type Page } from '@playwright/test';
+import { mockChatShell } from './helpers/chat-shell-fixture';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
+import {
+  installMockOrchestrationSse,
+  seedActiveChats,
+} from './helpers/orchestration';
+import {
+  storeConversation,
+  THREAD_ID,
+} from './helpers/stored-conversation-fixture';
 
 type ScheduleJobRecord = {
   name: string;
@@ -21,6 +39,7 @@ type ScheduleJobRecord = {
   // branches rendered — no cron editor, no `CronPreview`, and an
   // `Once at Invalid Date` cell in the jobs table.
   schedule: SchedulerSchedule;
+  target?: SchedulerAutomationTarget;
   prompt: string;
   agent: string;
   enabled: boolean;
@@ -50,13 +69,21 @@ function makeJob(
 }
 
 async function seedScheduleCrudApi(page: Page) {
+  const fixtureNow = Date.now();
+  const reportSchedule = { kind: 'cron', expr: '0 9 * * *' } as const;
+  const reportTimes = nextOccurrences(reportSchedule, 7, fixtureNow).map(
+    (time) => new Date(time).toISOString(),
+  );
   const jobs = new Map<string, ScheduleJobRecord>([
     [
       'daily-report',
       makeJob({
         name: 'daily-report',
+        schedule: reportSchedule,
         prompt: 'Generate the daily report',
         agent: 'codex',
+        lastRun: undefined,
+        nextRun: reportTimes[0],
       }),
     ],
   ]);
@@ -67,27 +94,39 @@ async function seedScheduleCrudApi(page: Page) {
   // The handshake is this Station's own, and it must advertise that the
   // host picks a display name's slug: the duplicate step below proves that
   // path, which the form takes only on this flag.
+  // The shell reads the handshake with a five second budget, and a form
+  // that opens without it sends a slug of its own. So the handshake is read
+  // once, checked, and every later read is answered from that copy.
+  let handshake:
+    | Promise<{
+        status: number;
+        headers: Record<string, string>;
+        body: { capabilities?: { schedulerJobDisplayName?: boolean } };
+      }>
+    | undefined;
   await page.route('**/.well-known/station/v1', async (route) => {
-    const response = await route.fetch();
-    const handshake = await response.json();
-    if (handshake.capabilities?.schedulerJobDisplayName !== true)
-      throw new Error(
-        'this Station does not advertise schedulerJobDisplayName',
-      );
-    await route.fulfill({ response, json: handshake });
+    handshake ??= route.fetch().then(async (response) => {
+      const body = await response.json();
+      if (body.capabilities?.schedulerJobDisplayName !== true)
+        throw new Error(
+          'this Station does not advertise schedulerJobDisplayName',
+        );
+      return { status: response.status(), headers: response.headers(), body };
+    });
+    try {
+      const { status, headers, body } = await handshake;
+      await route.fulfill({ status, headers, json: body });
+    } catch {
+      // The page closed while the handshake was in flight; nothing is left
+      // to answer.
+      await route.abort().catch(() => undefined);
+    }
   });
 
   // archive#947: this suite mocks every scheduler endpoint but left `/api/system/status`
-  // to the live instance, so whether the first-run setup launcher rendered was
-  // decided by whatever the server happened to have configured. On a clean
-  // `--temp-home` instance `providers.configuredChatReady` is false, the
-  // launcher's backdrop covers the page, and every click here dies on
-  // "onboarding-setup-launcher__backdrop intercepts pointer events". Inside the
-  // product bucket the same spec passed only because an earlier spec had already
-  // made the shared instance chat-ready — an ordering dependency, not a pass.
-  // `setupBannerVariant` (src-ui/src/components/onboardingGateUtils.ts) hides the
-  // launcher on `configuredChatReady`, so pin it here the way the other 41 specs
-  // pin their status. Nothing about the schedule assertions changes.
+  // to the live instance, so what the page showed depended on whatever the
+  // server happened to have configured. Pin chat readiness here the way the
+  // other specs pin their status. Nothing about the schedule assertions changes.
   await page.route('**/api/system/status', (route) =>
     route.fulfill({
       json: {
@@ -171,14 +210,50 @@ async function seedScheduleCrudApi(page: Page) {
       },
     }),
   );
-  await page.route('**/scheduler/jobs/preview-schedule**', (route) =>
-    route.fulfill({
+  await page.route('**/scheduler/jobs/preview-schedule**', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const expr = params.get('cron');
+    if (!expr) return rejectUnexpectedFixtureRequest(route);
+    const timezone = params.get('timezone') ?? undefined;
+    const count = Number(params.get('count') ?? 3);
+    const times = nextOccurrences(
+      { kind: 'cron', expr, timezone },
+      count,
+      fixtureNow,
+    );
+    return route.fulfill({
       json: {
         success: true,
-        data: ['2026-04-26T15:00:00.000Z'],
+        data: times.map((time) => new Date(time).toISOString()),
       },
-    }),
-  );
+    });
+  });
+  await page.route('**/scheduler/jobs?weekStart=*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const weekStart = params.get('weekStart') ?? '';
+    const weekEnd = new Date(Date.parse(weekStart) + 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const dateKey = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: params.get('displayZone') ?? 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const report = jobs.get('daily-report');
+    const times = reportTimes.filter((time) => {
+      const day = dateKey.format(new Date(time));
+      return weekStart <= day && day < weekEnd;
+    });
+    return route.fulfill({
+      json: {
+        success: true,
+        data: report?.enabled
+          ? [{ ...report, weekOccurrences: { times, truncated: false } }]
+          : [],
+      },
+    });
+  });
   await page.route('**/scheduler/jobs', async (route) => {
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
@@ -210,6 +285,8 @@ async function seedScheduleCrudApi(page: Page) {
         ...(body.displayName ? { displayName: body.displayName } : {}),
         provider: body.provider ?? 'built-in',
         cron: body.cron ?? '* * * * *',
+        ...(body.schedule ? { schedule: body.schedule } : {}),
+        ...(body.target ? { target: body.target } : {}),
         prompt: body.prompt ?? '',
         // A job that runs in its own chat names its agent in `target`, as
         // the server stores it; a made-up agent left the duplicate's Create
@@ -291,8 +368,9 @@ async function fillCron(
   page: Page,
   cron: [string, string, string, string, string],
 ) {
+  await page.getByRole('button', { name: 'Custom', exact: true }).click();
   await page
-    .getByRole('group', { name: 'Schedule type', exact: true })
+    .getByRole('group', { name: 'Custom schedule type', exact: true })
     .getByRole('button', { name: 'Cron', exact: true })
     .click();
   const labels = ['minute', 'hour', 'day', 'month', 'weekday'];
@@ -302,9 +380,51 @@ async function fillCron(
 }
 
 test.describe('Schedule Page', () => {
+  test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'New automation' });
+    await dialog.getByRole('button', { name: 'Weekly', exact: true }).click();
+    const weekdays = dialog
+      .getByRole('group', { name: 'Run on days' })
+      .getByRole('button');
+    await expect(weekdays).toHaveCount(7);
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(784);
+    for (const day of await weekdays.all()) {
+      const box = await day.boundingBox();
+      expect(box?.width).toBe(44);
+      expect(box?.height).toBe(44);
+      expect((box?.x ?? 390) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    }
+    const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+    const create = dialog.getByRole('button', {
+      name: 'Create automation',
+      exact: true,
+    });
+    await expect(cancel).toBeInViewport();
+    await expect(create).toBeInViewport();
+    const y = (await create.boundingBox())?.y;
+    await dialog.getByLabel('What should it do?').hover();
+    await page.mouse.wheel(0, 550);
+    await expect(dialog.getByLabel('Name')).toBeInViewport();
+    await expect.poll(async () => (await create.boundingBox())?.y).toBe(y);
+    await expect(cancel).toBeInViewport();
+  });
+
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, longer than the runner's
+    // default per-test timeout; the journey's assertions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     await seedScheduleCrudApi(page);
     const listed = [
       makeJob({
@@ -327,9 +447,14 @@ test.describe('Schedule Page', () => {
         : route.fallback(),
     );
     await page.goto('/automations');
+    await waitForLocalUiAccessReadiness(page);
 
     const list = page.getByRole('list', { name: 'All automations' });
-    await expect(list.getByRole('listitem').first()).toBeVisible();
+    // The shell is up, but the Automations view is a lazy chunk: its first
+    // appearance gets the shared lazy-chunk allowance. Later checks keep theirs.
+    await expect(list.getByRole('listitem').first()).toBeVisible({
+      timeout: LAZY_CHUNK_ALLOWANCE_MS,
+    });
     await expect(list.locator('.automations-row__name')).toHaveText([
       'Mike report',
       'Zulu report',
@@ -339,7 +464,7 @@ test.describe('Schedule Page', () => {
     await expect(list).not.toContainText('z-active');
     const mike = page.getByTestId('job-row-z-active');
     await expect(mike.locator('.automations-row__status')).toHaveText('Active');
-    await expect(mike).toContainText(/Every day at 9:00 AM/);
+    await expect(mike.getByText(/^Every day at 9:00\sAM, UTC$/)).toBeVisible();
     await expect(mike).toContainText(/Next: /);
     const alpha = page.getByTestId('job-row-aa-paused');
     await expect(alpha.locator('.automations-row__status')).toHaveText(
@@ -351,7 +476,7 @@ test.describe('Schedule Page', () => {
     await expect(page.getByRole('tab')).toHaveCount(0);
   });
 
-  test('an empty agent catalog leads from scheduled jobs to the model-connection agent choice', async ({
+  test('an empty agent catalog leads from scheduled jobs to the provider field without losing the draft', async ({
     page,
   }) => {
     await seedScheduleCrudApi(page);
@@ -366,30 +491,32 @@ test.describe('Schedule Page', () => {
     // This Station advertises chat automations, so the form settles on "Its
     // own chat" once the handshake answers; asserting before that raced the
     // Station-engine wording against it.
-    await expect(dialog.getByLabel('Run in')).toHaveValue('dedicated');
     await expect(
-      dialog.getByText(
-        'Scheduled jobs need an agent that is set up and ready.',
-      ),
+      dialog.getByText('Its own chat', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Automations need an agent that is set up and ready.'),
     ).toBeVisible();
     await expect(
       dialog.getByRole('button', { name: 'Create automation', exact: true }),
     ).toBeDisabled();
     await dialog.getByLabel('Name').fill('keep-my-check');
     await dialog
-      .getByLabel('Instructions')
+      .getByLabel('What should it do?')
       .fill('Check my service each morning');
     await dialog
       .getByRole('button', { name: 'Set up a scheduled-job agent' })
       .click();
     await expect(page).toHaveURL(/\/agents\/new$/);
+    const agent = page.getByRole('dialog', { name: 'New agent' });
+    await agent.getByRole('button', { name: 'Change', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: /Use a model connection/ }),
+      agent.getByRole('combobox', { name: 'Provider' }),
     ).toBeVisible();
     await page.goBack();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Name')).toHaveValue('keep-my-check');
-    await expect(dialog.getByLabel('Instructions')).toHaveValue(
+    await expect(dialog.getByLabel('What should it do?')).toHaveValue(
       'Check my service each morning',
     );
     await expect(
@@ -409,11 +536,20 @@ test.describe('Schedule Page', () => {
     });
     // The fixture supplies the runtime health event emitted after a save;
     // the real shell owns invalidation, readiness checking and route return.
-    await page.route('**/events', async (route) => {
+    // The shell listens on the shared orchestration stream, where a general
+    // event is a `station:general` frame whose data is the envelope
+    // `{ event, data }` with `data` a JSON string; the response says it
+    // carries general events with `X-Station-General-Stream`, or the shell
+    // falls back to the legacy stream.
+    await page.route('**/api/orchestration/events*', async (route) => {
       await healthPublished;
       await route.fulfill({
         contentType: 'text/event-stream',
-        body: 'event: runtime:health-changed\ndata: {}\n\n',
+        headers: { 'X-Station-General-Stream': '1' },
+        body: `event: station:general\ndata: ${JSON.stringify({
+          event: 'runtime:health-changed',
+          data: '{}',
+        })}\n\n`,
       });
     });
     let model = modelConnectionFixture({
@@ -458,7 +594,7 @@ test.describe('Schedule Page', () => {
       .getByRole('button', { name: 'New automation', exact: true })
       .click();
     const dialog = page.getByRole('dialog', { name: 'New automation' });
-    for (const label of ['Name', 'Instructions']) {
+    for (const label of ['Name', 'What should it do?']) {
       const fontSize = await dialog
         .getByLabel(label)
         .evaluate((field) =>
@@ -468,9 +604,12 @@ test.describe('Schedule Page', () => {
     }
     await dialog.getByLabel('Name').fill('recovered-check');
     await dialog
-      .getByLabel('Instructions')
+      .getByLabel('What should it do?')
       .fill('Check the service without duplicating my agent');
-    await dialog.getByRole('button', { name: 'Exact interval' }).click();
+    await dialog.getByRole('button', { name: 'Custom', exact: true }).click();
+    await dialog
+      .getByRole('button', { name: 'Exact interval', exact: true })
+      .click();
     await dialog.getByLabel('Interval value').fill('17');
     await dialog.getByLabel('Interval unit').selectOption('minutes');
     await dialog
@@ -479,9 +618,10 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(dialog).not.toBeVisible();
     await page
-      .getByRole('button', { name: 'My local model', exact: true })
+      .getByRole('link', { name: 'My local model', exact: true })
       .click();
     await expect(page).toHaveURL(/\/customize\/providers\/existing-model$/);
+    await page.getByRole('button', { name: 'Advanced', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'Base URL', exact: true })
       .fill('http://127.0.0.1:11435');
@@ -489,7 +629,7 @@ test.describe('Schedule Page', () => {
     await expect(page).toHaveURL(/\/automations$/);
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Name')).toHaveValue('recovered-check');
-    await expect(dialog.getByLabel('Instructions')).toHaveValue(
+    await expect(dialog.getByLabel('What should it do?')).toHaveValue(
       'Check the service without duplicating my agent',
     );
     await expect(dialog.getByLabel('Interval value')).toHaveValue('17');
@@ -505,8 +645,12 @@ test.describe('Schedule Page', () => {
   test('covers add, edit, duplicate, run, pause, resume and delete from the row menu', async ({
     page,
   }) => {
+    // The shell's startup wait has its own budget, which is longer than the
+    // runner's default per-test timeout; the journey's actions keep theirs.
+    test.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 60_000);
     const { runCalls, createBodies } = await seedScheduleCrudApi(page);
     await page.goto('/automations');
+    await waitForLocalUiAccessReadiness(page);
 
     await expect(
       page.getByRole('heading', { name: 'Automations', exact: true, level: 1 }),
@@ -554,9 +698,7 @@ test.describe('Schedule Page', () => {
       .click();
     // Plain words; the hidden slug `weekly-brief` is what routes and runs use.
     await page.getByPlaceholder('Daily briefing').fill('Weekly brief');
-    await page
-      .getByPlaceholder('What should the agent do?')
-      .fill('Summarize weekly work');
+    await page.getByLabel('What should it do?').fill('Summarize weekly work');
     await fillCron(page, ['30', '8', '*', '*', '1']);
     await page
       .getByRole('button', { name: 'Create automation', exact: true })
@@ -565,32 +707,47 @@ test.describe('Schedule Page', () => {
     await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Edit');
-    await page
-      .getByPlaceholder('What should the agent do?')
-      .fill('Summarize weekly work and risks');
-    await expect(
-      page
-        .getByRole('dialog', { name: 'Edit: Weekly brief' })
-        .locator('.schedule__cron-time'),
-    ).not.toHaveText('...');
-    // archive#947: an Enter-submit landing during the cron editor's debounce
-    // re-render was dropped about 2 runs in 20, so the keystroke is retried;
-    // the dialog must still close, and a repeat Enter after a save is a no-op.
     const editDialog = page.getByRole('dialog', {
-      name: 'Edit: Weekly brief',
+      name: 'Edit Weekly brief',
+      exact: true,
     });
-    const saveChanges = page.getByRole('button', { name: 'Save Changes' });
-    await expect(async () => {
-      await saveChanges.press('Enter');
-      await expect(editDialog).toBeHidden({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
-    await expect(editDialog).toBeHidden();
-    await weekly
-      .getByRole('button', { name: 'Weekly brief', exact: true })
-      .click();
+    const instructions = 'Summarize weekly work and risks';
+    await editDialog
+      .getByRole('textbox', { name: 'What should it do?', exact: true })
+      .fill(instructions);
     await expect(
-      weekly.getByText('Summarize weekly work and risks'),
+      editDialog.getByText(/^Mondays at \d{1,2}:\d{2}/),
     ).toBeVisible();
+    const saveChanges = editDialog.getByRole('button', {
+      name: 'Save changes',
+      exact: true,
+    });
+    await expect(saveChanges).toBeEnabled();
+    const saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PUT' &&
+        new URL(response.url()).pathname === '/scheduler/jobs/weekly-brief',
+    );
+    await saveChanges.press('Enter');
+    const saved = await saveResponse;
+    expect(saved.ok()).toBe(true);
+    expect(saved.request().postDataJSON()).toMatchObject({
+      prompt: instructions,
+    });
+    await expect(editDialog).toBeHidden({ timeout: 15_000 });
+    // The name opens the automation's own page, which shows the edited
+    // instructions; the back link returns to the list.
+    await weekly
+      .getByRole('link', { name: 'Weekly brief', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
+    await expect(page.getByText(instructions)).toBeVisible();
+    await page
+      .locator('#station-main')
+      .getByRole('link', { name: 'Automations', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/automations$/);
+    await expect(weekly).toBeVisible();
 
     await menu('Weekly brief', 'Run now');
     await expect.poll(() => runCalls).toEqual(['weekly-brief']);
@@ -616,7 +773,7 @@ test.describe('Schedule Page', () => {
 
     await menu('Weekly brief copy', 'Delete');
     await expect(page.getByRole('alertdialog')).toContainText(
-      "Delete 'Weekly brief copy'?",
+      'Delete “Weekly brief copy”?',
     );
     await page
       .getByRole('alertdialog')
@@ -625,3 +782,254 @@ test.describe('Schedule Page', () => {
     await expect(page.getByTestId('job-row-weekly-brief-copy')).toHaveCount(0);
   });
 });
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`automation form and proposal at ${viewport.width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(viewport);
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations/daily-report');
+    await expect(
+      page.getByRole('heading', { name: 'When', exact: true }),
+    ).toBeVisible();
+    const detailCadence = page.getByText(/^Every day at 9:00 AM/);
+    await expect(detailCadence).toHaveClass('schedule-read-back__rule');
+    await expect(detailCadence).toHaveCSS('font-weight', '600');
+    const detailForecast = page.getByText(/^Next:/);
+    await expect(detailForecast).toHaveClass('schedule-read-back__next');
+    const detailTimes =
+      (await detailForecast.textContent())?.split(' · ') ?? [];
+    expect(detailTimes).toHaveLength(3);
+    expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
+    const directory = process.env.STATION_S4_SHOT_DIR;
+    async function capture(
+      screen: string,
+      surface: ReturnType<Page['locator']>,
+    ) {
+      if (!directory) return;
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        const filename = `${screen}-${viewport.width}-${theme}.png`;
+        await surface.screenshot({
+          path: testInfo.outputPath(filename),
+          animations: 'disabled',
+        });
+        await copyFile(
+          testInfo.outputPath(filename),
+          join(directory, filename),
+        );
+      }
+    }
+    await capture('automation-page', page.getByRole('main'));
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    const upcoming = viewport.width === 390 ? 'Next up' : 'Next 7 days';
+    await expect(
+      page
+        .getByRole('list', { name: upcoming })
+        .getByText('daily-report')
+        .first(),
+    ).toBeVisible();
+    await capture('automations-list', page.getByRole('main'));
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const form = page.getByRole('dialog', { name: 'New automation' });
+    await form
+      .getByLabel('What should it do?')
+      .fill(
+        'Summarise last week’s reviews and list anything that still needs attention.',
+      );
+    await form.getByRole('button', { name: 'Weekly', exact: true }).click();
+    const weekdays = form
+      .getByRole('group', { name: 'Run on days' })
+      .getByRole('button');
+    await expect(weekdays).toHaveCount(7);
+    for (const day of await weekdays.all()) {
+      const box = await day.boundingBox();
+      expect(box?.width).toBe(44);
+      expect(box?.height).toBe(44);
+    }
+    const timeLabel = form
+      .locator('.schedule-mode-editor__time-row > label')
+      .filter({ hasText: /^At/ });
+    await expect(timeLabel).toBeVisible();
+    const timeLabelStyle = await timeLabel.evaluate((label) => {
+      const view = getComputedStyle(label);
+      return [view.color, view.fontSize];
+    });
+    const readBackRule = form.getByText(/^Weekdays at 8:00 AM/);
+    await expect(readBackRule).toHaveCSS('font-weight', '600');
+    const valueStyle = await readBackRule.evaluate((value) => {
+      const view = getComputedStyle(value);
+      return [view.color, view.fontSize];
+    });
+    expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
+    const formForecast = form.getByText(/^Next:/);
+    await expect(formForecast).toHaveClass('schedule-read-back__next');
+    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    expect(formTimes).toHaveLength(3);
+    expect(
+      formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),
+    ).toBe(true);
+    await expect(
+      form.getByRole('link', { name: 'Change in Customize › Agents' }),
+    ).toHaveClass('inline-link');
+    await form.locator('.station-dialog__body').evaluate((body) => {
+      body.scrollTop = 0;
+    });
+    await expect(
+      form.getByText('What should it do?', { exact: true }),
+    ).toBeInViewport();
+    await capture('automation-form', form);
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await mockChatShell(page);
+    await installMockOrchestrationSse(page);
+    await storeConversation(page);
+    await seedActiveChats(page, [
+      {
+        sessionId: THREAD_ID,
+        conversationId: THREAD_ID,
+        agentSlug: 'station',
+        projectSlug: 'default',
+        projectName: 'Default',
+        model: 'model-selected',
+        title: 'Stored pricing review',
+        provider: 'bedrock',
+        orchestrationSessionStarted: true,
+      },
+    ]);
+    await page.route(
+      `**/api/orchestration/sessions/${THREAD_ID}/worktree-settlement`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                success: true,
+                data: { settlement: null, worktree: null },
+              },
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(
+      `**/api/orchestration/agent-schedule/${THREAD_ID}`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  wakeUps: [],
+                  jobs: [],
+                  jobProposals: [
+                    {
+                      id: 'proposal-weekly-review',
+                      conversationId: THREAD_ID,
+                      state: 'open',
+                      createdAt: '2026-12-06T12:00:00.000Z',
+                      updatedAt: '2026-12-06T12:00:00.000Z',
+                      rationale:
+                        'You asked for a summary before the weekly review.',
+                      job: {
+                        displayName: 'Weekly review brief',
+                        schedule: { kind: 'every', everyMs: 604800000 },
+                        target: {
+                          kind: 'conversation',
+                          conversationId: THREAD_ID,
+                        },
+                        prompt: [
+                          'Summarise the changes awaiting review.',
+                          'Group them by project.',
+                          'Link to the open reviews.',
+                          'Note who still needs to respond.',
+                          'Show which approvals are complete.',
+                          'List any dependencies between reviews.',
+                          'Identify checks that are still running.',
+                          'Call out changes waiting on another team.',
+                          'Include links to supporting notes.',
+                          'Order the updates by time.',
+                          'Mention changes that can wait until next week.',
+                          'Close with the three most urgent decisions.',
+                        ].join('\n'),
+                      },
+                    },
+                  ],
+                },
+              },
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.goto(`/?chat=${THREAD_ID}&dock=open&maximize=true`);
+    const card = page.getByRole('region', { name: 'Weekly review brief' });
+    await expect(card.getByText('Proposed', { exact: true })).toBeVisible();
+    await expect(card.getByText(/This chat/)).toBeVisible();
+    await expect(card.getByText(/First run about 7 days/)).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Not now' })).toBeVisible();
+    if (viewport.width === 390) {
+      const action = card.getByRole('button', {
+        name: 'Create automation',
+        exact: true,
+      });
+      await expect
+        .poll(async () => (await action.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(260);
+      await expect(card.locator('dt').nth(1)).toHaveCSS('margin-top', '8px');
+    }
+    await expect(card.locator('.action-row__status')).toHaveCount(0);
+    const actionX = (
+      await card
+        .getByRole('button', { name: 'Create automation' })
+        .boundingBox()
+    )?.x;
+    const factsX = (await card.locator('dl').boundingBox())?.x;
+    expect(actionX).toBe(factsX);
+    await capture('automation-proposal', card);
+    await expect(
+      card.getByRole('button', { name: 'Show all', exact: true }),
+    ).toHaveCount(0);
+    const instructions = card.getByRole('region', { name: 'What it does' });
+    await expect(instructions).toContainText(
+      'Close with the three most urgent decisions.',
+    );
+    expect(
+      await instructions.evaluate((node) => node.scrollHeight),
+    ).toBeGreaterThan(await instructions.evaluate((node) => node.clientHeight));
+    await instructions.focus();
+    await expect(instructions).toBeFocused();
+    await instructions.press('PageDown');
+    await expect
+      .poll(() => instructions.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    await card.getByRole('button', { name: 'Edit first', exact: true }).click();
+    await expect(form.getByLabel('Name')).toHaveValue('Weekly review brief');
+    await expect(
+      form.getByRole('button', { name: 'This chat', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await form.getByLabel('Name').fill('Renamed brief');
+    await expect(
+      form.getByRole('button', { name: 'Create edited copy', exact: true }),
+    ).toBeVisible();
+    await expect(form.locator('.station-dialog__subtitle')).toHaveText(
+      'The original proposal stays open.',
+    );
+    await expect(form.getByText('Every 7 days', { exact: true })).toHaveCSS(
+      'font-weight',
+      '600',
+    );
+    await expect(form.getByText(/^First run about/)).toHaveClass(
+      'schedule-read-back__next',
+    );
+    await expect(
+      form.getByText('Uses this chat’s agent: Station', { exact: true }),
+    ).toBeVisible();
+    await capture('automation-edited-copy', form);
+  });
+}

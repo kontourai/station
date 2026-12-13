@@ -1,0 +1,7 @@
+{
+  "revision": "584117a14cb3df1a49b0c7357631e2082c6a52c0",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared the shortened list_conversations description with its two source options and cursor behavior. The self-configuring agent guide describes both sources, the preview filter and continuation.","inputs":["src-server/tools/station-control-agent-tools.ts"]}
+  ]
+}

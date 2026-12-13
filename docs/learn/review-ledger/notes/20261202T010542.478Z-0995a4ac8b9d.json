@@ -1,0 +1,7 @@
+{
+  "revision": "2e2e3f32a9f9c7443ca17da756ab53d4be585d8d",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Setup step now says Install ffmpeg downloads Station's pinned copy into its own folder after consent, and to install ffmpeg yourself where no build exists; matches the wizard and the unavailable fallback.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-toolchain.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

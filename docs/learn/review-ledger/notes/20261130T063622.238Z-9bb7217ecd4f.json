@@ -1,0 +1,9 @@
+{
+  "revision": "4656c553f9e019b69824bc553014defa322c376c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked after three Git and child-environment suites were added to PROCESS_HEAVY_VITEST_FILES: the testing guide's description of disjoint ownership through the manifest and the scripts guide's rule that new child-process tests are classified there both still hold; no other manifest behaviour changed.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked after three Git and child-environment suites were added to PROCESS_HEAVY_VITEST_FILES: the testing guide's description of disjoint ownership through the manifest and the scripts guide's rule that new child-process tests are classified there both still hold; no other manifest behaviour changed.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

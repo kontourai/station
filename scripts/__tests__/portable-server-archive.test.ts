@@ -126,6 +126,22 @@ describe('private desktop Node staging', () => {
         'utf8',
       ),
     ).toBe('Node fixture license');
+    if (process.platform === 'win32') {
+      const directory = join(root, 'output/dist-server/third-party/windows');
+      const helper = join(directory, 'station-windows-owned-guard.exe');
+      expect(
+        readFileSync(
+          join(directory, 'station-windows-owned-guard.exe.sha256'),
+          'utf8',
+        ).trim(),
+      ).toBe(sha256(readFileSync(helper)));
+      expect(
+        execFileSync(helper, ['--identity', String(process.pid)], {
+          encoding: 'utf8',
+          windowsHide: true,
+        }).trim(),
+      ).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+    }
   });
 });
 

@@ -3,7 +3,15 @@ export type SchedulerCapability =
   | 'notifications'
   | 'daemon'
   | 'working-dir'
-  | 'command';
+  | 'command'
+  | 'create-paused'
+  | 'proposal-approval-replay'
+  /**
+   * A create or a manual run sent again under the same `requestKey` is
+   * answered with the first one, so a client may safely resend it after a
+   * timeout. A Station without it ignores the key.
+   */
+  | 'request-key-replay';
 
 /**
  * The built-in scheduler's self-imposed automatic-execution ceiling. Published
@@ -199,6 +207,19 @@ export function automationTargetConversationId(
   return target?.conversationId;
 }
 
+/** Dedicated schedules retain their conversation while the Agent and workspace stay the same. */
+export function sameDedicatedScheduleTarget(
+  left: SchedulerAutomationTarget | undefined,
+  right: SchedulerAutomationTarget | undefined,
+): boolean {
+  return (
+    left?.kind === 'dedicated' &&
+    right?.kind === 'dedicated' &&
+    left.agent === right.agent &&
+    left.workspace?.projectSlug === right.workspace?.projectSlug
+  );
+}
+
 /**
  * Fixed policy for automations that target a conversation. Published so the
  * UI and docs can state the numbers instead of restating them.
@@ -344,6 +365,7 @@ export interface SchedulerJob {
   provider: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
   agent?: string;
   /** Where each run lands; absent is a legacy Station-engine file run. */
@@ -387,12 +409,21 @@ export interface SchedulerJob {
    * Present while Station keeps the job turned off because its last
    * `failures` runs failed (`AUTOMATION_RUN_POLICY.fatigueFailureThreshold`),
    * from `at` until a person turns it back on. Absent on a job a person
-   * turned off. Read-only.
+   * turned off. `reason` is the failure those runs shared, as each recorded
+   * it: absent when they failed for different reasons, and on a pause stored
+   * by an older Station. `reasonsDiffered` is whether those runs each
+   * recorded a reason and the reasons were not all the same (true), or
+   * agreed, or one recorded none (false); absent on a pause stored by an
+   * older Station, where it is unknown. Both are additive and optional.
+   * Read-only.
    */
-  pausedItself?: Readonly<{ failures: number; at: string }>;
+  pausedItself?: Readonly<{
+    failures: number;
+    at: string;
+    reason?: string;
+    reasonsDiffered?: boolean;
+  }>;
   enabled: boolean;
-  /** Accepted for compatibility and ignored: Station sends no start notice. */
-  notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
   lastRun?: string;
@@ -449,14 +480,23 @@ export interface AddJobOpts {
   provider?: string;
   cron?: string;
   schedule?: SchedulerSchedule;
+  /** Server-only binding to an authenticated event source, with no timer. */
+  eventTrigger?: import('./inbound-webhook.js').InboundWebhookEventTrigger;
   prompt: string;
+  /** Whether automatic runs begin enabled. Defaults to true. */
+  enabled?: boolean;
   agent?: string;
   target?: SchedulerAutomationTarget;
   /** See {@link SchedulerJob.projectId}. */
   projectId?: string;
   /** Server-only: the route records the admitted creator. */
   createdBy?: SchedulerAutomationCreator;
-  notifyStart?: boolean;
+  /**
+   * One key per submission. A create that repeats a key this creator already
+   * used is answered with that first job and stores no second, so a create
+   * that timed out can be retried without a duplicate.
+   */
+  requestKey?: string;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -484,7 +524,6 @@ export interface UpdateJobOpts {
   /** `null` removes the target, returning the job to a legacy file run. */
   target?: SchedulerAutomationTarget | null;
   enabled?: boolean;
-  notifyStart?: boolean;
   trustAllTools?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -522,6 +561,14 @@ export interface SchedulerProviderInfo {
   id: string;
   displayName: string;
   capabilities: string[];
+  /**
+   * With `request-key-replay`: how long, in milliseconds, a manual run's
+   * request key is answered with the run it started. A client sends a run key
+   * again only while it is younger than this (less a margin); a provider that
+   * lists the capability without a window is never sent a run key again. A
+   * create's key lives as long as its job and has no window.
+   */
+  requestKeyReplayMs?: number;
   formFields?: SchedulerFormField[];
 }
 
@@ -547,6 +594,10 @@ export type SchedulerMutationResponse = Readonly<{ output: string }>;
 export type SchedulerCreateResponse = Readonly<{
   output: string;
   name?: string;
+  /** Stable identity of a job created by exact proposal approval. */
+  jobId?: string;
+  /** The create repeated a request key and was answered with its first job. */
+  replayed?: true;
 }>;
 
 /**

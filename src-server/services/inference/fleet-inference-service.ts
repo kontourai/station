@@ -417,7 +417,7 @@ export class FleetInferenceService {
     if (manifest.participation === 'nothing-contributed') {
       return this.#refuse(
         'contribution-disabled',
-        'Fleet contribution is turned on for this Station, but no model connection is marked as contributed.',
+        'Fleet contribution is turned on for this Station, but no provider is marked as contributed.',
         manifest.participation,
       );
     }

@@ -1,0 +1,7 @@
+{
+  "revision": "e92d1c0106fb553143224a0c22b2e02301edba53",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Looked at the capture against the paired devices panel: the dialog presentation still draws the heading, the intro, the operator sign-in link, the credential field, the sign-in sentence, Approve another device and Back as pictured. The change adds a page presentation that drops the intro and footer, and the dialog is not altered.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","packages/connect/src/react/connection-manager-modal/PairedDevicesPanel.tsx","src-server/services/identity/operator-sessions.ts"]}
+  ]
+}

@@ -306,6 +306,65 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
     );
   });
 
+  test
+    .runIf(process.platform === 'win32')
+    .each([
+      'ensureHomeSchemaAndIdentity',
+      'supervisorIdentity',
+      'profileLockIdentity',
+    ])(
+    '%s retries its live desktop parent after the first identity probe is unavailable',
+    (operation) => {
+      const home = join(root(), 'fresh');
+      const hook = `data:text/javascript,${encodeURIComponent(`
+        import { registerHooks } from 'node:module';
+        registerHooks({ load(url, context, next) {
+          const result = next(url, context);
+          if (url.endsWith('/process-identity.mjs')) {
+            return { ...result, source: String(result.source).replace(/(function lookupProcessBirthFingerprint\\([^)]*\\)[^{]*\\{)/, '$1 if (pid === process.ppid && (!dependencies.windowsShell || (dependencies.timeoutMs ?? 1500) < 20000)) return null;') };
+          }
+          return result;
+        } });
+      `)}`;
+      const result = bridgeChild(
+        operation,
+        operation === 'profileLockIdentity' ? { pid: process.pid } : { home },
+        hook,
+      );
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        ok: true,
+        pid: process.pid,
+        birth: lookupProcessBirthFingerprint(process.pid, {
+          timeoutMs: 20_000,
+        }),
+      });
+    },
+  );
+
+  test('an unavailable foreign profile-lock identity stays fenced', () => {
+    const hook = `data:text/javascript,${encodeURIComponent(`
+      import { registerHooks } from 'node:module';
+      registerHooks({ load(url, context, next) {
+        const result = next(url, context);
+        if (url.endsWith('/process-identity.mjs')) {
+          return { ...result, source: String(result.source).replace(/(function lookupProcessBirthFingerprint\\([^)]*\\)[^{]*\\{)/, '$1 if (pid !== process.ppid) return (dependencies.timeoutMs ?? 1500) > 1500 ? "unexpected-retry" : null;') };
+        }
+        return result;
+      } });
+    `)}`;
+    const result = bridgeChild(
+      'profileLockIdentity',
+      { pid: process.ppid },
+      hook,
+    );
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stdout)).toEqual({
+      ok: false,
+      error: { code: 'OPERATION_FAILED' },
+    });
+  });
+
   test('child bridge exposes exact prepare success/refusal output and redacts unexpected errors', () => {
     const stationRoot = root();
     const fixture = legacyFixture(stationRoot);

@@ -119,7 +119,7 @@ for their ownership and navigation boundaries.
 An Agent is the actor selected to do work. Its engine binding determines what
 executes it and which authored capabilities Station can deliver.
 
-Station's engine runs an Agent against a Model connection and supplies its
+Station's engine runs an Agent against a provider and supplies its
 configured prompt, skills, tools, commands, and model within the runtime's
 supported capabilities and policy.
 
@@ -131,14 +131,21 @@ The runtime-owned Station Agent is a role, not a synonym for Station's engine;
 its selected execution engine determines the available delivery mechanisms.
 People see it as **Station Assistant** (#4388); its id stays `station`.
 
+On Linux with workload enforcement enabled, engines and their commands share
+a hard memory ceiling. Station makes idle engines more likely to be selected
+for an out-of-memory kill. It can also park a Session with an oversized idle
+engine and start a fresh engine when the Session resumes. See
+[Linux service workload budgets](../guides/development.md#linux-service-workload-budgets).
+
 Each engine has a capability matrix for system prompts, tool servers, skills,
 commands, and model selection. Requested authored content without a supported
 delivery channel is reported as undelivered on the ordinary saved-binding path;
 an absent request is not a failed delivery. Explicit `askBeforeUse` tool rules
-are an exception: unsupported engines refuse the saved Agent as well. Station's own orchestration guidance
-(Feature Preview `station-orchestration-instructions`) is separate from authored content: it is composed from the
-Station tools the Session is offered and sent on the system-prompt append (Claude with an authored prompt) or
-the first message, and it has its own receipt rather than appearing as undelivered Agent content. An explicit conversation engine
+are an exception: unsupported engines refuse the saved Agent as well. Station composes its own guidance from the Station tools the Session is offered.
+It appends to the system prompt on Claude with an authored prompt or rides the
+first message on supported engines. The first turn shows the guidance and
+delivery status. An Agent can opt out with `tools.stationInstructions: false`.
+Explicit user instructions take precedence over this guidance. An explicit conversation engine
 override must preserve required profile delivery and refuses unsupported or
 undelivered content instead of starting a reduced profile. See
 [execution overrides](session-api.md#preserve-an-agent-profile-with-an-execution-override).
@@ -150,27 +157,28 @@ accepted a particular request.
 
 ## Connections
 
-Connections separates Models and Engines. The Models tab contains Model connections; the Engines tab contains Engines. Choose the service or engine you recognize, then a model within it. Provider remains an implementation term, not the user-facing umbrella for both tabs.
+Customize separates Providers and Engines. Choose the service or engine you recognize, then a model within it.
 
-A model connection is an LLM endpoint — a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
+A provider is what agents run on, in two groups. A subscription is a sign-in an engine owns (Claude Code, Codex or Muse Code); Station reads what is left on each account and never adds accounts together. A key or local model is something Station keeps: an LLM endpoint such as a local Ollama, an OpenAI-compatible service, a gateway, or a cloud model service. It powers Station's own engine, which drives the inference loop itself.
 
 An engine connection is how Station reaches an external engine that runs its
 own loop. Station requests model and mode options supported by that engine and
 projects its reported events; it must not promise that every engine accepts
 the same model, effort, or thinking controls.
 
-Station's engine drives a Model connection directly. External engines run
+Station's engine drives a provider directly. External engines run
 their own loops and may expose their own model catalogs. Their usable choices
-come from the engine's capabilities and inventory, not the Model connection
+come from the engine's capabilities and inventory, not the provider
 list.
 
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
 
-Startup can adopt detected Claude, Codex, and Muse engines with their default
-Agents; with the `copilot-sdk-engine` Feature Preview on, it also adopts
-GitHub Copilot (SDK) when `copilot` is on `PATH`, from the next start. An explicitly removed engine is not silently recreated. Adoption is
-not credential or launch-readiness proof; use [Getting started](../user/getting-started.md)
-and [Connections](../guides/connections.md) for that distinction.
+Startup adopts Claude Code, Codex and Muse with their default Agents when it
+finds both the command and a local sign-in. With the `copilot-sdk-engine`
+Feature Preview on, startup also registers GitHub Copilot (SDK) when
+`copilot` is on `PATH`. That preview checks sign-in after registration.
+Removing an engine stops automatic adoption. Check chat readiness in
+[Getting started](../user/getting-started.md) or [Connections](../guides/connections.md).
 
 ## The built-in assistant, and what it needs
 
@@ -223,7 +231,11 @@ Agent can ask questions or return a proposal with a title, goal, **Done when**
 checklist and suggested first step. Only **Create Task** on that card accepts
 it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
-Choose **New Task from this** in a chat's More menu to shape that conversation immediately. Add any focus as your next chat message.
+Choose **New Task from this** in a chat's More menu to prepare a shaping request
+in that conversation. Station keeps your unsent draft and staged files; if a
+turn is running, the request waits as a follow-up rather than steering it.
+Navigating away or changing Station while preparation is pending cancels the
+entry. Add any focus as your next chat message.
 **Add to Task** offers **New Task from this** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
@@ -255,7 +267,7 @@ readiness, ownership, admission, and durable reservation checks; an uncertain
 remote start is not automatically safe to retry. See the
 [work board](../user/work-board.md) and [Session API](session-api.md).
 
-A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. It re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question puts the Task in Needs you until a person answers it. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
+A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question puts the Task in Needs you until a person answers it. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
 An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
 
@@ -263,11 +275,16 @@ An agent on any engine can declare a pull request it opened with the Station Con
 
 A scheduled job can use a cron expression, a fixed interval (`every`), or a
 one-time timestamp (`at`); manual runs are also supported. The product calls
-these Automations. A job with a `target` runs each time as a turn in its
+these Automations. The form starts with instructions, then offers wall-clock
+presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
 is in the chat; a job without one invokes a Station-engine Agent with
 unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. See [Automations](../user/automations.md).
+the scheduler records its outcome. `add_job` can create a paused built-in
+automation with `enabled: false`. `propose_job` accepts a readable
+`displayName` on its own and Station derives the stored slug on approval.
+Approval creates the exact proposed job. Editing makes a separate automation
+and leaves the proposal open. See [Automations](../user/automations.md).
 See the [scheduler API](api.md#scheduler) for exact inputs and outcomes.
 
 Previously written server logs may still contain automation names and errors.
@@ -293,29 +310,39 @@ When an engine has no channel for an authored skill, Station records that as und
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
 
-Skills are installed and browsed from the registry, like agents and tool servers.
+Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
+shows published skills from the same sources as **Apps › Discover**.
+Adding a published skill keeps it in Your skills. You can attach it to an agent
+or, for a command you own, edit it to offer it to every agent.
 
 A skill can also declare itself runnable as a slash command, which is how a reusable instruction sequence is invoked directly in a chat or assigned to a task. There is one authored concept here, not two.
 
 ## MCP tool servers, integrations, and tools
 
+Open **Customize › Tools** to see the tool servers Station manages. **Add tool
+server** opens a reviewed catalogue or your own configuration. A new server
+starts turned off. Checking a local server runs its program with the access
+Station has on this computer. **Turn on** lets attached agents receive its
+tools. Choose **Add to agent** to attach it with an Ask rule.
+
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
 
+Customize › Tools groups added and built-in servers. A server’s last check
+determines its connection status. Open it to choose tools, review its address,
+or manage sign-in and secrets. Save delivers tool selection changes through
+Station’s activation step, which can report that a restart is required.
+
+Used by shows agents that name the server and the built-in relationships
+provided by Station. A new attachment made from the server page asks for
+approval in ordinary interactive use on supported engines. A separate
+Autopilot grant can apply during an Autopilot run. New chats receive the
+configured server set, and withdrawal can retire a running session’s tools.
+
+
 The built-in Station Agent receives visual replies through its default
-station-control attachment. For an authored Claude/Codex Agent, attach
-station-control and select `html_preview` and `html_render`; ACP must attach the
-whole server without an `available` filter. Preview self-contained HTML, inspect the returned screenshot,
-height and console output, then publish the same HTML. Reach for `html_preview`
-then `html_render` by default for chart or visual replies; if an Artifact tool
-refuses with an auth-token message, publish the same page with `html_render`
-instead of leaving a local file. Pages appear at the tool
-result and survive reload. Use the host theme CSS variables. App/session access
-and ordinary network loads are blocked. In the published viewer, WebRTC isolation is incomplete: nested
-srcdoc can send ICE UDP, exposing viewer IP or data entered into the page. Do not
-ask viewers for secrets. Preview and publishing are bounded writes and respect
-engine tool approval. Chromium is needed only for
-preview. See the [visual replies guide](../user/html-replies.md) for byte,
-image, viewport, time and retention limits.
+Station Control access. Station provides it to Station Assistant and designated
+coordinator sessions on supported engines. Ordinary Agents and Project defaults
+cannot attach it. ACP delivery requires MCP passthrough.
 
 Two built-in servers serve different purposes here. `station-control` exposes
 Station operations as tools; `station-docs` serves static shipped prose without
@@ -554,8 +581,8 @@ Query hooks follow @tanstack/react-query: read `data`, `isLoading` and `error`, 
 
 PERMISSIONS. Declare only what the plugin uses. The complete list, by what granting it takes:
 - passive (granted automatically at install): "navigation.dock"
-- active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke"
-- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config"
+- active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke", "standing-agents.templates.register"
+- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config", "chat.channels.register", "automations.triggers.register"
 A permission Station does not recognise is treated as trusted, the strictest tier.
 
 Grants are bound to reviewed content. Changed or unreadable installed bytes can
@@ -591,7 +618,7 @@ Station — the product, and also one host instance you connect to. Because ther
 
 Device — what you connect from: a phone, a laptop, a browser. A device pairs with a Station. Do not call a device a "client".
 
-Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Model connection — a configured inference service used by Station's engine. Model — a selectable inference option. Provider — an implementation term; the Connections interface separates Models and Engines.
+Engine — what executes an Agent: Station's own engine, or an external engine such as Claude Code, Codex, or a custom CLI engine. Agent — the actor a user selects to do work. Provider — what agents run on: a subscription signed in through an engine, or a key or local model Station keeps. Model — a selectable inference option.
 
 Project — the working context an agent operates in. Task — a durable work identity owned by a project. Session — one bounded execution episode. Turn — one interaction inside a session. Run — the execution accounting for work.
 

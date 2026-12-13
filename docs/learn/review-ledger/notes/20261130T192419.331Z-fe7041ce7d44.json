@@ -1,0 +1,7 @@
+{
+  "revision": "45b1acb44f24d25372d39898757e7ef62cac1276",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Corrected the invalid-journal step of the by-hand reset (delete the journal, start Station, choose in Privacy & sharing; what keeping the files keeps) and the empty telemetryTier wording; added nothing else. Checked against recoverHeld, restoreTier and the boot-window refusal in runtime-routes.ts.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

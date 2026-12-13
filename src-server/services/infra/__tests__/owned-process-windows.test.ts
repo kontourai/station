@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { ChildProcess, execFile, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -7,11 +7,14 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { probeExactProcessIdentity } from '@kontourai/station-shared/process-identity';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   evaluateWindowsRegistryDirTrust,
   forgetOwnedProcess,
+  killWindowsProcesses,
+  listWindowsProcesses,
   type ProcessIdentityProbe,
   recordOwnedProcess,
   resolveOwnedProcessOwner,
@@ -20,6 +23,11 @@ import {
   type WindowsProcessEntry,
   windowsBirthMicroseconds,
 } from '../process-utils.js';
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, execFile: vi.fn(actual.execFile) };
+});
 
 /**
  * #3873: the owned-process registry on Windows. Node reports synthetic POSIX
@@ -35,6 +43,7 @@ const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 afterEach(() => {
   Object.defineProperty(process, 'platform', platform);
   vi.unstubAllEnvs();
+  vi.mocked(execFile).mockReset();
 });
 
 function simulateWindows(): { localAppData: string; registryDir: string } {
@@ -48,6 +57,10 @@ function simulateWindows(): { localAppData: string; registryDir: string } {
 }
 
 const ENGINE_BIRTH = '2026-10-31T10:00:00.1234560Z';
+const syntheticPidBase =
+  process.pid >= 2_000_000_000 && process.pid < 2_000_000_100
+    ? 2_000_000_100
+    : 2_000_000_000;
 
 describe('Windows registry trust policy (#3873)', () => {
   const directory = { isDirectory: () => true, isSymbolicLink: () => false };
@@ -136,16 +149,17 @@ describe('Windows registry trust policy (#3873)', () => {
 
 describe('verifiedWindowsProcessTree (#3873)', () => {
   const engineUs = windowsBirthMicroseconds(ENGINE_BIRTH)!;
-  const engine = 40_000;
+  const engine = syntheticPidBase + 30;
+  const parent = syntheticPidBase + 40;
   const table: WindowsProcessEntry[] = [
-    { pid: engine, ppid: 4, createdUs: engineUs },
+    { pid: engine, ppid: parent, createdUs: engineUs },
     { pid: engine + 1, ppid: engine, createdUs: engineUs + 5n },
     { pid: engine + 3, ppid: engine + 1, createdUs: engineUs + 9n },
     // Its parent pid named an earlier process that held `engine`'s pid: it
     // predates the engine, so it was never the engine's child.
     { pid: engine + 2, ppid: engine, createdUs: engineUs - 1_000_000n },
     { pid: engine + 4, ppid: engine + 2, createdUs: engineUs + 20n },
-    { pid: 77, ppid: 4, createdUs: engineUs + 1n },
+    { pid: syntheticPidBase + 41, ppid: parent, createdUs: engineUs + 1n },
   ];
 
   test('includes only descendants born after the parent they name', () => {
@@ -170,19 +184,20 @@ describe('verifiedWindowsProcessTree (#3873)', () => {
 describe('Windows owned-process registry (#3873)', () => {
   test('records and forgets an engine in the trusted per-user directory', () => {
     const { registryDir } = simulateWindows();
+    const enginePid = syntheticPidBase + 1;
     const owner = {
-      pid: 41_000,
+      pid: syntheticPidBase + 42,
       instanceId: 'windows-instance',
       bootId: 'windows-boot',
       birth: ENGINE_BIRTH,
     };
-    recordOwnedProcess(2_000_000_001, owner, 'engine', { registryDir });
-    const file = join(registryDir, 'engine-2000000001.json');
+    recordOwnedProcess(enginePid, owner, 'engine', { registryDir });
+    const file = join(registryDir, `engine-${enginePid}.json`);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
-      enginePid: 2_000_000_001,
+      enginePid,
       owner,
     });
-    forgetOwnedProcess(2_000_000_001, { registryDir });
+    forgetOwnedProcess(enginePid, { registryDir });
     expect(existsSync(file)).toBe(false);
   });
 
@@ -190,13 +205,14 @@ describe('Windows owned-process registry (#3873)', () => {
     simulateWindows();
     const outside = tempDir('station-outside-registry-');
     const log = vi.fn();
+    const enginePid = syntheticPidBase + 2;
     recordOwnedProcess(
-      2_000_000_002,
-      { pid: 41_001, instanceId: 'x', bootId: 'y', birth: null },
+      enginePid,
+      { pid: syntheticPidBase + 43, instanceId: 'x', bootId: 'y', birth: null },
       'engine',
       { registryDir: outside, log },
     );
-    expect(existsSync(join(outside, 'engine-2000000002.json'))).toBe(false);
+    expect(existsSync(join(outside, `engine-${enginePid}.json`))).toBe(false);
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('%LOCALAPPDATA%'),
       expect.objectContaining({ reason: 'outside-user-profile' }),
@@ -206,8 +222,10 @@ describe('Windows owned-process registry (#3873)', () => {
   test('reaps an orphaned engine and its verified descendants only, never with /t', async () => {
     const { registryDir } = simulateWindows();
     mkdirSync(registryDir, { recursive: true });
-    const enginePid = 2_000_000_010;
-    const ownerPid = 2_000_000_009;
+    const enginePid = syntheticPidBase + 10;
+    const ownerPid = syntheticPidBase + 9;
+    const childPid = syntheticPidBase + 11;
+    const preBirthPid = syntheticPidBase + 12;
     const file = join(registryDir, `engine-${enginePid}.json`);
     writeFileSync(
       file,
@@ -241,13 +259,13 @@ describe('Windows owned-process registry (#3873)', () => {
         probeIdentity,
         listWindowsProcesses: async () => [
           { pid: enginePid, ppid: ownerPid, createdUs: engineUs },
-          { pid: 500, ppid: enginePid, createdUs: engineUs + 1n },
-          { pid: 501, ppid: enginePid, createdUs: engineUs - 1n },
+          { pid: childPid, ppid: enginePid, createdUs: engineUs + 1n },
+          { pid: preBirthPid, ppid: enginePid, createdUs: engineUs - 1n },
         ],
         killWindowsProcesses,
       });
       expect(result.reaped).toEqual([enginePid]);
-      expect(killWindowsProcesses).toHaveBeenCalledWith([enginePid, 500]);
+      expect(killWindowsProcesses).toHaveBeenCalledWith([enginePid, childPid]);
       expect(existsSync(file)).toBe(false);
       expect(kill).not.toHaveBeenCalled();
     } finally {
@@ -255,41 +273,103 @@ describe('Windows owned-process registry (#3873)', () => {
     }
   });
 
-  test('retains the record when the process table cannot be read', async () => {
-    const { registryDir } = simulateWindows();
-    mkdirSync(registryDir, { recursive: true });
-    const enginePid = 2_000_000_020;
-    const file = join(registryDir, `engine-${enginePid}.json`);
-    writeFileSync(
-      file,
-      `${JSON.stringify({
-        schemaVersion: 1,
-        enginePid,
-        engineBirth: ENGINE_BIRTH,
-        owner: {
-          pid: 2_000_000_019,
-          instanceId: 'g',
-          bootId: 'g',
-          birth: null,
-        },
-        command: 'engine',
-        spawnedAt: '2026-10-31T10:00:00Z',
-      })}\n`,
-    );
-    const killWindowsProcesses = vi.fn(async () => {});
-    const result = await sweepOrphanedOwnedProcesses({
-      registryDir,
-      probeIdentity: (pid) =>
-        pid === enginePid
-          ? { state: 'exact', identity: { pid, start: ENGINE_BIRTH } }
-          : { state: 'dead' },
-      listWindowsProcesses: async () => null,
-      killWindowsProcesses,
-    });
-    expect(result.retained).toBe(1);
-    expect(killWindowsProcesses).not.toHaveBeenCalled();
-    expect(existsSync(file)).toBe(true);
-  });
+  test.each([
+    'unreadable',
+    'execution',
+    'missing-utility',
+    'invalid-output',
+    'utility-resolution',
+  ])(
+    'retains the record when the process table cannot be read: %s',
+    async (failure) => {
+      const { registryDir } = simulateWindows();
+      mkdirSync(registryDir, { recursive: true });
+      const enginePid = syntheticPidBase + 20;
+      const file = join(registryDir, `engine-${enginePid}.json`);
+      writeFileSync(
+        file,
+        `${JSON.stringify({
+          schemaVersion: 1,
+          enginePid,
+          engineBirth: ENGINE_BIRTH,
+          owner: {
+            pid: syntheticPidBase + 19,
+            instanceId: 'g',
+            bootId: 'g',
+            birth: null,
+          },
+          command: 'engine',
+          spawnedAt: '2026-10-31T10:00:00Z',
+        })}\n`,
+      );
+      const killWindowsProcesses = vi.fn(async () => {});
+      const log = vi.fn();
+      if (failure === 'utility-resolution') {
+        vi.stubEnv('SystemRoot', 'relative');
+      } else if (failure === 'missing-utility') {
+        vi.stubEnv(
+          'SystemRoot',
+          `C:\\station-probe-missing-${process.pid}-${Date.now()}`,
+        );
+      } else if (failure !== 'unreadable') {
+        vi.mocked(execFile).mockImplementationOnce((...args) => {
+          const callback = args.at(-1);
+          if (typeof callback !== 'function')
+            throw new Error('missing callback');
+          callback(
+            failure === 'execution'
+              ? Object.assign(new Error('private probe error'), {
+                  cmd: 'private probe command',
+                  code: 'ETIMEDOUT',
+                  signal: 'SIGKILL' as const,
+                  killed: true,
+                })
+              : null,
+            'private invalid process table',
+            'private stderr',
+          );
+          return new ChildProcess();
+        });
+      }
+      const result = await sweepOrphanedOwnedProcesses({
+        registryDir,
+        log,
+        probeIdentity: (pid) =>
+          pid === enginePid
+            ? { state: 'exact', identity: { pid, start: ENGINE_BIRTH } }
+            : { state: 'dead' },
+        ...(failure === 'unreadable'
+          ? { listWindowsProcesses: async () => null }
+          : {}),
+        killWindowsProcesses,
+      });
+      expect(result.retained).toBe(1);
+      expect(killWindowsProcesses).not.toHaveBeenCalled();
+      expect(existsSync(file)).toBe(true);
+      if (failure !== 'unreadable') {
+        expect(log).toHaveBeenCalledWith(
+          'owned-process sweep: Windows process table probe failed',
+          expect.objectContaining({
+            stage: failure === 'missing-utility' ? 'execution' : failure,
+            timeoutMs: 30_000,
+            elapsedMs: expect.any(Number),
+            error:
+              failure === 'execution'
+                ? {
+                    name: 'Error',
+                    code: 'ETIMEDOUT',
+                    signal: 'SIGKILL',
+                    killed: true,
+                  }
+                : failure === 'missing-utility'
+                  ? expect.objectContaining({ code: 'ENOENT' })
+                  : expect.any(Object),
+          }),
+        );
+        expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+      }
+    },
+  );
 });
 
 function isAlive(pid: number | null | undefined): boolean {
@@ -379,8 +459,47 @@ describe.runIf(process.platform === 'win32')(
         expect(isAlive(engine)).toBe(true);
         expect(isAlive(grandchild)).toBe(true);
 
-        const result = await sweepOrphanedOwnedProcesses({ registryDir });
-        expect(result.reaped).toEqual([engine]);
+        const sweepLogs: Array<{ message: string; data?: unknown }> = [];
+        const helperOutcomes: unknown[] = [];
+        const result = await sweepOrphanedOwnedProcesses({
+          registryDir,
+          log: (message, data) => sweepLogs.push({ message, data }),
+          probeIdentity: (pid) => {
+            const probe = probeExactProcessIdentity(pid);
+            helperOutcomes.push({ helper: 'identity', pid, probe });
+            return probe;
+          },
+          listWindowsProcesses: async (log) => {
+            const table = await listWindowsProcesses(log);
+            helperOutcomes.push({
+              helper: 'process-table',
+              entries: table?.length ?? null,
+              engine: table?.find((entry) => entry.pid === engine),
+              grandchild: table?.find((entry) => entry.pid === grandchild),
+            });
+            return table;
+          },
+          killWindowsProcesses: async (pids) => {
+            helperOutcomes.push({ helper: 'taskkill', pids });
+            await killWindowsProcesses(pids);
+            helperOutcomes.push({ helper: 'taskkill', outcome: 'completed' });
+          },
+        });
+        const sweepDiagnostics = () =>
+          JSON.stringify(
+            {
+              record,
+              result,
+              sweepLogs,
+              helperOutcomes,
+              registryRecordExists: existsSync(
+                join(registryDir, `engine-${engine}.json`),
+              ),
+            },
+            (_key, value) =>
+              typeof value === 'bigint' ? value.toString() : value,
+          );
+        expect(result.reaped, sweepDiagnostics()).toEqual([engine]);
         for (
           let i = 0;
           i < 200 && (isAlive(engine) || isAlive(grandchild));
@@ -388,11 +507,12 @@ describe.runIf(process.platform === 'win32')(
         ) {
           await new Promise((r) => setTimeout(r, 25));
         }
-        expect(isAlive(engine)).toBe(false);
-        expect(isAlive(grandchild)).toBe(false);
-        expect(existsSync(join(registryDir, `engine-${engine}.json`))).toBe(
-          false,
-        );
+        expect(isAlive(engine), sweepDiagnostics()).toBe(false);
+        expect(isAlive(grandchild), sweepDiagnostics()).toBe(false);
+        expect(
+          existsSync(join(registryDir, `engine-${engine}.json`)),
+          sweepDiagnostics(),
+        ).toBe(false);
       } finally {
         for (const pid of [owner.pid, engine, grandchild]) {
           if (!pid || !isAlive(pid)) continue;

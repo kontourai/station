@@ -160,6 +160,12 @@
 .child-chat-pane__reader:has(.child-chat-pane__history) {
   overflow: hidden;
 }
+.child-chat-pane__reader:has(.child-chat-pane__history):not(:has(.chat-input)) {
+  padding-bottom: max(
+    0px,
+    calc(var(--safe-bottom, 0px) - var(--chat-visual-viewport-bottom, 0px))
+  );
+}
 .child-chat-pane__history {
   flex: 1 1 0;
   min-height: 0;
@@ -190,4 +196,23 @@
 .child-chat-pane__origin svg {
   width: var(--k-space-3);
   height: var(--k-space-3);
+}
+
+/* On a phone the header's second line names the parent; the dock's own
+   "Subagent of …" row under the header is gone (ChildChatNavigation). */
+.chat-dock__mobile-header--child
+  .chat-dock__mobile-identity-lines:has(.chat-dock__mobile-child-origin) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+.chat-dock__mobile-child-origin {
+  display: block;
+  overflow: hidden;
+  padding-inline-start: calc(var(--touch-target-min, 44px) + var(--k-space-1));
+  margin-top: -6px;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

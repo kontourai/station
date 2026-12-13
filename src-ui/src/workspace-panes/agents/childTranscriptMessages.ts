@@ -1,9 +1,8 @@
 import type { ChildWorkTranscriptEntry } from '@kontourai/station-contracts/child-work';
+import { TRANSCRIPT_TEXT_CUT as TEXT_CUT } from '../../components/chat/childInstructionTimeline';
 import type { ChatMessage } from '../../types';
 
 type ContentPart = NonNullable<ChatMessage['contentParts']>[number];
-
-const TEXT_CUT = '\n\n[Text truncated by the engine transcript reader]';
 
 /**
  * The text Claude Code writes as a user message when the person stops the

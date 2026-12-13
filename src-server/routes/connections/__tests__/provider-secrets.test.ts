@@ -1,6 +1,7 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import {
+  ProviderKeyDestinationError,
   redactConnectionSecrets,
   restoreConnectionSecrets,
 } from '../provider-secrets.js';
@@ -34,29 +35,60 @@ describe('provider response secrets', () => {
     });
   });
 
-  test('preserves the saved secret through an unrelated edit', () => {
+  test('preserves the saved secret and its revision through an unrelated edit', () => {
+    const existing = model({
+      apiKey: 'sk-saved',
+      baseUrl: 'https://old.test',
+      credentialRevision: 'rev-saved',
+    });
+    const incoming = model({
+      apiKeyConfigured: true,
+      baseUrl: 'https://old.test/',
+      defaultModel: 'glm-5.3',
+    });
+
+    expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
+      apiKey: 'sk-saved',
+      baseUrl: 'https://old.test/',
+      defaultModel: 'glm-5.3',
+      credentialRevision: 'rev-saved',
+    });
+  });
+
+  test('refuses to carry the saved secret to another address', () => {
     const existing = model({ apiKey: 'sk-saved', baseUrl: 'https://old.test' });
     const incoming = model({
       apiKeyConfigured: true,
       baseUrl: 'https://new.test',
     });
 
-    expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
-      apiKey: 'sk-saved',
-      baseUrl: 'https://new.test',
-    });
+    expect(() => restoreConnectionSecrets(incoming, existing)).toThrow(
+      ProviderKeyDestinationError,
+    );
   });
 
-  test('replaces the saved secret only when a new value is supplied', () => {
-    const existing = model({ apiKey: 'sk-saved' });
+  test('replaces the saved secret only when a new value is supplied, under a new revision', () => {
+    const existing = model({
+      apiKey: 'sk-saved',
+      baseUrl: 'https://old.test',
+      credentialRevision: 'rev-saved',
+    });
     const incoming = model({
       apiKeyConfigured: true,
       apiKey: ' sk-replacement ',
+      baseUrl: 'https://new.test',
     });
 
-    expect(restoreConnectionSecrets(incoming, existing).config).toEqual({
+    const { credentialRevision, ...rest } = restoreConnectionSecrets(
+      incoming,
+      existing,
+    ).config as Record<string, unknown>;
+    expect(rest).toEqual({
       apiKey: 'sk-replacement',
+      baseUrl: 'https://new.test',
     });
+    expect(credentialRevision).toEqual(expect.any(String));
+    expect(credentialRevision).not.toBe('rev-saved');
   });
 
   test('removes a saved secret only when the client explicitly requests it', () => {

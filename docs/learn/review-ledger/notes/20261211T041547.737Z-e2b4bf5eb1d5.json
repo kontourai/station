@@ -1,0 +1,9 @@
+{
+  "revision": "2729c0362dbceda6a74520f1bde567b42f351bd2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed file-backed provider configuration reads, startup migrations and the Agent listing. A legacy record that omits capabilities is read with no reported capabilities. Provider writes and configuration guidance retain their existing formats.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed file-backed provider configuration reads, startup migrations and the Agent listing. A legacy record that omits capabilities is read with no reported capabilities. Provider writes and configuration guidance retain their existing formats.","inputs":["src-server/domain/file-storage-adapter.ts"]}
+  ]
+}

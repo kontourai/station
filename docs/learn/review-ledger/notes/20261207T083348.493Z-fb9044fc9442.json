@@ -1,0 +1,7 @@
+{
+  "revision": "e9d6c8b78e7b4ccb625aa92e71758e29b694b97c",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Windows toolbar and open dock in the isolated WebView2 shell. The toolbar compacts the palette in narrow space and the dock leaves room for the toolbar. F12 opened DevTools in the Windows debug build. The Linux development and Nightly shortcut follows the platform-gated Ctrl+Shift+I handler; Linux and packaged Nightly were not launched.","inputs":["docs/guides/desktop-build.md","src-ui/src/platform/native/WindowsCaption.css"]}
+  ]
+}

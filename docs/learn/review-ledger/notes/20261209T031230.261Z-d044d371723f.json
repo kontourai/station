@@ -1,0 +1,173 @@
+{
+  "revision": "a17481301dd58d288463360793e836578b3d806b",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed the Ready-made Agent wording against the list model and the Station Assistant and added-engine groups shown by the UI.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the Agent detail paths and legacy redirects. The list, New agent and old edit entry point remain valid. The Tools path now opens its tab, and Workflows opens Overview. Route resolution continues to use the common application entry point.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Agents component receiving the resolved route. The existing shell entry point and lazy boundary still own the surface.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Reviewed the Agents list and its detail routes using the full-width flow frame. The shell still resolves and owns header presentation and load states.","inputs":["src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the route guard for same-agent tab returns and steps. Other destinations still cross the existing discard flow, including back and forward. The shared navigation owners keep their route and modal roles.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Reviewed the new optional same-draft predicate and default discard behavior. Agent tab changes retain that draft, with other callers continuing through their existing guard.","inputs":["src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the new optional same-draft predicate and default discard behavior. Agent tab changes retain that draft, with other callers continuing through their existing guard.","inputs":["src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new optional same-draft predicate and default discard behavior. Agent tab changes retain that draft, with other callers continuing through their existing guard.","inputs":["src-ui/src/hooks/useUnsavedGuard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the optional Station request scope on Agent update. Existing SDK arguments and cache invalidation still work, and the editor binds its Save to the current Station and actor.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed narrow editor updates, atomic stale-tool refusal, and actor and member boundaries. The API reference states the added refusal and empty-instructions rules. Existing mutation receipts and Project member admission retain their documented contracts.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the optional instance ID on the catalogue source projection. It relates an Agent review to the installation returned by the existing Tool Library read. Source, project, request and membership identities keep their existing meanings.","inputs":["packages/contracts/src/tool-library.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the shared availability check for Project authoring. Existing role revalidation and the current installed, enabled and Project-policy requirements still fence Tool Library writes.","inputs":["src-server/routes/tool-library.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed installed-source review against the current Station, actor, Project incarnation and engine. It authorizes the existing Agent route through the Tool Library service. Catalogue, sharing and Project-authoring authorization keep their documented owners.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the integration instance ID exposed to catalogue consumers and the existing server classifications. Display and admission still distinguish installed and permitted actions.","inputs":["src-server/services/plugins/tool-library-catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the integration instance ID exposed to catalogue consumers and the existing server classifications. Display and admission still distinguish installed and permitted actions.","inputs":["src-server/services/plugins/tool-library-catalog.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the integration instance ID exposed to catalogue consumers and the existing server classifications. Display and admission still distinguish installed and permitted actions.","inputs":["src-server/services/plugins/tool-library-catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the shared checks for Project and operator attachment, canonical Ask defaults, instance-bound grants and legacy policy. The Agent and Board guidance explains the reserved Station Control path and current attachment workflow.","inputs":["src-server/services/plugins/tool-library-service.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Agent detail footer and New agent dialog registrations against the common mobile action and dialog primitives.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Agent detail footer and New agent dialog registrations against the common mobile action and dialog primitives.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the Agent detail footer and New agent dialog registrations against the common mobile action and dialog primitives.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Agent detail footer and New agent dialog registrations against the common mobile action and dialog primitives.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the test exercising a fixture tool added after source-wide consent, a source-qualified Ask exception and a similarly named source. This is staged evaluator evidence. The cited provider probe history keeps its original limits.","inputs":["src-server/runtime/agents/__tests__/pre-tool-policy.test.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the reserved Control source filter. The ordinary MCP source and OAuth controls in the example and existing picker comparison still describe the same actions. Personal Board authoring now directs readers to authorized Station Assistant delivery.","inputs":["src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the reserved Control source filter. The ordinary MCP source and OAuth controls in the example and existing picker comparison still describe the same actions. Personal Board authoring now directs readers to authorized Station Assistant delivery.","inputs":["src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the reserved Control source filter. The ordinary MCP source and OAuth controls in the example and existing picker comparison still describe the same actions. Personal Board authoring now directs readers to authorized Station Assistant delivery.","inputs":["src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the reserved Control source filter. The ordinary MCP source and OAuth controls in the example and existing picker comparison still describe the same actions. Personal Board authoring now directs readers to authorized Station Assistant delivery.","inputs":["src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the reserved Control source filter. The ordinary MCP source and OAuth controls in the example and existing picker comparison still describe the same actions. Personal Board authoring now directs readers to authorized Station Assistant delivery.","inputs":["src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the Agent write contract additions. The linked Terminal and integration workflows use the distinct existing API paths, and their route claims still apply.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the Agent write contract additions. The linked Terminal and integration workflows use the distinct existing API paths, and their route claims still apply.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the addition of Station-assigned source identity to the Agent tools table. The app setting and storage boundaries cited by the architecture records still apply.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the addition of Station-assigned source identity to the Agent tools table. The app setting and storage boundaries cited by the architecture records still apply.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Agent journeys in the matrix. The web application campaign continues to point readers to the coverage owners and their stated limits.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

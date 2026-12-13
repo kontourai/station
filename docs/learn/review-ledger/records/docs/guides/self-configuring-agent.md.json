@@ -224,7 +224,9 @@
 
     "tests/owned-work-custody.spec.ts",
 
-    "src-ui/src/views/customize/CustomizeLanding.tsx"
+    "src-ui/src/views/customize/CustomizeLanding.tsx",
+
+    "src-server/tools/station-control-agent-tools.ts"
   ],
 
   "checks": [

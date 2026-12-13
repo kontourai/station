@@ -167,6 +167,37 @@ describe('TaskRoomEditorPane', () => {
     );
   });
 
+  test('leaving the focused editor plans and commits its draft once', async () => {
+    let finishPlanning!: (value: ReturnType<typeof planned>) => void;
+    mocks.plan.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishPlanning = resolve;
+        }),
+    );
+    const saved = {
+      kind: 'snapshot',
+      revision: 'revision-2',
+      text: 'One brief',
+    };
+    mocks.batch.mockResolvedValue({ ...saved, kind: 'committed' });
+    mocks.adoptCommitted.mockReturnValue(saved);
+    render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    changeDraft(saved.text);
+
+    act(() => {
+      fireEvent.blur(editor());
+      fireEvent.click(screen.getByRole('button', { name: 'View brief' }));
+    });
+    expect(mocks.plan).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ desiredText: saved.text }),
+    );
+    await act(async () => finishPlanning(planned()));
+    expect(mocks.batch).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe('Saved');
+  });
+
   test('autosaves without a Save gesture and retains typing during an in-flight commit', async () => {
     let settle!: (value: unknown) => void;
     mocks.plan.mockResolvedValue(planned());
@@ -320,7 +351,7 @@ describe('TaskRoomEditorPane', () => {
         text: 'older query text',
       },
       isError: true,
-      status: 'Couldn’t load the shared document. Resync to edit again.',
+      status: "Couldn't load the shared document. Resync to edit again.",
     },
   ])(
     'keeps stream text visible but revokes edit/save authority after $label query truth',
@@ -1150,7 +1181,7 @@ describe('TaskRoomEditorPane', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The latest shared document read failed.',
     );
-    expect(screen.getByText(/Couldn’t load the shared document/i)).toBeTruthy();
+    expect(screen.getByText(/Couldn't load the shared document/i)).toBeTruthy();
   });
 
   test('keeps the last readable document visible and blocks writes after stream revocation', () => {

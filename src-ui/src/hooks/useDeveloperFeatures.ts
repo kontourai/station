@@ -13,7 +13,7 @@ export function useDeveloperFeatures() {
 
 export function developerPaneEnabled(
   descriptor: WorkspacePaneDescriptor,
-  // Only the pane previews; the Sheet gestures preview gates no pane.
+  // Only the pane previews; the Swipe actions preview gates no pane.
   features: Pick<
     ReturnType<typeof developerFeatures>,
     'flow' | 'readiness' | 'trust'

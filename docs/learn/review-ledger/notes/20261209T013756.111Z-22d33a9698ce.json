@@ -1,0 +1,83 @@
+{
+  "revision": "c343e0ad10d15842803337918d4c61eba4ac17f3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler ledger, provider and conversation composition links. Paused creation belongs to the built-in scheduler and the agent schedule owns proposal settlement.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/services/__tests__/scheduler.test.ts","src-server/services/scheduling/__tests__/scheduler-ledger.test.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked operation entry points and evidence language. Scheduler approval receipts are canonical job identities recorded by the scheduler and agent schedule owners.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the automation target and recorded creator against scheduler create admission. A targeted run still lands in its authorized conversation under that creator.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the scope of the scheduler contract references. Pause-on-create is part of scheduled jobs and the GitHub Automation actions and grants keep their own contracts.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chat Dock and conversation body boundary. The schedule actions and deferred proposal notes are owned outside composer draft and send behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockBody.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the Station control trigger, status notices and repair links against the scoped Station details dialog and its on-demand content.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/notifications/StationConditions.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the notification history and Inbox swipe controls against the shared Swipe actions preference. The browser and mobile panels source the same device preference.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationHistoryRow.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that chat and pane ownership remains at the shell boundaries when proposal notes load with the conversation.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked Chat Dock ownership, the automation editor's shared portal and mobile sheet, and route-scoped approval links.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the dock conversation and Automations owners against the lazy proposal mount. Sidebar and board ownership references still describe the shell.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the active Station binding and conversation composition. The proposal form, preview, confirmation, and receipt navigation capture and recheck the source authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked canonical API links against the current terminal route and credential contract. Terminal links resolve to their API sections.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Automation and Agent schedule vocabulary against the revised public contracts. The display name remains user-facing and the slug remains the scheduler identifier.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Station Control tool and engine-scope references. Existing scheduled turns continue to use the recorded target's engine and approval mode.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station Control tool registry links and connection setup scope. Connection tools retain the account credential boundary.","inputs":["docs/guides/connections.md","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Automations row against the schedule spec's CRUD, touch geometry, proposal and edit journey assertions at both viewports.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked API, SDK and package routing for scheduler creates. Clients can discover paused-create support and receive the built-in job receipt through the existing scheduler surface.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the Station Control tool routes and knowledge guide's search references against the scheduler tool changes. Search keeps its own request and access path.","inputs":["docs/guides/knowledge.md","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Dialog, bottom-docked phone layout, initial full-height option, lazy gesture, viewport containment and action surface inventory.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked propose_job and its approval against Station Control and the real scheduler route. Documented display names, exact approval, plain edited copies, keyed recovery and decline.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/agent-schedule.ts","src-server/services/orchestration/agent-schedule.ts","src-server/tools/station-control-operations-tools.ts","src-server/tools/station-control-schedule-tools.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the legacy Starter intent entry point. The ledger reads stored false and absent notifyStart values and the Home product no longer initiates this job.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked standard Dialog chrome and the Automations skin against shared sheet markers and theme tokens. Phone detent changes use the shared geometry rules.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked SchedulerService composition, initial paused insertion, proposal receipt storage, and the existing manual run receipt seam.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the ActionRow and WriteOutcome guidance against the card and form. The approval Check replays only with advertised support and uses the scoped receipt read otherwise.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the E2E coverage reference against the updated schedule spec. The campaign's qualification and materialized acceptance rules still apply.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked scheduler create arguments, capability advertisements, exact approval key, stable job receipt, and the published shape of conversation schedule data.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","packages/sdk/src/client/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/routes/schemas/schema-definitions/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked scheduler and Chat Dock source changes against the settings reference. Paused creation is a request argument and Project scheduling uses its existing preview.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/tools/station-control-operations-tools.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockBody.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked scheduler and agent schedule package types against the exact proposal matcher, authorized projected receipt, and advertised pause and replay capabilities.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts","src-ui/src/components/chat-dock/ChatDockBody.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the paused create contract against the SDK provider preflight and the actual create request. Hosts without the capability receive no SDK write.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/scheduler.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the guide reference against mutable conversation and receipt paths. Proposal approval uses the scheduler create route and conversation schedule read.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked compatibility re-exports and job fields against the contracts package. The full write shapes and capabilities remain in the canonical scheduler contract.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the generated MCP manual against its content owner and the Automations guide. The documented presets, destinations and proposal actions match the changes.","inputs":["docs/reference/station-docs.md","packages/contracts/src/scheduler.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the conversation and connection concepts against the Chat Dock changes. Approval and receipt actions operate within the proposing Station binding.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockBody.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the new-automation entry point against the form and chat context. The instructions, timing and agent setup still start in the Automations journey.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx","src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the board editor and Chat Dock references. Proposal prefill is hosted by the scheduler dialog using the originating Station.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the attended Station Control example against the updated scheduler tool registry. Existing tool names and the example's configured capabilities are intact.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the scheduler and agent schedule ownership against the contracts reference. Compatibility lives in the public shapes and scoped consumers.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the package instructions and SDK reference against the paused-create preflight and scheduler capability checks.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the responsive and conversation ownership instructions against the shared phone sheet, the deferred proposal card and the action surface inventory.","inputs":["src-ui/AGENTS.md","src-ui/src/components/Dialog.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "revision": "23d8484dca36c87209e3eb59ae3ca156265d789f",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The sharing choice's tier is noted from the preference write's own input before it lands, the separate preference restore is gone (the journal undoes both), and a failed undo answers 500 telemetry_consent_recovery_pending. No other behavior of the route changed; the page's claims were read against that.","inputs":["src-server/routes/system/config.ts"]}
+  ]
+}

@@ -17,7 +17,54 @@ import type {
   ConversationTransport,
   StationConnection,
 } from '../../connections/station-connection';
+import { toastStore } from '../../contexts/ToastContext';
 import type { ConversationConnection } from './ConversationConnectionContext';
+
+const SLOW_ACKNOWLEDGEMENT_MS = 15_000;
+const slowActionsByStation = new Map<
+  string,
+  { count: number; toast?: string }
+>();
+
+async function trackAcknowledgement<T>(
+  connection: StationConnection,
+  request: Promise<T>,
+): Promise<T> {
+  const key = connection.runtimeKey;
+  let pending: { count: number; toast?: string } | undefined;
+  const updateToast = (actions: { count: number; toast?: string }) => {
+    if (actions.count === 0 || !connection.isCurrent()) {
+      if (actions.toast) toastStore.dismiss(actions.toast);
+      return;
+    }
+    actions.toast = toastStore.upsert({
+      dedupeKey: `conversation:slow-actions:${key}`,
+      message:
+        actions.count === 1
+          ? `Still waiting for ${connection.stationName} to acknowledge an action.`
+          : `Still waiting for ${connection.stationName} to acknowledge ${actions.count} actions.`,
+      tone: 'warning',
+      duration: 0,
+    });
+  };
+  const timer = setTimeout(() => {
+    if (!connection.isCurrent()) return;
+    pending = slowActionsByStation.get(key) ?? { count: 0 };
+    slowActionsByStation.set(key, pending);
+    pending.count += 1;
+    updateToast(pending);
+  }, SLOW_ACKNOWLEDGEMENT_MS);
+  try {
+    return await request;
+  } finally {
+    clearTimeout(timer);
+    if (pending) {
+      pending.count -= 1;
+      if (pending.count === 0) slowActionsByStation.delete(key);
+      updateToast(pending);
+    }
+  }
+}
 
 /** The explicit host adapter also supports readers mounted outside the dock. */
 export function createRecordConversationTransport(
@@ -59,26 +106,38 @@ export function createConversationTransport(
   const base = connection.targetApiBase;
   return {
     continue: (conversationId, input, options) =>
-      continueExecutionMessage(
-        base,
-        conversationId,
-        input,
-        optionsFor('send', options?.signal),
+      trackAcknowledgement(
+        connection,
+        continueExecutionMessage(
+          base,
+          conversationId,
+          input,
+          optionsFor('send', options?.signal),
+        ),
       ),
     send: (input, inventory, options) =>
-      sendExecutionMessageWithInventory(
-        base,
-        input,
-        inventory,
-        optionsFor('send', options?.signal),
+      trackAcknowledgement(
+        connection,
+        sendExecutionMessageWithInventory(
+          base,
+          input,
+          inventory,
+          optionsFor('send', options?.signal),
+        ),
       ),
     stop: (input, options) =>
-      interruptTurn(base, input, optionsFor('stop', options?.signal)),
+      trackAcknowledgement(
+        connection,
+        interruptTurn(base, input, optionsFor('stop', options?.signal)),
+      ),
     answer: (input, options) =>
-      respondToRequest(
-        base,
-        input,
-        optionsFor('approvalAnswer', options?.signal),
+      trackAcknowledgement(
+        connection,
+        respondToRequest(
+          base,
+          input,
+          optionsFor('approvalAnswer', options?.signal),
+        ),
       ),
     inspectApproval: (input, options) =>
       inspectAttentionRequest(
@@ -87,7 +146,10 @@ export function createConversationTransport(
         optionsFor('approvalInspect', options?.signal),
       ),
     steer: (input, options) =>
-      steerTurn(base, input, optionsFor('steer', options?.signal)),
+      trackAcknowledgement(
+        connection,
+        steerTurn(base, input, optionsFor('steer', options?.signal)),
+      ),
     recheckDelivery: (conversationId, key, options) =>
       getTurnDelivery(
         base,

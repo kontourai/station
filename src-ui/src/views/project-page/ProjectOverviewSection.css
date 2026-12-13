@@ -23,8 +23,8 @@
 }
 
 .project-overview__count {
-  font-weight: 400;
-  color: var(--k-text-faint);
+  margin-inline-start: var(--k-space-2);
+  vertical-align: middle;
 }
 
 .project-overview__rows {

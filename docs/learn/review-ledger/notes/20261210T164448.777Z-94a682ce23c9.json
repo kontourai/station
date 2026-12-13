@@ -1,0 +1,133 @@
+{
+  "revision": "e550eb042d5a796cb64878f35e8a8116e9c0a5d3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Verified the brief shell import change was fully reverted. The stylesheet has the same bytes as the previous PR head, including its overlay tokens, backdrop layers, responsive geometry and sheet styles.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the panel’s viewport positioning and the backdrop order. The same fixed positioning now travels in the panel’s inline style alongside its layer. The stylesheet still supplies the wrapper, hit-area and size rules. Layer arithmetic and the toolbar notification relationship stay as documented.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the temporary fixture import change was fully reverted. The Chromium fixture still loads the anchored menu stylesheet explicitly and exercises the real phone safe area, viewport positions, and backdrop hit testing.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

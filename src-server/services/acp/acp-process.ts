@@ -29,6 +29,7 @@ import {
   lookupProcessBirthFingerprintAsync,
   probeExactProcessIdentityAsync,
 } from '@kontourai/station-shared/process-identity';
+import { acpInitialize } from '../../provider-handshakes.js';
 import {
   augmentedSpawnEnv,
   findCliBinaryAsync,
@@ -39,6 +40,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { forceKillProcess, spawnOwnedChild } from '../infra/process-utils.js';
+import { withWorkloadSession } from '../infra/workload-resources.js';
 import { createACPClientApp } from './acp-bridge-client.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
 import { resolveManagedRuntimeLaunch } from './acp-engine-descriptors.js';
@@ -162,6 +164,7 @@ export interface ACPSpawnedLaunch {
 }
 
 export interface ACPProcessOptions {
+  workloadSessionId?: string;
   /**
    * #4520: the connection this process runs, when the caller has it, so a
    * public-registry agent the managed policy stops is refused here too.
@@ -617,7 +620,7 @@ export class ACPProcess extends EventEmitter {
     const args = [...pinned.args, ...(this.outcomeProfile?.args ?? [])];
     const { proc, release } = spawnOwnedChild(bin, args, {
       cwd: this.opts.cwd,
-      env,
+      env: withWorkloadSession(env, this.opts.workloadSessionId),
       stdio: ['pipe', 'pipe', this.opts.onStderr ? 'pipe' : 'inherit'],
     });
     this.proc = proc;
@@ -691,17 +694,19 @@ export class ACPProcess extends EventEmitter {
     this.connection = createACPClientApp(client).connect(acpStream).agent;
 
     this._initResult = (await Promise.race([
-      this.connection.request(methods.agent.initialize, {
-        protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: announcedAcpClientCapabilities(
-          this.opts.clientCapabilities ?? {
-            fs: { readTextFile: true, writeTextFile: true },
-            terminal: true,
-          },
-          client,
+      this.connection.request(
+        methods.agent.initialize,
+        acpInitialize(
+          PROTOCOL_VERSION,
+          announcedAcpClientCapabilities(
+            this.opts.clientCapabilities ?? {
+              fs: { readTextFile: true, writeTextFile: true },
+              terminal: true,
+            },
+            client,
+          ),
         ),
-        clientInfo: { name: 'station', version: '1.0.0' },
-      }),
+      ),
       spawnFailed,
     ])) as InitializeResult;
 

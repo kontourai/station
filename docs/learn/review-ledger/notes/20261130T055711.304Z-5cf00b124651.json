@@ -1,0 +1,7 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds the pending-choice journal file beside the daily state and outbox. No existing file, field or retention rule changed; the page's claims were read against that.","inputs":["src-server/services/telemetry-local-state.ts"]}
+  ]
+}

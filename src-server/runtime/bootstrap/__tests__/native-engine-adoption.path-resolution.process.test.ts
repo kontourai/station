@@ -86,6 +86,11 @@ function isolatedHost(): Host {
   const stationHome = join(root, 'station-home');
   mkdirSync(stationHome, { recursive: true });
   vi.stubEnv('HOME', home);
+  const museAuthDir = join(home, '.config', 'muse');
+  mkdirSync(museAuthDir, { recursive: true });
+  writeFileSync(join(museAuthDir, 'auth.json'), '{}');
+  vi.stubEnv('XDG_CONFIG_HOME', join(home, '.config'));
+  vi.stubEnv('META_API_KEY', undefined);
   // A SHELL that does not exist: the capture fails and degrades to ''.
   vi.stubEnv('SHELL', join(root, 'no-such-shell'));
   vi.stubEnv('PATH', '/usr/bin:/bin');
@@ -179,6 +184,7 @@ posixOnly(
       const { summary, registry, fresh } = await adoptInto(host);
 
       expect(summary.outcomes.muse).toBe('adopted');
+      expect(existsSync(host.marker)).toBe(false);
       expect(
         registry.engineConnections.find((c) => c.id === 'muse'),
       ).toMatchObject({ id: 'muse' });

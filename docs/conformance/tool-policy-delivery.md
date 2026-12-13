@@ -3,17 +3,23 @@
 This page combines current source contracts with historical provider probes.
 The recorded Claude 2.1.224 / Agent SDK 0.3.224 experiments below were not rerun.
 The earlier dependency review inspected Agent SDK 0.3.302. The current lockfile
-selects 0.3.322; source inspection of its installed `sdk.d.ts` still finds that
+selects 0.3.331; source inspection of its installed `sdk.d.ts` still finds that
 omitted `settingSources` loads all filesystem settings. That type declaration
 is not a fresh live test of permission-rule precedence, workspace trust, or
 memory/MCP discovery.
 
 Version-specific observations below retain the SDK and CLI versions actually
-inspected or executed. They are not new provider results for SDK 0.3.322.
+inspected or executed. They are not new provider results for SDK 0.3.331.
 
 `EngineCapabilityMatrix.toolPolicy` declares only whether Station can make a
 pre-tool blocking or grant decision on the actual tool-call path. It does not
 claim that post-hoc configuration, quality, or uniform-stop gates are absent.
+
+Station owns the chat approval for diagnostics log reads. The owner must answer
+the current request in its active turn. A session answer authorizes later
+`read_logs` calls in that same session while the preview is enabled. Both
+approval choices force redaction. Session teardown, reset, and server restart
+clear the in-memory chat grant. Form elicitation has no session grant.
 
 The managed Station engine delivers its full pre-tool chain through
 `beforeToolCall`. Claude Code is partial. For a session with a resolved Agent
@@ -72,12 +78,10 @@ guardian allow) answers a request addressed to a person
 question, `AskUserQuestion`,
 `SandboxNetworkAccess`). ACP reports no
 other escalation signal, so there a guardian allow still answers every other
-call. A session answer to an ACP plan exit is
-an `accept` and mints no Station session grant. Its response mapper prefers
-`allow_once` but falls back to `allow_always` when that is the only allow option,
-so Station cannot guarantee one-call behavior in that agent;
-the request payload carries `toolKind`, so a `switch_mode` request offers no
-session option. In a delegated child that cannot grant approvals
+call. ACP records per-tool consent in the Station session and sends
+`allow_once` to the engine. A plan exit or explicit Kiro request carries a
+one-call marker and creates no session grant. When the engine offers only
+`allow_always`, Station offers denial without an allow choice. In a delegated child that cannot grant approvals
 (`delegation.denyApprovals`), a request either adapter would otherwise open is
 denied at once with the staged evaluator's `delegation_deny_approvals` denial,
 since nobody could answer it. That includes a question from such a child.
@@ -94,11 +98,10 @@ external interaction back to the engine's own permission flow before those
 stages, and the external adapters carry no unattended principal for them to
 read.
 
-Handing interaction back is also all Station does about consent on that path:
-without an authored `askBeforeUse` rule, the engine asks before tool calls its
-own rules and classifier do not already allow. Explicit Ask rules are described
-below. What that leaves open, and
-what Station ships instead, is the Accepted-gap section below.
+The engine asks before tool calls its own rules and classifier do not already
+allow. Authored `askBeforeUse` rules and the source-consent check below can
+require an Ask on calls Station intercepts. The Accepted-gap section describes
+the remaining coverage limits.
 
 ACP is partial at its protocol `requestPermission` callback through the same
 staged evaluator. It has the unattended gap above and an additional coverage
@@ -195,14 +198,23 @@ reviewer.
 Project policy is a source ceiling, separate from per-action approval.
 [Tool library state](../../src-server/services/plugins/tool-library-service.ts)
 checks exact Project bindings for Project-authored agents and source selections
-for all agents used in a Project. Session resolution validates inherited defaults;
-managed native loading validates added Project tools. Dormant-session recovery
+for all agents used in a Project. Source-wide grants bind to an instance after
+explicit consent. Launch checks the current instance, and legacy grants without
+a recorded instance stay inactive until reviewed. When Claude asks Station to
+decide, a Station MCP wildcard can answer only for a reviewed source Station
+delivered dynamically to that session. A same-named source configured in
+Claude still requires consent before Station can honor the wildcard. The
+session resolver validates inherited defaults. A listed built-in
+`station-browser` with no catalog integration of that ID is outside source
+policy. A stored integration under that ID is checked. Managed native loading
+validates added Project tools. Dormant-session recovery
 uses the same authored-definition gate as new sessions. Permission refusals and
 unreadable Project defaults or policy stop startup; they cannot fall back to an
 engine without the Agent definition. The staged pre-tool policy
-rechecks current permission on each intercepted call. Legacy operator-authored
-agents retain their Station Control capability; Project-authored agents cannot
-select it. Personal account credentials remain separately owned. The managed Station
+rechecks current permission on each intercepted call. Station supplies Station
+Control to its reserved Assistant, provisioned native Voice, and designated
+coordinator sessions. Ordinary Agent attachments and Project defaults cannot
+grant it. Personal account credentials remain separately owned. The managed Station
 engine resolves the current principal and Project per call. Claude Code and Codex
 select that session owner's OAuth account before engine launch and deliver a
 session-scoped loopback proxy. Station refreshes remote credentials at request
@@ -238,6 +250,14 @@ actions while exact reviewed-read grants remain allowed. An effective Ask runs
 after generation, delegation and config-protection refusals and retains guardian
 denies; guardian allows, session grants and unattended grants cannot bypass it.
 Managed calls without an approval channel are denied.
+
+**Customize › Tools › Add to agent** applies the source Ask default through
+Tool Library authority. Station checks write access to each Agent's Project,
+the Project's source policy and the engine's ability to enforce Ask. The
+attachment clears earlier automatic grants for that source and records the
+installed server's identity. Removing and adding the same server ID creates
+a new installation. An attachment to the previous installation cannot deliver
+the replacement's tools.
 
 ## Outbound tools after untrusted content
 
@@ -427,7 +447,7 @@ do not already allow, rather than claiming a floor Station does not impose.
 The standing grant covers calls to the tool, never an escalation beyond the
 call (#2915; #2911 set the same rule for Codex). The recorded escalation
 inspection used Agent SDK 0.3.278, which bundled Claude Code 2.1.278.
-This checkout now resolves SDK 0.3.322 as noted above; the historical
+This checkout now resolves SDK 0.3.331 as noted above; the historical
 2.1.261 and 2.1.278 observations below were not freshly rerun against it.
 That inspected engine signals escalations in several shapes. Read, Glob, Grep and LSP ask for a path outside
 the session's working directories without a `blockedPath`. They carry a session
@@ -440,13 +460,21 @@ A directory suggestion is an allow rule for a file tool (Read, Edit, Write,
 MultiEdit, NotebookEdit) or `addDirectories`. A Bash or PowerShell command
 rule is never one, even when it names a path.
 
-One shared computation, `toolRequestSessionGrant`, decides what a session
-answer grants. The adapter honours it and the toast, inline card (on a phone,
-its request sheet's overflow item, #3331) and inbox card label it:
+Each adapter declares the one-call, session and persistent decisions it can
+honour through Station. The shared approval policy combines the declaration
+with the recorded request before the terminal, inline card, toast, request
+sheet and notifications render their choices. A legacy request from an
+undeclared engine can still be answered once. These prompts offer no persistent
+approval. The phone's bulk menu offers a tool grant only when every listed
+approval supports that scope. Individual approval choices include:
 
 - A plain call to a tool grants every later call to that tool ("Allow all
   Bash commands for this session", "Allow all WebFetch calls for this
   session"). Only this case mints a Station tool grant.
+- Copilot, OpenCode and the Station engine offer one-call approval. A
+  Codex MCP request that requires data or uses URL mode offers Deny, with
+  Cancel also available in the terminal. A restored notification drops choices the current
+  request policy no longer offers.
 - A plain Claude Bash call whose suggestions carry one or two command-prefix
   allow rules (`npm ls *`, or `npm ls:*`) also offers the narrower choice
   "Allow "npm ls *" for this session", computed by `toolRequestRuleGrant`
@@ -465,10 +493,9 @@ its request sheet's overflow item, #3331) and inbox card label it:
   session and no authored server using the id. It is offered beside the
   per-tool grant, never instead of it, and changes nothing in the #90 N2
   auto-approval rule.
-- A request an adapter marks `sessionGrantAll: true` (OpenCode, native or
-  over ACP, and ACP; never a request addressed to a person, nor an ACP
-  request without an allow-once option) also offers the
-  widest choice, "Allow everything for this session", read by
+- Claude, Codex and eligible ACP requests can offer "Allow everything for
+  this session" through the `sessionGrantAll: true` marker and the engine
+  declaration, read together by
   `toolRequestAllGrantFromPayload` and answered with `acceptForSession` plus
   the typed `sessionGrantScope: 'all'`. The adapter keeps one session-wide
   grant and nothing else (the answered request is sent allow-once and mints
@@ -477,7 +504,8 @@ its request sheet's overflow item, #3331) and inbox card label it:
   answer leaves it open), after Station's
   rejections and staged policy, never for a request addressed to a person,
   an OpenCode configuration edit Station gives a person, or a delegated
-  child that may not grant approvals; a change of approval mode drops it.
+  child that may not grant approvals. A change of approval mode or the end
+  of the session drops the grant.
   An adapter that does not declare the scope receives the plain per-tool
   answer.
 - A plain Claude file edit (Edit, Write, MultiEdit, NotebookEdit), outside plan
@@ -589,7 +617,7 @@ Claude Code writes why it asks on each `can_use_tool` control request:
 `workingDir`, `safetyCheck`, `classifier`, `other`), `classifier_approvable`,
 `decision_reason_code` and `requires_user_interaction`. The installed Agent
 SDK 0.3.289 was observed forwarding reason type, reason code and interaction
-fields, but not `classifier_approvable`. The current 0.3.322 type contract exposes
+fields, but not `classifier_approvable`. The current 0.3.331 type contract exposes
 `requestId`, `decisionReason` and `matchedAskRule`; Station obtains the structured
 reason fields from its frame tap below. A test runs the real installed SDK against a stand-in
 CLI and verifies the reason values, request identities and classifier facts
@@ -613,12 +641,13 @@ request seen twice is kept once. At most 256 unread records are kept; the
 oldest is dropped beyond that. A stdout line longer than 8 MiB is forwarded
 without being read.
 
-A person's own session answer is offered on every tool approval, an
-escalation included (owner decision, 2026-11-16): where a narrower grant
-below does not apply (an acceptEdits mode change, a folder), the whole-tool
-grant is offered. Only a request addressed to a person (a plan exit, a
-question, a per-host sandbox network ask, a built-in tool that changes
-authority) offers none. A grant covers what it was given on: one given on a
+A person's own session answer can cover an escalation (owner decision,
+2026-11-16). Unless a narrower grant applies (an acceptEdits mode change or
+a folder), the session answer covers the whole tool. A plan exit, a question,
+a per-host sandbox network ask, and a built-in tool that changes authority each
+take one decision. So does a Claude call whose legacy Station wildcard requires
+fresh source consent. The adapter and approval surfaces use the same request
+scope. A grant covers what it was given on: one given on a
 plain call answers later plain calls of the tool, and only one given on an
 escalation also answers the tool's later escalations. A grant widened onto
 an escalation is Station's own and forwards none of the engine's
@@ -835,11 +864,13 @@ promising more than it does:
 
 ### Answering on a phone and recovering delivery
 
-The conversation opens one approval sheet for its current tool requests. It
-shows each command in full and gives each request its own decision controls.
-Closing the sheet hides it without answering; that prompt remains dismissed
-until Answer, Needs input or Needs approval reopens it. A newly opened prompt can open the
-sheet again. Sending and failure state survive hiding the sheet. When Station
+The Chat workspace preview places the first pending tool approval in the
+transcript. **Review all** opens one approval sheet with each request's
+details and decision controls. Bulk actions cover eligible approvals.
+Questions and requests requiring individual review keep their own controls.
+With the preview off, new tool approvals open the sheet on a phone.
+Closing the sheet hides it without answering. Sending and failure state
+survive hiding the sheet. When Station
 answers a decision with "already settled", the view missed that request's
 resolution: the sheet drops the request and its count at once and refetches
 the conversation's history, which brings in the resolution and any request
@@ -857,18 +888,24 @@ match. A per-tool choice and a server-wide choice remain distinct. Its
 15-second send deadline is followed by a bounded 5-second inspection when the
 send fails. A resolved request is shown as settled without claiming a local
 grant. If a lost response or a refusal from a proxy cannot be inspected, delivery remains unconfirmed:
-Check status reads the request before another decision can be sent. An accepted
+the controls automatically re-inspect the request on a bounded background schedule and on visibility or online recovery, and also offer Check status to read the request before another decision can be sent. An accepted
 decision stays locked across hiding or remounting the controls while its
 confirmed receipt is retained, until the request resolves or inspection
 confirms it is still answerable. The shared cache holds at most 256 decisions;
 confirmed receipts may age out to admit a new request, while uncertain
 deliveries stay locked. The controls show
-sending and accepted state; an accepted decision also offers Check status while
-waiting for the tool to continue. Desktop controls and delivery feedback follow
+sending and accepted state; an accepted decision waits quietly on its pending
+button without adding an extra row, inspects status in the background after a
+short grace period if settlement does not arrive, and offers Check status only
+if those background checks exhaust without settling. Desktop controls and delivery feedback follow
 the command preview, with technical details in a disclosure. A failed status
 read keeps the decision locked and does not resend it.
 While delivery is unconfirmed, all further decisions remain locked regardless
-of their decision or grant scope until inspection settles the uncertainty.
+of their decision or grant scope until inspection settles the uncertainty. An
+approval toast whose decision is unconfirmed therefore offers Check status
+rather than its decisions again: it offers the request again only once
+inspection finds it open and answerable, says so when it is resolved, and
+keeps Check status while the state is still unknown.
 The shared state retains the chosen server scope while delivery is unconfirmed
 and after inspection finds the request settled; that settled result sends no
 additional decision and does not establish which grant the server recorded.

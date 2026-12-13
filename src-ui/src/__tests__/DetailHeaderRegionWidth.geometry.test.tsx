@@ -52,6 +52,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../tests/helpers/touch-target';
 import { DetailHeader } from '../components/DetailHeader';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -138,7 +139,7 @@ function longTitleMarkup(): string {
  */
 function shortIdentityWideActionsMarkup(): string {
   const { container, unmount } = render(
-    <DetailHeader title="Add model connection">
+    <DetailHeader title="Add provider">
       <div className="monitoring-summary">
         <span className="stat-item">
           <span className="stat-label">Active sessions:</span>
@@ -427,7 +428,9 @@ describe.skipIf(!chromiumAvailable)(
       expect(tablet.actionsWrapBelow).toBe(false);
       expect(tablet.identityWidth).toBe(desktop.identityWidth);
       expect(tablet.actionHeights).toHaveLength(2);
-      expect(Math.min(...tablet.actionHeights)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(...tablet.actionHeights)).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
 
       const narrow = await measure(500, 1000);
       expect(narrow.actionsWrapBelow).toBe(true);
@@ -548,7 +551,7 @@ describe.skipIf(!chromiumAvailable)(
 
       // They do not fit: the actions take their own row rather than starving
       // the identity, which pre-fix measured 76px here.
-      const wraps = await measure(600, 1440, { markup });
+      const wraps = await measure(540, 1440, { markup });
       expect(wraps.identityWidth).toBeGreaterThan(450);
       expect(wraps.titleClipped).toBe(false);
       expect(wraps.overflow).toBe(0);

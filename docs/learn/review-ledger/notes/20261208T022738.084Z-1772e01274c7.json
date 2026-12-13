@@ -1,0 +1,7 @@
+{
+  "revision": "4f44e5ca5fd1ae393c62e8241e3aafcedd43774c",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Generated content only: docs:mcp:generate re-embedded the edited module-map marker paragraph. The Station Docs tool surface and topic ids are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

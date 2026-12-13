@@ -102,6 +102,12 @@ const listed = (object: string) => entry(...LISTED, fixed(object));
 
 const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   // Devices
+  request_device_agent_access: entry(
+    'Requested',
+    'Requesting',
+    'Request',
+    fixed('agent device access'),
+  ),
   device_list: listed('devices'),
   device_open: entry('Opened', 'Opening', 'Open', fixed('a device')),
   device_screenshot: entry(
@@ -294,6 +300,18 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
   ),
   send_to_session: entry('Sent to', 'Sending to', 'Send to', (context) =>
     session(context, ['sessionId']),
+  ),
+  watch_pull_request_status: entry(
+    'Watched',
+    'Watching',
+    'Watch',
+    fixed('pull request status'),
+  ),
+  cancel_coordination_subscription: entry(
+    'Cancelled',
+    'Cancelling',
+    'Cancel',
+    fixed('a coordination subscription'),
   ),
   interrupt_session: entry('Stopped', 'Stopping', 'Stop', (context) =>
     session(context, ['sessionId']),
@@ -558,6 +576,12 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Check',
     fixed('the workload budget'),
   ),
+  storage_report: entry(
+    'Read',
+    'Reading',
+    'Read',
+    fixed('the database storage report'),
+  ),
   get_troubleshoot_playbook: read(fixed('the troubleshooting guide')),
   draft_troubleshoot_report: entry(
     'Drafted',
@@ -720,42 +744,33 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Add',
     named('model provider', 'name', 'a model provider'),
   ),
-  list_plugins: listed('Plugins'),
-  install_plugin: entry(
-    'Installed',
-    'Installing',
-    'Install',
-    fixed('a Plugin'),
-  ),
+  // #5462 (`apps-12` change 1): plain steps in the word people see, App.
+  list_plugins: listed('your apps'),
+  install_plugin: entry('Installed', 'Installing', 'Install', fixed('an app')),
   propose_plugin_install: entry(
     'Proposed',
     'Proposing',
     'Propose',
-    fixed('a Plugin install'),
+    fixed('adding an app'),
   ),
-  validate_plugin: entry(
-    'Validated',
-    'Validating',
-    'Validate',
-    fixed('a Plugin'),
-  ),
+  validate_plugin: entry('Checked', 'Checking', 'Check', fixed('an app')),
   check_plugin_updates: entry(
     'Checked',
     'Checking',
     'Check',
-    fixed('for Plugin updates'),
+    fixed('for app updates'),
   ),
   update_plugin: entry(
     'Updated',
     'Updating',
     'Update',
-    named('Plugin', 'name', 'a Plugin'),
+    named('app', 'name', 'an app'),
   ),
   remove_plugin: entry(
     'Removed',
     'Removing',
     'Remove',
-    named('Plugin', 'name', 'a Plugin'),
+    named('app', 'name', 'an app'),
   ),
 
   // Knowledge

@@ -387,9 +387,14 @@ async function harness(
       proof: offer.challenge,
       deviceName: name,
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1955,6 +1960,31 @@ describe('one "Agent finished" per completion episode', () => {
     w.h.publisher.requestFlush();
     await w.runFor(60_000);
     expect(w.alerts()).toEqual(['Agent finished']);
+    await w.dispose();
+  });
+
+  // The card owns the phone's alert: a turn the engine stopped at its output
+  // limit keeps the completed phase but must not be announced as finished.
+  test('a reply cut off at the output limit reads Cut off on the card and alerts as Reply cut off, with the cut-off record', async () => {
+    const w = await episodeWorld();
+    w.h.sessions.set('s1', sessionEvents('s1', 'running', START));
+    await w.push('s1', {
+      method: 'turn.completed',
+      turnId: 'turn-2',
+      finishReason: 'max-tokens',
+    });
+    await w.runFor(
+      FINISHED_ALERT_CONFIRM_MS + NATIVE_PUSH_MIN_SEND_INTERVAL_MS,
+    );
+
+    expect(w.lastPhase()).toBe('completed');
+    expect(w.h.delivered.at(-1)?.card.activity_line_0?.split('\t')[0]).toBe(
+      'Cut off',
+    );
+    expect(w.alerts()).toEqual(['Reply cut off']);
+    expect(await w.records()).toEqual([
+      expect.objectContaining({ title: "Your agent's reply was cut off" }),
+    ]);
     await w.dispose();
   });
 

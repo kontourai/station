@@ -1,0 +1,7 @@
+{
+  "revision": "bb15f7edd05d81ff4a9685a8e0f390b5140ff4f9",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed verification-lane, static/full-gate and generated-artifact definitions and Testing route against the new Profiling paragraph. Fixed Home fixtures and selected response artifacts remain diagnostic evidence only; no runtime/telemetry/delivery capability or completion claim changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]}
+  ]
+}

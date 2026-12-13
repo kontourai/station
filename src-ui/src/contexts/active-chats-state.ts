@@ -8,6 +8,7 @@ import type {
 } from '@kontourai/station-contracts/child-work';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
+import type { ExpectedCredentialSelection } from '@kontourai/station-contracts/execution-target';
 import type { InputRequestRecord } from '@kontourai/station-contracts/input-request';
 import type {
   ConversationHandoffProjection,
@@ -135,6 +136,8 @@ export type ChatContentPart = {
     // Persisted SDK refresh parts arrive as `tool-<toolName>`.
     | (string & {});
   content?: string;
+  /** The engine item that streamed this text or reasoning part. */
+  itemId?: string;
   url?: string;
   /** See `MessagePart.blobRef` — the bytes are fetched, not inline. */
   blobRef?: string;
@@ -179,6 +182,8 @@ export type ChatContentPart = {
   approvalToolName?: string;
   /** #2915: see `MessagePart.approvalSessionGrant`. */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: import('@kontourai/station-contracts/input-request').AllowedApprovalDecision[];
   /** See `MessagePart.approvalServerGrant`. */
   approvalServerGrant?: ToolRequestServerGrant;
   /** See `MessagePart.approvalRuleGrant`. */
@@ -194,6 +199,7 @@ export type ChatContentPart = {
   activityAt?: string;
   /** See `MessagePart.startedAt`. */
   startedAt?: string;
+  completedAt?: string;
   progressMessage?: string;
   /** Station narrowed engine-supplied tool material before this projection. */
   outputTruncated?: true;
@@ -278,7 +284,35 @@ export interface BackgroundTaskNotice {
   stationName?: string;
 }
 
+/**
+ * What ends an ephemeral notice. Every notice names one, so none outlives the
+ * condition or moment it describes (`settleEphemeralMessages`):
+ *
+ * - `next-send`: the result of something the person just did (command output,
+ *   a refused attempt, a confirmation). The next send they make replaces it.
+ * - `turn-idle`: says something about the running turn ("send it when the
+ *   turn finishes"). It goes once no turn is in flight.
+ * - `turn-started`: waits for the turn to start. It goes once the open turn
+ *   is known, or once no turn is in flight.
+ * - `retry-settled`: the queued-retry notice. The outbox projection removes it
+ *   once nothing waits to be sent (`outboundQueueProjection.ts`).
+ * - `dismissed`: a failure the person must be able to read and act on, or a
+ *   fact that stays true. Only dismissal (or opening another conversation)
+ *   ends it; a send failure still loses its Retry after a later send.
+ *
+ * Never pick `dismissed` for a notice about a condition that can change. The
+ * table in docs/design/chat-composer.md (Ephemeral notices) lists each kind.
+ */
+export type EphemeralEnd =
+  | 'next-send'
+  | 'turn-idle'
+  | 'turn-started'
+  | 'retry-settled'
+  | 'dismissed';
+
 export type EphemeralMessage = ChatMessage & {
+  /** What ends this notice; see {@link EphemeralEnd}. */
+  endsWhen?: EphemeralEnd;
   action?: {
     label: string;
     handler: () => void;
@@ -314,6 +348,8 @@ export type EphemeralMessage = ChatMessage & {
   ephemeral?: boolean;
   /** Child identity on a local completion notice, for inline-card deduplication. */
   childWorkKey?: string;
+  /** A Kiro progress line, replaced in place by the next report of its kind. */
+  extensionStatus?: 'compaction' | 'clear';
 };
 
 export type ToolCallState = {
@@ -436,6 +472,9 @@ export type ChatUIState = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  startComparison?: true;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -675,6 +714,7 @@ export type ChatUIState = {
    * pick survives a reload and rides the next send.
    */
   queuedApprovalMode?: ApprovalMode;
+  startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has
@@ -763,6 +803,13 @@ export type ChatUIState = {
   executionAgentId?: string;
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
+  /**
+   * The credential selection the person signed in to when this chat was
+   * started from "Sign in and start" (`ExecutionTarget.expectedCredential`):
+   * sent with the first send, which the server refuses if the selection it
+   * would use is another. Not persisted.
+   */
+  expectedCredential?: ExpectedCredentialSelection;
   requestedModel?: string | null;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
@@ -926,6 +973,8 @@ export type PersistedActiveChat = {
   peerChatTranscript?: unknown;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -1044,7 +1093,8 @@ export type BackendTimestampMessage = {
 
 export type ActiveChatsStoreOptions = {
   storageKey?: string;
-  storage?: Pick<Storage, 'getItem' | 'setItem'>;
+  storage?: Pick<Storage, 'getItem' | 'setItem'> &
+    Partial<Pick<Storage, 'removeItem'>>;
   getBackendMessages?: (
     agentSlug: string,
     conversationId: string,
@@ -1341,6 +1391,7 @@ export function hydrateActiveChats(
         session.defaultModelSource,
       ) as EffectiveModelSource,
       taskShaping: session.taskShaping === true || undefined,
+      sentFromApp: text(session.sentFromApp),
       projectSlug: text(session.projectSlug),
       projectName: text(session.projectName),
       executionMode: text(session.executionMode) as ExecutionMode,
@@ -1575,6 +1626,7 @@ export function serializeActiveChats(
       defaultModel: chat.defaultModel,
       defaultModelSource: chat.defaultModelSource,
       taskShaping: chat.taskShaping,
+      sentFromApp: chat.sentFromApp,
       projectSlug: chat.projectSlug,
       projectName: chat.projectName,
       executionMode: chat.executionMode,
@@ -1799,6 +1851,7 @@ export function mergeChatUpdates(
     'requestedModelSource' in nextUpdates ||
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
+    'sentFromApp' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||
     'defaultModel' in nextUpdates ||
@@ -2029,11 +2082,46 @@ export function clearQueueState(chat: ChatUIState): ChatUIState {
   };
 }
 
+/**
+ * The chat with every turn-bound notice whose condition is over removed
+ * (`turn-idle` once no turn is in flight, `turn-started` once the open turn
+ * is known or none is in flight). The same chat object when nothing goes, so
+ * an update that settles nothing changes nothing.
+ */
+export function settleEphemeralMessages(chat: ChatUIState): ChatUIState {
+  const notices = chat.ephemeralMessages;
+  if (!notices?.length) return chat;
+  const busy = isTurnInFlight(chat);
+  const started =
+    !!chat.conversationActivity?.openTurn?.turnId || !!chat.openTurnId;
+  const kept = notices.filter((notice) => {
+    if (notice.endsWhen === 'turn-idle') return busy;
+    if (notice.endsWhen === 'turn-started') return busy && !started;
+    return true;
+  });
+  return kept.length === notices.length
+    ? chat
+    : { ...chat, ephemeralMessages: kept };
+}
+
+/**
+ * The notices left once the person sends again: every `next-send` notice
+ * goes. Undefined when none does, so the caller can leave the field alone.
+ */
+export function ephemeralAfterSend(
+  notices: readonly EphemeralMessage[] | undefined,
+): EphemeralMessage[] | undefined {
+  if (!notices?.some((notice) => notice.endsWhen === 'next-send'))
+    return undefined;
+  return notices.filter((notice) => notice.endsWhen !== 'next-send');
+}
+
 export function createEphemeralMessageState(
   chat: ChatUIState,
   message: {
     role: ChatRole;
     content: string;
+    endsWhen: EphemeralEnd;
     attachments?: any[];
     action?: {
       label: string;
@@ -2045,6 +2133,7 @@ export function createEphemeralMessageState(
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
     queuedRetry?: boolean;
     childWorkKey?: string;
+    extensionStatus?: 'compaction' | 'clear';
     backgroundTaskNotice?: BackgroundTaskNotice;
   },
   now: () => number,

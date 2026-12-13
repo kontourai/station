@@ -1,0 +1,13 @@
+{
+  "revision": "acd618a0750607d1621cd56c6836da1f3c4d7fe4",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the operator setting copy against the app config field and provider terminology. The setting still records the order of eligible existing providers per primary provider.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the operator setting copy against the app config field and provider terminology. The setting still records the order of eligible existing providers per primary provider.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the operator setting copy against the app config field and provider terminology. The setting still records the order of eligible existing providers per primary provider.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the operator setting copy against the app config field and provider terminology. The setting still records the order of eligible existing providers per primary provider.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}

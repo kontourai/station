@@ -54,6 +54,7 @@ export function PairedDevicesPanel({
   onPairDevice,
   onBack,
   pairingRefusal,
+  presentation = 'dialog',
 }: {
   apiBase: string;
   getCredential: () => string | undefined;
@@ -64,6 +65,11 @@ export function PairedDevicesPanel({
   hostAppName?: string;
   onPairDevice: () => void;
   onBack: () => void;
+  /**
+   * `page` (the Station page): the page owns the heading and its Connect a
+   * device action, so the panel drops its intro and its footer.
+   */
+  presentation?: 'dialog' | 'page';
   /** #4519: why this Station cannot pair other devices; disables pairing. */
   pairingRefusal?: ReactNode;
 }) {
@@ -386,10 +392,10 @@ export function PairedDevicesPanel({
             setActionError(
               response.status === 401
                 ? allowManualCredentials
-                  ? 'Sign in as operator to revoke this device with a passkey.'
-                  : hostCliRefusal(hostAppName, 'revoke a device', 'revoke')
+                  ? 'Sign in as operator to remove this device with a passkey.'
+                  : hostCliRefusal(hostAppName, 'remove a device', 'revoke')
                 : response.status === 403
-                  ? 'Revoking devices requires Manage device access and a principal allowed by this Station’s account policy.'
+                  ? 'Removing devices requires Manage device access and a principal allowed by this Station’s account policy.'
                   : deviceRevokeError(response.status),
             );
             return;
@@ -405,7 +411,7 @@ export function PairedDevicesPanel({
           setActionError(
             error instanceof Error
               ? error.message
-              : `Check whether “${device.name}” was revoked before trying again.`,
+              : `Check whether “${device.name}” was removed before trying again.`,
           );
         }
       });
@@ -439,7 +445,7 @@ export function PairedDevicesPanel({
                     )
                 : response.status === 403
                   ? 'Removing device records requires Manage device access and a principal allowed by this Station’s account policy.'
-                  : `This Station could not remove the revoked record for “${device.name}” (HTTP ${response.status}).`,
+                  : `This Station could not remove the record for “${device.name}” (HTTP ${response.status}).`,
             );
             return;
           }
@@ -464,10 +470,12 @@ export function PairedDevicesPanel({
 
   return (
     <div className="station-connect-panel">
-      <p className="station-connect-panel__intro">
-        Devices that have been granted access to this Station. Revoking one ends
-        its access immediately; it can pair again later.
-      </p>
+      {presentation === 'dialog' && (
+        <p className="station-connect-panel__intro">
+          Devices that have been granted access to this Station. Removing one
+          ends its access immediately; it can connect again later.
+        </p>
+      )}
 
       {allowManualCredentials && signInUrl && (
         <p className="station-connect-edit__hint">
@@ -553,28 +561,30 @@ export function PairedDevicesPanel({
           {pairingRefusal}
         </div>
       )}
-      <div className="station-connect-footer">
-        <button
-          type="button"
-          onClick={onPairDevice}
-          disabled={pairingRefusal != null}
-          aria-describedby={
-            pairingRefusal != null
-              ? 'paired-devices-pairing-refusal'
-              : undefined
-          }
-          className="station-connect-btn station-connect-btn--primary"
-        >
-          Approve another device
-        </button>
-        <button
-          type="button"
-          onClick={onBack}
-          className="station-connect-btn station-connect-btn--secondary"
-        >
-          Back
-        </button>
-      </div>
+      {presentation === 'dialog' && (
+        <div className="station-connect-footer">
+          <button
+            type="button"
+            onClick={onPairDevice}
+            disabled={pairingRefusal != null}
+            aria-describedby={
+              pairingRefusal != null
+                ? 'paired-devices-pairing-refusal'
+                : undefined
+            }
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            Connect a device
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="station-connect-btn station-connect-btn--secondary"
+          >
+            Back
+          </button>
+        </div>
+      )}
     </div>
   );
 }

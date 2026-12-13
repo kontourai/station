@@ -1,0 +1,7 @@
+{
+  "revision": "d769ecbe0b99230629a4faa97f8364c64139a304",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the profiling delta against the existing long-transcript and conversation-switch owners, the SSE fixture, SDK dispatchSseFrame, orchestration caught-up consumer, useChatStreamStatus and server keepalive bytes. The guide now distinguishes legacy quiet-feed settled checkpoints from recovery, real-server, multiplexed and physical-device evidence. E2E types and fixture policy pass; the earlier two-journey browser diagnosis predates the strengthened readiness barriers, whose final browser and fault-injection evidence remains pending. Existing profiling commands and non-chat workload claims are unchanged.","inputs":["docs/guides/testing.md","tests/helpers/orchestration.ts"]}
+  ]
+}

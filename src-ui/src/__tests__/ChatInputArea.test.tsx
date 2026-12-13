@@ -13,8 +13,12 @@ import {
   within,
 } from '@testing-library/react';
 import type React from 'react';
-import { createRef, useState } from 'react';
+import { createRef, useRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../app-shell/chat-workspace-preview';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
 import {
   mentionToken,
@@ -25,7 +29,17 @@ import {
   endConversationReferenceDrag,
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
+import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
+import { ChatStatusPill } from '../components/status/ChatStatusPill';
+import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import { useAutocompleteState } from '../hooks/useAutocompleteState';
+import { useComposerAttachments } from '../hooks/useComposerAttachments';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import {
+  modelPreferenceKey,
+  updateModelPickerPreferences,
+} from '../settings/modelPickerPreferences';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
@@ -47,12 +61,6 @@ vi.mock('../components/chat/FileAttachmentInput', () => ({
 
 vi.mock('../components/ModelSelector', () => ({
   ModelSelectorAutocomplete: () => null,
-}));
-
-vi.mock('../components/chat/SlashCommandSelector', () => ({
-  // A marker, so a test can tell whether the selector (which runs a command
-  // on select) was offered at all.
-  SlashCommandSelector: () => <div data-testid="slash-command-selector" />,
 }));
 
 vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
@@ -136,6 +144,34 @@ function chatInputAreaProps(overrides: Record<string, unknown> = {}) {
   } as React.ComponentProps<typeof ChatInputArea>;
 }
 
+function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
+  const [input, setInput] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
+    useAutocompleteState();
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Observe whether the composer consumes Escape.
+    <div onKeyDown={onKeyDown}>
+      <button type="button">Outside composer</button>
+      <ChatInputArea
+        {...chatInputAreaProps()}
+        input={input}
+        textareaRef={textareaRef}
+        onInputChange={setInput}
+        commandQuery={commandQuery}
+        modelQuery={modelQuery}
+        updateFromInput={updateFromInput}
+        onCommandClose={closeCommand}
+        closeAll={closeAll}
+        slashCommands={[
+          { cmd: '/compact', description: 'Compact this conversation' },
+        ]}
+      />
+    </div>
+  );
+}
+
 function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   const props = chatInputAreaProps(overrides);
 
@@ -145,7 +181,348 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function ReplyComposerWithDocumentRefusal({
+  onAddAttachments,
+}: {
+  onAddAttachments: Parameters<
+    typeof useComposerAttachments
+  >[0]['onAddAttachments'];
+}) {
+  const uploads = useComposerAttachments({
+    apiBase: 'http://localhost:3242',
+    attachments: [],
+    stages: [],
+    capabilities: { images: true, files: false },
+    onAddAttachments,
+    onStagesChange: vi.fn(),
+  });
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps({ fileAttachmentsSupported: false })}
+      selectAttachmentFiles={uploads.selectFiles}
+      attachmentError={uploads.error}
+      refusedAttachments={uploads.refusedAttachments}
+      onDismissRefusedAttachment={uploads.dismissRefusedAttachment}
+    />
+  );
+}
+
+function accountSendMode(
+  mode?: 'steer' | 'queue',
+  status: React.ContextType<
+    typeof AccountPreferencesContext
+  >['status'] = 'account',
+): React.ContextType<typeof AccountPreferencesContext> {
+  return {
+    status,
+    data: { schemaVersion: 1, values: { chatDefaultSendMode: mode } },
+    saving: false,
+    retrying: false,
+    waitingForConnection: false,
+    error: false,
+    conflict: false,
+    save: vi.fn(),
+    retry: vi.fn(),
+  };
+}
+
+const current = {
+  id: 'fast',
+  name: 'Fast',
+  engineName: 'Station',
+  capabilities: {
+    supportsEffort: true,
+    supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+    serviceTiers: [{ id: 'standard', name: 'Standard' }],
+  },
+};
+const alternative = {
+  id: 'large',
+  name: 'Large',
+  engineName: 'Station',
+  capabilities: {
+    serviceTiers: [
+      { id: 'standard', name: 'Standard' },
+      { id: 'fast', name: 'Fast' },
+    ],
+    defaultServiceTier: 'standard',
+  },
+};
+const other = {
+  id: 'external',
+  name: 'External',
+  engineName: 'Codex',
+  executionAgentId: 'codex',
+};
+
+function PreviewComposer({
+  onModelSelect,
+  agentLabel,
+  preview = true,
+}: {
+  onModelSelect: (model: string) => void;
+  agentLabel?: string;
+  preview?: boolean;
+}) {
+  const [query, setQuery] = useState<string | null>(null);
+  const [selected, setSelected] = useState(current.id);
+  return (
+    <ChatWorkspacePreviewContext.Provider
+      value={{
+        enabled: preview,
+        foldLeft: false,
+        foldRight: false,
+        foldSidebar: false,
+        spanDock: false,
+        workspaceWidth: 1000,
+      }}
+    >
+      <ChatInputArea
+        {...chatInputAreaProps()}
+        availableModels={[current, alternative, other]}
+        agentLabel={agentLabel}
+        currentModel={selected}
+        executionEngineLabel="Station"
+        modelQuery={query}
+        onModelOpen={() => setQuery('')}
+        onModelClose={() => setQuery(null)}
+        onModelSelect={(model) => {
+          onModelSelect(model.id);
+          setSelected(model.id);
+        }}
+      />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+}
+
 describe('ChatInputArea', () => {
+  async function openPreviewPicker(
+    agentLabel?: string,
+    onModelSelect = vi.fn(),
+  ) {
+    render(
+      <PreviewComposer agentLabel={agentLabel} onModelSelect={onModelSelect} />,
+    );
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
+    );
+    await dialog.findByRole('searchbox');
+    return dialog;
+  }
+
+  test('agent-bound models, collections and search stay on the agent’s engine', async () => {
+    const onModelSelect = vi.fn();
+    const picker = await openPreviewPicker('Coder', onModelSelect);
+    const collections = within(
+      picker.getByRole('navigation', { name: 'Model collections' }),
+    );
+    expect(
+      collections.getAllByRole('button').map((item) => item.textContent),
+    ).toEqual(['Favorites', 'Recent', 'All 2']);
+    expect(picker.queryByRole('button', { name: /^External/ })).toBeNull();
+    const search = picker.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'External' } });
+    expect(picker.getByText('Nothing matches your search.')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'Large' } });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    const choice = picker.getByRole('button', { name: /^Large/ });
+    expect(document.activeElement).toBe(choice);
+    fireEvent.click(choice);
+    expect(onModelSelect).toHaveBeenCalledWith('large');
+  });
+
+  test('with Chat workspace off, the composer can pick a model on another engine', async () => {
+    const onModelSelect = vi.fn();
+    render(
+      <PreviewComposer
+        agentLabel="Coder"
+        onModelSelect={onModelSelect}
+        preview={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
+    const picker = within(
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
+    );
+    await picker.findByRole('searchbox');
+    expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
+    fireEvent.click(picker.getByRole('button', { name: /^External/ }));
+    expect(onModelSelect).toHaveBeenCalledExactlyOnceWith('external');
+  });
+
+  test('favorites on other engines are kept and counted without appearing in the list', async () => {
+    const favorite = modelPreferenceKey('current', 'fast');
+    const otherFavorite = modelPreferenceKey('current', 'external');
+    updateModelPickerPreferences((current) => ({
+      ...current,
+      favorites: [favorite, otherFavorite],
+      recents: [otherFavorite, favorite],
+    }));
+    try {
+      const picker = await openPreviewPicker('Coder');
+      fireEvent.click(picker.getByRole('button', { name: 'Favorites' }));
+      const models = within(picker.getByRole('group', { name: 'Models' }));
+      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
+      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
+      expect(picker.getByText('1 favorite is on another engine')).toBeTruthy();
+      fireEvent.click(picker.getByRole('button', { name: 'Recent' }));
+      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
+      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
+      expect(
+        deviceSettingsStore.get('modelPickerPreferences').favorites,
+      ).toEqual([favorite, otherFavorite]);
+    } finally {
+      updateModelPickerPreferences((current) => ({
+        ...current,
+        favorites: [],
+        recents: [],
+      }));
+    }
+  });
+
+  test('agent-bound effort offers all five reported levels', async () => {
+    const picker = await openPreviewPicker('Coder');
+    const effort = within(picker.getByRole('group', { name: 'Effort' }));
+    expect(
+      effort.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
+    ).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+  });
+
+  test('agent-bound speed appears only when the selected model reports multiple tiers', async () => {
+    const picker = await openPreviewPicker('Coder');
+    expect(picker.queryByRole('group', { name: 'Speed' })).toBeNull();
+    fireEvent.click(picker.getByRole('button', { name: /^Large/ }));
+    const speed = within(picker.getByRole('group', { name: 'Speed' }));
+    expect(
+      speed.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
+    ).toEqual(['standard', 'fast']);
+  });
+
+  test('a picker with no agent context still allows selecting other engines', async () => {
+    const onModelSelect = vi.fn();
+    const picker = await openPreviewPicker(undefined, onModelSelect);
+    fireEvent.click(picker.getByRole('button', { name: /^External/ }));
+    expect(onModelSelect).toHaveBeenCalledWith('external');
+  });
+
+  test('follows the account default until choosing a mode for this Session', async () => {
+    const props = chatInputAreaProps({
+      turnInFlight: true,
+      busyFollowUp: 'steer',
+      onQueueFollowUp: vi.fn(),
+    });
+    const account = accountSendMode('steer');
+    const view = (value: typeof account, sessionId = 'first') => (
+      <AccountPreferencesContext.Provider value={value}>
+        <ChatInputArea {...props} sessionId={sessionId} />
+      </AccountPreferencesContext.Provider>
+    );
+    const { rerender } = render(view(accountSendMode('steer', 'loading')));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    rerender(view(account));
+    const mode = screen.getByRole('button', { name: 'Send mode: Steer' });
+    const send = screen.getByRole('button', { name: /^Send$/ });
+    expect(mode.nextElementSibling).toBe(send);
+    expect(mode.querySelector('svg path')?.getAttribute('d')).toMatch(
+      /M2\.5 4\.5.*M2\.5 11\.5/,
+    );
+    await act(async () => fireEvent.click(send));
+    expect(props.onSend).toHaveBeenCalledWith('steer');
+
+    rerender(view(accountSendMode('queue')));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    rerender(view(account));
+    fireEvent.click(screen.getByRole('button', { name: 'Send mode: Steer' }));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Queue' }),
+    ).toBeTruthy();
+    expect(account.save).not.toHaveBeenCalled();
+
+    rerender(view(account, 'second'));
+    expect(screen.queryByRole('dialog', { name: 'Send mode' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Steer' }),
+    ).toBeTruthy();
+    rerender(view(account, 'first'));
+    expect(
+      screen.getByRole('button', { name: 'Send mode: Steer' }),
+    ).toBeTruthy();
+  });
+
+  test.each<[string, Partial<React.ComponentProps<typeof ChatInputArea>>]>([
+    ['unsupported steering', { busyFollowUp: 'queue' }],
+    [
+      'attached file',
+      {
+        attachments: [
+          {
+            id: 'file',
+            name: 'test.txt',
+            type: 'text/plain',
+            size: 4,
+            data: 'dGVzdA==',
+          },
+        ],
+      },
+    ],
+    [
+      'staged attachment',
+      {
+        attachmentStages: [
+          {
+            name: 'test.txt',
+            mimeType: 'text/plain',
+            clientAttachmentId: 'file',
+            size: 4,
+            state: 'complete',
+            progress: 100,
+          },
+        ],
+      },
+    ],
+  ])(
+    'queues with a saved Steer default when the draft has %s',
+    async (_, overrides) => {
+      const props = chatInputAreaProps({
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        busyQueueTakesFiles: true,
+        onQueueFollowUp: vi.fn(),
+      });
+      const account = accountSendMode('steer');
+      const view = (
+        options: Partial<React.ComponentProps<typeof ChatInputArea>> = {},
+      ) => (
+        <AccountPreferencesContext.Provider value={account}>
+          <ChatInputArea {...props} {...options} />
+        </AccountPreferencesContext.Provider>
+      );
+      const { rerender } = render(view(overrides));
+      expect(
+        screen.getByRole('button', { name: 'Send mode: Queue' }),
+      ).toBeTruthy();
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: /^Send$/ })),
+      );
+      expect(props.onQueueFollowUp).toHaveBeenCalledOnce();
+      expect(props.onSend).not.toHaveBeenCalled();
+      expect(account.save).not.toHaveBeenCalled();
+      rerender(view());
+      expect(
+        screen.getByRole('button', { name: 'Send mode: Steer' }),
+      ).toBeTruthy();
+    },
+  );
+
   test('queues with Send on a native steering engine and keeps Stop available', () => {
     const onQueueFollowUp = vi.fn(async () => {});
     const onSend = vi.fn(async () => {});
@@ -182,11 +559,7 @@ describe('ChatInputArea', () => {
       onSend,
     });
     fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Steer this turn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send mode: Steer' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Queue for next turn' }),
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onQueueFollowUp).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
@@ -316,13 +689,77 @@ describe('ChatInputArea', () => {
     ).toBe(true);
   });
 
+  test('the slash popup consumes Escape, retains input focus and closes on an outside click', async () => {
+    const onKeyDown = vi.fn();
+    render(<ComposerWithSuggestions onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    const suggestions = () =>
+      screen.queryByRole('listbox', { name: 'Suggestions' });
+
+    input.focus();
+    fireEvent.change(input, { target: { value: '/' } });
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(suggestions()).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(onKeyDown).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '/c' } });
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+    const outside = screen.getByRole('button', { name: 'Outside composer' });
+    fireEvent.pointerDown(outside);
+    act(() => outside.focus());
+    fireEvent.click(outside);
+    expect(suggestions()).toBeNull();
+    expect(document.activeElement).toBe(outside);
+  });
+
+  test('chat status details close on Escape and outside press', () => {
+    render(
+      <>
+        <button type="button">Outside status</button>
+        <ChatStatusPill
+          status={{
+            kind: 'working',
+            tone: 'active',
+            glyph: 'working',
+            label: 'Working',
+            details: [{ text: 'Reading source files' }],
+            action: 'details',
+          }}
+        />
+      </>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Working' });
+    const outside = screen.getByRole('button', { name: 'Outside status' });
+
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByText('Reading source files')).toBeTruthy();
+    outside.focus();
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(screen.queryByText('Reading source files')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    expect(screen.getByText('Reading source files')).toBeTruthy();
+    fireEvent.pointerDown(outside);
+    expect(screen.queryByText('Reading source files')).toBeNull();
+  });
+
   // A command runs on select, so a composer that only drafts must not offer
   // the selector: Enter there would dispatch before the open read answers.
   test('a draft-only composer opens no slash-command selector', async () => {
     // The live composer first, so the lazy chunk is loaded and the absence
     // below cannot be a selector that simply has not resolved yet.
     renderChatInputArea({ commandQuery: 'comp' });
-    expect(await screen.findByTestId('slash-command-selector')).toBeTruthy();
+    expect(
+      await screen.findByRole('listbox', { name: 'Suggestions' }),
+    ).toBeTruthy();
     cleanup();
     renderChatInputArea({
       disabled: true,
@@ -331,7 +768,7 @@ describe('ChatInputArea', () => {
       commandQuery: 'comp',
     });
     await act(async () => {});
-    expect(screen.queryByTestId('slash-command-selector')).toBeNull();
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull();
   });
 
   test('a composer whose sending the server refused invites no typing', () => {
@@ -396,14 +833,16 @@ describe('ChatInputArea', () => {
     expect(onQueueFollowUp).not.toHaveBeenCalled();
   });
 
-  test('exposes the configured composer size for the responsive mobile floor', () => {
+  test('exposes the configured composer size, scaled by the Text size, for the responsive mobile floor', () => {
     renderChatInputArea({ fontSize: 20 });
 
+    // A calc() over the root's --st-font-scale: its resolved pixels, at 100% and
+    // at other scales, are measured in Chromium (text-size-fonts.browser.test).
     expect(
       screen
         .getByRole('textbox')
         .style.getPropertyValue('--composer-font-size'),
-    ).toBe('20px');
+    ).toBe('calc(20px * var(--st-font-scale, 1))');
     expect(screen.getByRole('textbox').style.fontSize).toBe('');
   });
 
@@ -946,8 +1385,11 @@ describe('ChatInputArea', () => {
     });
 
     const model = screen.getByRole('button', {
-      name: /^Engine & model:.*Unavailable: This Agent reports no selectable models\./,
+      name: /^Agent & model:/,
     });
+    expect(model.getAttribute('aria-description')).toContain(
+      'This Agent reports no selectable models.',
+    );
     expect(model.getAttribute('aria-disabled')).toBe('true');
     model.focus();
     fireEvent.click(model);
@@ -984,21 +1426,30 @@ describe('ChatInputArea', () => {
     expect(props.onCancel).toHaveBeenCalled();
   });
 
-  test('the Send dropdown selects native steer and keyboard submission follows that choice', () => {
-    const onQueueFollowUp = vi.fn(async () => {});
-    const onSend = vi.fn(async () => {});
-    renderChatInputArea({
-      turnInFlight: true,
-      busyFollowUp: 'steer',
-      onQueueFollowUp,
-      onSend,
-    });
-    fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Steer this turn' }));
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(onSend).toHaveBeenCalledOnce();
-    expect(onQueueFollowUp).not.toHaveBeenCalled();
-  });
+  test.each([false, true])(
+    'the Send mode toggle steers with Chat workspace enabled: %s',
+    (enabled) => {
+      const onQueueFollowUp = vi.fn(async () => {});
+      const onSend = vi.fn(async () => {});
+      const props = chatInputAreaProps({
+        turnInFlight: true,
+        busyFollowUp: 'steer',
+        onQueueFollowUp,
+        onSend,
+      });
+      render(
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+        >
+          <ChatInputArea {...props} />
+        </ChatWorkspacePreviewContext.Provider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Send mode: Queue' }));
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('steer');
+      expect(onQueueFollowUp).not.toHaveBeenCalled();
+    },
+  );
 
   test.each([
     { input: '', visible: false },
@@ -1021,7 +1472,7 @@ describe('ChatInputArea', () => {
     },
   );
 
-  test('safe stop-and-send is named distinctly from native steering', () => {
+  test('safe stop-and-send is available through the inline toggle', () => {
     renderChatInputArea({
       turnInFlight: true,
       busyFollowUp: 'steer',
@@ -1030,10 +1481,11 @@ describe('ChatInputArea', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^Send mode:/ }));
     expect(
-      screen.getByRole('button', {
-        name: 'Steer when safe',
-      }),
-    ).toBeTruthy();
+      screen
+        .getByRole('button', { name: 'Send mode: Steer' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.queryByRole('dialog', { name: 'Send mode' })).toBeNull();
   });
 
   test.each([
@@ -1132,7 +1584,7 @@ describe('ChatInputArea', () => {
   test('opens the model picker when model selection is available', () => {
     const props = renderChatInputArea();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Engine & model/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
     expect(props.onModelOpen).toHaveBeenCalled();
     expect(props.onInputChange).not.toHaveBeenCalled();
@@ -1163,14 +1615,14 @@ describe('ChatInputArea', () => {
     expect(agent.getAttribute('aria-haspopup')).toBe('dialog');
     expect(
       screen
-        .getByRole('button', { name: /^Engine & model:/ })
+        .getByRole('button', { name: /^Agent & model:/ })
         .querySelector('.chat-input__model-name')?.textContent,
     ).not.toBe('Model');
     expect(
       screen
-        .getByRole('button', { name: /^Engine & model:/ })
+        .getByRole('button', { name: /^Agent & model:/ })
         .getAttribute('title'),
-    ).toMatch(/^Engine & model:/);
+    ).toMatch(/^Agent & model:/);
     agent.focus();
     // Browsers synthesize an untrusted click for keyboard activation of a
     // native button; detail=0 distinguishes that path from pointer input.
@@ -1221,11 +1673,15 @@ describe('ChatInputArea', () => {
 
     render(<OfflineComposer />);
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /^Engine & model/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
-    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy();
+    const picker = within(
+      await screen.findByRole('dialog', {
+        name: 'Agent & model',
+      }),
+    );
     expect(
-      await screen.findByText(
+      await picker.findByText(
         'Models unavailable while this Station is unreachable',
       ),
     ).toBeTruthy();
@@ -1248,7 +1704,12 @@ describe('ChatInputArea', () => {
     expect(
       screen.getByText('Existing models, if shown, may be out of date.'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Claude Sonnet/ }));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Models' })).getByRole(
+        'button',
+        { name: /^Claude Sonnet/ },
+      ),
+    );
     expect(onModelSelect).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'claude-sonnet' }),
     );
@@ -1272,7 +1733,9 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    expect(await screen.findByRole('dialog', { name: 'Model' })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: 'Agent & model' }),
+    ).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
@@ -1290,7 +1753,7 @@ describe('ChatInputArea', () => {
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
     const overlay = screen
-      .getByRole('dialog', { name: 'Model' })
+      .getByRole('dialog', { name: 'Agent & model' })
       .closest('.responsive-surface-overlay');
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
@@ -1308,7 +1771,7 @@ describe('ChatInputArea', () => {
     // (docs/design/chat-composer.md §3.3) — the visible identity spans are
     // aria-hidden, so the name has to carry the selection itself.
     const modelButton = screen.getByRole('button', {
-      name: /^Engine & model:.*OpenCode.*Big Pickle/,
+      name: /^Agent & model:.*OpenCode.*Big Pickle/,
     });
     expect(modelButton.getAttribute('aria-label')).toContain('OpenCode');
     expect(modelButton.getAttribute('aria-label')).toContain('Big Pickle');
@@ -1319,17 +1782,19 @@ describe('ChatInputArea', () => {
     expect(
       modelButton.querySelector('.chat-input__chip-caption')?.textContent,
     ).toBe('Model');
-    // The source moved from a second visible line into the accessible name:
+    // The source moved from a second visible line into the accessible description:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
-    expect(modelButton.getAttribute('aria-label')).toContain('agent default');
+    expect(modelButton.getAttribute('aria-description')).toContain(
+      'agent default',
+    );
   });
 
   // #1536 B5: the pill is an identity surface. The engine catalog publishes
   // its default alias as "Default (recommended)" — right on an option, and on
   // this pill it told the owner nothing while the dock header, Home and the
   // sidebar named the same session something else.
-  test('names the engine default "Default", keeping the catalog option copy for the accessible name', () => {
+  test('names the engine default "Default", keeping the catalog option copy in the accessible description', () => {
     renderChatInputArea({
       modelProviderLabel: 'Claude Code',
       currentModel: 'default',
@@ -1337,14 +1802,45 @@ describe('ChatInputArea', () => {
       availableModels: [{ id: 'default', name: 'Default (recommended)' }],
     });
 
-    const modelButton = screen.getByRole('button', { name: /^Engine & model/ });
+    const modelButton = screen.getByRole('button', {
+      name: /^Agent & model:/,
+    });
     expect(modelButton.textContent).toContain('Default');
     expect(modelButton.textContent).not.toContain('recommended');
     // Nothing is lost: the catalog's own option name still reaches assistive
-    // tech through the accessible name.
-    expect(modelButton.getAttribute('aria-label')).toContain(
+    // tech through the accessible description.
+    expect(modelButton.getAttribute('aria-description')).toContain(
       'Default (recommended)',
     );
+  });
+
+  test('names the Agent, model and effort once in board order', () => {
+    renderChatInputArea({
+      agentLabel: 'Claude Code',
+      executionEngineLabel: 'Anthropic',
+      modelProviderLabel: 'Claude Code',
+      currentModel: 'opus',
+      availableModels: [
+        {
+          id: 'opus',
+          name: 'Opus 5.5',
+          capabilities: {
+            supportsEffort: true,
+            supportedEffortLevels: ['high'],
+          },
+        },
+      ],
+      modelRuntimeOptions: { effort: 'high' },
+    });
+    fireEvent.click(screen.getByTestId('run-setup-trigger'));
+    expect(
+      within(screen.getByRole('dialog', { name: 'Run settings' })).getByRole(
+        'button',
+        {
+          name: 'Agent & model: Claude Code, Opus 5.5, high effort',
+        },
+      ),
+    ).toBeTruthy();
   });
 
   test('shows the concrete model an engine default resolved to', () => {
@@ -1361,7 +1857,9 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    const modelButton = screen.getByRole('button', { name: /^Engine & model/ });
+    const modelButton = screen.getByRole('button', {
+      name: /^Agent & model:/,
+    });
     expect(modelButton.textContent).toContain('Opus 5');
   });
 
@@ -1372,12 +1870,15 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const modelButton = screen.getByRole('button', { name: /^Engine & model/ });
+    const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
+    const modelButton = setup.getByRole('button', {
+      name: 'Agent & model',
+    });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
       modelButton.querySelector('.chat-input__model-name')?.textContent,
     ).toBe('Model');
-    expect(modelButton.getAttribute('aria-label')).toContain('Model & effort');
+    expect(modelButton.getAttribute('aria-label')).toBe('Agent & model');
     expect(screen.queryByText('Model not reported')).toBeNull();
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.queryByText('Default Model')).toBeNull();
@@ -1390,15 +1891,19 @@ describe('ChatInputArea', () => {
       availableModels: [{ id: 'opencode/big-pickle', name: 'Big Pickle' }],
     });
 
-    // The source is exposed through the accessible name now rather than a
+    // The source is exposed through the accessible description rather than a
     // second visible line, but it still goes through modelSourceLabel — so
     // this remains a real guard against the internal "runtime" vocabulary
     // leaking to users (docs/design/chat-composer.md §2).
-    const modelButton = screen.getByRole('button', { name: /^Engine & model/ });
+    const modelButton = screen.getByRole('button', {
+      name: /^Agent & model:/,
+    });
     const accessibleName = modelButton.getAttribute('aria-label') ?? '';
     expect(modelButton.textContent).not.toContain('runtime');
     expect(accessibleName).not.toContain('runtime');
-    expect(accessibleName).toContain('reported by app');
+    expect(modelButton.getAttribute('aria-description')).toContain(
+      'reported by app',
+    );
   });
 
   test('offers a session-only reset when an override is active', () => {
@@ -1608,6 +2113,35 @@ describe('ChatInputArea', () => {
     expect(onRemoveAttachment).toHaveBeenCalledWith('att-second');
   });
 
+  test('shows a refused document with its reason until the file is dismissed', async () => {
+    const onAddAttachments = vi.fn();
+
+    render(
+      <ReplyComposerWithDocumentRefusal onAddAttachments={onAddAttachments} />,
+    );
+    const file = new File(['Meeting notes'], 'notes.txt', {
+      type: 'text/plain',
+    });
+    fireEvent.paste(screen.getByRole('textbox', { name: 'Message' }), {
+      clipboardData: { files: [file] },
+    });
+
+    const list = await screen.findByRole('list', {
+      name: 'Attachment selections',
+    });
+    expect(within(list).getByText('notes.txt')).toBeTruthy();
+    expect(within(list).getByText('Not attached')).toBeTruthy();
+    const reason = 'This agent does not support document attachments.';
+    expect(screen.getByText(reason).closest('[role="status"]')).toBeTruthy();
+    expect(onAddAttachments).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      within(list).getByRole('button', { name: 'Remove notes.txt' }),
+    );
+    expect(screen.queryByText('notes.txt')).toBeNull();
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+
   test('nothing is rendered for the strip when there are no attachments', () => {
     renderChatInputArea({ attachments: [] });
     expect(screen.queryByRole('list', { name: 'Attached files' })).toBeNull();
@@ -1684,7 +2218,7 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Agent & model' }))
+    if (!screen.queryByRole('dialog', { name: 'Run settings' }))
       fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
@@ -2075,6 +2609,61 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  test('a mobile draft rests when the reader scrolls away and expands on focus', async () => {
+    const desktop = window.matchMedia(MOBILE_MEDIA_QUERY);
+    vi.mocked(window.matchMedia).mockImplementation((media) => ({
+      ...desktop,
+      media,
+      matches: media === MOBILE_MEDIA_QUERY,
+    }));
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(90);
+    class QuietObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', QuietObserver);
+
+    try {
+      const props = renderProps({ input: 'One line\nTwo lines\nThree lines' });
+      const composer = (reading: boolean) => (
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
+        >
+          <ChatInputArea
+            {...props}
+            activity={
+              reading ? <ScrollToBottomButton onClick={vi.fn()} /> : null
+            }
+          />
+        </ChatWorkspacePreviewContext.Provider>
+      );
+      const view = render(composer(false));
+      const draft = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      expect(draft.style.height).toBe('90px');
+
+      view.rerender(composer(true));
+      await waitFor(() =>
+        expect(Number.parseFloat(draft.style.height)).toBeLessThan(74),
+      );
+      act(() => draft.focus());
+      await waitFor(() => expect(draft.style.height).toBe('90px'));
+      expect(draft.value).toBe(props.input);
+      view.unmount();
+    } finally {
+      scrollHeight.mockRestore();
+      vi.unstubAllGlobals();
+      vi.mocked(window.matchMedia).mockImplementation((media) => ({
+        ...desktop,
+        media,
+      }));
+    }
+  });
+
   // jsdom has no layout: give the dock body and the composer root the sizes a
   // 375x667 half dock would, so the reservation sees a dock too short for it.
   function stubShortDock() {
@@ -2461,6 +3050,24 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
+test('an unnamed selection uses the Run settings label and identifies the missing Agent', () => {
+  renderChatInputArea({
+    agentSlug: '',
+    agentLabel: undefined,
+    executionEngineLabel: 'Claude Code',
+    currentModel: undefined,
+    agentDefaultModel: undefined,
+    availableModels: [],
+  });
+  expect(
+    screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
+  ).toBe('Run settings');
+  const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
+  expect(
+    setup.getByRole('button', { name: 'Agent: Not reported' }),
+  ).toBeTruthy();
+});
+
 test.each([undefined, 'claude'])(
   'reply setup uses provider identity %s without connection initials',
   async (executionEngineId) => {
@@ -2532,7 +3139,7 @@ test('ACP reply setup uses the connection engine mark', async () => {
   );
 });
 
-test('on a phone, choosing another engine closes Run setup; another model of the same engine does not', async () => {
+test('on a phone, choosing another engine closes Chat settings; another model of the same engine does not', async () => {
   const mobile = (query: string) => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -2558,7 +3165,7 @@ test('on a phone, choosing another engine closes Run setup; another model of the
       onModelSelect,
     });
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -2566,12 +3173,12 @@ test('on a phone, choosing another engine closes Run setup; another model of the
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: 'gpt-6' }),
     );
-    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),

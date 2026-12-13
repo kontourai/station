@@ -4,6 +4,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
+import type { AccountMemberCaller } from '../../runtime/bootstrap/account-member-caller.js';
 import {
   isOperatorInPersonNotAgent,
   mayRunCommandsOnHost,
@@ -102,7 +103,7 @@ function codingExecNotGranted(request: Request) {
   return {
     success: false as const,
     code: 'coding-exec-not-granted' as const,
-    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, select the Station name (top right) → Paired devices → this device → Change access → Run commands → Apply.`,
+    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, open Station › Devices with access → this device → Change access → Run commands → Apply.`,
   };
 }
 
@@ -285,11 +286,55 @@ async function scanWorkspaceRepos(
     },
   );
   if (enclosing) repos.unshift(enclosing);
+  // The New Project form shows what it found in the folder it is about to
+  // make a Project: the branch and how many files differ from the last
+  // commit. Only the form asks (its folder is the repository root, and there
+  // is no Project to read `/git/status` through), so a Project read pays
+  // nothing for it.
+  const workspaceStatus =
+    !projectScoped && workspaceHasMarker
+      ? await readWorkspaceStatus(projectRoot, workspace, worktrees)
+      : undefined;
   return {
     workspace,
     workspaceIsRepo: workspaceHasMarker || !!enclosing,
     repos,
+    ...(workspaceStatus ? { workspaceStatus } : {}),
   };
+}
+
+/** Branch and uncommitted-change count of a repository root, or nothing. */
+async function readWorkspaceStatus(
+  projectRoot: string,
+  workspace: string,
+  worktrees: ProjectRepositoryReadOptions['registeredWorktrees'],
+) {
+  const read = await readProjectRepository(
+    projectRoot,
+    workspace,
+    { registeredWorktrees: worktrees, timeoutMs: GIT_READ_TIMEOUT_MS },
+    async (repository) => {
+      const opts = {
+        cwd: repository.top,
+        encoding: 'utf-8' as const,
+        timeout: GIT_READ_TIMEOUT_MS,
+      };
+      const [branch, status] = await Promise.all([
+        execGit(
+          [...repository.repoArgs, 'rev-parse', '--abbrev-ref', 'HEAD'],
+          opts,
+        ),
+        execGit([...repository.repoArgs, 'status', '--porcelain'], opts),
+      ]);
+      return {
+        branch: branch.stdout.trim(),
+        uncommittedChanges: status.stdout
+          .split('\n')
+          .filter((line) => line.trim().length > 0).length,
+      };
+    },
+  ).catch(() => undefined);
+  return read?.ok ? read.value : undefined;
 }
 
 /**
@@ -468,6 +513,9 @@ export function createCodingRoutes(
      * and both routes refuse.
      */
     resolveProjectFolder?: (slug: string) => string | undefined;
+    /** Classifies requests subject to account membership. Members and requests
+     * that cannot be classified get the same 404 to conceal Project existence. */
+    memberCaller?: (request: Request) => Promise<AccountMemberCaller>;
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */
     visibility?: PluginPrincipalResolution;
@@ -546,6 +594,18 @@ export function createCodingRoutes(
         },
         400,
       );
+    }
+    const projectNotFound = () =>
+      c.json({ success: false, error: 'Project not found' }, 404);
+    try {
+      if (
+        !deps.memberCaller ||
+        (await deps.memberCaller(c.req.raw)) !== undefined
+      ) {
+        return projectNotFound();
+      }
+    } catch {
+      return projectNotFound();
     }
     const configured = deps.resolveProjectFolder?.(slug)?.trim();
     if (!configured) {

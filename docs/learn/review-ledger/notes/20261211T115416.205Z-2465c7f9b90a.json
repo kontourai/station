@@ -1,0 +1,23 @@
+{
+  "revision": "43b0c9e6a73158fa2f065f256f5e16b257078cb2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced saved-session record rendering through the owning Station and bounded transcript window. The reader passes the current conversation activity sequence to catch up when the first live snapshot skips a recorded reply. The connection, composer, message order, navigation, styling and read-only boundaries still follow the documented owners.","inputs":["src-ui/src/components/conversation/ConversationReader.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the mounted record test against the document-wide stream and the retained transcript reader. The new test models a reply persisted ahead of the first snapshot. Existing Inbox observation, row ownership and consistency coverage retain their assertions.","inputs":["src-ui/src/__tests__/InboxOpenChatStatusConsistency.test.tsx"]}
+  ]
+}

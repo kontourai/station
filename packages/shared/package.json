@@ -1,6 +1,6 @@
 {
   "name": "@kontourai/station-shared",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Shared runtime helpers, config parsing, and compatibility re-exports for Station",
   "type": "module",
   "engines": {
@@ -39,6 +39,7 @@
     "./agent-message-frame": "./src/agent-message-frame.ts",
     "./build": "./src/build.ts",
     "./ui-document-policy": "./src/ui-document-policy.ts",
+    "./sample-workspace": "./src/sample-workspace/index.ts",
     "./visual-viewport": "./src/visual-viewport.ts",
     "./strict-indexeddb": "./src/strict-indexeddb.ts",
     "./build-provenance": "./src/build-provenance.ts",
@@ -74,6 +75,9 @@
     "./station-curation": "./src/station-curation.ts",
     "./fs-windows-compat": "./src/fs-windows-compat.ts",
     "./windows-path-trust": "./src/windows-path-trust.ts",
+    "./git-no-global-config": "./src/git-no-global-config.ts",
+    "./windows-file-security": "./src/windows-file-security.ts",
+    "./windows-command-guard": "./src/windows-command-guard.ts",
     "./runtime-events": "./src/runtime-events.ts",
     "./runtime-path-resolver": "./src/runtime-path-resolver.ts",
     "./source-watch": "./src/source-watch.ts",
@@ -84,11 +88,14 @@
     "./usage-fold": "./src/usage-fold.ts",
     "./usage-lineage-fold": "./src/usage-lineage-fold.ts",
     "./usage-semantics": "./src/usage-semantics.ts",
+    "./usage-pricing-snapshot": "./src/usage-pricing-snapshot.ts",
     "./usage-measurement": "./src/usage-measurement.ts",
     "./usage-rollup": "./src/usage-rollup.ts",
     "./thread-usage-tree": "./src/thread-usage-tree.ts",
     "./turn-provenance-fold": "./src/turn-provenance-fold.ts",
     "./lifecycle-events": "./src/lifecycle-events.ts",
+    "./active-local-station": "./src/active-local-station.ts",
+    "./tailscale": "./src/tailscale.ts",
     "./process-identity": "./src/process-identity.mjs",
     "./windows-system-utility": "./src/windows-system-utility.mjs",
     "./launch-path": "./src/launch-path.ts",
@@ -141,13 +148,13 @@
     "access": "public"
   },
   "dependencies": {
-    "@kontourai/station-contracts": "^0.14.0",
+    "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/thread": "0.7.0",
     "@modelcontextprotocol/client": "2.4.0",
     "agent-skills-ts-sdk": "^2.5.0",
     "esbuild": "^0.28.2",
-    "jose": "6.2.17",
-    "koffi": "3.3.7",
+    "jose": "6.2.19",
+    "koffi": "3.3.8",
     "zod": "4.6.7"
   }
 }

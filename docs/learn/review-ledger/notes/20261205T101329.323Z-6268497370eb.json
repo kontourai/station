@@ -1,0 +1,7 @@
+{
+  "revision": "92c037f7dfe0cd5e2ba93fa374bf5ffa8ee81e9e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rechecked after a formatting-only change to EngineAccountOverview.tsx (a Button's props wrapped onto separate lines by the formatter) and making PublicRegistryFacts private to PublicRegistry.tsx. No behaviour, copy or claim the guide makes about the account card or registry provenance changed.","inputs":["docs/guides/connections.md","src-ui/src/views/EngineAccountOverview.tsx"]}
+  ]
+}

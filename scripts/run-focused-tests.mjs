@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureLivenessScale } from './lib/liveness-scale-resolve.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { assertWorkspacePackageProvenance } from './workspace-dependency-provenance.mjs';
 
 const SCRIPT_ROOT = path.resolve(
@@ -186,6 +187,7 @@ export function inspectFocusedVitestOutput(output, expectedRoot) {
  *   invocation: ReturnType<typeof buildFocusedVitestInvocation>,
  *   exitCode: number | null,
  *   signal?: NodeJS.Signals | null,
+ *   requireTestResult?: boolean,
  *   selectionReport?: Pick<import('vitest/reporters').JsonTestResults,
  *     'success' | 'numFailedTests' | 'numFailedTestSuites' | 'numPassedTests' | 'testResults'> | null,
  * }} options
@@ -196,6 +198,7 @@ export function focusedVitestVerdict({
   exitCode,
   signal = null,
   selectionReport = null,
+  requireTestResult = false,
 }) {
   if (exitCode === null) {
     return {
@@ -213,6 +216,17 @@ export function focusedVitestVerdict({
     return {
       exitCode: 2,
       diagnostic: `existing focused test files collected zero tests under ${invocation.root}: ${invocation.tests.join(', ')}`,
+    };
+  }
+  if (
+    requireTestResult &&
+    ((exitCode === 0 && (selectionReport?.numPassedTests ?? 0) === 0) ||
+      (exitCode === 1 && (selectionReport?.numFailedTests ?? 0) === 0))
+  ) {
+    return {
+      exitCode: 2,
+      diagnostic:
+        'Vitest did not report a test result matching its exit status',
     };
   }
   if (exitCode === 0 && invocation.testNames.length) {
@@ -242,7 +256,7 @@ export function focusedVitestVerdict({
 
 /**
  * @param {readonly string[]} args
- * @param {{ root?: string, spawnProcess?: typeof spawn, assertDependencyProvenance?: typeof assertWorkspacePackageProvenance, testTimeoutMs?: number, reportProgress?: boolean }} [options]
+ * @param {{ root?: string, spawnProcess?: typeof spawn, assertDependencyProvenance?: typeof assertWorkspacePackageProvenance, testTimeoutMs?: number, reportProgress?: boolean, requireTestResult?: boolean }} [options]
  */
 export async function runFocusedTests(
   args,
@@ -252,6 +266,7 @@ export async function runFocusedTests(
     assertDependencyProvenance = assertWorkspacePackageProvenance,
     testTimeoutMs,
     reportProgress = false,
+    requireTestResult = false,
   } = {},
 ) {
   assertDependencyProvenance({ cwd: root });
@@ -265,7 +280,7 @@ export async function runFocusedTests(
 
   let reportDirectory;
   let reportPath;
-  if (invocation.testNames.length) {
+  if (invocation.testNames.length || requireTestResult) {
     const reportsRoot =
       process.env.STATION_TEMP_ROOT || path.join(tmpdir(), 'station');
     mkdirSync(reportsRoot, { recursive: true });
@@ -313,7 +328,9 @@ export async function runFocusedTests(
 
     const inspection = inspectFocusedVitestOutput(evidence, invocation.root);
     const selectionReport =
-      reportPath && result.exitCode === 0
+      reportPath &&
+      existsSync(reportPath) &&
+      (result.exitCode === 0 || requireTestResult)
         ? JSON.parse(readFileSync(reportPath, 'utf8'))
         : null;
     const verdict = focusedVitestVerdict({
@@ -322,6 +339,7 @@ export async function runFocusedTests(
       exitCode: result.exitCode,
       signal: result.signal,
       selectionReport,
+      requireTestResult,
     });
     if (verdict.diagnostic) {
       process.stderr.write(`[test:focused] ${verdict.diagnostic}\n`);
@@ -341,7 +359,12 @@ export async function runFocusedTests(
 async function main() {
   try {
     await ensureLivenessScale();
-    process.exitCode = await runFocusedTests(process.argv.slice(2));
+    const args = process.argv.slice(2);
+    const prePush = args[0] === '--pre-push-verdict';
+    const status = await runFocusedTests(prePush ? args.slice(1) : args, {
+      requireTestResult: prePush,
+    });
+    process.exitCode = prePush && status === 1 ? PREPUSH_FINDING_EXIT : status;
   } catch (error) {
     process.stderr.write(
       `[test:focused] ${error instanceof Error ? error.message : String(error)}\n`,

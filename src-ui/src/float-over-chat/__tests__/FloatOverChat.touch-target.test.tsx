@@ -213,7 +213,10 @@ test.each([
         'Move floating browser. Arrow keys move it; Shift and an arrow key resize it.',
         'Take control',
         'Full screen',
-        'Open in right panel',
+        'Open in Browser pane',
+        'Match my viewport',
+        'Make floating window smaller',
+        'Make floating window larger',
         'Minimize floating browser',
         'Close floating browser',
       ]);
@@ -234,6 +237,7 @@ test.each([
         // The raw pointer, not `locator.hover()`: a control that shrinks under
         // the pointer never settles, and its actionability wait would time out
         // instead of reporting the size.
+        await control.scrollIntoViewIfNeeded();
         const box = await control.boundingBox();
         if (box === null) continue;
         const x = box.x + box.width / 2;

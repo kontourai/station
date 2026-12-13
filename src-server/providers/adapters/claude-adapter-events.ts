@@ -234,6 +234,7 @@ export interface ClaudeMessageState extends ClaudeUsageLimitState {
   requireNativeResumeIdentity?: true;
   /** Live SDK permission mode; unset until Station sent one or init reported it. */
   currentPermissionMode?: PermissionMode;
+  allGranted?: boolean;
   allowsBypassPermissions?: boolean;
   /** The latest `init` proved the in-process Station browser is the only server of its name (`stationBrowserVerifiedByInit`). */
   stationBrowserVerified?: boolean;
@@ -483,13 +484,17 @@ function stationBrowserVerifiedByInit(
 }
 
 export function reportClaudePermissionMode(
-  record: Pick<ClaudeMessageState, 'currentPermissionMode' | 'session'>,
+  record: Pick<
+    ClaudeMessageState,
+    'currentPermissionMode' | 'allGranted' | 'session'
+  >,
   mode: PermissionMode,
   publish: (event: CanonicalRuntimeEvent) => void,
   provider: ProviderSession['provider'],
 ): void {
   if (record.currentPermissionMode === mode) return;
   record.currentPermissionMode = mode;
+  record.allGranted = false;
   const approvalMode = mapPermissionModeToApprovalMode(mode);
   publish({
     eventId: crypto.randomUUID(),
@@ -598,7 +603,12 @@ export function mapClaudeSdkMessage({
     record.session.resumeCursor = sourceCursor
       ? { ...sourceCursor, claudeSessionId: message.session_id }
       : message.session_id;
-    record.session.cwd = message.cwd;
+    // The init message's `cwd` is the engine process's working directory,
+    // which follows the agent's own `cd` between turns: a resumed query
+    // reports wherever the shell last stopped. The session's folder is the
+    // one Station launched it in, so a report never rebinds it; it fills in
+    // only a session that started without one.
+    record.session.cwd ??= message.cwd;
     record.session.model = message.model;
     record.stationBrowserVerified = stationBrowserVerifiedByInit(
       message.mcp_servers,
@@ -615,6 +625,8 @@ export function mapClaudeSdkMessage({
     record.session.status = 'ready';
     record.session.updatedAt = createdAt;
     if (message.permissionMode) {
+      if (record.currentPermissionMode !== message.permissionMode)
+        record.allGranted = false;
       record.currentPermissionMode = message.permissionMode;
       if (message.permissionMode === 'bypassPermissions') {
         record.allowsBypassPermissions = true;
@@ -631,7 +643,7 @@ export function mapClaudeSdkMessage({
       method: 'session.configured',
       sessionId: record.session.threadId,
       model: message.model,
-      cwd: message.cwd,
+      cwd: record.session.cwd,
       metadata: {
         ...deliveryProbeInventory(record, message.tools),
         ...(record.attemptedResumeCursor === message.session_id
@@ -1225,8 +1237,10 @@ export function mapClaudeSdkMessage({
           ? 'other'
           : message.stop_reason === 'tool_use'
             ? 'tool-calls'
-            : // The reply stopped at the output limit: it is incomplete.
-              message.stop_reason === 'max_tokens'
+            : // The reply stopped at the output limit, or because the model's
+              // context window ran out: either way it is incomplete.
+              message.stop_reason === 'max_tokens' ||
+                message.stop_reason === 'model_context_window_exceeded'
               ? 'max-tokens'
               : 'stop',
         outputText:

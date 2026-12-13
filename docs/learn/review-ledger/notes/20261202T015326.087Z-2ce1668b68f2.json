@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-tour.webm","note":"Historical silent tour with fixture reads; slice 1.10b adds the install offer only on a positive miss, which this fixture tour does not show, and the media record already states it is historical.","inputs":["docs/learn/media/connections-tour.webm"]}
+  ]
+}

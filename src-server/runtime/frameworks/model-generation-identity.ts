@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import { currentAuthorizedTurnCorrelation } from '../conversation/authorized-turn-correlation.js';
 import type { InvocationContext } from '../types.js';
 
@@ -10,9 +11,37 @@ export interface Binding {
 }
 export const modelConnectionConfigurationDigest = (connection: object) =>
   createHash('sha256').update(JSON.stringify(connection)).digest('hex');
+
+export function modelConnectionBinding(
+  connection: ProviderConnectionConfig,
+  modelId: string,
+): Binding {
+  return {
+    connectionId: connection.id,
+    modelId,
+    providerType: connection.type,
+    configurationDigest: modelConnectionConfigurationDigest(connection),
+  };
+}
+
 interface RawIdentity {
   id?: string;
   modelId?: string;
+  binding?: Binding;
+}
+const responseBinding = Symbol('model-response-binding');
+const routedModels = new WeakSet<object>();
+
+export function bindRoutedModel<T extends object>(model: T): T {
+  routedModels.add(model);
+  return model;
+}
+
+export function bindRoutedModelResponse<T extends object>(
+  result: T,
+  binding: Binding,
+): T {
+  return { ...result, [responseBinding]: binding };
 }
 const bindings = new WeakMap<
   object,
@@ -26,6 +55,7 @@ export function inheritDirectModelIdentity<T extends object>(
 ): T {
   const observed = bindings.get(model);
   if (observed) bindings.set(wrapper, observed);
+  if (routedModels.has(model)) routedModels.add(wrapper);
   return wrapper;
 }
 export function directModelImplementationBinding(
@@ -71,6 +101,17 @@ export function observeDirectModelIdentity<T extends object>(
     call.identity.id = text(response.id);
     call.identity.modelId = text(response.modelId);
   };
+  const recordBinding = (
+    call: ReturnType<typeof begin>,
+    result: {
+      [responseBinding]?: Binding;
+    },
+  ) => {
+    if (call)
+      call.identity.binding = routedModels.has(model)
+        ? result[responseBinding]
+        : binding;
+  };
   const proxy = new Proxy(model, {
     get(target, key) {
       const value = Reflect.get(target, key, target);
@@ -78,6 +119,7 @@ export function observeDirectModelIdentity<T extends object>(
         return async (...args: unknown[]) => {
           const call = begin();
           const result = await value.apply(target, args);
+          recordBinding(call, result);
           record(call, result.response);
           return result;
         };
@@ -85,6 +127,7 @@ export function observeDirectModelIdentity<T extends object>(
         return async (...args: unknown[]) => {
           const call = begin(),
             result = await value.apply(target, args);
+          recordBinding(call, result);
           if (!result.stream?.pipeThrough) return result;
           return {
             ...result,
@@ -125,7 +168,7 @@ export function modelGenerationIdentity(
   )
     return unknown;
   const observed = bindings.get(model);
-  if (!observed || observed.binding.providerType === 'bedrock') return unknown;
+  if (!observed) return unknown;
   const raw = observed.calls.get(
     coordinate(invocation.principalId, invocation.sessionId, invocation.turnId),
   );
@@ -137,13 +180,14 @@ export function modelGenerationIdentity(
     raw.modelId !== completed.modelId
   )
     return unknown;
+  const actual = raw.binding;
+  if (!actual || actual.providerType === 'bedrock') return unknown;
   return {
     modelIdentitySource: 'provider-response',
-    ...(observed.binding.modelId === raw.modelId &&
-    observed.binding.configurationDigest
+    ...(actual.modelId === raw.modelId && actual.configurationDigest
       ? {
-          connectionId: observed.binding.connectionId,
-          connectionConfigurationDigest: observed.binding.configurationDigest,
+          connectionId: actual.connectionId,
+          connectionConfigurationDigest: actual.configurationDigest,
         }
       : {}),
   };

@@ -1,0 +1,7 @@
+{
+  "revision": "f1943b7200eec5d306be16cbb6affc56409f9bd1",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"#6085: registry install agentEngines behind pluginRegistryAgentEngines and update default for added Agents only, traced through registry.ts installRegistryPlugin, plugin-lifecycle-routes update (managed and legacy), synchronizePluginAgentDefinitions engineForAddedAgentsOnly, usePluginCatalogInstall and InstallPreviewModal installRoute","inputs":["docs/guides/plugins.md","src-server/routes/plugins/registry.ts","src-server/services/plugins/plugin-install-transaction.ts","src-ui/src/views/plugin-management/InstallPreviewModal.tsx"]}
+  ]
+}

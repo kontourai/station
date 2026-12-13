@@ -1,0 +1,13 @@
+{
+  "revision": "f1c8e04f4f00cf8342dbbd7e23a579c07d936f8d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Only change is one added covered entry for AutopilotGrantSettings.tsx (composer Autopilot chip menu on ResponsiveDialogSurface); inventory format and the rules these pages describe are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Only change is one added covered entry for AutopilotGrantSettings.tsx (composer Autopilot chip menu on ResponsiveDialogSurface); inventory format and the rules these pages describe are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only change is one added covered entry for AutopilotGrantSettings.tsx (composer Autopilot chip menu on ResponsiveDialogSurface); inventory format and the rules these pages describe are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only change is one added covered entry for AutopilotGrantSettings.tsx (composer Autopilot chip menu on ResponsiveDialogSurface); inventory format and the rules these pages describe are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

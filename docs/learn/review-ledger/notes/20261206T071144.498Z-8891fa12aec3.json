@@ -1,0 +1,9 @@
+{
+  "revision": "520d36ed2fced52ed2dc8baf4f407f25ea85f873",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Cites theming.md, which this round edited (one caret on every select, forced colours, the two accepted caret limits). This page covers shell plugin distribution and does not restate the select or overlay rules. No change needed.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md. This lane's edit to connections.md was reverted (delivery owns it), so the page's own claims are unaffected; it has no claim about the Customize banner. No change needed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

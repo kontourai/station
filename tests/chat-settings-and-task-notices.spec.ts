@@ -10,11 +10,11 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -24,6 +24,7 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -65,15 +66,17 @@ async function seedChat(page: Page, several = false) {
       JSON.stringify({ version: 2, values: { developerToolsEnabled: true } }),
     );
   });
+  const chatIndices = several ? [1, 2] : [1];
   await seedActiveChats(
     page,
-    (several ? [1, 2] : [1]).map((index) => ({
+    chatIndices.map((index) => ({
       sessionId: `session-${index}`,
       conversationId: `conv-${index}`,
       title: `Working chat ${index}`,
       agentSlug: 'dev-agent',
       model: 'claude-sonnet',
       provider: 'codex',
+      agentConnectionId: 'codex',
       projectSlug: 'dev',
       orchestrationSessionStarted: true,
       ephemeralMessages: [],
@@ -81,9 +84,23 @@ async function seedChat(page: Page, several = false) {
     })),
   );
   await installMockOrchestrationSse(page);
-  await seedOrchestrationRoutes(
-    page,
-    several
+  await seedOrchestrationRoutes(page, {
+    executionBySession: Object.fromEntries(
+      chatIndices.map((index) => {
+        const sessionId = `session-${index}`;
+        return [
+          sessionId,
+          {
+            sessionId,
+            agentId: agentId('dev-agent'),
+            provider: 'codex',
+            engineConnectionId: 'codex',
+            model: 'claude-sonnet',
+          },
+        ];
+      }),
+    ),
+    ...(several
       ? {
           conversations: [
             ...DEFAULT_CONVERSATIONS,
@@ -106,8 +123,18 @@ async function seedChat(page: Page, several = false) {
             },
           },
         }
-      : undefined,
-  );
+      : {}),
+  });
+  await page.route('**/api/connections/agents', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [agentConnectionFixture({ id: 'codex', type: 'codex' })],
+      },
+    });
+  });
   await installMockOrchestrationEventWindow(page, 'codex', {
     [SESSION_ID]: [
       {
@@ -158,6 +185,7 @@ async function seedChat(page: Page, several = false) {
       },
     }),
   );
+  await mockShellRecoveryStatus(page);
 }
 
 async function openChat(page: Page, viewport: { width: number }) {
@@ -169,10 +197,8 @@ async function openChat(page: Page, viewport: { width: number }) {
   if (viewport.width === PHONE.width) {
     // A phone holds Chat in the maximized dock, not a layout region.
     await page.goto(`/?dock=open&maximize=true&chat=${chat}`);
-    await dismissSetupLauncher(page);
   } else {
     await page.goto(`/projects/dev/layouts/code?chat=${chat}`);
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
   }
   await waitForMockOrchestrationSse(page);
@@ -180,10 +206,6 @@ async function openChat(page: Page, viewport: { width: number }) {
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Started the captures in the background.');
   await (await layoutsReady).finished();
-  // Conversation authority adds the inventory and copy-session menu rows.
-  await expect(
-    page.getByRole('button', { name: 'Composer actions', exact: true }),
-  ).toBeVisible();
 }
 
 async function openChatSettings(page: Page): Promise<Locator> {
@@ -351,7 +373,7 @@ for (const [label, viewport] of [
       const stopped = cards.filter({ hasText: 'List open issues' });
       await expect(finished).toContainText('Run finished');
       await expect(failed).toContainText('Failed');
-      await expect(stopped).toContainText('Stopped');
+      await expect(stopped).toContainText('Canceled');
 
       const colour = (card: Locator) =>
         card
@@ -387,15 +409,7 @@ for (const theme of ['light', 'dark'] as const) {
   }, testInfo) => {
     await page.setViewportSize(PHONE);
     await seedChat(page);
-    await page.addInitScript((theme) => {
-      localStorage.setItem(
-        'station-device-settings-v1',
-        JSON.stringify({
-          version: 2,
-          values: { developerToolsEnabled: true, theme },
-        }),
-      );
-    }, theme);
+    await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const dialog = await openChatSettings(page);
@@ -436,7 +450,6 @@ async function openWorkingChat(page: Page, several = false) {
   await page.setViewportSize(DESKTOP);
   await seedChat(page, several);
   await page.goto('/?dock=open&maximize=true&chat=conv-1');
-  await dismissSetupLauncher(page);
   await waitForMockOrchestrationSse(page);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
@@ -454,7 +467,7 @@ async function openWorkingChat(page: Page, several = false) {
   // The working count rides the inbox toggle; the working chats themselves
   // are the first rows of the dock's More menu.
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 1 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', {
     name: /^More dock actions/,
@@ -518,7 +531,7 @@ test('working chat selection keeps composer focus when its turn completes', asyn
     },
   });
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 1 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toHaveCount(0);
   await expect(composer).toBeFocused();
 });
@@ -538,7 +551,7 @@ test('working chat selection focuses the selected composer among several chats',
     },
   });
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) inbox, 2 working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 2 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', { name: /^More dock actions/ });
   await activity.focus();
@@ -624,7 +637,11 @@ async function selectDelayedWorkingChat(page: Page, readOnly = false) {
   try {
     await requested;
     await expect(page).toHaveURL(/chat=conv-2/);
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
+    await expect(composer).toBeEditable();
   } catch (error) {
     release();
     throw error;
@@ -638,7 +655,8 @@ async function finishDelayedOpen(
   release: () => void,
 ) {
   release();
-  await expect(composer).toBeEnabled();
+  await expect(composer).toHaveAttribute('placeholder', /^Write a message/);
+  await expect(composer).toBeEditable();
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -652,6 +670,11 @@ test('delayed working chat selection preserves deliberate Station home focus', a
 }) => {
   const { composer, release } = await selectDelayedWorkingChat(page);
   try {
+    const send = page.getByRole('button', {
+      name: /^(Send|Queue for next turn)$/,
+    });
+    await composer.fill('Keep this draft while the chat opens');
+    await expect(send).toBeDisabled();
     const home = page.getByRole('button', {
       name: 'Station home',
       exact: true,
@@ -660,6 +683,8 @@ test('delayed working chat selection preserves deliberate Station home focus', a
     await expect(home).toBeFocused();
     await finishDelayedOpen(page, composer, release);
     await expect(home).toBeFocused();
+    await expect(composer).toHaveValue('Keep this draft while the chat opens');
+    await expect(send).toBeEnabled();
   } finally {
     release();
   }
@@ -674,7 +699,10 @@ test('delayed working chat request stays cancelled after keyboard reselection', 
     await expect(page).toHaveURL(/chat=conv-1/);
     await page.keyboard.press('ControlOrMeta+2');
     await expect(page).toHaveURL(/chat=conv-2/);
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
     await finishDelayedOpen(page, composer, release);
     await expect(composer).not.toBeFocused();
   } finally {
@@ -703,7 +731,10 @@ test('delayed working chat selection restores composer focus after resizing to 3
           requestAnimationFrame(tick);
         }),
     );
-    await expect(composer).toBeDisabled();
+    await expect(composer).toHaveAttribute(
+      'placeholder',
+      /^Start typing\. You can send once this chat opens/,
+    );
     await finishDelayedOpen(page, composer, release);
     await expect(composer).toBeFocused();
   } finally {
@@ -748,7 +779,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
       platform: 'browser',
       define: {
         'process.env.NODE_ENV': '"production"',
-        'import.meta.env.DEV': 'false',
+        'import.meta.env': '{"DEV":false}',
       },
       loader: { '.css': 'empty' },
     })

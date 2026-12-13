@@ -1,3 +1,4 @@
+import { resolveViewFromPath } from '../../app-shell/routing';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
@@ -16,6 +17,19 @@ let fullscreenChatSurfaces = 0;
  * say so itself, or the focus report keeps naming a chat no longer on screen.
  */
 const surfaceListeners = new Set<() => void>();
+
+function foregroundChatIds(
+  navigation: ReturnType<typeof navigationStore.getSnapshot>,
+) {
+  if (chatReaderCovers > 0) return [];
+  if (fullscreenChatSurfaces > 0 && !navigation.isDockMaximized) {
+    const view = resolveViewFromPath(navigation.pathname);
+    if (view.type === 'chats') return view.chatId ? [view.chatId] : [];
+  }
+  return navigation.isDockOpen || fullscreenChatSurfaces > 0
+    ? [navigation.activeChat, navigation.activeConversation]
+    : [];
+}
 function surfacesChanged(): void {
   for (const listener of [...surfaceListeners]) {
     try {
@@ -74,15 +88,9 @@ export function isChatInForeground(ids: {
   ) {
     return false;
   }
-  const navigation = navigationStore.getSnapshot();
-  if (!navigation.isDockOpen && fullscreenChatSurfaces === 0) return false;
-  if (chatReaderCovers > 0) return false;
-  const candidates = [ids.chatKey, ids.threadId, ids.conversationId].filter(
-    (value): value is string => Boolean(value),
-  );
-  return candidates.some(
-    (id) =>
-      navigation.activeChat === id || navigation.activeConversation === id,
+  const foreground = foregroundChatIds(navigationStore.getSnapshot());
+  return [ids.chatKey, ids.threadId, ids.conversationId].some(
+    (id) => id !== undefined && foreground.includes(id),
   );
 }
 
@@ -122,9 +130,8 @@ const VIEWING_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
  * the report's own `state`, so it is not checked here.
  */
 export function foregroundChatSessionIds(): string[] {
-  const navigation = navigationStore.getSnapshot();
-  if (!navigation.isDockOpen && fullscreenChatSurfaces === 0) return [];
-  if (chatReaderCovers > 0) return [];
+  const foreground = foregroundChatIds(navigationStore.getSnapshot());
+  if (foreground.length === 0) return [];
   const ids = new Set<string>();
   const add = (id: string | undefined) => {
     if (id && VIEWING_ID_PATTERN.test(id)) ids.add(id);
@@ -135,18 +142,14 @@ export function foregroundChatSessionIds(): string[] {
     activeChatsStore.getSnapshot(),
   )) {
     const matches = [chatKey, chat.currentSessionId, chat.conversationId].some(
-      (id) =>
-        id !== undefined &&
-        id !== null &&
-        (navigation.activeChat === id || navigation.activeConversation === id),
+      (id) => id !== undefined && id !== null && foreground.includes(id),
     );
     if (!matches) continue;
     add(chat.currentSessionId ?? undefined);
     add(chat.conversationId ?? undefined);
     add(chatKey);
   }
-  add(navigation.activeChat ?? undefined);
-  add(navigation.activeConversation ?? undefined);
+  for (const id of foreground) add(id ?? undefined);
   return [...ids].slice(0, VIEWING_IDS_MAX);
 }
 

@@ -1,0 +1,67 @@
+{
+  "revision": "8a0c21afb074bdfadff5a4eed100b955bceda900",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Traced the ToolDef and shared launch validation to configuration and the existing MCP connection factory. The newly rejected assignments are intake validation. Stdio, SSE and Streamable HTTP still use the documented connection boundary.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked configuration storage ownership. The file writer now validates the expected execution review under its existing per-integration mutation lock. The route coordinates authorization and credential custody.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked File Preview and the shared Readable/Source control. The control now loads its own segmented appearance; the source renderer, scope, state and confined reader claims still match.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/FilePreviewPane.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Compared the management-side configuration and check changes with the documented MCP UI host routes. The tool/resource adaptation, request authorization, negotiation and preview host retain their existing entry points.","inputs":["docs/design/mcp-ui-host.md","src-server/domain/config-loader.ts","src-server/routes/agents/__tests__/tools.routes.test.ts","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the host configuration loader against the documented package staging, publication and lifecycle boundaries. The new review guard is scoped to an installed tool server definition.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the installed integration write guard against source trust. The local definition precondition stays separate from registry public-key and package integrity checks.","inputs":["docs/design/registry-trust-policy.md","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked page-frame registration against mounted desktop and phone Tools and Skills layouts. Tools uses a full flow frame and Skills retains its nested split pane with the tabs inset above it.","inputs":["docs/design/shell-skeletons.md","src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Followed the terminal-socket operator transport citation into the edited API reference. The changed section covers reviewed tool server management; the terminal scope and bounded credit protocol still match the linked section.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Tool server terminology, the status vocabulary and the catalogue paths against the shared tool contract and the mounted Tools and Skills routes.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked SDK catalogue mutations against Project tooling access and approval defaults. The additional reviewed integration write fields travel with the operator tool-server mutation; ordinary agent selection keeps its Project checks.","inputs":["docs/guides/agent-configuration.md","packages/sdk/src/query-domains/catalog.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the current Tools captions, Config field, launch trust callout and save-off path against the rendered form and reviewed routes. Documented secret-bearing argument refusal and renewed Check after removal. Reviewed the refreshed shared-account fixture.","inputs":["docs/guides/connections.md","docs/learn/media.json#/captures/2","docs/learn/media.json#/captures/5","docs/learn/media/connections-tour.webm","packages/contracts/src/tool.ts","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Skills, catalogue and Connections locators and the updated coverage row against the selected product-runner scenarios, including phone actions and Add refusal.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connections-crud.spec.ts","tests/registry.spec.ts","tests/skills.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client integration and authority citations against the edited API reference. First-party tool-server administration stays separate from external Station clients, their scopes and revocation.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections citations against the tool-server guidance change. The machine relationship guide still delegates current setup and retains the same pairing, authorization and device-qualification boundaries.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked catalog discovery, tool-server contributions and MCP UI components against the configured-source boundary. The new credential review governs managed tool-server launch updates; plugin declaration and activation APIs retain their existing contract.","inputs":["docs/guides/plugins.md","src-server/domain/config-loader.ts","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked shared ActionOverflowMenu placement, trigger focus and the full-width phone create action against the Skills fixture. Described the primary caret variant and retained the existing measured menu-placement claims.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the three Starter Work media references against the revised learning manifest. The request inspection, saved brief and conversation captures retain their existing bytes and claims. This refresh changes only the Providers, Engines and shared tool server account scenes.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Regenerated the Providers detail from the current fixture. The still is byte-identical and shows the sample connection with Retry and Not checked. The changed Tools form label has no effect on this scene.","inputs":["docs/learn/media/connections-models.png","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Re-recorded the current Providers list, saved provider and Engines overview using controlled Chromium fixtures. Verified all 145 decoded frames, their dimensions and machine-name OCR. The tour makes no provider check and opens no account setup.","inputs":["docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Re-captured the current shared-account sign-in section from the desktop Chromium fixture. Verified the current account wording, suggested scope and cropped panel while leaving the sign-in action untouched.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/views/integrations/IntegrationAccountSection.tsx","src-ui/src/views/integrations/IntegrationEditorPanel.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Provider still and Providers-to-Engines video against their depicted Controls and the changed Connections test. The change labels the Tools paste field Config; the walkthrough depicts Providers and Engines.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/2","docs/learn/media.json#/captures/5","docs/learn/media/connections-tour.webm","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Skills, Tools and Apps scope against the current E2E matrix. Skills Browse and Add tool server are the supported catalogue entries exercised by the new tests.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked portable mcp.json discovery, stable owner-qualified ToolDefs and secret references. The installed integration lock and credential safeguards apply to managed definition edits; the documented portable package projection remains subject to its existing loader.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts","src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the exact management handlers classified as no-turn operations. Reconnect may probe with current execution consent, while creation and secure edits save Off. The updated Connections fixture label is outside engine dispatch.","inputs":["docs/reference/agent-smoke-confidence.md","docs/learn/media.json#/captures/2","src-server/routes/agents/tools.ts","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked secure environment save with a current review, atomic replacement of launch and credentials, revision conflicts, removal, and subsequent explicit Check against the Hono routes and fixture-backed storage tests.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/domain/config-loader.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/__tests__/registry-skill-acquisition.routes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the ToolDef and catalogue contract reference with the shared intake validator and existing qualification shape. Credential-named assignments are refused validation input; the exported definition and catalogue result fields remain applicable.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked SDK catalogue mutations and review transport against the route: the secure mutation may carry the reviewed local launch and explicit credential names to remove. Catalogue source review still pins the selected listing.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","packages/sdk/src/query-domains/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Compared the normalized ToolDef and MCP helper descriptions with the shared validator and the unchanged connection factory. Launch classification runs before transport construction and keeps secure environment material out of the public definition.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Skills create menu, local command opt-in and About navigation against the mounted Skills screen. Create still offers writing, file import and Browse from an empty library.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SkillsView.test.tsx","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the sample's MCP tool/UI route, display and setup boundaries against changes to managed server configuration. This review used fixtures and did not start the example server.","inputs":["examples/mcp-ui-demo/README.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked source qualification, disabled-on-install and deferred launch against the route and integration storage. The examples remain config recipes and require their separately installed runtimes.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]}
+  ]
+}

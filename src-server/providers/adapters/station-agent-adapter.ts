@@ -9,7 +9,10 @@ import type {
   InputRequestContent,
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
-import { stripReservedOrchestrationMetadata } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_APPROVAL_DECISIONS,
+  stripReservedOrchestrationMetadata,
+} from '@kontourai/station-contracts/provider';
 import type { ProviderRuntimeErrorEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type ApprovalStatus,
@@ -91,8 +94,11 @@ import {
   INTERNAL_TENANT_HEADER,
 } from '../../utils/internal-api-token.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
+import type {
+  BuiltinProviderAdapterMetadata,
+  ProviderAdapterShape,
+} from '../adapter-shape.js';
 import {
-  type ProviderAdapterShape,
   type ProviderSendTurnInput,
   type ProviderSession,
   type ProviderSessionStartInput,
@@ -820,7 +826,7 @@ export function mapStationAgentStreamEvent(options: {
         ? { description: stringField(event.toolDescription) }
         : {}),
       payload: {
-        ...(toolName ? { toolName } : {}),
+        ...(toolName ? { toolName } : { suppressAlwaysAllowRule: true }),
         ...(stringField(event.server)
           ? { server: stringField(event.server) }
           : {}),
@@ -844,7 +850,7 @@ export function mapStationAgentStreamEvent(options: {
       requestType: 'approval',
       title: `${form.requester} needs your input`,
       ...(form.message ? { description: form.message } : {}),
-      payload: { inputRequest: form },
+      payload: { inputRequest: form, suppressAlwaysAllowRule: true },
     });
     return { approvalOpened: { requestId, elicitation: true } };
   }
@@ -905,6 +911,7 @@ export function mapStationAgentStreamEvent(options: {
 export class StationAgentAdapter implements ProviderAdapterShape {
   readonly provider = PROVIDER;
   readonly metadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS['station-agent'],
     // #2880: Station's own engine consumes the decision in-process.
     approvalAcknowledgement: 'in-process' as const,
     displayName: 'Station',
@@ -942,7 +949,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       overrideAtResume: true,
       overridePerTurn: true,
     },
-  } as const;
+  } as const satisfies BuiltinProviderAdapterMetadata;
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, StationAgentSessionRecord>();

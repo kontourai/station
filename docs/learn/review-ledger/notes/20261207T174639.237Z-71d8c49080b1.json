@@ -1,0 +1,13 @@
+{
+  "revision": "21cdafecf157d1a49846842ea8f734f1f8c89b99",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"aw-f1: ProjectLayoutRenderer.tsx changed one string: the Diff pane's no-repository line now reads 'This project has no Git repository' (was 'No Git repository in this project'). Searched this page for the Diff pane, repository and no-repository wording and found none; its ProjectLayoutRenderer mentions (about lines 1141 and 2292) concern the renderer kind dispatch, which is unchanged. No text changed.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"aw-f1: the only changed input is ProjectLayoutRenderer.tsx (one empty-state sentence in the Diff pane). Searched this page for the renderer, the Diff pane and repository empty-state copy: nothing cites it. No text changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"aw-f1: the only changed input is the ProjectLayoutRenderer test, which pins the reworded Diff no-repository line. Searched this page for the Diff pane and the layout renderer: the only repository sentence (about line 1580) is about plugin preview refusing a git repository, which is unrelated. No text changed.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/__tests__/ProjectLayoutRenderer.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"aw-f1: ActiveWorkContextFrame.tsx changed one string: the no-repository line now reads 'This project has no Git repository'. Read the Active work passages (about lines 106-108: the phone sheet adds responsive-sheet to its overlay class): they concern the sheet's class, not its empty lines. No text changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx"]}
+  ]
+}

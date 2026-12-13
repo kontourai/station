@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  */
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { computeAllowedApprovalDecisions } from '../../../src-server/services/orchestration/approval-choices';
 
 /**
  * docs/design/event-content-spill.md: an approval whose content was stored
@@ -43,7 +44,7 @@ const ref = {
   length: 200_000,
   preview: 'const x = 1;',
 };
-const request = {
+const request: RequestOpenedEvent = {
   eventId: 'open-big',
   provider: 'claude',
   threadId: 'thread-1',
@@ -59,7 +60,8 @@ const request = {
     toolInput: { file_path: '/repo/big.ts', content: ref },
     suggestions: [],
   },
-} as unknown as CanonicalRuntimeEvent;
+};
+const choices = computeAllowedApprovalDecisions(request);
 
 const card = () =>
   render(
@@ -75,6 +77,7 @@ const card = () =>
         approvalThreadId: 'thread-1',
         approvalEventId: 'open-big',
         approvalContentEvent: request,
+        allowedDecisions: choices,
       }}
       onApprove={vi.fn()}
     />,
@@ -96,6 +99,7 @@ describe('approval card whose bound call arrived spilled after the request', () 
           approvalId: 'req-big',
           approvalThreadId: 'thread-1',
           approvalEventId: 'open-big',
+          allowedDecisions: choices,
         }}
         onApprove={vi.fn()}
       />,
@@ -112,6 +116,29 @@ describe('approval card with content stored out of line', () => {
     recorded.mockClear();
   });
 
+  test('an older request without published choices offers only Open', () => {
+    render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'older-call',
+          toolName: 'Write',
+          args: { file_path: 'example.txt', content: 'sample' },
+          needsApproval: true,
+          state: 'awaiting-approval',
+          approvalId: 'older-request',
+          approvalThreadId: 'thread-1',
+          approvalEventId: 'older-open',
+        }}
+        onApprove={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+    for (const name of ['Allow once', 'Deny', 'Allow for this session']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  });
+
   test('offers only Deny while the full request loads', () => {
     card();
     expect(screen.getByRole('status').textContent).toContain(
@@ -124,9 +151,7 @@ describe('approval card with content stored out of line', () => {
   test('offers retry, and still no Allow, when the load fails', () => {
     query.state = { isError: true };
     card();
-    expect(
-      screen.getByText('The full request could not be loaded'),
-    ).toBeTruthy();
+    expect(screen.getByText("Couldn't load the full request")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(query.refetch).toHaveBeenCalled();
@@ -138,8 +163,9 @@ describe('approval card with content stored out of line', () => {
       data: {
         request: {
           ...request,
+          allowedDecisions: choices,
           payload: {
-            ...(request as { payload: Record<string, unknown> }).payload,
+            ...request.payload,
             toolInput: { file_path: '/repo/big.ts', content },
           },
         },
@@ -187,6 +213,7 @@ describe('approval card with content stored out of line', () => {
           approvalThreadId: 'thread-1',
           approvalEventId: 'open-big',
           approvalContentEvent: request,
+          allowedDecisions: choices,
         }}
         onApprove={vi.fn()}
       />,
@@ -210,6 +237,14 @@ describe('approval card with content stored out of line', () => {
           approvalId: 'req-fc',
           approvalThreadId: 'thread-1',
           approvalEventId: 'open-fc',
+          allowedDecisions: computeAllowedApprovalDecisions({
+            ...request,
+            provider: 'codex',
+            eventId: 'open-fc',
+            requestId: 'req-fc',
+            title: 'Allow apply patch',
+            payload: { toolName: 'apply_patch' },
+          }),
         }}
         onApprove={vi.fn()}
       />,
@@ -218,7 +253,10 @@ describe('approval card with content stored out of line', () => {
     expect(query.inputs).toHaveLength(0);
     act(() => requestContentRefreshForTest('thread-1', 'open-fc'));
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
-    expect(query.inputs.at(-1)).toMatchObject({ requestId: 'req-fc' });
+    expect(query.inputs.at(-1)).toMatchObject({
+      requestId: 'req-fc',
+      refreshVersion: 1,
+    });
     view.unmount();
   });
 });

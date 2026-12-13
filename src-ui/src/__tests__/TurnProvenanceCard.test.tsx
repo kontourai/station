@@ -954,6 +954,63 @@ describe('TurnProvenanceCard', () => {
       expect(screen.queryByText('Project knowledge')).toBeNull();
     });
 
+    it.each([
+      ['claude', 'system-prompt-append', 'System prompt append'],
+      ['codex', 'first-turn', 'First message'],
+    ] as const)(
+      'shows %s guidance and reveals its full text',
+      async (provider, channel, label) => {
+        const text = 'Use the Station tools offered in this session.';
+        render(
+          <TurnProvenanceCard
+            provenance={envelope({
+              engine: {
+                state: 'observed',
+                value: { provider },
+                observedFrom: [{ eventId: 'start', method: 'turn.started' }],
+              },
+              contextInjection: {
+                state: 'observed',
+                value: {
+                  stationInstructions: {
+                    version: 1,
+                    channel,
+                    sections: ['orchestration', 'sessions'],
+                    digest: '123456789abcdef0',
+                    bytes: 46,
+                    delivered: true,
+                    text,
+                  },
+                },
+                observedFrom: [{ eventId: 'start', method: 'turn.started' }],
+              },
+            })}
+          />,
+        );
+        expand();
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Added context · 1 item',
+          }),
+        );
+        expect(screen.getByText('Station instructions')).toBeTruthy();
+        expect(
+          screen.getByText('Delivery confirmed · 46 bytes · Version 1'),
+        ).toBeTruthy();
+        expect(
+          screen.getByText(`${label} · orchestration, sessions`),
+        ).toBeTruthy();
+        expect(screen.getByText('Digest 123456789abcdef0')).toBeTruthy();
+        const disclosure = screen
+          .getByText('View instruction text')
+          .closest('details');
+        expect(disclosure?.open).toBe(false);
+        fireEvent.click(screen.getByText('View instruction text'));
+        expect(disclosure?.open).toBe(true);
+        expect(disclosure?.textContent).toContain(text);
+      },
+    );
+
     it('states the earned fact for an observed-empty receipt', async () => {
       render(
         <TurnProvenanceCard

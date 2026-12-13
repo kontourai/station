@@ -22,8 +22,12 @@ export const MANAGED_POLICY_ENGINE_IDS = [
   'claude',
   'codex',
   'muse',
+  'copilot-sdk',
   'acp',
   'station-agent',
+  // Chats on a remote task engine (docs/decisions/remote-task-engines.md).
+  // Which vendors may be used is `remoteTasks`; both must allow a chat.
+  'remote-task',
 ] as const;
 export type ManagedPolicyEngineId = (typeof MANAGED_POLICY_ENGINE_IDS)[number];
 
@@ -35,6 +39,7 @@ export const MANAGED_POLICY_LAUNCH_ENGINE_IDS = [
   'claude',
   'codex',
   'muse',
+  'copilot-sdk',
   'acp',
 ] as const;
 export type ManagedPolicyLaunchEngineId =

@@ -1,0 +1,177 @@
+{
+  "revision": "673a3d9ce271c00bd766f7480370ff0217210614",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the preview rows and Setup links after merging main. Native Project chat now loads the LSP tool view in the authorized workspace scope. The preview defaults and the gateway credential boundary are unchanged, and the upstream Task Room verification reference remains in the record.","inputs":["docs/user/settings.md","src-server/routes/inference/local-v1-gateway.ts","src-server/runtime/tools/lsp-tools.ts","src-server/routes/chat/chat.ts","src-server/services/lsp/lsp-pool-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked STATION_LSP_SERVERS at personal runtime composition and in the pool. Unset configuration has no server, and the configured workspace root must resolve to the exact session workspace.","inputs":["docs/reference/env-vars.md","src-server/services/lsp/lsp-pool-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the native workspace handoff through the chat route. It scopes Project tool selection to the existing server-resolved workspace, while chat admission, model selection, and the streaming request contract retain their existing guards.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the native workspace handoff through the chat route. It scopes Project tool selection to the existing server-resolved workspace, while chat admission, model selection, and the streaming request contract retain their existing guards.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the native workspace handoff through the chat route. It scopes Project tool selection to the existing server-resolved workspace, while chat admission, model selection, and the streaming request contract retain their existing guards.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the native workspace handoff through the chat route. It scopes Project tool selection to the existing server-resolved workspace, while chat admission, model selection, and the streaming request contract retain their existing guards.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the native workspace handoff through the chat route. It scopes Project tool selection to the existing server-resolved workspace, while chat admission, model selection, and the streaming request contract retain their existing guards.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the personal runtime preview bindings and scoped tool loader after merging main. The gateway preview selector and the independent provider failover selector both reach route composition, and hosted runtime composition offers neither Track 5 preview.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked route composition after merging main. The gateway remains mounted only on personal hosts behind its authenticated route boundary. The merged provider failover setting remains available to its existing consumer.","inputs":["src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

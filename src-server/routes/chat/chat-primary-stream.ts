@@ -6,6 +6,7 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
+import { withMemoryPitfallCheck } from '../../knowledge-store/memory-pitfall.js';
 import {
   prepareDurableForegroundHandoff,
   releaseDurableForeground,
@@ -43,6 +44,7 @@ import {
   assertInheritedDelegationToolPolicy,
   captureInheritedDelegationToolContext,
 } from '../../services/orchestration/delegation-tool-policy.js';
+import { builtinStationAgentSpec } from '../../services/orchestration/session-agent-resolution.js';
 import { chatTurnSubmissionDigest } from '../../services/orchestration/turn-submission-digest.js';
 import {
   chatContextInjectionBlocks,
@@ -156,6 +158,10 @@ interface StreamPrimaryAgentChatArgs {
    * so their registry notification is known to be on the agent-activity card.
    */
   orchestrationThreadId?: string;
+  memoryPitfall?: {
+    sessionId: string;
+    check: import('../../knowledge-store/memory-pitfall.js').MemoryPitfallCheck;
+  };
   /** Private native-output capability from the authenticated internal relay. */
   nativeOutputGrant?: NativeOutputTurnContext;
   nativeForeground?: NativeForegroundRelayCompanion;
@@ -221,6 +227,7 @@ export function streamPrimaryAgentChat({
   turnCorrelation,
   mcpPromptOrigin,
   orchestrationThreadId,
+  memoryPitfall,
   nativeOutputGrant,
   nativeForeground,
   nativeWorkspace,
@@ -376,7 +383,18 @@ export function streamPrimaryAgentChat({
       // conversation or invoking an Agent.
       if (clientTurnId) await streamWriter.write(': turn-key\n\n');
       const injectableStream = new InjectableStream();
-      const agentSpec = ctx.agentSpecs.get(slug);
+      // The built-in Station Agent is addressed as `station`, but its runtime
+      // entries are keyed `default` (`runtimeAgentKey`), as
+      // `resolveRuntimeChatAgent` reads its instance. Its hooks and spec must
+      // be looked up the same way: under `station` this turn registered no
+      // approval requester, so every Station-engine turn of that Agent (each
+      // delegate the Station-agent adapter relays here included) was refused
+      // "no approval channel" instead of asking the person.
+      const runtimeSlug = slug === 'station' ? 'default' : slug;
+      const agentSpec =
+        ctx.agentSpecs.get(runtimeSlug) ??
+        builtinStationAgentSpec(slug) ??
+        undefined;
       const elicitation = StreamOrchestrator.createElicitationCallback(
         agentSpec!,
         ctx.toolNameMapping,
@@ -459,7 +477,7 @@ export function streamPrimaryAgentChat({
         );
       }
 
-      const agentHooks = ctx.agentHooksMap.get(slug);
+      const agentHooks = ctx.agentHooksMap.get(runtimeSlug);
       if (agentHooks && operationContext.conversationId) {
         releaseApprovalRequester = agentHooks.registerApprovalRequester(
           operationContext.conversationId,
@@ -967,7 +985,14 @@ export function streamPrimaryAgentChat({
   return stream(c, (streamWriter) => {
     const write = async () => {
       try {
-        return await writeStream(streamWriter);
+        const run = () => writeStream(streamWriter);
+        return await (memoryPitfall
+          ? withMemoryPitfallCheck(
+              memoryPitfall.sessionId,
+              memoryPitfall.check,
+              run,
+            )
+          : run());
       } finally {
         releaseDurableForeground(streamWriter, () =>
           releaseForegroundScopes(nativeForeground, nativeWorkspace),

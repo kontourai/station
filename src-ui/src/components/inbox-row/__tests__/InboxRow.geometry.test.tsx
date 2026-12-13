@@ -22,6 +22,7 @@ import {
   fireEvent,
   render as renderUI,
   screen,
+  within,
 } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import {
@@ -38,7 +39,19 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
-import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
+import {
+  HIT_TARGET_AUDIT,
+  type HitTargetAudit,
+} from '../../../../../tests/helpers/hit-target-audit';
+import {
+  MIN_TOUCH_TARGET_PX,
+  minimumMeasuredSize,
+} from '../../../../../tests/helpers/touch-target';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
 import {
   buildHomeWorkItems,
@@ -56,18 +69,25 @@ import { MobileInboxPanel } from '../../chat-dock/MobileInboxPanel';
 import { snoozeChoices } from '../snooze-presets';
 
 // Scope for Chats now reads Projects through the shared query boundary.
-function render(ui: ReactElement) {
+function render(ui: ReactElement, preview = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return renderUI(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: preview }}
+      >
+        {ui}
+      </ChatWorkspacePreviewContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../../');
 const css = [
   '../../../index.css',
+  '../../control-surfaces.css',
   '../../chat/chat.css',
   '../../ActionOverflowMenu.css',
   '../../DisclosureToggle.css',
@@ -81,6 +101,8 @@ const css = [
   '../../icons/BrandIcon.css',
   '../../icons/ProjectIcon.css',
   '../InboxRow.css',
+  '../ChatRowCorners.css',
+  '../../pull-requests/LinkedPullRequestMark.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -125,7 +147,7 @@ const ITEMS: HomeWorkItem[] = [
   item({
     id: 'idle',
     environmentLabel: 'home-media',
-    receivedAgentMessage: true,
+    receivedAgentMessage: 'From Codex',
   }),
   item({
     id: 'failed',
@@ -160,11 +182,17 @@ function seed() {
   writeSnooze('snoozed', NOW + 3_600_000, NOW);
 }
 
+type RowFixture = {
+  items: HomeWorkItem[];
+  facts: WorkFactsById;
+  preview?: boolean;
+};
+
 /** Pass `accents` to paint the rows' project swatches, `icons` their icons. */
 function panelMarkup(
   accents?: ReadonlyMap<string, string>,
   icons?: ReadonlyMap<string, string>,
-  work = { items: ITEMS, facts: FACTS },
+  work: RowFixture = { items: ITEMS, facts: FACTS },
 ): string {
   seed();
   const { container, unmount } = render(
@@ -182,6 +210,7 @@ function panelMarkup(
       now={NOW}
       workFacts={work.facts}
     />,
+    work.preview,
   );
   // Expand the two collapsed sections the way a user does, so the slim
   // rows are in the measured markup.
@@ -198,7 +227,7 @@ function panelMarkup(
 function sheetMarkup(
   accents?: ReadonlyMap<string, string>,
   icons?: ReadonlyMap<string, string>,
-  work = { items: ITEMS, facts: FACTS },
+  work: RowFixture = { items: ITEMS, facts: FACTS },
   searchVisible = false,
 ): string {
   seed();
@@ -218,6 +247,7 @@ function sheetMarkup(
       now={NOW}
       workFacts={work.facts}
     />,
+    work.preview,
   );
   for (const name of [/^Snoozed/, /^(Settled|Earlier)/]) {
     const toggle = screen.queryByRole('button', { name });
@@ -264,6 +294,213 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
   });
   afterEach(() => cleanup());
 
+  test('Row details survives a storage reload and follows Chats from desktop to phone', () => {
+    const work = [item({ id: 'choice', executionProviders: ['codex'] })];
+    const props = {
+      activeChatSessionId: null,
+      openChatSessionIds: [],
+      onFocusChat: vi.fn(),
+      onOpenConversation: vi.fn(),
+      onOpenSession: vi.fn(),
+      onCloseChat: vi.fn(),
+      now: NOW,
+    };
+    localStorage.clear();
+    deviceSettingsStore.reloadFromStorage();
+    const desktop = (
+      <ChatDockInboxPanel {...props} items={work} onOpenHistory={vi.fn()} />
+    );
+    const closed = render(desktop);
+    expect(screen.queryByRole('button', { name: 'Row details' })).toBeNull();
+    closed.unmount();
+    const open = render(desktop, true);
+    const row = screen.getByTestId('inbox-row');
+    expect(within(row).getByRole('img', { name: 'Codex' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    fireEvent.click(
+      screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: true }),
+    );
+    expect(within(row).queryByRole('img', { name: 'Codex' })).toBeNull();
+    open.unmount();
+    deviceSettingsStore.reloadFromStorage();
+    const phone = render(
+      <MobileInboxPanel
+        {...props}
+        open
+        tasks={work}
+        triggerRef={createRef()}
+        onClose={vi.fn()}
+      />,
+      true,
+    );
+    expect(
+      within(screen.getByTestId('inbox-row')).queryByRole('img', {
+        name: 'Codex',
+      }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: false }),
+    ).toBeTruthy();
+    phone.unmount();
+    deviceSettingsStore.reset('chatRowDetails');
+  });
+
+  test('Chats uses all four corners and reserves one title line on phones', async () => {
+    const branch = 'feature/refined-status';
+    const finished = item({
+      id: 'reference',
+      lifecycleLabel: 'Completed',
+      title:
+        'A long chat title that has enough words to extend past the width of a phone chat row',
+      executionProviders: ['codex'],
+    });
+    const matching = item({ id: 'matching', executionProviders: ['codex'] });
+    const remote = item({
+      id: 'remote',
+      environmentLabel: 'Mac mini',
+      environmentId: 'mac-mini',
+      lifecycleLabel: 'Failed',
+      failureNotice: 'Codex signed out',
+      executionProviders: ['codex'],
+    });
+    const running = item({
+      id: 'active',
+      lifecycleLabel: 'Running',
+      executionProviders: ['codex'],
+    });
+    const reference = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'kontourai', name: 'station' },
+      ref: '278',
+      source: 'explicit',
+      observedAt: new Date(NOW).toISOString(),
+      status: {
+        state: 'current',
+        title: 'Improve the display',
+        pullRequestState: 'MERGED',
+      },
+    } as const;
+    const diffStat = {
+      insertions: 1,
+      deletions: 0,
+      files: 1,
+      baseRef: 'origin/main',
+      observedAt: reference.observedAt,
+    };
+    const work: RowFixture = {
+      items: [finished, matching, remote, running],
+      preview: true,
+      facts: new Map([
+        [
+          finished.id,
+          {
+            pullRequests: [reference],
+            observedWorkspace: { branch, diffStat },
+          },
+        ],
+        [matching.id, { observedWorkspace: { branch: 'main', diffStat } }],
+        [
+          running.id,
+          {
+            activity: {
+              childWorkCount: 2,
+              turnStartedAt: new Date(NOW - 12 * 60_000).toISOString(),
+            },
+          },
+        ],
+      ]),
+    };
+    deviceSettingsStore.reset('chatRowDetails');
+    for (const width of [1440, 390]) {
+      const phone = width === 390;
+      const pg = await browser.newPage({
+        viewport: { width, height: 844 },
+        hasTouch: phone,
+        isMobile: phone,
+      });
+      try {
+        const markup = phone
+          ? sheetMarkup(undefined, undefined, work)
+          : panelMarkup(undefined, undefined, work);
+        for (const theme of ['dark', 'light']) {
+          await pg.setContent(
+            page(markup).replace('data-theme="dark"', `data-theme="${theme}"`),
+          );
+          await settle(pg);
+          const row = pg
+            .getByTestId('inbox-row')
+            .filter({ hasText: finished.title });
+          const box = async (selector: string) => {
+            const result = await row.locator(selector).boundingBox();
+            if (!result) throw new Error(`Missing visible ${selector}`);
+            return result;
+          };
+          const project = await box('.inbox-row__project-line');
+          const status = await box('.chat-row__timing');
+          const title = await box('.inbox-row__title');
+          const differences = await box('.chat-row__differences');
+          const right = await box('.chat-row__right');
+          expect(project.x + project.width).toBeLessThan(status.x);
+          expect(project.y + project.height).toBeLessThanOrEqual(title.y);
+          expect(status.y + status.height).toBeLessThanOrEqual(title.y);
+          expect(title.x).toBeCloseTo(project.x, 0);
+          expect(title.x + title.width).toBeCloseTo(status.x + status.width, 0);
+          expect(title.y + title.height).toBeLessThanOrEqual(differences.y);
+          expect(title.y + title.height).toBeLessThanOrEqual(right.y);
+          expect(differences.x + differences.width).toBeLessThanOrEqual(
+            right.x,
+          );
+          expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
+          expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
+          const remoteDifferences = pg
+            .getByTestId('inbox-row')
+            .filter({ hasText: remote.title })
+            .locator('.chat-row__differences');
+          expect(
+            await remoteDifferences
+              .getByText('Mac mini', { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(
+            await remoteDifferences
+              .getByText('Codex signed out', { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(
+            await pg.getByRole('img', { name: '2 subagents' }).isVisible(),
+          ).toBe(true);
+          expect(
+            await row
+              .locator('.linked-pr-mark__glyph:visible')
+              .evaluate((glyph) => getComputedStyle(glyph).color),
+          ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
+          if (phone) {
+            const measured = await row
+              .locator('.inbox-row__title-text')
+              .evaluate((element) => ({
+                height: element.clientHeight,
+                line: Number.parseFloat(getComputedStyle(element).lineHeight),
+                clipped: element.scrollWidth > element.clientWidth,
+              }));
+            expect(measured.height).toBeLessThanOrEqual(
+              Math.ceil(measured.line),
+            );
+            expect(measured.clipped).toBe(true);
+          }
+          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+          if (evidence)
+            await pg.screenshot({
+              path: `${evidence}/chat-rows-${width}-${theme}.png`,
+            });
+        }
+      } finally {
+        await pg.close();
+      }
+    }
+  });
+
   test('the shared search control and hover actions align without custom input chrome', async () => {
     const artifacts = resolve(REPO_ROOT, '.surface/inbox-chat-polish');
     await mkdir(artifacts, { recursive: true });
@@ -284,7 +521,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           });
           const searchBox = (await search.boundingBox())!;
           expect(searchBox.height).toBeGreaterThanOrEqual(
-            width === 390 ? 44 : 40,
+            minimumMeasuredSize(width === 390 ? 44 : 40),
           );
           expect(searchBox.height).toBeLessThanOrEqual(48);
           if (width === 1440) {
@@ -569,61 +806,68 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('hovering a row changes neither its height nor where its text sits', async () => {
-    const markup = panelMarkup();
-    // The fixture must contain what it claims to measure.
-    expect(markup).toContain('inbox-row--slim');
-    expect(markup).toContain('inbox-row__chips');
-    const pg = await browser.newPage({
-      viewport: { width: 1280, height: 900 },
-    });
-    try {
-      await pg.setContent(page(markup));
-      await settle(pg);
-      const rows = pg.locator('[data-testid="inbox-row"]');
-      expect(await rows.count()).toBe(ITEMS.length);
-      const running = pg.locator('[data-row-key="running"]');
-      expect(await running.locator('.inbox-row__elapsed').count()).toBe(1);
-      expect(await running.locator('.inbox-row__time').count()).toBe(0);
-      const measure = (index: number) =>
-        rows.nth(index).evaluate((row) => {
-          const box = (selector: string) => {
-            const rect = row.querySelector(selector)?.getBoundingClientRect();
-            return rect ? [rect.left, rect.top, rect.width, rect.height] : null;
-          };
-          const actions = row.querySelector('.inbox-row__actions');
-          return {
-            height: row.getBoundingClientRect().height,
-            top: row.getBoundingClientRect().top,
-            title: box('.inbox-row__title'),
-            meta: box('.inbox-row__project-line'),
-            status: box('[data-testid="inbox-row-status"]'),
-            actionsOpacity: actions ? getComputedStyle(actions).opacity : null,
-          };
-        });
-      for (let index = 0; index < ITEMS.length; index += 1) {
-        await pg.mouse.move(1000, 10);
-        const rest = await measure(index);
-        expect(rest.actionsOpacity, 'actions hidden at rest').toBe('0');
-        await rows.nth(index).hover();
-        const hovered = await measure(index);
-        expect(hovered.actionsOpacity, 'actions revealed on hover').toBe('1');
-        expect({ ...hovered, actionsOpacity: null }).toEqual({
-          ...rest,
-          actionsOpacity: null,
-        });
-        // Rows below must not move either.
-        if (index + 1 < ITEMS.length) {
+  test.each([390, 1440])(
+    'hovering a row changes neither its height nor where its text sits at %ipx',
+    async (width) => {
+      const markup = panelMarkup();
+      // The fixture must contain what it claims to measure.
+      expect(markup).toContain('inbox-row--slim');
+      expect(markup).toContain('inbox-row__chips');
+      const pg = await browser.newPage({
+        viewport: { width, height: 900 },
+      });
+      try {
+        await pg.setContent(page(markup));
+        await settle(pg);
+        const rows = pg.locator('[data-testid="inbox-row"]');
+        expect(await rows.count()).toBe(ITEMS.length);
+        const running = pg.locator('[data-row-key="running"]');
+        expect(await running.locator('.inbox-row__elapsed').count()).toBe(1);
+        expect(await running.locator('.inbox-row__time').count()).toBe(0);
+        const measure = (index: number) =>
+          rows.nth(index).evaluate((row) => {
+            const box = (selector: string) => {
+              const rect = row.querySelector(selector)?.getBoundingClientRect();
+              return rect
+                ? [rect.left, rect.top, rect.width, rect.height]
+                : null;
+            };
+            const actions = row.querySelector('.inbox-row__actions');
+            return {
+              height: row.getBoundingClientRect().height,
+              top: row.getBoundingClientRect().top,
+              title: box('.inbox-row__title'),
+              meta: box('.inbox-row__project-line'),
+              status: box('[data-testid="inbox-row-status"]'),
+              actionsOpacity: actions
+                ? getComputedStyle(actions).opacity
+                : null,
+            };
+          });
+        for (let index = 0; index < ITEMS.length; index += 1) {
           await pg.mouse.move(1000, 10);
-          const below = (await measure(index + 1)).top;
+          const rest = await measure(index);
+          expect(rest.actionsOpacity, 'actions hidden at rest').toBe('0');
           await rows.nth(index).hover();
-          expect((await measure(index + 1)).top).toBe(below);
+          const hovered = await measure(index);
+          expect(hovered.actionsOpacity, 'actions revealed on hover').toBe('1');
+          expect({ ...hovered, actionsOpacity: null }).toEqual({
+            ...rest,
+            actionsOpacity: null,
+          });
+          // Rows below must not move either.
+          if (index + 1 < ITEMS.length) {
+            await pg.mouse.move(1000, 10);
+            const below = (await measure(index + 1)).top;
+            await rows.nth(index).hover();
+            expect((await measure(index + 1)).top).toBe(below);
+          }
         }
+      } finally {
+        await pg.close();
       }
-    } finally {
-      await pg.close();
-    }
-  });
+    },
+  );
 
   test('both Inbox hosts paint the project accent without changing row height', async () => {
     const accent = 'rgb(20, 100, 180)';
@@ -788,71 +1032,266 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('a revealed action is a 44px-tall target that stays inside its own row', async () => {
+  test.each([
+    { width: 320, theme: 'dark' },
+    { width: 320, theme: 'light' },
+    { width: 390, theme: 'dark' },
+    { width: 390, theme: 'light' },
+    { width: 1440, theme: 'dark' },
+    { width: 1440, theme: 'light' },
+  ])(
+    'revealed actions meet the target floor and stay inside their row at $width in $theme',
+    async ({ width, theme }) => {
+      const items = [
+        ...ITEMS,
+        item({
+          id: 'server-draft',
+          kind: 'orchestration',
+          kindLabel: 'Session',
+          lifecycleLabel: 'Draft',
+          orchestrationThreadId: 'server-draft',
+          chatSessionId: undefined,
+        }),
+      ];
+      const pg = await browser.newPage({
+        viewport: { width, height: 900 },
+      });
+      try {
+        await pg.setContent(
+          page(
+            panelMarkup(undefined, undefined, { items, facts: FACTS }),
+          ).replace('data-theme="dark"', `data-theme="${theme}"`),
+        );
+        await settle(pg);
+        const rows = pg.locator('[data-testid="inbox-row"]');
+        const count = await rows.count();
+        let cards = 0;
+        let adjacentActionRows = 0;
+        for (let index = 0; index < count; index += 1) {
+          const row = rows.nth(index);
+          await row.hover();
+          const measured = await row.evaluate((element) => {
+            const rowBox = element.getBoundingClientRect();
+            return {
+              slim: element.classList.contains('inbox-row--slim'),
+              rowTop: rowBox.top,
+              rowBottom: rowBox.bottom,
+              rowLeft: rowBox.left,
+              rowRight: rowBox.right,
+              targets: [...element.querySelectorAll('.inbox-row__action')].map(
+                (action) => {
+                  const rect = action.getBoundingClientRect();
+                  const after = getComputedStyle(action, '::after');
+                  const top = rect.top + Number.parseFloat(after.top);
+                  const height = Number.parseFloat(after.height);
+                  const left = rect.left + Number.parseFloat(after.left);
+                  const right = rect.right - Number.parseFloat(after.right);
+                  return {
+                    label: action.getAttribute('aria-label'),
+                    top,
+                    bottom: top + height,
+                    height,
+                    left,
+                    right,
+                    edgeHits: [left + 1, right - 1].map((horizontal) => {
+                      const hit = document.elementFromPoint(
+                        horizontal,
+                        top + height / 2,
+                      );
+                      return hit !== null && action.contains(hit);
+                    }),
+                  };
+                },
+              ),
+            };
+          });
+          // The row's one ⋯ menu, and a Draft's in-place Discard beside it.
+          expect(measured.targets.length).toBeGreaterThanOrEqual(1);
+          if (measured.targets.length > 1) adjacentActionRows += 1;
+          for (const [position, target] of measured.targets.entries()) {
+            // Inside the row's own box: never the row above or below.
+            expect(target.top, `${target.label} top`).toBeGreaterThanOrEqual(
+              measured.rowTop - 0.01,
+            );
+            expect(target.bottom, `${target.label} bottom`).toBeLessThanOrEqual(
+              measured.rowBottom + 0.01,
+            );
+            expect(target.left, `${target.label} left`).toBeGreaterThanOrEqual(
+              measured.rowLeft - 0.01,
+            );
+            expect(target.right, `${target.label} right`).toBeLessThanOrEqual(
+              measured.rowRight + 0.01,
+            );
+            expect(target.edgeHits, `${target.label} hit edges`).toEqual([
+              true,
+              true,
+            ]);
+            if (!measured.slim) {
+              expect(target.height, `${target.label}`).toBeGreaterThanOrEqual(
+                MIN_TOUCH_TARGET_PX,
+              );
+              if (width === 320 || width === 390) {
+                expect(
+                  target.right - target.left,
+                  `${target.label} width`,
+                ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              }
+            }
+            if (position > 0) {
+              expect(target.left).toBeGreaterThanOrEqual(
+                measured.targets[position - 1].right - 0.01,
+              );
+            }
+          }
+          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+          if (evidence && (index === 0 || measured.targets.length > 1)) {
+            const subject =
+              measured.targets.length > 1 ? 'draft-actions' : 'actions';
+            await pg.screenshot({
+              path: `${evidence}/inbox-hover-${subject}-${width}-${theme}.png`,
+            });
+          }
+          if (!measured.slim) cards += 1;
+        }
+        expect(cards).toBeGreaterThanOrEqual(4);
+        expect(adjacentActionRows).toBeGreaterThanOrEqual(1);
+      } finally {
+        await pg.close();
+      }
+    },
+  );
+
+  test.each([320, 360, 390, 412])(
+    'on a %ipx window a card row’s ⋯ action is a 44px target in both directions, by the Gallery’s own audit',
+    async (width) => {
+      const pg = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+        await settle(pg);
+        const audit = (await pg.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        // The anti-inert guard: the audit saw the rows' ⋯ actions at all.
+        const actions = await pg
+          .locator(
+            '[data-testid="inbox-row"]:not(.inbox-row--slim) .inbox-row__action',
+          )
+          .count();
+        expect(actions).toBeGreaterThanOrEqual(4);
+        // Slim rows (Snoozed, Earlier) are 30px lines by design.
+        const small = audit.smallTargets.filter(
+          (target) =>
+            target.anchor.includes('chat-dock-inbox__row-action') &&
+            !/^(snoozed|earlier)/.test(
+              target.name.replace(/^Actions for /, ''),
+            ),
+        );
+        expect(small).toEqual([]);
+      } finally {
+        await pg.close();
+      }
+    },
+  );
+
+  test.each([320, 360, 390, 412])(
+    'on a %ipx window the widened ⋯ never covers the end of the row title',
+    async (width) => {
+      const pg = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+        await settle(pg);
+        const rows = pg.locator(
+          '[data-testid="inbox-row"].inbox-row--has-actions:not(.inbox-row--slim)',
+        );
+        const count = await rows.count();
+        expect(count).toBeGreaterThanOrEqual(4);
+        for (let index = 0; index < count; index += 1) {
+          const row = rows.nth(index);
+          // Home's Recent work shows only a short time here ("2m"), which is
+          // when this column is narrowest and the ⋯ reaches furthest left.
+          await row.evaluate((element) => {
+            for (const extra of element.querySelectorAll(
+              '.inbox-row__status-column :is(.inbox-row__status, .inbox-row__elapsed)',
+            ))
+              extra.remove();
+            const time = element.querySelector('.inbox-row__time');
+            if (time) time.textContent = '2m';
+          });
+          await row.hover();
+          const measured = await row.evaluate((element) => ({
+            titleRight: element
+              .querySelector('.inbox-row__title')!
+              .getBoundingClientRect().right,
+            actionLeft: element
+              .querySelector('.inbox-row__action')!
+              .getBoundingClientRect().left,
+          }));
+          // The title's box ends before the ⋯ begins, so it ellipsizes clear
+          // of it rather than being cut mid-word underneath.
+          expect(measured.titleRight).toBeLessThanOrEqual(
+            measured.actionLeft + 0.01,
+          );
+        }
+      } finally {
+        await pg.close();
+      }
+    },
+  );
+
+  test('on a wide window, reserving the ⋯ width changes no row title', async () => {
     const pg = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
     try {
-      await pg.setContent(page(panelMarkup()));
+      await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
       await settle(pg);
-      const rows = pg.locator('[data-testid="inbox-row"]');
-      const count = await rows.count();
-      let cards = 0;
-      for (let index = 0; index < count; index += 1) {
-        const row = rows.nth(index);
-        await row.hover();
-        const measured = await row.evaluate((element) => {
-          const rowBox = element.getBoundingClientRect();
-          return {
-            slim: element.classList.contains('inbox-row--slim'),
-            rowTop: rowBox.top,
-            rowBottom: rowBox.bottom,
-            targets: [...element.querySelectorAll('.inbox-row__action')].map(
-              (action) => {
-                const rect = action.getBoundingClientRect();
-                const after = getComputedStyle(action, '::after');
-                const top = rect.top + Number.parseFloat(after.top);
-                const height = Number.parseFloat(after.height);
-                return {
-                  label: action.getAttribute('aria-label'),
-                  top,
-                  bottom: top + height,
-                  height,
-                  left: rect.left + Number.parseFloat(after.left),
-                  right: rect.right - Number.parseFloat(after.right),
-                };
-              },
-            ),
-          };
-        });
-        // The row's one ⋯ menu, and a Draft's in-place Discard beside it.
-        expect(measured.targets.length).toBeGreaterThanOrEqual(1);
-        for (const [position, target] of measured.targets.entries()) {
-          // Inside the row's own box: never the row above or below.
-          expect(target.top, `${target.label} top`).toBeGreaterThanOrEqual(
-            measured.rowTop - 0.01,
+      const widths = () =>
+        pg
+          .locator(
+            '[data-testid="inbox-row"].inbox-row--has-actions .inbox-row__title',
+          )
+          .evaluateAll((titles) =>
+            titles.map((title) => title.getBoundingClientRect().width),
           );
-          expect(target.bottom, `${target.label} bottom`).toBeLessThanOrEqual(
-            measured.rowBottom + 0.01,
-          );
-          if (!measured.slim) {
-            expect(target.height, `${target.label}`).toBeGreaterThanOrEqual(
-              MIN_TOUCH_TARGET_PX,
-            );
-          }
-          if (position > 0) {
-            expect(target.left).toBeGreaterThanOrEqual(
-              measured.targets[position - 1].right - 0.01,
-            );
-          }
-        }
-        if (!measured.slim) cards += 1;
-      }
-      expect(cards).toBeGreaterThanOrEqual(4);
+      const reserved = await widths();
+      expect(reserved.length).toBeGreaterThanOrEqual(4);
+      await pg.addStyleTag({
+        content:
+          '.inbox-row--has-actions .inbox-row__status-column { min-inline-size: 0 !important; }',
+      });
+      expect(await widths()).toEqual(reserved);
     } finally {
       await pg.close();
     }
   });
+
+  test.each([320, 360, 390, 412])(
+    'on a %ipx window a card row’s ⋯ action is a 44px target in both directions, by the Gallery’s own audit',
+    async (width) => {
+      const pg = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
+        await settle(pg);
+        const audit = (await pg.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        // The anti-inert guard: the audit saw the rows' ⋯ actions at all.
+        const actions = await pg
+          .locator(
+            '[data-testid="inbox-row"]:not(.inbox-row--slim) .inbox-row__action',
+          )
+          .count();
+        expect(actions).toBeGreaterThanOrEqual(4);
+        // Slim rows (Snoozed, Earlier) are 30px lines by design.
+        const small = audit.smallTargets.filter(
+          (target) =>
+            target.anchor.includes('chat-dock-inbox__row-action') &&
+            !/^(snoozed|earlier)/.test(
+              target.name.replace(/^Actions for /, ''),
+            ),
+        );
+        expect(small).toEqual([]);
+      } finally {
+        await pg.close();
+      }
+    },
+  );
 
   test('hit-testing just outside a hovered row never lands on that row’s actions', async () => {
     const pg = await browser.newPage({
@@ -994,7 +1433,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       // Details plus at most one more target, on every row.
       expect(row.targets, `${row.key} targets`).toBeLessThanOrEqual(2);
       expect(row.title, `${row.key} title width`).toBeGreaterThanOrEqual(
-        minimumTitleWidth,
+        minimumMeasuredSize(minimumTitleWidth),
       );
     }
     return rows;
@@ -1029,7 +1468,9 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             .boundingBox())!;
           expect(rect.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
           expect(rect.x + rect.width).toBeLessThanOrEqual(width);
-          expect(title.width).toBeGreaterThanOrEqual(minimumTitleWidth);
+          expect(title.width).toBeGreaterThanOrEqual(
+            minimumMeasuredSize(minimumTitleWidth),
+          );
           expect(title.x + title.width).toBeLessThanOrEqual(clock.x);
           expect(
             await open.evaluate((el) => {

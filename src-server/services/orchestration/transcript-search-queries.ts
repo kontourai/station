@@ -39,6 +39,7 @@ export function queryTranscriptMessages(
   turnId?: string;
   role: 'user' | 'assistant';
   content: string;
+  title?: string;
   createdAt: string;
   agentSlug?: string;
   projectSlug?: string;
@@ -92,6 +93,7 @@ export function queryTranscriptMessages(
                 ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${column('s.content', 131072)} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
+                ${column('h.title', 1024)} AS title,
                 ${overflow} AS oversized,
                 ${column(turnAnchor)} AS turn_anchor_id
            FROM orchestration_message_search_v3 s
@@ -127,6 +129,7 @@ export function queryTranscriptMessages(
     turn_id: string | null;
     role: 'user' | 'assistant';
     content: string;
+    title: string | null;
     created_at: string;
     agent_slug: string | null;
     project_slug: string | null;
@@ -146,6 +149,7 @@ export function queryTranscriptMessages(
     ...(row.turn_id ? { turnId: row.turn_id } : {}),
     role: row.role,
     content: row.content,
+    ...(row.title ? { title: row.title } : {}),
     createdAt: row.created_at,
     ...(row.agent_slug ? { agentSlug: row.agent_slug } : {}),
     ...(row.project_slug ? { projectSlug: row.project_slug } : {}),
@@ -256,12 +260,24 @@ export function queryTranscriptMessage(
   };
 }
 
+const SESSION_OWNER_VALUE = "json_extract(payload, '$.metadata.userId')";
+const SESSION_OWNER_FROM_SQL = `FROM orchestration_events
+         WHERE thread_id = ?1
+           AND json_valid(payload)
+           AND ${SESSION_OWNER_VALUE} IS NOT NULL
+           AND json_type(payload, '$.metadata.userId') = 'text'
+           AND method IN ('session.started', 'session.configured')
+         ORDER BY created_at DESC, sequence DESC
+         LIMIT 1`;
+
+export const SESSION_OWNER_SQL = `SELECT ${SESSION_OWNER_VALUE} ${SESSION_OWNER_FROM_SQL}`;
+
 export function querySessionOwner(
   db: TranscriptQueryDatabase,
   threadId: string,
   bounded = false,
 ): string | undefined {
-  const owner = "json_extract(payload, '$.metadata.userId')";
+  const owner = SESSION_OWNER_VALUE;
   const selected = bounded
     ? `CASE WHEN length(CAST(${owner} AS BLOB)) <= 256 THEN ${owner} END`
     : owner;
@@ -270,15 +286,7 @@ export function querySessionOwner(
     : '';
   const row = db
     .prepare(
-      `SELECT ${selected} AS user_id${overflow}
-         FROM orchestration_events
-         WHERE thread_id = ?
-           AND json_valid(payload)
-           AND json_extract(payload, '$.metadata.userId') IS NOT NULL
-           AND json_type(payload, '$.metadata.userId') = 'text'
-           AND method IN ('session.started', 'session.configured')
-         ORDER BY created_at DESC, sequence DESC
-         LIMIT 1`,
+      `SELECT ${selected} AS user_id${overflow} ${SESSION_OWNER_FROM_SQL}`,
     )
     .get(threadId) as { user_id?: unknown; oversized?: number } | undefined;
   if (bounded && row?.oversized)

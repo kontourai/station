@@ -6,12 +6,13 @@ import {
   listConversationTerminalRuns,
   type TerminalRun,
 } from '@kontourai/station-sdk';
-import { Badge, type SemanticTone } from '@kontourai/ui/react';
+import type { SemanticTone } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { TerminalGlyph } from '../icons/Glyph';
+import { StatusChip } from '../StatusChip';
 import './AgentScheduleNotes.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { ScheduleCardActions } from './ScheduleCardActions';
@@ -20,7 +21,7 @@ function endedRun(run: TerminalRun): boolean {
   return run.state === 'exited' || run.state === 'failed';
 }
 
-/** How an approved run ended, as a badge. */
+/** How an approved run ended, as a chip. */
 function runOutcome(run: TerminalRun): { value: string; tone: SemanticTone } {
   if (run.state === 'failed') return { value: 'Failed', tone: 'negative' };
   return typeof run.exitCode === 'number'
@@ -29,6 +30,11 @@ function runOutcome(run: TerminalRun): { value: string; tone: SemanticTone } {
         tone: run.exitCode === 0 ? 'positive' : 'negative',
       }
     : { value: 'Ended', tone: 'neutral' };
+}
+
+function RunOutcomeChip({ run }: { run: TerminalRun }) {
+  const { tone, value } = runOutcome(run);
+  return <StatusChip tone={tone}>{value}</StatusChip>;
 }
 
 /** While a run waits or runs, the chat reads it again this often. */
@@ -178,7 +184,7 @@ export function TerminalRunNotes({
                 )}
               </span>
               {endedRun(run) ? (
-                <Badge {...runOutcome(run)} />
+                <RunOutcomeChip run={run} />
               ) : run.terminalId ? (
                 <Button
                   size="sm"

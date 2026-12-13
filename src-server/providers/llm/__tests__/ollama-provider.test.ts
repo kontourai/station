@@ -291,6 +291,39 @@ describe('OllamaLLMProvider', () => {
     }
   });
 
+  test('keeps the size on disk Ollama reports for each model, and leaves it out when it reports none', async () => {
+    const fetchMock = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
+      if (String(input).endsWith('/api/tags')) {
+        return new Response(
+          JSON.stringify({
+            models: [
+              { name: 'qwen3:30b', size: 18_556_700_000 },
+              { name: 'llama3.2' },
+              { name: 'broken', size: -1 },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      throw new Error('unexpected fetch');
+    });
+    const originalFetch = global.fetch;
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      const provider = new OllamaLLMProvider({ baseUrl: 'http://ollama.test' });
+      const catalog = await provider.listModelCatalog({
+        skipCapabilityEnrichment: true,
+      });
+      expect(catalog.models).toEqual([
+        { id: 'qwen3:30b', name: 'qwen3:30b', sizeBytes: 18_556_700_000 },
+        { id: 'llama3.2', name: 'llama3.2' },
+        { id: 'broken', name: 'broken' },
+      ]);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   // archive#1430 review, L-3: the ONE timing test proving the H-1 invariant
   // holds — this is the assertion that was previously missing, and it fails
   // under the original 900ms-budget/800ms-timeout pair (see the fault

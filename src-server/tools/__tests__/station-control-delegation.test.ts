@@ -1,10 +1,21 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { agentId, engineId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
-import { PORTABLE_EXECUTION_CONSENT_METADATA_KEY } from '@kontourai/station-contracts/provider';
+import {
+  PORTABLE_EXECUTION_CONSENT_METADATA_KEY,
+  PROVIDER_SESSION_START_FAILED_CODE,
+} from '@kontourai/station-contracts/provider';
+import { RESOURCE_ENGINE_START_CANCELLED_CODE } from '@kontourai/station-contracts/provider-failure';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -17,6 +28,8 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type {
@@ -24,12 +37,21 @@ import type {
   ProviderAdapterShape,
   ProviderSessionStartInput,
 } from '../../providers/adapter-shape.js';
+import { SessionStartRefusedError } from '../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../providers/sessions/async-event-queue.js';
+import { createOrchestrationRoutes } from '../../routes/orchestration/orchestration.js';
+import { createStationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
+import { delegationGrantSettingsSchema } from '../../security/confinement/delegation-grants.js';
+import { bindStationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import { createRuntimeResourcePostureController } from '../../services/infra/resource-posture.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { ForegroundInvocationAdmission } from '../../services/orchestration/foreground-invocation-admission.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ReceiverExecutionRefusal } from '../../services/projects/project-contribution-service.js';
+
+import { SpawnGitCommandRunner } from '../../services/projects/worktree-provisioning-service.js';
+import { execGit } from '../../utils/git-exec.js';
 
 /**
  * #2377 slice C2b: another Station is reached only through the one remote
@@ -89,6 +111,8 @@ vi.mock('../station-control-delegation.js', async (importOriginal) => {
       input: Parameters<typeof actual.delegateTask>[0],
       service?: never,
       r?: Remote,
+      readGrants?: Parameters<typeof actual.delegateTask>[3],
+      operatorOnlyAgent?: Parameters<typeof actual.delegateTask>[4],
     ) =>
       actual.delegateTask(
         {
@@ -103,6 +127,8 @@ vi.mock('../station-control-delegation.js', async (importOriginal) => {
         },
         service,
         r ?? remote,
+        readGrants,
+        operatorOnlyAgent,
       ),
     executeExecutionTargetMessage: (
       input: never,
@@ -471,6 +497,7 @@ function localDelegatedTaskService(
       method: 'request.opened',
       requestId: 'request-alpha',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions({ includeCancel: true }),
     },
   ];
   const detail = { session, events };
@@ -630,6 +657,80 @@ function installRemoteStationFetch(
   });
 }
 
+const delegatedWorktreeTarget = {
+  target: {
+    ...currentTarget(),
+    workspace: { kind: 'project' as const, projectSlug: 'workspace' },
+  },
+};
+
+async function worktreeExecutionFixture(
+  resourcePosture?: ReturnType<typeof createRuntimeResourcePostureController>,
+) {
+  const root = realpathSync(makeTempDir('delegate-worktree-'));
+  const repo = join(root, 'repo');
+  mkdirSync(repo);
+  const git = async (...args: string[]) =>
+    (await execGit(args, { cwd: repo })).stdout;
+  await git('init', '--quiet');
+  await git(
+    '-c',
+    'user.name=Station Test',
+    '-c',
+    'user.email=test@example.com',
+    'commit',
+    '--allow-empty',
+    '-m',
+    'base',
+  );
+  const head = await git('rev-parse', 'HEAD');
+  const status = await git('status', '--porcelain');
+  installCurrentStationFetch(repo);
+  const adapter = new ContinuationFakeAdapter('station-agent');
+  const eventStore = new EventStore(join(root, 'orchestration.sqlite'));
+  const service = new OrchestrationService({
+    adapterRegistry: {
+      register() {},
+      get: (provider) => (provider === adapter.provider ? adapter : undefined),
+      list: () => [adapter],
+    },
+    eventBus: new EventBus(),
+    eventStore,
+    resourcePosture,
+    listProjects: () => [{ slug: 'workspace', workingDirectory: repo }],
+    resolveStationDefaultWorkspaceIsolation: async () => 'worktree',
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  });
+  service.initialize();
+  return { root, repo, git, head, status, adapter, service, eventStore };
+}
+
+async function delegatedWorktreeRoutes(
+  service: OrchestrationService,
+  scope?: ReturnType<typeof createStationControlDispatchScope>,
+) {
+  const { delegateTask } = await import('../station-control-delegation.js');
+  return createOrchestrationRoutes(service, {
+    eventBus: new EventBus(),
+    logger: { debug: vi.fn() },
+    getUserId: () => 'worktree-owner',
+    delegateTask: (input) => delegateTask(input, service),
+    ...(scope ? { stationControlDispatchScope: scope } : {}),
+  });
+}
+
+function requestDelegatedWorktree(app: Pick<Hono, 'request'>) {
+  return app.request('/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...delegatedWorktreeTarget,
+      prompt: 'Run in an isolated checkout',
+      clientTurnId: 'delegate-worktree',
+    }),
+  });
+}
+
 describe('Station Control canonical Environment + Agent execution', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
@@ -641,7 +742,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
     fetchMock.mockReset();
   });
 
-  test('discovers only ready receiver model connections for the Station engine', async () => {
+  test('discovers only ready receiver providers for the Station engine', async () => {
     installRemoteStationFetch(
       '/api/orchestration/delegations',
       {},
@@ -993,46 +1094,390 @@ describe('Station Control canonical Environment + Agent execution', () => {
     });
   });
 
-  test.each(['shared', 'worktree'] as const)(
-    'persists the resolved %s Project isolation at delegated creation',
-    async (mode) => {
-      installCurrentStationFetch();
-      const original = fetchMock.getMockImplementation()!;
-      fetchMock.mockImplementation(async (input, init) =>
-        String(input) === `${CURRENT_API}/api/projects/workspace`
-          ? json({
-              success: true,
-              data: {
-                workingDirectory: '/tmp/workspace',
-                defaultWorkspaceIsolation: mode,
-              },
-            })
-          : original(input, init),
-      );
-      const service = localService();
-      const { delegateTask } = await import('../station-control-delegation.js');
-      await delegateTask(
-        {
-          prompt: 'Retain the resolved Project policy',
-          target: {
-            ...currentTarget(),
-            workspace: { kind: 'project', projectSlug: 'workspace' },
-          },
+  test('persists shared Project isolation at delegated creation', async () => {
+    const mode = 'shared';
+    installCurrentStationFetch();
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input) === `${CURRENT_API}/api/projects/workspace`
+        ? json({
+            success: true,
+            data: {
+              workingDirectory: '/tmp/workspace',
+              defaultWorkspaceIsolation: mode,
+            },
+          })
+        : original(input, init),
+    );
+    const service = localService();
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await delegateTask(
+      {
+        prompt: 'Retain the resolved Project policy',
+        target: {
+          ...currentTarget(),
+          workspace: { kind: 'project', projectSlug: 'workspace' },
         },
-        service as never,
-      );
-      expect(service.sessionCommands.execute).toHaveBeenCalledWith(
-        expect.objectContaining({
-          input: expect.objectContaining({
+      },
+      service as never,
+    );
+    expect(service.sessionCommands.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          workspaceIsolation: expect.objectContaining({ mode }),
+          metadata: expect.objectContaining({
+            projectSlug: 'workspace',
             workspaceIsolation: expect.objectContaining({ mode }),
-            metadata: expect.objectContaining({
-              projectSlug: 'workspace',
-              workspaceIsolation: expect.objectContaining({ mode }),
-            }),
           }),
         }),
-        expect.anything(),
+      }),
+      expect.anything(),
+    );
+  });
+
+  test('starts a delegated child in its own Git worktree', async () => {
+    const { repo, git, head, status, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      const { delegateTask } = await import('../station-control-delegation.js');
+      const recheck = vi.fn((directory: string | undefined) => {
+        expect(directory).toBe(repo);
+        return repo;
+      });
+      const handle = await delegateTask(
+        {
+          prompt: 'Run in an isolated checkout',
+          dispatchCwdAdmission: { recheck },
+          ...delegatedWorktreeTarget,
+        },
+        service,
       );
+
+      expect(adapter.startSession).toHaveBeenCalledTimes(1);
+      const start = adapter.startSession.mock.calls[0]![0];
+      expect(start.threadId).toBe(handle.taskId);
+      expect(start.cwd).toBeDefined();
+      expect(start.cwd).not.toBe(repo);
+      expect(start.metadata?.dispatchCanonicalCwd).toBe(start.cwd);
+      expect(start.metadata?.worktree).toMatchObject({
+        path: start.cwd,
+        baseCommit: head.trim(),
+      });
+      expect(
+        (
+          await execGit(['rev-parse', '--show-toplevel'], { cwd: start.cwd })
+        ).stdout.trim(),
+      ).toBe(start.cwd);
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test.each(['during provisioning', 'after start preparation'] as const)(
+    'refuses a scoped delegated start when the Project is repointed %s',
+    async (stage) => {
+      const resourcePosture = createRuntimeResourcePostureController();
+      const { root, repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture(resourcePosture);
+      let projectDirectory = repo;
+      const replacement = join(root, 'replacement');
+      mkdirSync(replacement);
+      await execGit(['init', '--quiet'], { cwd: replacement });
+      const scope = createStationControlDispatchScope({
+        resolveRecord: () => undefined,
+        sessionOwnerId: () => undefined,
+        sessionExists: () => false,
+        sessionRunsHost: () => false,
+        conversationThreads: () => [],
+        conversationSessionIds: () => [],
+        defaultSessionDirectory: () => undefined,
+        projectIdForSlug: (slug) =>
+          slug === 'workspace' ? 'project-id' : undefined,
+        projectDirectories: () => [
+          {
+            id: 'project-id',
+            slug: 'workspace',
+            workingDirectory: projectDirectory,
+          },
+        ],
+        sessionCwd: () => undefined,
+        ownerMay: (ownerId, projectId) =>
+          ownerId === 'worktree-owner' && projectId === 'project-id',
+      });
+      const run = SpawnGitCommandRunner.prototype.run;
+      const provision = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (
+            stage === 'during provisioning' &&
+            args.includes('worktree') &&
+            args.includes('add')
+          )
+            projectDirectory = replacement;
+          return result;
+        });
+      const reserve = resourcePosture.reserveEngineStart.bind(resourcePosture);
+      const engineAdmission = vi
+        .spyOn(resourcePosture, 'reserveEngineStart')
+        .mockImplementation(() => {
+          if (stage === 'after start preparation')
+            projectDirectory = replacement;
+          return reserve();
+        });
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const app = new Hono();
+        app.use('*', async (c, next) => {
+          bindStationControlRequestAuthority(c.req.raw, {
+            kind: 'caller',
+            caller: {
+              sessionId: 'parent-session',
+              assurance: 'delegated-custody',
+              localProjectId: 'project-id',
+              projectIdSource: 'session-record',
+              principal: {
+                id: 'worktree-owner',
+                source: 'session-owner',
+                elevationEligible: true,
+              },
+            },
+            boundOperator: false,
+          });
+          await next();
+        });
+        app.route('/', await delegatedWorktreeRoutes(service, scope));
+
+        const response = await requestDelegatedWorktree(app);
+
+        expect(projectDirectory).toBe(replacement);
+        expect(response.status, await response.clone().text()).toBe(403);
+        expect(await response.json()).toMatchObject({
+          success: false,
+          code: 'station_control_out_of_scope',
+        });
+        expect(adapter.startSession).not.toHaveBeenCalled();
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
+      } finally {
+        engineAdmission.mockRestore();
+        provision.mockRestore();
+        await service.shutdown();
+        eventStore.close();
+      }
+    },
+  );
+
+  test('returns worktree_unavailable after provisioning fails without touching the base checkout', async () => {
+    const { repo, git, head, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      writeFileSync(join(repo, 'operator-edit'), 'preserve this');
+      const status = await git('status', '--porcelain');
+      const response = await requestDelegatedWorktree(
+        await delegatedWorktreeRoutes(service),
+      );
+
+      expect(response.status, await response.clone().text()).toBe(409);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        code: 'worktree_unavailable',
+        error: expect.stringContaining('dirty repository'),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('refuses a Task room start on a worktree-isolated Project', async () => {
+    const { adapter, service, eventStore, git } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const { delegateTask } = await import('../station-control-delegation.js');
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Work on this Task',
+            taskRoomInvocationAdmission: {
+              roomBinding: { projectId: 'project-id', taskId: 'room-task' },
+              recheck: async () => {},
+            },
+          },
+          service,
+        ),
+      ).rejects.toMatchObject({
+        code: 'worktree_unavailable',
+        message: expect.stringContaining(
+          'Task-room starts cannot provision a worktree',
+        ),
+      });
+      expect(adapter.startSession).not.toHaveBeenCalled();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('removes the delegated worktree on definite adapter refusal', async () => {
+    const { git, head, status, adapter, service, eventStore } =
+      await worktreeExecutionFixture();
+    try {
+      const worktrees = await git('worktree', 'list', '--porcelain');
+      const branches = await git('branch', '--list');
+      const { delegateTask } = await import('../station-control-delegation.js');
+
+      adapter.startSession.mockRejectedValueOnce(
+        new SessionStartRefusedError(
+          'Adapter declined the start',
+          PROVIDER_SESSION_START_FAILED_CODE,
+        ),
+      );
+      await expect(
+        delegateTask(
+          {
+            ...delegatedWorktreeTarget,
+            prompt: 'Run in an isolated checkout',
+          },
+          service,
+        ),
+      ).rejects.toThrow(/Adapter declined|engine/i);
+
+      expect(adapter.startSession).toHaveBeenCalledOnce();
+      expect(adapter.sendTurn).not.toHaveBeenCalled();
+      expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+      expect(await git('branch', '--list')).toBe(branches);
+      expect(await git('rev-parse', 'HEAD')).toBe(head);
+      expect(await git('status', '--porcelain')).toBe(status);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test.each(['foreground', 'delegated'] as const)(
+    'Stop during %s worktree provisioning cancels the start and a later message starts in isolation',
+    async (kind) => {
+      const { repo, git, head, status, adapter, service, eventStore } =
+        await worktreeExecutionFixture();
+      let checkoutEntered!: (path: string) => void;
+      const entered = new Promise<string>((resolve) => {
+        checkoutEntered = resolve;
+      });
+      let proceed!: () => void;
+      const continueGit = new Promise<void>((resolve) => {
+        proceed = resolve;
+      });
+      const run = SpawnGitCommandRunner.prototype.run;
+      const paused = vi
+        .spyOn(SpawnGitCommandRunner.prototype, 'run')
+        .mockImplementation(async function (
+          this: SpawnGitCommandRunner,
+          args,
+          options,
+        ) {
+          const result = await run.call(this, args, options);
+          if (args.includes('worktree') && args.includes('add')) {
+            checkoutEntered(args.at(-2)!);
+            await continueGit;
+          }
+          return result;
+        });
+      try {
+        const worktrees = await git('worktree', 'list', '--porcelain');
+        const branches = await git('branch', '--list');
+        const { delegateTask, executeExecutionTargetMessage } = await import(
+          '../station-control-delegation.js'
+        );
+        const input = {
+          ...delegatedWorktreeTarget,
+          userId: 'worktree-owner',
+          conversationId: 'conversation:worktree-stop',
+          message: 'Stop this start',
+          clientTurnId: 'stop-during-provisioning',
+        };
+        const sessionId =
+          kind === 'delegated'
+            ? 'task:11111111-1111-4111-8111-111111111111'
+            : input.conversationId;
+        const send = (clientTurnId: string) =>
+          kind === 'delegated'
+            ? delegateTask(
+                {
+                  ...delegatedWorktreeTarget,
+                  userId: input.userId,
+                  sessionId,
+                  prompt: input.message,
+                  clientTurnId,
+                },
+                service,
+              )
+            : executeExecutionTargetMessage(
+                { ...input, clientTurnId },
+                service,
+              );
+        const start = send(input.clientTurnId);
+        const rejected = expect(start).rejects.toMatchObject({
+          code: RESOURCE_ENGINE_START_CANCELLED_CODE,
+        });
+        const path = await Promise.race([
+          entered,
+          start.then(() => {
+            throw new Error('Start completed without pausing Git checkout.');
+          }),
+        ]);
+        expect(existsSync(path)).toBe(true);
+
+        const stopped = await service.dispatchWithReceipt(
+          {
+            type: 'interruptTurn',
+            threadId: sessionId,
+            clientTurnId: input.clientTurnId,
+          },
+          { userId: input.userId, personStop: true },
+        );
+        expect(stopped.result).toMatchObject({ outcome: 'pending-turn-start' });
+        proceed();
+        await rejected;
+
+        expect(adapter.startSession).not.toHaveBeenCalled();
+        expect(adapter.sendTurn).not.toHaveBeenCalled();
+        expect(existsSync(path)).toBe(false);
+        expect(await git('worktree', 'list', '--porcelain')).toBe(worktrees);
+        expect(await git('branch', '--list')).toBe(branches);
+        expect(await git('rev-parse', 'HEAD')).toBe(head);
+        expect(await git('status', '--porcelain')).toBe(status);
+
+        await send('after-stop');
+        expect(adapter.startSession).toHaveBeenCalledTimes(1);
+        expect(adapter.startSession.mock.calls[0]![0].cwd).toBe(path);
+        expect(path).not.toBe(repo);
+        expect(adapter.sendTurn).toHaveBeenCalledTimes(1);
+      } finally {
+        proceed();
+        paused.mockRestore();
+        await service.shutdown();
+        eventStore.close();
+      }
     },
   );
 
@@ -1126,6 +1571,94 @@ describe('Station Control canonical Environment + Agent execution', () => {
       ),
     ).rejects.toThrow('binding missing');
     expect(service.startSessionInternal).not.toHaveBeenCalled();
+  });
+
+  test('a matching standing grant reaches a direct child and the grandchild stays at the floor', async () => {
+    installCurrentStationFetch('/tmp/workspace');
+    const fallback = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === `${CURRENT_API}/api/agents/reviewer`) {
+        return json({
+          success: true,
+          data: {
+            slug: 'reviewer',
+            available: true,
+            execution: { agentConnectionId: 'codex' },
+          },
+        });
+      }
+      if (url === `${CURRENT_API}/api/connections/codex`) {
+        return json({
+          success: true,
+          data: {
+            id: 'codex',
+            kind: 'agent',
+            type: 'codex',
+            enabled: true,
+            status: 'ready',
+            capabilities: ['agent-runtime'],
+            config: { provider: 'codex' },
+          },
+        });
+      }
+      return fallback(input, init);
+    });
+    const service = {
+      ...localService(),
+      delegationParentActive: () => true,
+      delegationParentHasFullAccess: () => true,
+    };
+    const grant = {
+      ...delegationGrantSettingsSchema.parse({
+        access: 'full-access',
+        agents: ['reviewer'],
+        models: ['coding-model'],
+        projects: ['workspace'],
+        ownWorktree: false,
+      }),
+      id: 'test-grant',
+      createdAt: 0,
+      createdBy: 'operator' as const,
+    };
+    const { delegateTask } = await import('../station-control-delegation.js');
+
+    for (const depth of [1, 2]) {
+      const parentSessionId = `parent-${depth}`;
+      await delegateTask(
+        {
+          prompt: 'Check the workspace',
+          target: {
+            ...currentTarget(),
+            workspace: { kind: 'project', projectSlug: 'workspace' },
+            model: { override: 'coding-model' },
+          },
+          delegation: {
+            mode: 'isolated-child',
+            depth,
+            maxDepth: 3,
+            parentSessionId,
+            parentAgentSlug: 'parent' as never,
+            rootAgentSlug: 'root' as never,
+          },
+          delegationProvenance: 'caller-derived',
+          delegationGrantParent: {
+            sessionId: parentSessionId,
+            conversationId: parentSessionId,
+            projectSlug: 'workspace',
+            credentialCurrent: () => true,
+          },
+        },
+        service as never,
+        undefined,
+        () => [grant],
+        async () => true,
+      );
+    }
+
+    const [child, grandchild] = service.startSessionInternal.mock.calls;
+    expect(child?.[2]).toMatchObject({ delegationLaunch: { grant } });
+    expect(grandchild?.[2]).not.toHaveProperty('delegationLaunch');
   });
 
   test('executes a local delegation through the injected canonical service', async () => {
@@ -2048,7 +2581,45 @@ describe('Station Control canonical Environment + Agent execution', () => {
     ).toBe(true);
   });
 
-  test('continues local project work with the persisted isolation after its project default changes', async () => {
+  test('delegate_task refuses to reattach a legacy worktree record and directs the caller to start fresh', async () => {
+    installCurrentStationFetch('/tmp/workspace');
+    const owner = 'legacy-owner';
+    const service = localService();
+    service.readSession.mockResolvedValue({
+      session: { cwd: '/tmp/workspace' },
+      events: [
+        {
+          method: 'session.started',
+          metadata: {
+            environmentId: 'environment-current',
+            targetKind: 'agent',
+            targetId: 'reviewer',
+            workspaceIsolation: { mode: 'worktree' },
+            userId: owner,
+          },
+        },
+      ],
+    } as never);
+    const { delegateTask } = await import('../station-control-delegation.js');
+    await expect(
+      delegateTask(
+        {
+          ...delegatedWorktreeTarget,
+          userId: owner,
+          prompt: 'Reattach',
+          sessionId: 'task:11111111-1111-4111-8111-111111111111',
+        },
+        service as never,
+      ),
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
+    expect(service.startSessionInternal).not.toHaveBeenCalled();
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test('a legacy worktree record keeps its original isolation after the Project default changes and directs the caller to start fresh', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
       if (url === `${CURRENT_API}/.well-known/station/v1`) {
@@ -2113,19 +2684,12 @@ describe('Station Control canonical Environment + Agent execution', () => {
         },
         orchestrationService as never,
       ),
-    ).resolves.toMatchObject({ conversationId: 'conversation:local-project' });
-    expect(
-      fetchMock.mock.calls.some(
-        ([url]) => String(url) === `${CURRENT_API}/api/agents/codex`,
-      ),
-    ).toBe(true);
-    expect(orchestrationService.dispatchWithReceipt).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'sendTurn' }),
-      expect.anything(),
-      expect.objectContaining({
-        nativeMemoryReadAuthority: expect.objectContaining({ userId: '' }),
-      }),
-    );
+    ).rejects.toMatchObject({
+      code: 'continuation_workspace_corrupt_worktree_binding',
+      message: expect.stringContaining('Start a fresh Session'),
+    });
+    expect(orchestrationService.startSessionInternal).not.toHaveBeenCalled();
+    expect(orchestrationService.dispatchWithReceipt).not.toHaveBeenCalled();
   });
 
   test('retires a never-used predecessor through the conditional service operation once the successor has started', async () => {
@@ -2928,6 +3492,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
         kind: 'ssh',
       },
       target: { kind: 'agent', id: 'codex' },
+      pendingRequest: {
+        id: 'request-child',
+        allowedDecisions: approvalDecisions({ includeCancel: true }),
+      },
       eventCount: 2,
       canInterrupt: true,
       resumable: false,
@@ -3858,6 +4426,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           method: 'request.opened',
           requestId: 'request-alpha',
           requestType: 'approval',
+          allowedDecisions: approvalDecisions({ includeCancel: true }),
         },
       ],
     };
@@ -3930,6 +4499,38 @@ describe('Station Control canonical Environment + Agent execution', () => {
   // digest covering them, so the server's content gate admits it.
   // docs/design/event-content-spill.md: the tool echoes the server's
   // binding (what an allow must load and the digest the gate checks).
+  test('refuses every decision while the current host has no approval choices', async () => {
+    installCurrentStationFetch();
+    const authority = hostedAuthority('alpha');
+    const service = localDelegatedTaskService('running');
+    const detail = (await service.readSession('task-alpha', authority))!;
+    Object.assign(detail.events[1]!, { allowedDecisions: undefined });
+    const { respondToDelegatedTaskRequest } = await import(
+      '../station-control-delegation.js'
+    );
+    for (const decision of [
+      'accept',
+      'acceptForSession',
+      'decline',
+      'cancel',
+    ] as const) {
+      await expect(
+        respondToDelegatedTaskRequest(
+          {
+            taskId: 'task-alpha',
+            requestId: 'request-alpha',
+            decision,
+            readAuthority: authority,
+          },
+          service as never,
+        ),
+      ).rejects.toThrow(
+        'Open the request in Station to use its current choices.',
+      );
+    }
+    expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
   test('allows a request with spilled content by echoing the server binding', async () => {
     installCurrentStationFetch();
     const authority = hostedAuthority('alpha');
@@ -5323,12 +5924,23 @@ describe('observeDelegatedTaskEvents production summary binding (station#2843)',
     });
 
     describe('forwarded follow-ups (#484 continuation)', () => {
-      function installFollowUpPeerFetch(peerPost: () => Response) {
+      function installFollowUpPeerFetch(
+        peerPost: () => Response,
+        pendingRequest = {
+          id: 'request-alpha',
+          allowedDecisions: approvalDecisions({ includeCancel: true }),
+        } as {
+          id: string;
+          allowedDecisions?: ReturnType<typeof approvalDecisions>;
+        },
+      ) {
         fetchMock.mockImplementation(async (input) => {
           const url = String(input);
           if (url === `${CURRENT_API}/.well-known/station/v1`) {
             return json({ environmentId: 'environment-current' });
           }
+          if (url === `${REMOTE_API}/api/orchestration/delegations/task-alpha`)
+            return json({ success: true, data: { pendingRequest } });
           if (
             url ===
               `${REMOTE_API}/api/orchestration/delegations/task-alpha/continue` ||
@@ -5375,6 +5987,32 @@ describe('observeDelegatedTaskEvents production summary binding (station#2843)',
           'receiver_execution_not_offered',
         );
       });
+
+      test.each(['accept', 'acceptForSession', 'decline', 'cancel'] as const)(
+        'refuses %s when an older peer publishes no approval choices',
+        async (decision) => {
+          const peerPost = vi.fn(() =>
+            json({
+              success: true,
+              data: { requestId: 'request-alpha', status: 'resolved' },
+            }),
+          );
+          installFollowUpPeerFetch(peerPost, { id: 'request-alpha' });
+          const { respondToDelegatedTaskRequest } = await import(
+            '../station-control-delegation.js'
+          );
+          await expect(
+            respondToDelegatedTaskRequest({
+              ...followUpInput(),
+              requestId: 'request-alpha',
+              decision,
+            }),
+          ).rejects.toThrow(
+            'Open the request in Station to use its current choices.',
+          );
+          expect(peerPost).not.toHaveBeenCalled();
+        },
+      );
 
       test('keeps a receiver 403 stale refusal on a forwarded respond', async () => {
         installFollowUpPeerFetch(() =>
@@ -5958,6 +6596,47 @@ describe('bound answers to a delegated input request (delegatedInputAnswers)', (
     ).rejects.toMatchObject({ code: 'input_request_changed' });
     expect(inspected).toEqual([]);
     expect(service.dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
+  test('the task status read carries single-call scope from the recorded approval', async () => {
+    installCurrentStationFetch();
+    const service = localDelegatedTaskService('needs_input');
+    const detail = await service.readSession(
+      'task-alpha',
+      hostedAuthority('alpha'),
+    );
+    const { publishApprovalDecisions } = await import(
+      '../../services/orchestration/approval-choices.js'
+    );
+    (detail as { events: unknown[] }).events.push(
+      publishApprovalDecisions({
+        method: 'request.opened',
+        threadId: 'task-alpha',
+        createdAt: '2026-12-09T00:00:00Z',
+        title: 'Read reports',
+        provider: 'claude',
+        requestId: 'request-reports',
+        eventId: 'event-reports',
+        requestType: 'approval',
+        payload: { toolName: 'mcp__reports__read', singleCallApproval: true },
+      }),
+    );
+    const { observeDelegatedTask } = await import(
+      '../station-control-delegation.js'
+    );
+    const snapshot = await observeDelegatedTask(
+      { taskId: 'task-alpha', readAuthority: hostedAuthority('alpha') },
+      service as never,
+    );
+    expect(snapshot.pendingRequest).toMatchObject({
+      id: 'request-reports',
+      singleCallApproval: true,
+      allowedDecisions: [
+        expect.objectContaining({ decision: 'accept' }),
+        expect.objectContaining({ decision: 'decline' }),
+        { decision: 'cancel' },
+      ],
+    });
   });
 
   test('the status read reports the open request’s event id and presented question', async () => {

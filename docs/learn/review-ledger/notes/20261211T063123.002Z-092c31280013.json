@@ -1,0 +1,15 @@
+{
+  "revision": "2021bf0743b29489909197054d1082553c6af989",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the added tool-rule-support subpath against the package export map and its lazy Settings consumer. It is a pure presentation capability declaration. Existing exports, Task room request contracts, package boundaries, and architecture guidance are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the added tool-rule-support subpath against the package export map and its lazy Settings consumer. It is a pure presentation capability declaration. Existing exports, Task room request contracts, package boundaries, and architecture guidance are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the added tool-rule-support subpath against the package export map and its lazy Settings consumer. It is a pure presentation capability declaration. Existing exports, Task room request contracts, package boundaries, and architecture guidance are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the added tool-rule-support subpath against the package export map and its lazy Settings consumer. It is a pure presentation capability declaration. Existing exports, Task room request contracts, package boundaries, and architecture guidance are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Reviewed the added tool-rule-support subpath against the package export map and its lazy Settings consumer. It is a pure presentation capability declaration. Existing exports, Task room request contracts, package boundaries, and architecture guidance are unchanged.","inputs":["packages/contracts/package.json#/exports"]}
+  ]
+}

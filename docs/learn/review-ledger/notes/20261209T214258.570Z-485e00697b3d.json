@@ -1,0 +1,17 @@
+{
+  "revision": "75b48ba961853a5bd246faaf4e0aadca5d414d96",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Connections browser claims after following the current provider check, Engine commit on blur, tool setup and Phone PageRow controls. The browser still checks the saved Engine identity and its user-confirmed smoke request, provider checks, tool removal, and the real 44px click target.","inputs":["tests/connections-crud.spec.ts"]}
+  ]
+}

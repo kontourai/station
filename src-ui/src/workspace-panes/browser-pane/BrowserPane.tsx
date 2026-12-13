@@ -320,7 +320,7 @@ function BrowserDriverChip({
             {history.isPending ? (
               <SkeletonBlock count={1} label="Loading recent actions" />
             ) : history.isError ? (
-              'Could not load actions.'
+              "Couldn't load actions."
             ) : (
               <ol className="browser-pane__history">
                 {history.data.history.entries
@@ -945,7 +945,7 @@ function BrowserSessionPane({
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
           : result.errorText
-            ? `The page could not load (${result.errorText}).`
+            ? `Couldn't load the page (${result.errorText}).`
             : null,
       );
     },
@@ -1814,6 +1814,16 @@ function BrowserSessionPane({
           checked: false,
           onSelect: () => onViewport('fill'),
         },
+        {
+          id: 'client',
+          label: 'Match my viewport',
+          checked: false,
+          onSelect: () => {
+            fitToStageRef.current = false;
+            const next = viewportToFill(window.innerWidth, window.innerHeight);
+            if (next) viewport.mutate(next);
+          },
+        },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({
           id: preset.id,
           label: preset.label,
@@ -2037,6 +2047,15 @@ function BrowserSessionPane({
           releaseBlocked={pendingDialog !== undefined}
           onRelease={() => void control?.releaseControl()}
         />
+        {experienceEnabled && canFloat && !floating && (
+          <IconButton
+            aria-label="Float over chat"
+            title="Float over chat"
+            onClick={floatOverChat}
+          >
+            <MessageGlyph />
+          </IconButton>
+        )}
         <PaneOverflowMenu
           label="Capture page"
           triggerLabel="Capture"

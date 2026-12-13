@@ -1,0 +1,65 @@
+{
+  "revision": "e014d24bc6f5ad18643e3a41f31fe7e3efa8d763",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked active-chat hydration where saved transcripts and execution state are reconstructed. The approval migration still runs during hydration with the same accepted modes and refusal of stale full access.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked approvalMode against the conformance description. The extracted storage migration leaves both the configured policy interpretation and the runtime approval delivery functions intact.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/utils/approvalMode.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced saved chat restoration, the live Help prompt through scoped Agent selection to the canonical launcher, and the SDK Session read through its transport. The same choice, refusal, telemetry, and read semantics apply after the split.","inputs":["docs/design/chat-composer.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/__tests__/useHeaderViewModel.test.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenu.tsx","src-ui/src/components/header/HelpMenuController.tsx","src-ui/src/components/header/useHeaderViewModel.ts","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Session read-model and the unchanged project and session placement callers. The inventory extraction does not change the request scope or choose a surface.","inputs":["docs/design/placement.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the persisted active-chat hydration change against replay. Only the location of the pre-existing approval migration moved. Transcript reconstruction and replay readers are unchanged.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the account menu Help entry through the Header controller. Shell and navigation state still open the same menu and its launch controller now lives with the Help surface.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the header Station connection menu, connection state and Profile actions to their existing owners. The Help-only catalog observer moved with its menu and retains the same SDK query and target selector.","inputs":["docs/guides/connections.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK reference change followed by the integration guide. The Session inventory fetcher link now leads to its implementation, with the same public entry and request semantics.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked header route labels and Project context used from Knowledge. The Help controller now loads alongside its menu while breadcrumbs, Knowledge navigation and the contextual query contract retain their inputs.","inputs":["docs/guides/knowledge.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the connection reflow and backdrop fixtures after removing obsolete Help props. They still render the real Header actions and measure the same geometry, hit targets and dismissal behavior.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced Home and toolbar route ownership, Starter Work entry points and the Help launch split. The separate Starter Work readiness and dispatch steps remain on their existing owners.","inputs":["docs/guides/starter-work.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the cited Header navigation and breadcrumb owners with the walkthroughs for Project, Connections, request inspection and Knowledge. Help keeps the same affordances and prompt choices.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked Help selection and canonical launch against the Agent evidence guide. The eligibility and dispatch owners still run before the send, with no change to live smoke qualification.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked chat hydration for the persisted approval data cited by the API reference. Compatibility migration is still eager and neither a new payload nor a public route was introduced.","inputs":["docs/reference/api.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked project task navigation, breadcrumb scope and the Header Help entry. Help carries the same Project to the canonical launcher and the collaboration flows use the same route owners.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Followed fetchOrchestrationSessions and its React Query hook from the existing public exports through the new implementation file. The timeout, cancellation, authority, normalization and cache policy are identical. Updated the fetcher link and its review dependency.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts","packages/sdk/src/query-domains/orchestrationSessionInventory.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Session list read against the shipped documentation contract. The extraction preserves its SDK interface and normalized legacy response behavior.","inputs":["docs/reference/station-docs.md","packages/sdk/src/query-domains/chatRuntimeOrchestration.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the current Header dismissal and focus handoff against the audit evidence. Help continues to use the existing anchored surface and its Retry returns focus to the opened prompts.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the primary workspace map, toolbar and route breadcrumb owners. The existing capture claims refer to the same controls. Help loads its own controller after startup.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed Ask Station for help through the same account and toolbar affordances, prompt list, Project scope and Agent selection. Restored approval posture is validated as before.","inputs":["docs/user/getting-started.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the Header and navigation callers from the example. Its registered routes, active Project labels, and library interactions still use the same owners.","inputs":["examples/knowledge-library/README.md","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK scope reference and the updated fetcher link. The package continues to expose the same Session inventory operation through its public exports.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked Project and Task breadcrumbs and the toolbar controls visible in the capture against the current Header. The Help extraction does not change that opened view.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the shared Task document route and Header breadcrumb controls shown in the capture. Help now owns its controller and the document controls still come from the same route.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the Connections Models route and Header breadcrumb controls shown in the capture. The Help-only query observer moved without changing that route or its controls.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the request inspection route and Header controls shown in the capture. The Help controller remains unrelated to the request inspector and the existing review controls.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the request-inspection walkthrough against unchanged route and Header focus entry points. The Help import change leaves the inspected journey intact.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the Connections walkthrough against the same Header Station menu, breadcrumbs and navigation targets. The Help controller does not own these controls.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the Knowledge route and Project labels against the current Header. The lazy Help controller leaves that route and the controls shown in the capture intact.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the small-viewport Knowledge capture against the same Header breadcrumb and toolbar entry points. The Help split preserves their route and layout owners.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/components/header/Header.tsx","src-ui/src/components/header/useHeaderViewModel.ts"]}
+  ]
+}

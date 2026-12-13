@@ -3,16 +3,19 @@ import {
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveViewFromPath } from '../../app-shell/routing';
 import {
   useNavigation,
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { getInitials } from '../../utils/layout';
-import { Button } from '../Button';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import { ErrorState, SkeletonList } from '../state';
+import { ChatSidebarSlot } from './chat-sidebar-slots';
 import type { ProjectLayoutChip } from './ProjectLayoutChips';
 import { sidebarLayoutPaneId } from './pill-region-placement';
 import { SidebarPopover } from './SidebarPopover';
@@ -48,6 +51,7 @@ export function ProjectSidebarRow({
   liveLabel = '',
   attentionCount = 0,
   waitingOnYou = 0,
+  showProjectChats = false,
   reorder,
 }: {
   project: ProjectMetadata;
@@ -74,6 +78,7 @@ export function ProjectSidebarRow({
    * a dot, with the count in its accessible name.
    */
   waitingOnYou?: number;
+  showProjectChats?: boolean;
   /** archive#3315: drag/keyboard reorder wiring from `useProjectListReorder`. */
   reorder?: ProjectRowReorderProps;
 }) {
@@ -84,6 +89,13 @@ export function ProjectSidebarRow({
   // paths before any consumer sees them); reading `window.location` here
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
+  // Which page the path names comes from the route parser, never from the
+  // path's text: a project whose slug is `session-board` has its own page at
+  // `/projects/session-board`, and that is not the Session Board.
+  const routeView = resolveViewFromPath(pathname);
+  const onSessionBoard =
+    routeView.type === 'project-session-board' &&
+    routeView.slug === project.slug;
   // Layout and sidecar reads are demand-driven, including rail popups.
   const [folded, setFolded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -94,8 +106,8 @@ export function ProjectSidebarRow({
     setMenuOpen(false);
     setFolded(false);
   }, [collapsed, pathname]);
-  const showChips =
-    (isActive && !collapsed && !folded) || (collapsed && menuOpen);
+  const showProjectViews = isActive && !collapsed && !folded;
+  const showChips = showProjectViews || (collapsed && menuOpen);
   const {
     data: layouts,
     isPending,
@@ -122,7 +134,7 @@ export function ProjectSidebarRow({
         key: BOARD_SHORTCUT_KEY,
         name: 'Board',
         type: 'session-board',
-        current: isActive && pathname.endsWith('/session-board'),
+        current: isActive && onSessionBoard,
         activate: () => {
           closeMenu();
           navigate(`/projects/${project.slug}/session-board`);
@@ -183,12 +195,16 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
+  // The page is this project's own when no view or Board inside it is the
+  // current one; then that chip carries `aria-current` instead, as it does for
+  // every other destination in the rail.
+  const nestedDestinationCurrent = activeLayout !== null || onSessionBoard;
   const btnClass = `sidebar__project-btn${
     isActive ? ' sidebar__project-btn--active' : ''
   }`;
 
   const attentionLabel = attentionCount
-    ? `Needs attention: ${attentionCount}`
+    ? `${WORK_STATUS_WORDS.needsYou}: ${attentionCount}`
     : '';
   const projectViewsLabel = `${project.name} views`;
   const projectIcon = displayableProjectIcon(
@@ -247,6 +263,14 @@ export function ProjectSidebarRow({
     </>
   );
   const showReorderHandle = !collapsed && reorder && reorder.count > 1;
+  const icon = (
+    <ProjectIcon
+      project={project}
+      size={collapsed ? 28 : 22}
+      fallback="initials"
+      className="sidebar__project-icon"
+    />
+  );
 
   return (
     <div
@@ -267,6 +291,9 @@ export function ProjectSidebarRow({
           className={btnClass}
           ref={triggerRef}
           aria-label={collapsed ? railLabel : undefined}
+          aria-current={
+            isActive && !nestedDestinationCurrent ? 'page' : undefined
+          }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
           onPointerDown={(event) => {
@@ -276,24 +303,14 @@ export function ProjectSidebarRow({
           title={collapsed ? railLabel : `Open ${project.name} workspace`}
         >
           {collapsed ? (
-            <ProjectIcon
-              project={project}
-              size={28}
-              fallback="initials"
-              className="sidebar__project-icon"
-            />
+            icon
           ) : (
             <span
               className="sidebar__project-icon-slot"
               style={{ color: accent }}
               aria-hidden="true"
             >
-              <ProjectIcon
-                project={project}
-                size={22}
-                fallback="initials"
-                className="sidebar__project-icon"
-              />
+              {icon}
             </span>
           )}
           <span className="sidebar__project-name">{project.name}</span>
@@ -307,7 +324,7 @@ export function ProjectSidebarRow({
                 aria-hidden="true"
               />
               <span className="sidebar__project-live-label">
-                {`Waiting on you: ${waitingOnYou}`}
+                {`${WORK_STATUS_WORDS.needsYou}: ${waitingOnYou}`}
               </span>
             </span>
           )}
@@ -328,15 +345,19 @@ export function ProjectSidebarRow({
             {badges}
           </span>
         )}
-        {isActive && !collapsed && (
+        {(isActive || showProjectChats) && !collapsed && (
           <button
             type="button"
             className="sidebar__project-disclosure"
-            aria-label={`${folded ? 'Expand' : 'Collapse'} ${project.name} views`}
+            aria-label={`${folded ? 'Expand' : 'Collapse'} ${project.name} ${showProjectChats ? 'contents' : 'views'}`}
             aria-expanded={!folded}
             onClick={() => setFolded((value) => !value)}
           >
-            <span aria-hidden="true">{folded ? '›' : '⌄'}</span>
+            {folded ? (
+              <ArrowRightGlyph className="sidebar__project-disclosure-icon" />
+            ) : (
+              <ArrowDownGlyph className="sidebar__project-disclosure-icon" />
+            )}
           </button>
         )}
         {showReorderHandle && (
@@ -364,21 +385,26 @@ export function ProjectSidebarRow({
             </svg>
           </button>
         )}
+        {showProjectChats && <ChatSidebarSlot name={`start:${project.slug}`} />}
       </div>
 
-      {showChips && !collapsed && (
-        <>
-          <ProjectSidebarViews
-            projectName={project.name}
-            chips={chips}
-            isPending={isPending}
-            isError={isError}
-            retry={() => void refetch()}
-          />
-          {conversations}
-        </>
+      {showProjectViews && (
+        <ProjectSidebarViews
+          projectName={project.name}
+          chips={chips}
+          isPending={isPending}
+          isError={isError}
+          retry={() => void refetch()}
+        />
       )}
+      {showProjectChats && (
+        <ChatSidebarSlot name={`project:${project.slug}`} hidden={folded} />
+      )}
+      {showProjectViews && conversations}
       <SidebarPopover
+        className="sidebar__popover"
+        role="dialog"
+        placement="beside"
         open={collapsed && menuOpen}
         anchorRef={triggerRef}
         label={projectViewsLabel}
@@ -422,17 +448,14 @@ function ProjectSidebarViews({
   isError: boolean;
   retry: () => void;
 }) {
-  if (isPending) return <SkeletonBlock count={2} label="Loading views" />;
+  if (isPending)
+    return <SkeletonList count={2} withIcon={false} label="Loading views" />;
   if (isError)
     return (
       <ErrorState
         variant="compact"
-        title="Unable to load views"
-        action={
-          <Button size="sm" onClick={retry}>
-            Retry
-          </Button>
-        }
+        title="Couldn't load views"
+        onRetry={retry}
       />
     );
   if (chips.length === 0) return null;
@@ -440,7 +463,9 @@ function ProjectSidebarViews({
     <LazyBoundary
       load={loadProjectLayoutChips}
       componentProps={{ projectName, chips }}
-      pending={<SkeletonBlock count={2} label="Loading views" />}
+      pending={
+        <SkeletonList count={2} withIcon={false} label="Loading views" />
+      }
       shareAcrossMounts
     />
   );

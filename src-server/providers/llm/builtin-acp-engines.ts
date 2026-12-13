@@ -1,8 +1,9 @@
 /**
  * Built-in engine catalogue: the local-command engines Station knows how to
  * launch, with what onboarding needs to install and describe each one.
- * Install recipes are copied from each vendor's own install docs; Station
- * shows them and never runs them. Windows commands are PowerShell.
+ * Install recipes are copied from each vendor's own install docs. Detection
+ * never runs them; only the Station operator can, after reviewing the exact
+ * command (see the engine setup routes). Windows commands are PowerShell.
  * `homepageUrl` is data only, not yet applied.
  *
  * `auth.statusCommand` is set only where the vendor's source or docs, or a

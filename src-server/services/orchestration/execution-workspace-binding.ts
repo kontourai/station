@@ -1,5 +1,9 @@
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
-import { WorktreeProvisioningService } from '../projects/worktree-provisioning-service.js';
+import {
+  SessionWorktreeAddUnfinishedError,
+  WorktreePreparationError,
+  WorktreeProvisioningService,
+} from '../projects/worktree-provisioning-service.js';
 
 declare const executionWorkspaceBrand: unique symbol;
 /** Process-local delivery capability, never persisted workspace truth. */
@@ -10,6 +14,7 @@ type Coordinate = Readonly<{
   threadId: string;
   projectSlug: string;
   cwd: string;
+  sourceProjectDirectory?: string;
 }>;
 const bindings = new WeakMap<object, Coordinate>();
 const verifier = new WorktreeProvisioningService();
@@ -26,6 +31,7 @@ export async function captureExecutionWorkspaceBinding(
     threadId: string;
     projectSlug: string;
     cwd: string;
+    sourceProjectDirectory?: string;
     worktree: WorktreeSessionMetadata;
   } & (
     | { ownerThreadId: string; ownerTaskId?: never }
@@ -54,10 +60,17 @@ export async function captureExecutionWorkspaceBinding(
         threadId: input.threadId,
         projectSlug: input.projectSlug,
         cwd: input.cwd,
+        sourceProjectDirectory: input.sourceProjectDirectory,
       }),
     );
     return binding;
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof SessionWorktreeAddUnfinishedError ||
+      (error instanceof WorktreePreparationError &&
+        error.refusal.code === 'task-worktree-create-unfinished')
+    )
+      throw error;
     throw new Error('The owned conversation worktree is unavailable.');
   }
 }

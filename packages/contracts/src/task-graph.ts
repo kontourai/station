@@ -1,8 +1,11 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
+import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
 import { isObjectRecord } from './record-guard.js';
+import type { TaskResumeRecord } from './task-resume.js';
 
 /**
  * Station's task status vocabulary (roadmap #581, part of epic #580).
@@ -106,10 +109,12 @@ export interface TaskWorktreeView {
   path: string;
   branch: string;
   /**
-   * Set when the Task finished but its worktree was kept: its policy keeps
+   * Set when the Task finished but its worktree or branch was kept: policy keeps
    * it (`policy`), removing it would lose work (`uncommitted`, `unpushed`),
    * a Session in it had a running turn (`session-running`, retried when the
-   * turn ends), the repository's own config names a program git would run
+   * turn ends), another checkout needs its branch (`checked-out-elsewhere`),
+   * its branch was recreated during cleanup (`branch-recreated`),
+   * the repository's own config names a program git would run
    * (`unsafe-config`), or finalization failed (`failed`).
    */
   kept?: {
@@ -117,7 +122,9 @@ export interface TaskWorktreeView {
       | 'policy'
       | 'uncommitted'
       | 'unpushed'
+      | 'branch-recreated'
       | 'session-running'
+      | 'checked-out-elsewhere'
       | 'unsafe-config'
       | 'failed';
     at: string;
@@ -159,14 +166,16 @@ export interface TaskWorkspaceBinding {
   capturedAt?: string;
 }
 
-/** One immutable workspace-file snapshot explicitly promoted from a Task. */
+/** One immutable snapshot explicitly kept in a Task. */
 export interface TaskOutputRecord {
   schemaVersion: 1;
   id: string;
   taskId: string;
   projectId: string;
   title: string;
-  source: { kind: 'workspace-file'; relativePath: string };
+  source:
+    | { kind: 'workspace-file'; relativePath: string }
+    | { kind: 'html-reply'; reference: HtmlReplyReference };
   materialization: {
     kind: 'snapshot';
     fileName: string;
@@ -696,6 +705,18 @@ export interface TaskRecord {
    */
   closeOnMerge?: boolean;
   /**
+   * When the Task moved into `done` or `canceled` (#4554), written in the
+   * same store write as that move and never changed by edits. Absent on a
+   * Task that is not ended, and on one that ended before the field existed
+   * (its end time is unknown).
+   */
+  endedAt?: string;
+  /**
+   * Resumes of this incarnation, oldest first (#4554), each written in the
+   * same store write as its `done` -> `ready` move. Absent when none.
+   */
+  resumes?: TaskResumeRecord[];
+  /**
    * When a person last reopened this Task on the Project Overview (#5064).
    * The Overview auto-resolves an Idle Task after its Project's quiet
    * period; that clock restarts here. Only a person sets it
@@ -921,6 +942,30 @@ export interface RelationGraphLinkInput {
 export interface TaskGraph {
   task: TaskRecord;
   links: RelationGraphLink[];
+}
+
+export interface TaskRemoteDelegation {
+  attemptId: string;
+  environmentId: string;
+  runnerName?: string;
+  evidence:
+    | { state: 'unknown' }
+    | { state: 'refused' }
+    | {
+        state: 'accepted';
+        taskId: string;
+        turnId: string;
+        workspaceRevision?: VerifiedWorkspaceRevision;
+        result?: {
+          outcome: 'completed' | 'aborted' | 'error' | 'exited' | 'interrupted';
+          text: string;
+        };
+      };
+}
+
+export interface TaskRemoteDelegations {
+  attempts: TaskRemoteDelegation[];
+  more: boolean;
 }
 
 export interface SessionRelations {

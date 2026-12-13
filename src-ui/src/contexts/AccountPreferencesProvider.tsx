@@ -2,6 +2,7 @@ import type {
   AccountPreferences,
   AccountPreferencesPatch,
   AccountPreferencesUpdate,
+  AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import {
   getAccountPreferences,
@@ -17,6 +18,7 @@ import {
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useReducer,
@@ -33,6 +35,16 @@ import { useApiBase, useHostRequestAuthorityScope } from './ApiBaseContext';
 import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { toastStore } from './ToastContext';
+
+/** How long a caller waits on the preference writes in flight. */
+const SAVE_WAIT_MS = 8_000;
+
+/**
+ * The Stations that refused a pin operation as a preference they do not know,
+ * for this session. A Station's answer does not change under a running page,
+ * so it is remembered rather than asked again with every press.
+ */
+const stationsRefusingPins = new Set<string>();
 
 /** Mounted inside the verified authority boundary; no account values persist to device storage. */
 export function AccountPreferencesProvider({
@@ -59,20 +71,27 @@ export function AccountPreferencesProvider({
     [authority.namespace, scope?.authorityKey],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request authority owns a separate pending-write queue.
-  const pending = useMemo(() => new Map<number, PendingWrite>(), [queryKey]);
+  const pending = useMemo<PendingWrites>(
+    () => new Map<number, PendingWrite>(),
+    [queryKey],
+  );
   const nextWrite = useRef(0);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
     0,
   );
+  interface PendingWrites extends Map<number, PendingWrite> {
+    pickerRevision?: string;
+  }
   type PendingWrite = AccountPreferencesUpdate & {
     apiBase: string;
     scope: NonNullable<typeof scope>;
     queryKey: typeof queryKey;
     client: typeof queryClient;
-    pending: Map<number, PendingWrite>;
+    pending: PendingWrites;
     id: number;
-    revision?: string;
+    picker?: { revision?: string };
+    onResult?: (saved: boolean) => void;
   };
   const query = useQuery({
     queryKey,
@@ -99,9 +118,8 @@ export function AccountPreferencesProvider({
         write.patch,
         {
           requestScope: write.scope,
-          ...(write.revision &&
-          Object.hasOwn(write.patch, 'modelPickerPreferences')
-            ? { headers: { 'If-Match': write.revision } }
+          ...(write.picker?.revision
+            ? { headers: { 'If-Match': write.picker.revision } }
             : {}),
         },
         write.onlyMissing,
@@ -111,21 +129,38 @@ export function AccountPreferencesProvider({
       await write.client.cancelQueries({ queryKey: write.queryKey });
     },
     onSuccess: async (data, write) => {
-      write.pending.delete(write.id);
-      if (Object.hasOwn(write.patch, 'modelPickerPreferences'))
-        for (const queued of write.pending.values())
-          if (queued.revision === write.revision)
-            queued.revision = data.revision;
       await write.client.cancelQueries({ queryKey: write.queryKey });
+      write.pending.delete(write.id);
+      write.onResult?.(true);
+      if (write.picker) write.picker.revision = data.revision;
       if (write.scope.isCurrent()) {
+        if (write.picker) write.pending.pickerRevision = data.revision;
         write.client.setQueryData(write.queryKey, data);
         publishPending();
       }
     },
     onError: (error, write) => {
       write.pending.delete(write.id);
+      write.onResult?.(false);
       if (write.scope.isCurrent()) {
         publishPending();
+        // A refused pin leaves the list as it was before the press. Read what
+        // the Station holds now: another device may have changed it, which is
+        // often why a pin was refused. Other preferences are left as they were.
+        const pinWrite = Object.hasOwn(write.patch, 'customizePinOp');
+        if (pinWrite)
+          void write.client.invalidateQueries({ queryKey: write.queryKey });
+        // A schema refusal of a pin operation means this Station cannot store
+        // pins. The card now says so, so no toast repeats it.
+        if (
+          pinWrite &&
+          error instanceof StationHttpError &&
+          error.status === 400 &&
+          error.code === 'invalid_account_preferences'
+        ) {
+          stationsRefusingPins.add(write.apiBase);
+          return;
+        }
         toastStore.show(
           error instanceof StationHttpError && error.status === 409
             ? 'Preferences changed on another device. Reload them in Settings before trying again.'
@@ -140,11 +175,59 @@ export function AccountPreferencesProvider({
     },
   });
   const mutate = mutation.mutate;
+  // Callers waiting for the writes in flight to settle (`whenSaved`).
+  const waiters = useRef(new Set<() => void>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pendingVersion marks the queue changing in place.
+  useEffect(() => {
+    if (pending.size > 0) return;
+    for (const resolve of [...waiters.current]) resolve();
+  }, [pending, pendingVersion]);
+  const whenSaved = useCallback(
+    (waitMs = SAVE_WAIT_MS) =>
+      new Promise<boolean>((resolve) => {
+        if (pending.size === 0) {
+          resolve(true);
+          return;
+        }
+        const settled = () => {
+          clearTimeout(timer);
+          waiters.current.delete(settled);
+          resolve(true);
+        };
+        const timer = setTimeout(() => {
+          waiters.current.delete(settled);
+          resolve(false);
+        }, waitMs);
+        waiters.current.add(settled);
+      }),
+    [pending],
+  );
   const available = eligible && query.isSuccess && query.isFetchedAfterMount;
   const save = useCallback(
-    (patch: AccountPreferencesPatch, onlyMissing = false) => {
-      if (!eligible || !scope?.isCurrent()) return;
+    (
+      patch: AccountPreferencesPatch,
+      onlyMissing = false,
+      onResult?: (saved: boolean) => void,
+    ) => {
+      if (!eligible || !scope?.isCurrent()) {
+        onResult?.(false);
+        return;
+      }
       const id = ++nextWrite.current;
+      const receipt = pending.pickerRevision;
+      // Continue from our receipt while React still binds the optimistic
+      // picker. Use the rendered revision if the cache holds a different read.
+      const picker = Object.hasOwn(patch, 'modelPickerPreferences')
+        ? ([...pending.values()].find((write) => write.picker)?.picker ?? {
+            revision:
+              receipt &&
+              receipt ===
+                queryClient.getQueryData<AccountPreferencesView>(queryKey)
+                  ?.revision
+                ? receipt
+                : query.data?.revision,
+          })
+        : undefined;
       const write: PendingWrite = {
         patch,
         onlyMissing,
@@ -154,10 +237,8 @@ export function AccountPreferencesProvider({
         client: queryClient,
         pending,
         id,
-        revision:
-          [...pending.values()].find((item) =>
-            Object.hasOwn(item.patch, 'modelPickerPreferences'),
-          )?.revision ?? query.data?.revision,
+        onResult,
+        picker,
       };
       pending.set(id, write);
       publishPending();
@@ -284,6 +365,9 @@ export function AccountPreferencesProvider({
               ? 'account'
               : 'loading',
         saving: pending.size > 0,
+        savingNonPickerPreferences: [...pending.values()].some(({ patch }) =>
+          Object.keys(patch).some((key) => key !== 'modelPickerPreferences'),
+        ),
         retrying: eligible && query.fetchStatus !== 'idle',
         waitingForConnection:
           pending.size > 0 && mutation.isPaused && !onlineManager.isOnline(),
@@ -293,7 +377,9 @@ export function AccountPreferencesProvider({
           mutation.error instanceof StationHttpError &&
           mutation.error.status === 409,
         data: available ? projected : undefined,
+        pinsRefused: stationsRefusingPins.has(apiBase),
         save,
+        whenSaved,
         requestScope: scope,
         retry: () => {
           mutation.reset();

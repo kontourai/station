@@ -212,6 +212,22 @@ describe('Scheduler Routes', () => {
     }
   });
 
+  test("POST /jobs ignores an older client's notifyStart", async () => {
+    const { app, svc } = setup();
+    const response = await app.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'old-client',
+        prompt: 'Review',
+        cron: '0 8 * * 1-5',
+        notifyStart: true,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('notifyStart');
+  });
+
   test('POST /jobs rejects ambiguous cron plus schedule input', async () => {
     const { app, svc } = setup();
     const response = await app.request('/jobs', {
@@ -508,6 +524,30 @@ describe('Scheduler Routes', () => {
       success: false,
       error: "Job 'test-job' already exists",
       code: 'job_name_taken',
+      persisted: false,
+    });
+  });
+
+  test('POST /jobs answers a request key sent for another request with a marked, structured 409', async () => {
+    const { app, svc } = setup();
+    const { SchedulerRequestKeyReusedError } = await import(
+      '../../../services/scheduling/builtin-scheduler.js'
+    );
+    svc.createJob.mockRejectedValueOnce(new SchedulerRequestKeyReusedError());
+    const response = await app.request('/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'test-job',
+        prompt: 'do stuff',
+        requestKey: 'key-intent-0001',
+      }),
+    });
+    expect(response.status).toBe(409);
+    await expect(json(response)).resolves.toMatchObject({
+      success: false,
+      code: 'request_key_reused',
+      persisted: false,
     });
   });
 
@@ -666,6 +706,32 @@ describe('Scheduler Routes', () => {
     );
   });
 
+  test('DELETE /jobs/:target rejects stale job IDs and protects current Standing Agent routines', async () => {
+    const { app, svc } = setup();
+    const name =
+      'standing-agent-0a111111-1111-4111-8111-111111111111-0a222222-2222-4222-8222-222222222222';
+    const routine = {
+      ...mockJob,
+      name,
+      provider: 'built-in',
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: 'current-job' },
+    };
+    svc.listJobs.mockResolvedValue([routine]);
+
+    const stale = await app.request(`/jobs/${name}?jobId=previous-job`, {
+      method: 'DELETE',
+    });
+    expect(stale.status).toBe(404);
+    const current = await app.request(`/jobs/${name}?jobId=current-job`, {
+      method: 'DELETE',
+    });
+    expect(current.status).toBe(403);
+    await expect(json(current)).resolves.toMatchObject({
+      code: 'standing_agent_routine',
+    });
+    expect(svc.removeJob).not.toHaveBeenCalled();
+  });
+
   test('POST /jobs/:target/run triggers a run', async () => {
     const { app, svc } = setup();
     const body = await json(
@@ -673,7 +739,30 @@ describe('Scheduler Routes', () => {
     );
     expect(body.success).toBe(true);
     expect(body.data).toEqual({ output: 'Scheduler job completed.' });
-    expect(svc.runJob).toHaveBeenCalledWith('daily-report', mockJob);
+    expect(svc.runJob).toHaveBeenCalledWith('daily-report', mockJob, undefined);
+  });
+
+  test('POST /jobs/:target/run passes a request key on, and ignores one that is not a key', async () => {
+    const { app, svc } = setup();
+    for (const requestKey of ['run-key-000001', 'x']) {
+      await app.request('/jobs/daily-report/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestKey }),
+      });
+    }
+    expect(svc.runJob).toHaveBeenNthCalledWith(
+      1,
+      'daily-report',
+      mockJob,
+      'run-key-000001',
+    );
+    expect(svc.runJob).toHaveBeenNthCalledWith(
+      2,
+      'daily-report',
+      mockJob,
+      undefined,
+    );
   });
 
   test('POST /jobs/:target/run adds a receipt without changing the legacy output field', async () => {
@@ -826,6 +915,6 @@ describe('untargeted job owner', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'n', cron: '0 9 * * *', prompt: 'p' }),
     });
-    expect(svc.addJob.mock.calls[0]?.[0]).not.toHaveProperty('createdBy');
+    expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('createdBy');
   });
 });

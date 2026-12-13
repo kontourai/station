@@ -1,0 +1,7 @@
+{
+  "revision": "ce22ca9295112efdcedc5146aa64acf524301727",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked after NewChatModalSelectDispatch.test.tsx now expects the engine-setup failure wording \"Station couldn't turn on Codex. Open it in Customize › Engines to see what it needs.\" (lane A's one wording for engine setup failures). The design doc quotes no enable-failure sentence; its claims about new-chat offers, Enable it in a new chat and the default-deny hint rule are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

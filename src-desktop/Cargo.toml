@@ -77,6 +77,7 @@ hpke = { version = "=0.13.0", default-features = false, features = ["alloc", "p2
 serde_jcs = "=0.2.0"
 tauri-plugin-dialog = "=2.7.3"
 tauri-plugin-opener = "=2.5.5"
+tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 # Self-update (#575). Desktop-only, matching this plugin's own supported
@@ -133,7 +134,14 @@ security-framework = "=3.7.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Threading"] }
+# Browser Preview isolates its external page from the local caption webview.
+tauri = { version = "=2.12.1", features = ["unstable"] }
+windows-sys = { version = "=0.61.2", features = [
+  "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security",
+  "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader",
+  "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }
 
 [target."cfg(target_os = \"linux\")".dependencies]
 zbus-secret-service-keyring-store = { version = "=1.0.1", features = ["crypto-rust"] }
@@ -148,7 +156,6 @@ tauri-plugin-keyring-store = { version = "=0.2.0", default-features = false }
 # (docs/design/notification-delivery.md). The iOS native half is compiled
 # only with STATION_IOS_LIVE_ACTIVITY=1 (plugins/agent-activity/build.rs).
 tauri-plugin-station-agent-activity = { path = "plugins/agent-activity" }
-tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 # Clipboard image paste (Android and iOS) and the Android image share target
 # (docs/design/native-capabilities.md#clipboard-images-and-the-share-target).
 tauri-plugin-station-media-intake = { path = "plugins/media-intake" }

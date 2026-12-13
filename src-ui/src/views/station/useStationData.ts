@@ -1,0 +1,82 @@
+import { useConnections } from '@kontourai/station-connect';
+import type { PairedDevice } from '@kontourai/station-contracts';
+import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
+import {
+  StationHttpError,
+  useAttentionQuery,
+  usePairedDevicesQuery,
+  usePeerCredentialsQuery,
+  useStationPeopleQuery,
+} from '@kontourai/station-sdk';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+
+import { taskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
+
+export function useStationPeers(watchMs?: number) {
+  const { observation } = useAuthorityPersistence();
+  const scope = useHostRequestAuthorityScope();
+  const { operator, canRead: allowed } = taskConnectionAccess(observation);
+  const canRead = Boolean(scope?.isCurrent() && allowed);
+  const peers = usePeerCredentialsQuery({
+    enabled: canRead,
+    requestScope: scope ?? undefined,
+    ...(watchMs && {
+      refetchOnMount: 'always' as const,
+      refetchInterval: watchMs,
+    }),
+  });
+  const forbidden =
+    peers.error instanceof StationHttpError && peers.error.status === 403;
+  return { peers, forbidden, operator, canRead };
+}
+
+/** Devices that still have access, newest use first; revoked records are not access. */
+function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
+  return devices
+    .filter((device) => device.revokedAt === null)
+    .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
+}
+
+/** Pending requests from devices asking for access, from the attention projection. */
+export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
+  const { apiBase } = useApiBase();
+  const { data } = useAttentionQuery(apiBase);
+  return (data?.items ?? []).filter(
+    (item): item is DevicePairingAttentionItem =>
+      item.kind === 'device-pairing',
+  );
+}
+
+/**
+ * What the Station page's left list and overview count. A section whose read
+ * the Station refuses this device (a visitor cannot list devices or people)
+ * has no count rather than a zero that claims there is nothing.
+ */
+export function useStationCounts() {
+  const { peers, canRead } = useStationPeers();
+  const devices = usePairedDevicesQuery();
+  const people = useStationPeopleQuery();
+  const { connections } = useConnections();
+  const pending = usePendingDeviceRequests();
+  return {
+    devices: devices.data ? devicesWithAccess(devices.data).length : null,
+    // Only the requests this viewer can decide: the Station withholds the
+    // rest, and the page lists none of them.
+    pending: pending.filter((request) => request.viewerCanDecide).length,
+    people: people.data ? people.data.length : null,
+    otherStations: canRead && peers.isSuccess ? peers.data.length : null,
+    saved: connections.length,
+  };
+}
+
+export function useDevicesWithAccess() {
+  const query = usePairedDevicesQuery();
+  return {
+    query,
+    devices: query.data ? devicesWithAccess(query.data) : undefined,
+  };
+}

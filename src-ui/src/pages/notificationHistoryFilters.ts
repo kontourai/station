@@ -19,11 +19,18 @@ export const EMPTY_NOTIFICATION_HISTORY_FILTERS: NotificationHistoryFilters = {
 export function readNotificationHistoryFilters(
   params: URLSearchParams,
 ): NotificationHistoryFilters {
+  const from = validDate(params.get('from'));
+  const to = validDate(params.get('to'));
+  // A link can carry two valid dates in the wrong order. Put them in order on
+  // load, so a person who opens the page sees a usable range and no field is
+  // marked invalid before they have touched anything. A range becomes invalid
+  // only when they edit it that way themselves.
+  const reversed = from !== '' && to !== '' && from > to;
   return {
     query: params.get('q') ?? '',
     categories: [...new Set(params.getAll('category').filter(Boolean))].sort(),
-    from: validDate(params.get('from')),
-    to: validDate(params.get('to')),
+    from: reversed ? to : from,
+    to: reversed ? from : to,
   };
 }
 

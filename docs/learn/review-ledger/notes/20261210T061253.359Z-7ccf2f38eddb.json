@@ -1,0 +1,11 @@
+{
+  "revision": "cf81112141b4d25734c3ad73825f660816f49866",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked the Claude adapter change (a pinned program that cannot be launched refuses the start, a chosen .cmd launcher is reported as a launcher). The reference describes session routes and their payloads; program choice and readiness are not part of them.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the PUT /config/app change (a program change reads the engine-launch-settings preview selector before any write). Telemetry consent, tiers and their config keys are untouched.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/config.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the Claude adapter change. The example configures an agent through the public routes and does not use a pinned engine program, a launcher, or readiness.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}

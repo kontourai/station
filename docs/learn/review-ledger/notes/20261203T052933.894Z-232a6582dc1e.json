@@ -1,0 +1,7 @@
+{
+  "revision": "969f79ff9d0e2419ef340c9d9becebf63666df28",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked for claims about the hit-target audit's clip handling or its Gallery findings: none. The only change to its source, docs/guides/testing.md, adds one clause on fixed boxes and overflow-clip-margin that this page neither repeats nor contradicts.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

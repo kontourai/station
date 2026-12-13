@@ -109,6 +109,7 @@ export function evaluateSessionWait(
   threadId: string,
   until: SessionWaitUntil,
   cursor: number,
+  options?: { reportEngineExit?: boolean; turnId?: string },
 ): {
   readonly satisfied: boolean;
   readonly view: SessionWaitState;
@@ -134,12 +135,20 @@ export function evaluateSessionWait(
   let lastTurnEnd: number | undefined;
   for (const { sequence, event } of events) {
     const before = open;
+    const engineExit =
+      options?.reportEngineExit &&
+      event.method === 'runtime.error' &&
+      event.kind === 'engine_crashed' &&
+      (event.turnId === undefined || event.turnId === before) &&
+      (event.invocationId === undefined || event.invocationId === invocationId);
     const nextAnchor = nextTurnIdentityAnchor(anchor, event);
     const retainedStart =
       event.method === 'turn.started' &&
       typeof anchor === 'object' &&
       nextAnchor === anchor;
-    if (!retainedStart) open = advanceOpenTurnId(open, event, invocationId);
+    if (engineExit) open = undefined;
+    else if (!retainedStart)
+      open = advanceOpenTurnId(open, event, invocationId);
     // A restart-recovery abort closes the turn the fold above matched by id,
     // so the Session reads idle. It has no invocation to prove, so it is not
     // a settlement: it supplies no terminal ACK for the requested work.
@@ -157,7 +166,10 @@ export function evaluateSessionWait(
       ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
         event.method,
       ) &&
-      (event.turnId !== undefined || event.invocationId !== undefined) &&
+      (event.turnId !== undefined ||
+        event.invocationId !== undefined ||
+        (options?.reportEngineExit && invocationId !== undefined)) &&
+      !engineExit &&
       !recoveryAbort;
     if (
       before !== undefined &&
@@ -194,7 +206,9 @@ export function evaluateSessionWait(
           ? {}
           : { invocationId: settledInvocation }),
         sequence,
-        outcome: SETTLE_OUTCOME[event.method] ?? 'completed',
+        outcome: engineExit
+          ? 'exited'
+          : (SETTLE_OUTCOME[event.method] ?? 'completed'),
       };
     }
     if (before !== undefined && open === undefined) lastTurnEnd = sequence;
@@ -202,6 +216,12 @@ export function evaluateSessionWait(
       invocationId = event.invocationId;
     else if (open === undefined) invocationId = undefined;
     anchor = nextAnchor;
+    if (
+      options?.turnId !== undefined &&
+      before === options.turnId &&
+      open === undefined
+    )
+      break;
   }
   const busy = open !== undefined || ports.coordinatorBusy(threadId);
   const view: SessionWaitState = {

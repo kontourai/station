@@ -84,6 +84,9 @@ const MOBILE_TARGETS: ReadonlySet<NativeCompileTarget> = new Set([
   'ios',
 ]);
 const DESKTOP_PROFILE_REFRESH_INTERVAL_MS = 5_000;
+/** macOS keeps a denied Local Network choice until the user changes it here. */
+const MACOS_LOCAL_NETWORK_REMEDY =
+  'Turn on Station in System Settings › Privacy & Security › Local Network, then choose Check again.';
 
 /**
  * Horizontal clearance for the macOS overlay-title-bar traffic lights
@@ -185,7 +188,7 @@ let nativeBootstrapRecoveryError: string | undefined;
 
 /** Safe copy for a mobile launch whose saved Station the host would not authorize. */
 const LAUNCH_AUTHORIZATION_FAILURE =
-  'Station couldn’t reconnect to your saved Station. Open the Station menu to pair this device again.';
+  'Station couldn’t reconnect to your saved Station. Open the Station menu to connect this device again.';
 
 export function nativeProfileRepository(): NativeStationProfileStorage {
   if (!profileRepository)
@@ -493,12 +496,28 @@ export function PlatformBootstrap({ children }: { children: ReactNode }) {
     };
   }, [profile]);
 
+  // Native Nearby: mobile shells, plus Windows and macOS desktop. Desktop is
+  // offered only while the selected Station admits `desktop-nearby` (asked
+  // when a hosting surface opens), and its browser asks again before every
+  // scan. Linux desktop keeps QR and address entry only.
   useEffect(() => {
-    if (!profile?.isMobile || !profile.isTauri) return;
+    if (
+      !profile?.isTauri ||
+      (!profile.isMobile &&
+        profile.target !== 'windows' &&
+        profile.target !== 'macos')
+    )
+      return;
     let disposed = false;
     let unregister: (() => void) | undefined;
     void import('./native/connectionDiscovery').then((module) => {
-      if (!disposed) unregister = module.registerNativeConnectionDiscovery();
+      if (!disposed)
+        unregister = module.registerNativeConnectionDiscovery({
+          desktopAdmission: !profile.isMobile,
+          ...(profile.target === 'macos'
+            ? { permissionDeniedRemedy: MACOS_LOCAL_NETWORK_REMEDY }
+            : {}),
+        });
     });
     return () => {
       disposed = true;

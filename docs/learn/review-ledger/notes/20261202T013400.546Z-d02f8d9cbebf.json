@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Slice 1.10b removed a preview condition. The citing page (session-api.md) makes no claim about it.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

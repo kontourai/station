@@ -25,22 +25,15 @@ import { transcriptMcpToolRef } from './mcp-app-tool-ref';
 import { hasStationControlCallRow } from './agent-message/station-control-calls';
 import { isAppearanceProposalCall } from './appearance-proposal-result';
 import { claudeArtifactLinkOf } from './claude-artifact-link';
+import { isDeviceAccessProposalCall } from './device-access-proposal-result';
 
 /** A call shown as its own row rather than one line of a collapsed run. */
 function hasOwnCallRow(part: ToolCallLike): boolean {
   return (
     hasStationControlCallRow(part) ||
     isAppearanceProposalCall(part) ||
+    isDeviceAccessProposalCall(part) ||
     claudeArtifactLinkOf(part) !== undefined
-  );
-}
-
-/** A single-call run whose call is a published Claude Code artifact. */
-function isArtifactRun(block: { calls: { part: ToolCallLike }[] }): boolean {
-  return (
-    block.calls.length === 1 &&
-    (claudeArtifactLinkOf(block.calls[0]!.part) !== undefined ||
-      isAppearanceProposalCall(block.calls[0]!.part))
   );
 }
 
@@ -64,6 +57,8 @@ export interface ToolCallLike {
   progressMessage?: string;
   /** ISO start of the call (`MessagePart.startedAt`). */
   startedAt?: string;
+  /** ISO terminal result time. */
+  completedAt?: string;
   purpose?: string;
   approvalStatus?: string;
   [key: string]: unknown;
@@ -83,7 +78,7 @@ export interface ToolCallRun<P extends ToolCallLike = ToolCallLike> {
   calls: { part: P; index: number }[];
   /**
    * Visible reasoning, plus narration moved by {@link foldTurnWork}. The
-   * sheet interleaves these parts with calls by their original `index`.
+   * expanded group interleaves these parts with calls by their original `index`.
    */
   interludes?: { part: P; index: number }[];
 }
@@ -216,7 +211,7 @@ export function splitToolCallRuns<P extends ToolCallLike>(
   return blocks;
 }
 
-/** Prose a folded turn may move into its work sheet: plain narration only.
+/** Prose a folded turn may move into its tool group: plain narration only.
  * A runtime-error part is a failure the reader must see, so it stays out. */
 function isFoldableProse(part: ToolCallLike): boolean {
   return (
@@ -287,9 +282,11 @@ function foldToolRuns<P extends ToolCallLike>(
   const interludes: { part: P; index: number }[] = [];
   const kept: RunBlock<P>[] = [];
   for (const block of blocks.slice(firstRun, lastRun + 1)) {
-    // A published artifact is something the agent produced: like a file, it
-    // stays in the transcript instead of folding into the work sheet.
-    if (block.type === 'tool-call-run' && isArtifactRun(block)) {
+    if (
+      block.type === 'tool-call-run' &&
+      block.calls.length === 1 &&
+      hasOwnCallRow(block.calls[0].part)
+    ) {
       kept.push(block);
     } else if (block.type === 'tool-call-run') {
       calls.push(...block.calls);
@@ -308,7 +305,7 @@ function foldToolRuns<P extends ToolCallLike>(
   const after = blocks.slice(lastRun + 1);
   // A turn that ends on a call has no outcome below the row: its last words
   // (often a question for the user) would only be reachable by opening the
-  // sheet, so they stay in the transcript.
+  // group, so they stay in the transcript.
   const hasOutcome = after.some(
     (block) =>
       block.type === 'content-part' &&

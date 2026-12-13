@@ -7,6 +7,10 @@ import {
   useContext,
   useRef,
 } from 'react';
+import { useLayoutChatPlacement } from '../../app-shell/chat-placement';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { getLegacyPathRedirect } from '../../app-shell/routing';
+import { navigationStore } from '../../contexts/navigation-store';
 import {
   describeRelatedOpenRefusal,
   openRelatedFilePreview,
@@ -16,6 +20,10 @@ import {
   usePaneRelations,
 } from '../../contexts/PaneRelationsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
+import {
+  clearSurfaceDeepLinkParams,
+  parseSurfaceDeepLink,
+} from '../../contexts/surface-deep-link';
 import { toastStore } from '../../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import {
@@ -133,6 +141,28 @@ function isRegionRefusal(reason: string): boolean {
   );
 }
 
+function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function conversationLink(href: string | undefined): URL | null {
+  if (!href || !/^\/(?:(?:activity|sessions)\/?)?\?/.test(href)) return null;
+  const url = new URL(href, 'https://station.invalid');
+  const address = url.pathname + url.search;
+  const target = new URL(getLegacyPathRedirect(address) ?? address, url);
+  const intent = parseSurfaceDeepLink(target.searchParams);
+  if (intent?.surfaceId !== 'chat' || !intent.sessionId) return null;
+  target.hash = url.hash;
+  return target;
+}
+
 function activate(
   event: MouseEvent<HTMLAnchorElement>,
   target: MarkdownLinkTarget | null,
@@ -142,16 +172,9 @@ function activate(
   opener: PaneOpener | null,
   /** The region model as of NOW, for the related open's post-guard steps. */
   latestModel: () => ReturnType<typeof useRegionModelOptional>,
+  preferCodingPreview: boolean,
 ) {
-  if (
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return;
+  if (!isPlainClick(event)) return;
   if (!link) return;
   if (!target) {
     if (event.currentTarget.getAttribute('href')?.startsWith('/')) {
@@ -222,6 +245,14 @@ function activate(
       undefined,
       'warning',
     );
+    return;
+  }
+  // The legacy Coding workbench owns its checkout preview even when the
+  // route and dock are bound to the same Project. Session files still need
+  // the Station-scoped reader because the Coding preview reads the checkout.
+  if (preferCodingPreview && !scope.thread && link.openPathInMain) {
+    event.preventDefault();
+    link.openPathInMain(target.path, target.lineRange);
     return;
   }
   if (dockCanHold) {
@@ -303,6 +334,30 @@ export function ChatMarkdownAnchor({ href, children, ...props }: AnchorProps) {
   const { [PATH_MENTION_ATTRIBUTE]: mentionMarker, ...anchorProps } =
     props as AnchorProps & { [PATH_MENTION_ATTRIBUTE]?: unknown };
   const isMention = mentionMarker !== undefined;
+  const sessionLink = link && !isMention ? conversationLink(href) : null;
+  if (sessionLink) {
+    const address = sessionLink.pathname + sessionLink.search;
+    return (
+      <a
+        {...anchorProps}
+        href={address + sessionLink.hash}
+        onClick={(event) => {
+          if (!isPlainClick(event) || sessionLink.hash) return;
+          event.preventDefault();
+          navigationStore.navigate(
+            sessionLink.pathname,
+            {
+              ...clearSurfaceDeepLinkParams(),
+              ...Object.fromEntries(sessionLink.searchParams),
+            },
+            { transcriptChatLink: true },
+          );
+        }}
+      >
+        {children}
+      </a>
+    );
+  }
   const scope = fileScope(link);
   const target = classifyMarkdownLink(href, { roots: scope.roots });
   const visualPath = workspaceVisualPath(href);
@@ -386,6 +441,8 @@ function LinkAnchor({
 }) {
   const relations = usePaneRelations();
   const owner = useContext(UnsavedGuardOwnerContext);
+  const chatPlacement = useLayoutChatPlacement();
+  const preview = useChatWorkspacePreview();
   const modelRef = useRef(model);
   modelRef.current = model;
   // Raw: the text IS the href — an autolinked URL, or a path mention (whose
@@ -412,6 +469,7 @@ function LinkAnchor({
       relations,
       linkOpener(link, owner),
       () => modelRef.current,
+      chatPlacement === 'center' && !preview.enabled,
     );
   // A web URL the handler lets through (no dock for a pull request, an
   // external site, a forge file) must not replace the running Station tab;

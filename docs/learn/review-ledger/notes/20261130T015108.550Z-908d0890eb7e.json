@@ -1,0 +1,7 @@
+{
+  "revision": "3eca3a6d698264221c6b21395fa0fb303ac012ff",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"API reference gained the telemetryConsent description for PUT /config/app; the terminal design makes no claim about usage sharing or that route.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

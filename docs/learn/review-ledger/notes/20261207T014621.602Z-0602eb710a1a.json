@@ -1,0 +1,9 @@
+{
+  "revision": "4e943b7c8d535db879e4e393bf43417183c197de",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed monitoring wording separating hosted private Insights and public estimates. No change to OTLP export or retained-scan integrity; existing abstraction conclusions remain accurate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed credential fixture extension: token whitespace is trimmed and blank GH_TOKEN falls back to GITHUB_TOKEN. Existing optional-authentication, scope, draft exclusion and fail-closed reporting instructions remain accurate.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/src/__tests__/passive-signals.test.ts","packages/telemetry-broker/passive-signals.mjs"]}
+  ]
+}

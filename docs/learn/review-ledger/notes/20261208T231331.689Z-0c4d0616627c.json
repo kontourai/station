@@ -1,0 +1,7 @@
+{
+  "revision": "f3ae4c019d5bff5b24cfd3d05cc7b0796b06f1fb",
+
+  "notes": [
+    {"path":"docs/design/process-supervisor.md","note":"Added one Launch modes bullet pointing to docs/decisions/desktop-host-lifecycle.md: the service-or-app-child choice is a reversible setting over the same host and home, and macOS 13+ registers the login service with SMAppService (Apple Service Management docs). Checked it agrees with the existing first-launch and decline bullets; no implementation claim added.","inputs":["docs/design/process-supervisor.md"]}
+  ]
+}

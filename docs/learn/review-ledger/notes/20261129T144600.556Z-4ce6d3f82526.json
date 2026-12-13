@@ -1,0 +1,7 @@
+{
+  "revision": "5c41fdaa109372182ad6865cfe441f53b53faf24",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"javaHomePath row added with type, precedence, missing-java behaviour and live application, matching the registry entry and findJavaRuntime.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

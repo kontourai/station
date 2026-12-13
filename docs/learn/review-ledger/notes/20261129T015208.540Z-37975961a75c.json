@@ -1,0 +1,7 @@
+{
+  "revision": "ee05d102d4eb2fe7c54049129fcd484647e618ea",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked: coding.ts and fs.ts gained fields on read answers; this guide makes no claim about them.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "4c7b0a1aee45789462945e3213a6eb3c9a3bc79c",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the gallery claims (named-screen capture, animation freezing, region hiding, response waits, the desktop and 390px screens, motion capture). The change only makes command-palette-empty type a '>' Actions-filter query; no claim on this page depends on that screen's query.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the gallery claims (named-screen capture, animation freezing, region hiding, response waits, the desktop and 390px screens, motion capture). The change only makes command-palette-empty type a '>' Actions-filter query; no claim on this page depends on that screen's query.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery claims (named-screen capture, animation freezing, region hiding, response waits, the desktop and 390px screens, motion capture). The change only makes command-palette-empty type a '>' Actions-filter query; no claim on this page depends on that screen's query.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

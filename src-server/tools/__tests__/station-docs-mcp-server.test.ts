@@ -644,7 +644,9 @@ describe('station-docs MCP server', () => {
     const topic = await callTool('get_station_docs_topic', {
       id: 'architecture-sessioncommandmodule',
     });
-    expect(topic.topic.sourcePath).toBe('docs/architecture/module-map.md');
+    expect(topic.topic.sourcePath).toBe(
+      'docs/architecture/modules/orchestration.md',
+    );
     expect(topic.topic.sourceAnchor).toBe('sessioncommandmodule');
     expect(topic.topic.body).toContain('indeterminate');
     expect(topic.topic.body).toContain('do not establish live state');

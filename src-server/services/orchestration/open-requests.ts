@@ -41,6 +41,20 @@ import {
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
 
 /**
+ * Every event method {@link collectOpenRequests} reads: the request events,
+ * plus the turn start and terminals `requestIdsSettledByTurnAbort` matches.
+ * The fold gives the same answer over just these rows as over the full log,
+ * so a reader can name them instead of replaying the Session (#5739).
+ */
+export const OPEN_REQUEST_EVENT_METHODS = [
+  'request.opened',
+  'request.resolved',
+  'turn.started',
+  'turn.aborted',
+  'turn.completed',
+] as const;
+
+/**
  * Every still-open `request.opened` event, keyed by `requestId`, in the
  * order they were opened. Open means no matching `request.resolved` AND not
  * settled by its own turn's abort (#3071, `requestIdsSettledByTurnAbort`): a

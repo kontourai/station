@@ -1,0 +1,7 @@
+{
+  "revision": "5c41fdaa109372182ad6865cfe441f53b53faf24",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Operator sign-in and step-up screens are unaffected: the runtime-routes change only registers the live Java location reader beside the Android SDK one.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

@@ -1,4 +1,5 @@
 import type {
+  DeviceFfmpegState,
   DevicePlatformReadiness,
   DeviceToolchainStatus,
   DeviceToolState,
@@ -49,6 +50,9 @@ const PLATFORM_COPY: Record<
     'android-sdk-missing': 'iOS support was not detected.',
     'adb-missing': 'iOS support was not detected.',
     'emulator-missing': 'iOS support was not detected.',
+    'android-cmdline-tools-missing': 'iOS support was not detected.',
+    'java-missing': 'iOS support was not detected.',
+    'ffmpeg-missing': 'iOS support was not detected.',
   },
   android: {
     ready: 'The Android SDK and Emulator are available.',
@@ -60,6 +64,12 @@ const PLATFORM_COPY: Record<
       "Android SDK Platform-Tools are missing. Install them in Android Studio's SDK Manager.",
     'emulator-missing':
       "The Android Emulator is missing. Install it in Android Studio's SDK Manager.",
+    'android-cmdline-tools-missing':
+      "Android SDK Command-line Tools are missing. Install them in Android Studio's SDK Manager.",
+    'java-missing':
+      'Java was not found. Install Android Studio, which includes Java, or set Java location in Settings › Advanced.',
+    'ffmpeg-missing':
+      'ffmpeg was not found, so Android screens cannot be shown. Install ffmpeg, then check again.',
   },
 };
 
@@ -75,6 +85,12 @@ function installLine(
   retry: DeviceToolchainAction,
 ): Line | undefined {
   switch (tool.state) {
+    case 'not-installed':
+      return {
+        tone: 'problem',
+        text: `Install ${name} ${tool.requiredVersion} to finish setup.`,
+        action: { label: 'Install', run: retry },
+      };
     case 'installing':
       return {
         tone: 'progress',
@@ -151,6 +167,56 @@ function hubReady(status: DeviceToolchainStatus): boolean {
       status.hub.state === 'installed' &&
       status.hubProcess.state !== 'crashed' &&
       status.hubProcess.state !== 'blocked')
+  );
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}
+
+/**
+ * Offer Station's pinned ffmpeg for Android screens. Clicking Install is the
+ * consent, stated beside it as for the device helper. Where Station cannot
+ * offer one, the caller shows the install-it-yourself message instead.
+ */
+function FfmpegInstall({
+  ffmpeg,
+  pending,
+  onRun,
+}: {
+  ffmpeg: Exclude<
+    DeviceFfmpegState,
+    { state: 'ready' } | { state: 'unavailable' }
+  >;
+  pending: boolean;
+  onRun: (action: DeviceToolchainAction) => void;
+}) {
+  if (ffmpeg.state === 'installing')
+    return (
+      <span role="status">
+        Installing ffmpeg… {megabytes(ffmpeg.receivedBytes)} of{' '}
+        {megabytes(ffmpeg.totalBytes)}
+      </span>
+    );
+  return (
+    <span className="device-setup__ffmpeg">
+      <span>
+        {ffmpeg.state === 'failed'
+          ? `ffmpeg did not install: ${ffmpeg.detail}`
+          : 'Android screens need ffmpeg, which was not found.'}
+      </span>
+      <span>
+        Clicking Install is your consent to download ffmpeg {ffmpeg.version} (
+        {megabytes(ffmpeg.bytes)}) into Station’s own folder, not system-wide.
+      </span>
+      <Button
+        size="sm"
+        pending={pending}
+        onClick={() => onRun({ kind: 'install-ffmpeg', consent: true })}
+      >
+        {ffmpeg.state === 'failed' ? 'Retry install' : 'Install ffmpeg'}
+      </Button>
+    </span>
   );
 }
 
@@ -312,7 +378,21 @@ export default function DeviceSetupWizard({
                 <strong>
                   {platform.platform === 'ios' ? 'iOS' : 'Android'}
                 </strong>
-                <span>{PLATFORM_COPY[platform.platform][platform.reason]}</span>
+                {platform.platform === 'android' &&
+                platform.reason === 'ffmpeg-missing' &&
+                data.ffmpeg &&
+                data.ffmpeg.state !== 'unavailable' &&
+                data.ffmpeg.state !== 'ready' ? (
+                  <FfmpegInstall
+                    ffmpeg={data.ffmpeg}
+                    pending={action.isPending}
+                    onRun={run}
+                  />
+                ) : (
+                  <span>
+                    {PLATFORM_COPY[platform.platform][platform.reason]}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

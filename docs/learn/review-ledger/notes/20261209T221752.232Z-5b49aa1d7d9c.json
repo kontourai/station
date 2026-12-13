@@ -1,0 +1,17 @@
+{
+  "revision": "81cb500db1941aee0f6fca9c9b3ffc6a00afe235",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced worker readiness, timeout, cache lifetimes, retry, and the shared list and walker filesystem pool. Checked the no-wakeup and returning-call tests, cap eviction, and listener failure isolation.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts","src-server/services/projects/__tests__/project-worktree-sizes.test.ts","src-server/services/projects/project-worktree-sizes.ts","src-server/utils/__tests__/worktree-fs-budget.test.ts","src-server/utils/worktree-fs-budget.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the size response through Project authority, fresh folder verification, admitted versus new jobs under load, the settling reason, and explicit retry.","inputs":["docs/reference/api.md","packages/contracts/src/project-worktree-sizes.ts","src-server/routes/projects/project-worktree-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the preview instructions, visible size descriptions, and explicit retry. The kept-worktrees list still resumes after a turn ends and slows while a long measurement is queued.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the kept-worktree response changes in the API reference. The terminal transport and external integration guidance cite unaffected behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the kept-worktree response changes in the API reference. The terminal transport and external integration guidance cite unaffected behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked changes to the Project settings test file. They exercise only kept-worktree estimates and polling; Project knowledge behavior and its supporting evidence remain current.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

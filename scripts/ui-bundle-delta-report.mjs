@@ -1,29 +1,19 @@
 /**
  * Per-change UI entry-bundle delta, reported and never enforced (#1703).
  *
- * The ceiling in `scripts/ui-bundle-budget.json` is a round number with
- * headroom, so it says nothing about who added which bytes: the lane that
- * crosses it pays for growth since the last raise. This report restores the
- * attribution by measuring the entry bundle of the change's merge base and
- * of the candidate, and printing the difference as a step-summary line and a
- * `::notice` annotation on the pull request.
+ * Attributes normalized gzip growth by comparing the candidate's entry bundle
+ * with its merge base. Runs on same-repository PRs in the report-only
+ * ui-bundle-delta job. Reuse both builds to preview cold Home requests and
+ * bytes before the authoritative queue comparison (station#6061).
  *
- * It runs as its own non-required CI job (`ui-bundle-delta` in ci.yml), off
- * the critical path of the required `fast-checks`, and exits zero once
- * started (the job's own timeout is the one thing it cannot outrun). The
- * ceiling is enforced by fast-checks' `npm run build:ui` and the merge-queue
- * candidate, not here. Scoping runs first and needs no installed
- * dependencies, so a pull request that touches no UI build input finishes in
- * seconds. A measurement that
- * cannot be taken is reported as a notice that names why — not a silent
- * skip, which would read the same as "no growth", and not a red, which would
- * turn a diagnostic into a gate.
+ * Scoping runs before dependency installation. If a measurement fails,
+ * the job reports why in a notice.
  *
  * The candidate is installed and built in the current checkout; the merge
  * base in its own worktree with its OWN node_modules: `@kontourai/*`
  * workspace packages resolve through node_modules into the tree's
  * `packages/`, so a borrowed node_modules measures a plausible, wrong number
- * (station#2776). Both builds run in observe mode, so an over-ceiling tree
+ * (station#2776). Both builds run in observe mode, so an over-budget CSS build
  * still yields a measurement, and both are measured by the same
  * `measureEntryBundle`, so the two numbers share one definition.
  */
@@ -39,7 +29,7 @@ import { measureEntryBundle } from './ui-bundle-budget.mjs';
 
 /**
  * Everything the Vite build reads, from `vite.config.ts`: root `src-ui`, the
- * `@shared` alias, and the three workspace packages aliased straight to their
+ * `@shared` alias, and the workspace packages aliased straight to their
  * TypeScript sources. Manifests and patches are inputs too — a dependency
  * bump changes the bundle without touching a single source file.
  */
@@ -49,6 +39,8 @@ export const UI_BUILD_INPUT_PREFIXES = Object.freeze([
   'src-shared/',
   'packages/sdk/src/',
   'packages/connect/src/',
+  'packages/basis-pane/src/',
+  'packages/board-pane/src/',
   'packages/contracts/src/',
 ]);
 
@@ -65,7 +57,13 @@ const UI_BUILD_INPUT_FILES = Object.freeze([
 /** Does one repo-relative path feed the UI build? */
 export function isUiBuildInput(path) {
   const normalized = String(path).replaceAll('\\', '/');
-  if (!normalized) return false;
+  if (
+    !normalized ||
+    /(?:^|\/)(?:__tests__\/|AGENTS\.md$|CLAUDE\.md$)|\.(?:test|spec)\.tsx?$/.test(
+      normalized,
+    )
+  )
+    return false;
   if (UI_BUILD_INPUT_FILES.includes(normalized)) return true;
   // Trailing slashes are load-bearing: `src-ui/` must not match `src-uix/`.
   return UI_BUILD_INPUT_PREFIXES.some((prefix) =>
@@ -197,11 +195,10 @@ function git(args, options = {}) {
 
 /**
  * Bounds a hang, not the measured cost (hosted runners: ~48s install, ~19s
- * build per side). Four npm steps at this bound must fit inside the job's
- * 30-minute timeout, so a hang ends in this script's notice rather than in
- * the job being killed red with nothing said.
+ * build per side). Two installs, two builds, Chromium and the probe have
+ * 24 minutes combined, leaving six for setup and cleanup in the PR job.
  */
-const STEP_TIMEOUT_MS = 6 * 60 * 1000;
+const STEP_TIMEOUT_MS = 4 * 60 * 1000;
 
 function runNpm(args, cwd, env) {
   const npm = npmInvocation(args);
@@ -263,7 +260,31 @@ function measureMergeBase(baseSha) {
   // after its directory was deleted by hand.
   git(['worktree', 'add', '--force', '--detach', root, baseSha]);
   try {
-    return installBuildAndMeasure(root);
+    const measurement = installBuildAndMeasure(root);
+    // Both independently installed production builds exist only here. Keep
+    // the exact queue check authoritative, including its approval handling.
+    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
+      try {
+        runNpm(['run', 'install:playwright:ci'], process.cwd(), process.env);
+        runNpm(
+          [
+            'run',
+            'ui:first-paint',
+            '--',
+            join(root, DELTA_BUILD_DIR),
+            join(process.cwd(), DELTA_BUILD_DIR),
+          ],
+          process.cwd(),
+          process.env,
+        );
+      } catch (error) {
+        console.log(
+          '::warning title=Cold Home preflight::Check the probe log for a startup regression or measurement error before queueing. ' +
+            escapeCommandData(errorMessage(error)),
+        );
+      }
+    }
+    return measurement;
   } finally {
     try {
       git(['worktree', 'remove', '--force', root]);

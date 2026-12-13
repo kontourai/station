@@ -1,0 +1,31 @@
+{
+  "revision": "c8499b9325a895568f497744e94d515cb9f9ae79",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked NewChatModal's desktop focus effect and dismissal against the documented launch and native relay boundaries. No authority, connection, setup, event, or module contract changes; the Inbox opener only supplies browser focus policy.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the empty dock, deliberate Inbox New chat and Escape paths against new Chromium regressions. When startup finishes, focus remains on search unless New chat still owns it; Escape returns to the opener when focus is otherwise unclaimed. Draft creation and phone keyboard behavior are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the documented chooser and inline setup against the changed desktop draft focus effect. It changes neither SetupEntry nor the composer and Project selections carried into setup and back.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the exact pane, focus return and draft reuse claims. The opener chain is captured at the desktop Inbox action; existing pane navigation, return history, draft ownership and guards are untouched.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked dock reveal, retained reader and phone Back claims against the scoped desktop Inbox trigger and passive-draft path. No change to the placement or history owners; delayed focus no longer overrides an already focused Inbox control.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked Chats/New chat guidance and the browser Inbox scenarios. The change adds desktop focus handling under deferred composer loading; controls, geometry, pointer preview, and phone keyboard behavior are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","tests/chat-dock-inbox-open.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the ChatDock orchestration-consumer reference against the draft activation diff. No change to network routing, history, sends, stream or API shape.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the dock's retained/reclaimed attachment and resend claims. The change only coordinates browser focus; attachment bookkeeping and resend refusal are unchanged.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Inbox and reader recovery guidance against this desktop focus-only change. Retained chat/draft state and failure behavior are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared New chat composer and draft retention instructions. Starting from the Inbox still opens the same composer, and Escape returns focus to its opener; the mobile drawer and setup flows are untouched.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Build with chat flow: its non-Inbox draft request does not supply the desktop opener; projectless picker routing and its prefill still use the existing path.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Opened this historical 390px capture of the old textarea, joint model/Agent and Project controls. The patch only concerns focus ownership in the desktop Inbox, so retain its original date and pixels without treating it as current focus evidence.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Opened this historical 390px capture of the redesigned composer with separate Agent and model chips. The patch changes neither phone layout nor these controls; retain the comparison and original capture revision.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

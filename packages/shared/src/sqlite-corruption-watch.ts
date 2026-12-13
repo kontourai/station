@@ -22,6 +22,9 @@ import { explicitCorruption } from './sqlite-integrity.js';
 export interface SqliteCorruptionObserver {
   /** Called once per connection, on the first corruption error observed. */
   onCorruptionObserved(error: unknown): void;
+  /** Optional timing hooks for synchronous SQLite calls. */
+  beginOperation?(): number;
+  endOperation?(operation: string, startedAt: number): void;
 }
 
 interface WatchableDatabase {
@@ -70,11 +73,15 @@ export function watchForSqliteCorruption<T extends WatchableDatabase>(
         const value = Reflect.get(target, property, receiver);
         if (typeof value !== 'function') return value;
         return (...args: unknown[]) => {
+          const startedAt = observer.beginOperation?.();
           try {
             return (value as (...a: unknown[]) => unknown).apply(target, args);
           } catch (error) {
             report(error);
             throw error;
+          } finally {
+            if (startedAt !== undefined)
+              observer.endOperation?.(String(property), startedAt);
           }
         };
       },
@@ -89,6 +96,10 @@ export function watchForSqliteCorruption<T extends WatchableDatabase>(
       const value = Reflect.get(target, property, target);
       if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
+        const startedAt =
+          property === 'exec' || property === 'prepare'
+            ? observer.beginOperation?.()
+            : undefined;
         try {
           const result = (value as (...a: unknown[]) => unknown).apply(
             target,
@@ -101,6 +112,9 @@ export function watchForSqliteCorruption<T extends WatchableDatabase>(
         } catch (error) {
           report(error);
           throw error;
+        } finally {
+          if (startedAt !== undefined)
+            observer.endOperation?.(String(property), startedAt);
         }
       };
     },

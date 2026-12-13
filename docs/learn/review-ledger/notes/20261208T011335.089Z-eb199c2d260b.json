@@ -1,0 +1,7 @@
+{
+  "revision": "b705080732a313788625f4e87c6cf68024330f66",
+
+  "notes": [
+    {"path":"README.md","note":"Re-read the entry point after the reorder. Checked the category sentence against the constitution mission, the engine sentence against the Connections guide engine table, the First steps controls against Getting started (Add on Home, Connect something else, Customize then Providers, Start, New Task, Connect a device) and the live Home at 9204b4ca2, and the moved status and sharing text for unchanged wording. Viewed the new hero capture and matched its alt text. Limits: Pages deployment and the GitHub rendering were not inspected.","inputs":["README.md"]}
+  ]
+}

@@ -3,14 +3,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
-import { developerFeatures } from '../hooks/developer-features';
-import { deviceSettingsStore } from '../lib/device-settings-store';
 import { motionTokenMs } from '../lib/reduced-motion';
 import { TAP_MOVE_THRESHOLD } from './chat-dock/dockSnap';
 import {
@@ -46,8 +42,8 @@ const HANDLE_WIDTH = 120;
 const EXPANDED_ATTRIBUTE = 'data-sheet-expanded';
 
 interface UseResponsiveSheetGestureOptions {
-  /** Preview on, phone width, open, dismissible, not an alertdialog. */
   enabled: boolean;
+  startFull?: boolean;
   overlayRef: RefObject<HTMLDivElement | null>;
   panelRef: RefObject<HTMLDivElement | null>;
   onDismiss: () => void;
@@ -92,7 +88,7 @@ function measureFullHeight(
 ) {
   const overlayTop = overlay.getBoundingClientRect().top;
   return Math.max(
-    panelRect.height,
+    0,
     Math.round(panelRect.bottom - overlayTop - fullTopGap(handle)),
   );
 }
@@ -105,24 +101,8 @@ function clearInlineGeometry(panel: HTMLElement) {
 }
 
 /**
- * Whether the Sheet gestures device preview is on. Read from the store
- * directly rather than through `useDeveloperFeatures`: every dialog renders
- * this surface, and `DeviceSettingsContext` arms haptics when it loads, which
- * the surface has no business depending on.
- */
-export function useSheetGesturesPreview(): boolean {
-  return developerFeatures(
-    useSyncExternalStore(
-      deviceSettingsStore.subscribe,
-      deviceSettingsStore.getSnapshot,
-      deviceSettingsStore.getSnapshot,
-    ),
-  ).sheetGestures;
-}
-
-/**
  * Drag-to-expand and drag-to-dismiss for a `ResponsiveDialogSurface` sheet on
- * a phone, behind the Sheet gestures device preview.
+ * a phone.
  *
  * The gesture lives on a handle the surface renders next to (not inside) the
  * panel, so it needs no knowledge of the consumer's markup and never competes
@@ -139,6 +119,7 @@ export function useSheetGesturesPreview(): boolean {
  */
 export function useResponsiveSheetGesture({
   enabled,
+  startFull,
   overlayRef,
   panelRef,
   onDismiss,
@@ -146,7 +127,6 @@ export function useResponsiveSheetGesture({
   const handleRef = useRef<HTMLDivElement>(null);
   const [docked, setDocked] = useState(false);
   const [handleStyle, setHandleStyle] = useState<CSSProperties>({});
-  const defaultHeightRef = useRef<number | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const onDismissRef = useRef(onDismiss);
@@ -192,11 +172,13 @@ export function useResponsiveSheetGesture({
   // Track the panel's geometry while the gesture is offered.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!enabled || !panel) {
-      setDocked(false);
-      return;
-    }
+    if (!enabled || !panel) return;
     syncHandle();
+    if (startFull) {
+      overlayRef.current?.setAttribute(EXPANDED_ATTRIBUTE, '');
+      overlayRef.current?.removeAttribute('data-sheet-start-full');
+      syncHandle();
+    }
     window.addEventListener('resize', syncHandle);
     window.visualViewport?.addEventListener('resize', syncHandle);
     const observer =
@@ -205,33 +187,18 @@ export function useResponsiveSheetGesture({
         : new ResizeObserver(syncHandle);
     observer?.observe(panel);
     if (overlayRef.current) observer?.observe(overlayRef.current);
+    const overlay = overlayRef.current;
     return () => {
+      cleanupRef.current?.();
+      clearSettleTimer();
+      overlay?.removeAttribute(EXPANDED_ATTRIBUTE);
+      if (overlay) publishFullHeight(overlay, null);
+      clearInlineGeometry(panel);
       window.removeEventListener('resize', syncHandle);
       window.visualViewport?.removeEventListener('resize', syncHandle);
       observer?.disconnect();
     };
-  }, [enabled, overlayRef, panelRef, syncHandle]);
-
-  // Withdrawing the gesture (closed, preview off, desktop width) returns the
-  // sheet to its own CSS geometry.
-  useEffect(() => {
-    if (enabled) return;
-    cleanupRef.current?.();
-    clearSettleTimer();
-    defaultHeightRef.current = null;
-    overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
-    if (overlayRef.current) publishFullHeight(overlayRef.current, null);
-    const panel = panelRef.current;
-    if (panel) clearInlineGeometry(panel);
-  }, [clearSettleTimer, enabled, overlayRef, panelRef]);
-
-  useEffect(
-    () => () => {
-      cleanupRef.current?.();
-      clearSettleTimer();
-    },
-    [clearSettleTimer],
-  );
+  }, [clearSettleTimer, enabled, overlayRef, panelRef, startFull, syncHandle]);
 
   const settle = useCallback(
     (
@@ -270,7 +237,6 @@ export function useResponsiveSheetGesture({
               const current = panelRef.current;
               if (!current?.isConnected) return;
               overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
-              defaultHeightRef.current = null;
               clearInlineGeometry(current);
               syncHandle();
             }),
@@ -291,7 +257,6 @@ export function useResponsiveSheetGesture({
       }
       panel.style.height = `${metrics.defaultHeight}px`;
       after(() => {
-        defaultHeightRef.current = null;
         clearInlineGeometry(panel);
       });
     },
@@ -315,12 +280,11 @@ export function useResponsiveSheetGesture({
       const wasExpanded = overlay.hasAttribute(EXPANDED_ATTRIBUTE);
       const panelRect = panel.getBoundingClientRect();
       const startHeight = panelRect.height;
-      // Default is the height the consumer's CSS gives the sheet; measured
-      // the first time it is dragged from rest and kept while expanded,
-      // where the CSS height is no longer on screen to measure.
-      if (!wasExpanded || defaultHeightRef.current === null)
-        defaultHeightRef.current = startHeight;
-      const defaultHeight = defaultHeightRef.current;
+      // Read the current CSS default again after rotation or a keyboard resize.
+      if (wasExpanded) overlay.removeAttribute(EXPANDED_ATTRIBUTE);
+      const defaultHeight = wasExpanded
+        ? panel.getBoundingClientRect().height
+        : startHeight;
       // Snapshotted per gesture, like the dock's drag (archive#1052): the
       // Android URL bar collapsing mid-drag must not move the ceiling.
       const fullHeight = Math.max(
@@ -331,13 +295,10 @@ export function useResponsiveSheetGesture({
       const canExpand = sheetCanExpand(defaultHeight, fullHeight);
 
       // From here the inline style owns the geometry: freeze the current
-      // height so leaving the expanded attribute (whose CSS is !important)
-      // is not a visible jump, and lift the consumer's max-height so the
-      // panel can grow past it.
+      // height before painting and lift the consumer’s height cap.
       panel.style.transition = 'none';
       panel.style.height = `${startHeight}px`;
       panel.style.maxHeight = 'none';
-      overlay.removeAttribute(EXPANDED_ATTRIBUTE);
 
       const pointerId = event.pointerId;
       const startY = event.clientY;

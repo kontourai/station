@@ -4,6 +4,7 @@ import {
   parseRequiredSlotAssignments,
 } from '@kontourai/station-contracts/required-slots';
 import type { PluginActivationComposition } from '../services/plugins/plugin-activation-composition.js';
+import { assertIntegrationIdNotReserved } from '../tools/station-browser-policy.js';
 import { markRuntimeStationDocs } from '../tools/station-docs-binding.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
@@ -51,6 +52,7 @@ import {
   configWatcherCloseDuration,
   configWatchRecovered,
 } from '../telemetry/metrics.js';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import { createLogger } from '../utils/logger.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { nullPrototypeDeep } from '../utils/reserved-object-keys.js';
@@ -335,8 +337,9 @@ export class ConfigLoader {
     return this.projectHomeDir;
   }
 
-  async ensureHomeSchema(): Promise<void> {
-    await this.homeSchemaReady;
+  /** With a signal, stops waiting when it aborts; the schema work goes on. */
+  async ensureHomeSchema(signal?: AbortSignal): Promise<void> {
+    await raceWithSignal(this.homeSchemaReady, signal);
   }
 
   /**
@@ -438,6 +441,29 @@ export class ConfigLoader {
     return this.mutateAppConfig(() => updates);
   }
 
+  /**
+   * A check every app-config write passes before it is saved, given the stored
+   * config and the one the write would store. It runs inside the write's own
+   * serialized window, so what it asked is what is committed, and a refusal
+   * stores nothing. The runtime installs the engine-route check here: this is
+   * where every writer of an engine's proxy route converges.
+   */
+  private appConfigWriteGuard:
+    | ((
+        before: Readonly<AppConfig>,
+        after: Readonly<AppConfig>,
+      ) => Promise<void>)
+    | undefined;
+
+  setAppConfigWriteGuard(
+    guard: (
+      before: Readonly<AppConfig>,
+      after: Readonly<AppConfig>,
+    ) => Promise<void>,
+  ): void {
+    this.appConfigWriteGuard = guard;
+  }
+
   async mutateAppConfig(
     mutate: (
       current: Readonly<AppConfig>,
@@ -476,6 +502,9 @@ export class ConfigLoader {
           // the stored config back writes nothing new and passes, while a
           // change to a locked key's stored value is refused before saving.
           assertLockedSettingsUnchanged(existing, updated);
+          if (this.appConfigWriteGuard) {
+            await this.appConfigWriteGuard(existing, updated);
+          }
           if (
             this.appConfigFingerprint(updated) === sourceSnapshot.fingerprint
           ) {
@@ -591,6 +620,7 @@ export class ConfigLoader {
   async updateAgent(
     slug: string,
     updates: Parameters<typeof updateAgentConfig>[2],
+    options?: Parameters<typeof updateAgentConfig>[3],
   ) {
     await this.ensureHomeSchema();
     return this.withInternalAgentWrite(
@@ -600,6 +630,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           slug,
           updates,
+          options,
         );
         return {
           result: updated,
@@ -1073,12 +1104,19 @@ export class ConfigLoader {
         | 'permissions'
         | 'trustReadOnlyHints'
       )[];
+      createOnly?: boolean;
+      expectedReview?: string;
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
     } = {},
   ): Promise<void> {
+    // #6087: refused before the byte-identical skip below, so a stored
+    // integration under the reserved id is not silently "saved" either.
+    assertIntegrationIdNotReserved(id);
     if (options.requireContributed || this.isLiveContributedIntegration(id)) {
+      if (options.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options.personChange && !options.changedBy)
         throw new Error(
           `Integration '${id}' is supplied by an installed package and its definition is read-only; uninstall or update the owning package instead`,
@@ -1184,12 +1222,19 @@ export class ConfigLoader {
     // the exact fragility this skip removes. An externally reformatted file
     // costs one canonicalizing write, then stays byte-stable.
     if (
+      !options.createOnly &&
+      !options.expectedReview &&
       this.watchedConfigFileContentSignature(path) ===
-      this.agentConfigContentSignature(persisted)
+        this.agentConfigContentSignature(persisted)
     ) {
       return;
     }
-    await saveIntegrationConfig(this.projectHomeDir, id, persisted, options);
+    await saveIntegrationConfig(this.projectHomeDir, id, persisted, {
+      ...options,
+      expectedReview: this.isBuiltinIntegration(id)
+        ? undefined
+        : options.expectedReview,
+    });
   }
 
   /**
@@ -1836,9 +1881,9 @@ export class ConfigLoader {
   /**
    * Load ACP configuration (connections to external agents)
    */
-  async loadACPConfig(): Promise<ACPConfig> {
-    await this.ensureHomeSchema();
-    return loadACPConfigFile(this.projectHomeDir);
+  async loadACPConfig(signal?: AbortSignal): Promise<ACPConfig> {
+    await this.ensureHomeSchema(signal);
+    return loadACPConfigFile(this.projectHomeDir, signal);
   }
 
   /**

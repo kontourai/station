@@ -17,7 +17,7 @@ import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat'
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { assertSafeContextText } from '../services/orchestration/context-safety.js';
 import { createLogger } from '../utils/logger.js';
-import { withEffectiveAgentApprovalMode } from './agent-approval-overrides.js';
+
 import {
   acquireAgentIdentityMutationLockAtHome,
   assertCustomAgentIdentity,
@@ -33,6 +33,7 @@ import {
   WorkflowUnsafeContentError,
 } from './agent-workflow-errors.js';
 import { readRegularFileNoFollow } from './home-schema-gate.js';
+import { withPluginAgentOperatorOverrides } from './plugin-agent-operator-overrides.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
   pluginAgentInstallationBinding,
@@ -214,8 +215,10 @@ export function isAgentConfigNotFound(error: unknown): boolean {
 }
 
 /**
- * The Agent as its readers see it: for a plugin-owned Agent, the default
- * approval posture is the effective one (#2436, `agent-approval-overrides.ts`).
+ * The Agent as its readers see it: for a plugin-owned Agent, the operator's
+ * overrides apply — the default approval posture (#2436,
+ * `agent-approval-overrides.ts`) and the engine and model choice (#5996,
+ * `plugin-agent-operator-overrides.ts`).
  * Writers merge onto `loadAgentConfigAsStored` instead, so an unrelated save
  * never copies the effective value into the plugin's own `agent.json`.
  */
@@ -223,7 +226,7 @@ export async function loadAgentConfig(
   projectHomeDir: string,
   slug: string,
 ): Promise<AgentSpec> {
-  return withEffectiveAgentApprovalMode(
+  return withPluginAgentOperatorOverrides(
     projectHomeDir,
     slug,
     await loadAgentConfigAsStored(projectHomeDir, slug),
@@ -327,8 +330,9 @@ export async function capturePluginAgentInvocation(
     original = readOwnedBytes();
     // #2436: captured with its EFFECTIVE default approval posture (the
     // operator's override, else the plugin's own value short of full
-    // access), so the start never rereads anything.
-    spec = withEffectiveAgentApprovalMode(
+    // access) and the operator's engine and model choice (#5996), so the
+    // start never rereads anything.
+    spec = withPluginAgentOperatorOverrides(
       projectHomeDir,
       cleanId,
       parseAgentConfigContent(original, cleanId),
@@ -549,6 +553,7 @@ export async function createAgentConfig(
 function mergeAgentConfigUpdate(
   existing: AgentSpec,
   updates: Partial<AgentSpec>,
+  reviewedToolSources: boolean,
 ): AgentSpec {
   const {
     slug: _ignoredSlug,
@@ -579,6 +584,32 @@ function mergeAgentConfigUpdate(
   }
 
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
+  const submittedTools = cleanUpdates.tools;
+  if (submittedTools) {
+    if (
+      typeof submittedTools.stationInstructions === 'boolean' &&
+      Object.keys(submittedTools).length === 1
+    ) {
+      updated.tools = { ...existing.tools, ...submittedTools };
+    } else if (
+      submittedTools.stationInstructions === undefined &&
+      existing.tools?.stationInstructions !== undefined
+    ) {
+      updated.tools = {
+        ...submittedTools,
+        stationInstructions: existing.tools.stationInstructions,
+      };
+    }
+  }
+  if (updated.tools && submittedTools && !reviewedToolSources) {
+    const { mcpServerInstances: _untrusted, ...tools } = updated.tools;
+    updated.tools = {
+      ...tools,
+      ...(existing.tools?.mcpServerInstances
+        ? { mcpServerInstances: existing.tools.mcpServerInstances }
+        : {}),
+    };
+  }
   if (clearsProject) {
     delete updated.project;
   }
@@ -592,12 +623,23 @@ export async function updateAgentConfig(
   projectHomeDir: string,
   slug: string,
   updates: Partial<AgentSpec>,
+  options: {
+    reviewedToolSources?: true;
+    prepareUpdate?: (current: AgentSpec) => Promise<Partial<AgentSpec>>;
+  } = {},
 ): Promise<AgentSpec> {
   return withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
     assertRegistryIntegrityAtHomeSync(projectHomeDir);
     const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
-    const updated = mergeAgentConfigUpdate(existing, updates);
+    const reviewed = options.prepareUpdate
+      ? await options.prepareUpdate(existing)
+      : updates;
+    const updated = mergeAgentConfigUpdate(
+      existing,
+      reviewed,
+      options.reviewedToolSources === true,
+    );
     // The WRITE is what decides the record, not the merge: the reserved
     // Station identity's binding is stripped there (archive#3662 delta H3),
     // so returning the merge result would report a field that is not on disk.

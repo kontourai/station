@@ -5,12 +5,33 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { publicDocsHygieneFindings } from '../public-docs-hygiene.mjs';
-import { evaluate, findingsFor, trackedDocs } from '../repo-docs-hygiene.mjs';
+import {
+  evaluate,
+  findingsFor,
+  providerTermsFindings,
+  trackedDocs,
+} from '../repo-docs-hygiene.mjs';
 
 const read = (fixtures: Record<string, string>) => (file: string) =>
   fixtures[file] ?? '';
 
 describe('repo docs hygiene', () => {
+  it.each([
+    ['If it works in Station, it is within the provider’s terms.', true],
+    ["This integration is within Google's terms of service.", true],
+    ['This use is within the terms of service for OpenAI.', true],
+    ['This use is allowed by\nAnthropic.', true],
+    ['This operation is allowed by the Station operator.', false],
+    ['Review the provider’s terms before deciding what to run.', false],
+    ['Do not claim a use is always within the terms of a contract.', false],
+    ['This task is within the terms of the project agreement.', false],
+  ])('checks affirmative provider terms claims in %j', (prose, flagged) => {
+    const file = 'docs/new.md';
+    expect(providerTermsFindings([file], read({ [file]: prose }))).toHaveLength(
+      flagged ? 1 : 0,
+    );
+  });
+
   it('flags a real machine name, path, and mailbox in a non-grandfathered doc', () => {
     const byFile = findingsFor(
       ['docs/new.md'],
@@ -364,6 +385,15 @@ describe('repo docs hygiene', () => {
       expect(result.error).toBeUndefined();
       expect(result.stdout).toContain('Repo docs hygiene passed');
       expect(result.status).toBe(0);
+    });
+
+    it('exits non-zero for a claim of provider permission', () => {
+      const result = runGate('This use is allowed by Anthropic.');
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        'docs/scratch.md:1: provider terms claim',
+      );
     });
 
     it('exits non-zero for a stale grandfather entry', () => {

@@ -1,0 +1,11 @@
+{
+  "revision": "2d80fe077c4d07737825fb724868b6b12dd4db4e",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Slice 1.7: the only change it cites is one line in docs/guides/testing.md, where the onboarding e2e now proves the first-run Home. The page's code-quality claims do not mention onboarding or the setup launcher, so no prose change.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Slice 1.7: the only change it cites is one line in docs/guides/testing.md (the onboarding e2e now proves the first-run Home). The script rules here do not depend on that line, so no prose change.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Slice 1.7: the only change it cites is one line in docs/guides/testing.md (the onboarding e2e now proves the first-run Home). The server rules here do not depend on that line, so no prose change.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

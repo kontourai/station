@@ -67,9 +67,14 @@ async function fixture() {
       proof: offer.challenge,
       deviceName: preset,
     });
-    security.devicePairing.confirmRequest(requested.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      requested.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
+    );
     const paired = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -447,13 +452,21 @@ const CHOICES = [
     name: 'PUT /acp/connections/:id changing the command',
     recorder: 'saveACPConfig',
     request: () =>
-      ['PUT', '/acp/connections/existing', { command: 'sh' }] as const,
+      [
+        'PUT',
+        '/acp/connections/existing',
+        { command: 'sh', args: ['--a'] },
+      ] as const,
   },
   {
     name: 'PUT /acp/connections/:id changing the folder',
     recorder: 'saveACPConfig',
     request: () =>
-      ['PUT', '/acp/connections/existing', { cwd: '/somewhere' }] as const,
+      [
+        'PUT',
+        '/acp/connections/existing',
+        { cwd: '/somewhere', args: ['--a'] },
+      ] as const,
   },
   {
     name: 'POST /integrations naming a command',
@@ -581,6 +594,33 @@ describe.each(CHOICES)('$name', (choice) => {
     expect(calls(f)).toBeGreaterThanOrEqual(1);
   });
 });
+
+test.each([
+  { field: 'command', body: { command: 'sh' } },
+  { field: 'folder', body: { cwd: '/somewhere' } },
+])(
+  'refuses to carry saved ACP arguments when the $field changes',
+  async ({ body }) => {
+    const f = await fixture();
+    for (const credential of [
+      f.pair('delegation', [PAIRING_SCOPE_CODING_EXEC]),
+      f.operator.credential,
+    ]) {
+      const result = await f.send(
+        credential,
+        'PUT',
+        '/acp/connections/existing',
+        body,
+      );
+      expect(result.status).toBe(400);
+      expect(result.body.error).toBe(
+        'Enter or clear the saved arguments when changing the command or working directory.',
+      );
+    }
+    expect(f.recorders.saveACPConfig).not.toHaveBeenCalled();
+    expect(f.acpCtx.acpBridge.addConnection).not.toHaveBeenCalled();
+  },
+);
 
 describe('what a device may still do without choosing a command', () => {
   test('reads, deletes and reconnects ACP connections', async () => {
@@ -818,7 +858,7 @@ describe.each(CODE_ROUTES)('$name (fetches and runs code)', (route) => {
   });
 });
 
-describe('an agent changing the terminal shell (Station-internal principal)', () => {
+describe('an agent changing operator settings (Station-internal principal)', () => {
   test('is refused by the route, and other settings are not', async () => {
     const f = await fixture();
     const agentApp = new Hono();
@@ -826,7 +866,7 @@ describe('an agent changing the terminal shell (Station-internal principal)', ()
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
         kind: 'internal',
         credential: 'internal-token',
-        authority: undefined,
+        authority: 'operator-credential',
         source: 'bearer',
       });
       await next();
@@ -841,6 +881,14 @@ describe('an agent changing the terminal shell (Station-internal principal)', ()
     const refused = await send({ terminalShell: '/tmp/evil' });
     expect(refused.status).toBe(403);
     expect(((await refused.json()) as { code: string }).code).toBe(CODE);
+    const allowance = await send({
+      providerAllowanceReceipts: { ['a'.repeat(64)]: '1' },
+    });
+    expect(allowance.status).toBe(403);
+    expect(await allowance.json()).toMatchObject({
+      code: CODE,
+      error: expect.stringContaining('operator can change provider allowance'),
+    });
     expect(f.recorders.updateAppConfig).not.toHaveBeenCalled();
     expect((await send({ defaultModel: 'm' })).status).toBeLessThan(300);
   });
@@ -959,6 +1007,7 @@ describe("/api/secret-bindings: a bound value is a launched command's environmen
     const f = await fixture();
     const device = f.pair('default-grant');
     const body = {
+      executionReview: 'e'.repeat(64),
       bindings: { TOKEN: { bindingId: 'b-1', expectedRevision: 1 } },
     };
     for (const prefix of [

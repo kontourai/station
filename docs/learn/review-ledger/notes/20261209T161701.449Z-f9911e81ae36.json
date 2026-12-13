@@ -1,0 +1,9 @@
+{
+  "revision": "720d60e2929536d5efeb999bdaac2ee769845b26",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"#5462: api.md gains the from-plugin-layout route, installed-row app facts and an identity-inventory row; the terminal and integration claims these pages draw from it are unchanged","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#5462: api.md gains the from-plugin-layout route, installed-row app facts and an identity-inventory row; the terminal and integration claims these pages draw from it are unchanged","inputs":["docs/reference/api.md"]}
+  ]
+}

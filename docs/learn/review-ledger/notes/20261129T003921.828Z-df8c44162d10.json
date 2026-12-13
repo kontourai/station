@@ -1,0 +1,7 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Edited the scheduler contract paragraph to name pausedItself's failures, at and reason, and that a resume clears it from the read. Checked against packages/contracts/src/scheduler.ts and the ledger read.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

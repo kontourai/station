@@ -61,7 +61,18 @@ const CLOSED_INTERVAL_MS = 6 * 60 * MINUTE;
 export interface PullRequestFeedbackPollerPorts {
   enabled(): boolean;
   store(): PullRequestFeedbackStore | undefined;
-  providers(): IPullRequestProvider[];
+  providers(): readonly Pick<
+    IPullRequestProvider,
+    'id' | 'canServeHost' | 'getFeedbackObservation'
+  >[];
+  statusWatches?(): readonly {
+    prKey: string;
+    identity: PullRequestLinkIdentity;
+  }[];
+  observeStatus?(
+    prKey: string,
+    observation: PullRequestFeedbackObservation,
+  ): void;
   session(conversationId: string): FeedbackSessionState;
   /** When the owning conversation's newest turn started or ended. */
   lastTurnAt(conversationId: string): number | undefined;
@@ -86,11 +97,33 @@ export interface PullRequestFeedbackPollerPorts {
     now: number;
     signal: AbortSignal;
   }): Promise<'ok' | 'rate-limited'>;
+  /**
+   * #5105: told which pull requests one poll (or one refresh) saw merge,
+   * and for which chats. Called once, after that poll's deliveries and head
+   * reviews have finished, and only when it saw at least one merge; never
+   * during a read. What it does or throws reaches no read and no delivery.
+   */
+  onMerged?(reports: readonly MergedPullRequestReport[]): void;
   readonly logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
   };
   now?(): number;
   deadlineMs?: number;
+}
+
+/**
+ * #5105: one merge the Station saw happen. The stored observation of
+ * `prKey` was not merged and the read that replaced it is. A first read that
+ * is already merged is not one: there was nothing stored to change.
+ */
+export interface MergedPullRequestReport {
+  prKey: string;
+  /**
+   * The chat that held the pull request's claim when the change was
+   * written: read from the claim store at that moment, not when the forge
+   * read began.
+   */
+  conversationIds: string[];
 }
 
 export interface PullRequestFeedbackPollSummary {
@@ -153,8 +186,25 @@ export class PullRequestFeedbackPoller {
     await this.settled();
   }
 
+  private readonly statusDue = new Map<string, number>();
+
   private headReviewOn(): boolean {
     return this.ports.headReviewEnabled?.() ?? false;
+  }
+
+  /**
+   * #5105: passes on the merges one poll saw, after its deliveries and head
+   * reviews. With none it calls nothing. Never throws.
+   */
+  private reportMerged(merged: readonly MergedPullRequestReport[]): void {
+    if (merged.length === 0) return;
+    try {
+      this.ports.onMerged?.(merged);
+    } catch (error) {
+      this.ports.logger.warn('Merged pull requests were not passed on', {
+        error: errorMessage(error),
+      });
+    }
   }
 
   /** Whether a claim is read at all; the lifecycle read is last (it costs most). */
@@ -191,11 +241,12 @@ export class PullRequestFeedbackPoller {
     claim: PullRequestFeedbackClaim,
     now: number,
     signal: AbortSignal,
+    merged: MergedPullRequestReport[],
   ): Promise<'observed' | 'unavailable' | 'rate-limited' | 'busy'> {
     if (this.refreshing.has(claim.prKey)) return 'busy';
     this.refreshing.add(claim.prKey);
     try {
-      return await this.read(store, claim, now, signal);
+      return await this.read(store, claim, now, signal, merged);
     } finally {
       this.refreshing.delete(claim.prKey);
     }
@@ -235,11 +286,19 @@ export class PullRequestFeedbackPoller {
       .slice(0, MAX_PER_TICK);
     const touched = new Set<string>();
     const linked = new Map<string, Set<string>>();
+    // #5105: the merges this poll sees, kept until its deliveries are done.
+    const merged: MergedPullRequestReport[] = [];
     let read = 0;
     for (const { claim } of due) {
       if (signal.aborted) break;
       if (!(await this.stillLinked(store, claim, linked, input.now))) continue;
-      const outcome = await this.readOnce(store, claim, input.now, signal);
+      const outcome = await this.readOnce(
+        store,
+        claim,
+        input.now,
+        signal,
+        merged,
+      );
       if (outcome === 'busy') continue;
       read += 1;
       touched.add(claim.conversationId);
@@ -251,10 +310,16 @@ export class PullRequestFeedbackPoller {
         break;
       }
     }
+    read += await this.pollStatusWatches(
+      input.now,
+      signal,
+      MAX_PER_TICK - read,
+    );
     for (const conversationId of touched) {
       await this.ports.delivery()?.deliver(conversationId);
       await this.ports.headReview?.()?.consider(conversationId);
     }
+    this.reportMerged(merged);
     return {
       outcome: signal.aborted
         ? 'stopped'
@@ -280,6 +345,7 @@ export class PullRequestFeedbackPoller {
         return;
       }
       const linked = new Map<string, Set<string>>();
+      const merged: MergedPullRequestReport[] = [];
       for (const claim of store.claimsForConversation(conversationId)) {
         // A closed pull request is only read on its six-hourly re-read.
         if (claim.condition?.state === 'closed' || !this.polled(claim))
@@ -296,10 +362,12 @@ export class PullRequestFeedbackPoller {
             this.closing.signal,
             AbortSignal.timeout(this.ports.deadlineMs ?? TICK_DEADLINE_MS),
           ]),
+          merged,
         );
       }
       await this.ports.delivery()?.deliver(conversationId);
       await this.ports.headReview?.()?.consider(conversationId);
+      this.reportMerged(merged);
     } catch (error) {
       this.ports.logger.warn('Pull request feedback refresh failed', {
         conversationId,
@@ -308,24 +376,16 @@ export class PullRequestFeedbackPoller {
     }
   }
 
-  private async read(
-    store: PullRequestFeedbackStore,
-    claim: PullRequestFeedbackClaim,
-    now: number,
+  private async readObservation(
+    identity: PullRequestLinkIdentity,
     signal: AbortSignal,
-  ): Promise<'observed' | 'unavailable' | 'rate-limited'> {
-    const host = claim.identity.host.toLowerCase();
-    const prior = store.observation(claim.prKey);
-    const markDue = (at: number) => store.setNextDueAt(claim.prKey, at);
-    if ((this.hostBackoff.get(host) ?? 0) > now) {
-      markDue(this.hostBackoff.get(host)!);
-      return 'unavailable';
-    }
+  ): Promise<PullRequestFeedbackObservationResult> {
+    const host = identity.host.toLowerCase();
     const provider = this.ports
       .providers()
       .find(
         (candidate) =>
-          candidate.id === claim.identity.provider &&
+          candidate.id === identity.provider &&
           candidate.canServeHost(host) &&
           candidate.getFeedbackObservation,
       );
@@ -339,8 +399,8 @@ export class PullRequestFeedbackPoller {
     else
       try {
         result = await provider.getFeedbackObservation(
-          { host, repository: claim.identity.repository },
-          claim.identity.ref,
+          { host, repository: identity.repository },
+          identity.ref,
           signal,
         );
       } catch (error) {
@@ -350,6 +410,60 @@ export class PullRequestFeedbackPoller {
           reason: errorMessage(error),
         };
       }
+    return result;
+  }
+
+  private async pollStatusWatches(
+    now: number,
+    signal: AbortSignal,
+    capacity: number,
+  ): Promise<number> {
+    const watches = this.ports.statusWatches?.() ?? [];
+    const liveKeys = new Set(watches.map(({ prKey }) => prKey));
+    for (const prKey of this.statusDue.keys())
+      if (!liveKeys.has(prKey)) this.statusDue.delete(prKey);
+    let read = 0;
+    for (const { prKey, identity } of watches) {
+      if (signal.aborted || read >= capacity || now < this.backoffUntil) break;
+      if (this.refreshing.has(prKey) || now < (this.statusDue.get(prKey) ?? 0))
+        continue;
+      const host = identity.host.toLowerCase();
+      if (now < (this.hostBackoff.get(host) ?? 0)) continue;
+      this.refreshing.add(prKey);
+      try {
+        read += 1;
+        const result = await this.readObservation(identity, signal);
+        this.statusDue.set(prKey, now + ACTIVE_INTERVAL_MS);
+        if (result.state === 'unavailable') {
+          if (result.cause === 'credentials')
+            this.hostBackoff.set(host, now + BACKOFF_MS);
+          if (result.cause === 'rate-limited')
+            this.backoffUntil = now + BACKOFF_MS;
+        } else {
+          this.ports.observeStatus?.(prKey, result.observation);
+        }
+      } finally {
+        this.refreshing.delete(prKey);
+      }
+    }
+    return read;
+  }
+
+  private async read(
+    store: PullRequestFeedbackStore,
+    claim: PullRequestFeedbackClaim,
+    now: number,
+    signal: AbortSignal,
+    merged: MergedPullRequestReport[],
+  ): Promise<'observed' | 'unavailable' | 'rate-limited'> {
+    const host = claim.identity.host.toLowerCase();
+    const prior = store.observation(claim.prKey);
+    const markDue = (at: number) => store.setNextDueAt(claim.prKey, at);
+    if ((this.hostBackoff.get(host) ?? 0) > now) {
+      markDue(this.hostBackoff.get(host)!);
+      return 'unavailable';
+    }
+    const result = await this.readObservation(claim.identity, signal);
     if (result.state === 'unavailable') {
       if (result.cause === 'credentials')
         this.hostBackoff.set(host, now + BACKOFF_MS);
@@ -369,6 +483,10 @@ export class PullRequestFeedbackPoller {
     // A read that started earlier than one already stored says less.
     const latest = store.observation(claim.prKey);
     if (latest && Date.parse(latest.observedAt) > now) return 'observed';
+    if (this.ports.statusWatches) {
+      this.statusDue.set(claim.prKey, now + ACTIVE_INTERVAL_MS);
+      this.ports.observeStatus?.(claim.prKey, observation);
+    }
     if (
       claim.condition?.state === 'unavailable' ||
       (claim.condition?.state === 'closed' && observation.state === 'OPEN')
@@ -418,6 +536,25 @@ export class PullRequestFeedbackPoller {
       headFirstSeenAt,
     });
     markDue(now + interval);
+    // #5105: after the write, and only for a change the Station saw: an
+    // observation that was stored and was not merged, replaced by one that
+    // is. A first read that is already merged adds nothing, and neither
+    // does reading a merged pull request again. Only a line is added to
+    // this poll's list: nothing is called and no file is read here.
+    //
+    // The chat named is the one that holds the claim now, read from the
+    // claim store in this same step as the observation write, with nothing
+    // awaited in between. `claim` was read before the forge was asked and
+    // may have moved to another chat since; a claim that is gone names none.
+    if (
+      latest !== undefined &&
+      latest.observation.state !== 'MERGED' &&
+      observation.state === 'MERGED'
+    ) {
+      const claimant = store.claim(claim.prKey)?.conversationId;
+      if (claimant !== undefined)
+        merged.push({ prKey: claim.prKey, conversationIds: [claimant] });
+    }
     return 'observed';
   }
 }

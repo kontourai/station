@@ -1,0 +1,25 @@
+{
+  "revision": "9fdd5ccddc104b0977ccc19b47139276056ae90c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked each page citing the router against the new /automations/<name> route, the automation view type and the ?job= redirect: none states a closed list of routes or view types that the addition contradicts. The pages' own claims about Connections, Customize and developer routes are unaffected.","inputs":["src-ui/src/app-shell/routing.ts"]}
+  ]
+}

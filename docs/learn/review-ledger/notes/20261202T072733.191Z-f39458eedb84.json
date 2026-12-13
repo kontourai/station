@@ -1,0 +1,9 @@
+{
+  "revision": "9f6b0b5ac2f2a77ed5f3d77b9c9879cf6f221335",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed 9f6b0b5's one-file processHeavy classification addition against testing.md shared worker policy and scripts/AGENTS.md. The mounted History browser fixture launches Chromium, owns no host-global lease or shared output, and retains ordinary scheduling algorithms unchanged. Canonical partitionVitestResourceSubset places the exact new test solely in processHeavy; mounted candidate22 tests pass, baseline12 geometry assertions fail before the repair, and independent tabIndex fault catches real Tab reachability. No prose change required. This is bounded classification/behavior evidence, not a full manifest unit-suite pass, physical-device proof or whole-corpus qualification.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed 9f6b0b5's one-file processHeavy classification addition against testing.md shared worker policy and scripts/AGENTS.md. The mounted History browser fixture launches Chromium, owns no host-global lease or shared output, and retains ordinary scheduling algorithms unchanged. Canonical partitionVitestResourceSubset places the exact new test solely in processHeavy; mounted candidate22 tests pass, baseline12 geometry assertions fail before the repair, and independent tabIndex fault catches real Tab reachability. No prose change required. This is bounded classification/behavior evidence, not a full manifest unit-suite pass, physical-device proof or whole-corpus qualification.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

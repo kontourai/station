@@ -51,10 +51,15 @@ const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
     "the user's global git config the untrusted-content check reads to find core.hooksPath when git cannot answer (OS user home)",
   '.local':
     'XDG data folder the bubblewrap sandbox hides keyrings in (OS user home)',
+  '.npmrc':
+    "the user's own npm configuration, read only and bounded to find the npm prefix engines install under (an external OS user home read, outside Station's backup and import inventory)",
   '.Xauthority': 'X11 cookie the bubblewrap sandbox hides (OS user home)',
   'outside-grants':
     "the bubblewrap probe's write target in the throwaway Station home it builds under /var/tmp",
+  '.android': "Android's AVD folder under the OS user home",
   Android: 'Android SDK under the OS user home',
+  'android-studio':
+    "Android Studio's install (its bundled Java) under the OS user home",
   AppData: 'Windows AppData under the OS user home',
   Applications: 'macOS Applications under the OS user home',
   Library: 'macOS Library under the OS user home',

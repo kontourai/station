@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, URL as NodeURL } from 'node:url';
@@ -13,6 +14,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../tests/helpers/touch-target';
 import { ConversationInboxMessages } from '../components/chat/ConversationInboxMessages';
 
 const authority = vi.hoisted(() => ({
@@ -197,7 +199,8 @@ test.each(
         expect(box).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        if (width === 390) expect(box!.height).toBeGreaterThanOrEqual(44);
+        if (width === 390)
+          expect(box!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         expect(
           await action.evaluate((el) => {
             const r = el.getBoundingClientRect();

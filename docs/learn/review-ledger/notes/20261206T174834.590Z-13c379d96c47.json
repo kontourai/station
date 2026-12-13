@@ -1,0 +1,17 @@
+{
+  "revision": "d489e5b48180f8b85025de23208c0490ae6ea1b2",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the pages citing ProviderService against the change: it gains updateProviderConnection, a locked compare-and-write used only by the format-evidence write. No page describes its save path or the evidence write mechanics; connections, agent-configuration and self-configuring-agent claims are unaffected.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the pages citing ProviderService against the change: it gains updateProviderConnection, a locked compare-and-write used only by the format-evidence write. No page describes its save path or the evidence write mechanics; connections, agent-configuration and self-configuring-agent claims are unaffected.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the pages citing ProviderService against the change: it gains updateProviderConnection, a locked compare-and-write used only by the format-evidence write. No page describes its save path or the evidence write mechanics; connections, agent-configuration and self-configuring-agent claims are unaffected.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the pages citing ProviderService against the change: it gains updateProviderConnection, a locked compare-and-write used only by the format-evidence write. No page describes its save path or the evidence write mechanics; connections, agent-configuration and self-configuring-agent claims are unaffected.","inputs":["src-server/services/connections/provider-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the pages citing FileStorageAdapter against the change: it gains updateProviderConnection, which re-reads providers.json under the existing mutation lock and writes one record. The module-map and api.md mentions are ownership and caller pointers; none claims the provider file's write API, so no text needs editing.","inputs":["src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pages citing FileStorageAdapter against the change: it gains updateProviderConnection, which re-reads providers.json under the existing mutation lock and writes one record. The module-map and api.md mentions are ownership and caller pointers; none claims the provider file's write API, so no text needs editing.","inputs":["src-server/domain/file-storage-adapter.ts"]}
+  ]
+}

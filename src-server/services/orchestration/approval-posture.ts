@@ -217,6 +217,13 @@ export interface ApprovalPostureProjectStart {
   mayGrantFullAccess: boolean;
 }
 
+interface AppliedApprovalPosture {
+  mode: ApprovalMode;
+  startConfinement?: StationConfinement;
+  fromAutopilot?: true;
+  preAutopilotMode?: ApprovalMode;
+}
+
 export class ApprovalPosture {
   /**
    * Threads to which Station itself passed a concrete posture (a start or a
@@ -230,14 +237,18 @@ export class ApprovalPosture {
    * process did not start it), which `reconfinedMode` compares a turn's
    * confinement against.
    */
-  private readonly stationApplied = new Map<
-    string,
-    { mode: ApprovalMode; startConfinement?: StationConfinement }
-  >();
+  private readonly stationApplied = new Map<string, AppliedApprovalPosture>();
 
   constructor(
     private readonly deps: {
       store?: ApprovalPostureStore;
+      /**
+       * Whether an active, operator-signed Autopilot grant covers `threadId`
+       * (either directly/via conversation-tree lineage or via a user-wide
+       * grant). Evaluated live so expiry or revocation takes effect on the
+       * next turn without mutating saved defaults.
+       */
+      autopilotActive?: (threadId: string) => boolean;
       /** This Station's `AppConfig.defaultApprovalMode`. Loaded per call. */
       resolveStationDefault?: () => Promise<ApprovalMode | undefined>;
       /** The Agent's own default (`AgentSpec.execution.approvalMode`). */
@@ -387,22 +398,28 @@ export class ApprovalPosture {
   }
 
   /**
-   * The defaults below a decision at a session START: the Agent's own, then
-   * the start's Project's, then this Station's. An engine connection's
-   * `config.approvalMode` is not a layer here: no writer persists it
-   * (`sanitizeRuntimeConfig` keeps only named keys).
+   * The defaults below a decision at a session START: a delegated Session's
+   * inherited level (`inherited`, the delegating chat's `effectiveLevel`),
+   * then the Agent's own, then the start's Project's, then this Station's.
+   * An engine connection's `config.approvalMode` is not a layer here: no
+   * writer persists it (`sanitizeRuntimeConfig` keeps only named keys).
    *
-   * The Project layer is start-only on purpose: a recorded Default pick
-   * (`resolveDefaultPick`) and the full-access checks over it keep reading
-   * the Agent and Station defaults, so this change widens nothing they
-   * decide.
+   * The inherited and Project layers are start-only on purpose: a recorded
+   * Default pick (`resolveDefaultPick`) and the full-access checks over it
+   * keep reading the Agent and Station defaults, so neither widens anything
+   * they decide. The inherited level is a default like the others: never a
+   * decision, so it grants no `host` confinement (`startConfinement`), and
+   * it is lowered to the managed ceiling.
    */
   private async defaultPosture(input: {
+    inherited?: ApprovalMode;
     agentSlug?: string;
     capturedAgent?: { approvalMode?: ApprovalMode };
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
     confinement?: StationConfinement;
   }): Promise<ApprovalMode | undefined> {
+    const inherited = concreteWithinCeiling(input.inherited);
+    if (inherited) return inherited;
     // A foreground invocation admission captured the Agent's definition when
     // it was admitted; the start must consume that, never reread the store
     // (a reread could see a definition the admission did not). A read that
@@ -506,11 +523,22 @@ export class ApprovalPosture {
     capturedAgent?: { approvalMode?: ApprovalMode };
     /** The start's Project, for its approval layer; see `defaultPosture`. */
     project?: Omit<ApprovalPostureProjectStart, 'mayGrantFullAccess'>;
+    /**
+     * A delegated Session's inherited start level, from server state only
+     * (`OrchestrationService.delegationApprovalDefault`); see
+     * `defaultPosture`. Read at a START only.
+     */
+    inherited?: ApprovalMode;
     modelOptions?: Record<string, unknown>;
     /** `startConfinement` or `standingConfinement`; required so every caller states it. */
     confinement: StationConfinement;
     /** #3290: an ACP thread's connection answer (`acpApprovalControl`). */
     acpControl?: AcpApprovalControl;
+    /**
+     * Explicit start-time Autopilot verdict when the thread's `session.started`
+     * metadata (carrying parent delegation lineage) has not yet been written.
+     */
+    autopilotActive?: boolean;
   }): Promise<Record<string, unknown> | undefined> {
     if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
@@ -526,20 +554,45 @@ export class ApprovalPosture {
       managedCeilingRefuses(decision.approvalMode)
     )
       throw new ManagedApprovalCeilingRefusedError();
+    const prior = this.stationApplied.get(input.threadId);
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
+    const autopilot =
+      !ceilingRulesOutFullAccess() &&
+      (input.autopilotActive !== undefined
+        ? input.autopilotActive
+        : this.deps.autopilotActive?.(input.threadId) === true);
     let mode: ApprovalMode | undefined;
-    if (decision) {
+    let fromAutopilot = false;
+    let preAutopilotMode: ApprovalMode | undefined;
+    if (autopilot) {
+      mode = 'never';
+      fromAutopilot = true;
+      preAutopilotMode = prior?.fromAutopilot
+        ? prior.preAutopilotMode
+        : (prior?.mode ??
+          concreteWithinCeiling(carried) ??
+          (input.phase === 'start'
+            ? await this.defaultPosture(input)
+            : concreteWithinCeiling(input.inherited)));
+    } else if (decision) {
+      mode = await this.decidedMode(decision, {
+        ...input,
+        durableTakeover:
+          input.provider === PROVIDER_ACP && input.acpControl === 'station',
+      });
+    } else if (input.phase === 'turn' && prior?.fromAutopilot) {
+      // Autopilot ended or was revoked: snap back to the pre-grant posture
+      // (or carried/default posture) immediately rather than remaining at `never`.
       mode =
-        decision.approvalMode === 'connection-default'
-          ? await this.resolveDefaultPick({
-              ...input,
-              durableTakeover:
-                input.provider === PROVIDER_ACP &&
-                input.acpControl === 'station',
-            })
-          : decision.source === 'personal-default'
-            ? clampToManagedCeiling(decision.approvalMode)
-            : decision.approvalMode;
+        concreteWithinCeiling(prior.preAutopilotMode) ??
+        concreteWithinCeiling(carried) ??
+        (await this.defaultPosture({
+          ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
+          ...(input.capturedAgent
+            ? { capturedAgent: input.capturedAgent }
+            : {}),
+        })) ??
+        'ask';
     } else {
       // #4518: a carried posture is the default channel (a client's default,
       // an automation's or a webhook's), so it is lowered, not refused.
@@ -565,12 +618,12 @@ export class ApprovalPosture {
       mode = 'ask';
     if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
-      input.phase === 'start'
-        ? input.confinement
-        : this.stationApplied.get(input.threadId)?.startConfinement;
+      input.phase === 'start' ? input.confinement : prior?.startConfinement;
     this.stationApplied.set(input.threadId, {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
+      ...(fromAutopilot ? { fromAutopilot: true as const } : {}),
+      ...(fromAutopilot && preAutopilotMode ? { preAutopilotMode } : {}),
     });
     return {
       ...rest,
@@ -582,6 +635,52 @@ export class ApprovalPosture {
         () => observedConfined(this.deps.observedConfinement?.(input.threadId)),
       ),
     };
+  }
+
+  /**
+   * The posture a recorded decision stands for: a Default through
+   * `resolveDefaultPick`, a personal default lowered to the ceiling in
+   * force, a pick as recorded. `resolve` applies it; `effectiveLevel`
+   * reports it.
+   */
+  private async decidedMode(
+    decision: ApprovalPostureDecision,
+    input: {
+      threadId: string;
+      agentSlug?: string;
+      capturedAgent?: { approvalMode?: ApprovalMode };
+      durableTakeover?: boolean;
+    },
+  ): Promise<ApprovalMode | undefined> {
+    if (decision.approvalMode === 'connection-default')
+      return this.resolveDefaultPick(input);
+    return decision.source === 'personal-default'
+      ? clampToManagedCeiling(decision.approvalMode)
+      : decision.approvalMode;
+  }
+
+  /**
+   * The approval level `threadId`'s chat runs at, as Station decided it, before
+   * any confinement mapping (`applicableMode`): its conversation's recorded
+   * decision (a Default resolved for `agentSlug`), else the mode Station last
+   * passed its engine, else `undefined` (the engine's own settings decide, or
+   * this process never started it). The one derivation of "the parent's
+   * level" a delegated Session starts at
+   * (`OrchestrationService.delegationApprovalDefault`).
+   */
+  async effectiveLevel(input: {
+    threadId: string;
+    agentSlug?: string;
+  }): Promise<ApprovalMode | undefined> {
+    const decision = this.decision(input.threadId);
+    const applied = this.stationApplied.get(input.threadId);
+    const appliedMode = applied?.fromAutopilot
+      ? applied.preAutopilotMode
+      : applied?.mode;
+    const mode = decision
+      ? await this.decidedMode(decision, input)
+      : appliedMode;
+    return concrete(mode);
   }
 
   /**
@@ -704,17 +803,13 @@ export class ApprovalPosture {
    * runs what it ran before, and a Default pick must resolve against that,
    * not against the mode that never applied.
    */
-  appliedOf(
-    threadId: string,
-  ): { mode: ApprovalMode; startConfinement?: StationConfinement } | undefined {
+  appliedOf(threadId: string): AppliedApprovalPosture | undefined {
     return this.stationApplied.get(threadId);
   }
 
   restoreApplied(
     threadId: string,
-    prior:
-      | { mode: ApprovalMode; startConfinement?: StationConfinement }
-      | undefined,
+    prior: AppliedApprovalPosture | undefined,
   ): void {
     if (prior) this.stationApplied.set(threadId, prior);
     else this.stationApplied.delete(threadId);

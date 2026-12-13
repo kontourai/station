@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Slice 1.10b changed terminal admission for the reserved installer project in the runtime routes; this capture shows the operator sign-in and step-up screens, which that change does not touch.","inputs":["docs/learn/media/operator-s4-after-step-up.png"]}
+  ]
+}

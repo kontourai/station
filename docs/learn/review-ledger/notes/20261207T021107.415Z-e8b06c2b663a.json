@@ -1,0 +1,23 @@
+{
+  "revision": "3f95c8b80f05604e6afd4e9092953c3e56634797",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the follow-up against the existing draft, pane, placement, launch, attachment and recovery references: synchronous Inbox return focus precedes replacement of the dismissed draft and project openings clear the prior Inbox opener. No change to documented routes, layout, mobile history or provider behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

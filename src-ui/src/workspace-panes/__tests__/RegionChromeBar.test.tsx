@@ -74,7 +74,16 @@ function chromeStub(overrides: Partial<DockShellChrome> = {}): DockShellChrome {
     commitDesktopBottomHeight: noop,
     commitDockPlacement: vi.fn(),
     restoreDockToDocked: noop,
-    onSidePanelResizePointerDown: noop,
+    sidePanelResize: {
+      min: 280,
+      max: () => 800,
+      defaultSize: 400,
+      pointerToSize: (x: number) => x,
+      onResize: noop,
+      onCommit: noop,
+      onDragStart: noop,
+      onDragStateChange: noop,
+    },
     onHeaderDragPointerDown: noop,
     onHeaderDragClickCapture: noop,
     activeProjectSlug: null,
@@ -642,10 +651,18 @@ describe('the tab strip writes the model', () => {
 
   test('the move menu dismisses on Escape and on its backdrop, and a model-less mount has none', () => {
     const { unmount } = renderBar();
-    fireEvent.contextMenu(screen.getByRole('tab', { name: 'Chat' }));
-    expect(screen.getByRole('menu', { name: 'Move Chat' })).toBeTruthy();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const trigger = screen.getByRole('tab', { name: 'Chat' });
+    trigger.focus();
+    fireEvent.contextMenu(trigger);
+    const menu = screen.getByRole('menu', { name: 'Move Chat' });
+    const left = within(menu).getByRole('menuitem', { name: 'Move to Left' });
+    const right = within(menu).getByRole('menuitem', { name: 'Move to Right' });
+    expect(document.activeElement).toBe(left);
+    fireEvent.keyDown(left, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(right);
+    fireEvent.keyDown(right, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
 
     // #1386: every end of a backdrop gesture dismisses, and the press alone
     // does not — the same contract as the toolbar's menus.
@@ -904,6 +921,30 @@ describe('the bar’s own click surface', () => {
     bar.querySelector('.chat-dock__header-actions')?.append(counter);
     fireEvent.click(counter);
     expect(chrome.applyDockSnap).toHaveBeenCalledTimes(1);
+  });
+
+  // A control's own click handler can re-render it before the click bubbles
+  // to the bar; when that swaps its glyph (Maximize becomes Restore size),
+  // the pressed <svg> is detached and `closest('button')` from it finds
+  // nothing. The bar must still see the press began on a control, or it
+  // collapses the dock the control just maximized.
+  test('a control whose click detaches the pressed glyph does not toggle the bar', () => {
+    const chrome = chromeStub();
+    const { container } = renderBar({ chrome });
+    const bar = container.querySelector('.chat-dock__header') as HTMLElement;
+    const control = document.createElement('button');
+    control.type = 'button';
+    const glyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    control.append(glyph);
+    control.addEventListener('click', () => glyph.remove());
+    bar.querySelector('.chat-dock__title')?.append(control);
+
+    fireEvent.click(glyph);
+    expect(
+      glyph.isConnected,
+      'the glyph stayed attached; the detached-target case is not exercised',
+    ).toBe(false);
+    expect(chrome.applyDockSnap).not.toHaveBeenCalled();
   });
 
   test('a collapsed bar expands to Half from its surface', () => {

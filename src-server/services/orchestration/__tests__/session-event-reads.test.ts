@@ -456,6 +456,59 @@ describe('SessionEventReads session window sequence space', () => {
   });
 });
 
+describe('SessionEventReads host sequences on the summary', () => {
+  test('the event window and the event page name the store’s own sequence for the terminal fact', async () => {
+    const store = createStore();
+    const threadId = 'sequence-child';
+    seedRoot(store, threadId);
+    const base = {
+      provider: 'claude' as const,
+      threadId,
+      createdAt: '2026-10-21T00:00:00.000Z',
+    };
+    store.appendEvent({
+      ...base,
+      eventId: 'seq-start',
+      method: 'turn.started',
+      turnId: 'turn-1',
+      prompt: 'go',
+    } as never);
+    store.appendEvent({
+      ...base,
+      eventId: 'seq-done',
+      method: 'turn.completed',
+      turnId: 'turn-1',
+      finishReason: 'max-tokens',
+    } as never);
+    const expected = store
+      .listSessionProjectionEvents(threadId)
+      .find((event) => event.payload.eventId === 'seq-done')?.globalSequence;
+    expect(expected).toBeDefined();
+    try {
+      const reads = readsFor(store, threadId);
+      const window = await reads.readSessionEventWindow(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        turnLimit: 10,
+        direction: 'newest' as const,
+      });
+      expect(window?.session).toMatchObject({
+        lastTurnTerminalTurnId: 'turn-1',
+        lastTurnTerminalSequence: expected,
+      });
+      const page = await reads.readSessionEventPage(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        afterSequence: 0,
+        limit: 10,
+      } as never);
+      expect(page?.session).toMatchObject({
+        lastTurnTerminalSequence: expected,
+      });
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('SessionEventReads current-turn tool activity', () => {
   test('fresh capped windows retain the own latest tool start and reset at the next turn', async () => {
     const store = createStore();

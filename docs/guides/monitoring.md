@@ -6,7 +6,11 @@ Station has three separate measurement paths:
 | --- | --- | --- |
 | Local monitoring events | `MonitoringEmitter` and daily NDJSON files; read by Monitoring and Insights | Runtime event producers; independent of OTel export |
 | OTel metrics and traces | OpenTelemetry SDK → configured collector | Saved collector address or `OTEL_EXPORTER_OTLP_ENDPOINT`, subject to SDK configuration and persisted installation identity |
-| Product-usage telemetry | Independent publisher sinks owned by `UsageTelemetryService` | A configured address and resolved tier; Lite requires shown notice, Full requires that publisher's current disclosure receipt |
+| Product-usage telemetry | Independent publisher sinks owned by `UsageTelemetryService` | A configured address and resolved tier; Lite requires a confirmed choice, Full requires that publisher's current disclosure receipt |
+
+For local database capacity, use the [database storage report](../user/settings.md#inspect-database-storage).
+It records daily file sizes on the Station and keeps report data outside all
+three measurement paths above.
 
 Full product observations use the disclosed v1 envelope: stable retry IDs, producer
 times, inventory revision and allowlisted immutable build attribution on every
@@ -98,7 +102,11 @@ at UTC midnight. Failed credential refresh beyond 60 seconds returns
 or a deployment. The [Worker receiver](../../deploy/telemetry-worker/README.md)
 serves the same Lite contract and public routes from one Cloudflare Durable
 Object, with Workers rate limits instead of a tunnel, and adds a private owner
-dashboard. It is not deployed either. See the [Lite contract, privacy/utility table and dashboard](../../packages/telemetry-broker/README.md#lite-observations)
+dashboard at [private Insights](https://telemetry.kontourai.io/insights), alongside
+[public estimates](https://telemetry.kontourai.io/public/). Reachable dashboards
+and received reports do not establish complete collection coverage or qualify
+every installed build; use the release acceptance checks in the Worker guide.
+See the [Lite contract, privacy/utility table and dashboard](../../packages/telemetry-broker/README.md#lite-observations)
 before interpreting received pings as activity estimates.
 
 The repository includes an optional Docker profile for Collector → Prometheus
@@ -802,7 +810,9 @@ An authorized operator can choose **Prepare signed archive** to download and
 verify the signed parent archive and prepare its fixed companion files in the
 selected Station's private storage. The pane distinguishes a verified archive
 from companion files prepared and verified; neither starts services.
-**Check preparation status** reads the retained receipt. After a lost response,
+Background status checks (and the fallback **Check preparation status** control
+when background checks exhaust or reads fail) read the retained receipt in place
+without collapsing the panel. After a lost response,
 the pane checks the same operation; it never automatically repeats the download.
 Reopening the pane recovers the latest recorded operation. An unconfirmed result,
 pending receipt, lock or missing receipt requires reconciliation before another
@@ -920,6 +930,31 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
+Enable the **Usage views** Feature Preview in Settings to switch between
+daily, model, provider and project views for this Station. The separate
+**Usage by agent** preview adds the Agent grouping. Use **New view** to save
+your period, measure, grouping, engine split, project filter and chart or
+table choice as a tab on this device. Each person has separate tabs for each
+Station, and re-pairing preserves them.
+
+Monitoring → Usage summarizes tokens, costs and the busiest project for the
+selected period and project filter. Choose **Engine** under **Split by** to
+stack the bars by engine. Token shares describe reported tokens in the selected
+window. The outside-engine breakdown below the chart keeps reported costs and
+Station estimates separate. Its subscription column shows a provider-reported
+current plan when the engine's usage in that window can be attributed to one
+signed-in saved profile. Claude Code and Codex use the account's enabled
+provider allowance read. Muse Code uses its native account read. The plan
+describes the account today. Recorded costs and estimates describe usage in
+the selected period.
+
+Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
+Settings → This device → Chat to hide estimated amounts on this device. Engine
+account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
+Reported amounts keep their original currency or unit. When the header
+allowance preview is on, open the Station capsule to see the same provider
+allowance readings as Usage account meters.
+
 Developer → System → Performance polls host CPU and memory diagnostics every
 five seconds while mounted. The CPU probe keeps its shared cache and sampling
 interval; host memory and Station-process RSS/heap have a separate observation
@@ -939,7 +974,7 @@ caller purpose from a closed vocabulary
 which consumers drive its rate (#4992). Each read records:
 
 - `station.orchestration.session_read_model.reads`, by `purpose` and `scope`
-  (`all`, or `threads` for a `threadIds` read)
+  (`all`, or `threads` when a caller selects threads or asks for a limited list)
 - `station.orchestration.session_read_model.duration` (ms), by `purpose` and
   `phase`. `total` includes the awaited adapter session sync; `build` is the
   synchronous fold that holds the main thread.
@@ -1084,10 +1119,12 @@ The v1 usage export carries its existing receipt fields.
 
 Attached Claude transcripts retain a bounded record-to-turn ancestry map in the
 persisted cursor. Older aggregation cursors recover identities from a bounded
-look-behind when their active user boundary is still available. A late
+look-behind when their active turn boundary is still available. A late
 turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
-close the current turn; the next user boundary can still flush its usage.
+close the current turn. A person prompt or a background task notice that starts
+a new turn flushes any remaining usage for the previous turn. Consecutive notices
+reuse a provider turn that is still waiting for content.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This
@@ -1134,6 +1171,24 @@ billing reconciliation across every account and model. The scope declarations
 live in [the shared usage fold](../../packages/shared/src/usage-fold.ts); the
 [receipt fold](../../packages/shared/src/usage-rollup.ts) owns rollup grouping.
 The Muse serve fixture replay also exercises per-answer usage visibility.
+
+#### Usage by agent
+
+With the **Usage by agent** Feature Preview enabled, request
+`GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
+receipts by the Agent recorded at turn start. When an imported observation has
+no turn start, Station uses the assignment recorded by the time of observation.
+Station uses its current registry name when available. Otherwise it uses the
+latest Agent name recorded for included usage, then the Agent ID if no name
+was recorded. A Session that starts without an assignment has no Agent until
+one is recorded. Receipts without an assignment appear under **Unattributed**.
+Station records an Agent rename only when a new Session starts, so if you only
+continue an existing Session after renaming the Agent and then delete it, its
+usage shows the earlier name.
+For cumulative receipts, the retained observation determines the Agent bucket.
+Rows retain reported and estimated costs separately, including their currency
+and pricing snapshot buckets. The same observation window and coverage limits
+apply. This grouping reads this Station only.
 
 ### Task outcomes and reviewed retail value
 
@@ -1545,6 +1600,13 @@ mapped files); on Windows the count includes soft faults too. Little
 CPU time and few faults point at a call that blocked without computing, or at a
 host that ran other work. The warning is written about 250 ms after the window
 ends, so it includes GC pauses that Node reports late.
+
+`topContributors` lists up to five instrumented subsystems in descending
+order of synchronous wall time during the window. Nested timers credit their
+recorded work to the inner subsystem. SQLite calls longer than 5 ms are
+grouped by code location and operation with no SQL or parameter values in
+the warning. These totals can include blocking I/O and cover only instrumented
+code.
 
 The cost counter has USD semantics in its producer but no declared instrument
 unit. Token counters likewise have no explicit unit property.

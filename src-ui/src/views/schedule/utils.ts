@@ -120,7 +120,7 @@ export function describeSchedulerFailure(
   return {
     kind: 'unknown',
     title: 'Scheduler Unavailable',
-    description: `The scheduler could not be loaded: ${errorText(error)}`,
+    description: `Couldn't load the scheduler: ${errorText(error)}`,
   };
 }
 

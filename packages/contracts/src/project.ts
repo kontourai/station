@@ -275,11 +275,16 @@ export interface ProjectMetadata {
   layoutCount: number;
   /** A local document metadata file exists in the current or legacy layout. */
   hasKnowledge: boolean;
+  /** Saved approval settings for new chats. The caller's resolved mode is read separately. */
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   /** See {@link ProjectConfig.position}; the list route returns projects sorted by it. */
   position?: number;
   /** See {@link ProjectConfig.lifecycle}. */
   lifecycle?: ProjectLifecycle;
+  /** Global agents available for selection. Absent allows all, empty allows none. */
+  agents?: AgentId[];
 }
 
 /**
@@ -389,12 +394,18 @@ export function findProjectSlugConflict(
   };
 }
 
-/** The sentence both halves render for {@link findProjectSlugConflict}. */
+/**
+ * The sentence both halves render for {@link findProjectSlugConflict}: it names
+ * the project, never its slug. The free slug rides in the conflict itself, for
+ * a client that offers it as a name. The conflict stays a parameter so a caller
+ * written against the earlier signature still compiles; the sentence no longer
+ * reads it.
+ */
 export function describeProjectSlugConflict(
   name: string,
-  conflict: ProjectSlugConflict,
+  _conflict?: ProjectSlugConflict,
 ): string {
-  return `A project called '${name}' already exists. The slug '${conflict.suggestedSlug}' is available.`;
+  return `A project called '${name}' already exists.`;
 }
 
 /**

@@ -16,8 +16,8 @@
   /* Sized for a rail by default; a wider host (Home) raises these. */
   /* 12px title and an 11px floor on the metadata (C7): the kit's smallest
      readable size, never the 10px the rail used to set. */
-  --inbox-row-title-size: var(--text-base);
-  --inbox-row-text-size: var(--text-sm);
+  --inbox-row-title-size: var(--st-body);
+  --inbox-row-text-size: var(--st-meta);
   --inbox-row-line: 18px;
   --inbox-row-pad-block: var(--space-3);
   --inbox-row-pad-inline: var(--space-4);
@@ -264,7 +264,7 @@
   width: var(--inbox-row-unread-dot);
   height: var(--inbox-row-unread-dot);
   border-radius: 50%;
-  background: var(--k-action, var(--k-brand));
+  background: var(--st-accent);
 }
 
 /* #3075 review: read status unknown (the server could not read it). A hollow
@@ -384,6 +384,12 @@
     var(--ease-standard) infinite;
 }
 
+.main-content[inert][aria-hidden="true"]
+  .inbox-row__status[data-tone="attention"]
+  .inbox-row__status-glyph {
+  animation: none;
+}
+
 @keyframes inbox-row-attention-pulse {
   0%,
   100% {
@@ -451,7 +457,7 @@
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
   background: var(--bg-tertiary);
-  box-shadow: var(--k-elevation-overlay);
+  box-shadow: var(--st-elev-2);
   opacity: 0;
   pointer-events: none;
 }
@@ -489,7 +495,9 @@
 .inbox-row__action {
   position: relative;
   display: inline-flex;
-  width: var(--inbox-row-action-size);
+  /* The touch floor wide as well as tall: the hit area below reaches only 44px
+     down, so a narrow window's target is as wide as the drawn control. */
+  width: max(var(--inbox-row-action-size), var(--touch-target-min, 0px));
   height: var(--inbox-row-action-size);
   flex: 0 0 auto;
   align-items: center;
@@ -502,7 +510,11 @@
   cursor: pointer;
 }
 
-/* An always-on invisible hit area: the drawn control stays 26px while the
+.inbox-row--hover:not(.inbox-row--slim) .inbox-row__action {
+  min-width: var(--touch-target-min, 0px);
+}
+
+/* An always-on invisible hit area: the drawn control stays 26px tall while the
  * target is 44px tall on every pointer, with no media query deciding who
  * gets it. It starts at the row's top edge and extends downward, so it never reaches into the row above or
  * below. Horizontally it reaches only to the midpoint of the gap, so
@@ -575,7 +587,7 @@
   width: var(--inbox-row-unread-dot);
   height: var(--inbox-row-unread-dot);
   border-radius: 50%;
-  background: var(--k-action, var(--k-brand));
+  background: var(--st-accent);
   pointer-events: none;
 }
 
@@ -868,7 +880,7 @@
 }
 .inbox-row__swipe-actions > .inbox-row__swipe-done {
   color: var(--k-action);
-  background: color-mix(in srgb, var(--k-action) 12%, var(--k-panel-raised));
+  background: color-mix(in srgb, var(--st-accent) 12%, var(--k-panel-raised));
 }
 .inbox-row__swipe-actions svg {
   width: 22px;
@@ -900,7 +912,7 @@
 }
 
 .inbox-row.is-current .inbox-row__open {
-  background: color-mix(in srgb, var(--k-action) 14%, var(--k-panel));
+  background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
   border-color: color-mix(in srgb, var(--k-action) 60%, var(--k-line));
   box-shadow: inset 3px 0 0 var(--k-action);
 }
@@ -913,7 +925,7 @@
 .inbox-row__slim-remote {
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-sm);
-  background: color-mix(in srgb, var(--k-action) 10%, transparent);
+  background: color-mix(in srgb, var(--st-accent) 10%, transparent);
   color: var(--k-text);
 }
 .inbox-row .inbox-row__open:has(.inbox-row__status-column),
@@ -984,6 +996,14 @@
   font-variant-numeric: tabular-nums;
   color: var(--k-text-muted);
 }
+/* The ⋯ cluster takes this column's place on hover and focus; reserve its
+   width so the title ellipsizes before it (the touch floor widens it). */
+.inbox-row--has-actions .inbox-row__status-column {
+  min-inline-size: calc(
+    max(var(--inbox-row-action-size), var(--touch-target-min, 0px)) -
+    var(--k-space-2)
+  );
+}
 .inbox-row
   .inbox-row__status-column
   :is(.inbox-row__time, .inbox-row__elapsed, .inbox-row__status) {
@@ -1012,6 +1032,19 @@
   color: var(--k-text-muted);
 }
 
+.inbox-row__comparison-model {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.inbox-row--slim .inbox-row__comparison-model {
+  max-inline-size: 58%;
+}
+
 .inbox-row .inbox-row__open[aria-pressed]:has(.inbox-row__selection-mark) {
   position: relative;
   padding-inline-start: calc(var(--k-space-6) + var(--k-space-4));
@@ -1028,11 +1061,11 @@
   border-radius: var(--k-radius-sm);
 }
 .inbox-row__open[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--k-action) 11%, var(--k-panel));
+  background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
 }
 .inbox-row__open[aria-pressed="true"] .inbox-row__selection-mark {
   color: var(--k-panel);
-  background: var(--k-action);
+  background: var(--st-accent);
 }
 .inbox-row__selection-mark svg {
   width: var(--k-space-4);
@@ -1062,4 +1095,15 @@
 
 .inbox-row__question-link {
   padding: 0 var(--k-space-3) var(--k-space-2);
+}
+
+/* A chat that runs in a folder, not a project: a folder mark before the name,
+   so a folder never reads as a project. */
+.inbox-row__folder-glyph {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: var(--k-space-1);
+  color: var(--st-text-muted);
+  vertical-align: -2px;
 }

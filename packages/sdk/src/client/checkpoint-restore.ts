@@ -1,5 +1,15 @@
+import type {
+  TurnPatchComment,
+  TurnPatchCommentAnchor,
+  TurnPatchReview,
+} from '@kontourai/station-contracts/diff-comment';
 import { envelopeError } from './api-error-message';
-import { type ApiRequestScope, mutateJson, StationHttpError } from './http';
+import {
+  type ApiRequestScope,
+  getJson,
+  mutateJson,
+  StationHttpError,
+} from './http';
 import { rethrowDeadline } from './request-deadline';
 
 export type CheckpointRestoreRefusalReason =
@@ -22,6 +32,7 @@ export interface CheckpointRestorePreview {
   threadId: string;
   turnId: string;
   phase: 'baseline' | 'settle';
+  undoTurn?: true;
   checkpointId: string;
   repoRoot: string;
   targetTreeSha: string;
@@ -61,7 +72,7 @@ export async function previewCheckpointRestore(
   threadId: string,
   turnId: string,
   requestScope: ApiRequestScope,
-  phase: CheckpointRestorePreview['phase'] = 'settle',
+  phase: CheckpointRestorePreview['phase'] | 'undo' = 'settle',
 ): Promise<CheckpointRestorePreview> {
   return unwrap(
     await mutateJson(
@@ -69,6 +80,65 @@ export async function previewCheckpointRestore(
       'POST',
       { requestScope, redirect: 'error', readOnly: true },
       { phase },
+    ),
+  );
+}
+
+export async function readCheckpointTurnDiff(
+  apiBase: string,
+  threadId: string,
+  turnId: string,
+  requestScope: ApiRequestScope,
+  signal?: AbortSignal,
+): Promise<string> {
+  const result = await unwrap<{ patch?: unknown }>(
+    await getJson(
+      `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/checkpoints?diff=${encodeURIComponent(turnId)}`,
+      { requestScope, redirect: 'error', signal },
+    ),
+  );
+  if (typeof result.patch !== 'string')
+    throw new Error('Turn diff is unavailable');
+  return result.patch;
+}
+
+export async function readTurnPatchReview(
+  apiBase: string,
+  threadId: string,
+  turnId: string,
+  requestScope: ApiRequestScope,
+  signal?: AbortSignal,
+): Promise<TurnPatchReview | null> {
+  const result = await unwrap<Partial<TurnPatchReview>>(
+    await getJson(
+      `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/checkpoints?diff=${encodeURIComponent(turnId)}&review=1`,
+      { requestScope, redirect: 'error', signal },
+    ),
+  );
+  return typeof result.patch === 'string' &&
+    typeof result.revision === 'string' &&
+    Array.isArray(result.comments)
+    ? {
+        patch: result.patch,
+        revision: result.revision,
+        comments: result.comments,
+      }
+    : null;
+}
+
+export async function createTurnPatchComment(
+  apiBase: string,
+  threadId: string,
+  turnId: string,
+  requestScope: ApiRequestScope,
+  comment: TurnPatchCommentAnchor & { revision: string; body: string },
+): Promise<TurnPatchComment> {
+  return unwrap(
+    await mutateJson(
+      `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/checkpoints/${encodeURIComponent(turnId)}/comments`,
+      'POST',
+      { requestScope, redirect: 'error' },
+      comment,
     ),
   );
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Fix round 2 added a paragraph about a transitional entry in the Promote or remove section. The citing page (whole-app-ux-campaign.md) describes the campaign plan and does not describe how a graduated preview is listed.","inputs":["docs/guides/feature-previews.md"]}
+  ]
+}

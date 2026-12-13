@@ -68,6 +68,23 @@ function contentHash(content: string): string {
   return crypto.createHash('sha256').update(content).digest('hex');
 }
 
+/**
+ * The hash a document's `contentHash` records for `content` as it would be
+ * uploaded: of the body, with any front matter taken off. A directory scan
+ * compares it with the stored one to tell a changed file from an unchanged one.
+ */
+export function knowledgeBodyHash(content: string): string {
+  return contentHash(parseKnowledgeFrontmatter(content).body);
+}
+
+/**
+ * The hash a document's `sourceHash` records: of a scanned file's raw bytes, so
+ * a change anywhere in the file, front matter included, changes it.
+ */
+export function knowledgeSourceHash(bytes: Uint8Array): string {
+  return crypto.createHash('sha256').update(bytes).digest('hex');
+}
+
 async function replaceDerivedVectors(
   vectorDb: IVectorDbProvider,
   input: {
@@ -122,6 +139,7 @@ export async function uploadKnowledgeDocument(
   source: 'upload' | 'directory-scan' | 'sync' = 'upload',
   namespace = 'default',
   extraMeta?: Record<string, any>,
+  sourceHash?: string,
 ): Promise<KnowledgeDocumentMeta> {
   const { vectorDb, embeddingProvider } = deps;
   if (!vectorDb) {
@@ -164,6 +182,7 @@ export async function uploadKnowledgeDocument(
     source,
     chunkCount: chunks.length,
     contentHash: bodyHash,
+    ...(sourceHash !== undefined && { sourceHash }),
     createdAt: new Date().toISOString(),
     ...(shouldWriteFiles && {
       storagePath: join(storageDir, 'files', filePath),
@@ -317,7 +336,16 @@ export async function updateKnowledgeDocument(
   deps: KnowledgeDocumentDeps,
   projectSlug: string,
   docId: string,
-  updates: { content?: string; metadata?: Record<string, any> },
+  updates: {
+    content?: string;
+    metadata?: Record<string, any>;
+    /**
+     * Set by a directory scan refreshing a file it indexed before: the hash of
+     * the file's raw bytes. It is stored, and it says the content came from
+     * that scan, so a body that has not changed keeps the vectors it has.
+     */
+    sourceHash?: string;
+  },
   namespace?: string,
 ): Promise<KnowledgeDocumentMeta> {
   const { vectorDb, embeddingProvider } = deps;
@@ -373,30 +401,51 @@ export async function updateKnowledgeDocument(
 
       const chunks = chunkKnowledgeText(content ?? '');
       const bodyHash = contentHash(content ?? '');
-      const vectors =
-        embeddingProvider && chunks.length > 0
+      // A scan refresh whose body is the one already indexed changed only the
+      // front matter: the stored vectors are still right, and embedding the
+      // same text again would bill the provider for nothing.
+      const keepsVectors =
+        updates.sourceHash !== undefined &&
+        updates.content !== undefined &&
+        doc.contentHash === bodyHash &&
+        doc.chunkCount === chunks.length;
+      const vectors = keepsVectors
+        ? []
+        : embeddingProvider && chunks.length > 0
           ? await embeddingProvider.embed(chunks)
           : chunks.map(() => []);
+      const { metadata: _previousMetadata, ...previous } = doc;
       const updatedMeta: KnowledgeDocumentMeta = {
-        ...doc,
+        ...previous,
         chunkCount: chunks.length,
         contentHash: bodyHash,
+        ...(updates.sourceHash !== undefined && {
+          sourceHash: updates.sourceHash,
+        }),
         updatedAt: new Date().toISOString(),
         ...(Object.keys(newMetadata).length > 0 && { metadata: newMetadata }),
       };
       allMeta[docIdx] = updatedMeta;
       transaction.replaceMetadata(allMeta);
-      return { updatedMeta, oldChunkCount: doc.chunkCount, chunks, vectors };
+      return {
+        updatedMeta,
+        oldChunkCount: doc.chunkCount,
+        chunks,
+        vectors,
+        keepsVectors,
+      };
     },
   );
-  await replaceDerivedVectors(vectorDb, {
-    namespace: knowledgeVectorNamespace(projectSlug, targetNs),
-    docId,
-    filename: updated.updatedMeta.filename,
-    contentHash: updated.updatedMeta.contentHash!,
-    oldChunkCount: updated.oldChunkCount,
-    chunks: updated.chunks,
-    vectors: updated.vectors,
-  });
+  if (!updated.keepsVectors) {
+    await replaceDerivedVectors(vectorDb, {
+      namespace: knowledgeVectorNamespace(projectSlug, targetNs),
+      docId,
+      filename: updated.updatedMeta.filename,
+      contentHash: updated.updatedMeta.contentHash!,
+      oldChunkCount: updated.oldChunkCount,
+      chunks: updated.chunks,
+      vectors: updated.vectors,
+    });
+  }
   return updated.updatedMeta;
 }

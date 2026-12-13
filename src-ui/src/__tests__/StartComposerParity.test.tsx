@@ -47,6 +47,7 @@ import {
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
 async function flushHistory() {
@@ -56,7 +57,7 @@ async function flushHistory() {
 
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
   return renderView(
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
@@ -69,7 +70,10 @@ vi.mock('../contexts/AccountPreferencesContext', () => ({
     saving: false,
     data: {
       schemaVersion: 1,
-      values: { interactiveApprovalModes: { claude: 'never', codex: 'never' } },
+      values: {
+        interactiveApprovalModes: { claude: 'never', codex: 'never' },
+        interactiveApprovalDefault: state.approvalDefault,
+      },
     },
   }),
 }));
@@ -88,12 +92,15 @@ const state = vi.hoisted(() => ({
   projectsLoading: false,
   projectsError: false,
   agentConnections: [] as unknown[],
+  acpConnections: [] as unknown[],
+  approvalDefault: undefined as 'ask' | 'never' | undefined,
   /** `GET /api/projects/run-locations`; undefined until it answers. */
   runLocations: undefined as Record<string, unknown> | undefined,
   /** `GET /api/environments/peers`, as this caller may read it. */
   peers: [] as unknown[],
   /** `GET /api/projects/:slug/chat-defaults`, by slug. */
   chatDefaults: {} as Record<string, unknown>,
+  liveChatDefaults: false,
   /** What the device reports about this Station (its host name). */
   device: undefined as { hostName?: string } | undefined,
   /** `GET /api/environments/ssh`: saved Stations besides this one. */
@@ -102,17 +109,22 @@ const state = vi.hoisted(() => ({
   featurePreviews: [] as Array<{ id: string; enabled: boolean }>,
 }));
 
+const authority = {
+  apiBase: 'http://station.test',
+  authorityKey: 'parity-authority',
+  isCurrent: () => true,
+};
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey: 'parity-authority',
-    isCurrent: () => true,
-  }),
+  useHostRequestAuthorityScope: () => authority,
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => state.device,
 }));
+const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
+  '@kontourai/station-sdk',
+);
+
 vi.mock('@kontourai/station-sdk', () => ({
   // #5401: no host records a default here; the fixed-order pick applies.
   useNewChatDefaultCapability: () => ({ data: false }),
@@ -160,11 +172,23 @@ vi.mock('@kontourai/station-sdk', () => ({
     error: null,
     refetch: async () => ({}),
   }),
-  useProjectChatDefaultsQuery: (slug: string) => ({
-    data: state.chatDefaults[slug],
-    isFetching: false,
-    isPending: false,
-  }),
+  useProjectChatDefaultsQuery: (
+    slug: string,
+    options: Parameters<typeof sdk.useProjectChatDefaultsQuery>[1],
+  ) => {
+    const query = sdk.useProjectChatDefaultsQuery(slug, {
+      ...options,
+      enabled: state.liveChatDefaults && options?.enabled,
+    });
+    return state.liveChatDefaults
+      ? query
+      : {
+          data: state.chatDefaults[slug],
+          isFetching: false,
+          isPending: false,
+          refetch: async () => ({}),
+        };
+  },
   useModelPickerCatalogQuery: () => ({
     data: { agentConnections: state.agentConnections, modelConnections: [] },
     isLoading: false,
@@ -173,7 +197,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     refetch: async () => ({}),
   }),
   useACPConnectionsQuery: () => ({
-    data: [],
+    data: state.acpConnections,
     isFetching: false,
     error: null,
     refetch: async () => ({}),
@@ -308,9 +332,12 @@ beforeEach(() => {
   state.projectsLoading = false;
   state.projectsError = false;
   state.agentConnections = [];
+  state.acpConnections = [];
+  state.approvalDefault = undefined;
   state.runLocations = undefined;
   state.peers = [];
   state.chatDefaults = {};
+  state.liveChatDefaults = false;
   state.device = undefined;
   state.environments = [];
   state.featurePreviews = [{ id: 'visual-skills', enabled: true }];
@@ -367,7 +394,14 @@ async function pickProject(root: HTMLElement, slug: string) {
   );
 }
 
-function renderBoth(projectSlug?: string) {
+function renderBoth(
+  projectSlug?: string,
+  options: {
+    only?: 'home' | 'dock';
+    automatic?: boolean;
+    dockActive?: boolean;
+  } = {},
+) {
   const dockSelect = vi.fn();
   const starts: CustomEvent[] = [];
   // A dock that takes the intent, as ChatDock does.
@@ -380,35 +414,42 @@ function renderBoth(projectSlug?: string) {
     <AuthorityPersistenceContext.Provider
       value={{ status: 'verified', namespace: 'ns-1', observation: null }}
     >
-      <div data-testid="home">
-        <HomeStartComposer projectSlug={projectSlug} />
-      </div>
-      <div data-testid="dock">
-        <NewChatModal
-          startSurface
-          agents={state.agents as AgentData[]}
-          projects={state.projects as ProjectMetadata[]}
-          activeProjectSlug={deviceSettingsStore.get('chatDockProjectSlug')}
-          projectBindable
-          // As ChatDock passes it: the sidebar's colours over the whole list.
-          projectAccentBySlug={projectAccents(
-            (state.projects as ProjectMetadata[]).map(({ slug }) => slug),
-          )}
-          projectRunLocations={state.runLocations as any}
-          projectIconBySlug={
-            new Map(
-              (state.projects as ProjectMetadata[]).flatMap(
-                ({ slug, icon }) => {
-                  const shown = displayableProjectIcon(icon);
-                  return shown ? [[slug, shown] as const] : [];
-                },
-              ),
-            )
-          }
-          onSelect={dockSelect}
-          onClose={vi.fn()}
-        />
-      </div>
+      {options.only !== 'dock' && (
+        <div data-testid="home">
+          <HomeStartComposer projectSlug={projectSlug} />
+        </div>
+      )}
+      {options.only !== 'home' && (
+        <div data-testid="dock">
+          <NewChatModal
+            startSurface
+            historyActive={options.dockActive}
+            startWithDefault={options.automatic}
+            initialPrompt={options.automatic ? 'Keep this message' : undefined}
+            agents={state.agents as AgentData[]}
+            projects={state.projects as ProjectMetadata[]}
+            activeProjectSlug={deviceSettingsStore.get('chatDockProjectSlug')}
+            projectBindable
+            // As ChatDock passes it: the sidebar's colours over the whole list.
+            projectAccentBySlug={projectAccents(
+              (state.projects as ProjectMetadata[]).map(({ slug }) => slug),
+            )}
+            projectRunLocations={state.runLocations as any}
+            projectIconBySlug={
+              new Map(
+                (state.projects as ProjectMetadata[]).flatMap(
+                  ({ slug, icon }) => {
+                    const shown = displayableProjectIcon(icon);
+                    return shown ? [[slug, shown] as const] : [];
+                  },
+                ),
+              )
+            }
+            onSelect={dockSelect}
+            onClose={vi.fn()}
+          />
+        </div>
+      )}
     </AuthorityPersistenceContext.Provider>,
   );
   return {
@@ -476,6 +517,18 @@ test('Home yields its start surface to an open dock showing a chat and restores 
 
 // #5493: an open dock with no chat in it has no composer of its own, so Home
 // keeps its start surface rather than leaving the page with none.
+test('ordinary Home and dock starts have the same model and Start controls with the preview off', () => {
+  const { dock } = renderBoth();
+  for (const root of [screen.getByTestId('home'), dock()]) {
+    const form = formOf(root);
+    const setup = within(setupOf(root));
+    expect(setup.getByRole('button', { name: /^Agent & model:/ })).toBeTruthy();
+    expect(setup.queryByRole('button', { name: 'Add model' })).toBeNull();
+    expect(form.querySelector('.start-composer__model-row')).toBeNull();
+    expect(within(form).getByRole('button', { name: /^Start$/ })).toBeTruthy();
+  }
+});
+
 test('Home keeps its start surface beside an open dock with no chat in it', () => {
   render(<HomeWithDockToggle />);
   fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
@@ -678,13 +731,211 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     deviceSettingsStore.set('chatDockProjectSlug', 'station');
   });
 
+  const worktreeReason =
+    'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+
+  test.each([
+    ['home', 'window focus'],
+    ['dock', 'polling'],
+  ] as const)(
+    'a mounted %s composer updates Start after a first commit via %s',
+    async (surface, trigger) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.liveChatDefaults = true;
+      let worktreeBase = 'no-commits';
+      const fetchDefaults = vi.fn(async (url: string) => {
+        expect(url).toBe(
+          `${authority.apiBase}/api/projects/station/chat-defaults`,
+        );
+        return Response.json({
+          success: true,
+          data: { ...lastUsed('fixed', 'fixture-model'), worktreeBase },
+        });
+      });
+      sdk.setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      vi.stubGlobal('fetch', fetchDefaults);
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
+      try {
+        const ui = renderBoth(undefined, { only: surface });
+        const composer = surface === 'home' ? ui.home() : within(ui.dock());
+        const field = await composer.findByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Keep this message' } });
+        const button = composer.getByRole<HTMLButtonElement>('button', {
+          name: 'Start',
+        });
+        await composer.findByText(/Make a first commit/);
+        expect(button.disabled).toBe(true);
+        expect(fetchDefaults).toHaveBeenCalledTimes(1);
+
+        worktreeBase = 'commit';
+        if (trigger === 'window focus') {
+          fireEvent.focus(window);
+        }
+        await waitFor(() => expect(button.disabled).toBe(false), {
+          timeout: surface === 'home' ? 700 : 4_000,
+        });
+        expect(composer.getByRole('button', { name: 'Start' })).toBe(button);
+        expect(composer.queryByText(worktreeReason)).toBeNull();
+        expect(fetchDefaults).toHaveBeenCalledTimes(2);
+        if (trigger === 'window focus') {
+          fireEvent.focus(window);
+        } else {
+          await act(() => new Promise((done) => setTimeout(done, 2_100)));
+        }
+        expect(fetchDefaults).toHaveBeenCalledTimes(2);
+      } finally {
+        cleanup();
+        visibility.mockRestore();
+        sdk.setClientCredentialResolver(undefined);
+        vi.unstubAllGlobals();
+      }
+    },
+    7_000,
+  );
+
+  test.each(['another Station', 'hidden Home', 'collapsed dock'] as const)(
+    'a blocked Project read does not refresh from %s',
+    async (surface) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.liveChatDefaults = true;
+      if (surface === 'another Station') {
+        state.projects = [
+          { ...STATION, defaultEnvironment: { kind: 'saved', id: 'other' } },
+        ];
+      } else if (surface === 'hidden Home') {
+        state.dockOpen = true;
+        state.activeChat = 'existing';
+      }
+      const fetchDefaults = vi.fn(async () =>
+        Response.json({
+          success: true,
+          data: {
+            ...lastUsed('fixed', 'fixture-model'),
+            worktreeBase: 'no-commits',
+          },
+        }),
+      );
+      sdk.setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      vi.stubGlobal('fetch', fetchDefaults);
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
+      try {
+        renderBoth(undefined, {
+          only: surface === 'collapsed dock' ? 'dock' : 'home',
+          dockActive: false,
+        });
+        await waitFor(() => expect(fetchDefaults).toHaveBeenCalledTimes(1));
+        await act(() => new Promise((done) => setTimeout(done, 50)));
+        fireEvent.focus(window);
+        await act(() => new Promise((done) => setTimeout(done, 2_100)));
+        expect(fetchDefaults).toHaveBeenCalledTimes(1);
+      } finally {
+        cleanup();
+        visibility.mockRestore();
+        sdk.setClientCredentialResolver(undefined);
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
+  test('an automatic dock start with no commit leaves the message in an open draft', async () => {
+    rememberProject('station');
+    state.agentConnections = [claudeConnection()];
+    state.chatDefaults = {
+      station: {
+        ...lastUsed('fixed', 'fixture-model'),
+        worktreeBase: 'no-commits',
+      },
+    };
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const composer = within(ui.dock());
+    const field = await composer.findByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+    expect(field.value).toBe('Keep this message');
+    expect(
+      composer.getByRole<HTMLButtonElement>('button', { name: 'Start' })
+        .disabled,
+    ).toBe(true);
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+  });
+
+  test('an empty worktree Project disables Start in Home and the dock and blocks Enter', async () => {
+    rememberProject('station');
+    state.agentConnections = [claudeConnection()];
+    state.chatDefaults = {
+      station: {
+        ...lastUsed('fixed', 'fixture-model'),
+        worktreeBase: 'no-commits',
+      },
+    };
+    const ui = renderBoth();
+    for (const composer of [ui.home(), within(ui.dock())]) {
+      const field = await composer.findByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Read the project' } });
+      const button = composer.getByRole<HTMLButtonElement>('button', {
+        name: 'Start',
+      });
+      expect(button.disabled).toBe(true);
+      expect(composer.getByText(worktreeReason).getAttribute('role')).toBe(
+        'status',
+      );
+      expect(
+        composer.getByRole('button', {
+          name: 'Start',
+          description: worktreeReason,
+        }),
+      ).toBe(button);
+      expect(composer.getByRole('group', { name: 'Chat setup' })).toBeTruthy();
+      fireEvent.click(button);
+      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    }
+    expect(ui.starts).toHaveLength(0);
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+  });
+
+  test.each(['commit', 'unchecked', undefined])(
+    'a worktree base of %s keeps the existing Start behavior',
+    async (worktreeBase) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.chatDefaults = {
+        station: { ...lastUsed('fixed', 'fixture-model'), worktreeBase },
+      };
+      const ui = renderBoth();
+      const field = await ui.home().findByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Read the project' } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+      startInDock(ui.dock());
+      expect(ui.starts).toHaveLength(1);
+      expect(ui.dockSelect).toHaveBeenCalledTimes(1);
+    },
+  );
+
   test('last-used opens on the model and approval mode the last chat here started with', async () => {
     state.agentConnections = [claudeConnection()];
     state.chatDefaults = { station: lastUsed('last-used', 'sonnet') };
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Sonnet/,
+      name: 'Agent & model: Claude, Sonnet',
     });
     expect(model.getAttribute('title')).toBe(
       'The model your last chat in this project started with.',
@@ -705,7 +956,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBeNull();
     expect(within(setupOf(dock)).getByText('Full access')).toBeTruthy();
@@ -744,7 +995,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
-      name: /^Model: Opus/,
+      name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
       'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
@@ -785,6 +1036,44 @@ describe('Home and the dock start the same way', () => {
     expect(
       await within(setupOf(ui.dock())).findByText('Full access'),
     ).toBeTruthy();
+  });
+
+  test('Home and the dock show the account-wide default for a Station-handled ACP engine', async () => {
+    state.approvalDefault = 'ask';
+    state.agents = [
+      {
+        ...CLAUDE,
+        engineConnectionType: 'acp',
+        execution: { agentConnectionId: 'custom-acp' },
+      },
+    ];
+    state.agentConnections = [
+      {
+        id: 'custom-acp',
+        name: 'Custom ACP',
+        type: 'acp',
+        kind: 'agent',
+        config: {},
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+      },
+    ];
+    state.acpConnections = [
+      {
+        id: 'custom-acp',
+        command: 'kiro-cli',
+        stationApprovalRequests: true,
+      },
+    ];
+    const ui = renderBoth();
+    for (const root of [screen.getByTestId('home'), ui.dock()]) {
+      const permissions = await within(setupOf(root)).findByRole('button', {
+        name: /^Permissions: Ask.*account default/,
+      });
+      expect(permissions).toBeTruthy();
+    }
+    ui.cleanupListener();
   });
 
   test('the Permissions chip picks this start’s mode, and the start carries it', async () => {
@@ -835,7 +1124,7 @@ describe('Home and the dock start the same way', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /^Ask first/ }));
     expect(
       await within(setupOf(home)).findByRole('button', {
-        name: /^Permissions: Ask\. Chosen for this chat/,
+        name: /^Permissions: Ask first\. Chosen for this chat/,
       }),
     ).toBeTruthy();
     await typeAndStart(home);
@@ -894,7 +1183,7 @@ describe('Home and the dock start the same way', () => {
     );
     expect(
       within(setupOf(home)).getByRole('button', {
-        name: 'Model: Opus',
+        name: 'Agent & model: Claude, Opus',
       }),
     ).toBeTruthy();
     fireEvent.change(
@@ -1668,6 +1957,140 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
+  describe('Copy link to this draft (Prompt links preview)', () => {
+    const copied: string[] = [];
+    beforeEach(() => {
+      copied.length = 0;
+      state.featurePreviews = [{ id: 'prompt-links', enabled: true }];
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: {
+          writeText: async (text: string) => {
+            copied.push(text);
+          },
+        },
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function copyLinkFrom(form: HTMLElement) {
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'More start options' }),
+      );
+      const row = await screen.findByRole('menuitem', {
+        name: 'Copy link to this draft',
+      });
+      fireEvent.click(row);
+      return row;
+    }
+
+    test('Home and New Chat both offer it, and each link reads back as its own draft', async () => {
+      const ui = renderBoth();
+      const surfaces = [
+        ['Home request', formOf(screen.getByTestId('home'))],
+        ['Dock request', formOf(ui.dock())],
+      ] as const;
+      for (const [text, form] of surfaces) {
+        fireEvent.change(
+          within(form).getByRole('textbox', {
+            name: 'What would you like done?',
+          }),
+          { target: { value: text } },
+        );
+        await copyLinkFrom(form);
+        await waitFor(() => expect(copied).toHaveLength(1));
+        const url = new URL(copied.pop()!);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.search).toBe('');
+        expect(new URLSearchParams(url.hash.slice(1)).get('prompt')).toBe(text);
+        // Nothing was started by copying.
+        expect(ui.starts).toHaveLength(0);
+        expect(ui.dockSelect).not.toHaveBeenCalled();
+      }
+      ui.cleanupListener();
+    }, 30_000);
+
+    test('a draft opened the way a link opens it starts nothing and remembers nothing', async () => {
+      const onSelect = vi.fn();
+      const stored = () =>
+        JSON.stringify([
+          Object.entries(localStorage).sort(),
+          Object.entries(sessionStorage).sort(),
+          deviceSettingsStore.get('chatDockProjectSlug'),
+        ]);
+      const before = stored();
+      render(
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <NewChatModal
+            startSurface
+            agents={state.agents as AgentData[]}
+            projects={state.projects as ProjectMetadata[]}
+            activeProjectSlug={null}
+            projectBindable
+            projectAccentBySlug={projectAccents([STATION.slug])}
+            projectIconBySlug={new Map()}
+            initialPrompt="From a link"
+            startSelection={{ context: STATION.slug }}
+            onSelect={onSelect}
+            onClose={vi.fn()}
+          />
+        </AuthorityPersistenceContext.Provider>,
+      );
+      const form = formOf(screen.getByRole('region', { name: 'New chat' }));
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      await waitFor(() => expect(field.value).toBe('From a link'));
+      // The link's Project is the draft's Project.
+      await waitFor(() =>
+        expect(
+          projectChip(screen.getByRole('region', { name: 'New chat' }))
+            .textContent,
+        ).toContain(STATION.name),
+      );
+      await act(async () => {});
+      expect(onSelect).not.toHaveBeenCalled();
+      // Nothing the person would find changed next time: no remembered Agent,
+      // Project or dock binding was written by opening the draft.
+      expect(stored()).toBe(before);
+    }, 30_000);
+
+    test('an empty draft cannot be copied, and the row says why', async () => {
+      const ui = renderBoth();
+      const row = await copyLinkFrom(formOf(screen.getByTestId('home')));
+      expect(row.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        document.getElementById(row.getAttribute('aria-describedby')!)
+          ?.textContent,
+      ).toBe('Write the request first');
+      expect(copied).toEqual([]);
+      ui.cleanupListener();
+    });
+
+    test('with the preview off, neither composer has the row', async () => {
+      state.featurePreviews = [];
+      const ui = renderBoth();
+      // Home keeps its ⋯ for visual skills, without the link row.
+      const home = formOf(screen.getByTestId('home'));
+      fireEvent.click(
+        within(home).getByRole('button', { name: 'More start options' }),
+      );
+      await screen.findByText('Use a visual skill');
+      expect(
+        screen.queryByRole('menuitem', { name: 'Copy link to this draft' }),
+      ).toBeNull();
+      // With no visual skill installed, the dock has nothing for a ⋯.
+      expect(
+        within(formOf(ui.dock())).queryByRole('button', {
+          name: 'More start options',
+        }),
+      ).toBeNull();
+      ui.cleanupListener();
+    });
+  });
+
   describe("Home's draft survives every way a start or hand-off can end", () => {
     function renderHome() {
       return render(
@@ -1684,14 +2107,6 @@ describe('Home and the dock start the same way', () => {
       }) as HTMLTextAreaElement;
     const startButton = () =>
       screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
-    test('with the visual-skills preview off, Home offers no visual skills', () => {
-      state.featurePreviews = [{ id: 'visual-skills', enabled: false }];
-      renderHome();
-      // "Use a visual skill" is the menu's only action, so no menu at all.
-      expect(
-        screen.queryByRole('button', { name: 'More start options' }),
-      ).toBeNull();
-    });
 
     async function handOffSkills() {
       fireEvent.click(
@@ -1708,12 +2123,38 @@ describe('Home and the dock start the same way', () => {
       await waitFor(() => expect(startButton().disabled).toBe(false));
       fireEvent.click(startButton());
       expect(field().value).toBe('Keep this');
-      expect(screen.getByRole('alert').textContent).toMatch(
-        /No chat dock is open/,
-      );
+      expect(
+        (await screen.findByRole('alert', undefined, { timeout: 3_000 }))
+          .textContent,
+      ).toMatch(/No chat dock is open/);
       // Not left "Starting…": nothing took the start.
       expect(startButton().getAttribute('aria-busy')).not.toBe('true');
       expect(startButton().textContent).toBe('Start');
+    });
+
+    test('Start delivers the original message once when the dock finishes mounting', async () => {
+      renderHome();
+      fireEvent.change(field(), { target: { value: 'Keep this' } });
+      await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.click(startButton());
+
+      const accepted: CustomEvent[] = [];
+      window.addEventListener('station:open-new-chat', (event) => {
+        event.preventDefault();
+        accepted.push(event as CustomEvent);
+      });
+
+      await waitFor(() => expect(accepted).toHaveLength(1));
+      expect(accepted[0]?.detail).toMatchObject({
+        startWithDefault: true,
+        initialPrompt: 'Keep this',
+      });
+      expect(field().value).toBe('Keep this');
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      act(() => accepted[0]?.detail.onClosed('started'));
+      expect(field().value).toBe('');
+      expect(accepted).toHaveLength(1);
     });
 
     test('with no chat dock open, a hand-off keeps the message and says so', async () => {
@@ -2125,9 +2566,63 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
     within(dock).getByRole('textbox', { name: 'What would you like done?' }),
     { target: { value: 'From Home, edited in the dock' } },
   );
+  // The text, and whether the draft holds attachments (it holds none).
   expect(onDraftChange).toHaveBeenLastCalledWith(
     'From Home, edited in the dock',
+    false,
   );
+});
+
+test('the phone project sheet traps Tab and Escape returns to the project button', async () => {
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { MOBILE_MEDIA_QUERY } = await import('../hooks/useIsMobile');
+  const matchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      ...matchMedia(query),
+      matches: query === MOBILE_MEDIA_QUERY,
+    }),
+  });
+  const onClose = vi.fn();
+  try {
+    render(
+      <AuthorityPersistenceContext.Provider
+        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      >
+        <NewChatModal
+          projectIconBySlug={new Map()}
+          agents={state.agents as AgentData[]}
+          projects={state.projects as ProjectMetadata[]}
+          onSelect={vi.fn()}
+          onClose={onClose}
+        />
+      </AuthorityPersistenceContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const opener = screen.getByRole('button', { name: /^Project:/ });
+    await user.click(opener);
+    const sheet = screen.getByRole('dialog', { name: 'Select project' });
+    const filter = within(sheet).getByRole('textbox');
+    const options = within(sheet).getAllByRole('button');
+    const last = options.at(-1);
+    expect(document.activeElement).toBe(sheet);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.tab();
+    expect(document.activeElement).toBe(filter);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(last);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Select project' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  } finally {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: matchMedia,
+    });
+  }
 });
 
 // The dock's New chat is a draft in the dock body, not a dialog over the
@@ -2725,6 +3220,37 @@ test('start setup names the requested effort on the trigger and the Model row', 
   ).toBe('Opus · High');
   fireEvent.click(trigger);
   expect(
-    screen.getByRole('button', { name: /^Model: Opus · High/ }),
+    screen.getByRole('button', {
+      name: 'Agent & model: Claude Code, Opus, high effort',
+    }),
   ).toBeTruthy();
+});
+
+test('start setup names the known Agent when its model is not reported', () => {
+  render(
+    <StartComposer
+      prompt=""
+      onPromptChange={vi.fn()}
+      agent={{
+        status: 'ready',
+        needsSetup: false,
+        agent: CLAUDE,
+        modelLabel: MODEL_NOT_REPORTED,
+      }}
+      onOpenAgents={vi.fn()}
+      onOpenModel={vi.fn()}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={vi.fn()}
+      canStart={false}
+      pending={false}
+      onStart={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('run-setup-trigger'));
+  const settings = within(screen.getByRole('dialog', { name: 'Run settings' }));
+  expect(
+    settings.getByRole('button', {
+      name: 'Agent & model: Claude, Not reported',
+    }).textContent,
+  ).toContain('Not reported');
 });

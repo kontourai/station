@@ -19,7 +19,7 @@ function modelConnection({
     id,
     kind: 'model',
     type: 'bedrock',
-    name: 'Model connection',
+    name: 'Provider',
     enabled: true,
     status: 'ready',
     capabilities: ['llm'],

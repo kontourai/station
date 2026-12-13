@@ -473,6 +473,12 @@ describe('ChatDockActiveIdentity session engine', () => {
         executionAgent={executionAgent}
         acpConnections={[
           { id: 'opencode', name: 'OpenCode' },
+          {
+            id: 'agy',
+            name: 'Antigravity',
+            registryId: 'antigravity',
+            icon: 'brand:antigravity',
+          },
           // Resolvable, so a header that trusts a stale connection would
           // name it rather than coincidentally finding nothing.
           { id: 'codex', name: 'Stale ACP' },
@@ -490,6 +496,19 @@ describe('ChatDockActiveIdentity session engine', () => {
   test('an ACP Session is named by its own connection', () => {
     renderHeader(observed('acp', 'opencode'), agentOn('codex', 'Codex'));
     expect(engineText()).toBe('OpenCode');
+  });
+
+  test('a continued ACP Session uses the Antigravity connection mark', () => {
+    renderHeader(observed('acp', 'agy'), {
+      ...agentOn('codex', 'Codex'),
+      icon: 'brand:codex',
+    });
+    expect(engineText()).toBe('Antigravity');
+    expect(
+      document
+        .querySelector('.chat-dock__active-identity-avatar')
+        ?.getAttribute('data-brand-key'),
+    ).toBe('antigravity');
   });
 
   test('an Agent still bound to the Session keeps its own connection name', () => {
@@ -530,5 +549,62 @@ describe('ChatDockActiveIdentity session engine', () => {
       agentOn('codex-work', 'Codex (work)', 'codex-work-default'),
     );
     expect(engineText()).toBe('Codex (work)');
+  });
+});
+
+describe('ChatDockActiveIdentity side chat (preview)', () => {
+  const session = {
+    id: 'chat-side',
+    title: 'Side chat: Polish the Station dock',
+    agentSlug: 'codex',
+    agentName: 'Codex',
+  } as ChatSession;
+
+  test('a side chat names its parent as the way back, and the link opens it', () => {
+    const onOpen = vi.fn();
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        parentChat={{ title: 'Polish the Station dock', onOpen }}
+        onClose={vi.fn()}
+      />,
+    );
+    const back = screen.getByRole('button', {
+      name: 'Back to Polish the Station dock',
+    });
+    // The shared link look, not a new control style.
+    expect(back.classList.contains('inline-link')).toBe(true);
+    fireEvent.click(back);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  test('every other chat has no back link', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+  });
+});
+
+describe('a chat sent from an app (#5463)', () => {
+  const session = {
+    id: 'chat-app',
+    title: 'Who owes us money?',
+    agentSlug: 'enterprise-assistant',
+    agentName: 'Enterprise assistant',
+  } as ChatSession;
+
+  test('the header says which app sent it', () => {
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        sentFromApp="Enterprise"
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText('Sent from Enterprise')).toBeTruthy();
+  });
+
+  test('a chat started anywhere else carries no such label', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={() => {}} />);
+    expect(screen.queryByText(/Sent from/)).toBeNull();
   });
 });

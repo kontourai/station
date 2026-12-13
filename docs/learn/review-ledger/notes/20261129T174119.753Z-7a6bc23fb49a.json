@@ -1,0 +1,7 @@
+{
+  "revision": "49f5d434faa7367d0490d6f6b0e4f55de7c34065",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Reviewed the linked agent guide after adding the conversation inbox filter. Session control, dispatch, and work discovery retain their documented authority and behavior.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]}
+  ]
+}

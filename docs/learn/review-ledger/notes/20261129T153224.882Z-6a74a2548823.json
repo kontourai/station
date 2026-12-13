@@ -1,0 +1,7 @@
+{
+  "revision": "fb730766d27542c1444d9fcb931909f817ce4b04",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Re-checked the Automations row against tests/schedule.spec.ts after the phone repair spec's fixture moved to the shared general stream and its handshake helper tolerates a closing page. The row's claims (CRUD and run actions from the row menu, list order, the name link to the automation page, run history and Output, exact-run deep links) still describe what the two schedule specs cover; no scenario was added or dropped.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
+  ]
+}

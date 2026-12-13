@@ -9,6 +9,9 @@
  * down; everywhere else it is the page's own subject and renders at page level.
  * A view cannot override this — that is the point.
  */
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useDetailFooterSlot } from './DetailFooterSlot';
 import { useSubjectHeadingLevel } from './detail-pane-context';
 import './DetailHeader.css';
 
@@ -25,9 +28,17 @@ interface DetailHeaderProps {
   children?: React.ReactNode; // Action buttons go here
   /**
    * Mobile-only sticky action slot. DetailHeader owns detail chrome, so views
-   * do not fork page-local sticky bars for the same editor interaction.
+   * do not fork page-local sticky bars for the same editor interaction. It
+   * renders in the shell's footer slot (`DetailFooterSlot`), outside the route
+   * outlet the bar is fixed over, so that outlet can end at the bar.
    */
   mobileFooter?: React.ReactNode;
+  /**
+   * `inset` is the header of a record shown inside a card: no band, no
+   * sticky position and no side padding, so its title shares the card's own
+   * left edge with what sits under it.
+   */
+  variant?: 'page' | 'inset';
 }
 
 export function DetailHeader({
@@ -40,41 +51,70 @@ export function DetailHeader({
   titleAccessory,
   children,
   mobileFooter,
+  variant = 'page',
 }: DetailHeaderProps) {
   const Title = useSubjectHeadingLevel() === 'item' ? 'h3' : 'h2';
   return (
-    <header
-      className={
-        navigation ? 'detail-header detail-header--navigable' : 'detail-header'
-      }
-    >
-      <div className="detail-header__left">
-        {navigation && (
-          <div className="detail-header__navigation">{navigation}</div>
-        )}
-        {icon && <div className="detail-header__icon">{icon}</div>}
-        <div className="detail-header__identity">
-          <div className="detail-header__title-row">
-            <Title className="detail-header__title">{title}</Title>
-            {titleAccessory}
-            {badge && (
-              <span
-                className={`detail-header__badge detail-header__badge--${badge.variant || 'muted'}`}
-              >
-                {badge.label}
-              </span>
-            )}
-            {statusDot && (
-              <span className={`status-dot status-dot--${statusDot}`} />
-            )}
+    <>
+      <header
+        className={[
+          'detail-header',
+          navigation && 'detail-header--navigable',
+          variant === 'inset' && 'detail-header--inset',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <div className="detail-header__left">
+          {navigation && (
+            <div className="detail-header__navigation">{navigation}</div>
+          )}
+          {icon && <div className="detail-header__icon">{icon}</div>}
+          <div className="detail-header__identity">
+            <div className="detail-header__title-row">
+              <Title className="detail-header__title">{title}</Title>
+              {titleAccessory}
+              {badge && (
+                <span
+                  className={`detail-header__badge detail-header__badge--${badge.variant || 'muted'}`}
+                >
+                  {badge.label}
+                </span>
+              )}
+              {statusDot && (
+                <span className={`status-dot status-dot--${statusDot}`} />
+              )}
+            </div>
+            {subtitle && <p className="detail-header__subtitle">{subtitle}</p>}
           </div>
-          {subtitle && <p className="detail-header__subtitle">{subtitle}</p>}
         </div>
-      </div>
-      {children && <div className="detail-header__actions">{children}</div>}
+        {children && <div className="detail-header__actions">{children}</div>}
+      </header>
       {mobileFooter && (
-        <div className="detail-header__mobile-footer">{mobileFooter}</div>
+        <DetailFooterActions>{mobileFooter}</DetailFooterActions>
       )}
-    </header>
+    </>
   );
+}
+
+export function DetailFooterActions({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const slot = useDetailFooterSlot();
+  return slot && children
+    ? createPortal(
+        <div
+          className={['detail-header__mobile-footer', className]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {children}
+        </div>,
+        slot,
+      )
+    : null;
 }

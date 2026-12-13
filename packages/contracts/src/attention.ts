@@ -1,4 +1,9 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
+import type {
+  AllowedApprovalDecision,
+  InputRequestUrl,
+  InputRequestUrlBody,
+} from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
@@ -78,6 +83,10 @@ export type AttentionRequestInspection =
       answerability: RequestAnswerability;
       canRespond: boolean;
       requiresAnswers?: boolean;
+      /** Identifies the full request binding required for an allow. */
+      approvalContentDigest?: string;
+      approvalOnceUnavailable?: true;
+      allowedDecisions?: AllowedApprovalDecision[];
     }
   | {
       state: 'changed' | 'resolved' | 'unavailable';
@@ -154,6 +163,7 @@ export interface ApprovalAttentionItem extends AttentionItemBase {
   requestReference?: AttentionRequestReference;
   source: { notificationId: string; notificationSource: string };
   actions: NotificationAction[];
+  allowedDecisions?: AllowedApprovalDecision[];
   openHref?: string;
 }
 
@@ -256,6 +266,8 @@ export interface AttentionPeerRequestReference {
    * means it did not say (an older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** See `NeedsInputAttentionItem` — same request-evidence projection, review_pending kind. */
@@ -405,8 +417,39 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * The space-delimited scope the device asked for (or its offer carried),
    * so the approval surface can list it and let the approver untick any
    * before approving. Optional because an older Station does not send it.
+   * Sent only to a viewer who can decide the request, and never for a
+   * delegation: a client that has this field offers the approver choices to
+   * untick, and the approve route refuses a scope override for a delegation,
+   * so a client built before {@link delegationScope} would offer an edit that
+   * can only fail.
    */
   requestedScope?: string;
+  /**
+   * A delegation only: the scope Approve would grant, to be described and
+   * never edited. It is a separate field from {@link requestedScope} because an
+   * older client reads that one as a list the approver may trim. Sent only to a
+   * viewer who can decide the request. Optional because an older Station does
+   * not send it.
+   */
+  delegationScope?: string;
+  /**
+   * What the request is for: `delegation` is another Station's grant, which is
+   * approved exactly as asked (no trimming) and never by a host-issued browser.
+   * Optional because an older Station does not send it.
+   */
+  requestKind?: 'device' | 'delegation';
+  /**
+   * Whether THE CALLER OF THIS READ could approve THIS request, derived at the
+   * HTTP seam with the approve route's own caller and kind rules (a delegation,
+   * or access that includes running commands, is not every decider's to
+   * approve). Optional because an older Station does not send it: read it as
+   * `viewerCanDecide` then.
+   */
+  viewerCanApprove?: boolean;
+  /** Where the viewer can enter the number, exposed only when they can approve. */
+  numberEntry?: 'here' | 'passkey-page';
+  /** The same for Deny, with the deny route's own caller and kind rules. */
+  viewerCanDeny?: boolean;
   /** Review must continue in pairing management when account binding is required. */
   requiresAccountBinding?: true;
   /**
@@ -798,5 +841,9 @@ export type AttentionInputReplyContext =
       engineId: string;
       modelId?: string;
       capabilities: Array<'image-input' | 'file-input'>;
+      /** URL request details. The link is present only for a caller who may answer. */
+      linkRequest?: Omit<InputRequestUrl, 'body'> & {
+        body: Omit<InputRequestUrlBody, 'url'> & { url?: string };
+      };
     }
   | { state: 'unavailable'; reference: AttentionRequestReference };

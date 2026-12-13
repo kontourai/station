@@ -1,0 +1,7 @@
+{
+  "revision": "e6dd28ec7441cde34f6b1d246da8ff8e3a2f2f89",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked against the additive read-from-end option (from=end / --from=end) and the incomplete-listing notice on list_conversations: added --from=start|end to the sessions transcript usage and prose; matches session-reads.ts validation (refused beside --around or --cursor) and help.ts usage.","inputs":["docs/reference/cli.md","packages/cli/src/help.ts"]}
+  ]
+}

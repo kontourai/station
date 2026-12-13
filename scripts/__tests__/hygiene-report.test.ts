@@ -612,7 +612,11 @@ describe('hygiene plan label check', () => {
 
 describe('hygiene module ownership check', () => {
   const root = makeRepo({
-    'docs/architecture/module-map.md': [
+    'docs/architecture/module-map.md':
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    'docs/architecture/modules/fixture.md': [
+      '## Fixture ownership',
+      '',
       '| Module | Purpose | Owner |',
       '| --- | --- | --- |',
       '| Mapped | maps | `packages/mapped/src/index.ts` |',
@@ -786,7 +790,9 @@ describe('hygiene evidence retention check', () => {
 describe('hygiene report CLI', () => {
   it('runs every check, exits 0 when advisory and 1 with --strict', () => {
     const root = makeRepo({
-      'docs/architecture/module-map.md': '# Map\n',
+      'docs/architecture/module-map.md':
+        '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+      'docs/architecture/modules/fixture.md': '## Fixture ownership\n',
       'packages/orphan/index.ts': 'export {};\n',
     });
     const advisory = run(root, []);
@@ -805,7 +811,10 @@ describe('hygiene report CLI', () => {
 
   it('exits 0 under --strict when nothing is outstanding', () => {
     const root = makeRepo({
-      'docs/architecture/module-map.md': '`packages/owned/index.ts`\n',
+      'docs/architecture/module-map.md':
+        '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+      'docs/architecture/modules/fixture.md':
+        '## Fixture ownership\n\n`packages/owned/index.ts`\n',
       'packages/owned/index.ts': '// owned\n',
     });
     expect(run(root, ['--strict']).status).toBe(0);
@@ -826,7 +835,9 @@ describe('hygiene report CLI', () => {
 
   it('writes a tracking-issue body that counts findings and NOT_VERIFIED checks', () => {
     const root = makeRepo({
-      'docs/architecture/module-map.md': '# Map\n',
+      'docs/architecture/module-map.md':
+        '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+      'docs/architecture/modules/fixture.md': '## Fixture ownership\n',
       'packages/orphan/index.ts': 'export {};\n',
       'src/a.ts': '// UNWIRED(#100): pending.\n',
     });

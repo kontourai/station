@@ -1,0 +1,7 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"The Providers list route now uses a full-width flow frame; the editor route keeps the split pane. Every other route's frame is unchanged.","inputs":["src-ui/src/app-shell/page-frame-registry.ts"]}
+  ]
+}

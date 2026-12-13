@@ -1,0 +1,7 @@
+{
+  "revision": "39d8782511f1983f1e4c0bcf57bfc5a3e63e62d8",
+
+  "notes": [
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Regenerated with npm run conduit:conformance:generate. The only change is the station-strands hostVersion 1.24.0 -> 1.26.0 from the Strands SDK bump; every capability column is unchanged.","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "710d1a333975e8bec63d02b2628375809ea2cd79",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new route regression covers classification of an engine-start capacity refusal. The smoke guide's evidence about successful Agent turns and provider behavior is unchanged.","inputs":["src-server/routes/orchestration/__tests__/orchestration.routes.test.ts"]}
+  ]
+}

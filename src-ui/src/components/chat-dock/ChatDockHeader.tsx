@@ -420,7 +420,9 @@ export function ChatDockHeader({
           {chatIdentity}
         </div>
       ) : null}
-      {sessionContextChip ?? null}
+      {/* The chip states the PARENT's activity; a subagent on screen is not
+          that chat, so its header must not say "Done" over running work. */}
+      {childCovered ? null : (sessionContextChip ?? null)}
     </>
   );
 

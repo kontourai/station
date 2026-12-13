@@ -67,6 +67,28 @@ function renderPicker(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
+function StandalonePickerHarness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Choose a model
+      </button>
+      <button type="button">Outside picker</button>
+      {open && (
+        <SessionModelPicker
+          models={[]}
+          loading
+          onSelect={vi.fn()}
+          onReset={vi.fn()}
+          onRuntimeOptionChange={vi.fn()}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function renderNestedPicker(onOuterClose = vi.fn()) {
   function Harness() {
     const [pickerOpen, setPickerOpen] = useState(true);
@@ -512,6 +534,18 @@ describe('SessionModelPicker', () => {
     expect(props.onReset).not.toHaveBeenCalled();
   });
 
+  test('an outside press closes the standalone picker', () => {
+    render(<StandalonePickerHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a model' }));
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Outside picker' }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  });
+
   test('owns Escape when nested in a parent dialog', () => {
     const onOuterClose = vi.fn();
     renderNestedPicker(onOuterClose);
@@ -523,7 +557,7 @@ describe('SessionModelPicker', () => {
       },
     );
 
-    expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -553,14 +587,16 @@ describe('SessionModelPicker', () => {
     }
     render(<Harness />);
 
-    const picker = screen.getByRole('dialog', { name: 'Model' });
+    const picker = screen.getByRole('dialog', {
+      name: 'Agent & model',
+    });
     expect(screen.getByLabelText('Loading models')).toBeTruthy();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Close model picker' }),
     );
     fireEvent.keyDown(picker, { key: 'Escape' });
 
-    expect(screen.queryByRole('dialog', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'New Chat' })).toBeTruthy();
     expect(onOuterClose).not.toHaveBeenCalled();
   });
@@ -616,7 +652,7 @@ describe('SessionModelPicker', () => {
     renderNestedPicker();
 
     const picker = screen.getByRole('dialog', {
-      name: 'Model',
+      name: 'Agent & model',
     });
     const close = screen.getByRole('button', { name: 'Close model picker' });
     const search = screen.getByPlaceholderText('Search all models…');
@@ -1011,6 +1047,40 @@ describe('SessionModelPicker', () => {
       expect((checkbox as HTMLInputElement).type).toBe('checkbox');
     }
   });
+
+  test.each([false, true])(
+    'sets Claude Fast mode with agent scope %s even when a catalog alias reports it',
+    (agentEngineScoped) => {
+      const props = renderPicker({
+        agentEngineScoped,
+        models: [
+          {
+            id: 'claude-opus-5-5',
+            name: 'Opus 5.5',
+          },
+          {
+            id: 'default',
+            name: 'Default (recommended)',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+          {
+            id: 'opus',
+            name: 'Opus 5.5',
+            resolvedModel: 'claude-opus-5-5',
+            capabilities: { supportsFastMode: true },
+          },
+        ],
+        currentModel: 'claude-opus-5-5',
+        runtimeOptions: { fastMode: false },
+      });
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Fast mode' }));
+      expect(props.onRuntimeOptionChange).toHaveBeenCalledWith(
+        'fastMode',
+        true,
+      );
+    },
+  );
 
   // archive#1806: the selected-model check glyph renders through its own
   // class (the CSS spans and centers it; jsdom cannot show that), and only on

@@ -1,0 +1,7 @@
+{
+  "revision": "49f5d434faa7367d0490d6f6b0e4f55de7c34065",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the Open and Settled filters, partial inventory results, cursor availability, and the distinction from client-local Inbox preferences.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "9c1915baf4b59d9412c889b807d391bdfcf1dcd7",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed this branch's edits against the implementation of the Database storage report preview.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

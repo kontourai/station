@@ -1,0 +1,7 @@
+{
+  "revision": "bf90d9740a6a0ea62c027abdf0a87d6e1b1abdfa",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the manual server performance scenario against the workflow after the setup-node 7.2.0 pin update. The workflow remains dispatch-only on hosted Linux and invokes the same report-only scenario, uploading receipts and logs for 30 days. The Node input remains .nvmrc. All 577 focused workflow tests and the workflow gate passed; hosted execution is pending.","inputs":["docs/guides/testing.md",".github/workflows/server-scenario.yml"]}
+  ]
+}

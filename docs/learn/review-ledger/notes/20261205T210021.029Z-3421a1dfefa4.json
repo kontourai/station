@@ -1,0 +1,7 @@
+{
+  "revision": "50e6de86657a1c8faa50c5c01b3af4aec70cf5fc",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked Station Control inbox filtering and the indexed continuation through list_conversations. Session transcript, launch and continuation contracts remain accurate because this path only changes observed inventory pages.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

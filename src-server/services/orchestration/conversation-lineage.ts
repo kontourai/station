@@ -69,6 +69,7 @@ import {
   type ConversationHistoryReadService,
   deduplicateConversationItems,
 } from './conversation-history-read-service.js';
+import { ConversationSameSessionRequiredError } from './conversation-same-session.js';
 import {
   ConversationStartContextError,
   readConversationStartSeedCarrier,
@@ -463,6 +464,12 @@ export class ConversationLineage {
    * cannot create sibling children from one predecessor. A trusted native
    * cursor is reused when present; otherwise the next turn carries a bounded
    * provider-neutral transcript seed rather than silently forgetting turn 1.
+   *
+   * `sameSessionOnly` (#5869, a stepped automation's turns): the turn runs
+   * in the current Session as itself, or not at all. Wherever this would
+   * start a Session (a reserved child, or a successor it would reserve), it
+   * throws `ConversationSameSessionRequiredError` instead, before reserving
+   * or retiring anything.
    */
   async resolveConversationContinuation(
     conversationId: string,
@@ -472,6 +479,7 @@ export class ConversationLineage {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -502,6 +510,10 @@ export class ConversationLineage {
     const resumeSupported = this.deps.resumeCursorSupport?.(requested);
     const detail = await this.deps.readSession(current.sessionId, authority);
     if (!detail) {
+      // The tail is a reserved child that never started: taking the turn
+      // there would start a Session.
+      if (requested.sameSessionOnly)
+        throw new ConversationSameSessionRequiredError();
       // A handoff-reserved child must be launched by its selected target, not
       // by an ordinary continuation racing after the reservation. Once that
       // child exists, it is a normal current Session and may continue.
@@ -617,6 +629,9 @@ export class ConversationLineage {
       observeConversationContinuation('current_open');
       return { sessionId: current.sessionId, startRequired: false };
     }
+    // Decided here, before the reservation below and before any launch.
+    if (requested.sameSessionOnly)
+      throw new ConversationSameSessionRequiredError();
     if (
       bindingEndedWithEngineLive(detail.session, this.deps.engineStillRunning)
     )
@@ -922,12 +937,11 @@ export class ConversationLineage {
       ['reserved', 'claimed', 'failed', 'indeterminate'].includes(
         boundary.status,
       );
-    const activeHandoff =
-      handoff &&
-      handoff.conversationId === conversationId &&
-      handoff.predecessorSessionId === currentLineage.predecessorSessionId &&
-      handoff.sessionId === currentSessionId;
-    if (!activeBoundary && !activeHandoff) return null;
+    if (
+      !activeBoundary &&
+      !this.unstartedHandoffPredecessor(conversationId, currentSessionId)
+    )
+      return null;
     return this.deps.readSession(
       currentLineage.predecessorSessionId,
       authority,
@@ -939,8 +953,7 @@ export class ConversationLineage {
    * tail with no handoff marker and no context boundary. Only that tail is
    * one the next ordinary send reuses (`resolveConversationContinuation`
    * refuses a handoff tail and an unstartable boundary, and starts a
-   * fresh-context child for a startable one), so only it may be described by
-   * its predecessor when the conversation is opened. Says nothing about
+   * fresh-context child for a startable one). Says nothing about
    * whether the tail has started; callers establish that separately.
    */
   plainReservationPredecessor(conversationId: string): string | undefined {
@@ -950,6 +963,30 @@ export class ConversationLineage {
     if (
       store.conversationHandoffForSession(tail.sessionId) ||
       store.conversationContextBoundaryForSuccessor(tail.sessionId)
+    )
+      return undefined;
+    return tail.predecessorSessionId;
+  }
+
+  /** The exact predecessor of a handoff whose target Session has not started. */
+  unstartedHandoffPredecessor(
+    conversationId: string,
+    reservedSessionId: string,
+  ): string | undefined {
+    const store = this.deps.eventStore;
+    const tail = store?.conversationSessions(conversationId).at(-1);
+    if (
+      !store ||
+      tail?.sessionId !== reservedSessionId ||
+      !tail.predecessorSessionId ||
+      store.readSessionByThread(reservedSessionId)
+    )
+      return undefined;
+    const handoff = store.conversationHandoffForSession(reservedSessionId);
+    if (
+      handoff?.conversationId !== conversationId ||
+      handoff.sessionId !== reservedSessionId ||
+      handoff.predecessorSessionId !== tail.predecessorSessionId
     )
       return undefined;
     return tail.predecessorSessionId;
@@ -2340,12 +2377,18 @@ export class ConversationLineage {
   }
 
   /** Pure fold; this intentionally does not initialize or rehydrate anything. */
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
     return (
-      this.deps.eventStore?.readConversationForkProvenance(conversationId) ?? {
+      this.deps.eventStore?.readConversationForkProvenance(
+        conversationId,
+        options,
+      ) ?? {
         forkedTo: [],
       }
     );

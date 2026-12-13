@@ -11,6 +11,7 @@ export async function scrollBrowserFixture(
   /** Page options for a geometry that needs them (a coarse-pointer phone). */
   pageOptions: Parameters<Browser['newPage']>[0] = {},
   beforeNavigate?: (page: Page) => Promise<void>,
+  launchOptions: Parameters<typeof chromium.launch>[0] = {},
 ) {
   const result = await build({
     stdin: { contents, loader: 'tsx', resolveDir: ROOT },
@@ -47,7 +48,7 @@ export async function scrollBrowserFixture(
   )!.text;
   const css =
     result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
-  const browser: Browser = await chromium.launch();
+  const browser: Browser = await chromium.launch(launchOptions);
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     ...pageOptions,

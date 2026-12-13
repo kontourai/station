@@ -227,6 +227,7 @@ describe('e2e manifest', () => {
       'tests/project-architecture.spec.ts': expect.any(String),
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
+      'tests/task-first-home.spec.ts': expect.any(String),
     });
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
@@ -256,12 +257,14 @@ describe('e2e manifest', () => {
       'tests/paired-device-presentation.spec.ts',
       'tests/agents-copy-existing.spec.ts',
       'tests/agents-editor-roundtrip.spec.ts',
+      'tests/pending-message-queue.spec.ts',
       'tests/skills-command-surface.spec.ts',
       'tests/mobile-surface-sweep.spec.ts',
       'tests/device-pairing-mobile.spec.ts',
       'tests/connection-lost-access-request.spec.ts',
       'tests/plugin-preview.spec.ts',
       'tests/plugin-rejection-visibility.spec.ts',
+      'tests/shell-safe-mode.spec.ts',
       'tests/workspace-search-exact-message.spec.ts',
       'tests/survey-review-workbench.spec.ts',
       'tests/fieldwork-review.spec.ts',

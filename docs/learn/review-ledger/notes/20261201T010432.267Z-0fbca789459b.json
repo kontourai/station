@@ -1,0 +1,7 @@
+{
+  "revision": "d82cd508fac24c6278f81ffeae8f59424e319b5d",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The Connections concept text described the retired Models tab; it now describes Providers in two groups. The generated corpus was rebuilt with npm run docs:mcp:generate.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

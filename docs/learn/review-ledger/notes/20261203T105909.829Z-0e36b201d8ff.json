@@ -1,0 +1,7 @@
+{
+  "revision": "6d5d87c3011bcf488f8c3dc2f88a18dc461da8e0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited this round: one sentence says a command engine's Default model is saved with Save together with a changed name or switch. Checked the page's other claims about Retry check and Check connection against the engine page: a failing command engine now offers Retry check only, a Ready one Check connection, which is what lines 1106-1108 already say.","inputs":["docs/guides/connections.md","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

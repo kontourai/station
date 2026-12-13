@@ -30,7 +30,7 @@ import {
   usePageHeader,
 } from '../../components/page-frame';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
-import { nextTabIndex } from '../../utils/tab-navigation';
+import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { GuestTaskReply } from './GuestTaskReply';
 import {
   GuestAccountRequired,
@@ -388,76 +388,67 @@ export function GuestSharedTaskView({
               </IconButton>
             </div>
           )}
-          <div
-            className="task-room-tabs"
-            role="tablist"
+          <Tabs
+            id="guest-shared-task"
+            className="task-room-guest__tabs"
             aria-label="Shared Task views"
-          >
-            {(framedTask ? ['Brief', 'Chat'] : ['Chat', 'Brief']).map(
-              (name, index, names) => (
-                <Button
-                  key={name}
-                  role="tab"
-                  tabIndex={tab === name ? 0 : -1}
-                  aria-selected={tab === name}
-                  onClick={() => setTab(name)}
-                  onKeyDown={(event) => {
-                    const next = nextTabIndex(index, names.length, event.key);
-                    if (next === null) return;
-                    event.preventDefault();
-                    setTab(names[next]);
-                    const tabs =
-                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                        '[role="tab"]',
-                      );
-                    tabs?.[next]?.focus();
-                  }}
-                >
-                  {name}
-                </Button>
-              ),
+            fill
+            activation="automatic"
+            activeKey={tab}
+            onSelect={(key) => setTab(key as typeof tab)}
+            items={(framedTask ? ['Brief', 'Chat'] : ['Chat', 'Brief']).map(
+              (name) => ({ key: name, label: name }),
             )}
-          </div>
-          {tab === 'Chat' && (
-            <SharedTaskHistoryList
-              records={historyProjection.records}
-              readable={
-                !scopeLost && tasks.isSuccess && !tasks.isFetching && !!selected
-              }
-              pending={history.isPending}
-              failed={history.isError}
-              outcome={historyProjection.outcome}
-              hasEarlier={history.hasNextPage}
-              loadingEarlier={history.isFetchingNextPage}
-              onLoadEarlier={() => void history.fetchNextPage()}
-              onRetry={() =>
-                void (history.isFetchNextPageError
-                  ? history.fetchNextPage()
-                  : history.refetch())
-              }
-            />
-          )}
-          {tab === 'Brief' && document.isPending && (
-            <SkeletonList count={2} label="Reading shared document" />
-          )}
-          {tab === 'Brief' && document.isError && (
-            <p role="alert">Shared document is unavailable.</p>
-          )}
-          {document.data?.kind === 'snapshot' ? (
-            <div
-              className="account-entry__shared-document task-room-brief-rendered"
-              hidden={tab !== 'Brief'}
-            >
-              <LazyMarkdown
-                skipHtml
-                loadingProjection={<SkeletonBlock label="Loading brief" />}
+          />
+          <div
+            role="tabpanel"
+            id={tabPanelElementId('guest-shared-task', tab)}
+            aria-labelledby={tabElementId('guest-shared-task', tab)}
+          >
+            {tab === 'Chat' && (
+              <SharedTaskHistoryList
+                records={historyProjection.records}
+                readable={
+                  !scopeLost &&
+                  tasks.isSuccess &&
+                  !tasks.isFetching &&
+                  !!selected
+                }
+                pending={history.isPending}
+                failed={history.isError}
+                outcome={historyProjection.outcome}
+                hasEarlier={history.hasNextPage}
+                loadingEarlier={history.isFetchingNextPage}
+                onLoadEarlier={() => void history.fetchNextPage()}
+                onRetry={() =>
+                  void (history.isFetchNextPageError
+                    ? history.fetchNextPage()
+                    : history.refetch())
+                }
+              />
+            )}
+            {tab === 'Brief' && document.isPending && (
+              <SkeletonList count={2} label="Reading shared document" />
+            )}
+            {tab === 'Brief' && document.isError && (
+              <p role="alert">Shared document is unavailable.</p>
+            )}
+            {document.data?.kind === 'snapshot' ? (
+              <div
+                className="account-entry__shared-document task-room-brief-rendered"
+                hidden={tab !== 'Brief'}
               >
-                {document.data.text}
-              </LazyMarkdown>
-            </div>
-          ) : document.data && tab === 'Brief' ? (
-            <p role="status">{documentState(document.data.kind)}</p>
-          ) : null}
+                <LazyMarkdown
+                  skipHtml
+                  loadingProjection={<SkeletonBlock label="Loading brief" />}
+                >
+                  {document.data.text}
+                </LazyMarkdown>
+              </div>
+            ) : document.data && tab === 'Brief' ? (
+              <p role="status">{documentState(document.data.kind)}</p>
+            ) : null}
+          </div>
           <GuestTaskReply
             key={selected.shareId}
             apiBase={apiBase}

@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { checkChangesets } from '../check-changesets.mjs';
+import { planVersionOperation } from '../version-pr-operation.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const makeTempDir = trackTempDirs();
@@ -82,6 +83,13 @@ test('a private-only note is valid when private package versioning is disabled',
     '---\n"@fixture/private": minor\n---\nPrivate change.\n',
   );
   expect(await checkChangesets(cwd)).toEqual({ changesets: 1, packages: [] });
+  expect(await planVersionOperation(cwd, 'push', 'refs/heads/main')).toEqual({
+    versionPr: true,
+    skipEmptyVersion: true,
+  });
+  expect(
+    await planVersionOperation(cwd, 'workflow_dispatch', 'refs/heads/main'),
+  ).toEqual({ versionPr: true, skipEmptyVersion: false });
 });
 
 test('a public package note produces a nonempty release plan', async () => {
@@ -91,6 +99,10 @@ test('a public package note produces a nonempty release plan', async () => {
   expect(await checkChangesets(cwd)).toEqual({
     changesets: 1,
     packages: ['@fixture/public'],
+  });
+  expect(await planVersionOperation(cwd, 'push', 'refs/heads/main')).toEqual({
+    versionPr: true,
+    skipEmptyVersion: false,
   });
 });
 

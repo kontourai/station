@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"tests/screenshots.spec.ts telemetry dialog scenarios now drive the Home card; the guide's gallery process claims are unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]}
+  ]
+}

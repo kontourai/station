@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Edited for slice 1.10b: the opening no longer needs a preview; the operator rule, the terminal read-only rule, the clean-environment and one-npm-at-a-time sentences, the failure kinds including a blocked PowerShell script and the kept output, and the install row now match engine-setup-actions.ts, terminal-sessions.ts and installer-environment.ts as committed. Checked each sentence against the route tests.","inputs":["docs/guides/acp.md"]}
+  ]
+}

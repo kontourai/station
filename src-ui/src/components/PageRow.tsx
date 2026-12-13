@@ -1,16 +1,42 @@
 import type { ReactNode } from 'react';
+import { InlineLink } from './InlineLink';
+import { ArrowRightGlyph } from './icons/Glyph';
 
 interface PageRowProps {
   label?: ReactNode;
   title?: ReactNode;
   id?: string;
+  'aria-describedby'?: string;
   'data-catalog-id'?: string;
   description?: ReactNode;
   status?: ReactNode;
   statusPlacement?: 'aside' | 'label';
   control?: ReactNode;
+  /**
+   * How the last change to this row's control ended (a `WriteOutcome` chip):
+   * before the control, and on its own line on a phone.
+   */
+  outcome?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** A mark before the title (an icon tile), kept on the title's line. */
+  icon?: ReactNode;
+  /** A short label after the title (a `Tag`), kept on the title's line. */
+  tag?: ReactNode;
+  /**
+   * Makes the whole row a link to this address. The title becomes the link and
+   * is stretched over the row; the aside sits above it, so a control in it
+   * keeps its own click. A row with no `control` shows a trailing chevron on
+   * desktop (a phone taps the whole row and draws none).
+   */
+  to?: string;
+  onNavigate?: () => void;
+  /**
+   * Makes the whole row a button that runs this, for a choice that does not
+   * leave the page. It is the same row as `to`: the title is the control and is
+   * stretched over the row.
+   */
+  onSelect?: () => void;
 }
 
 /** A domain-neutral label/description/status/control alignment primitive. */
@@ -18,24 +44,68 @@ export function PageRow({
   label,
   title,
   id,
+  'aria-describedby': describedBy,
   'data-catalog-id': catalogId,
   description,
   status,
   statusPlacement = 'aside',
   control,
+  outcome,
   children,
   className,
+  icon,
+  tag,
+  to,
+  onNavigate,
+  onSelect,
 }: PageRowProps) {
+  const heading = title ?? label;
+  const linked = Boolean(to || onSelect);
+  const rich = Boolean(icon || tag || linked);
+  const classes = [
+    'page-row',
+    linked ? 'page-row--linked' : '',
+    className ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const chevron = linked && !control;
   return (
     <div
       id={id}
       data-catalog-id={catalogId}
       tabIndex={catalogId ? -1 : undefined}
-      className={`page-row${className ? ` ${className}` : ''}`}
+      className={classes}
     >
       <div className="page-row__content">
         <div className="page-row__heading">
-          <div className="page-row__label">{title ?? label}</div>
+          <div
+            className={`page-row__label${rich ? ' page-row__label--rich' : ''}`}
+          >
+            {icon}
+            {to ? (
+              <InlineLink
+                to={to}
+                className="page-row__link"
+                aria-describedby={describedBy}
+                onNavigate={onNavigate}
+              >
+                {heading}
+              </InlineLink>
+            ) : onSelect ? (
+              <button
+                type="button"
+                className="inline-link page-row__link"
+                aria-describedby={describedBy}
+                onClick={onSelect}
+              >
+                {heading}
+              </button>
+            ) : (
+              heading
+            )}
+            {tag}
+          </div>
           {statusPlacement === 'label' && status && (
             <div className="page-row__status">{status}</div>
           )}
@@ -45,12 +115,21 @@ export function PageRow({
         )}
         {children}
       </div>
-      {((statusPlacement === 'aside' && status) || control) && (
+      {((statusPlacement === 'aside' && status) ||
+        control ||
+        outcome ||
+        chevron) && (
         <div className="page-row__aside">
           {statusPlacement === 'aside' && status && (
             <div className="page-row__status">{status}</div>
           )}
+          {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
+          {chevron && (
+            <span className="page-row__chevron" aria-hidden="true">
+              <ArrowRightGlyph />
+            </span>
+          )}
         </div>
       )}
     </div>

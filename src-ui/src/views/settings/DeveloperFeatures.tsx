@@ -12,7 +12,13 @@ const FEATURES = [
   ['experimentalReadinessEnabled', 'experimental-readiness'],
   ['experimentalTrustEnabled', 'experimental-trust'],
   ['experimentalStationRoutesEnabled', 'experimental-station-routes'],
+  ['experimentalStationUpdatesEnabled', 'experimental-station-updates'],
   ['experimentalSheetGesturesEnabled', 'experimental-sheet-gestures'],
+  ['experimentalInboxRowActionsEnabled', 'experimental-inbox-row-actions'],
+  [
+    'experimentalLinkedPullRequestsEnabled',
+    'experimental-linked-pull-requests',
+  ],
 ] as const;
 
 export function DeveloperFeatures() {

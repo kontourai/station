@@ -78,6 +78,35 @@ describe('workspace project selection and new chats', () => {
   });
 });
 
+describe('a replace navigation', () => {
+  test('rewrites the current history entry instead of adding one, and keeps the entry index', () => {
+    navigationStore.navigate('/automations');
+    const before = window.history.length;
+    const push = vi.spyOn(window.history, 'pushState');
+    const replace = vi.spyOn(window.history, 'replaceState');
+    try {
+      navigationStore.navigate(
+        '/automations/digest?run=schedule%3Abuilt-in%3Adigest%3Arun-1',
+        undefined,
+        { replace: true },
+      );
+      expect(push).not.toHaveBeenCalled();
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(window.history.length).toBe(before);
+      expect(window.location.pathname).toBe('/automations/digest');
+      expect(new URLSearchParams(window.location.search).get('run')).toBe(
+        'schedule:built-in:digest:run-1',
+      );
+      // An ordinary navigation still adds one.
+      navigationStore.navigate('/automations');
+      expect(push).toHaveBeenCalledTimes(1);
+    } finally {
+      push.mockRestore();
+      replace.mockRestore();
+    }
+  });
+});
+
 describe('parseProjectSelectionFromPath', () => {
   test.each(['navigate', 'popstate', 'aba'] as const)(
     'intervening %s supersedes delayed precommit',
@@ -307,6 +336,30 @@ describe('navigationStore dialog history isolation', () => {
 
     expect(window.location.pathname).toBe('/customize/providers');
     expect(window.history.state[DIALOG_HISTORY_KEY]).toBeUndefined();
+  });
+
+  // #5876: a layer stamps the entry beneath it and the fragment entries it
+  // sees. A new route's entry says what that route is, not what the entry it
+  // was made from sat under.
+  test('does not carry entry stamps of a dialog layer into a new route entry', () => {
+    window.history.replaceState(
+      {
+        __stationDialogBeneath: 'new-chat#1',
+        __stationDialogFragment: 'new-chat#1',
+        __stationDialogClosed: true,
+        keep: 'this',
+      },
+      '',
+      '/',
+    );
+
+    navigationStore.navigate('/customize/providers');
+
+    expect(window.location.pathname).toBe('/customize/providers');
+    expect(window.history.state.__stationDialogBeneath).toBeUndefined();
+    expect(window.history.state.__stationDialogFragment).toBeUndefined();
+    expect(window.history.state.__stationDialogClosed).toBeUndefined();
+    expect(window.history.state.keep).toBe('this');
   });
 
   test('commits a same-route chat selection beyond the dialog Back marker', () => {
@@ -1124,7 +1177,7 @@ describe('the Customize page by address', () => {
   const ITEMS = [
     ['/customize', { type: 'customize' }],
     ['/agents', { type: 'agents' }],
-    ['/guidance?tab=skills', { type: 'guidance', tab: 'skills' }],
+    ['/skills', { type: 'guidance', tab: 'skills' }],
     ['/customize/engines', { type: 'connections-engines' }],
     ['/customize/providers', { type: 'connections-models' }],
     ['/customize/tools', { type: 'connections-tools' }],

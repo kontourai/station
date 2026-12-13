@@ -101,6 +101,8 @@ export type CreateTaskUserInputReferenceInput =
   };
 
 export type TaskDestinationQueryConfig = QueryConfig<TaskRecord[]> & {
+  /** Return at most this many recently updated Tasks (1–100). */
+  limit?: number;
   /** Captured host authority for the native execution-result destination picker. */
   requestScope?: ApiRequestScope;
 };
@@ -126,6 +128,7 @@ async function readApiResult<T>(response: Response): Promise<T> {
 export async function fetchTasks(
   input: {
     projectId?: string;
+    limit?: number;
     apiBase?: string;
     requestScope?: ApiRequestScope;
     signal?: AbortSignal;
@@ -133,6 +136,7 @@ export async function fetchTasks(
 ): Promise<TaskListRecord[]> {
   const params = new URLSearchParams();
   if (input.projectId) params.set('projectId', input.projectId);
+  if (input.limit !== undefined) params.set('limit', String(input.limit));
   const query = params.toString();
   if (input.requestScope) {
     if (!isApiRequestScope(input.requestScope))
@@ -338,14 +342,19 @@ export async function dispatchTask(input: {
   taskId: string;
   dispatch?: TaskDispatchInput;
   apiBase?: string;
+  requestScope?: ApiRequestScope;
 }): Promise<TaskDispatchResult> {
-  const resolvedApiBase = await resolveApiBase(input.apiBase);
+  const resolvedApiBase =
+    input.requestScope?.apiBase ?? (await resolveApiBase(input.apiBase));
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/tasks/${encodeURIComponent(input.taskId)}/dispatch`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input.dispatch ?? {}),
+      ...(input.requestScope === undefined
+        ? {}
+        : { requestScope: input.requestScope }),
     },
   );
   return readApiResult<TaskDispatchResult>(response);
@@ -436,17 +445,19 @@ export function useTasksQuery(
 ) {
   const scoped = isApiRequestScope(config?.requestScope);
   const query = useApiQueryRefetchingInvalidatedOnMount(
-    taskQueries.list(projectId, config?.requestScope).queryKey,
+    taskQueries.list(projectId, config?.requestScope, config?.limit).queryKey,
     (signal) =>
       fetchTasks({
         projectId,
+        limit: config?.limit,
         signal,
         ...(scoped ? { requestScope: config?.requestScope } : {}),
       }),
     {
       staleTime:
         config?.staleTime ??
-        taskQueries.list(projectId, config?.requestScope).staleTime,
+        taskQueries.list(projectId, config?.requestScope, config?.limit)
+          .staleTime,
       gcTime: config?.gcTime,
       refetchInterval: config?.refetchInterval,
       enabled: config?.requestScope

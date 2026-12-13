@@ -12,6 +12,7 @@ import { expectNoBlockingAccessibilityViolations } from './helpers/accessibility
 import { contrastRatio } from './helpers/color-contrast';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const taskId = 'answer-support-ui';
@@ -997,7 +998,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   });
   await page.goto(`/tasks/${taskId}`);
   await expect(
-    page.getByRole('button', { name: /^Choose Station — Connected/ }),
+    page.getByRole('button', { name: STATION_CHIP_NAME }),
   ).toBeVisible();
   await openAnswerDetails(page);
   const answerReference = page.locator('.task-workspace__answer-reference');

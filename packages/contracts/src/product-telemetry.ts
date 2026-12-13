@@ -84,6 +84,7 @@ export function telemetrySendingForbidden(
 /** A publisher's effective resolution alongside its separately saved choice. */
 export interface TelemetryPublisherStatus extends TelemetryTierResolution {
   userChoice?: TelemetryTier;
+  confirmationTier?: TelemetryTier;
   /**
    * With reason `managed`: the sentence clients show, naming the managing
    * organization (#4521). Absent otherwise and on older servers.
@@ -306,6 +307,14 @@ export type StationDailyPing = {
     ? K
     : never]?: DailyField<(typeof STATION_DAILY_FIELDS)[K]>;
 };
+export interface TelemetryConfirmationReceipt {
+  publisher: TelemetryPublisherId;
+  tier: TelemetryTier;
+  inventoryRevision: string;
+  confirmedAt: string;
+  via: 'onboarding' | 'settings' | 'cli' | 'env' | 'managed';
+}
+
 export interface TelemetryLiteNoticeReceipt {
   publisher: TelemetryPublisherId;
   inventoryRevision: string;

@@ -1,0 +1,35 @@
+{
+  "revision": "0f62d408e81b0476b4b4796b6e64381e43d823e7",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Reviewed the ToolDef extension boundary against the shared read projection and configuration validator. The existing transport split and authorization/negotiation qualifications hold, while invalid launch slots are now masked before projection.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the config storage, definition lock and secret resolver ownership links. Moving legacy arguments still uses the existing writer lock. Invalid or unclassified arguments are refused by that writer and the resolved-value owner is unchanged.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the MCPService and managed tool-route test ownership. The new fixtures exercise real list/detail masking for corrupt local launch definitions. Resource ownership, protocol selection, and MCP Apps admission remain at the documented boundaries.","inputs":["docs/design/mcp-ui-host.md","src-server/routes/agents/__tests__/tools.routes.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Terminal socket operator transport anchor in the API reference after the argument documentation edit. Changes apply to the MCP launch configuration section and leave the terminal requests, limits and credit protocol accurate.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Integration and tool server terms against the typed definition and list/detail projections. Redacting malformed arguments changes the displayed configuration rather than the tool server identity or status vocabulary.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the documented Replace arguments recovery against the shared editor and the locked Move path. Legacy valid credential arguments can still move. Invalid slots are masked, unexpected classification masks all slots, and the missing-value prompt now points to Environment.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public API, SDK and contract links after the API write-validation clarification. The same tool-server routes and credentials apply. The reference now covers refused launch validation and redacted successful reads.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections guide links and the local integrations versus relay boundary. The guide addition concerns repair of a local configuration and introduces no new machine, Device or relay access.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Reviewed the installed MCP projection and live package ownership wording against config storage. The local argument masking and locked Move handling do not change package-owned ToolDef identity, publication, or agent attachment.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked list and detail response projections against the managed route cases and withhold behavior against both CLI export modes. Invalid slots and neighboring credential positions are preserved as markers; an unexpected classifier error refuses a launch write and withholds every argument.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the export format, default redaction, and explicit include-secrets compatibility claims against the actual JSON export tests. Known classified legacy data retains the explicit opt-in, while an unexpected classifier failure withholds launch arguments in both modes. Environment binding restrictions remain.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/portability.test.ts","packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the ToolDef contract row, including content trust and integration metadata. The stored typed arguments remain strings. Validation refuses invalid launch inputs and the read projection masks untrusted stored slots without changing the public metadata shape.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the redacted IntegrationViewModel and reconnect descriptions against the shared projection and managed list/detail tests. Each hidden slot still uses its index marker, and the update does not change the mutation lifecycle result or credential APIs.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the ToolDef and normalized MCP connection interface alongside the shared validation and projection. Typed supported arguments remain strings. Corrupt on-disk entries are handled in the read path, and secure argument expansion and transport selection retain their documented owners.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked library wording about disabled-on-add, required qualification and explicit enablement against the storage change. The new protection affects legacy config reads and rejected Move requests, with the catalogue and provider qualification evidence unchanged.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]}
+  ]
+}

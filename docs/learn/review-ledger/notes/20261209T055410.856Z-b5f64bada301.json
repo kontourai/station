@@ -1,0 +1,13 @@
+{
+  "revision": "45417bb23ee39c7cde106fc9202a8ad641134596",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added one G3 contract for DesktopAppUpdateRow.tsx mirroring DesktopUpdateCheck.tsx's existing TechnicalDetails exception (code moved, same fingerprints). The manifest's role, owners, and rules these pages describe are unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Added one G3 contract for DesktopAppUpdateRow.tsx mirroring DesktopUpdateCheck.tsx's existing TechnicalDetails exception (code moved, same fingerprints). The manifest's role, owners, and rules these pages describe are unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Added one G3 contract for DesktopAppUpdateRow.tsx mirroring DesktopUpdateCheck.tsx's existing TechnicalDetails exception (code moved, same fingerprints). The manifest's role, owners, and rules these pages describe are unchanged.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Added one G3 contract for DesktopAppUpdateRow.tsx mirroring DesktopUpdateCheck.tsx's existing TechnicalDetails exception (code moved, same fingerprints). The manifest's role, owners, and rules these pages describe are unchanged.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

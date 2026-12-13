@@ -1,8 +1,10 @@
 import { lazy } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
+import { LazyBoundary } from '../components/LazyBoundary';
 import { PageFrame } from '../components/page-frame/PageFrame';
 import { ErrorState, SkeletonList } from '../components/state';
+import { openUpdates } from '../components/updates/updatesEvents';
 import type { AgentSummary, NavigationView } from '../types';
 import { resolvePageFrame } from './page-frame-registry';
 import { RoutePendingSkeleton } from './RoutePendingSkeleton';
@@ -15,6 +17,13 @@ import {
   customizeItemForView,
 } from './destination-registry';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { loadBuiltinHome } from './shellBootAdmission';
+
+// A pinned item's page carries "Unpin from sidebar" in its header. The chunk
+// loads on a Customize item's own page and draws nothing unless the item is
+// pinned, so this eager file reads no preference.
+const loadUnpinHeaderAction = () =>
+  import('../views/customize/UnpinHeaderAction');
 
 const ProjectAdminRoute = lazy(() =>
   import('./ProjectAdminRoute').then((module) => ({
@@ -25,6 +34,11 @@ const ProjectAdminRoute = lazy(() =>
 const AgentConnectionView = lazy(() =>
   import('../views/AgentConnectionView').then((module) => ({
     default: module.AgentConnectionView,
+  })),
+);
+const EnginesPage = lazy(() =>
+  import('../views/engines/EnginesPage').then((module) => ({
+    default: module.EnginesPage,
   })),
 );
 const AgentsView = lazy(() =>
@@ -47,8 +61,18 @@ const ComputersPage = lazy(() =>
     default: module.ComputersPage,
   })),
 );
+const SubscriptionPage = lazy(() =>
+  import('../views/providers/SubscriptionPage').then((module) => ({
+    default: module.SubscriptionPage,
+  })),
+);
+const StationPage = lazy(() =>
+  import('../views/station/StationPage').then((module) => ({
+    default: module.StationPage,
+  })),
+);
 const HomeView = lazy(() =>
-  import('../views/HomeView').then((module) => ({
+  loadBuiltinHome().then((module) => ({
     default: module.HomeView,
   })),
 );
@@ -77,9 +101,9 @@ const NotificationsPage = lazy(() =>
     default: module.NotificationsPage,
   })),
 );
-const GuidanceView = lazy(() =>
-  import('../views/GuidanceView').then((module) => ({
-    default: module.GuidanceView,
+const SkillsPage = lazy(() =>
+  import('../views/SkillsPage').then((module) => ({
+    default: module.SkillsPage,
   })),
 );
 const AppsView = lazy(() =>
@@ -117,9 +141,19 @@ const RegistryView = lazy(() =>
     default: module.RegistryView,
   })),
 );
+const StandingAgentsView = lazy(() =>
+  import('../views/standing-agents/StandingAgentsView').then((module) => ({
+    default: module.StandingAgentsView,
+  })),
+);
 const ScheduleView = lazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
+  })),
+);
+const AutomationPage = lazy(() =>
+  import('../views/schedule/AutomationPage').then((module) => ({
+    default: module.AutomationPage,
   })),
 );
 const ConsoleBoardView = lazy(() =>
@@ -172,6 +206,7 @@ interface AppViewContentProps {
   onReturnToOutlet: () => void;
   onSettingsSaved: () => void;
   projectsLoading?: boolean;
+  routeProjectName?: string;
   homeContinuation?: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
@@ -196,6 +231,14 @@ export function AppViewContent(props: AppViewContentProps) {
   // arriving page looks like — which is the whole of archive#3660.
   const frameSpec = resolvePageFrame(props.currentView);
   const customizeItem = customizeItemForView(props.currentView);
+  // On the item's own page, not on a page inside it (an edit form, a new one):
+  // the destination lists its root view first.
+  const itemRoot =
+    customizeItem !== null &&
+    APP_DESTINATION_REGISTRY.get(customizeItem)?.managementViewTypes?.[0] ===
+      props.currentView.type
+      ? customizeItem
+      : null;
   const page = (
     // The frame is the outermost thing a route renders, above the boundary
     // and above Suspense: the page keeps its header while its chunk loads and
@@ -205,6 +248,15 @@ export function AppViewContent(props: AppViewContentProps) {
     // Connections list/edit pair can preserve its detail root; the boundary
     // below keeps the exact route identity for errors and pending state.
     <PageFrame spec={frameSpec} routeIdentity={surfaceKey}>
+      {itemRoot ? (
+        <LazyBoundary
+          // One per route: a header action belongs to the route it mounted for.
+          key={surfaceKey}
+          load={loadUnpinHeaderAction}
+          pending={null}
+          componentProps={{ id: itemRoot }}
+        />
+      ) : null}
       <RouteViewBoundary
         routeKey={routeKey}
         pendingSurfaceId={pendingSurfaceId}
@@ -231,7 +283,7 @@ export function AppViewContent(props: AppViewContentProps) {
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
         <div
-          className={`route-transition${props.currentView.type === 'layout' ? ' route-transition--fill' : ''}`}
+          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' || props.currentView.type === 'chats' ? ' route-transition--fill' : ''}`}
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
@@ -245,7 +297,13 @@ export function AppViewContent(props: AppViewContentProps) {
   // that boundary, React would unmount the departing page instead of holding
   // it under Suspense while the arriving page's chunk loads.
   return (
-    <CustomizeShell activeId={customizeItem} fill={frameSpec?.body === 'fill'}>
+    <CustomizeShell
+      activeId={customizeItem}
+      stationSection={
+        props.currentView.type === 'station' ? props.currentView.section : null
+      }
+      fill={frameSpec?.body === 'fill'}
+    >
       {page}
     </CustomizeShell>
   );
@@ -262,6 +320,7 @@ function AppViewContentBody({
   onReturnToOutlet,
   onSettingsSaved,
   projectsLoading,
+  routeProjectName,
   homeContinuation,
 }: AppViewContentProps) {
   if (currentView.type === 'home') {
@@ -279,6 +338,7 @@ function AppViewContentBody({
   ) {
     return (
       <AgentsView
+        route={currentView}
         agents={agents}
         apiBase={apiBase}
         availableModels={availableModels}
@@ -289,7 +349,7 @@ function AppViewContentBody({
   }
 
   if (currentView.type === 'guidance') {
-    return <GuidanceView route={currentView} />;
+    return <SkillsPage route={currentView} />;
   }
   if (currentView.type === 'registry') {
     // Only a catalogue page renders a catalogue; any other registry view
@@ -308,7 +368,7 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-models') {
     return (
-      <CustomizeSectionFrame sectionId="providers">
+      <CustomizeSectionFrame sectionId="providers" phoneAdd="inline">
         <ProviderSettingsView onNavigate={onNavigate} />
       </CustomizeSectionFrame>
     );
@@ -323,11 +383,19 @@ function AppViewContentBody({
       </CustomizeSectionFrame>
     );
   }
+  if (currentView.type === 'connections-subscription') {
+    return (
+      <CustomizeSectionFrame sectionId="providers">
+        <SubscriptionPage engineId={currentView.id} />
+      </CustomizeSectionFrame>
+    );
+  }
   if (currentView.type === 'connections-engine-edit') {
     return (
       <CustomizeSectionFrame
         sectionId="engines"
         creating={currentView.id === 'new'}
+        detail={currentView.id !== 'new'}
       >
         <AgentConnectionView
           selectedRuntimeId={currentView.id}
@@ -339,8 +407,8 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-engines') {
     return (
-      <CustomizeSectionFrame sectionId="engines">
-        <AgentConnectionView agents={agents} onNavigate={onNavigate} />
+      <CustomizeSectionFrame sectionId="engines" phoneAdd="inline">
+        <EnginesPage />
       </CustomizeSectionFrame>
     );
   }
@@ -364,7 +432,7 @@ function AppViewContentBody({
     currentView.type === 'connections-tool-edit'
   ) {
     return (
-      <CustomizeSectionFrame sectionId="tools">
+      <CustomizeSectionFrame sectionId="tools" phoneAdd="inline">
         <IntegrationsView />
       </CustomizeSectionFrame>
     );
@@ -378,6 +446,13 @@ function AppViewContentBody({
   }
   if (currentView.type === 'connections-computers') {
     return <ComputersPage />;
+  }
+  if (currentView.type === 'station') {
+    // The shell owns the Updates panel. Pass its action across the lazy
+    // route boundary so the update store needs no separate startup request.
+    return (
+      <StationPage section={currentView.section} onOpenUpdates={openUpdates} />
+    );
   }
   if (currentView.type === 'project-new') {
     // On a cold load the root path resolves to 'project-new' (the no-lastProject
@@ -409,8 +484,17 @@ function AppViewContentBody({
       />
     );
   }
-  if (currentView.type === 'layout' || currentView.type === 'workspace-pane') {
-    return <WorkspaceProjectRoute route={currentView} />;
+  if (
+    currentView.type === 'chats' ||
+    currentView.type === 'layout' ||
+    currentView.type === 'workspace-pane'
+  ) {
+    return (
+      <WorkspaceProjectRoute
+        route={currentView}
+        projectName={routeProjectName}
+      />
+    );
   }
   if (currentView.type === 'project') {
     return <ProjectPage slug={currentView.slug} />;
@@ -460,8 +544,14 @@ function AppViewContentBody({
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;
   }
+  if (currentView.type === 'standing-agents') {
+    return <StandingAgentsView agents={agents} />;
+  }
   if (currentView.type === 'schedule') {
     return <ScheduleView />;
+  }
+  if (currentView.type === 'automation') {
+    return <AutomationPage name={currentView.name} />;
   }
   if (currentView.type === 'not-found') {
     return (

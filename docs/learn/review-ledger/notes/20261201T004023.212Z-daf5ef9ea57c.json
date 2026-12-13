@@ -1,0 +1,7 @@
+{
+  "revision": "c7708f7b1b66587965d29d9367cec40abe4c197e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Providers list route asks its frame for the inline phone add action. Routing and the other views are unchanged.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]}
+  ]
+}

@@ -4,6 +4,11 @@ import {
   getBlockingAccessibilityViolations,
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
+import { firstRunEngines } from './helpers/first-run-engines-fixture';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 const project = {
   id: 'project-a11y',
@@ -45,6 +50,14 @@ async function mockCoreApp(page: Page, firstRun = false) {
   );
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (
+      route.request().method() === 'GET' &&
+      (path === '/api/usage-telemetry/disclosure' ||
+        path === '/api/usage-telemetry/status')
+    ) {
+      await route.fallback();
+      return;
+    }
     if (path === '/api/system/status') {
       await route.fulfill({
         status: 200,
@@ -79,6 +92,10 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fulfill(json(firstRun ? [] : [project]));
       return;
     }
+    if (firstRun && path === '/api/connections/agents') {
+      await route.fulfill(json(firstRunEngines));
+      return;
+    }
     if (path === `/api/projects/${project.slug}`) {
       await route.fulfill(json(project));
       return;
@@ -87,8 +104,21 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fulfill(json([]));
       return;
     }
+    // The first-run Home reads a real, pristine Station for everything it
+    // does not stage here (identity, authority, work): empty lists in the
+    // wrong shape would leave it loading.
+    if (firstRun) {
+      await route.fallback();
+      return;
+    }
+    if (
+      path === '/api/auth/authority' &&
+      (await fulfillStationShellRead(route))
+    )
+      return;
     await route.fulfill(json([]));
   });
+  if (!firstRun) await mockShellRecoveryStatus(page);
 }
 
 test.describe('core journey accessibility gate', () => {
@@ -96,7 +126,7 @@ test.describe('core journey accessibility gate', () => {
     page,
   }) => {
     // #1046: same measurement artifact the surface loop below documents —
-    // the setup launcher renders over `/`'s own `.route-transition`-wrapped
+    // the first-run Home is `/`'s own `.route-transition`-wrapped
     // HomeView, whose `route-enter` entrance starts at `opacity: 0`. Landing
     // an axe scan mid-entrance intermittently flagged real, passing token
     // pairs (`.home-view__eyebrow`'s --text-muted-on-bg-primary was 5.16:1
@@ -105,12 +135,18 @@ test.describe('core journey accessibility gate', () => {
     // motion here removes the artifact the same way it does for the
     // surface-loop tests; it weakens no assertion and allowlists nothing.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
-      localStorage.removeItem('station:onboarding-setup-dismissed');
-    });
     await mockCoreApp(page, true);
     await page.goto('/');
-    await expect(page.getByTestId('setup-launcher')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Start your first conversation' }),
+    ).toBeVisible({ timeout: 20_000 });
+    // A rendered engine row, so the scan covers what the first-run Home lists.
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Claude Code',
+    );
+    await expect(page.getByTestId('home-found-engines')).toContainText(
+      'Sign-in not checked',
+    );
     await expectNoBlockingAccessibilityViolations(page, 'first-run');
   });
 
@@ -146,14 +182,14 @@ test.describe('core journey accessibility gate', () => {
     {
       name: 'settings',
       path: '/settings',
-      // A settings section heading; the pictogram span beside it is
-      // aria-hidden, so the accessible name is the bare title. #2182 retired
-      // the "Station configuration" heading this used to wait for — and this
-      // is a READINESS GATE, so a stale name does not fail the audit, it
-      // hangs the spec until the suite deadline. "Sources" is the first card
-      // of the first group and is unconditional.
+      // General is the Settings landing page. Wait for its own content
+      // before axe checks Settings.
       ready: (page: Page) =>
-        page.getByRole('heading', { name: 'Sources', level: 2 }),
+        page.getByRole('heading', {
+          name: 'Your account',
+          exact: true,
+          level: 2,
+        }),
     },
   ]) {
     test(`${surface.name} has no unaccepted serious or critical violations`, async ({
@@ -338,6 +374,7 @@ test.describe('core journey accessibility gate', () => {
     const trigger = page.getByRole('button', {
       name: 'Reset Station settings',
     });
+    await expect(trigger).toBeEnabled();
     await trigger.scrollIntoViewIfNeeded();
     await trigger.focus();
     await trigger.press('Enter');
@@ -428,6 +465,13 @@ test.describe('core journey accessibility gate', () => {
 
     const dialog = page.getByRole('dialog', { name: 'New Project' });
     await expect(dialog).toBeVisible();
+    const close = dialog.getByRole('button', { name: 'Close new project' });
+    await expect
+      .poll(async () => {
+        const target = await close.boundingBox();
+        return target ? Math.min(target.width, target.height) : 0;
+      })
+      .toBeGreaterThanOrEqual(44);
     await expect(page).toHaveURL(/\/projects\/new$/);
 
     await page.goBack();
@@ -442,16 +486,18 @@ test.describe('core journey accessibility gate', () => {
     await mockCoreApp(page);
     await page.goto(`/projects/${project.slug}`);
     await page.getByRole('button', { name: 'New Project' }).click();
-    const name = page.getByPlaceholder('My Project');
+    const name = page.locator('#new-project-name');
     const close = page.getByRole('button', { name: 'Close new project' });
     await expect
       .poll(async () => (await name.boundingBox())?.width ?? 0)
       .toBeGreaterThan(300);
-    await expect
-      .poll(async () => (await close.boundingBox())?.width ?? 0)
-      .toBe(44);
+    await expect(close).toHaveCSS('width', '32px');
+    await expect(close).toHaveCSS('height', '32px');
     await name.fill('Contrast proof');
-    const create = page.getByRole('button', { name: 'Create', exact: true });
+    const create = page.getByRole('button', {
+      name: 'Create project',
+      exact: true,
+    });
 
     // `.editor-btn` animates `color` and `background-color`, so a measurement
     // taken right after the `data-theme` flip reads the PREVIOUS theme's

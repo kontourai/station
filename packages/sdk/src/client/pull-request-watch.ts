@@ -3,12 +3,11 @@ import type {
   TaskPullRequestWatchModeInput,
   TaskPullRequestWatchView,
 } from '@kontourai/station-contracts/pull-request-watch';
-import { envelopeError } from './api-error-message';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
-  readJsonBody,
+  readEnvelopeData,
 } from './http';
 
 /**
@@ -16,13 +15,8 @@ import {
  * request agent feedback is (`pullRequestFeedback`); gate on
  * `readPullRequestFeedbackCapability` from `./pull-request-feedback`.
  */
-type Envelope<T> = { success?: boolean; data?: T; error?: string };
-async function read<T>(response: Response): Promise<T> {
-  const body = (await readJsonBody(response)) as Envelope<T> | undefined;
-  if (!response.ok || !body?.success || body.data === undefined)
-    throw envelopeError(response, body, 'Pull request watch unavailable');
-  return body.data;
-}
+const read = <T>(response: Response) =>
+  readEnvelopeData<T>(response, 'Pull request watch unavailable');
 
 const taskPath = (apiBase: string, taskId: string) => {
   if (!taskId) throw new Error('Task identity is required');

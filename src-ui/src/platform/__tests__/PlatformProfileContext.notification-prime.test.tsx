@@ -11,13 +11,16 @@ const profileStorage = vi.hoisted(() => ({
   subscribeRelayRouteProfiles: vi.fn(() => () => {}),
 }));
 
+const nativeTarget = vi.hoisted(() => ({ platform: 'ios' }));
+const unregisterDiscovery = vi.hoisted(() => vi.fn());
+
 vi.mock('../native', () => ({
   nativePlatformPromise: Promise.resolve({
     platform: 'tauri',
     getCapabilityReport: async () => ({
       status: 'ok',
       value: {
-        platform: 'ios',
+        platform: nativeTarget.platform,
         capabilities: [],
         devBuild: true,
       },
@@ -25,10 +28,12 @@ vi.mock('../native', () => ({
   }),
 }));
 
-// Discovery IPC is covered by connectionDiscovery.test.ts; this notification
-// fixture owns only boot priming and waits for its unrelated lazy effect.
 vi.mock('../native/connectionDiscovery', () => ({
-  registerNativeConnectionDiscovery: vi.fn(() => () => {}),
+  registerNativeConnectionDiscovery: vi.fn(() => unregisterDiscovery),
+}));
+
+vi.mock('../native/bundledLocalProfileBootstrap', () => ({
+  bootstrapBundledLocalProfile: vi.fn(async () => ({})),
 }));
 
 vi.mock('../native/notify', () => ({
@@ -65,10 +70,18 @@ describe('PlatformBootstrap notification priming', () => {
     cleanup();
     vi.clearAllMocks();
     profileStorage.hasSavedProfiles.mockReturnValue(true);
+    nativeTarget.platform = 'ios';
   });
 
   it('primes notifications at boot when a saved Station exists', async () => {
     const prime = await renderFreshBootstrap();
+    const { registerNativeConnectionDiscovery } = await import(
+      '../native/connectionDiscovery'
+    );
+    // Mobile Nearby keeps its unconditional provider.
+    expect(registerNativeConnectionDiscovery).toHaveBeenCalledWith({
+      desktopAdmission: false,
+    });
     expect(profileStorage.hasSavedProfiles).toHaveBeenCalled();
     expect(prime).toHaveBeenCalledOnce();
   });
@@ -77,5 +90,56 @@ describe('PlatformBootstrap notification priming', () => {
     profileStorage.hasSavedProfiles.mockReturnValue(false);
     const prime = await renderFreshBootstrap();
     expect(prime).not.toHaveBeenCalled();
+  });
+
+  it.each(['windows', 'macos'])(
+    'registers Nearby in a trusted %s desktop shell and disposes its provider on unmount',
+    async (platform) => {
+      nativeTarget.platform = platform;
+      await renderFreshBootstrap();
+      const { registerNativeConnectionDiscovery } = await import(
+        '../native/connectionDiscovery'
+      );
+      // Desktop is offered only once the selected Station admits the preview;
+      // macOS also names where a denied Local Network choice is changed.
+      expect(registerNativeConnectionDiscovery).toHaveBeenCalledWith({
+        desktopAdmission: true,
+        ...(platform === 'macos'
+          ? {
+              permissionDeniedRemedy: expect.stringContaining(
+                'System Settings › Privacy & Security › Local Network',
+              ),
+            }
+          : {}),
+      });
+      expect(unregisterDiscovery).not.toHaveBeenCalled();
+      cleanup();
+      expect(unregisterDiscovery).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('keeps Nearby unregistered in a Linux desktop shell', async () => {
+    nativeTarget.platform = 'linux';
+    document.documentElement.classList.remove('is-dev-build');
+    vi.resetModules();
+    const { PlatformBootstrap } = await import('../PlatformProfileContext');
+    const { registerNativeConnectionDiscovery } = await import(
+      '../native/connectionDiscovery'
+    );
+    render(
+      <PlatformBootstrap>
+        <div>boot child</div>
+      </PlatformBootstrap>,
+    );
+    await screen.findByText('boot child');
+    // The dev-build marker is applied by an effect declared after the
+    // discovery effect, so once it appears for this resolved Linux profile the
+    // discovery effect has already run and declined to register.
+    await waitFor(() =>
+      expect(document.documentElement.classList.contains('is-dev-build')).toBe(
+        true,
+      ),
+    );
+    expect(registerNativeConnectionDiscovery).not.toHaveBeenCalled();
   });
 });

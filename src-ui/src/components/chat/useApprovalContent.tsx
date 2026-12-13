@@ -1,18 +1,10 @@
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   collectRuntimeEventContentRefs,
   hasRuntimeEventContentRefs,
 } from '@kontourai/station-contracts/runtime-event-content';
 import { useApprovalContentQuery } from '@kontourai/station-sdk/runtime-event-content';
-import {
-  type ToolRequestRuleGrant,
-  type ToolRequestServerGrant,
-  type ToolRequestSessionGrant,
-  toolRequestAllGrantFromPayload,
-  toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
-} from '@kontourai/station-shared/tool-request-preview';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useEffect,
@@ -40,12 +32,7 @@ export interface ApprovalContentGate {
   allowable: boolean;
   /** Resolved arguments to show in place of the stored ones. */
   args?: unknown;
-  sessionGrant?: ToolRequestSessionGrant;
-  serverGrant?: ToolRequestServerGrant;
-  /** `null`: the resolved request offers no command-prefix grant. */
-  ruleGrant?: ToolRequestRuleGrant | null;
-  /** Whether the resolved request offers the session-wide grant. */
-  allGrant?: boolean;
+  allowedDecisions?: AllowedApprovalDecision[];
   retry: () => void;
 }
 
@@ -126,6 +113,7 @@ export function useApprovalContent(
       <ApprovalContentLoader
         key={key}
         toolCall={toolCall}
+        refreshVersion={marked}
         onChange={(next) => setGate({ key, gate: next })}
       />
     ),
@@ -134,9 +122,11 @@ export function useApprovalContent(
 
 function ApprovalContentLoader({
   toolCall,
+  refreshVersion,
   onChange,
 }: {
   toolCall: ToolCallData;
+  refreshVersion: number;
   onChange: (gate: ApprovalContentGate) => void;
 }) {
   const threadId = toolCall.approvalThreadId;
@@ -153,6 +143,7 @@ function ApprovalContentLoader({
     requestId: toolCall.approvalId,
     requestEventId,
     shownRefs,
+    refreshVersion,
   });
   const { data, isError, refetch } = query;
   // biome-ignore lint/correctness/useExhaustiveDependencies: onChange is a fresh closure per render; the query state and request identity are what matter.
@@ -182,14 +173,14 @@ function ApprovalContentLoader({
       status: 'ready',
       allowable: true,
       args:
+        commandOnlyArgs(payload) ??
         data.args ??
         toolRequestFromPayload(payload).toolInput ??
-        commandOnlyArgs(payload) ??
         toolCall.args,
-      sessionGrant: toolRequestSessionGrantFromPayload(payload),
-      serverGrant: toolRequestServerGrantFromPayload(payload),
-      ruleGrant: toolRequestRuleGrantFromPayload(payload) ?? null,
-      allGrant: toolRequestAllGrantFromPayload(payload),
+      allowedDecisions:
+        data.request.method === 'request.opened'
+          ? data.request.allowedDecisions
+          : undefined,
       retry,
     });
   }, [data, isError, refetch, threadId, requestEventId, target]);

@@ -1,0 +1,7 @@
+{
+  "revision": "5203176a5abf29924a9a3199f6e8c3dcba25c386",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed UX-02 Chat and integrated acceptance routing against the mobile interaction contract repair at 5203176a5. Seven named production Chromium cases pass with original deadlines, geometry, draft/model retention, focus, provider-call and touch-target assertions; independent Done-handler fault is caught and restored case passes. The plan correctly leaves live execution and release state to GitHub and treats browser assertions as representative, not campaign completion. No product behavior, performance gain, physical-phone or native qualification is claimed by this test-only repair.","inputs":["docs/plans/whole-app-ux-campaign.md"]}
+  ]
+}

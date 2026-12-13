@@ -42,9 +42,15 @@ vi.mock('../api', () => ({
 }));
 
 import {
+  ConnectionCheckUnsupportedError,
+  ProviderFormatsUnsupportedError,
+  useAgentConnectionQuery,
+  useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
   useModelPickerCatalogQuery,
+  useSaveAgentConnectionMutation,
 } from '../query-domains/workspaceConnections';
 import {
   credentialRecoveryQueryKey,
@@ -643,5 +649,333 @@ describe('station#3748 — an inventory read that failed is not an empty invento
         signal: new AbortController().signal,
       }),
     ).resolves.toEqual([]);
+  });
+});
+
+describe('checking a provider before it is kept', () => {
+  const connection = {
+    id: 'zai',
+    kind: 'model',
+    type: 'openai-compat',
+    name: 'Z.AI',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl: 'https://api.z.ai/v4', apiKey: 'k' },
+  } as never;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  it('posts the candidate to the check route and hands the signal to the request', async () => {
+    success({ status: 'passed', models: [], testMessage: 'not-sent' });
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{
+      connection: never;
+      signal?: AbortSignal;
+    }>();
+    const controller = new AbortController();
+
+    const answer = await check.mutationFn({
+      connection,
+      signal: controller.signal,
+    });
+
+    expect(answer).toMatchObject({ status: 'passed' });
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://example.test/api/connections/check',
+      expect.objectContaining({ method: 'POST', signal: controller.signal }),
+    );
+  });
+
+  it('answers an older host as one that needs updating, never as a save', async () => {
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{ connection: never }>();
+
+    vi.mocked(fetch).mockResolvedValue({
+      status: 404,
+      ok: false,
+      json: async () => ({ success: false, error: 'Not found' }),
+    } as Response);
+    await expect(check.mutationFn({ connection })).rejects.toBeInstanceOf(
+      ConnectionCheckUnsupportedError,
+    );
+
+    // A page that is not JSON is the same answer.
+    vi.mocked(fetch).mockResolvedValue({
+      status: 200,
+      ok: true,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    } as unknown as Response);
+    await expect(check.mutationFn({ connection })).rejects.toBeInstanceOf(
+      ConnectionCheckUnsupportedError,
+    );
+    // Only the check route was called: nothing was saved.
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.every(([url]) => String(url).endsWith('/check')),
+    ).toBe(true);
+  });
+
+  it('carries a refusal of the route as its own words', async () => {
+    useCheckModelConnectionMutation();
+    const check = lastMutationOptions<{ connection: never }>();
+    vi.mocked(fetch).mockResolvedValue({
+      status: 403,
+      ok: false,
+      json: async () => ({
+        success: false,
+        error:
+          'Checking a provider’s key is done from the Station operator’s device.',
+      }),
+    } as Response);
+
+    await expect(check.mutationFn({ connection })).rejects.toThrow(
+      /Station operator/,
+    );
+  });
+});
+
+describe('an engine detail read keeps the status it failed with', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    reactQueryMocks.useQuery.mockImplementation((options) => options);
+  });
+
+  async function detailRead(response: {
+    ok: boolean;
+    status: number;
+    payload?: unknown;
+  }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        headers: new Headers(),
+        json: async () => {
+          if (response.payload === undefined) throw new SyntaxError('not JSON');
+          return response.payload;
+        },
+        ok: response.ok,
+        status: response.status,
+      }),
+    );
+    const { result } = renderHook(() =>
+      useAgentConnectionQuery('lab' as never),
+    );
+    return (
+      result.current as unknown as {
+        queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
+      }
+    ).queryFn({ signal: new AbortController().signal });
+  }
+
+  it('a 404 is an error carrying 404, the one status that means the engine is absent', async () => {
+    await expect(
+      detailRead({
+        ok: false,
+        status: 404,
+        payload: { success: false, error: 'Connection not found' },
+      }),
+    ).rejects.toMatchObject({ status: 404, message: 'Connection not found' });
+  });
+
+  it('a gateway timeout whose body is not JSON is an error carrying 504, never a 404', async () => {
+    await expect(detailRead({ ok: false, status: 504 })).rejects.toMatchObject({
+      status: 504,
+    });
+  });
+
+  it('a read that succeeds returns the connection', async () => {
+    await expect(
+      detailRead({
+        ok: true,
+        status: 200,
+        payload: { success: true, data: { id: 'lab' } },
+      }),
+    ).resolves.toEqual({ id: 'lab' });
+  });
+});
+
+describe('an engine save keeps the refusal it came back with', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function save(response: {
+    ok: boolean;
+    status: number;
+    payload?: unknown;
+  }) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        headers: new Headers(),
+        json: async () => {
+          if (response.payload === undefined) throw new SyntaxError('not JSON');
+          return response.payload;
+        },
+        ok: response.ok,
+        status: response.status,
+      }),
+    );
+    renderHook(() => useSaveAgentConnectionMutation());
+    return lastMutationOptions<{ connection: { id: string } }>().mutationFn({
+      connection: { id: 'lab' },
+    });
+  }
+
+  it('a use_engine_route refusal is an error carrying its status and code, not a plain Error', async () => {
+    await expect(
+      save({
+        ok: false,
+        status: 400,
+        payload: {
+          success: false,
+          error: 'Lab is saved through its engine setup.',
+          code: 'use_engine_route',
+        },
+      }),
+    ).rejects.toMatchObject({
+      name: 'StationHttpError',
+      status: 400,
+      code: 'use_engine_route',
+      message: 'Lab is saved through its engine setup.',
+    });
+  });
+
+  it('a gateway failure that is not JSON is an error carrying its status', async () => {
+    await expect(save({ ok: false, status: 502 })).rejects.toMatchObject({
+      status: 502,
+    });
+  });
+});
+
+describe('useCheckProviderFormatsMutation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', vi.fn());
+  });
+
+  const answer = {
+    formats: {
+      'openai-chat': 'answers',
+      'openai-responses': 'does-not-answer',
+      'anthropic-messages': 'unknown',
+    },
+    checkedAt: '2026-12-05T10:00:00.000Z',
+  };
+
+  function reply(status: number, body: unknown) {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
+
+  function formatsMutationFn() {
+    return lastMutationOptions<string>();
+  }
+
+  it('supported success: asks the saved provider by its id, answers the validated shape, and refetches what reads it', async () => {
+    reply(200, { success: true, data: answer });
+    useCheckProviderFormatsMutation();
+    const options = formatsMutationFn();
+
+    await expect(options.mutationFn('cli proxy')).resolves.toEqual(answer);
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://example.test/api/connections/cli%20proxy/formats',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    options.onSuccess(answer, 'cli proxy');
+    expect(reactQueryMocks.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['connections', 'cli proxy'],
+    });
+  });
+
+  it('an older host that has no such route is "this Station can’t check formats", not a failed check', async () => {
+    reply(404, { success: false, error: 'Not found' });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe(
+      "This Station can't check formats. Update Station to check them.",
+    );
+  });
+
+  it('a 404 with no JSON body at all is the same older host', async () => {
+    reply(404, '<html>404</html>');
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toBeInstanceOf(
+      ProviderFormatsUnsupportedError,
+    );
+  });
+
+  it('a host that knows the route but not the provider says so in its own words', async () => {
+    reply(404, {
+      success: false,
+      code: 'connection_not_found',
+      error: "Connection 'p' not found",
+    });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).not.toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe("Connection 'p' not found");
+  });
+
+  it('an authorization refusal carries the host’s own words and is not an unsupported host', async () => {
+    reply(403, {
+      success: false,
+      code: 'operator_only',
+      error:
+        'Checking a provider’s formats is done from the Station operator’s device.',
+    });
+    useCheckProviderFormatsMutation();
+    const failure = await formatsMutationFn()
+      .mutationFn('p')
+      .catch((error: unknown) => error);
+
+    expect(failure).not.toBeInstanceOf(ProviderFormatsUnsupportedError);
+    expect((failure as Error).message).toBe(
+      'Checking a provider’s formats is done from the Station operator’s device.',
+    );
+  });
+
+  it('an answer that is not the enumerated shape is a failed check, and nothing of it is passed on', async () => {
+    reply(200, {
+      success: true,
+      data: {
+        formats: { 'openai-chat': '<script>alert(1)</script>' },
+        checkedAt: 'now',
+      },
+    });
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toThrow(
+      'Format check failed',
+    );
+  });
+
+  it('a body past the byte ceiling is refused instead of being read whole', async () => {
+    reply(200, {
+      success: true,
+      data: { ...answer, padding: 'x'.repeat(40 * 1024) },
+    });
+
+    useCheckProviderFormatsMutation();
+    await expect(formatsMutationFn().mutationFn('p')).rejects.toThrow();
   });
 });

@@ -66,6 +66,13 @@ import {
 // import cycle exists.
 import type { SessionReadScope } from './orchestration-service.js';
 
+// Binding reads fetch only the one event they fold (#5739). A Session detail
+// read also builds the whole Session summary (owned work, projection, draft
+// facts); the attention list runs these for each Session that is not at rest
+// on every poll.
+const FLOW_BINDING_METHODS = ['flow.run-attached'] as const;
+const WORKFLOW_BINDING_METHODS = ['workflow.state-changed'] as const;
+
 /**
  * Pull a shell command line out of a tool call's arguments. Connected runtimes
  * name the argument differently (`command`/`cmd`/`script`); returns null when
@@ -116,12 +123,20 @@ export interface FlowPolicySidecarDeps {
   /**
    * The SERVICE forwarder, never a lower collaborator: the four public
    * readers keep their T9 `initialize()` latch on the service side, and
-   * this read must compose identically to in-service.
+   * this read must compose identically to in-service. It returns only the
+   * named events of a readable Session, `null` when the Session is absent or
+   * unreadable, and never builds the Session summary (#5739).
    */
   readSession: (
     threadId: string,
     authority: SessionReadScope,
+    options: { eventMethods: readonly string[] },
   ) => Promise<OrchestrationSessionDetail | null>;
+  readSessionEventPayloads: (
+    threadId: string,
+    authority: SessionReadScope,
+    eventMethods: readonly string[],
+  ) => Promise<CanonicalRuntimeEvent[] | null>;
   /** C7 stays on the service (`listAgentRuns` shares its helper). */
   runtimeKindFor: (provider: EngineId) => string;
   /** The module-level helper C7 also uses — a dep, never a copy. */
@@ -265,9 +280,13 @@ export class FlowPolicySidecar {
   > {
     const flowRunService = this.deps.flowRunService();
     if (!flowRunService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
-    if (!detail) return null;
-    const binding = resolveSessionFlowBinding(detail.events);
+    const events = await this.deps.readSessionEventPayloads(
+      threadId,
+      authority,
+      FLOW_BINDING_METHODS,
+    );
+    if (!events) return null;
+    const binding = resolveSessionFlowBinding(events);
     if (!binding) return null;
     const run = await flowRunService.getRun(binding.cwd, binding.runId);
     const freshness = deriveFlowRunFreshness({
@@ -294,7 +313,11 @@ export class FlowPolicySidecar {
   ): Promise<SessionBuilderRunView | null> {
     const sidecarService = this.deps.workflowSidecarService();
     if (!sidecarService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
+    // The fallback below needs the Session's own cwd, so this read keeps the
+    // summary; it names its one event to skip the replay (#5739).
+    const detail = await this.deps.readSession(threadId, authority, {
+      eventMethods: WORKFLOW_BINDING_METHODS,
+    });
     if (!detail) return null;
     const binding = resolveSessionWorkflowBinding(detail.events);
     // The binding's own cwd wins when Station recorded one: it is the
@@ -349,14 +372,15 @@ export class FlowPolicySidecar {
     if (!flowRunService) {
       throw new FlowRunNotFoundError('Flow run service is not configured');
     }
-    const detail = await this.deps.readSession(
+    const events = await this.deps.readSessionEventPayloads(
       threadId,
       INTERNAL_SESSION_READ_SCOPE,
+      FLOW_BINDING_METHODS,
     );
-    if (!detail) {
+    if (!events) {
       throw new FlowRunNotFoundError(`Session not found: ${threadId}`);
     }
-    const binding = resolveSessionFlowBinding(detail.events);
+    const binding = resolveSessionFlowBinding(events);
     if (!binding) {
       throw new FlowRunNotFoundError(
         `No Flow run bound to session: ${threadId}`,
@@ -608,9 +632,13 @@ export class FlowPolicySidecar {
   > {
     const sidecarService = this.deps.workflowSidecarService();
     if (!sidecarService) return null;
-    const detail = await this.deps.readSession(threadId, authority);
-    if (!detail) return null;
-    const binding = resolveSessionWorkflowBinding(detail.events);
+    const events = await this.deps.readSessionEventPayloads(
+      threadId,
+      authority,
+      WORKFLOW_BINDING_METHODS,
+    );
+    if (!events) return null;
+    const binding = resolveSessionWorkflowBinding(events);
     if (!binding) return null;
     return {
       ...binding,

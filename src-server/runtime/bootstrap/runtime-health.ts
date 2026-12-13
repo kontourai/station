@@ -2,7 +2,13 @@ import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { getCachedUser } from '../../routes/system/auth.js';
 import { runtimeEventLoopLag } from '../../telemetry/metrics.js';
+import { isUnloadedBuiltinBrowserEntry } from '../../tools/station-browser-policy.js';
 import { awaitSettlementWithin } from '../../utils/bounded-async.js';
+import {
+  beginSyncWork,
+  endSyncWork,
+  finishSyncWorkWindow,
+} from '../../utils/sync-work-timing.js';
 
 const EVENT_LOOP_LAG_SAMPLE_INTERVAL_MS = 10_000;
 const EVENT_LOOP_DELAY_RESOLUTION_MS = 100;
@@ -115,6 +121,7 @@ export async function runRuntimeHealthChecks(
 
       for (const id of spec.tools.mcpServers) {
         const status = context.mcpConnectionStatus.get(id);
+        if (isUnloadedBuiltinBrowserEntry(id, status)) continue;
         const metadata = context.integrationMetadata.get(id);
 
         integrations.push({
@@ -182,7 +189,14 @@ export async function startRuntimeHealthChecks(context: {
           ownedWork = undefined;
         });
     }
-    await context.runHealthChecks();
+    const startedAt = beginSyncWork();
+    let checks: Promise<void>;
+    try {
+      checks = context.runHealthChecks();
+    } finally {
+      endSyncWork('runtime.health-checks', startedAt);
+    }
+    await checks;
   };
 
   await runHealthChecks();
@@ -263,6 +277,7 @@ export function startRuntimeEventLoopLagMonitoring(context: {
   const scheduleReport =
     context.scheduleReport ??
     ((report, delayMs) => setTimeout(report, delayMs).unref());
+  finishSyncWorkWindow(false);
   delayHistogram.enable();
   let expectedAt = observedAtStart + interval;
   let resourcesAtWindowStart = sampleResources();
@@ -300,7 +315,9 @@ export function startRuntimeEventLoopLagMonitoring(context: {
     gc.end = observedAt;
     openGc = emptyGcWindow(observedAt);
     const maxDelayMs = delayHistogram.max / NS_PER_MS;
-    if (maxDelayMs >= EVENT_LOOP_STALL_WARN_MS) {
+    const stalled = maxDelayMs >= EVENT_LOOP_STALL_WARN_MS;
+    const topContributors = finishSyncWorkWindow(stalled);
+    if (stalled) {
       const stall = {
         maxDelayMs: Math.round(maxDelayMs),
         p99DelayMs: Math.round(delayHistogram.percentile(99) / NS_PER_MS),
@@ -325,6 +342,7 @@ export function startRuntimeEventLoopLagMonitoring(context: {
         if (reportingGc === gc) reportingGc = undefined;
         context.logger.warn?.('Event loop stalled', {
           ...stall,
+          topContributors,
           gcCount: gc.count,
           gcTotalMs: Math.round(gc.totalMs),
           gcMaxMs: Math.round(gc.maxMs),

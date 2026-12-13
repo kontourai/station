@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the walkthrough against the connections-crud spec change; the spec update renames locators only (Add provider, link rows), so no step or screen the walkthrough describes changed.","inputs":["docs/learn/walkthroughs.md","tests/connections-crud.spec.ts"]}
+  ]
+}

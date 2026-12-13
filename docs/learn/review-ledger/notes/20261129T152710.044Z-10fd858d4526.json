@@ -1,0 +1,7 @@
+{
+  "revision": "3c031fbb32f52728805f2e56a513de28b6618766",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed the Agents pane open path after making rows open on tap: traced ChildWorkRow (delegates open running or settled; engine subagents open with a transcript; commands and monitors expand, show a terminal mark and name their kind), TaskRow's new onOpen (row opens, Open chat retired, Stop kept, peer or non-current Station expands and explains), and AgentsWorkspacePane's single opener useOpenChildWork (in-place child over the chat's sheet via ChildChatContext and the conversation connection, else Chat surface intent with the parent from the background-tasks store's delegateParents, else the delegate's own chat). Added the 2026-11-29 open-on-tap amendment; earlier amendments unchanged. Checked by focused unit tests of the row, task row and pane; not re-run in a browser.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx","src-ui/src/workspace-panes/agents/useOpenChildWork.ts"]}
+  ]
+}

@@ -119,47 +119,62 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test('builds and records production mode at an absolute output path independent of the source drive', async () => {
-  vi.stubEnv('NODE_ENV', 'development');
-  const root =
-    process.platform === 'win32' ? 'Z:\\profile-source' : '/profile-source';
-  lane = await startFixtureUi(root, output, sourceIdentity);
-  const build = commands[0];
-  const uiDirectory = resolve(output, 'ui');
-  expect(build.env.NODE_ENV).toBe('production');
-  expect(build.args.slice(1)).toEqual([
-    'build',
-    '--mode',
-    'production',
-    '--outDir',
-    uiDirectory,
-  ]);
-  expect(build.env.STATION_BUILD_UI_DIR).toBe(uiDirectory);
-  expect(commands[1].env.STATION_BUILD_UI_DIR).toBe(uiDirectory);
-  expect(
-    JSON.parse(readFileSync(join(output, 'build.provenance.json'), 'utf8')),
-  ).toMatchObject({
-    nodeEnv: 'production',
-    mode: 'production',
-    outDir: uiDirectory,
-    args: build.args,
-    ...sourceIdentity,
-    indexSha256: createHash('sha256').update(builtIndex).digest('hex'),
-  });
-  expect(lane.buildProvenanceSha256).toBe(
-    createHash('sha256')
-      .update(readFileSync(join(output, 'build.provenance.json')))
-      .digest('hex'),
-  );
-  const capture = lane.run(journey, output);
-  expect(commands[3].env.STATION_JOURNEY_BUILD_PROVENANCE).toBe(
-    resolve(output, 'build.provenance.json'),
-  );
-  commands[3].execution.finish();
-  await capture;
-  await lane.stop();
-  expect(ownership.signals.size).toBe(0);
-});
+test.each([undefined, 'off', 'on', 'retain-on-failure'])(
+  'builds production assets independently of tracing mode %s',
+  async (traceMode) => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const root =
+      process.platform === 'win32' ? 'Z:\\profile-source' : '/profile-source';
+    lane = await startFixtureUi(root, output, sourceIdentity);
+    const build = commands[0];
+    const uiDirectory = resolve(output, 'ui');
+    expect(build.env.NODE_ENV).toBe('production');
+    expect(build.args.slice(1)).toEqual([
+      'build',
+      '--mode',
+      'production',
+      '--outDir',
+      uiDirectory,
+    ]);
+    expect(build.env.STATION_BUILD_UI_DIR).toBe(uiDirectory);
+    expect(commands[1].env.STATION_BUILD_UI_DIR).toBe(uiDirectory);
+    expect(
+      JSON.parse(readFileSync(join(output, 'build.provenance.json'), 'utf8')),
+    ).toMatchObject({
+      nodeEnv: 'production',
+      mode: 'production',
+      outDir: uiDirectory,
+      args: build.args,
+      ...sourceIdentity,
+      indexSha256: createHash('sha256').update(builtIndex).digest('hex'),
+    });
+    expect(lane.buildProvenanceSha256).toBe(
+      createHash('sha256')
+        .update(readFileSync(join(output, 'build.provenance.json')))
+        .digest('hex'),
+    );
+    const capture = lane.run(journey, output, { traceMode });
+    expect(commands[3].args).toEqual([
+      'node_modules/@playwright/test/cli.js',
+      'test',
+      journey.spec,
+      '--project=chromium',
+      '--workers=1',
+      '--retries=0',
+      '--grep',
+      journey.grep,
+      '--trace',
+      traceMode ?? 'retain-on-failure',
+    ]);
+    expect(commands[3].env.STATION_JOURNEY_BUILD_PROVENANCE).toBe(
+      resolve(output, 'build.provenance.json'),
+    );
+    commands[3].execution.finish();
+    await capture;
+    await lane.stop();
+    expect(ownership.signals.size).toBe(0);
+  },
+);
 
 test.each(['SIGINT', 'SIGTERM'])(
   '%s waits for preview and browser tree settlement once before rejecting a capture',

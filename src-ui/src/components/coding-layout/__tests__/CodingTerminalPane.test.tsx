@@ -782,7 +782,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   fireEvent.click(within(picker).getByRole('button', { name: /test/ }));
 
   expect(
-    await screen.findByRole('tab', { name: 'test, Running' }),
+    await screen.findByRole('tab', { name: 'test, Working' }),
   ).toBeTruthy();
   expect(scripts.run).toHaveBeenCalledWith('project-a', 'test');
   await waitFor(() => expect(server.attach).toHaveBeenCalledWith(SCRIPT));
@@ -806,7 +806,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   await waitFor(() => expect(scripts.restart).toHaveBeenCalledWith(SCRIPT));
   expect(server.attach).not.toHaveBeenCalled();
   expect(
-    await screen.findByRole('tab', { name: 'test, Running' }),
+    await screen.findByRole('tab', { name: 'test, Working' }),
   ).toBeTruthy();
 });
 

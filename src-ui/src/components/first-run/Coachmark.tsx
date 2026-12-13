@@ -6,30 +6,13 @@
  * scroll) but takes its anchor as a `data-first-run-anchor` selector on an
  * element the product already renders, instead of owning its own trigger.
  *
- * Accessibility, which a first-run surface has to get right because it is the
- * very first thing a keyboard or screen-reader user meets:
- * - `role="dialog"` + `aria-modal="false"` — it annotates the page rather than
- *   sealing it off, and the anchor stays visible behind it.
- * - Focus moves into the coachmark on mount, so each step is announced.
- * - Tab is trapped inside the card while it is open, so a keyboard user cannot
- *   fall out of the tour into the page behind it and lose their place.
- * - Escape ends the tour. It is bound on the card, not the document, so it
- *   cannot swallow Escape from a dialog opened over it.
- *
- * Return focus is NOT this component's job and is deliberately not done here:
- * the coachmark remounts on every step (`key={step.id}` in `FirstRunFlow`), so
- * a restore on its unmount would fire between steps. `FirstRunFlow` owns one
- * `captureReturnFocus` when the run starts and one `restoreReturnFocus` when it
- * ends — see its `beginRun`/`endRun`.
- *
  * When the anchor element is genuinely absent, the card renders centred and
  * without a pointer instead of pinning itself to the viewport origin — it says
  * nothing about where the surface is rather than pointing somewhere wrong.
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
+import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { FIRST_RUN_ANCHOR_ATTRIBUTE } from './tour-steps';
 import './Coachmark.css';
 
@@ -92,6 +75,7 @@ export function Coachmark({
   const titleId = useId();
   const bodyId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(stepNumber);
   const [position, setPosition] = useState<CoachmarkPosition | null>(null);
   const [anchorFound, setAnchorFound] = useState(false);
 
@@ -211,51 +195,40 @@ export function Coachmark({
     };
   }, [place]);
 
-  // Focus the card itself (not its first button) so the title and body are
-  // announced before the controls.
+  // The same surface holds the opener across steps. Re-announce the panel
+  // when its title and description change.
   useEffect(() => {
+    if (previousStep.current === stepNumber) return;
+    previousStep.current = stepNumber;
     cardRef.current?.focus();
-  }, []);
+  }, [stepNumber]);
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onSkip();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const focusable = Array.from(
-      cardRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? [],
-    );
-    // Focus starts on the card itself: Shift+Tab from there wraps too.
-    if (event.shiftKey && document.activeElement === cardRef.current) {
-      const last = focusable.at(-1);
-      if (!last) return;
-      event.preventDefault();
-      last.focus();
-      return;
-    }
-    wrapTabFocus(event, focusable);
-  };
-
-  return createPortal(
-    <div
-      ref={cardRef}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the coachmark is a focus target by design — focus lands on the card so its title and body are announced before the controls.
-      tabIndex={0}
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby={titleId}
-      aria-describedby={bodyId}
-      data-testid="first-run-coachmark"
-      data-anchored={anchorFound ? 'true' : 'false'}
-      className={`first-run-coachmark${
+  return (
+    <ResponsiveDialogSurface
+      layer="popover"
+      historyMode="none"
+      sheetGesture={false}
+      onClose={onSkip}
+      ariaLabelledBy={titleId}
+      panelRef={cardRef}
+      panelAttributes={{
+        'aria-describedby': bodyId,
+        'aria-modal': false,
+        'data-testid': 'first-run-coachmark',
+        'data-anchored': String(anchorFound),
+      }}
+      panelClassName={`first-run-coachmark${
         position
           ? ` first-run-coachmark--${position.placement}`
           : ' first-run-coachmark--unanchored'
       }`}
-      style={position ? { left: position.left, top: position.top } : undefined}
-      onKeyDown={onKeyDown}
+      overlayStyle={{ display: 'contents' }}
+      panelStyle={{
+        left: position?.left,
+        top: position?.top,
+        maxWidth: `min(${CARD_WIDTH}px, calc(100vw - ${VIEWPORT_GUTTER * 2}px))`,
+        animation: 'none',
+      }}
     >
       <div className="first-run-coachmark__progress">
         Step {stepNumber} of {stepCount}
@@ -293,7 +266,6 @@ export function Coachmark({
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </ResponsiveDialogSurface>
   );
 }

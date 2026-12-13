@@ -112,7 +112,8 @@ export function AgentToolLibrary({
       <p role="alert">
         Tools unavailable.{' '}
         <Button
-          variant="link"
+          variant="ghost"
+          tone="link"
           onClick={() => {
             void library.refetch();
             void access.refetch();
@@ -133,8 +134,9 @@ export function AgentToolLibrary({
     )
     .filter(
       (source) =>
-        source.kind === 'integration' ||
-        (!source.installed && source.providesTools === true),
+        source.id !== 'station-control' &&
+        (source.kind === 'integration' ||
+          (!source.installed && source.providesTools === true)),
     );
   const catalogs = Object.fromEntries(
     sources.map((source) => [

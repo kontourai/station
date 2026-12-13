@@ -12,10 +12,10 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useAnchoredPopup } from '../../hooks/useAnchoredPopup';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
 import { formatDuration } from '../../utils/relativeTime';
+import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
 import { ArrowDownGlyph, ArrowUpGlyph, CloseGlyph } from '../icons/Glyph';
 import {
@@ -62,44 +62,21 @@ function PillDetails({
   onDismiss(): void;
 }) {
   const now = useElapsedClock();
-  const panel = useRef<HTMLDivElement>(null);
   const anchor = useRef(
     host.current?.closest<HTMLElement>('.chat-input') ?? null,
   );
-  const { popupStyle, renderPopup } = useAnchoredPopup(
-    anchor.current ? anchor : undefined,
-    host,
-    360,
-  );
-  useEffect(() => {
-    const outside = (event: PointerEvent) => {
-      if (
-        event.target instanceof Node &&
-        !panel.current?.contains(event.target) &&
-        !host.current?.contains(event.target)
-      )
-        onDismiss();
-    };
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onDismiss();
-      host.current?.querySelector('button')?.focus();
-    };
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('keydown', onEscape, true);
-    return () => {
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('keydown', onEscape, true);
-    };
-  }, [host, onDismiss]);
-  return renderPopup(
-    <div
-      ref={panel}
+  return (
+    <ComposerAnchoredPopup
+      composerAnchorRef={anchor.current ? anchor : undefined}
+      centeredOn={host}
+      maxWidth={360}
+      anchorRef={host}
+      focusOnOpen={false}
+      role="presentation"
       id={id}
       className="chat-status-pill__details"
-      style={popupStyle}
+      onClose={onDismiss}
+      onEscape={() => host.current?.querySelector('button')?.focus()}
     >
       {lines.map((line) => (
         <p key={line.text}>
@@ -109,7 +86,7 @@ function PillDetails({
         </p>
       ))}
       {children}
-    </div>,
+    </ComposerAnchoredPopup>
   );
 }
 
@@ -137,6 +114,7 @@ export function ChatStatusPill({
   onRepair,
   onResync,
   onRecoveryFocus,
+  onOpenAgents,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -149,6 +127,12 @@ export function ChatStatusPill({
   onResync?: () => void;
   /** Focus the recovered composer without changing its write permission. */
   onRecoveryFocus?: () => boolean;
+  /**
+   * Opens this chat's Agents list (the pane beside the chat, or its phone
+   * sheet). With it, a pill naming running agents opens that list rather
+   * than its own popover, so there is one list of agent work.
+   */
+  onOpenAgents?: () => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
@@ -240,6 +224,7 @@ export function ChatStatusPill({
       ? runningChildren
       : undefined;
   const hasDetails = !!children || hasCheckBack;
+  const opensAgents = !!children && !!onOpenAgents;
   const shownAction = hasDetails ? 'details' : shown?.action;
   useEffect(() => {
     if (shownAction !== 'details') setExpanded(false);
@@ -281,6 +266,7 @@ export function ChatStatusPill({
   }, [status?.action, status?.kind, announcement, onRecoveryFocus]);
   const currentLabel = current?.label;
   const currentCount = current?.count;
+  const currentTool = current?.tool;
   const hasClock = current?.clockFrom !== undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: measure when the visible label, badge, or clock column changes; clock ticks stay isolated.
   useLayoutEffect(() => {
@@ -312,7 +298,7 @@ export function ChatStatusPill({
         easing: style.getPropertyValue('--ease-standard').trim(),
       },
     );
-  }, [currentLabel, currentCount, hasClock]);
+  }, [currentLabel, currentCount, currentTool, hasClock]);
   const celebrate = current?.kind === 'resumed' || current?.kind === 'restored';
 
   const activate = () => {
@@ -320,6 +306,7 @@ export function ChatStatusPill({
     if (current.action === 'reveal-approval') onRevealApproval?.();
     else if (current.action === 'repair') onRepair?.();
     else if (current.action === 'resync') onResync?.();
+    else if (opensAgents) onOpenAgents?.();
     else if (shownAction === 'details') setExpanded((open) => !open);
   };
   const actionable = Boolean(
@@ -339,7 +326,21 @@ export function ChatStatusPill({
       key={current.kind}
     >
       <LiveStatusGlyph kind={current.glyph} />
-      <span className="chat-status-pill__label">{current.label}</span>
+      <span className="chat-status-pill__label">
+        {current.label}
+        {current.tool && ` · ${current.tool}`}
+      </span>
+      {/* The button is named by the words it shows, then where it goes
+          (Label in Name); an `aria-label` here left the count and the clock out. */}
+      {opensAgents &&
+        current.action !== 'reveal-approval' &&
+        current.action !== 'repair' &&
+        current.action !== 'resync' && (
+          <>
+            {' '}
+            <span className="sr-only">— open Agents</span>
+          </>
+        )}
       {hasCheckBack && current.kind === 'waiting' && (
         <span className="chat-status-pill__clock">{checkBack?.nextTime}</span>
       )}
@@ -349,7 +350,15 @@ export function ChatStatusPill({
         </span>
       )}
       {current.clockFrom !== undefined && (
-        <PillClock from={current.clockFrom} />
+        <>
+          <span
+            className="chat-status-pill__clock-separator"
+            aria-hidden="true"
+          >
+            ·
+          </span>
+          <PillClock from={current.clockFrom} />
+        </>
       )}
       {children && <ChatActivityMarks items={children} />}
       {shownAction === 'details' &&
@@ -412,11 +421,19 @@ export function ChatStatusPill({
                       ? `${current.label} — repair the connection`
                       : current.action === 'resync'
                         ? `${current.label} — resync this conversation`
-                        : hasCheckBack && current.kind === 'waiting'
-                          ? `Waiting · ${checkBack?.nextTime}`
-                          : current.label
+                        : opensAgents
+                          ? undefined
+                          : hasCheckBack && current.kind === 'waiting'
+                            ? `Waiting · ${checkBack?.nextTime}`
+                            : current.tool
+                              ? `${current.label} · ${current.tool}`
+                              : current.label
                 }
-                aria-expanded={shownAction === 'details' ? expanded : undefined}
+                aria-expanded={
+                  shownAction === 'details' && !opensAgents
+                    ? expanded
+                    : undefined
+                }
                 aria-controls={
                   shownAction === 'details' && expanded ? detailsId : undefined
                 }

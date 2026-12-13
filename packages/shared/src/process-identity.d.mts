@@ -20,6 +20,8 @@ export type ProcessIdentityDependencies = {
   now?: () => number;
   retryDelayMs?: number;
   deadlineMs?: number;
+  /** Observes the one-based attempt number during own-process resolution. */
+  onAttempt?: (attempt: number) => void;
   /**
    * Windows probe shell; absent means the absolute Windows PowerShell, and
    * `pwsh.exe` means PowerShell 7 at its standard install path, else PATH.
@@ -76,6 +78,7 @@ export type ProcessIdentityAsyncDependencies = Omit<
   ProcessIdentityDependencies,
   'exec'
 > & {
+  readFile?: (path: string, encoding: 'utf8') => string | Promise<string>;
   /** callback-execFile-shaped async seam. */
   exec?: (
     file: string,

@@ -1,0 +1,35 @@
+.composer-popover-panel.chat-model-popover {
+  --composer-popover-width: min(
+    416px,
+    calc(
+      var(--responsive-boundary-right, 100vw) -
+      var(--responsive-boundary-left, 0px) -
+      var(--k-space-3)
+    )
+  );
+}
+
+.chat-model-popover__footer {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-block-start: 1px solid var(--k-line);
+  font-size: var(--st-meta);
+}
+
+.chat-model-popover__agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  margin-inline: var(--k-space-3);
+  border: 0;
+  padding: 0;
+}
+
+.chat-model-popover__agents button {
+  min-block-size: var(--touch-target-min);
+}

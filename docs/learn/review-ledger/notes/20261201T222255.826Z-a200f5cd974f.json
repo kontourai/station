@@ -1,0 +1,7 @@
+{
+  "revision": "d556d969981458ffe43844f9b18270cd4d5a4a16",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Read the usage filter passage. The malformed-filter error text for modelConnectionId now says provider, not model connection. The documented parameters, the 400 refusal and its conditions are unchanged, and the page does not quote the error text.","inputs":["src-server/routes/operations/analytics.ts"]}
+  ]
+}

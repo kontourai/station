@@ -1,0 +1,9 @@
+{
+  "revision": "deb504c1c1dd24c1a1158d25c3f2511850b6f18b",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"The sentence on evidence read retries now lists HTTP 500, 502, 503 and 504, matching github-evidence-fetch.mjs. The rest of the paragraph (30-second deadline, pending on exhaustion, no retry for writes) is unchanged and still holds.","inputs":["docs/guides/releasing.md","scripts/__tests__/qualification-evidence.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Added rows for a read answered with HTTP 500: recovered after two failures, exhausted after three attempts, and not retried for a write. The releasing guide's sentence on evidence reads now names 500 with the gateway errors.","inputs":["scripts/__tests__/qualification-evidence.test.ts"]}
+  ]
+}

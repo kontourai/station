@@ -11,7 +11,6 @@ import {
 } from './fixtures/chat-replay-scenarios';
 import { seedMobileTaskSwitcher } from './helpers/chat-shell-fixture';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 import { inspectReplayStep } from './helpers/replay-inspector';
 
 const json = (body: unknown) => ({
@@ -36,6 +35,30 @@ async function seedReplayShell(page: Page) {
       }),
     );
   });
+  await page.route(
+    '**/api/orchestration/sessions/conv-running/worktree-settlement',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: { settlement: null, worktree: null },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    '**/api/orchestration/session-reads/conv-running/turn-directory*',
+    (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== 'GET' || url.searchParams.has('cursor'))
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({
+        ...json({ success: false, error: 'Session not found' }),
+        status: 404,
+      });
+    },
+  );
   await page.route(
     /\/api\/(?:orchestration\/agent-schedule\/conv-running|orchestration\/sessions\/(?:conv-running|conv-review|delegated-review)\/event-window|projects\/default\/chat-defaults|terminal\/runs)(?:\?.*)?$/,
     async (route) => {
@@ -148,7 +171,6 @@ test('replay correlates each event with the real mobile transcript and a screens
     },
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
     .getByRole('menuitem', { name: 'Chat settings', exact: true })
@@ -186,7 +208,6 @@ async function openReplayScenario(page: Page, tape: SessionTape) {
     ),
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await dismissSetupLauncher(page);
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
     .getByRole('menuitem', { name: 'Chat settings', exact: true })

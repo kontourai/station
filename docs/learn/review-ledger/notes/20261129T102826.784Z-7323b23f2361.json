@@ -1,0 +1,7 @@
+{
+  "revision": "62522262d4fd203759f995d35f858c0ea2f36d3e",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed File Preview source navigation from the built-in renderer through rendered lines. Explicit Go to line now centers only the preview surface and resets only its code horizontal scroller so the focused gutter remains visible. Project/Session identity, inert read-only rendering, bounded line ranges, state persistence and pane-host contracts described by these context documents are unchanged; no prose changes needed. Author browser geometry covers 390/1440, light/dark, wrapped/unwrapped lines and a nonzero document scroll; unit and sibling tests retain refusal, shortcuts, geometry, state refresh and Station fencing. Pre-fix ancestor scroll reproduced 31px; horizontal review finding reproduced -180px clipped focus before repair. Independent centering mutation at beaf2f2bd gave baseline6/fault5failed/restored6 with byte-identical restoration. These are browser-fixture UX proofs, not native-device or elapsed-time speedup claims.","inputs":["src-ui/src/workspace-panes/FilePreviewPane.tsx"]}
+  ]
+}

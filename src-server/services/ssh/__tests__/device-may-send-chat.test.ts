@@ -72,6 +72,7 @@ function pairAccountDevice(pairing: DevicePairingService, issuer: string) {
     request.requestId,
     { kind: 'presented-credential' },
     { principalId: 'human:local:operator', kind: 'account' },
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,
@@ -100,6 +101,7 @@ function pair(pairing: DevicePairingService, login: string, scope: string) {
       principalId: humanPrincipal('tailscale-serve', login, login).id,
       kind: 'verified-ingress',
     },
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,

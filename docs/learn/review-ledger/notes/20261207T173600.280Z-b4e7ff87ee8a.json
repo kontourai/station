@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added the Linked pull requests preview to the Developer tools list and described its chip glyph states, +N, tooltip, and search forms (number, #N, owner/repo#N, GitHub/GitLab URL, title words) with the loaded-chats and unavailable-status limits, traced to linked-pull-request-search.ts, InboxLinkedPullRequest, useInboxGroups and GlobalFind. Dropped the stale preview count.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

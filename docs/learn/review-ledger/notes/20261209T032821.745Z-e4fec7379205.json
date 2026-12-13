@@ -1,0 +1,9 @@
+{
+  "revision": "7d398d849945ec0887c846e2abe751d05cd989f6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the stored Project directory read after the push guard. Tilde expansion and absolute path resolution precede asynchronous canonicalization. The route still reports unavailable repository reads as unchecked.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the worktreeBase contract against the path handling correction. The route still omits the field in shared mode and reports the same three statuses in worktree mode.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -85,10 +85,19 @@ class StationAndroidInsetsBridge(private val webView: WebView, private val activ
     val visibleBottom = if (windowBottom != null && insets.isVisible(WindowInsetsCompat.Type.ime())) {
       minOf(bottom, windowBottom - insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
     } else bottom
+    // The keyboard is drawn over the navigation bar, so while it is up the
+    // bar's inset is not a gap the page has to clear. IME insets are measured
+    // from the window bottom and include the bar, so the remainder is 0 when
+    // the keyboard covers it. Left in, a resized WebView kept the full bar
+    // height as dead space between the composer and the keyboard.
+    val imeBottom = if (insets.isVisible(WindowInsetsCompat.Type.ime())) {
+      insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+    } else 0
+    val safeBottom = maxOf(0, bars.bottom - imeBottom)
     val next = JSONObject()
       .put("top", bars.top / density)
       .put("right", bars.right / density)
-      .put("bottom", bars.bottom / density)
+      .put("bottom", safeBottom / density)
       .put("left", bars.left / density)
       .put("viewportWidth", webView.width / density)
       .put("viewportHeight", webView.height / density)

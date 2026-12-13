@@ -1,4 +1,5 @@
 import type {
+  DeviceAccessProposal,
   DeviceToolchainStatus,
   DeviceToolchainVersions,
   DeviceToolId,
@@ -53,6 +54,7 @@ function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
   return (
     status.hub.state === 'installing' ||
     status.agentDevice.state === 'installing' ||
+    status.ffmpeg?.state === 'installing' ||
     status.hubProcess.state === 'starting' ||
     status.hubProcess.state === 'restarting'
   );
@@ -103,7 +105,9 @@ export type DeviceToolchainAction =
   | { kind: 'agent-access'; enabled: true; consent: true }
   | { kind: 'agent-access'; enabled: false }
   | { kind: 'update'; tool: DeviceToolId }
-  | { kind: 'start-hub' };
+  | { kind: 'start-hub' }
+  /** Download Station's pinned ffmpeg; the click is the consent. */
+  | { kind: 'install-ffmpeg'; consent: true };
 
 function actionRequest(action: DeviceToolchainAction): {
   path: string;
@@ -128,6 +132,8 @@ function actionRequest(action: DeviceToolchainAction): {
       return { path: 'toolchain/update', body: { tool: action.tool } };
     case 'start-hub':
       return { path: 'toolchain/hub/start', body: {} };
+    case 'install-ffmpeg':
+      return { path: 'toolchain/ffmpeg', body: { consent: true } };
   }
 }
 
@@ -274,4 +280,39 @@ export function useRunningAvds(
     enabled: sorted.length > 0,
     retry: false,
   });
+}
+
+export function useDeviceAccessProposal(scope: ApiRequestScope, id: string) {
+  const client = useQueryClient();
+  const key = ['device-access-proposal', scope.apiBase, scope.authorityKey, id];
+  const url = `${scope.apiBase}/api/mobile-devices/toolchain/agent-access-proposals/${encodeURIComponent(id)}`;
+  const proposal = useQuery<DeviceAccessProposal, DeviceToolchainRequestError>({
+    queryKey: key,
+    queryFn: async ({ signal }) =>
+      data<DeviceAccessProposal>(
+        await getJson(url, { requestScope: scope, signal }),
+      ),
+    refetchInterval: (query) =>
+      query.state.data?.state === 'pending' ? 3000 : false,
+    retry: false,
+  });
+  const decision = useMutation({
+    mutationFn: async (action: 'approve' | 'decline') =>
+      data<DeviceAccessProposal>(
+        await mutateJson(
+          url,
+          'POST',
+          { requestScope: scope },
+          { decision: action },
+        ),
+      ),
+    onSuccess: (settled) => {
+      client.setQueryData(key, settled);
+      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({
+        queryKey: deviceToolchainStatusKey(scope),
+      });
+    },
+  });
+  return { proposal, decision };
 }

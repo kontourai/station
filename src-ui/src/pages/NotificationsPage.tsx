@@ -8,20 +8,27 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AttentionSection } from '../components/attention/AttentionSection';
+import {
+  attentionDoneKey,
+  offerAttentionMarkedDone,
+} from '../components/attention/markAttentionDone';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { NotificationSection } from '../components/notifications/NotificationSection';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
+import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
-  describeReadFailure,
+  describeReadFailureDetail,
   Empty,
   ErrorState,
+  readFailureRetryable,
   SkeletonList,
 } from '../components/state';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
+import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
 import {
   attentionKindLabel,
   countPendingAttention,
@@ -67,7 +74,6 @@ import {
  */
 const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
 
-const attentionDoneKey = (id: string) => `inbox-attention:${id}`;
 const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
 
 export function NotificationsPage() {
@@ -90,14 +96,27 @@ export function NotificationsPage() {
     () => filterNotificationHistory(inbox.items, inbox.notifications, filters),
     [filters, inbox.items, inbox.notifications],
   );
+  // One failed run is one row: the failed-Session item stands for its
+  // thread's failed-turn notification whether it is still pending or was
+  // already marked done, so the notification never comes back on its own.
+  const pairs = useMemo(
+    () => failedTurnPairs(inbox.items, inbox.notifications),
+    [inbox.items, inbox.notifications],
+  );
+  const paired = useMemo(() => new Set([...pairs.values()].flat()), [pairs]);
+  // A chip is offered only for rows the page lists. A failed run's
+  // notification is folded into its Session row, so a chip for it would lead
+  // to a filter that matches nothing ("0 of 1").
   const categories = useMemo(
     () =>
       notificationHistoryCategories(
         inbox.items,
-        inbox.notifications,
+        inbox.notifications.filter(
+          (notification) => !paired.has(notification.id),
+        ),
         filters.categories,
       ),
-    [filters.categories, inbox.items, inbox.notifications],
+    [filters.categories, inbox.items, inbox.notifications, paired],
   );
   const filtersActive = hasNotificationHistoryFilters(filters);
   const exactApproval = useMemo(
@@ -148,17 +167,9 @@ export function NotificationsPage() {
     );
   }, [exactApproval, exactPairing, filtered.items, markingDone]);
   // The heading's count leaves out rows hidden behind a pending Undo, so it
-  // never counts a row the list no longer shows. The bell keeps the server's
-  // number until the write lands (slice 4.15 owns the bell).
-  const markingDoneCount = useMemo(
-    () =>
-      countPendingAttention(
-        pendingAttentionItems(inbox.items).filter((item) =>
-          markingDone.has(attentionDoneKey(item.id)),
-        ),
-      ),
-    [inbox.items, markingDone],
-  );
+  // never counts a row the list no longer shows. It is the bell badge's number
+  // too: both read `useAttentionPendingTotal`.
+  const pendingTotal = useAttentionPendingTotal(inbox);
   const dismissibleItems = attentionItems.filter(
     isAcknowledgeableAttentionItem,
   );
@@ -179,14 +190,6 @@ export function NotificationsPage() {
         : [],
     [filtered.notifications, snooze.enabled],
   );
-  // One failed run is one row: the failed-Session item stands for its
-  // thread's failed-turn notification whether it is still pending or was
-  // already marked done, so the notification never comes back on its own.
-  const pairs = useMemo(
-    () => failedTurnPairs(inbox.items, inbox.notifications),
-    [inbox.items, inbox.notifications],
-  );
-  const paired = useMemo(() => new Set([...pairs.values()].flat()), [pairs]);
   const activityTotal = inbox.notifications.filter(
     (notification) =>
       !paired.has(notification.id) &&
@@ -220,29 +223,14 @@ export function NotificationsPage() {
       queryClient.invalidateQueries({ queryKey: ['attention'] }),
       queryClient.invalidateQueries({ queryKey: ['notifications'] }),
     ]);
-  /**
-   * Mark done on this page holds its write behind the notice's Undo (and
-   * ⌘Z): the server cannot take back an acknowledgement or a notification
-   * dismissal, so Undo cancels the write before it happens instead.
-   */
   const markAttentionDone = (item: AttentionItem) => {
-    const pairedIds = pairs.get(item.id) ?? [];
     const base = apiBase;
-    offerUndoableAction({
-      key: attentionDoneKey(item.id),
-      message: 'Marked done',
-      restoredMessage: 'Reopened',
-      failureMessage: "Couldn't mark it done.",
+    offerAttentionMarkedDone({
+      item,
+      pairedIds: pairs.get(item.id) ?? [],
+      apiBase: base,
       isCurrent: () => currentApiBase.current === base,
-      commit: async () => {
-        await Promise.all([
-          item.kind === 'approval'
-            ? dismissNotification(item.source.notificationId)
-            : acknowledgeAttentionItem(item.id, base),
-          ...pairedIds.map((id) => dismissNotification(id)),
-        ]);
-        await refresh();
-      },
+      refresh,
     });
   };
   const markNotificationDone = (id: string) => {
@@ -368,12 +356,12 @@ export function NotificationsPage() {
           }
         />
         <ErrorState
-          title="Unable to load notifications"
-          description={describeReadFailure(loadError)}
-          action={
-            <Button size="sm" onClick={() => void inbox.retry()}>
-              Retry
-            </Button>
+          title="Couldn't load notifications"
+          description={describeReadFailureDetail(loadError)}
+          onRetry={
+            readFailureRetryable(loadError)
+              ? () => void inbox.retry()
+              : undefined
           }
         />
         <RecentAppMessages />
@@ -431,8 +419,14 @@ export function NotificationsPage() {
             />
             <AttentionSection
               items={attentionItems}
-              pendingTotal={Math.max(0, inbox.pendingCount - markingDoneCount)}
+              pendingTotal={pendingTotal}
               pendingVisible={countPendingAttention(attentionItems)}
+              pendingPairingCount={
+                inbox.items.filter(
+                  (item) =>
+                    item.kind === 'device-pairing' && item.viewerCanDecide,
+                ).length
+              }
               filtered={filtersActive}
               focusedApprovalId={approvalTarget || undefined}
               focusedPairingRequestId={pairingTarget || undefined}
@@ -638,18 +632,10 @@ function SnoozedSection({
   unsnoozingItemId?: string;
 }) {
   return (
-    <section
-      className="notifications-page__section"
-      aria-labelledby="notifications-snoozed-heading"
+    <PageSection
+      region
+      title={`Snoozed (${items.length + notifications.length})`}
     >
-      <div className="notifications-page__section-heading">
-        <h2
-          id="notifications-snoozed-heading"
-          className="notifications-page__section-title"
-        >
-          Snoozed ({items.length + notifications.length})
-        </h2>
-      </div>
       <ul className="notifications-page__snoozed">
         {items.map((item) => (
           <li key={item.id} className="notifications-page__snoozed-row">
@@ -690,7 +676,7 @@ function SnoozedSection({
           </li>
         ))}
       </ul>
-    </section>
+    </PageSection>
   );
 }
 

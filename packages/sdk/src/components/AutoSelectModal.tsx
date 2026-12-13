@@ -1,4 +1,6 @@
+import { Empty, Skeleton } from '@kontourai/ui/react';
 import React, { type ReactNode, useEffect, useState } from 'react';
+import { ActionControl } from './ActionControl';
 import './AutoSelectModal.css';
 import { useDialogFocusTrap } from './useDialogFocusTrap';
 import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
@@ -64,14 +66,16 @@ export function AutoSelectModal<T = any>({
     }
   }, [isOpen]);
 
-  const filteredItems = items.filter((item) => {
-    const searchLower = search.toLowerCase();
-    return (
-      item.title.toLowerCase().includes(searchLower) ||
-      item.subtitle?.toLowerCase().includes(searchLower) ||
-      item.description?.toLowerCase().includes(searchLower)
-    );
-  });
+  // One normalized query serves both matching and which empty state shows, so
+  // a search of only spaces is no search: every item matches and the source's
+  // own empty message can never stand in for "nothing matches".
+  const query = search.trim().toLowerCase();
+  const filteredItems = items.filter(
+    (item) =>
+      item.title.toLowerCase().includes(query) ||
+      item.subtitle?.toLowerCase().includes(query) ||
+      item.description?.toLowerCase().includes(query),
+  );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -128,11 +132,10 @@ export function AutoSelectModal<T = any>({
 
         <div className="auto-select-modal__content">
           {loading ? (
-            // A non-verbal wait: skeleton rows hold the list's shape instead
-            // of a bespoke "Loading..." sentence (the SHELL-13 rule; the SDK
-            // cannot import src-ui's Skeleton, so it ships the same shape in
-            // its own CSS). The accessible name carries the wait for screen
-            // readers without printing a wait sentence on screen.
+            // A non-verbal wait: kit skeleton rows hold the list's shape instead
+            // of a bespoke "Loading..." sentence (the SHELL-13 rule). The
+            // accessible name carries the wait for screen readers without
+            // printing a wait sentence on screen.
             <div
               className="auto-select-modal__loading"
               role="status"
@@ -140,17 +143,46 @@ export function AutoSelectModal<T = any>({
             >
               {Array.from({ length: 4 }, (_, i) => (
                 <div className="auto-select-modal__skeleton-row" key={i}>
-                  <span className="auto-select-modal__skeleton-icon" />
+                  <Skeleton
+                    variant="circle"
+                    className="auto-select-modal__skeleton-icon"
+                  />
                   <span className="auto-select-modal__skeleton-lines">
-                    <span className="auto-select-modal__skeleton-line" />
-                    <span className="auto-select-modal__skeleton-line auto-select-modal__skeleton-line--short" />
+                    <Skeleton variant="line" />
+                    <Skeleton
+                      variant="line"
+                      className="auto-select-modal__skeleton-line--short"
+                    />
                   </span>
                 </div>
               ))}
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="auto-select-modal__status" role="status">
-              {emptyMessage}
+            // Two different facts. A source with nothing in it keeps the
+            // caller's own message; a search that matched nothing in a source
+            // that has items says so and offers the way back.
+            <div role="status">
+              {items.length > 0 && query ? (
+                <Empty
+                  variant="compact"
+                  label="Nothing matches this search"
+                  action={
+                    <ActionControl
+                      variant="ghost"
+                      tone="link"
+                      size="sm"
+                      onClick={() => {
+                        setSearch('');
+                        setSelectedIndex(0);
+                      }}
+                    >
+                      Clear search
+                    </ActionControl>
+                  }
+                />
+              ) : (
+                <Empty variant="compact" label={emptyMessage} />
+              )}
             </div>
           ) : (
             filteredItems.map((item, idx) => (

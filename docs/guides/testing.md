@@ -183,7 +183,7 @@ Use this route for weak-test cleanup, fixture repairs, and performance work. The
 | User interaction policy | `npm run test:fixtures:check` | Detects known source patterns that bypass Playwright actionability. The `test:fixtures:guard` command runs this check plus its known-bad, fixture, recovery, and profile-schema tests inside `verification:policy:gate` and therefore `ci:fast`. |
 | Test temp directories | `src-server/__test-utils__/temp-dirs.ts`, `npm run test-temp-dir:ratchet` | `trackTempDirs()` removes each directory in an after-hook, so a failing test does not leak it into the shared temp dir. The ratchet holds raw `mkdtemp` calls per test file at its baseline inside `verification:policy:gate`; lower a row with `--update` after migrating a file. |
 | Critical assertion strength | `npm run test:mutation:smoke` | Baseline green, known injected defect caught by the named assertion, source restored, restored green. |
-| Journey diagnosis | `npm run test:journeys:profile -- --samples=3` | Raw browser CPU/heap profiles, React commit counts, DOM mutations, storage calls, long tasks, and timings on five actual journeys. No uncalibrated latency threshold. |
+| Journey diagnosis | `npm run test:journeys:profile -- --samples=3` | Raw browser CPU/heap profiles, React commit counts, DOM mutations, storage calls, long tasks, and timings on registered user-journey phases. No uncalibrated latency threshold. |
 
 ### Authoring fixtures
 
@@ -237,19 +237,50 @@ The syntax checker has deliberate limits: it recognizes the listed AST shapes, n
 
 ### Profiling
 
+Home history profiles pin the fixture epoch and the browser's `Date.now()` and
+zero-argument `Date` behavior so the recent and mixed-age corpora do not age
+between samples. Explicit date arguments, native performance clocks and timers
+remain unchanged; this cohort does not qualify clock progression or expiry.
+The path attachments `home-initial-authority-corpus.json` and
+`home-refreshed-authority-corpus.json` retain the four selected successful
+response payloads. `home-refresh-request-timing.json` separately retains their
+request start times, the real click time, and native document time origins and
+URLs before and after refresh. Its `completedAt` is observed after corpus
+attachment, not the profiler endpoint or refresh latency. These are selected
+responses, not a complete request census. Timing metadata adds runner-side work;
+compare only matched instrumentation and establish a fresh baseline when it
+changes. Corpus files exclude that metadata so payload equality is independently
+checkable across widths and repeats.
+
+UI-only captures accept `--trace=off`, `--trace=on`, or `--trace=retain-on-failure`; the default remains `retain-on-failure`. For example, use `npm run test:journeys:profile -- --ui-only --group=long-transcript-stream --samples=3 --trace=off` to measure without Playwright action snapshots. Ordinary E2E diagnostics are unchanged. Receipts record the effective Playwright trace mode and version, rather than echoing a requested environment setting. Summaries reject mixed trace modes for a journey; historical receipts without the mode remain `unknown`, not implicitly `off`. Compare matched workloads and instrumentation modes. A reduction caused by disabling profiler snapshots measures observer overhead, not an application improvement.
+
 Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-dirty` is an explicit diagnostic escape hatch; it cannot produce a clean-revision observation. The command uses the canonical isolated E2E lifecycle and writes a fresh `.kontourai/journey-profiles/<run>/` directory. Never reuse a summary from another revision or hardware/build mode as current evidence.
 
-The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, and desktop files/task-context/editor navigation beside usable chat. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
+The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, multiline reply typing and clearing over a 400-turn transcript, and desktop files/task-context/editor navigation beside usable chat. Home navigation and subsequent composer typing have separate profiles. The initial Home phase awaits the four parsed session, Task, conversation-inventory and supported remote-session responses inside its measured callback, then checks the visible form and history row; its workload records `authoritativeReads: 4`. This includes those responses, not universal downstream quiescence. Establish a fresh baseline rather than comparing it with historical initial-load captures that could end before all four responses arrived. Reply typing retains the existing frame-by-frame transcript-bottom and composer-seam assertions, 4x CPU throttle, video, and layout tracing. Do not compare that workload directly with unthrottled Home typing. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
+
+The long-transcript and conversation-switch profiles opt into a quiet, open legacy `/events` feed. An empty-data `ping` on the orchestration stream must show Catching up before `orchestration:caughtUp` clears recovery through the production event parser. Both measured phases start after reconnecting, catching-up, unavailable and restored status pills disappear; switching checks settlement at each destination. Streaming also requires the rendered Working status before the first content delta. Receipts record `caughtUpMarkers: 1` and `keepaliveFrames: 1`; establish a fresh baseline rather than comparing these workloads with historical reconnect/catch-up captures. These are settled checkpoints, not proof of uninterrupted health between them. The fixture does not qualify real-server replay, multiplexed transport or reconnect behavior. Explicit outage scenarios keep their own recovery fixtures.
+
+Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
+
+The separate `home-history-mixed-age` group runs the same Home journey with four minute-spaced recent sessions and 996 sessions aged eight to ninety days. Each generated session starts before its last update. The journey checks a visible aged row's date label; its six phase IDs append `-mixed-age`, and receipts record the aged-session count and maximum age. The original recent-history group remains unchanged. Use the same committed fixture on both sides of a comparison; do not compare these timings with recent-only history or interpret a date-heavy workload gain as an application-wide improvement.
 
 For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycle, use `npm run test:journeys:profile -- --ui-only --samples=3`. This opt-in lane builds the production UI with source maps, enforces its bundle budget, and owns its preview and Playwright process trees through the platform ownership primitive. It uses a free loopback port, fresh browser fixture credentials, one browser worker, and no retries. It does not start a Station server or use a real account. Unknown fixture requests still fail, and cleanup must settle before a summary is written. Receipts label this lane `fixture-backed-ui-only`, retain the source diff digest, viewport and browser device characteristics, and cannot qualify real-server latency, authentication, physical mobile, or native shells. The existing mobile journeys use mobile-width desktop Chromium, not phone hardware or mobile CPU/network emulation. Three repeats support a diagnostic median, not a p95/p99 claim.
 
-To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts` or `--spec=tests/mobile-chat-composer.spec.ts`. To isolate a workload group, use `--group=home-history` (both Home widths), `--group=long-transcript-stream` (transcript and conversation switching), or `--group=desktop-workspace`. The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
+Inbox refresh has its own group, `--group=inbox-refresh`, in `tests/chat-dock-inbox-open.spec.ts`. Its desktop and mobile-width phases (`inbox-refresh` and `inbox-refresh-mobile`) use 64 session rows and an open, writable stored conversation. The fixture keeps session identities, timestamps and ordering fixed while changing one non-retained title; rendered row identity and ordering are not independently asserted. Initial reads, draft entry, list expansion, nonzero list scrolling and opening the actions menu precede the measured phase. **Refresh chats** must issue successful post-click session, Task, conversation-inventory and supported remote-session reads, display the changed title, return focus to the actions trigger and retain the list's final scroll position within 2px. After the phase, mobile returns to the reader; both widths check the same URL, draft and answer position. This does not prove transient frame stability, a scrolled-away transcript, failure recovery, pull-to-refresh or backend latency.
+
+To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), or `--group=desktop-workspace`. The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
 
 Long-task records are drained at the browser-clock snapshots and filtered to the recorded interval. Their scope is the final document: a navigation resets the start boundary to that document's time origin and does not retain outgoing-document tasks. Metric endpoints exclude profiler startup and teardown; raw CPU/allocation sampling still has instrumentation overhead.
 
+The UI-only lane runs Chromium. Its 50ms long-task detection boundary is distinct from the exposed duration: [Chromium 158.0.8127.18 coarsens the endpoint timestamps before truncating their difference to whole milliseconds](https://github.com/chromium/chromium/blob/158.0.8127.18/third_party/blink/renderer/core/timing/performance.cc#L822-L841), so a qualifying task can report 49ms. Receipt validation accepts integer durations of at least 49ms, preserves the reported values and keeps blocking time at `max(0, duration - 50)`. A 49ms entry counts as an observed long task but contributes zero blocking time above 50ms. Phase bounds and aggregate consistency remain strict. This is a Chromium capture contract, not a cross-browser timing tolerance or independent authentication of the recorded browser version.
+
+Each phase retains `hostObservation` from the Playwright runner host: CPU count (`null` when unavailable), total memory, and samples at phase entry, nominal one-second intervals, and phase exit. Samples contain monotonic offsets, free memory, host-wide busy percentage from deltas of Node's reported CPU ticks, and Unix 1/5/15-minute load averages. The first CPU percentage is `null`, as are unavailable CPU deltas; Windows load averages are `null`, not an idle reading. Short phases may have only the two boundary samples, and a delayed timer can leave longer gaps. Host sampling has its own runner-clock boundaries: elapsed timing includes initialization but ends before the final synchronous sample; browser endpoint reads follow that sample. Its overhead is not calibrated. These observations include Station, the browser, profiling overhead and unrelated host work; they do not identify competing processes, I/O wait, container CPU quotas, physical-phone load or a cause for a timing change. Inspect the retained context and same-source repeatability controls before interpreting small gains. No automatic contention threshold or performance verdict is applied. Compare only captures with the same instrumentation.
+
+Each journey receipt also retains `inputTiming`: browser Event Timing records with a positive interaction ID, filtered to the same final-document interval. Observation starts before the app loads and requests a 16 ms duration threshold. Raw records contain only event names, browser-clock times, durations and interaction IDs, not keys, text or element selectors. Durations are browser-rounded and threshold-censored: unreported events are not zero-latency input. `supported: false` means observation is unavailable; a supported empty capture still has `worstObservedInteractionMs: null`. Event counts and distinct observed interaction counts differ because several events can belong to one interaction. The worst observed duration is not field INP or a per-keystroke census. Separate keyboard records from the initial focus click when assessing typing, and compare only captures with the same instrumentation.
+
 Per-journey files describe the measured phase; only a completed wrapper summary means every selected test, including fixture teardown, succeeded. Profiles retain `.cpuprofile`, `.heapprofile`, per-journey JSON, source maps when emitted by the opt-in build, and a median summary. Inspect before choosing a fix. Preserve the real journey's assertions, then compare the same workload after the change. A counter can become a regression assertion when it represents a deterministic contract, such as one store read per request. Do not turn a noisy single-host timing into a blocking gate merely because a cleanup improved one sample.
 
-The initial web/UI hill-climb target is a 25% reduction in median scripting and a 20% reduction in median journey elapsed time, with no initial bundle growth against a fresh matched baseline. Compare alternating baseline/candidate runs on the same host, production build mode, corpus, viewport and measurement interval; reject a candidate without a useful measured gain. These are improvement goals, not achieved release budgets. Preserve immediate composer input, draft/focus retention, canonical navigation intent, touch targets and reader position. Measure input-to-paint separately: Home readiness timings and post-measurement typing assertions do not establish interaction latency. A failed transcript, conversation or workspace journey leaves the application-wide baseline incomplete even when Home passes; physical phones and native shells require their own evidence.
+The initial web/UI hill-climb target is a 25% reduction in median scripting and a 20% reduction in median journey elapsed time, with no initial bundle growth against a fresh matched baseline. Compare alternating baseline/candidate runs on the same host, production build mode, corpus, viewport and measurement interval; reject a candidate without a useful measured gain. These are improvement goals, not achieved release budgets. Preserve immediate composer input, draft/focus retention, canonical navigation intent, touch targets and reader position. Measure input-to-paint separately: readiness timings and typing-journey elapsed time do not establish per-key interaction latency. Typing elapsed includes Playwright transport, intentional key delays, stability waits, assertions, and profiling overhead. A failed transcript, conversation or workspace journey leaves the application-wide baseline incomplete even when Home passes; physical phones and native shells require their own evidence.
 
 ### Real-server performance scenario
 
@@ -268,6 +299,70 @@ The runner validates the authenticated Home `/api/boot` sections, session detail
 accepting their timings. Missing data or a failed request fails the scenario;
 there are no pass/fail latency thresholds. This measures server HTTP reads,
 not browser rendering or engine invocation.
+
+For a populated home, run `npm run perf:server-scenario -- --busy` (#6305).
+It adds 500 completed turns to each of 120 other sessions. The seed verifies
+251,000 events across the same 1,000 sessions, including each session start.
+In `fixture`, `events` counts the primary history and `totalEvents` covers the home.
+After the usual phases, `concurrentReads` runs 120 rounds. Each starts a
+20-turn window for the next populated session and a public handshake, adding
+a session list read every tenth round starting with the first. A round waits
+for all its responses. The runner checks the latest completed turn and the
+handshake contract and Station identity. A failure invalidates the run.
+
+Compare `readCounters.beforeIdle` with `afterIdle` and `beforeConcurrent` with
+`afterConcurrent`. Subtract the earlier totals for each purpose to find reads,
+thread-scoped reads, build time, refolded and reused projections, and refreshed
+and reused counts. A missing purpose has had no reads. Maximums are cumulative.
+The samples use the serving worker’s diagnostics outside the timed phases.
+Only numeric read counters enter the receipt. `seedMs` times the fixture writer,
+which groups text events in batches of up to 200 and writes attachments separately.
+
+Read `concurrentReads.handshakeMs` for the sample count, nearest-rank p50 and
+p99, and maximum round-trip time. The phase's `latencyMs` covers the entire
+batch. Client JSON parsing and scheduling can affect those observations.
+Compare them with the serving process's event-loop delay.
+
+The `streaming` phase repeats those requests while a separate EventStore
+connection commits one text delta per round to the primary session. Each round
+waits for its write. The final HTTP window must contain the start, all 120
+deltas in order and the completion. Compare `afterConcurrent` with
+`afterStreaming` for the read costs as the history grows. This controlled
+writer exercises SQLite and serving-worker freshness. Live engine dispatch,
+event delivery to subscribers and browser interactions need separate evidence.
+
+For each phase, `eventLoopDelayMs.stallsOverOneSecond` counts gaps longer than
+one second between 10 ms probe ticks, including the gap to sampling.
+`stallsPerHour` is null until that phase has an hour of observations. For a
+completed phase at or above an hour, the runner divides the count by the
+actual observed hours (`elapsedMs / 3600000`).
+
+To observe an hour of concurrent streaming, use a quiet host.
+
+```sh
+npm run perf:server-scenario -- --busy --stream-seconds=3600
+```
+
+Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
+read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
+these flags idle lasts 60 seconds and streaming ends after the original batch.
+
+`--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
+The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
+continuous serving-worker probe across successive 120-round batches. Each
+batch starts a new writer and a distinct turn. It checks every committed
+delta through the HTTP window before accepting the batch, finishing the
+last batch even if it crosses the requested duration. The observation includes
+writer setup, final reads and probe settlement. Existing request, probe and
+writer deadlines still apply. Compare the pooled `handshakeMs.p99` with the
+target below 1,000 ms (#5739). For each purpose, subtract `afterStreaming`
+from `afterSustained` and divide the read delta by elapsed seconds to get
+reads per second. Compare reuse and refresh deltas over the same interval.
+
+Check `outcome` first. A failed request or incomplete batch fails the run.
+`sustained` records the requested duration, the last verified `observedMs`,
+`completedBatches` and any `pendingBatch`. Retain failed receipts and report
+missing time separately. Only completed runs supply qualification evidence.
 
 Receipts and bounded server logs land under
 `.kontourai/server-scenario/<exact-source-SHA>/<run-id>/`. A receipt records the
@@ -565,6 +660,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ecosystem-packaging.yml`](../../.github/workflows/ecosystem-packaging.yml) | Ecosystem packaging dry-run | **PR: Ecosystem packaging** | reused by `Delivery validation`; manual dispatch. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
+| [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
 | [`gallery-pr-check.yml`](../../.github/workflows/gallery-pr-check.yml) | Gallery PR check | **PR: Gallery** | PR events, capturing the head merged into the current base (capture skipped for drafts and the release PR); merge queue (capture skipped). |
 | [`install-smoke.yml`](../../.github/workflows/install-smoke.yml) | Portable Install Smoke | **PR: Install smoke** | reused by `Delivery validation`; manual dispatch. |
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
@@ -1059,6 +1155,18 @@ cannot adopt the switch by itself: a `skipped` required check passes, so the
 source policy must also hold the head until that check has run (see the
 decision script's header).
 
+The browser step also defers PRs confined to docs, changesets and UI or
+shared test sources. Its base-controlled classifier defaults to running.
+The merge group runs the full smoke before it can pass.
+
+On merge groups alone, a failed shard stops its matrix siblings. Before
+running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
+checks the public jobs API once. A completed failure of first paint, the
+diff, the plan or statics on this run, attempt and commit stops the job
+with an error. Inspect that original failure first. An unavailable result
+continues verification. A stopped job cannot supply a passing receipt.
+Independent workflows keep their own verdicts.
+
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
 reconciles that result for the newest applicable exact-head source run, keeping
@@ -1074,8 +1182,14 @@ jobs and five affected-test shard jobs run across all PRs. Statics use three
 buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
 7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
 last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
-PR's shards never share a bucket and every plan's first shard spreads across all
-five; larger plans retain every shard. The release-bot PR (head
+PR's shards 1 to 4 never share a bucket and every plan's first shard spreads across all
+five; a larger plan's legs 5 to 16 continue the same ring through those five
+buckets, so PR source shard work stays within five running shared slots whatever
+the plan size. A queued leg waits as pending (`queue: max`), but GitHub bounds
+that queue at 100 pending jobs per concurrency group and cancels any additional
+job once it is full; legs 5 and up can share a bucket with an earlier leg of
+the same PR. The
+release-bot PR (head
 `changeset-release/main` from this repository, opened by
 `station-automation[bot]`) is re-pushed whenever a main push changes what it
 releases, and also on a conflict, unreadable state, a dirty checkout or a probe
@@ -1211,6 +1325,51 @@ needs seconds must name the contract no cheaper layer proves; prefer splitting
 by owner boundary over widening a slow file. Weighted capacity planning and
 the resource manifest stay the scheduling authority — this disclosure is
 review evidence, not a separate budget system.
+
+### Source size ratchet
+
+Run `npm run source-size:ratchet` from the repository root. The
+pre-push static gate runs it for changes to either source tree or to the
+gate itself. `gate:ui-contracts` also runs it as part of `verify:static`.
+
+The ratchet counts physical lines in tracked JavaScript, TypeScript and
+stylesheets under `src-ui/src` and `src-server`, excluding tests, fixtures and
+generated sources. It uses the TypeScript syntax tree to measure declarations,
+methods, and callbacks, including nested functions. The default ceilings are
+1,000 lines per file and 700 per function. Larger sources have individual
+ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
+
+- **Advisory (`"enforced": false`).** Overages appear in the logs and the
+  build continues, including for PRs already armed when the ratchet lands.
+  `npm run source-size:ratchet -- --update` records current sizes, including
+  increases.
+- **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
+  a large file or function, run the same update command to lower its ceiling
+  or drop its entry if it fits the default. If a necessary edit adds lines
+  to a file at its ceiling, remove or extract at least as many lines. An
+  extraction into newly written code still uses the default ceilings.
+  The gate compares proposed ceilings with the common ancestor of the branch
+  and `origin/main` once that ancestor has enforcement enabled. A branch
+  must keep enforcement enabled and merge `origin/main` if it predates the
+  switch. A `Baseline` row identifies the setting or ceiling to fix in
+  the baseline JSON.
+  If the log says the comparison was skipped, fetch `origin/main` and
+  enough history to resolve the common ancestor.
+
+Stage file renames and moved code so Git and the scanner can see their new
+paths. A Git-detected rename carries the file ceiling over. When a recorded
+function disappears from its original scope, a unique same-scope match above
+700 lines can inherit its ceiling. A newly added file can use its largest
+transferred function ceiling if that exceeds 1,000 lines. The whole file,
+including imports and other code, must fit within that ceiling. The source
+file gives up the transferred lines, down to the 1,000-line default. Run
+the update command to record the new paths and measured sizes.
+
+The owner enables enforcement in a follow-up PR when the queue is ready.
+Merge current `origin/main`, run the update command while still in advisory
+mode, set `"enforced": true`, and commit both changes together. Run the
+ratchet again to verify the refreshed snapshot. The advisory base allows
+that refresh, and subsequent branches inherit shrink-only ceilings.
 
 ### Pre-push orchestration transfer gate
 
@@ -1448,8 +1607,12 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every pull request and every synthesized merge-queue candidate runs that
-bounded floor as the stable
+Every synthesized merge-queue candidate runs that bounded floor. On ready
+PRs, the base classifier can defer the duplicate Windows work for changes
+confined to docs, changesets and TypeScript or CSS in UI components, views
+and UI tests. This requires both a negative Windows classification and a
+negative Rust classification. Unknown inputs run the floor. The stable job
+still reports the
 `Windows PR portable floor` check. Its workflow is read from the protected base
 through `pull_request_target`, checks out the exact candidate repository and
 SHA, and executes on an ephemeral GitHub-hosted Windows runner with read-only
@@ -1505,11 +1668,11 @@ validated exact coordinator, target, and guard PID/start identities; a wrapper
 start that was not already known remains `null`. Environment, arguments, command
 paths, and raw unredacted output are outside this diagnostic. The record locates
 the missing proof barrier; it does not claim the underlying Windows failure is
-fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) accepts
-an observed wrapper `exit` after Job settlement, or its existing `close`
-observation. Windows can emit `exit` without
-`close` after IPC disconnect. Wrapper exit alone never proves Job settlement or
-output completion; the command's guard, EOF and drain barriers still apply.
+fixed. The [owned-command runner](../../scripts/lib/owned-process.mjs) observes
+wrapper exit even when Windows omits `close` or `disconnect`. It gives pending
+IPC delivery a bounded window after exit and reports a command failure if the
+launcher provides no result. Job settlement still requires proof from the
+guard and output barriers or an explicit abort acknowledgement.
 
 ### Unified usability feedback
 
@@ -1652,15 +1815,18 @@ Chromium on the measured host already rasterizes through software
 SwiftShader/Vulkan by default. What had been diagnosed as residual
 sub-pixel rasterization jitter (station#4464) turned out, on closer
 inspection of the diff images, to be a genuine content race instead: the
-Customize list's counts and dots (`useIntegrationsQuery` /
-`GET /integrations`, `useGlobalKnowledgeStatusQuery` /
-`GET /api/knowledge/status`, `useSkillsQuery` / `GET /api/system/skills`) can
+Customize list's counts (`useIntegrationsQuery` /
+`GET /integrations`, `useSkillsQuery` / `GET /api/system/skills`) and the
+summaries on the landing, Providers and Knowledge screens
+(`useGlobalKnowledgeStatusQuery` / `GET /api/knowledge/status`) can
 still be mid-fetch when any of the Customize screens is shot, because TanStack Query's default
 `staleTime: 0` re-fetches on every fresh mount rather than trusting an
 earlier screen's cached value. `armConnectionsHubBadgeSettle` in
 `tests/screenshots.spec.ts` arms a `page.waitForResponse` for those endpoints
 before each of those screens' `page.goto` and awaits it before the
-shot. With both fixes in place, repeated full captures compared bit-for-bit
+shot. A screen waits for the knowledge status only when it reads it (the landing,
+Providers, Knowledge and the phone landing); Engines and Tools do not, and waiting for a
+response a screen never makes would pay the whole 15s on every run. With both fixes in place, repeated full captures compared bit-for-bit
 identical across every screen, including `motion-reduced-notification`
 (previously the one hand-marked `volatile: true` exception) — its
 `volatile` marker has been removed.
@@ -1745,9 +1911,12 @@ committing a new baseline until the change is intentional.
 #### Where the gate runs, and which renderer the baseline is bound to
 
 The gallery-wide system-status handler preserves the live status response and
-replaces only the displayed hostname with `Gallery host`. This keeps a Docker
-container's random name out of exact-pixel references without changing readiness
-or device locality. Screen-specific status fixtures retain their declared scenarios. The conversation
+replaces only the displayed names: the hostname with `Gallery host`, and the
+Station's reported `stationName` with the seeded connection's name, `Station E2E`.
+The Station chip, the Station page and the Connect dialog show the reported name
+ahead of the label the browser saved, so leaving it alone would show the
+container's hostname. This keeps a Docker container's random name out of
+exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
 resync scenarios retain their route fixtures through the screenshot and recovery
 checks, then release them in per-screen cleanup. Unregistering those routes in
 `afterGoto` lets live polling replace the asserted state before it is photographed.
@@ -1891,8 +2060,16 @@ Gallery check. Never refresh from a broken capture or a different renderer.
 The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
-complete is reported separately and must not be re-baselined. The check compares
-each composed PR against the composed baseline; landings that compose after a
+complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
+of screens loading the changed UI components and styles using the
+`gate:for` import graph. Capture, comparison and product assertions share
+the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
+selection, a failed selector and the `full-checks` label use all screens.
+A targeted failure stays red because main attribution requires a complete
+capture. Nightly captures all screens. A computed import the graph cannot
+follow can leave an affected screen out until Nightly.
+
+The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
 `main`. Exact pixels are advisory visual evidence, not a required exact-pixel merge gate;
 the product assertions below fail the job. Read the live `main` ruleset: when Gallery is absent from required contexts,
@@ -1914,9 +2091,13 @@ Two consequences worth stating plainly:
   `vX.Y.Z-noble` tag alone.
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
-  **version** in the image reference equals the `@playwright/test` version
-  resolved in `pnpm-lock.yaml` (the lockfile, not the caret range in
-  `package.json`, so a resolved minor bump cannot slip past). The local test
+  **version** in every Playwright image reference under `.github/workflows/`
+  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  equals the `@playwright/test` and `playwright-core` version resolved in
+  `pnpm-lock.yaml` (the lockfile, not the caret range in
+  `package.json`, so a resolved minor bump cannot slip past). A dependency bump
+  that leaves either image behind fails that test, instead of failing every PR
+  Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
   config against their content digests. That registry check is separate from
@@ -2525,8 +2706,10 @@ whole test run.
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
-  minutes) the check fails with exit status 1 and names the holders. It never
-  passes without running.
+  minutes) the slot runner exits with status 1 and names the holders. For a
+  slotted pre-push step, the hook reports an infrastructure failure, prints
+  the reproduction command, and refuses the push. A check that reaches a
+  finding prints its own guidance and also refuses the push.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim
@@ -3250,10 +3433,25 @@ npm run test:focused -- src-ui/src/__tests__/resolve-home-surface.test.ts src-ui
 retry, and stale persisted-project behavior without an automatic redirect.
 `tests/task-first-home.spec.ts` owns the deterministic returning-task and empty
 action hierarchy, concrete agent/model identity, Advanced disclosure, and the
-Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey. Keep mocked
+Pixel 7 (`412x915`) off-canvas/overflow/touch-target journey.
+The same spec owns cold Help chunk failure, visible Retry, recovered prompts
+and Project-scoped launch at 1280 and 390 pixels in both themes. Those outage
+cases block service workers so request interception reaches the chunk; they
+do not qualify service-worker offline recovery. Their screenshots are capture
+artifacts, not visual-baseline comparisons. Keep mocked
 fixtures shaped like the real project and orchestration read models; do not
 invent a resumable URL for an orchestration row that Station can only open via
 Sessions.
+
+`tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
+at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
+`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+cases require actual local Arial. A host without that font skips them; those
+skips establish no font qualification. Windows qualification requires all six
+cases to execute without skips. Closed-sheet Home geometry, draft/focus,
+mobile touch targets and model-picker opening/closing are checked before and
+after the real DM Sans font loads; this does not establish model persistence,
+physical-phone behavior, field CLS or input-to-paint latency.
 
 ### Lane-scoping greps must cover routes AND labels
 
@@ -3300,7 +3498,7 @@ Recommended lane types:
    - prefer temp fixtures or temp plugins
 
 3. **Onboarding e2e**
-   - prove setup launcher, doctor guidance, and reaching a chat-capable path
+   - prove the first-run Home (what Station found, or the engine choice when it found none), doctor guidance, and reaching a chat-capable path
 
 4. **Cross-engine smoke**
    - Station-engine Agent path
@@ -3526,9 +3724,11 @@ The `fast-checks` check is an aggregator (#2709); the required `Source
 verification policy` context reconciles it, and the ruleset lists required
 contexts. `fast-checks-plan`
 computes the affected-test selection once; `fast-checks-shard` runs it as one
-to four deterministic round-robin slices. `FAST_CHECKS_FILES_PER_SHARD` in
+to four deterministic round-robin slices, or up to sixteen for a plan above
+1,600 files (#5829, see below). `FAST_CHECKS_FILES_PER_SHARD` in
 `scripts/lib/fast-checks-shards.mjs` sets the threshold at 100 files:
-1–100 use one job, 101–200 two, 201–300 three, and 301+ four. It was 40
+1–100 use one job, 101–200 two, 201–300 three, and 301–1,600 four; above 1,600
+files the adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
@@ -3540,8 +3740,35 @@ This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
-11.5–17. Plans above 300 files are unchanged. Hosted runs must establish the
-actual savings. The matrix creates
+11.5–17. Plans of 301–1,600 files keep four shards. Above 1,600 files each
+shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
+on four shards (about 689 files each) overran the twenty-minute shard budget
+five times with no failed test, while the 1,571-file plan on four shards
+(about 393 each) peaked at 15.6 minutes. The 400-file target holds from 1,601
+to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
+Every shard of an ordinary PR still takes one of the five shared PR slots, and
+one run has at most four shard legs in flight (`max-parallel: 4`) on every
+event, so a larger plan runs in waves: sixteen legs are four waves, each a
+twenty-minute budget plus setup. Four waves are estimated to fit the merge
+queue's 120-minute response window; this is an estimate, not a measured
+result, and it assumes three things: setup of about 1.5 to 1.7 minutes per leg
+(measured 1.3 to 1.7 across recent hosted runs, plan job at most 2.9 minutes),
+hosted runners available promptly, and the twenty-minute budget timer, which
+starts inside the test runner, beginning after checkout, provisioning and
+install. On those assumptions sixteen legs reach receipt upload in about
+2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
+gives 103. The response also includes the downstream tail: the 10-minute
+`fast-checks` aggregate, then the 5-minute final regression and source policy
+jobs in parallel. Charging those fences gives about 105 minutes with measured
+setup and 118 with five minutes of setup, assuming the other prerequisites
+finish in time. Runner queueing is excluded from every figure, and the
+eight-minute actionlint producer, which runs alongside the planner, can become
+the longer prerequisite. The twenty-minute shard budget, not the 70-minute job
+fence, bounds the test run of a wave, but a shard job's setup can exceed five
+minutes under the existing install and Chromium step limits, and waiting for a
+hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
+takes two waves. Hosted runs must establish the actual timing and savings; an
+exact-head 16-leg hosted result is still outstanding. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
 Without that handshake, a new planner retains four shards for the old base
@@ -3550,8 +3777,9 @@ Each allocated slice runs inside its twenty-minute completion budget and
 writes a receipt (an empty slice passes explicitly with an `empty`
 receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-UI bundle budget, enforced by the fresh browser startup build rather than a
-second standalone UI build. `fast-checks` requires successful plan/statics jobs.
+entry CSS budget, enforced by the fresh browser startup build. The separate
+[Cold Home first paint](development.md#cold-home-first-paint) job measures
+pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,

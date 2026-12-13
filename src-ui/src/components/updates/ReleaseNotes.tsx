@@ -79,7 +79,7 @@ function MissingNotes({ retry }: { retry?: () => void }) {
   );
 }
 
-function PublishedNotes({
+export function PublishedNotes({
   release,
   history = false,
 }: {
@@ -121,7 +121,8 @@ export function ReleaseNotes({
   notes?: string | null;
   active?: boolean;
   collapsible?: boolean;
-  title?: string;
+  /** `null` when the host already names the version (a picker). */
+  title?: string | null;
 }) {
   const fallback = changelogBody(notes ?? '');
   const [open, setOpen] = useState(false);
@@ -143,7 +144,7 @@ export function ReleaseNotes({
           {title}
         </DisclosureToggle>
       ) : (
-        <h4>{title}</h4>
+        title && <h4>{title}</h4>
       )}
       {expanded && (
         <div id={id} className="content-stack">
@@ -163,7 +164,7 @@ export function ReleaseNotes({
               {query.isError ? (
                 <ErrorState
                   variant="compact"
-                  title="Could not load release notes."
+                  title="Couldn't load release notes."
                   action={
                     <Button onClick={() => void query.refetch()}>
                       Retry release notes
@@ -182,26 +183,41 @@ export function ReleaseNotes({
   );
 }
 
+/** Published releases for one product, newest first as GitHub lists them. */
+export function releasesFor<T extends { tag: string; version: string }>(
+  releases: T[] | undefined,
+  kind: 'app' | 'server' | undefined,
+): T[] | undefined {
+  return releases?.filter((entry) => {
+    if (kind === 'server') return !entry.tag.startsWith('desktop-');
+    if (kind === 'app')
+      return (
+        entry.tag.startsWith('desktop-') || !entry.version.includes('-nightly.')
+      );
+    return true;
+  });
+}
+
 export function ReleaseHistory({
   active = true,
   nativeApp = false,
+  kind,
 }: {
   active?: boolean;
   nativeApp?: boolean;
+  kind?: 'app' | 'server';
 }) {
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState('');
   const id = useId();
   const query = useStationReleaseHistoryQuery(active && expanded);
-  const releases = nativeApp
-    ? query.data
-        ?.slice()
-        .sort(
-          (a, b) =>
-            Number(b.tag.startsWith('desktop-')) -
-            Number(a.tag.startsWith('desktop-')),
-        )
-    : query.data;
+  const releases = releasesFor(query.data, kind);
+  if (nativeApp && !kind)
+    releases?.sort(
+      (a, b) =>
+        Number(b.tag.startsWith('desktop-')) -
+        Number(a.tag.startsWith('desktop-')),
+    );
   const release =
     releases?.find((entry) => entry.tag === selected) ?? releases?.[0];
   return (
@@ -211,7 +227,11 @@ export function ReleaseHistory({
         onToggle={() => setExpanded(!expanded)}
         controls={id}
       >
-        Previous versions and changelogs
+        {kind === 'app'
+          ? 'App releases'
+          : kind === 'server'
+            ? 'Server releases'
+            : 'Previous versions and changelogs'}
       </DisclosureToggle>
       {expanded && (
         <div id={id} className="content-stack">
@@ -221,7 +241,7 @@ export function ReleaseHistory({
           {query.isError && (
             <ErrorState
               variant="compact"
-              title="Could not load release history."
+              title="Couldn't load release history."
               action={
                 <Button onClick={() => void query.refetch()}>
                   Retry release history
@@ -230,7 +250,7 @@ export function ReleaseHistory({
             />
           )}
           {query.data &&
-            (query.data.length ? (
+            (releases?.length ? (
               <>
                 <Field label="Release" htmlFor={`${id}-release`}>
                   <Select
@@ -250,10 +270,14 @@ export function ReleaseHistory({
             ) : (
               <Empty
                 label="Nothing here yet"
-                description="Versioned releases have not been published yet."
+                description={
+                  kind
+                    ? 'There are no matching entries in recent releases.'
+                    : 'Versioned releases have not been published yet.'
+                }
               />
             ))}
-          {!query.data?.length && (
+          {!releases?.length && (
             <a
               href={STATION_RELEASE_HISTORY_URL}
               target="_blank"

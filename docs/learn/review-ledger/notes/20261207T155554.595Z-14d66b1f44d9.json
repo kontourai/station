@@ -1,0 +1,7 @@
+{
+  "revision": "eeca262151b97b136b91735fd917c41c66f6b860",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the credential-free Station Docs bundle from the reviewed adoption prose. The published topic covers the local sign-in requirement and Copilot preview registration order using the existing read-only bundle.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

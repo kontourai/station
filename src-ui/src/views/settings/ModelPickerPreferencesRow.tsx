@@ -29,7 +29,7 @@ export function ModelPickerPreferencesRow() {
       control={
         <div className="settings__row-controls">
           <Button onClick={() => navigate('/customize/providers')}>
-            Open model connections
+            Open providers
           </Button>
           <Button
             disabled={
@@ -60,7 +60,8 @@ export function ModelPickerPreferencesRow() {
           Previous model picker choices are saved on this device.{' '}
           <Button
             size="sm"
-            variant="link"
+            variant="ghost"
+            tone="link"
             onClick={() =>
               navigate(
                 settingsDeepLinkUrl({

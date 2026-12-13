@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"tests/screenshots.spec.ts changed only the usage-sharing scenarios (card in place of dialog); no motion claim is affected.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]}
+  ]
+}

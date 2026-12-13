@@ -1,0 +1,7 @@
+{
+  "revision": "8b680fc26628f98b4356863df2143f870a94d1b2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added the Sign in and start sentence to the shared start composer paragraph; StartComposer takes signInFirst, HomeStartComposer sets it for an engine that is installed but not signed in on first-run Home.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/hooks/useStartSelection.ts","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]}
+  ]
+}

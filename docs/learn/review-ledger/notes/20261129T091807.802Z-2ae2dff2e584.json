@@ -1,0 +1,7 @@
+{
+  "revision": "5203176a5abf29924a9a3199f6e8c3dcba25c386",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed representative Home/mobile-composer routing against the current seven-case browser contract at 5203176a5: keyboard restore at 320x568 and 390x844, mobile virtualization/context switching/dock dragging, and fold/panel draft retention all pass on one production build. Exact GET-only delegated transcript fixture follows SDK parts mapping and canonical runtime events. Current Chats and Chat settings labels preserve separate Agent and model run setup; real animation settlement precedes exact bounds assertions. Independent no-op Done mutation fails the hidden-dialog assertion and byte-identical restoration passes. Prose remains accurate: representative mocked Chromium evidence, not complete coverage, provider/backend, physical phone, native shell, or speedup proof.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

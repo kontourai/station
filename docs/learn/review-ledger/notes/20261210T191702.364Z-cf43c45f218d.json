@@ -1,0 +1,7 @@
+{
+  "revision": "9bfe09a5823e6fece6c67853259c5f584799db94",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed review workspace admission and its refusal. Running and retained worktrees both use capacity. Automatic retry skips active roots and records of failed creation.","inputs":["docs/reference/api.md","src-server/services/evidence/git-review-workspace-source.ts"]}
+  ]
+}

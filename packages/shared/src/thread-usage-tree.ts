@@ -195,7 +195,7 @@ function sameEstimateBasis(
   );
 }
 
-function addEstimatedCost(
+export function addEstimatedCost(
   buckets: ThreadUsageEstimatedCost[],
   cost: ThreadUsageEstimatedCost,
 ) {

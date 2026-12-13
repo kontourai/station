@@ -1,0 +1,9 @@
+{
+  "revision": "9c2485d30f2867d2919063e68268936f88b87c6b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Edited the Automations row only: it now also names the journey where one Back from a qualified run link returns to the page the link was followed from, which tests/schedule-runs.spec.ts covers. Checked that clause against the spec; the other rows were not re-read.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the whole-app UX campaign plan's citation of the coverage matrix against the one clause added to the Automations row. The plan's claims about which journeys the matrix lists for other areas are unchanged. The rest of the plan was not re-read.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

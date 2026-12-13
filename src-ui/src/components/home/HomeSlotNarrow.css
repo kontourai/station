@@ -1,0 +1,73 @@
+/*
+ * How the first-run Home's blocks stack on a phone: the engine cards when
+ * nothing is installed, what Station found (a
+ * row's step wraps under its text, the link separators go) and the one card
+ * under the composer (its action moves under the text, and its footer stacks
+ * with Save choice as wide as the card). One at-rule for both, so they change
+ * together. The 44px floors are not here: each rule sizes itself from the
+ * shared `--touch-target-min`.
+ */
+@media (max-width: 640px) {
+  /* Every selector here is one step more specific than the base rule it
+     overrides in FoundEngines.css and HomeCard.css: either sheet can load
+     after this one (Settings imports this one first), and a later base rule
+     would otherwise win. */
+
+  /* The row's step wraps under the text, aligned to it. */
+  .home-found .home-found__row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .home-found .home-found__state {
+    grid-column: 2;
+  }
+  /* The phone note: the separators go. */
+  .home-found .home-found__dot {
+    display: none;
+  }
+  .home-found .home-found__links {
+    gap: var(--k-space-1) var(--k-space-4);
+  }
+
+  /* First run with nothing installed: the engine cards stack, and each card's
+     button is as wide as the card (the shared touch floor sets its height). */
+  .engine-choice .engine-choice__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .engine-choice .engine-choice__action {
+    align-items: stretch;
+  }
+  .engine-choice .engine-choice__action > button {
+    width: 100%;
+    min-height: var(--touch-target-min, 0px);
+  }
+
+  /* The action moves under the text, as wide as the card allows. */
+  section.home-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "icon main dismiss"
+      ". action action"
+      "below below below";
+  }
+  .home-card .home-card__action {
+    align-self: stretch;
+  }
+  /* The enlarged × pulls up so its glyph sits on the title's first line. */
+  .home-card .home-card__dismiss {
+    margin-block-start: calc(var(--k-space-3) * -1);
+  }
+  .home-card .home-card__action > * {
+    width: 100%;
+  }
+  .home-card .home-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .home-card .home-card__footer > span:empty {
+    display: none;
+  }
+  /* The link stays at the left; only the choice spans the card. */
+  .home-card .home-card__footer > :first-child:not(:last-child) {
+    align-self: flex-start;
+  }
+}

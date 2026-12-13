@@ -1,5 +1,11 @@
+import {
+  PERSONAL_BOARD_SURFACE,
+  type PersonalBoardValidationIssue,
+} from '@kontourai/station-contracts/personal-board';
 import { z } from 'zod/v3';
 
+const surface = PERSONAL_BOARD_SURFACE;
+const stationPath = surface.link.stationPath;
 export const personalBoardSlugSchema = z
   .string()
   .min(1)
@@ -7,7 +13,11 @@ export const personalBoardSlugSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
   .refine((value) => !value.includes('..'), 'Use a safe path segment');
 const projectSlug = personalBoardSlugSchema.optional();
-const limit = z.number().int().min(1).max(30);
+const limit = z
+  .number()
+  .int()
+  .min(surface.itemsPerSection.min)
+  .max(surface.itemsPerSection.max);
 const sectionBase = {
   id: z
     .string()
@@ -15,22 +25,25 @@ const sectionBase = {
     .max(80)
     .regex(/^[a-zA-Z0-9_-]+$/),
   title: z.string().trim().min(1).max(120),
-  width: z.enum(['half', 'full']),
+  width: z.enum(surface.widths),
 };
 const href = z
   .string()
-  .max(2048)
+  .max(surface.link.maxLength)
   .refine((value) => {
     if (
-      value.startsWith('/') &&
-      !value.startsWith('//') &&
+      value.startsWith(stationPath.prefix) &&
+      !value.startsWith(stationPath.forbiddenPrefix) &&
       !Array.from(value).some(
-        (character) => character === '\\' || character.charCodeAt(0) <= 32,
+        (character) =>
+          character === stationPath.forbiddenCharacter ||
+          character.charCodeAt(0) <= stationPath.maxForbiddenAsciiCode,
       )
     )
       return true;
     try {
-      return ['https:', 'http:'].includes(new URL(value).protocol);
+      const { protocol } = new URL(value);
+      return surface.link.protocols.some((allowed) => allowed === protocol);
     } catch {
       return false;
     }
@@ -38,7 +51,7 @@ const href = z
 
 export const personalBoardDefinitionSchema = z
   .object({
-    version: z.literal(1),
+    version: z.literal(surface.version),
     name: z.string().trim().min(1).max(120),
     description: z.string().max(1000),
     sections: z
@@ -47,7 +60,7 @@ export const personalBoardDefinitionSchema = z
           z
             .object({
               ...sectionBase,
-              kind: z.literal('tasks'),
+              kind: z.literal(surface.sectionKinds.tasks),
               projectSlug,
               includeCompleted: z.boolean().optional(),
               limit,
@@ -56,7 +69,7 @@ export const personalBoardDefinitionSchema = z
           z
             .object({
               ...sectionBase,
-              kind: z.literal('attention'),
+              kind: z.literal(surface.sectionKinds.attention),
               projectSlug,
               limit,
             })
@@ -64,37 +77,41 @@ export const personalBoardDefinitionSchema = z
           z
             .object({
               ...sectionBase,
-              kind: z.literal('recent-work'),
+              kind: z.literal(surface.sectionKinds.recentWork),
               projectSlug,
               limit,
             })
             .strict(),
           z
-            .object({ ...sectionBase, kind: z.literal('projects'), limit })
+            .object({
+              ...sectionBase,
+              kind: z.literal(surface.sectionKinds.projects),
+              limit,
+            })
             .strict(),
           z
             .object({
               ...sectionBase,
-              kind: z.literal('note'),
+              kind: z.literal(surface.sectionKinds.note),
               body: z.string().max(12000),
             })
             .strict(),
           z
             .object({
               ...sectionBase,
-              kind: z.literal('links'),
+              kind: z.literal(surface.sectionKinds.links),
               links: z
                 .array(
                   z
                     .object({ label: z.string().trim().min(1).max(120), href })
                     .strict(),
                 )
-                .max(30),
+                .max(surface.maxLinksPerSection),
             })
             .strict(),
         ]),
       )
-      .max(24),
+      .max(surface.maxSections),
   })
   .strict()
   .superRefine((board, ctx) => {
@@ -109,6 +126,22 @@ export const personalBoardDefinitionSchema = z
       });
     }
   });
+
+export function inspectPersonalBoardDefinition(value: unknown): {
+  definition: z.infer<typeof personalBoardDefinitionSchema> | null;
+  issues: PersonalBoardValidationIssue[];
+} {
+  const parsed = personalBoardDefinitionSchema.safeParse(value);
+  return parsed.success
+    ? { definition: parsed.data, issues: [] }
+    : {
+        definition: null,
+        issues: parsed.error.issues.map(({ path, message }) => ({
+          path,
+          message,
+        })),
+      };
+}
 
 export const personalBoardProposalSchema = z
   .object({

@@ -1,9 +1,8 @@
 import {
-  serverVisualViewportSnapshot,
   subscribeVisualViewport,
   visualViewportSnapshot,
 } from '@kontourai/station-shared/visual-viewport';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /**
  * How much of the layout viewport the visual viewport must lose before the
@@ -36,20 +35,21 @@ export function isTextEntryElement(element: Element | null): boolean {
   return element instanceof HTMLElement && element.isContentEditable;
 }
 
-function useFocusedTextEntry(): Element | null {
-  const [focused, setFocused] = useState<Element | null>(() =>
-    typeof document === 'undefined' ? null : document.activeElement,
-  );
-  useEffect(() => {
-    const update = () => setFocused(document.activeElement);
-    document.addEventListener('focusin', update);
-    document.addEventListener('focusout', update);
-    update();
-    return () => {
-      document.removeEventListener('focusin', update);
-      document.removeEventListener('focusout', update);
-    };
-  }, []);
+function subscribeKeyboardTarget(listener: () => void) {
+  const unsubscribeViewport = subscribeVisualViewport(listener);
+  document.addEventListener('focusin', listener);
+  document.addEventListener('focusout', listener);
+  return () => {
+    unsubscribeViewport();
+    document.removeEventListener('focusin', listener);
+    document.removeEventListener('focusout', listener);
+  };
+}
+
+function keyboardTargetSnapshot(): Element | null {
+  if (visualViewportSnapshot().bottomInset < SOFT_KEYBOARD_MIN_INSET_PX)
+    return null;
+  const focused = document.activeElement;
   return isTextEntryElement(focused) ? focused : null;
 }
 
@@ -64,13 +64,9 @@ function useFocusedTextEntry(): Element | null {
  * nothing focused is browser chrome.
  */
 export function useSoftKeyboardTarget(): Element | null {
-  const metrics = useSyncExternalStore(
-    subscribeVisualViewport,
-    visualViewportSnapshot,
-    serverVisualViewportSnapshot,
+  return useSyncExternalStore(
+    subscribeKeyboardTarget,
+    keyboardTargetSnapshot,
+    () => null,
   );
-  const focused = useFocusedTextEntry();
-  return focused && metrics.bottomInset >= SOFT_KEYBOARD_MIN_INSET_PX
-    ? focused
-    : null;
 }

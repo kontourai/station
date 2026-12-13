@@ -1,12 +1,12 @@
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import type { TaskRecord } from '@kontourai/station-sdk';
-import { StatusBadge } from '@kontourai/ui/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import './TaskPicker.css';
+import { StatusChip } from '../StatusChip';
 
 /** A Task picker needs identity and title; status is optional presentation metadata. */
 export type TaskPickerTask = Pick<TaskRecord, 'id' | 'title'> & {
@@ -28,7 +28,8 @@ interface TaskPickerProps<TTarget> {
   /** More precise control name when compact visible copy is enough. */
   triggerAriaLabel?: string;
   dialogTitle: string;
-  eyebrow: string;
+  /** A line above the title, only where it says something the title does not. */
+  eyebrow?: string;
   projectId?: string;
   adapter: TaskPickerAdapter;
   /** Opens a newly-mounted picker for a host-captured immutable target. */
@@ -224,7 +225,7 @@ export function TaskPicker<TTarget>({
               {adapter.error ? (
                 <ErrorState
                   variant="compact"
-                  title="Unable to load Tasks"
+                  title="Couldn't load Tasks"
                   description="Task choices are unavailable."
                   action={
                     adapter.refetch ? (
@@ -275,10 +276,9 @@ export function TaskPicker<TTarget>({
                           </span>
                           <span className="task-picker__task-meta">
                             {task.status && (
-                              <StatusBadge
-                                tone="neutral"
-                                status={taskDescription(task)}
-                              />
+                              <StatusChip tone="neutral">
+                                {taskDescription(task)}
+                              </StatusChip>
                             )}
                           </span>
                         </button>

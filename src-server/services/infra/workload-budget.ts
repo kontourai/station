@@ -10,6 +10,7 @@
 import { readFile as fsReadFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 
 const MIB = 1024 * 1024;
 
@@ -323,6 +324,63 @@ async function optional<T>(read: () => Promise<T>): Promise<T | undefined> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
+  }
+}
+
+/** The live monitor and close verdict only need memory.events for OOM counts. */
+export async function readScopeMemoryEvents(directory: string): Promise<{
+  oomKills?: number;
+  memoryEvents?: ScopeMemoryReading['memoryEvents'];
+}> {
+  const text = await optional(() => readText(join(directory, 'memory.events')));
+  const startedAt = beginSyncWork();
+  try {
+    const events = keyedCounters(text);
+    const kills = events.get('oom_kill');
+    return {
+      oomKills:
+        kills === undefined
+          ? undefined
+          : counter(kills, 'memory.events oom_kill'),
+      memoryEvents: memoryEventCounts(events),
+    };
+  } finally {
+    endSyncWork('workload.monitor', startedAt);
+  }
+}
+
+/** Avoid reading memory.stat when the raw charge is already below the threshold. */
+export async function readScopePressure(
+  directory: string,
+  minimumPercent: number,
+  launchedLimit: number | undefined,
+): Promise<
+  Pick<ScopeMemoryReading, 'currentBytes' | 'maxBytes' | 'workingSetBytes'>
+> {
+  const [current, max] = await Promise.all([
+    readText(join(directory, 'memory.current')),
+    readText(join(directory, 'memory.max')),
+  ]);
+  const currentBytes = counter(current, 'memory.current');
+  const maxBytes = limit(max, 'memory.max');
+  const pressureLimit = typeof maxBytes === 'number' ? maxBytes : launchedLimit;
+  if (!pressureLimit || (currentBytes / pressureLimit) * 100 < minimumPercent)
+    return { currentBytes, maxBytes };
+
+  const stat = await optional(() => readText(join(directory, 'memory.stat')));
+  const startedAt = beginSyncWork();
+  try {
+    const inactiveFile = keyedCounters(stat).get('inactive_file');
+    return {
+      currentBytes,
+      maxBytes,
+      workingSetBytes:
+        inactiveFile !== undefined && /^\d+$/.test(inactiveFile)
+          ? Math.max(0, currentBytes - Number(inactiveFile))
+          : undefined,
+    };
+  } finally {
+    endSyncWork('workload.monitor', startedAt);
   }
 }
 

@@ -25,16 +25,29 @@ import {
   type ChildWorkDisplayStatus,
   type ChildWorkItem,
   type ChildWorkRegistryState,
+  childWorkCutOff,
   childWorkDisplayStatus,
 } from '@kontourai/station-contracts/child-work';
-import type { OrchestrationDelegationContext } from '@kontourai/station-contracts/orchestration';
+import {
+  isOlderHostSequence,
+  type OrchestrationDelegationContext,
+  sameTurnIdentity,
+  summaryActiveIdentity,
+  summaryTerminalIdentity,
+  type TurnIdentity,
+} from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentText } from '@kontourai/station-contracts/runtime-event-content';
+import {
+  isDeferredRetriableTurnError,
+  isProviderTriggeredTurn,
+} from '@kontourai/station-contracts/runtime-events';
 import type { ChatStationBindingV1 } from '../connections/station-connection';
 import {
   type StationStateSource,
   stationPartitionKey,
   stationStateKey,
 } from '../connections/station-state';
+import { eventStreamPosition } from '../hooks/orchestration/streamPosition';
 import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
@@ -93,7 +106,43 @@ export interface BackgroundTaskEntry {
    */
   startedAt?: number;
   endedAt?: number;
+  /**
+   * When the host recorded this card's terminal fact (epoch ms), and only
+   * then: never a fallback clock. `endedAt` may stand in for a time the host
+   * did not give (the session's last event, this browser's clock) so a card
+   * can be shown and pruned; ordering one terminal fact against another reads
+   * this field alone.
+   */
+  terminalAt?: number;
+  /**
+   * The turn (and invocation) a delegate card is waiting on: the latest the
+   * host started on it. Only a terminal event for this turn and invocation
+   * settles or relabels the card; one for another turn (a delayed completion
+   * of an earlier turn) does not. Absent until a turn start was seen, and for
+   * hosts that stamp no identity.
+   */
+  turnId?: string;
+  invocationId?: string;
+  /**
+   * The host's own order for the fact this card last took (a turn start, or
+   * the terminal event that settled it): the event store's global sequence,
+   * from the SSE frame id or the summary's `activeTurnSequence` /
+   * `lastTurnTerminalSequence`. When both a fact and the card have one, a
+   * lower sequence never changes the card. Absent where the host sent none.
+   */
+  sequence?: number;
+  /**
+   * The stream epoch `sequence` was recorded in. Global sequences compare only
+   * within one epoch (a replacement event store restarts them), so a sequence
+   * from another epoch counts as absent.
+   */
+  sequenceEpoch?: string;
   state: BackgroundTaskState;
+  /**
+   * Only on a `completed` delegate: its latest reply stopped at the engine's
+   * output limit (`ChildWorkItem.cutOff`). The card reads "Cut off".
+   */
+  cutOff?: true;
   /** Transcript link for an agent/delegate card. */
   delegateThreadId?: string;
   /**
@@ -110,6 +159,11 @@ export interface BackgroundTaskEntry {
 
 export interface BackgroundTasksState {
   entries: Record<string, BackgroundTaskEntry>;
+  /**
+   * The stream epoch this partition is reading, as the event stream last named
+   * it. Host sequences recorded on cards belong to it.
+   */
+  streamEpoch?: string;
   /** delegate threadId (taskId) -> parent chat threadId. */
   delegateParents: Record<string, string>;
   /** Some raw tool cards were dropped; counts describe only retained rows. */
@@ -194,6 +248,7 @@ function backgroundTaskEntryFromChildWork(
       title: placement.title ?? item.title ?? 'Delegated task',
       startedAt: placement.startedAt,
       state,
+      ...(childWorkCutOff(item) ? { cutOff: true as const } : {}),
     };
   }
   return {
@@ -584,21 +639,38 @@ function foldDelegateTurnStarted(
     firstLine(runtimeEventContentText(event.prompt)?.text) ??
     existing?.title ??
     'Delegated task';
+  const identity = nextCardTurnIdentity(existing, event);
+  const sequence = eventStreamPosition(event);
   if (existing) {
-    if (existing.state === 'running' && existing.title === title) return state;
+    // A start the host ordered before what the card already took is older.
+    if (isOlderHostSequence(sequence, recordedSequence(existing, state)))
+      return state;
+    if (
+      existing.state === 'running' &&
+      existing.title === title &&
+      existing.turnId === identity.turnId &&
+      existing.invocationId === identity.invocationId &&
+      recordedSequence(existing, state) === sequence
+    )
+      return state;
     const reopened = existing.state !== 'running';
     return {
       ...state,
       entries: {
         ...state.entries,
         [existing.id]: {
-          ...existing,
+          // A new turn is under way: the earlier reply's cut-off does not
+          // describe it.
+          ...(reopened ? withCutOff(existing, false) : existing),
           title,
+          ...identity,
+          ...sequenceFields(state, sequence),
           ...(reopened
             ? {
                 state: 'running' as const,
                 startedAt: parseTime(event.createdAt, Date.now()),
                 endedAt: undefined,
+                terminalAt: undefined,
                 stop: { kind: 'delegate-interrupt' as const },
               }
             : {}),
@@ -617,7 +689,87 @@ function foldDelegateTurnStarted(
       title,
     },
   );
-  return { ...state, entries: { ...state.entries, [entry.id]: entry } };
+  return {
+    ...state,
+    entries: {
+      ...state.entries,
+      [entry.id]: {
+        ...entry,
+        ...identity,
+        ...sequenceFields(state, sequence),
+      },
+    },
+  };
+}
+
+/**
+ * The turn identity a card waits on after `turn.started`, by the same rule the
+ * host's lifecycle uses: a start that names a turn and an invocation sets
+ * both; one with no invocation (a steer) keeps the invocation it steers
+ * unless the engine opened the turn on its own.
+ */
+function nextCardTurnIdentity(
+  existing: BackgroundTaskEntry | undefined,
+  event: Extract<OrchestrationEvent, { method: 'turn.started' }>,
+): { turnId: string | undefined; invocationId: string | undefined } {
+  if (event.invocationId && event.turnId)
+    return { turnId: event.turnId, invocationId: event.invocationId };
+  if (existing?.invocationId && !isProviderTriggeredTurn(event))
+    return { turnId: existing.turnId, invocationId: existing.invocationId };
+  return { turnId: event.turnId, invocationId: undefined };
+}
+
+/** The host sequence a card recorded, if it was recorded in the epoch being read. */
+function recordedSequence(
+  card: BackgroundTaskEntry,
+  state: BackgroundTasksState,
+): number | undefined {
+  return card.sequenceEpoch === state.streamEpoch ? card.sequence : undefined;
+}
+
+/** A host sequence as card fields, stamped with the epoch being read. */
+function sequenceFields(
+  state: BackgroundTasksState,
+  sequence: number | undefined,
+): { sequence: number | undefined; sequenceEpoch: string | undefined } {
+  return sequence === undefined
+    ? { sequence: undefined, sequenceEpoch: undefined }
+    : { sequence, sequenceEpoch: state.streamEpoch };
+}
+
+/**
+ * Whether a live terminal event is for the turn and invocation the card waits
+ * on. Identity, not time, decides: a delayed completion of an earlier turn
+ * never settles or relabels the card. A card with no recorded identity, and
+ * an event that names none (a process exit), take the compatible answer.
+ */
+function isCardsTerminalEvent(
+  card: BackgroundTaskEntry,
+  event: { turnId?: string; invocationId?: string; recoveryTerminal?: unknown },
+): boolean {
+  if (
+    card.turnId !== undefined &&
+    event.turnId !== undefined &&
+    event.turnId !== card.turnId
+  )
+    return false;
+  if (
+    card.invocationId !== undefined &&
+    event.turnId !== undefined &&
+    event.invocationId !== card.invocationId &&
+    !event.recoveryTerminal
+  )
+    return false;
+  return true;
+}
+
+/** `entry` with its cut-off fact set or cleared: a card never keeps an earlier reply's. */
+function withCutOff(
+  entry: BackgroundTaskEntry,
+  cutOff: boolean,
+): BackgroundTaskEntry {
+  const { cutOff: _earlier, ...rest } = entry;
+  return cutOff ? { ...rest, cutOff: true } : rest;
 }
 
 function closeDelegate(
@@ -625,6 +777,13 @@ function closeDelegate(
   threadId: string,
   atIso: string | undefined,
   outcome: BackgroundTaskState,
+  cutOff = false,
+  identity?: {
+    turnId?: string;
+    invocationId?: string;
+    recoveryTerminal?: unknown;
+  },
+  sequence?: number,
 ): BackgroundTasksState {
   const existing = state.entries[threadId];
   const parent = state.delegateParents[threadId];
@@ -644,10 +803,20 @@ function closeDelegate(
   ) {
     return state;
   }
+  if (identity && !isCardsTerminalEvent(existing, identity)) return state;
+  if (isOlderHostSequence(sequence, recordedSequence(existing, state)))
+    return state;
   const endedAt = parseTime(atIso, Date.now());
+  const terminalAt = parseEpochMs(atIso);
   const entries = {
     ...state.entries,
-    [threadId]: { ...existing, state: outcome, endedAt },
+    [threadId]: {
+      ...withCutOff(existing, cutOff && outcome === 'completed'),
+      state: outcome,
+      endedAt,
+      terminalAt,
+      ...sequenceFields(state, sequence),
+    },
   };
   return pruneFinished(state, entries, existing.chatThreadId);
 }
@@ -696,11 +865,34 @@ export function ingestBackgroundTaskEvent(
         next,
         event.threadId,
         event.createdAt,
-        DELEGATE_TERMINAL_OUTCOME[event.method],
+        // OpenCode and Muse end an interrupted turn as `turn.completed` with
+        // `finishReason: 'cancelled'`, which the server records as canceled:
+        // the card reads stopped, as its summary will confirm.
+        event.method === 'turn.completed' && event.finishReason === 'cancelled'
+          ? 'stopped'
+          : DELEGATE_TERMINAL_OUTCOME[event.method],
+        // The terminal event itself says the reply stopped at the output
+        // limit; the session summary that follows only confirms it.
+        event.method === 'turn.completed' &&
+          event.finishReason === 'max-tokens',
+        // Only the turn and invocation the card waits on settles it; a
+        // process exit names none.
+        event.method === 'session.exited' ? undefined : event,
+        eventStreamPosition(event),
       );
     }
     case 'runtime.error':
-      return closeDelegate(state, event.threadId, event.createdAt, 'failed');
+      // An error the engine says it will retry is not the turn's end.
+      if (isDeferredRetriableTurnError(event)) return state;
+      return closeDelegate(
+        state,
+        event.threadId,
+        event.createdAt,
+        'failed',
+        false,
+        event,
+        eventStreamPosition(event),
+      );
     default:
       return state;
   }
@@ -733,7 +925,17 @@ function snapshotDelegateChildWork(
   session: OrchestrationSnapshotPayload['sessions'][number],
 ): ChildWorkItem | undefined {
   const asChild = session.childWork?.asChild;
-  if (asChild?.producer === 'station-delegate') return asChild;
+  if (asChild?.producer === 'station-delegate') {
+    // A host from before the nested flag reports a cut-off reply only as the
+    // summary's own `lastTurnCutOff`; its `asChild` carries none. That summary
+    // fact is the effective one, so an older host's completed delegate is read
+    // the same as a current host's.
+    return asChild.status === 'completed' &&
+      asChild.cutOff !== true &&
+      session.lastTurnCutOff === 'max-tokens'
+      ? { ...asChild, cutOff: true }
+      : asChild;
+  }
   const delegation = session.delegation;
   if (!delegation) return undefined;
   return {
@@ -747,6 +949,148 @@ function snapshotDelegateChildWork(
     ...(delegation.targetId ? { kindLabel: delegation.targetId } : {}),
     controls: { stop: 'delegate-interrupt' },
   };
+}
+
+/** The running turn a summary names, as card fields (cleared when it names none). */
+function activeIdentityFields(
+  session: Parameters<typeof summaryActiveIdentity>[0],
+): { turnId?: string; invocationId?: string } {
+  const active = summaryActiveIdentity(session);
+  return active
+    ? { turnId: active.turnId, invocationId: active.invocationId }
+    : { turnId: undefined, invocationId: undefined };
+}
+
+/** A card state a delegate's snapshot or summary can leave it in for good. */
+const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
+  'completed',
+  'failed',
+  'stopped',
+]);
+
+/**
+ * The one rule for a delegate card and an authoritative terminal fact from a
+ * snapshot or summary (completed with its effective cut-off flag, stopped,
+ * failed). Every snapshot settle and correction goes through it. `identity` is
+ * the turn (and invocation) of the host's terminal fact, when the summary
+ * carries one (`summaryTerminalIdentity`).
+ *
+ * - A card still running (or unresolved, against a child that says more)
+ *   takes the child's terminal outcome, as it always did.
+ * - With identity on both sides, identity orders, never a timestamp (a host
+ *   clock can step backward). The same turn is the host's own account of it:
+ *   it confirms or corrects the card, so a same-turn whole reply clears a
+ *   cut-off. A different turn is a later one and replaces status, end and flag.
+ * - Without identity on either side (an older host, a card that never saw a
+ *   turn), time is the fallback. A card already in a terminal state takes a
+ *   dated definitive fact whose end is strictly newer than its recorded end
+ *   (a failed lifecycle can reopen on the same session); an older fact is
+ *   rejected, status and flag both; an equal one confirms the card and may
+ *   add a cut-off, never clear one, since its flag is not tied to the fact;
+ *   an undated one only corrects a completed card's flag.
+ *
+ * Returns the card to store, or undefined when nothing changes.
+ */
+function reconcileDelegateTerminal(
+  existing: BackgroundTaskEntry,
+  child: ChildWorkItem,
+  fallbackEndedAt: number,
+  identity: TurnIdentity | undefined,
+  sequence: number | undefined,
+  state0: BackgroundTasksState,
+): BackgroundTaskEntry | undefined {
+  const cutOff = childWorkCutOff(child);
+  const state = CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)];
+  const dated = parseEpochMs(child.endedAt);
+  // The host's own order comes first: a fact ordered before what the card
+  // already took is a summary of an earlier moment, and never changes it.
+  const recordedSeq = recordedSequence(existing, state0);
+  if (isOlderHostSequence(sequence, recordedSeq)) return undefined;
+  const ordered = sequence !== undefined && recordedSeq !== undefined;
+  // A card that accepts the host's fact knows the turn that ended and where
+  // the host ordered it.
+  const known = (card: BackgroundTaskEntry): BackgroundTaskEntry => ({
+    ...card,
+    ...(identity
+      ? { turnId: identity.turnId, invocationId: identity.invocationId }
+      : {}),
+    ...(sequence !== undefined
+      ? { sequence, sequenceEpoch: state0.streamEpoch }
+      : {}),
+  });
+  if (
+    existing.state === 'running' ||
+    (existing.state === 'unresolved' && child.status !== 'unresolved')
+  ) {
+    // station#2530 review 2 round 2: `child.status` is already the honest
+    // fact for BOTH server vintages (`snapshotDelegateChildWork` synthesizes
+    // 'unresolved' for an older server's bare `delegation` row exactly as
+    // `projectDelegateChildWork` does for a current server's own demotion).
+    // Neither means a stop was requested; 'stopped' is a claim nothing
+    // derived. Map through `CHILD_WORK_CARD_STATE` unconditionally so a
+    // genuine richer terminal status still comes through.
+    return known({
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated ?? fallbackEndedAt,
+      terminalAt: dated,
+    });
+  }
+  if (!TERMINAL_CARD_STATES.has(existing.state)) return undefined;
+  const definitive =
+    child.status === 'completed' ||
+    child.status === 'cancelled' ||
+    child.status === 'failed';
+  if (!definitive) return undefined;
+  if (identity && (existing.turnId !== undefined || ordered)) {
+    // With the host's order the fact is later (or the same fact again); with
+    // identity alone, a different turn is taken to be later.
+    const sameTurn =
+      existing.turnId !== undefined &&
+      sameTurnIdentity(
+        { turnId: existing.turnId, invocationId: existing.invocationId },
+        identity,
+      );
+    const replaced: BackgroundTaskEntry = known({
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated ?? existing.endedAt,
+      terminalAt: dated ?? existing.terminalAt,
+    });
+    if (
+      sameTurn &&
+      replaced.state === existing.state &&
+      (replaced.cutOff === true) === (existing.cutOff === true)
+    )
+      // The same fact again: it only moves the card's recorded host order.
+      return sequence !== undefined && sequence !== recordedSeq
+        ? replaced
+        : undefined;
+    return replaced;
+  }
+  const flagCorrection = (): BackgroundTaskEntry | undefined =>
+    existing.state === 'completed' &&
+    child.status === 'completed' &&
+    (existing.cutOff === true) !== cutOff
+      ? known(withCutOff(existing, cutOff))
+      : undefined;
+  if (dated === undefined) return flagCorrection();
+  // Only a time the host recorded orders terminal facts. A card with none
+  // (settled by an undated fact at a fallback time) has no end to be newer
+  // than, so any dated fact applies.
+  const recorded = existing.terminalAt;
+  if (recorded === undefined || dated > recorded)
+    return known({
+      ...withCutOff(existing, cutOff),
+      state,
+      endedAt: dated,
+      terminalAt: dated,
+    });
+  // At the same time the card is confirmed. The incoming flag can only be
+  // relied on to add a cut-off, never to remove a confirmed one: a summary's
+  // flag that is not tied to this terminal fact says nothing about it.
+  if (dated === recorded && cutOff) return flagCorrection();
+  return undefined;
 }
 
 /**
@@ -767,6 +1111,20 @@ export function reconcileBackgroundTasksSnapshot(
     const parentTaskId = child?.parent?.taskId;
     if (!child || !parentTaskId) continue;
     const taskId = snapshotSessionDelegateThreadId(session);
+    // A summary of an earlier moment never touches what the card took since:
+    // checked before any cleanup or binding change, so a stale terminal fact
+    // cannot delete a running card or its binding after its chat closed.
+    const held = next.entries[session.threadId];
+    if (
+      held &&
+      isOlderHostSequence(
+        child.status === 'running'
+          ? session.activeTurnSequence
+          : session.lastTurnTerminalSequence,
+        recordedSequence(held, next),
+      )
+    )
+      continue;
     if (
       next.openChatThreads !== undefined &&
       !next.openChatThreads[parentTaskId] &&
@@ -809,10 +1167,30 @@ export function reconcileBackgroundTasksSnapshot(
       });
       if (session.delegation?.title)
         entry.delegationTitle = session.delegation.title;
+      const identity = isActive
+        ? summaryActiveIdentity(session)
+        : summaryTerminalIdentity(session);
+      const sequence = isActive
+        ? session.activeTurnSequence
+        : session.lastTurnTerminalSequence;
+      const identified = identity
+        ? {
+            ...entry,
+            turnId: identity.turnId,
+            invocationId: identity.invocationId,
+            ...(sequence !== undefined
+              ? { sequence, sequenceEpoch: next.streamEpoch }
+              : {}),
+          }
+        : entry;
       const settled =
         !isActive && child.endedAt
-          ? { ...entry, endedAt: parseTime(child.endedAt, Date.now()) }
-          : entry;
+          ? {
+              ...identified,
+              endedAt: parseTime(child.endedAt, Date.now()),
+              terminalAt: parseEpochMs(child.endedAt),
+            }
+          : identified;
       next = pruneFinished(
         next,
         { ...next.entries, [entry.id]: settled },
@@ -827,9 +1205,14 @@ export function reconcileBackgroundTasksSnapshot(
         entries: {
           ...next.entries,
           [existing.id]: {
-            ...existing,
+            ...withCutOff(existing, false),
             state: 'running',
             endedAt: undefined,
+            terminalAt: undefined,
+            // The host's running turn, not the turn the card last finished:
+            // that one's completion is not what this card waits on now.
+            ...activeIdentityFields(session),
+            ...sequenceFields(next, session.activeTurnSequence),
             ...(child.startedAt
               ? {
                   startedAt: parseTime(
@@ -847,34 +1230,51 @@ export function reconcileBackgroundTasksSnapshot(
       continue;
     }
 
-    if (
-      !isActive &&
-      (existing.state === 'running' ||
-        (existing.state === 'unresolved' && child.status !== 'unresolved'))
-    ) {
-      const endedAt = parseTime(
-        child.endedAt ?? session.lastEventAt,
-        Date.now(),
+    if (isActive && existing.state === 'running') {
+      // A card that already runs learns which turn the host says is running.
+      const active = summaryActiveIdentity(session);
+      const sameIdentity =
+        active !== undefined &&
+        active.turnId === existing.turnId &&
+        active.invocationId === existing.invocationId;
+      const known = recordedSequence(existing, next);
+      const advances =
+        session.activeTurnSequence !== undefined &&
+        (known === undefined || session.activeTurnSequence > known);
+      if (active && (!sameIdentity || advances))
+        next = {
+          ...next,
+          entries: {
+            ...next.entries,
+            [existing.id]: {
+              ...existing,
+              ...activeIdentityFields(session),
+              // The same turn named again with no sequence keeps what the
+              // card recorded; a different turn's sequence is not its own.
+              ...(sameIdentity && session.activeTurnSequence === undefined
+                ? {}
+                : sequenceFields(next, session.activeTurnSequence)),
+            },
+          },
+        };
+      continue;
+    }
+
+    if (!isActive) {
+      const settled = reconcileDelegateTerminal(
+        existing,
+        child,
+        parseTime(session.lastEventAt, Date.now()),
+        summaryTerminalIdentity(session),
+        session.lastTurnTerminalSequence,
+        next,
       );
-      const entries = {
-        ...next.entries,
-        [existing.id]: {
-          ...existing,
-          // station#2530 review 2 round 2: `child.status` is already the
-          // honest fact for BOTH server vintages — `snapshotDelegateChildWork`
-          // synthesizes 'unresolved' for an older server's bare `delegation`
-          // row exactly as `projectDelegateChildWork` does for a current
-          // server's own demotion (see both functions above). Neither means
-          // a stop was requested; 'stopped' is a claim nothing derived. Map
-          // through `CHILD_WORK_CARD_STATE` unconditionally so a genuine
-          // richer terminal status (completed/failed/cancelled/
-          // stopped-unconfirmed) still comes through, and the two server
-          // vintages agree on 'unresolved' when nothing settled it.
-          state: CHILD_WORK_CARD_STATE[childWorkDisplayStatus(child)],
-          endedAt,
-        },
-      };
-      next = pruneFinished(next, entries, existing.chatThreadId);
+      if (settled)
+        next = pruneFinished(
+          next,
+          { ...next.entries, [existing.id]: settled },
+          existing.chatThreadId,
+        );
     }
   }
   for (const session of payload.sessions) {
@@ -1173,6 +1573,31 @@ export class BackgroundTasksStore {
     const previous = this.stateFor(apiBase);
     const next = ingestBackgroundTaskEvent(previous, event);
     if (next !== previous) this.commit(apiBase, next);
+  }
+  /**
+   * The event stream names the epoch it is reading. A change means a
+   * replacement event store: its global sequences restart, so what cards
+   * recorded in the old epoch no longer orders anything (and counts as
+   * absent). The first epoch seen only labels the sequences recorded since.
+   */
+  setStreamEpoch(source: StationStateSource, epoch: string | undefined) {
+    if (typeof source === 'object' && !source.isCurrent()) return;
+    const apiBase = stationPartitionKey(source);
+    // The owner first, as `reconcileSnapshot` does: a new partition starts
+    // from this owner's open chats, not the host's.
+    this.partitionOwners.set(
+      apiBase,
+      stationStateKey(typeof source === 'object' ? source.binding : undefined),
+    );
+    const previous = this.stateFor(apiBase);
+    if (previous.streamEpoch === epoch) return;
+    const entries = Object.fromEntries(
+      Object.entries(previous.entries).map(([id, card]) => {
+        const { sequence: _s, sequenceEpoch: _e, ...rest } = card;
+        return [id, rest];
+      }),
+    );
+    this.commit(apiBase, { ...previous, entries, streamEpoch: epoch });
   }
   reconcileSnapshot(
     payload: OrchestrationSnapshotPayload,

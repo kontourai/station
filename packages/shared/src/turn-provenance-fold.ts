@@ -1,7 +1,14 @@
 import { isHtmlReplyPublication } from '@kontourai/station-contracts/html-reply';
 import { parseProjectSessionContextComposed } from '@kontourai/station-contracts/project-session-context';
-import { PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  NATIVE_RESUME_IDENTITY_METADATA_KEY,
+  PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY,
+  STATION_INSTRUCTIONS_TURN_METADATA_KEY,
+} from '@kontourai/station-contracts/provider';
+import type {
+  CanonicalRuntimeEvent,
+  EngineReportedCost,
+} from '@kontourai/station-contracts/runtime-events';
 import {
   TURN_ENGINE_DISPLAY_NAME_METADATA_KEY,
   TURN_PROVENANCE_ENVELOPE_VERSION,
@@ -17,12 +24,21 @@ import {
   type TurnProvenanceTrustReportRef,
   type TurnProvenanceUnavailableReason,
   type TurnProvenanceUsage,
+  type TurnReplyMetrics,
 } from '@kontourai/station-contracts/turn-provenance';
 import {
   CONTEXT_INJECTION_METADATA_KEY,
   parseTurnProvenanceContextInjection,
+  parseTurnProvenanceStationInstructions,
   type TurnProvenanceContextInjection,
 } from '@kontourai/station-contracts/turn-provenance-context';
+import { addEstimatedCost } from './thread-usage-tree.js';
+import {
+  CumulativeCostSegments,
+  providerCostScope,
+  sessionStartedResumedNativeSession,
+} from './usage-fold.js';
+import { priceUsageObservation } from './usage-pricing-snapshot.js';
 import { providerUsageScope } from './usage-semantics.js';
 
 /**
@@ -137,6 +153,8 @@ interface TurnAccumulator {
   >;
   started?: Extract<CanonicalRuntimeEvent, { method: 'turn.started' }>;
   toolEvents: CanonicalRuntimeEvent[];
+  cumulativeCostUsd?: number;
+  partialCostBaseline?: boolean;
   usageEvents: Extract<
     CanonicalRuntimeEvent,
     { method: 'token-usage.updated' }
@@ -258,6 +276,108 @@ function toolsSlot(
   };
 }
 
+function measuredAmount(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value >= 0;
+}
+
+function estimatedTurnCosts(
+  events: TurnAccumulator['usageEvents'],
+): TurnReplyMetrics['estimatedCost'] {
+  const estimates: NonNullable<TurnReplyMetrics['estimatedCost']> = [];
+  const pricedEvents = new Set<string>();
+  for (const event of events) {
+    const tokens = {
+      inputTokens: event.promptTokens,
+      outputTokens: event.completionTokens,
+      cacheReadTokens: event.cacheReadTokens,
+      cacheWriteTokens: event.cacheWriteTokens,
+    };
+    if (Object.values(tokens).every((value) => value === undefined)) continue;
+    if (pricedEvents.has(event.eventId)) continue;
+    pricedEvents.add(event.eventId);
+    const snapshot = event.pricingSnapshot;
+    if (
+      !snapshot ||
+      providerUsageScope(event.provider) !== 'per-turn' ||
+      Object.values(tokens).some(
+        (value) => value !== undefined && !measuredAmount(value),
+      )
+    )
+      return undefined;
+    const { estimatedCost } = priceUsageObservation(
+      {
+        provider: event.provider,
+        model: snapshot.model,
+        occurredAt: event.createdAt,
+        route: event.servingRoute,
+        reasoningTokens: event.reasoningTokens,
+        ...tokens,
+      },
+      snapshot,
+    );
+    // A partial price would understate the reply's total.
+    if (!estimatedCost || !measuredAmount(estimatedCost.amount))
+      return undefined;
+    const { pricingSnapshotObservedAt, ...cost } = estimatedCost;
+    addEstimatedCost(estimates, {
+      ...cost,
+      pricingSnapshotCapturedAt: pricingSnapshotObservedAt,
+    });
+  }
+  return estimates.length ? estimates : undefined;
+}
+
+function replyMetrics(
+  accumulator: TurnAccumulator,
+  terminal: NonNullable<TurnAccumulator['terminal']>,
+): TurnReplyMetrics | undefined {
+  const start =
+    accumulator.started?.provider === terminal.provider
+      ? Date.parse(accumulator.started.createdAt)
+      : NaN;
+  const elapsed = Date.parse(terminal.createdAt) - start;
+  const durationMs = measuredAmount(elapsed) ? elapsed : undefined;
+  const events = accumulator.usageEvents.filter(
+    (event) => event.provider === terminal.provider,
+  );
+  const reported = events.reduce<EngineReportedCost | undefined>(
+    (latest, { reportedCost }) =>
+      reportedCost?.scope === 'turn' &&
+      measuredAmount(reportedCost.amount) &&
+      reportedCost.unit.trim()
+        ? reportedCost
+        : latest,
+    undefined,
+  );
+  const legacyAmounts =
+    providerCostScope(terminal.provider) === 'per-turn'
+      ? events.flatMap((event) =>
+          measuredAmount(event.reportedCostUsd) ? [event.reportedCostUsd] : [],
+        )
+      : [];
+  const reportedCost = reported
+    ? [{ amount: reported.amount, currency: reported.unit }]
+    : legacyAmounts.length
+      ? [
+          {
+            amount: legacyAmounts.reduce((sum, amount) => sum + amount, 0),
+            currency: 'USD',
+          },
+        ]
+      : !accumulator.partialCostBaseline &&
+          accumulator.cumulativeCostUsd !== undefined
+        ? [{ amount: accumulator.cumulativeCostUsd, currency: 'USD' }]
+        : undefined;
+  const estimatedCost = reportedCost ? undefined : estimatedTurnCosts(events);
+  return durationMs === undefined && !reportedCost && !estimatedCost
+    ? undefined
+    : {
+        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(reportedCost ? { reportedCost } : {}),
+        ...(estimatedCost ? { estimatedCost } : {}),
+      };
+}
+
 /**
  * Sums the figures this turn's own usage events reported.
  *
@@ -326,66 +446,43 @@ function usageSlot(
   };
 }
 
-/**
- * station#2649: what Station itself composed into this turn's model input,
- * read off the terminal event's `contextInjection` metadata — stamped by the
- * station-agent adapter from the `/chat` execution engine's own dispatch-time
- * record, never reconstructed here.
- *
- * Absence splits by who ran the turn, because the two absences mean
- * different things:
- * - `station-agent`: Station's engine DID run this turn through `/chat`,
- *   which stamps the record on every turn since station#2649 — an absent
- *   record means the turn predates the feature: `not-captured-by-station`.
- * - any other provider: an external engine (Claude Code, Codex, ACP) owns
- *   its context end-to-end; Station injects nothing and the engine reports
- *   nothing here — `not-reported-by-engine`. The card derives its honest
- *   "managed by <engine>" line from the engine slot, not from a fabricated
- *   observed-empty record: an observed slot requires an observation, and
- *   there is none.
- *
- * The provider check gates the OBSERVED branch too, not just the fallback
- * (review fix). Reading the key first and only consulting the provider on
- * absence would make "an external engine never yields a Station context
- * claim" a property of the six other files that publish external
- * `turn.completed` events — true today, and unenforced. Here it is a
- * property of this function.
- */
 function contextInjectionSlot(
   terminal: CanonicalRuntimeEvent,
   started?: CanonicalRuntimeEvent,
 ): TurnProvenanceSlot<TurnProvenanceContextInjection> {
-  // #5062: the Project brief and memory index, recorded by Station's own
-  // dispatch on this turn's `turn.started` for EVERY engine. It is the one
-  // Station-composed context an external engine carries.
-  const project =
-    started && started.provider === terminal.provider
-      ? parseProjectSessionContextComposed(
-          (started as { metadata?: Record<string, unknown> }).metadata?.[
-            PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY
-          ],
-        )
+  const startedMetadata =
+    started?.provider === terminal.provider
+      ? (started as { metadata?: Record<string, unknown> }).metadata
       : undefined;
-  const projectBlocks: TurnProvenanceContextInjection = {
+  const project = parseProjectSessionContextComposed(
+    startedMetadata?.[PROJECT_SESSION_CONTEXT_COMPOSED_METADATA_KEY],
+  );
+  const stationInstructions = parseTurnProvenanceStationInstructions(
+    startedMetadata?.[STATION_INSTRUCTIONS_TURN_METADATA_KEY],
+  );
+  const dispatchBlocks: TurnProvenanceContextInjection = {
+    ...(stationInstructions ? { stationInstructions } : {}),
     ...(project?.brief ? { projectBrief: project.brief } : {}),
     ...(project?.memory ? { projectMemory: project.memory } : {}),
   };
-  if (terminal.provider !== 'station-agent') {
-    return project && started
+  const capturedDispatch = Boolean(project || stationInstructions);
+  const dispatchSlot =
+    capturedDispatch && started
       ? {
-          state: 'observed',
-          value: projectBlocks,
+          state: 'observed' as const,
+          value: dispatchBlocks,
           observedFrom: [observation(started)],
         }
-      : unavailable(NOT_REPORTED);
-  }
+      : undefined;
+  if (terminal.provider !== 'station-agent')
+    return dispatchSlot ?? unavailable(NOT_REPORTED);
   const metadata = (terminal as { metadata?: Record<string, unknown> })
     .metadata;
   const parsed = parseTurnProvenanceContextInjection(
     metadata?.[CONTEXT_INJECTION_METADATA_KEY],
   );
   if (parsed) {
-    if (!project) {
+    if (!dispatchSlot) {
       return {
         state: 'observed',
         value: parsed,
@@ -397,7 +494,8 @@ function contextInjectionSlot(
     // ambient block. Name it as the Project brief and memory instead, and
     // keep only what the ambient block holds beyond them.
     const projectTokens =
-      (project.brief?.approxTokens ?? 0) + (project.memory?.approxTokens ?? 0);
+      (project?.brief?.approxTokens ?? 0) +
+      (project?.memory?.approxTokens ?? 0);
     const { ambient, ...rest } = parsed;
     const remaining = (ambient?.approxTokens ?? 0) - projectTokens;
     return {
@@ -405,12 +503,12 @@ function contextInjectionSlot(
       value: {
         ...rest,
         ...(remaining > 0 ? { ambient: { approxTokens: remaining } } : {}),
-        ...projectBlocks,
+        ...dispatchBlocks,
       },
-      observedFrom: [observation(started!), observation(terminal)],
+      observedFrom: [...dispatchSlot.observedFrom, observation(terminal)],
     };
   }
-  return unavailable(NOT_CAPTURED);
+  return dispatchSlot ?? unavailable(NOT_CAPTURED);
 }
 
 function trustReportSlot(
@@ -430,9 +528,17 @@ function trustReportSlot(
  */
 export function assembleTurnProvenanceEnvelopes(
   events: readonly CanonicalRuntimeEvent[],
+  { includesFirstTurn = false }: { includesFirstTurn?: boolean } = {},
 ): TurnProvenanceEnvelope[] {
   const byTurn = new Map<string, TurnAccumulator>();
   const terminalOrder: string[] = [];
+  const costProcesses = new Map<
+    string,
+    {
+      segments: CumulativeCostSegments;
+      observedStart: boolean;
+    }
+  >();
 
   // Keyed by session AND turn, not turn alone: callers pass one session's
   // events today, but a turn id is only unique WITHIN a session, so a shared
@@ -459,8 +565,49 @@ export function assembleTurnProvenanceEnvelopes(
 
   for (const event of events) {
     const turnId = boundedIdentifier(event.turnId, 256);
-    if (!turnId) continue;
-    const key = accumulatorKey(event.threadId, turnId);
+    const key = turnId ? accumulatorKey(event.threadId, turnId) : undefined;
+    if (providerCostScope(event.provider) === 'engine-process-cumulative') {
+      const processKey = accumulatorKey(event.threadId, event.provider);
+      const processStarted = event.method === 'session.started';
+      const resumed =
+        processStarted && sessionStartedResumedNativeSession(event);
+      const matchedNativeResume =
+        event.method === 'session.configured' &&
+        event.metadata?.[NATIVE_RESUME_IDENTITY_METADATA_KEY] === 'matched';
+      const figure =
+        event.method === 'token-usage.updated'
+          ? event.reportedCostUsd
+          : undefined;
+      if (processStarted || matchedNativeResume || measuredAmount(figure)) {
+        let process = costProcesses.get(processKey);
+        if (!process) {
+          process = {
+            segments: new CumulativeCostSegments(),
+            observedStart: includesFirstTurn,
+          };
+          costProcesses.set(processKey, process);
+        }
+        if (processStarted) process.segments.sessionStarted(resumed);
+        if (processStarted || matchedNativeResume)
+          process.observedStart = !resumed && !matchedNativeResume;
+        if (measuredAmount(figure)) {
+          const previous = process.segments.total();
+          process.segments.observe(figure);
+          const total = process.segments.total();
+          if (key && total !== undefined) {
+            const turn = accumulatorFor(key);
+            if (previous === undefined && !process.observedStart) {
+              // A history window may begin with a lifetime total.
+              turn.partialCostBaseline = true;
+            } else {
+              turn.cumulativeCostUsd =
+                (turn.cumulativeCostUsd ?? 0) + (total - (previous ?? 0));
+            }
+          }
+        }
+      }
+    }
+    if (!key) continue;
     switch (event.method) {
       case 'turn.started':
         accumulatorFor(key).started = event;
@@ -474,7 +621,7 @@ export function assembleTurnProvenanceEnvelopes(
         break;
       }
       case 'tool.completed':
-        if (isHtmlReplyPublication(event)) break;
+        if (isHtmlReplyPublication(event) || event.stationDelivery) break;
         accumulatorFor(key).toolEvents.push(event);
         break;
       case 'tool.started':
@@ -493,12 +640,14 @@ export function assembleTurnProvenanceEnvelopes(
     const accumulator = byTurn.get(key);
     const terminal = accumulator?.terminal;
     if (!accumulator || !terminal) continue;
+    const metrics = replyMetrics(accumulator, terminal);
     envelopes.push({
       envelopeVersion: TURN_PROVENANCE_ENVELOPE_VERSION,
       sessionId: terminal.threadId,
       turnId: terminal.turnId,
       outcome: terminal.method === 'turn.completed' ? 'completed' : 'aborted',
       observedAt: terminal.createdAt,
+      ...(metrics ? { replyMetrics: metrics } : {}),
       engine: engineSlot(accumulator, terminal),
       requestedModel: modelSlot(accumulator, 'effectiveModel'),
       reportedModel: modelSlot(accumulator, 'reportedModel'),

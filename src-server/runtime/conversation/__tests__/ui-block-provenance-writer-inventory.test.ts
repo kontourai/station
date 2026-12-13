@@ -322,7 +322,9 @@ describe('UI-block provenance — writer/server inventory ratchet (station#1399 
     expect(source).toContain('sanitizeConversationMessagesUIBlockProvenance');
     // Every `messages:` the reader returns is either sanitized or empty.
     const returned = [
-      ...source.matchAll(/return\s*\{\s*messages:\s*([^,}\n]+)/g),
+      ...source.matchAll(
+        /return\s*\{\s*messages:\s*(?:approvalMessagesForViewer\(\s*)?([^,}\n]+)/g,
+      ),
     ].map((match) => match[1]!.trim());
     // #3112: the lineage's Sessions are read (store, then runtime
     // projection, each) into one list that is sanitized once; the other

@@ -10,6 +10,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { InboxDismissUndo } from '../components/chat-dock/inbox-dismissals';
+import { LIFECYCLE_HOLD_MS } from '../components/chat-dock/useHeldLifecycles';
 import { useInboxNeedsYouCount } from '../components/chat-dock/useInboxGroups';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
@@ -223,30 +224,34 @@ describe('inbox dismissal through the rendered panel', () => {
   });
 
   it('ignores running progress, wakes for completion, and does not hide the next turn', async () => {
-    const view = render(<Harness items={[thread]} />);
-    dismiss();
-    view.rerender(<Harness items={[{ ...thread, updatedAt: NOW + 1000 }]} />);
-    expect(
-      screen.queryByRole('button', { name: /^Review the inbox\b/ }),
-    ).toBeNull();
-    view.rerender(
-      <Harness
-        items={[
-          { ...thread, lifecycleLabel: 'Completed', updatedAt: NOW + 2000 },
-        ]}
-      />,
-    );
-    await waitFor(
-      () =>
-        expect(
-          screen.getByRole('button', { name: /^Review the inbox\b/ }),
-        ).toBeTruthy(),
-      { timeout: 3000 },
-    );
-    view.rerender(<Harness items={[{ ...thread, updatedAt: NOW + 3000 }]} />);
-    expect(
-      screen.getByRole('button', { name: /^Review the inbox\b/ }),
-    ).toBeTruthy();
+    vi.useFakeTimers();
+    try {
+      const view = render(<Harness items={[thread]} />);
+      dismiss();
+      view.rerender(<Harness items={[{ ...thread, updatedAt: NOW + 1000 }]} />);
+      expect(
+        screen.queryByRole('button', { name: /^Review the inbox\b/ }),
+      ).toBeNull();
+      view.rerender(
+        <Harness
+          items={[
+            { ...thread, lifecycleLabel: 'Completed', updatedAt: NOW + 2000 },
+          ]}
+        />,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(LIFECYCLE_HOLD_MS);
+      });
+      expect(
+        screen.getByRole('button', { name: /^Review the inbox\b/ }),
+      ).toBeTruthy();
+      view.rerender(<Harness items={[{ ...thread, updatedAt: NOW + 3000 }]} />);
+      expect(
+        screen.getByRole('button', { name: /^Review the inbox\b/ }),
+      ).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stays dismissed through a turn the engine opened on its own, until it fails', async () => {

@@ -1826,7 +1826,37 @@
 
     "src-server/services/orchestration/__tests__/retained-session-sync.test.ts",
 
-    "src-server/services/orchestration/cli-session-group.ts"
+    "src-server/services/orchestration/cli-session-group.ts",
+
+    "src-ui/src/components/chat/DeferredTaskShapingHost.tsx",
+
+    "src-ui/src/__tests__/TaskShapingHydration.test.tsx",
+
+    "src-ui/src/__tests__/TaskShapingComposer.test.tsx",
+
+    "src-ui/src/__tests__/active-chats-store.test.ts",
+
+    "src-server/services/orchestration/ensemble-presets.ts",
+
+    "src-server/services/orchestration/ensemble-inspection.ts",
+
+    "docs/architecture/modules/plugins.md",
+
+    "src-ui/src/app-shell/ShellBootBoundary.tsx",
+
+    "src-server/routes/plugins/plugin-safe-mode-routes.ts",
+
+    "docs/architecture/modules/work-and-projects.md",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts",
+
+    "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
+
+    "src-ui/src/components/chat-dock/ChatPalette.tsx",
+
+    "packages/connect/src/core/pairingClient.ts",
+
+    "packages/connect/src/core/pairingRequests.ts"
   ],
 
   "checks": [

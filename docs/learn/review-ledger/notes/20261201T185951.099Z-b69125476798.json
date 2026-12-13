@@ -1,0 +1,7 @@
+{
+  "revision": "abda21639c757312b854dbd0c86c69b6fef8adf8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the mutually exclusive Dismiss and Continue queue actions sharing a button. The confirmation and host-owned removal behavior remain covered by the focused queue UI suite.","inputs":["src-ui/src/components/chat/QueuedMessages.tsx"]}
+  ]
+}

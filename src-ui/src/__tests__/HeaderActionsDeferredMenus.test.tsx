@@ -2,26 +2,17 @@
  * @vitest-environment jsdom
  */
 
-/**
- * The header's three dropdowns — notification history, help menu and overflow
- * menu — are mounted behind `showX && <Suspense>` + `React.lazy` so their markup
- * stays out of the first-paint chunk (archive#2751). The account menu (#1552 D1)
- * left this row for the sidebar footer, which defers it the same way
- * (`ProjectSidebarFooter.test.tsx` opens it). Each one already opened
- * with `if (!isOpen) return null`, so deferring the *mount* is meant to be
- * invisible: closed still renders nothing, open still renders the panel.
- *
- * `HeaderActions.test.tsx` cannot police that. It stubs all three modules to
- * ` => null` and only ever renders them with `showX={false}`, so forcing any
- * of the three gates to `false` leaves its 27 assertions green — verified by
- * injection. This file supplies the missing direction: it renders each surface
- * *open* and asserts the lazily-imported component actually reaches the DOM, so
- * a broken gate, a broken dynamic import, or a Suspense boundary that never
- * resolves fails here instead of shipping as a dropdown that stopped opening.
- */
-
-import { render, screen, waitFor } from '@testing-library/react';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AgentData } from '../contexts/AgentsContext';
+import type { NavigationView } from '../types';
 
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
@@ -34,7 +25,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  // #4519: the connected Station has no managed policy.
+  telemetry: { track: stubs.telemetryTrack },
+  useEngineConnectionsQuery: () => ({ data: [] }),
   useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
 }));
@@ -51,23 +43,19 @@ vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => null,
 }));
 
-/**
- * Each stub renders a marker instead of the real panel: the claim under test is
- * that the deferred module is imported and mounted when its surface opens, not
- * that the panel re-renders its own contents (those have their own suites).
- *
- * The stubs are spies rather than plain functions because the closed case needs
- * to distinguish "never mounted" from "mounted and rendering null" — the real
- * panels return null while closed, so absence of markup is true either way. An
- * invocation count is the only signal that separates them, and it is what the
- * deferral actually claims: while the surface is shut, the component is never
- * reached at all. Without it, deleting a `showX &&` gate is invisible (verified
- * by injection: the marker-only assertion stayed green).
- */
+let agents: AgentData[] = [];
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => agents }));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: stubs.navigate }),
+}));
+
 const stubs = vi.hoisted(() => ({
   notificationHistory: vi.fn(),
-  helpMenu: vi.fn(),
+  telemetryTrack: vi.fn(),
+  navigate: vi.fn(),
   overflowMenu: vi.fn(),
+  launchChat: vi.fn(),
+  releaseLaunchOwner: vi.fn(),
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
@@ -79,12 +67,20 @@ vi.mock('../components/notifications/NotificationHistory', () => ({
   },
 }));
 
-vi.mock('../components/header/HelpMenu', () => ({
-  HelpMenu: (props: { isOpen: boolean }) => {
-    stubs.helpMenu(props);
-    return props.isOpen ? <div data-testid="deferred-help-menu" /> : null;
-  },
-}));
+vi.mock('../hooks/useActiveChatSessions', async () => {
+  const { useEffect } = await import('react');
+  return {
+    useLaunchChat: () => {
+      useEffect(
+        () => () => {
+          stubs.releaseLaunchOwner();
+        },
+        [],
+      );
+      return stubs.launchChat;
+    },
+  };
+});
 
 vi.mock('../components/header/OverflowMenu', () => ({
   OverflowMenu: (props: { isOpen: boolean }) => {
@@ -101,10 +97,10 @@ type OpenState = {
   showOverflow?: boolean;
 };
 
-function renderHeader(open: OpenState = {}) {
-  render(
+function header(open: OpenState = {}, currentView?: NavigationView) {
+  return (
     <HeaderActions
-      helpPrompts={[]}
+      currentView={currentView}
       showHelp={open.showHelp ?? false}
       showNotifications={open.showNotifications ?? false}
       showOverflow={open.showOverflow ?? false}
@@ -112,14 +108,14 @@ function renderHeader(open: OpenState = {}) {
       onCloseHelp={vi.fn()}
       onCloseNotifications={vi.fn()}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
+      onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={vi.fn()}
       onToggleOverflow={vi.fn()}
       onViewAllNotifications={vi.fn()}
-    />,
+    />
   );
 }
 
@@ -131,12 +127,6 @@ const surfaces = [
     stub: stubs.notificationHistory,
   },
   {
-    name: 'help menu',
-    prop: 'showHelp' as const,
-    testId: 'deferred-help-menu',
-    stub: stubs.helpMenu,
-  },
-  {
     name: 'overflow menu',
     prop: 'showOverflow' as const,
     testId: 'deferred-overflow-menu',
@@ -146,12 +136,20 @@ const surfaces = [
 
 describe('HeaderActions deferred dropdowns', () => {
   beforeEach(() => {
-    for (const surface of surfaces) surface.stub.mockClear();
+    for (const surface of surfaces) surface.stub.mockReset();
+    stubs.launchChat.mockReset().mockResolvedValue('new-chat');
+    stubs.releaseLaunchOwner.mockClear();
+    stubs.navigate.mockClear();
+    stubs.telemetryTrack.mockClear();
+    agents = [
+      { slug: agentId('other-agent'), name: 'Other Agent' },
+      { slug: agentId('station'), name: 'Station Assistant' },
+    ];
   });
 
   for (const surface of surfaces) {
     test(`mounts the ${surface.name} once its surface opens`, async () => {
-      renderHeader({ [surface.prop]: true });
+      render(header({ [surface.prop]: true }));
 
       // `findBy*` rather than `getBy*`: the component arrives across a
       // dynamic-import boundary, so it is legitimately absent on first paint.
@@ -160,17 +158,233 @@ describe('HeaderActions deferred dropdowns', () => {
     });
 
     test(`never reaches the ${surface.name} while its surface is closed`, async () => {
-      renderHeader();
+      render(header());
 
       // Give the lazy boundary the same chance to resolve it gets when open, so
       // this asserts "never mounted", not merely "has not mounted yet". The
       // invocation check is the load-bearing one: the panel renders null while
       // closed, so markup alone cannot tell a removed gate from a live one.
-      await waitFor(() => {
-        expect(screen.queryByTestId(surface.testId)).toBeNull();
+      await act(async () => {
+        await vi.dynamicImportSettled();
       });
       expect(screen.queryByTestId(surface.testId)).toBeNull();
       expect(surface.stub).not.toHaveBeenCalled();
     });
   }
+
+  test('loads the Help prompts and launches once with the Project and Station Assistant', async () => {
+    render(header({ showHelp: true }, { type: 'project', slug: 'alpha' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'What is happening in this project?',
+      }),
+    );
+    expect(stubs.launchChat).toHaveBeenCalledExactlyOnceWith(
+      'station',
+      'Station Assistant',
+      expect.stringContaining('project "alpha"'),
+      'alpha',
+      undefined,
+      expect.objectContaining({ executionMode: expect.any(String) }),
+    );
+    await waitFor(() =>
+      expect(stubs.telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {
+        source: 'header-help',
+        outcome: 'launched',
+        projectScoped: 1,
+      }),
+    );
+    expect(stubs.navigate).not.toHaveBeenCalled();
+  });
+
+  test('opens Engines without sending when Help has no eligible agent', async () => {
+    agents = agents.map((agent) => ({ ...agent, available: false }));
+    render(header({ showHelp: true }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check my Station' }),
+    );
+
+    expect(stubs.launchChat).not.toHaveBeenCalled();
+    expect(stubs.navigate).toHaveBeenCalledWith('/customize/engines');
+    expect(stubs.telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {
+      source: 'header-help',
+      outcome: 'no-target',
+      projectScoped: 0,
+    });
+  });
+
+  test('records a rejected Help launch', async () => {
+    stubs.launchChat.mockRejectedValueOnce(new Error('send failed'));
+    render(header({ showHelp: true }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check my Station' }),
+    );
+
+    await waitFor(() =>
+      expect(stubs.telemetryTrack).toHaveBeenCalledWith('ui.chat.entry', {
+        source: 'header-help',
+        outcome: 'send-failed',
+        projectScoped: 0,
+      }),
+    );
+  });
+
+  test('closing and reopening Help retains the launcher while a prompt is pending', async () => {
+    let settle!: (key: string) => void;
+    const pending = new Promise<string>((resolve) => {
+      settle = resolve;
+    });
+    stubs.launchChat.mockReturnValue(pending);
+    const view = render(header({ showHelp: true }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check my Station' }),
+    );
+
+    view.rerender(header());
+    expect(screen.queryByText('Ask Station')).toBeNull();
+    expect(stubs.releaseLaunchOwner).not.toHaveBeenCalled();
+
+    view.rerender(header({ showHelp: true }));
+    expect(
+      await screen.findByRole('button', { name: 'Check my Station' }),
+    ).toBeTruthy();
+    expect(stubs.releaseLaunchOwner).not.toHaveBeenCalled();
+    await act(async () => settle('new-chat'));
+    expect(stubs.launchChat).toHaveBeenCalledOnce();
+
+    view.unmount();
+    expect(stubs.releaseLaunchOwner).toHaveBeenCalledOnce();
+  });
+
+  test('opening Help after a failed idle load renders prompts without an alert', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const rejectImport = vi.fn(() => {
+      throw new Error('Help chunk unavailable during idle');
+    });
+    vi.doMock('../components/header/HelpMenuController', rejectImport);
+
+    try {
+      const view = render(header());
+      await waitFor(() => expect(rejectImport).toHaveBeenCalledOnce());
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      vi.doUnmock('../components/header/HelpMenuController');
+      view.rerender(header({ showHelp: true }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(
+        await screen.findByRole('button', { name: 'Check my Station' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.doUnmock('../components/header/HelpMenuController');
+      consoleError.mockRestore();
+    }
+  });
+
+  test('reopening Help after closing during its automatic retry requires a Retry press', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const idleImport = vi.fn(() => {
+      throw new Error('Help unavailable during idle');
+    });
+    let rejectRetry!: (error: Error) => void;
+    const retryImport = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectRetry = reject;
+        }),
+    );
+    const reopenedImport = vi.fn(() => {
+      throw new Error('Unexpected Help load on reopen');
+    });
+    vi.doMock('../components/header/HelpMenuController', idleImport);
+
+    try {
+      const view = render(header());
+      await waitFor(() => expect(idleImport).toHaveBeenCalledOnce());
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+
+      vi.doMock('../components/header/HelpMenuController', retryImport);
+      view.rerender(header({ showHelp: true }));
+      await waitFor(() => expect(retryImport).toHaveBeenCalledOnce());
+      expect(screen.getByRole('status', { name: 'Loading help' })).toBeTruthy();
+      view.rerender(header());
+      await act(async () => {
+        rejectRetry(new Error('Help retry failed while closed'));
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      vi.doMock('../components/header/HelpMenuController', reopenedImport);
+      view.rerender(header({ showHelp: true }));
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(reopenedImport).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toContain(
+        "Couldn't load this part of Station.",
+      );
+      const retry = screen.getByRole('button', { name: 'Retry' });
+
+      vi.doUnmock('../components/header/HelpMenuController');
+      fireEvent.click(retry);
+      expect(
+        await screen.findByRole('button', { name: 'Check my Station' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.doUnmock('../components/header/HelpMenuController');
+      consoleError.mockRestore();
+    }
+  });
+
+  test('a Help import rejected during idle has a focused Retry when opened', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const rejectImport = vi.fn(() => {
+      throw new Error('Help chunk unavailable');
+    });
+    vi.doMock('../components/header/HelpMenuController', rejectImport);
+
+    try {
+      const view = render(header());
+      await waitFor(() => expect(rejectImport).toHaveBeenCalledOnce());
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      view.rerender(header({ showHelp: true }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        "Couldn't load this part of Station.",
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Check my Station' }),
+      ).toBeNull();
+      expect(stubs.launchChat).not.toHaveBeenCalled();
+
+      vi.doUnmock('../components/header/HelpMenuController');
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      expect(document.activeElement).toBe(retry);
+      fireEvent.click(retry);
+
+      const firstPrompt = await screen.findByRole('button', {
+        name: 'What needs my attention?',
+      });
+      expect(document.activeElement).toBe(firstPrompt);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(stubs.launchChat).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('../components/header/HelpMenuController');
+      consoleError.mockRestore();
+    }
+  });
 });

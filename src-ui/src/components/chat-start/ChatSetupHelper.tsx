@@ -2,11 +2,13 @@ import type { DevicePresentation } from '@kontourai/station-contracts/system-sta
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { lazy, Suspense, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { ActionRow } from '../ActionRow';
 import { type AgentFixRoute, AgentReadinessCell } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { InlineCodeText } from '../connections/InlineCodeText';
 import { SkeletonBlock } from '../state';
 
 const EnginePicker = lazy(() =>
@@ -36,11 +38,22 @@ export function ChatSetupHelper({
   onCheck: () => void;
 }) {
   const [choosingStationEngine, setChoosingStationEngine] = useState(false);
+  useBackgroundStatusReconciliation({
+    active: !busy,
+    initialDelayMs: null,
+    recheckOnFocus: true,
+    recheckOnVisible: true,
+    recheckOnOnline: false,
+    eventDebounceMs: 1_500,
+    check: () => {
+      onCheck();
+    },
+  });
   return (
     <section className="chat-start__setup" aria-label="Set up an engine">
       <div className="chat-start__recent-heading">
         <h4>Connect an engine or model to start chatting</h4>
-        <Button variant="link" pending={busy} onClick={onCheck}>
+        <Button variant="ghost" tone="link" pending={busy} onClick={onCheck}>
           Check again
         </Button>
       </div>
@@ -72,7 +85,8 @@ export function ChatSetupHelper({
                 />
                 {agent.slug === 'station' && (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     disabled={busy}
                     onClick={() => setChoosingStationEngine(true)}
                   >
@@ -93,7 +107,9 @@ export function ChatSetupHelper({
                         <>
                           <ol>
                             {item.installGuide.steps.map((step) => (
-                              <li key={step}>{step}</li>
+                              <li key={step}>
+                                <InlineCodeText text={step} />
+                              </li>
                             ))}
                           </ol>
                           {item.installGuide.commands?.map((command) => (
@@ -104,7 +120,8 @@ export function ChatSetupHelper({
                           {item.installGuide.links?.map((link) => (
                             <Button
                               key={link}
-                              variant="link"
+                              variant="ghost"
+                              tone="link"
                               onClick={() => void openExternalLink(link)}
                             >
                               Open installation guide
@@ -115,7 +132,11 @@ export function ChatSetupHelper({
                     </div>
                   ))}
                   {canSignIn && (
-                    <Button variant="link" onClick={() => onSetup(agent)}>
+                    <Button
+                      variant="ghost"
+                      tone="link"
+                      onClick={() => onSetup(agent)}
+                    >
                       Sign in or manage accounts
                     </Button>
                   )}
@@ -131,7 +152,7 @@ export function ChatSetupHelper({
         >
           <EnginePicker
             title="Choose what powers the Station agent"
-            description="Choose an engine or model connection for the Station agent."
+            description="Choose an engine or provider for the Station agent."
             onDismiss={() => setChoosingStationEngine(false)}
             onChosen={() => {
               setChoosingStationEngine(false);
@@ -149,7 +170,7 @@ export function ChatSetupHelper({
         }
         secondary={
           <Button variant="secondary" onClick={onModels}>
-            Add a model connection
+            Add a provider
           </Button>
         }
         overflowLabel="More setup actions"

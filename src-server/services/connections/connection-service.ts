@@ -40,16 +40,23 @@ import {
   CONNECTION_UNREACHABLE_GRACE_OBSERVATIONS,
   type ConnectionCheckEvidence,
   type ConnectionConfig,
+  type ConnectionPreSaveCheck,
   type ConnectionReadinessEvidence,
   type ConnectionSmokeFailureReason,
   type ConnectionStatus,
   connectionCheckGatesReadiness,
+  ENGINE_PROXY_FORMAT,
   type ModelOption,
   type Prerequisite,
+  type ProviderApiFormat,
   type ProviderConnectionConfig,
+  type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
-import { type AgentRegistry } from '../../domain/agent-registry.js';
+import {
+  type AgentRegistry,
+  EngineConnectionBindingCollisionError,
+} from '../../domain/agent-registry.js';
 import {
   acpConnectionRuntimeAdapter,
   connectionIdForAdapter,
@@ -69,14 +76,31 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
-import { assertEngineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import {
+  assertEngineAllowedByManagedPolicy,
+  managedEngineEnvironmentLocked,
+} from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { builtInAcpEntries, builtInAcpEntryFor } from '../acp/engine-setup.js';
 import {
   type EngineProxyRoute,
+  engineNeedsProxyFormat,
+  engineProxyLaunch,
+  proxyFormatRefusal,
+  proxyLaunchRefusal,
+  proxyProviderEditRefusal,
   resolveEngineProxy,
 } from './engine-proxy-routing.js';
+import {
+  buildFormatEvidence,
+  FORMAT_EVIDENCE_FIELD,
+  readFormatEvidence,
+  settleCredentialRevision,
+  stillTheCheckedConfiguration,
+  withoutFormatEvidence,
+  withoutStationRecords,
+} from './provider-format-evidence.js';
 
 type CredentialProfileApplicationSettlement =
   | { kind: 'staged' }
@@ -137,7 +161,10 @@ import type {
   CredentialRecoverySelectionRefusalReason,
 } from './connection-recovery-policy.js';
 import { selectCredentialRecoveryCandidate } from './connection-recovery-policy.js';
-import { redactConnectionSecretEchoes } from './connection-refusal-redaction.js';
+import {
+  redactConnectionSecretEchoes,
+  withoutCredentialModels,
+} from './connection-refusal-redaction.js';
 import {
   type ACPConnectionStatus,
   hasRequiredMissing,
@@ -152,6 +179,7 @@ import {
   MemoryConnectionSmokeEvidenceStore,
   type StoredConnectionSmokeResult,
 } from './connection-smoke-evidence-store.js';
+import { keepUnchangedInvalidProgram } from './engine-program.js';
 import { projectFleetContributionManifest } from './fleet-contribution-manifest.js';
 import type {
   AppConfigLaunchabilitySnapshot,
@@ -163,6 +191,22 @@ import {
   buildLaunchableModelInventory,
   type ModelConnectionInventorySource,
 } from './launchable-model-inventory.js';
+import {
+  assertProviderCheckDestination,
+  createProviderCheckFetch,
+} from './provider-check-destination.js';
+import {
+  CATALOG_ABSENT_WORDS,
+  CATALOG_EMPTY_WORDS,
+  CHAT_NO_RESPONSE_WORDS,
+  CHAT_TIMED_OUT_WORDS,
+  MODEL_NOT_FOUND_WORDS,
+  NO_MODEL_WORDS,
+  providerCheckChatChunkWords,
+  providerCheckFailureWords,
+  providerCheckFlattenedCatalogWords,
+} from './provider-check-words.js';
+import { detectProviderFormats } from './provider-format-check.js';
 import type {
   ProviderLaunchabilitySnapshot,
   ProviderService,
@@ -189,6 +233,22 @@ export class ModelSelectionRequiredError extends Error {
     super(message);
     this.name = 'ModelSelectionRequiredError';
     this.modelOptions = modelOptions;
+  }
+}
+
+/**
+ * A save sent a user ACP connection to the generic connection save. Its name,
+ * switch and default model are saved through its engine route, so nothing was
+ * written.
+ */
+export class EngineRouteRequiredError extends Error {
+  readonly code = 'use_engine_route';
+
+  constructor(name: string) {
+    super(
+      `${name}'s name, on/off switch and default model are saved through its engine setup, not with this save. Nothing was saved.`,
+    );
+    this.name = 'EngineRouteRequiredError';
   }
 }
 
@@ -228,6 +288,7 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
+  includePrerequisites?: boolean;
 }
 
 interface ModelCatalogCacheEntry {
@@ -262,6 +323,7 @@ function publicEngineConnection(
   );
   if (
     registry &&
+    engineIdentity !== 'station' &&
     !registry.engineConnections.some((connection) => connection.id === publicId)
   ) {
     return undefined;
@@ -306,6 +368,40 @@ function canonicalize(value: unknown): unknown {
   );
 }
 
+/**
+ * What a launch's check of an engine's route was asked of: the provider as the
+ * person set it. The first check may give a provider that had none its
+ * credential revision, which is not a change to it.
+ */
+function routeCheckKey(
+  engine: string,
+  connection: ProviderConnectionConfig,
+): string {
+  return `${engine}|${connection.id}|${connectionFingerprint({
+    ...connection,
+    config: withoutStationRecords(connection.config),
+  })}`;
+}
+
+/** Waits for `work`, but no longer than `signal` allows; `work` runs on. */
+async function settleWithin(
+  work: Promise<void>,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (!signal) return work;
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<void>((resolve) => {
+    onAbort = () => resolve();
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([work, aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
+
 function connectionFingerprint(connection: ProviderConnectionConfig): string {
   return createHash('sha256')
     .update(
@@ -314,11 +410,38 @@ function connectionFingerprint(connection: ProviderConnectionConfig): string {
           type: connection.type,
           enabled: connection.enabled,
           capabilities: [...connection.capabilities].sort(),
-          config: connection.config,
+          // What a format check saw is a record about the configuration, not
+          // part of it: keeping it would retire every receipt at each check.
+          config: withoutFormatEvidence(connection.config),
         }),
       ),
     )
     .digest('hex');
+}
+
+/**
+ * An address the person named as Anthropic-format, as the Anthropic adapter is
+ * given it: Claude Code adds `/v1/messages` to the address without `/v1`, and
+ * the adapter adds `/v1/models` the same way.
+ */
+function anthropicCheckCandidate(
+  candidate: ProviderConnectionConfig,
+): ProviderConnectionConfig {
+  const text = (value: unknown) =>
+    typeof value === 'string' ? value.trim() : '';
+  return {
+    ...candidate,
+    type: 'anthropic',
+    config: {
+      apiKey: text(candidate.config.apiKey),
+      baseUrl: text(candidate.config.baseUrl)
+        .replace(/\/+$/, '')
+        .replace(/\/v1$/, ''),
+      ...(text(candidate.config.defaultModel)
+        ? { defaultModel: text(candidate.config.defaultModel) }
+        : {}),
+    },
+  };
 }
 
 function connectionSmokeFingerprint(connection: ConnectionConfig): string {
@@ -331,7 +454,7 @@ function connectionSmokeFingerprint(connection: ConnectionConfig): string {
           type: connection.type,
           enabled: connection.enabled,
           capabilities: [...connection.capabilities].sort(),
-          config: connection.config,
+          config: withoutFormatEvidence(connection.config),
         }),
       ),
     )
@@ -491,7 +614,7 @@ function applyRuntimeAuthenticationFailure<
       : runtime.name;
   const readinessReason =
     typeof runtime.config.proxyConnectionId === 'string'
-      ? 'The last request could not sign in through this proxy. Check the address and key in Models, then run Check connection on this engine to prove recovery.'
+      ? 'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.'
       : `${providerLabel} rejected a real runtime request. Sign in again, then run Check connection on this engine to prove recovery.`;
   return {
     ...runtime,
@@ -530,6 +653,28 @@ function applyRuntimeAuthenticationFailure<
 /** An explicit chat probe is bounded; it never blocks a listing. */
 const CHAT_PROBE_TIMEOUT_MS = 15_000;
 
+/** The whole of one check before a save: the catalogue and the test message. */
+const CHECK_BEFORE_SAVE_DEADLINE_MS = 30_000;
+/** How long a proxy's yes for an engine is taken again without asking. */
+const RECENT_ROUTE_ANSWER_MS = 10_000;
+/**
+ * The whole route guard, every engine in a write together, is held to this: it
+ * runs while the config queue is held, so nothing behind it waits longer.
+ */
+const ROUTE_GUARD_DEADLINE_MS = 20_000;
+/** At most this many launch checks of routes are remembered at once. */
+const LAUNCH_CHECKS_LIMIT = 32;
+/** A launch asks again once when its provider changed under the first check. */
+const LAUNCH_CHECK_ATTEMPTS = 2;
+/** How long a check before a save is remembered for the save that follows it. */
+const PRE_SAVE_FORMATS_MS = 15 * 60_000;
+/** At most this many unsaved checks are remembered at once. */
+const PRE_SAVE_FORMATS_LIMIT = 16;
+
+/** What a check's answer carries of the provider's catalogue. */
+const PRE_SAVE_MODEL_LIMIT = 50;
+const PRE_SAVE_TEXT_LIMIT = 120;
+
 /**
  * How a provider's own answer about its catalogue becomes a check receipt.
  * One table, read by discovery and by the explicit test, so the two cannot
@@ -557,7 +702,7 @@ function describeChatProbeFailure(
     // is redacted out of a surfaced reason (see
     // `connection-refusal-redaction.ts`), so naming it would print
     // "[redacted]" where the useful word should be.
-    return `The provider has no such model on this endpoint (HTTP 404). Check this connection's default model, then test it again. ${detail}`;
+    return `${MODEL_NOT_FOUND_WORDS} ${detail}`;
   }
   return detail;
 }
@@ -576,9 +721,61 @@ type ModelCheckStatus = Exclude<
   'not-checked'
 >;
 
+/**
+ * A provider's catalogue is its own text, and a hostile or careless one can put
+ * the key it was sent into a model id or name. The saved record, the save
+ * response, a re-read and the inventory all project those entries, so an entry
+ * that carries this connection's credential is dropped before any of them sees
+ * it. Every other entry, and the catalogue's own source and flags, are kept.
+ */
+function withoutCredentialEntries(
+  catalog: SafeModelCatalog,
+  connection: ProviderConnectionConfig,
+): FilteredModelCatalog {
+  const models = withoutCredentialModels(catalog.models, connection.config);
+  if (models.length === catalog.models.length) return catalog;
+  // A live list that the filter emptied is not an empty catalogue: the
+  // provider did list models, and Station hid them all.
+  return {
+    ...catalog,
+    models,
+    ...(models.length === 0 ? { listHiddenByFilter: true as const } : {}),
+  };
+}
+
+/** A catalogue after its credential entries were dropped. */
+type FilteredModelCatalog = SafeModelCatalog & {
+  /** Every model the provider listed carried the key, so none are shown. */
+  listHiddenByFilter?: true;
+};
+
+/**
+ * What a person reads when the provider listed models and every one repeated
+ * the key. It is not "the provider lists no models", and it says what to do.
+ */
+const MODEL_LIST_HIDDEN_REASON =
+  "The provider's model list repeated the key, so Station hid it. Enter a default model to finish.";
+
 type ModelCheckOutcome = {
   status: ModelCheckStatus;
   reason?: string;
+  /**
+   * What a check before a save may say of this outcome: fixed sentences chosen
+   * by the failure's kind (`provider-check-words.ts`), never text taken from
+   * the failure. `reason` stays for the saved record's own redacted receipt.
+   */
+  publicReason?: string;
+  /** The models a live catalogue listed, when the check read one. */
+  models?: Array<{ id: string; name: string }>;
+  /** Whether the one-token chat request ran and how it came out. */
+  testMessage?: 'sent' | 'failed';
+  /**
+   * `catalog-unavailable` only: the connection already NAMES a model and the
+   * one-token chat request still gave nothing to judge (it timed out, was
+   * aborted, or finished empty). That is a probe that did not finish, not a
+   * missing model, so it must not tell anyone to add one.
+   */
+  chatProbeIncomplete?: true;
 };
 
 /** One bound check receipt: what a real request with this exact config saw. */
@@ -607,6 +804,21 @@ interface ModelCheckObservation {
 
 export class ConnectionService {
   private smokeRunner: ConnectionSmokeRunner | null = null;
+  /**
+   * What a check before a save saw of the formats an address answers, for the
+   * short while between that check and the save it leads to. Kept in this
+   * process only, under a digest of the address, the named format and the key
+   * that were checked, so a save keeps exactly what its own check observed and
+   * a client cannot claim answers it never got. The digest is never stored.
+   */
+  private readonly preSaveFormats = new Map<
+    string,
+    {
+      checkedAt: string;
+      expiresAt: number;
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+    }
+  >();
   private readonly modelCatalogCache = new Map<
     string,
     ModelCatalogCacheEntry
@@ -740,6 +952,7 @@ export class ConnectionService {
       ProviderService,
       | 'listProviderConnections'
       | 'saveProviderConnection'
+      | 'updateProviderConnection'
       | 'deleteProviderConnection'
       | 'checkHealth'
     > &
@@ -779,6 +992,11 @@ export class ConnectionService {
       load: () => Promise<AgentRegistry>;
       register: (id: EngineConnectionId) => Promise<AgentRegistry>;
       unregister: (id: EngineConnectionId) => Promise<AgentRegistry>;
+      /**
+       * Refuses an identity that can never be registered (a retired id, an
+       * Agent that owns it) without writing. Run before settings are saved.
+       */
+      assertRegistrable?: (id: EngineConnectionId) => Promise<void>;
     },
   ) {
     this.appConfigLaunchabilitySource =
@@ -845,7 +1063,7 @@ export class ConnectionService {
    */
   private recordModelCatalogDiscovery(
     connection: ProviderConnectionConfig,
-    discovered: SafeModelCatalog,
+    discovered: FilteredModelCatalog,
     provider: ILLMProvider | null,
   ): void {
     if (!provider) return;
@@ -859,8 +1077,10 @@ export class ConnectionService {
         ...(discovered.models.length > 0
           ? {}
           : {
-              reason:
-                'The provider answered with an empty model catalog, which proves it is reachable but not that it can chat.',
+              // A list the filter emptied is never the provider's empty list.
+              reason: discovered.listHiddenByFilter
+                ? MODEL_LIST_HIDDEN_REASON
+                : 'The provider answered with an empty model catalog, which proves it is reachable but not that it can chat.',
             }),
         source: 'catalog-discovery',
       });
@@ -955,13 +1175,22 @@ export class ConnectionService {
     connectionId: string,
     configurationFingerprint: string,
     now = Date.now(),
+    config: Record<string, unknown> = {},
   ): ConnectionCheckEvidence {
     const recorded = this.modelCheckObservations.get(connectionId);
+    // The formats are the stored answers, and only while they still describe
+    // this configuration: an edit to the address, the named format or the key
+    // has already retired them.
+    const seen = readFormatEvidence(config);
+    const formats = seen
+      ? { formats: seen.formats, formatsCheckedAt: seen.checkedAt }
+      : {};
     if (recorded?.configurationFingerprint !== configurationFingerprint) {
-      return { status: 'not-checked' };
+      return { status: 'not-checked', ...formats };
     }
     return {
       status: recorded.status,
+      ...formats,
       checkedAt: recorded.checkedAt,
       ...(recorded.reason ? { reason: recorded.reason } : {}),
       source: recorded.source,
@@ -1122,20 +1351,34 @@ export class ConnectionService {
   async listConnections(
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<ConnectionConfig[]> {
+    return (await this.listConnectionsWithFailures(options)).connections;
+  }
+
+  /** Every connection that could be read, and the model rows that could not. */
+  private async listConnectionsWithFailures(
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<{
+    connections: ConnectionConfig[];
+    failures: ConnectionInventoryFailure[];
+  }> {
     const discoveryPromise = this.discoverModelConnections({
       signal: options.signal,
     });
     const modelsPromise = discoveryPromise.then((discovery) =>
       discovery.sources.map((item) => item.connection),
     );
-    const [models, runtimes] = await Promise.all([
+    const [discovery, models, runtimes] = await Promise.all([
+      discoveryPromise,
       modelsPromise,
       this.listRuntimeConnectionsForModels(modelsPromise, {
         ...options,
         boundAdapterObservations: Boolean(options.signal),
       }),
     ]);
-    return [...models, ...runtimes];
+    return {
+      connections: [...models, ...runtimes],
+      failures: discovery.failures,
+    };
   }
 
   /**
@@ -1214,14 +1457,17 @@ export class ConnectionService {
       const base = toModelConnection(connection, prerequisites);
       const provider = createLLMProvider(connection);
       if (!provider) this.modelCatalogCache.delete(connection.id);
-      const discovered: SafeModelCatalog = provider
-        ? await safeListModelCatalog(
-            provider,
-            configuredModelsFor(connection),
-            undefined,
-            options.signal,
-          )
-        : { source: 'unavailable', models: [] };
+      const discovered: FilteredModelCatalog = withoutCredentialEntries(
+        provider
+          ? await safeListModelCatalog(
+              provider,
+              configuredModelsFor(connection),
+              undefined,
+              options.signal,
+            )
+          : { source: 'unavailable', models: [] },
+        connection,
+      );
       throwIfAborted(options.signal);
       if (epoch !== this.modelInventoryEpoch) {
         throw new Error('Model inventory generation is obsolete.');
@@ -1252,6 +1498,9 @@ export class ConnectionService {
           id: model.id,
           name: model.name,
           originalId: model.id,
+          ...(model.sizeBytes !== undefined
+            ? { sizeBytes: model.sizeBytes }
+            : {}),
           ...(canonicalModelIdentity ? { canonicalModelIdentity } : {}),
         };
       });
@@ -1536,6 +1785,18 @@ export class ConnectionService {
       this.agentRegistry && options.registryAuthoritative !== false
         ? await raceWithSignal(this.agentRegistry.load(), options.signal)
         : undefined;
+    // The catalogue lists engines that are not registered too, so it reads the
+    // registry only to tell which of them the person has added. A registry
+    // that cannot be read leaves every engine not added: an engine is never
+    // started on a guess.
+    const addedRegistry =
+      registry ??
+      (this.agentRegistry
+        ? await raceWithSignal(
+            this.agentRegistry.load().catch(() => null),
+            options.signal,
+          )
+        : undefined);
     const inspector = createConnectionInspector({
       adapters: () => adapters,
       appConfig: () => appConfig,
@@ -1543,6 +1804,17 @@ export class ConnectionService {
       acpStatus: () => this.getACPStatus(),
       publicConnection: (engineIdentity) =>
         publicEngineConnection(adapters, registry, engineIdentity),
+      ...(addedRegistry === undefined
+        ? {}
+        : {
+            engineAdded: (engineIdentity) =>
+              addedRegistry !== null &&
+              publicEngineConnection(
+                adapters,
+                addedRegistry,
+                engineIdentity,
+              ) !== undefined,
+          }),
       onInspectionFailure: options.abortOnFailure,
       ...(options.boundAdapterObservations
         ? {
@@ -1577,6 +1849,14 @@ export class ConnectionService {
         model.capabilities.includes('llm') &&
         model.status === 'ready',
     );
+    const adoptedIds = new Set(
+      addedRegistry?.engineConnections
+        .filter(
+          ({ source }) =>
+            source?.kind === 'native' && source.addedBy === 'station',
+        )
+        .map(({ id }) => String(id)),
+    );
     const projected = runtimes.map((runtime) => {
       const engineRuntime =
         runtime.config.provider === 'station-agent'
@@ -1588,15 +1868,14 @@ export class ConnectionService {
               config: {
                 ...runtime.config,
                 readinessReason: hasReadyModel
-                  ? 'Station’s engine has an available model connection.'
-                  : 'Station’s engine requires an available model connection.',
+                  ? 'Station’s engine has an available provider.'
+                  : 'Station’s engine requires an available provider.',
               },
               prerequisites: [
                 {
                   id: 'station-model-connection',
-                  name: 'Model connection',
-                  description:
-                    'Station requires at least one ready model connection.',
+                  name: 'Provider',
+                  description: 'Station requires at least one ready provider.',
                   status: hasReadyModel
                     ? ('installed' as const)
                     : ('missing' as const),
@@ -1635,9 +1914,12 @@ export class ConnectionService {
         // while `codex` refused to start on "prerequisites missing: Codex
         // login" (2026-10-22).
       }
-      const projected = failure
+      const observed = failure
         ? applyRuntimeAuthenticationFailure(engineRuntime, failure)
         : engineRuntime;
+      const projected = adoptedIds.has(runtime.id)
+        ? { ...observed, addedBy: 'station' as const }
+        : observed;
       return this.withReadinessEvidence(
         projected,
         this.runtimeConnectionFingerprint(
@@ -1950,20 +2232,60 @@ export class ConnectionService {
     });
   }
 
-  async getConnection(id: string): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections();
+  /**
+   * One connection by id. Pass inspection options to read it without the
+   * checks that can start an engine (a caller that needs only its saved
+   * settings, or its identity, does not start the program to get them).
+   */
+  async getConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<ConnectionConfig | null> {
+    const connections = await this.listConnections(options);
     return connections.find((connection) => connection.id === id) ?? null;
   }
 
   /**
-   * `createOnly` refuses to replace an existing model connection: a create
-   * that reuses an id would otherwise overwrite that record wholesale,
-   * including its stored secrets. Agent connections are adapter-owned and can
-   * only be updated, so the flag does not apply to them.
+   * One connection by its id, for a caller that must tell "no such id" from
+   * "that id is saved but could not be read". Discovery drops a row it cannot
+   * read from the connections, so searching them alone would call a saved,
+   * unreadable provider absent.
+   */
+  async readConnection(
+    id: string,
+    options: RuntimeConnectionInspectionOptions = {},
+  ): Promise<
+    | { status: 'found'; connection: ConnectionConfig }
+    | { status: 'unreadable'; failure: ConnectionInventoryFailure }
+    | { status: 'absent' }
+  > {
+    const { connections, failures } =
+      await this.listConnectionsWithFailures(options);
+    const connection = connections.find((candidate) => candidate.id === id);
+    if (connection) return { status: 'found', connection };
+    const failure = failures.find((candidate) => candidate.connectionId === id);
+    return failure ? { status: 'unreadable', failure } : { status: 'absent' };
+  }
+
+  /**
+   * `createOnly` refuses to replace an existing connection: a create that
+   * reuses an id would otherwise overwrite that record wholesale, including
+   * its stored secrets. Agent connections are adapter-owned and can only be
+   * updated, never created, so a create-only save of one is always a reuse of
+   * an existing registration and is refused; they are updated through PUT.
    */
   async saveConnection(
     connection: ConnectionConfig,
-    options: { createOnly?: boolean } = {},
+    options: {
+      createOnly?: boolean;
+      /**
+       * Called once, immediately before the first write. An error thrown
+       * before it left the stored settings untouched; one thrown after it
+       * (the write itself, the quota snapshot, reloading the row) leaves the
+       * outcome unknown to the caller, who must not say nothing was saved.
+       */
+      onWriteBegin?: () => void;
+    } = {},
   ): Promise<ConnectionConfig> {
     if (connection.kind === 'model') {
       if (
@@ -1988,9 +2310,24 @@ export class ConnectionService {
           MODEL_CAPABILITY_SET.has(capability),
         ) as ProviderConnectionConfig['capabilities'],
       });
-      await this.providerService.saveProviderConnection(prepared);
+      // A provider an engine routes through keeps answering that engine's
+      // format, or the edit is refused before anything is written.
+      await this.assertRoutedProviderEditAnswers(
+        this.providerService
+          .listProviderConnections()
+          .find((candidate) => candidate.id === prepared.id),
+        prepared,
+      );
+      options.onWriteBegin?.();
+      await this.providerService.saveProviderConnection(
+        this.withCheckedFormats(prepared),
+      );
       this.invalidateUnobservedMutation();
     } else {
+      // A create cannot make an adapter-owned engine connection: it can only
+      // reach an existing registration, which is an update's to change.
+      if (options.createOnly)
+        throw new ConnectionAlreadyExistsError(connection.id);
       // Resolve from the raw provider/ACP projection so a previous failed
       // registry CAS can be retried. The public listing remains registry-only.
       const current = (
@@ -1998,6 +2335,13 @@ export class ConnectionService {
           this.listModelConnections(),
           {
             registryAuthoritative: false,
+            // Only the connection's identity and type are read here. Its
+            // readiness is read after the save, as the connection will then
+            // be: inspecting the row as it is now would start the engine of
+            // a connection this save is turning off.
+            includePrerequisites: false,
+            includeModelCatalog: false,
+            includeCommands: false,
           },
         )
       ).find((candidate) => {
@@ -2018,23 +2362,116 @@ export class ConnectionService {
         this.getProviderAdapters(),
       );
       const settingsId = binding?.settingsId ?? current.id;
-      if (connection.config.proxyConnectionId)
+      if (connection.config.proxyConnectionId) {
         resolveEngineProxy(
           connection.config,
           this.providerService.listProviderConnections(),
         );
+        // A proxy newly chosen for an engine is asked for the engine's format
+        // first. Station does no translation, so a proxy that does not answer it
+        // would fail every chat, and the refusal is made before anything is
+        // written. An engine kept on the proxy it already uses is not asked
+        // again: a name or a model edit must not wait on the network.
+        if (
+          connection.config.proxyConnectionId !==
+          current.config?.proxyConnectionId
+        )
+          await this.assertProxyAnswersEngineFormat(
+            current.type,
+            String(connection.config.proxyConnectionId),
+          );
+      }
 
-      await this.mutateRuntimeConnections((agentConnections) => ({
-        ...agentConnections,
-        [settingsId]: {
-          ...(agentConnections[settingsId] ?? {}),
-          name: connection.name,
-          enabled: connection.enabled,
-          config: sanitizeRuntimeConfig(settingsId, connection.config),
-        },
-      }));
-      if (binding) {
-        await this.agentRegistry?.register(binding.id);
+      // A user ACP connection's name, Enabled switch and default model are
+      // the ACP route's: it is the one writer that also owns the connection's
+      // process and its registration. A save here would write the settings
+      // and then register, and a registration refused after the write cannot
+      // be taken back without either overwriting a peer's commit or
+      // rewriting a file nothing changed. So it is refused before any write
+      // (nothing is read for writing, nothing is published).
+      if (
+        current.type === 'acp' &&
+        (await this.getACPConnections()).some(
+          (candidate) => candidate.id === connection.id,
+        )
+      ) {
+        throw new EngineRouteRequiredError(current.name);
+      }
+
+      // Everything else that can refuse this save is read before anything is
+      // written, so a refusal never leaves half the change on disk.
+      const registered = binding
+        ? (await this.agentRegistry?.load())?.engineConnections.find(
+            (item) => String(item.id) === String(binding.id),
+          )
+        : undefined;
+      if (
+        binding &&
+        registered &&
+        (registered.source?.kind ?? 'native') !== 'native'
+      ) {
+        // A native engine's id already bound to a different runtime.
+        throw new EngineConnectionBindingCollisionError(String(binding.id));
+      }
+
+      const registering = binding && !registered ? binding : undefined;
+      // An identity that can never be registered is refused before anything
+      // is written.
+      if (registering)
+        await this.agentRegistry?.assertRegistrable?.(registering.id);
+
+      // Refuse unusable settings before the write begins, so the refusal is
+      // one that stored nothing.
+      const config = sanitizeRuntimeConfig(settingsId, connection.config);
+      // The settings go first: an engine the person turned off must never be
+      // registered on its default (on) settings, so a settings write that
+      // fails registers nothing.
+      let previousSettings:
+        | NonNullable<AppConfig['agentConnections']>[string]
+        | undefined;
+      let hadPreviousSettings = false;
+      let hadSettingsMap = false;
+      options.onWriteBegin?.();
+      await this.mutateRuntimeConnections((agentConnections, stored) => {
+        hadSettingsMap = stored;
+        hadPreviousSettings = settingsId in agentConnections;
+        previousSettings = agentConnections[settingsId];
+        return {
+          ...agentConnections,
+          [settingsId]: {
+            ...(agentConnections[settingsId] ?? {}),
+            name: connection.name,
+            enabled: connection.enabled,
+            config: keepUnchangedInvalidProgram(
+              settingsId,
+              config,
+              connection.config,
+              agentConnections[settingsId]?.config,
+            ),
+          },
+        };
+      });
+      // An identity that is already registered is never registered again: the
+      // registration is the identity's, and a second one under another source
+      // is the collision above. Settings and registration move together: a
+      // registration that still fails here puts the settings back.
+      if (registering) {
+        try {
+          await this.agentRegistry?.register(registering.id);
+        } catch (error) {
+          await this.mutateRuntimeConnections((agentConnections) => {
+            const restored = { ...agentConnections };
+            if (hadPreviousSettings && previousSettings) {
+              restored[settingsId] = previousSettings;
+            } else {
+              delete restored[settingsId];
+            }
+            return hadSettingsMap || Object.keys(restored).length > 0
+              ? restored
+              : undefined;
+          });
+          throw error;
+        }
       }
       this.invalidateUnobservedMutation();
       configOps.add(1, {
@@ -2071,7 +2508,10 @@ export class ConnectionService {
         'Ollama is unavailable. Start Ollama and choose a model before saving this connection.',
       );
     }
-    const catalog = await safeListModelCatalog(provider, []);
+    const catalog = withoutCredentialEntries(
+      await safeListModelCatalog(provider, []),
+      connection,
+    );
     const modelOptions = catalog.models.map((model) => ({
       id: model.id,
       name: model.name,
@@ -2096,6 +2536,13 @@ export class ConnectionService {
       throw new ModelSelectionRequiredError(
         'Could not load installed models from Ollama. Check the Base URL and make sure Ollama is running, then try again.',
       );
+    }
+
+    if (catalog.listHiddenByFilter) {
+      // Not "no models installed": the server listed some, and Station hid
+      // them. A model the person named is the only way to finish.
+      if (configuredModel) return connection;
+      throw new ModelSelectionRequiredError(MODEL_LIST_HIDDEN_REASON);
     }
 
     if (configuredModel) {
@@ -2126,12 +2573,24 @@ export class ConnectionService {
     );
   }
 
-  async deleteConnection(id: string): Promise<void> {
+  async deleteConnection(
+    id: string,
+    options: {
+      /**
+       * Called once, just before the first write. A failure before it left
+       * everything as it was; a failure after it (the write itself, the quota
+       * snapshot) may have removed the connection, so the caller must not say
+       * it still exists.
+       */
+      onWriteBegin?: () => void;
+    } = {},
+  ): Promise<void> {
     const connection = await this.getConnection(id);
     if (!connection) {
       throw new Error(`Connection '${id}' not found`);
     }
     if (connection.kind === 'model') {
+      options.onWriteBegin?.();
       await this.providerService.deleteProviderConnection(id);
       this.invalidateUnobservedMutation();
       await this.invalidateQuotaSnapshot(id);
@@ -2143,6 +2602,7 @@ export class ConnectionService {
       (candidate) => String(candidate.id) === id,
     );
     const settingsId = String(registryConnection?.id ?? id);
+    options.onWriteBegin?.();
     await this.mutateRuntimeConnections((agentConnections) => {
       const nextRuntimeConnections = { ...agentConnections };
       delete nextRuntimeConnections[settingsId];
@@ -2157,19 +2617,31 @@ export class ConnectionService {
     configOps.add(1, { op: 'reset_runtime_connection', id });
   }
 
+  /**
+   * `mutate` is also told whether the stored settings had a map at all, and
+   * may return `undefined` to leave none, so a rollback can restore the file
+   * as it was rather than as an empty map.
+   */
   private async mutateRuntimeConnections(
     mutate: (
       current: NonNullable<AppConfig['agentConnections']>,
-    ) => NonNullable<AppConfig['agentConnections']>,
+      stored: boolean,
+    ) => AppConfig['agentConnections'],
   ): Promise<AppConfig> {
     if (this.mutateAppConfig) {
       return this.mutateAppConfig((current) => ({
-        agentConnections: mutate(current.agentConnections ?? {}),
+        agentConnections: mutate(
+          current.agentConnections ?? {},
+          current.agentConnections !== undefined,
+        ),
       }));
     }
     const current = await this.getAppConfig();
     return this.updateAppConfig({
-      agentConnections: mutate(current.agentConnections ?? {}),
+      agentConnections: mutate(
+        current.agentConnections ?? {},
+        current.agentConnections !== undefined,
+      ),
     });
   }
 
@@ -2422,7 +2894,15 @@ export class ConnectionService {
   async getCredentialRecovery(
     connectionId: string,
   ): Promise<CredentialRecoveryGroupProjection> {
-    const connection = await this.getConnection(connectionId);
+    // Only its kind is read: that does not need an inspection, which
+    // would run the engine's checks a second time for a caller that already
+    // resolved the connection.
+    const connection = await this.getConnection(connectionId, {
+      includePrerequisites: false,
+      includeModelCatalog: false,
+      includeCommands: false,
+    });
+
     if (connection?.kind !== 'agent') {
       throw new Error(`Agent connection '${connectionId}' not found`);
     }
@@ -3271,6 +3751,18 @@ export class ConnectionService {
         ...(reason ? { reason } : {}),
         source: 'explicit-test',
       });
+      // A proxy or custom endpoint is routed to by format, so its formats are
+      // asked again whenever it is checked and has answered. A service preset
+      // is never asked: its key is not sent to routes it does not use.
+      if (
+        providerConnection.type === 'openai-compat' &&
+        (providerConnection.config.apiFormat !== undefined ||
+          providerConnection.config.isProxy === true) &&
+        (outcome.status === 'passed' ||
+          outcome.status === 'catalog-unavailable')
+      ) {
+        await this.checkSavedFormats(id).catch(() => undefined);
+      }
       this.invalidateModelInventory();
       return {
         healthy,
@@ -3295,6 +3787,653 @@ export class ConnectionService {
     };
   }
 
+  /** The digest a check and the save it leads to agree on: address, named format, key. */
+  private preSaveFormatsKey(config: Record<string, unknown>): string {
+    const text = (value: unknown) =>
+      typeof value === 'string' ? value.trim() : '';
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          text(config.baseUrl).replace(/\/+$/, ''),
+          text(config.apiFormat),
+          text(config.apiKey),
+        ]),
+      )
+      .digest('hex');
+  }
+
+  private rememberPreSaveFormats(
+    config: Record<string, unknown>,
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>,
+    checkedAt: string,
+  ): void {
+    const now = Date.now();
+    for (const [key, entry] of this.preSaveFormats)
+      if (entry.expiresAt <= now) this.preSaveFormats.delete(key);
+    // Newest last: past the cap the oldest check is the one forgotten.
+    while (this.preSaveFormats.size >= PRE_SAVE_FORMATS_LIMIT) {
+      const oldest = this.preSaveFormats.keys().next().value;
+      if (oldest === undefined) break;
+      this.preSaveFormats.delete(oldest);
+    }
+    this.preSaveFormats.set(this.preSaveFormatsKey(config), {
+      checkedAt,
+      expiresAt: now + PRE_SAVE_FORMATS_MS,
+      formats,
+    });
+  }
+
+  /**
+   * A provider as it is saved, with what its own check just saw of its formats.
+   * Only a check of this exact address, named format and key counts: the answers
+   * come from what this process observed, never from the request.
+   */
+  private withCheckedFormats(
+    connection: ProviderConnectionConfig,
+  ): ProviderConnectionConfig {
+    if (connection.type !== 'openai-compat') return connection;
+    const seen = this.preSaveFormats.get(
+      this.preSaveFormatsKey(connection.config),
+    );
+    if (!seen || seen.expiresAt <= Date.now()) return connection;
+    // The answers are taken at the credential revision this save will carry,
+    // so the revision is settled before the record is built.
+    const config = settleCredentialRevision(
+      this.providerService
+        .listProviderConnections()
+        .find((candidate) => candidate.id === connection.id)?.config,
+      connection.config,
+    );
+    return {
+      ...connection,
+      config: {
+        ...config,
+        [FORMAT_EVIDENCE_FIELD]: buildFormatEvidence(
+          config,
+          seen.formats,
+          seen.checkedAt,
+        ),
+      },
+    };
+  }
+
+  /**
+   * Which request formats a saved OpenAI-compatible provider answers, asked
+   * now with the key and address it was saved with, and kept with the provider
+   * for this exact configuration: an edit to the address, the named format or
+   * the key retires the answers. Every request goes through the check's
+   * destination policy and never follows a redirect.
+   */
+  async checkSavedFormats(
+    id: string,
+    options: {
+      signal?: AbortSignal;
+      forEngineRoute?: boolean;
+      /** The provider as a launch read it: asked as that, not as read again. */
+      asked?: ProviderConnectionConfig;
+    } = {},
+  ): Promise<{
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+    checkedAt: string;
+  }> {
+    const connection =
+      options.asked ??
+      this.providerService
+        .listProviderConnections()
+        .find((candidate) => candidate.id === id);
+    if (!connection) throw new Error(`Connection '${id}' not found`);
+    const address =
+      typeof connection.config.baseUrl === 'string'
+        ? connection.config.baseUrl.trim()
+        : '';
+    if (connection.type !== 'openai-compat' || !address) {
+      throw new Error('Only a provider with an address has request formats.');
+    }
+    // A person may ask only of a proxy or an address they added themselves: a
+    // service preset's key is never sent to routes the preset does not use.
+    // The gate on saving an engine's route is Station asking for that save, of
+    // the address that save names, and asks of any saved address.
+    if (
+      !options.forEngineRoute &&
+      connection.config.isProxy !== true &&
+      typeof connection.config.apiFormat !== 'string'
+    ) {
+      throw new Error(
+        'Only a provider added by its address, or a proxy, has request formats.',
+      );
+    }
+    const apiKey =
+      typeof connection.config.apiKey === 'string'
+        ? connection.config.apiKey.trim()
+        : '';
+    const formats = await detectProviderFormats(
+      {
+        address,
+        ...(apiKey ? { apiKey } : {}),
+        fetch: createProviderCheckFetch(),
+      },
+      AbortSignal.any([
+        AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+        ...(options.signal ? [options.signal] : []),
+      ]),
+    );
+    const checkedAt = new Date().toISOString();
+    // The write waits on the provider file's own lock, which another writer may
+    // hold. It is given only the time the caller has left, so a check made under
+    // the app-config queue never holds that queue past its deadline.
+    await settleWithin(
+      this.keepFormatEvidence(connection, formats, checkedAt),
+      options.signal,
+    );
+    this.invalidateModelInventory();
+    return { formats, checkedAt };
+  }
+
+  /**
+   * Keep what a check saw with the provider it was asked of. The answers are
+   * compared and written under the provider file's lock, against the record as
+   * it is stored once that lock is held: only if it is still the configuration
+   * they were asked of (address, named format, key and credential revision) do
+   * the answers join it, and then only the evidence fields are set on that
+   * fresh record. A provider edited while the write waited, however late the
+   * write lands, keeps its edit and gets no answers; and a failed write loses
+   * only the stored copy, never the answer the caller is about to read.
+   */
+  private async keepFormatEvidence(
+    asked: ProviderConnectionConfig,
+    formats: Record<ProviderApiFormat, ProviderFormatAnswer>,
+    checkedAt: string,
+  ): Promise<void> {
+    try {
+      await this.providerService.updateProviderConnection(
+        asked.id,
+        (stored) => {
+          if (
+            !stored ||
+            !stillTheCheckedConfiguration(asked.config, stored.config)
+          )
+            return undefined;
+          // The answers are taken at the credential revision the save will carry.
+          const config = settleCredentialRevision(stored.config, stored.config);
+          return {
+            ...stored,
+            config: {
+              ...config,
+              [FORMAT_EVIDENCE_FIELD]: buildFormatEvidence(
+                config,
+                formats,
+                checkedAt,
+              ),
+            },
+          };
+        },
+      );
+    } catch (error) {
+      logger.debug('Station could not keep a provider format check.', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * An engine routed through a proxy was last asked at most this long ago. A
+   * write that arrives with the question already settled by a moment-ago answer
+   * for the same proxy configuration does not ask it again.
+   */
+  private readonly recentRouteAnswers = new Map<string, number>();
+
+  /**
+   * A route to an engine is allowed only to a proxy that answers its format.
+   * `reuseRecent` accepts a yes this write's own earlier question just got.
+   */
+  private async assertProxyAnswersEngineFormat(
+    engine: string,
+    proxyId: string,
+    {
+      reuseRecent = false,
+      signal,
+    }: { reuseRecent?: boolean; signal?: AbortSignal } = {},
+  ): Promise<void> {
+    if (!engineNeedsProxyFormat(engine)) return;
+    const proxy = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === proxyId);
+    const key = proxy
+      ? `${engine}|${proxyId}|${connectionFingerprint(proxy)}`
+      : undefined;
+    if (
+      reuseRecent &&
+      key &&
+      (this.recentRouteAnswers.get(key) ?? 0) > Date.now()
+    )
+      return;
+    let answer: ProviderFormatAnswer;
+    try {
+      answer = (
+        await this.checkSavedFormats(proxyId, {
+          forEngineRoute: true,
+          ...(signal ? { signal } : {}),
+        })
+      ).formats[ENGINE_PROXY_FORMAT[engine]];
+    } catch (error) {
+      // A refused destination or a deadline is a check that could not tell.
+      if (error instanceof Error && /not found/i.test(error.message))
+        throw error;
+      answer = 'unknown';
+    }
+    if (answer !== 'answers') throw proxyFormatRefusal(engine, answer);
+    if (key) {
+      this.recentRouteAnswers.set(key, Date.now() + RECENT_ROUTE_ANSWER_MS);
+      for (const [stale, until] of this.recentRouteAnswers)
+        if (until <= Date.now()) this.recentRouteAnswers.delete(stale);
+    }
+  }
+
+  /**
+   * The one question every writer of an engine's proxy route has to pass: for
+   * each engine the config writer is about to point at a proxy it was not
+   * pointed at, does that proxy answer the engine's format? A route that does
+   * not change is not asked again, so a rename or a model edit never waits on
+   * the network. Called by the config writer itself (`ConfigLoader`), which is
+   * where the connection route, `PUT /config/app`, `station config set` and
+   * Station Control's `update_config` all converge.
+   */
+  async assertEngineRoutesAnswer(
+    before: AppConfig['agentConnections'],
+    after: AppConfig['agentConnections'],
+  ): Promise<void> {
+    const changed = Object.keys(ENGINE_PROXY_FORMAT).flatMap((engine) => {
+      const next = after?.[engine]?.config?.proxyConnectionId;
+      if (typeof next !== 'string' || !next) return [];
+      if (next === before?.[engine]?.config?.proxyConnectionId) return [];
+      return [{ engine, proxyId: next }];
+    });
+    if (changed.length === 0) return;
+    // The prerequisites every writer of a route meets, before any network: an
+    // existing, enabled, OpenAI-compatible provider with a valid address and a
+    // key. The dedicated route asks the same question in the same words.
+    const connections = this.providerService.listProviderConnections();
+    for (const { proxyId } of changed)
+      resolveEngineProxy({ proxyConnectionId: proxyId }, connections);
+    // One deadline for the whole guard, both engines together: it runs while
+    // the config queue is held, so nothing behind it waits any longer.
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), ROUTE_GUARD_DEADLINE_MS);
+    try {
+      for (const { engine, proxyId } of changed) {
+        await this.assertProxyAnswersEngineFormat(engine, proxyId, {
+          reuseRecent: true,
+          signal: deadline.signal,
+        });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * A route loaded from the stored config is active only once Station has seen
+   * its proxy answer the engine's format for its current configuration. Anything
+   * written through a writer was asked before it was saved, and that answer is
+   * stored with the provider; a route that arrives any other way (a file edited
+   * by hand, a config from before this was asked, a proxy whose key or address
+   * changed under it) has no such answer, and is asked once, before the first
+   * launch through it. A proxy that does not answer is a refused launch, in a
+   * fixed sentence that says where to check it: Station never launches the
+   * engine on another connection in its place.
+   */
+  async assertEngineRouteChecked(
+    engine: string,
+    config: Record<string, unknown> | undefined,
+    connections: readonly ProviderConnectionConfig[] = this.providerService.listProviderConnections(),
+  ): Promise<void> {
+    if (!engineNeedsProxyFormat(engine)) return;
+    const id = config?.proxyConnectionId;
+    if (typeof id !== 'string' || !id) return;
+    // A route to a provider that cannot carry it (missing, disabled, keyless, no
+    // valid address) is refused in the route's own fixed sentence, as a launch
+    // would, before anything is asked: there is nothing to check.
+    resolveEngineProxy(config, connections);
+    const proxy = connections.find((candidate) => candidate.id === id);
+    if (!proxy) return;
+    const format = ENGINE_PROXY_FORMAT[engine];
+    if (readFormatEvidence(proxy.config)?.formats[format] === 'answers') return;
+    const key = routeCheckKey(engine, proxy);
+    // Asked once for this configuration: a proxy that did not answer stays
+    // refused until the person checks it under Providers (which stores a
+    // passing answer, read above) or changes it (which changes the key).
+    let asking = this.launchChecks.get(key);
+    if (!asking) {
+      if (this.launchChecks.size >= LAUNCH_CHECKS_LIMIT)
+        this.launchChecks.clear();
+      asking = this.checkSavedFormats(id, {
+        forEngineRoute: true,
+        // The check reads the provider in this same turn, as the snapshot was.
+        asked: proxy,
+      })
+        .then((checked) => checked.formats[format])
+        .catch((): ProviderFormatAnswer => 'unknown');
+      this.launchChecks.set(key, asking);
+    }
+    if ((await asking) !== 'answers') throw proxyLaunchRefusal(engine);
+  }
+
+  /** A launch's check of a route, shared by launches that arrive together. */
+  private readonly launchChecks = new Map<
+    string,
+    Promise<ProviderFormatAnswer>
+  >();
+
+  /**
+   * The proxy launch an engine's session is started with: the route from the
+   * stored config, after the check above has let it through.
+   */
+  async checkedEngineProxyLaunch(
+    engine: 'claude' | 'codex',
+    config: Record<string, unknown> | undefined,
+  ): Promise<ReturnType<typeof engineProxyLaunch>> {
+    // Under a locked managed environment no route is applied, so none is asked.
+    if (managedEngineEnvironmentLocked(engine))
+      return engineProxyLaunch(
+        engine,
+        config,
+        this.providerService.listProviderConnections(),
+      );
+    // The launch is built from the providers the check was asked of, never from
+    // a later read: an answer belongs to the configuration it was asked about.
+    // A provider that changed while the check ran is asked again as it is now,
+    // once; if it changes again, the launch is refused.
+    for (let attempt = 0; attempt < LAUNCH_CHECK_ATTEMPTS; attempt += 1) {
+      const asked = this.providerService.listProviderConnections();
+      await this.assertEngineRouteChecked(engine, config, asked);
+      if (this.routeUnchangedSince(engine, config, asked))
+        return engineProxyLaunch(engine, config, asked);
+    }
+    throw proxyLaunchRefusal(engine);
+  }
+
+  /** Whether the route's provider is, now, exactly what a check was asked of. */
+  private routeUnchangedSince(
+    engine: string,
+    config: Record<string, unknown> | undefined,
+    asked: readonly ProviderConnectionConfig[],
+  ): boolean {
+    const id = config?.proxyConnectionId;
+    if (typeof id !== 'string' || !id) return true;
+    const before = asked.find((candidate) => candidate.id === id);
+    const now = this.providerService
+      .listProviderConnections()
+      .find((candidate) => candidate.id === id);
+    if (!before || !now) return before === now;
+    return routeCheckKey(engine, before) === routeCheckKey(engine, now);
+  }
+
+  /**
+   * An edit to a provider an engine routes through must leave the proxy
+   * answering that engine's format. The new address and key are asked before
+   * the edit is written, and a proxy that no longer answers refuses the edit in
+   * a fixed sentence that says what to change first.
+   */
+  async assertRoutedProviderEditAnswers(
+    previous: ProviderConnectionConfig | undefined,
+    next: ProviderConnectionConfig,
+  ): Promise<void> {
+    if (
+      !previous ||
+      (previous.type !== 'openai-compat' && next.type !== 'openai-compat')
+    )
+      return;
+    const address = (config: Record<string, unknown>) =>
+      typeof config.baseUrl === 'string'
+        ? config.baseUrl.trim().replace(/\/+$/, '')
+        : '';
+    const key = (config: Record<string, unknown>) =>
+      typeof config.apiKey === 'string' ? config.apiKey.trim() : '';
+    const addressAndKeyKept =
+      address(previous.config) === address(next.config) &&
+      key(previous.config) === key(next.config);
+    // A rename or a model edit changes nothing a route depends on.
+    if (
+      addressAndKeyKept &&
+      previous.enabled === next.enabled &&
+      previous.type === next.type
+    )
+      return;
+    const settings = (await this.getAppConfig()).agentConnections ?? {};
+    const routed = Object.keys(ENGINE_PROXY_FORMAT).filter(
+      (engine) => settings[engine]?.config?.proxyConnectionId === next.id,
+    ) as Array<keyof typeof ENGINE_PROXY_FORMAT>;
+    if (routed.length === 0) return;
+    // An edit may not take away what lets an engine route through this
+    // provider: the same prerequisites a route is saved under, in the same
+    // words, applied to the provider as it would be saved. A keyless provider
+    // is still saved for ordinary model use when no engine is routed to it.
+    resolveEngineProxy({ proxyConnectionId: next.id }, [next]);
+    if (addressAndKeyKept) return;
+    let formats: Record<ProviderApiFormat, ProviderFormatAnswer> | undefined;
+    try {
+      formats = await detectProviderFormats(
+        {
+          address: address(next.config),
+          ...(key(next.config) ? { apiKey: key(next.config) } : {}),
+          fetch: createProviderCheckFetch(),
+        },
+        AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+      );
+    } catch {
+      // A refused destination or a deadline is a check that could not tell.
+    }
+    for (const engine of routed) {
+      const answer = formats?.[ENGINE_PROXY_FORMAT[engine]] ?? 'unknown';
+      if (answer !== 'answers') throw proxyProviderEditRefusal(engine, answer);
+    }
+  }
+
+  /**
+   * Check a provider that is not saved, or a saved one with settings the
+   * person has not kept yet (a replaced key), and answer what the check saw.
+   *
+   * Nothing is stored: no connection, no check receipt, no inventory change.
+   * The caller keeps the settings only after a `passed` answer, which is what
+   * lets a rejected key leave the saved provider as it was. It makes the same
+   * requests an explicit Test Connection makes, so it carries the same cost
+   * note: a provider with no model catalogue gets one minimal chat request.
+   *
+   * The candidate's own key is the only key used: nothing here reads a saved
+   * provider. Every request goes through the check's destination policy
+   * (`provider-check-destination.ts`), and the whole check is bounded by
+   * `CHECK_BEFORE_SAVE_DEADLINE_MS` and the caller's `signal`.
+   *
+   * It fails closed. A required probe that did not finish (the test message
+   * timed out, or produced nothing to judge) is not a pass. The answer is a
+   * bounded, redacted projection of what was seen, never the provider's own
+   * catalogue verbatim.
+   */
+  async checkBeforeSave(
+    candidate: ProviderConnectionConfig,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<ConnectionPreSaveCheck> {
+    const checkedAt = new Date().toISOString();
+    const address =
+      typeof candidate.config.baseUrl === 'string'
+        ? candidate.config.baseUrl.trim()
+        : '';
+    if (address) await assertProviderCheckDestination(address);
+    // One policed `fetch` for every request this check makes, the format probes
+    // included: a custom address cannot reach what the policy refuses.
+    const checkFetch = createProviderCheckFetch();
+    // A person who named Anthropic's format for an address gets the check
+    // Claude Code's own requests would meet: Anthropic's model list, then its
+    // Messages route. The OpenAI adapter would ask a server that may not
+    // speak OpenAI at all, and so could never add a Messages-only endpoint.
+    const namedAnthropic =
+      candidate.type === 'openai-compat' &&
+      candidate.config.apiFormat === 'anthropic';
+    const llmProvider = createLLMProvider(
+      namedAnthropic ? anthropicCheckCandidate(candidate) : candidate,
+      { fetch: checkFetch },
+    );
+    if (!llmProvider) {
+      return {
+        status: 'failed',
+        reason:
+          'Station cannot reach this provider with these settings. Check the address and the key.',
+        checkedAt,
+        models: [],
+        modelCount: 0,
+        testMessage: 'not-sent',
+      };
+    }
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(CHECK_BEFORE_SAVE_DEADLINE_MS),
+      ...(options.signal ? [options.signal] : []),
+    ]);
+    const outcome = await this.probeModelConnection(
+      llmProvider,
+      candidate,
+      signal,
+    );
+    // What this answer says of a failure is only ever a fixed sentence chosen
+    // by the failure's kind. `outcome.reason` is the saved record's redacted
+    // diagnostic and is not read here: redaction removes the values Station
+    // knows, and a transport error carries hosts, paths and tokens it does not.
+    let { status, testMessage } = outcome;
+    let reason = outcome.publicReason;
+    let diagnostic = outcome.reason;
+    const namedModel =
+      typeof candidate.config.defaultModel === 'string' &&
+      candidate.config.defaultModel.trim() !== '';
+    // The success is decided after the filter, not before it. A provider that
+    // listed models but only ones that repeat the key has proved the address
+    // and the key were accepted, and has given Station nothing it may show:
+    // that is not a pass, and it is not the provider's empty catalogue. A
+    // model the person named still goes on to the test message below.
+    const modelListHidden =
+      (outcome.models?.length ?? 0) > 0 &&
+      withoutCredentialModels(outcome.models ?? [], candidate.config).length ===
+        0;
+    if (status === 'passed' && modelListHidden && !namedModel) {
+      status = 'catalog-unavailable';
+      reason = MODEL_LIST_HIDDEN_REASON;
+    }
+    // No catalogue, a model the person already named, and a test message that
+    // did not finish: Station gave up. That is not "add a model" (they did), and
+    // it is not a pass, so it reads as a check that could not complete.
+    if (status === 'catalog-unavailable' && outcome.chatProbeIncomplete) {
+      status = 'unreachable';
+    }
+    // A catalogue that listed models proves the address and the key were
+    // accepted; a short message to the model the person chose proves it can
+    // answer. Only a model they named is used: the first listed one may be an
+    // embedding model, and a refusal from that would blame a working key.
+    if (status === 'passed' && !testMessage && namedModel) {
+      const chat = await this.probeChatCompletion(
+        llmProvider,
+        candidate,
+        signal,
+      );
+      if (chat.status === 'passed') {
+        testMessage = 'sent';
+      } else if (chat.status === 'failed') {
+        testMessage = 'failed';
+        status = 'failed';
+        reason = chat.publicReason;
+        diagnostic = this.redactProviderReason(chat.reason ?? '', candidate);
+      } else {
+        // The probe was required and did not finish: it timed out, or it
+        // produced nothing to judge. Station gave up, which is not a pass.
+        status = 'unreachable';
+        reason = chat.publicReason;
+        diagnostic = this.redactProviderReason(chat.reason ?? '', candidate);
+      }
+    }
+    // The cause stays on the server, in the log, redacted against what this
+    // check was sent. It is never part of the answer.
+    if (status !== 'passed' && diagnostic) {
+      logger.debug('A provider check before a save did not pass', {
+        type: candidate.type,
+        status,
+        diagnostic,
+      });
+    }
+    // Which formats the address answers is asked only of a server that
+    // answered, and only when the caller asked for it (`apiFormat: "detect"`,
+    // which only the custom endpoint form sends). A format the person named is
+    // theirs, and a service preset's key is not sent to routes it never uses.
+    const detectFormats =
+      candidate.type === 'openai-compat' &&
+      address !== '' &&
+      (candidate.config.apiFormat === 'detect' || namedAnthropic) &&
+      (status === 'passed' || status === 'catalog-unavailable');
+    const formats = detectFormats
+      ? await detectProviderFormats(
+          {
+            address,
+            ...(typeof candidate.config.apiKey === 'string' &&
+            candidate.config.apiKey.trim()
+              ? { apiKey: candidate.config.apiKey.trim() }
+              : {}),
+            fetch: checkFetch,
+          },
+          signal,
+        )
+      : undefined;
+    if (formats)
+      this.rememberPreSaveFormats(candidate.config, formats, checkedAt);
+    // The named format decides the pass: an address that lists models but does
+    // not answer Anthropic's Messages route is not one Claude Code can use, and
+    // one with no model list that does answer it is.
+    if (namedAnthropic && formats) {
+      const messages = formats['anthropic-messages'];
+      if (messages === 'answers') {
+        if (status === 'catalog-unavailable') {
+          status = 'passed';
+          reason = undefined;
+        }
+      } else {
+        status = messages === 'does-not-answer' ? 'failed' : 'unreachable';
+        reason =
+          messages === 'does-not-answer'
+            ? "This address does not answer Anthropic's format. Check the address, or choose another format."
+            : "Station could not confirm that this address answers Anthropic's format. Check the address and the key.";
+      }
+    }
+    return {
+      status,
+      ...(reason ? { reason } : {}),
+      checkedAt,
+      ...this.boundedPreSaveCatalogue(outcome.models ?? [], candidate),
+      ...(modelListHidden ? { modelListHidden: true as const } : {}),
+      ...(formats ? { formats } : {}),
+      testMessage: testMessage ?? 'not-sent',
+    };
+  }
+
+  /**
+   * The catalogue a check reports: a few entries, each short. A catalogue is
+   * the provider's own text, and a hostile or careless one can put a credential
+   * in an id or a name, so an entry that carries the key is dropped here by the
+   * same whole-token policy every other catalogue surface uses. The diagnostic
+   * scrubber is not applied to a model id or name: its length heuristic would
+   * rewrite an ordinary id that merely contains a short key.
+   */
+  private boundedPreSaveCatalogue(
+    models: ReadonlyArray<{ id: string; name: string }>,
+    candidate: ProviderConnectionConfig,
+  ): Pick<ConnectionPreSaveCheck, 'models' | 'modelCount'> {
+    const clean = (text: string) => text.slice(0, PRE_SAVE_TEXT_LIMIT);
+    // An entry that carries the key is dropped outright, as the saved record
+    // drops it, so the check and the record list the same models.
+    const kept = withoutCredentialModels(models, candidate.config);
+    return {
+      models: kept.slice(0, PRE_SAVE_MODEL_LIMIT).map((model) => ({
+        id: clean(model.id),
+        name: clean(model.name || model.id),
+      })),
+      modelCount: kept.length,
+    };
+  }
+
   /**
    * What an explicit Test Connection actually observed, classified.
    *
@@ -3310,14 +4449,26 @@ export class ConnectionService {
   private async probeModelConnection(
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
+    signal?: AbortSignal,
   ): Promise<ModelCheckOutcome> {
     let catalogNote: string;
+    // The same note in the words a check before a save may show.
+    let catalogWords: string;
     try {
       const catalog = provider.listModelCatalog
-        ? await provider.listModelCatalog()
-        : { source: 'live' as const, models: await provider.listModels() };
+        ? await provider.listModelCatalog(signal ? { signal } : undefined)
+        : {
+            source: 'live' as const,
+            models: await provider.listModels(signal ? { signal } : undefined),
+          };
       if (catalog.source === 'live' && catalog.models.length > 0) {
-        return { status: 'passed' };
+        return {
+          status: 'passed',
+          models: catalog.models.map((model) => ({
+            id: model.id,
+            name: model.name || model.id,
+          })),
+        };
       }
       // Only an ANSWER can be `catalog-unavailable`: a live (if empty)
       // catalogue, or a route that reported it has none. An `unavailable`
@@ -3335,33 +4486,45 @@ export class ConnectionService {
               'Station could not complete a model-catalog request with these settings.',
             connection,
           ),
+          publicReason: providerCheckFlattenedCatalogWords(
+            catalog.reasonKind,
+            catalog.reason,
+          ),
         };
       }
       catalogNote =
         catalog.source === 'live'
           ? 'The provider answered with an empty model catalog.'
           : (catalog.reason ?? 'This provider offers no model catalog.');
+      catalogWords =
+        catalog.source === 'live' ? CATALOG_EMPTY_WORDS : CATALOG_ABSENT_WORDS;
     } catch (error) {
       const message = errorMessage(error);
       const reasonKind = classifyCatalogFailure(error);
+      const publicReason = providerCheckFailureWords(error, 'catalog');
       if (reasonKind !== 'no-catalog') {
         return {
           status: MODEL_CHECK_STATUS_BY_REASON_KIND[reasonKind],
           reason: this.redactProviderReason(message, connection),
+          publicReason,
         };
       }
       catalogNote = message;
+      catalogWords = publicReason;
     }
 
-    const chat = await this.probeChatCompletion(provider, connection);
-    if (chat.status === 'passed') return { status: 'passed' };
+    const chat = await this.probeChatCompletion(provider, connection, signal);
+    if (chat.status === 'passed')
+      return { status: 'passed', testMessage: 'sent' };
     if (chat.status === 'failed') {
       return {
         status: 'failed',
+        testMessage: 'failed',
         reason: this.redactProviderReason(
           chat.reason ?? 'The minimal chat request did not succeed.',
           connection,
         ),
+        publicReason: chat.publicReason,
       };
     }
     return {
@@ -3370,6 +4533,8 @@ export class ConnectionService {
         `${catalogNote} ${chat.reason ?? ''}`.trim(),
         connection,
       ),
+      publicReason: `${catalogWords} ${chat.publicReason}`,
+      ...(chat.cause === 'incomplete' ? { chatProbeIncomplete: true } : {}),
     };
   }
 
@@ -3395,7 +4560,24 @@ export class ConnectionService {
   private async probeChatCompletion(
     provider: ILLMProvider,
     connection: ProviderConnectionConfig,
-  ): Promise<{ status: 'passed' | 'failed' | 'skipped'; reason?: string }> {
+    callerSignal?: AbortSignal,
+  ): Promise<
+    | { status: 'passed' }
+    | {
+        status: 'failed' | 'skipped';
+        reason?: string;
+        /**
+         * `reason` in the fixed sentences a check before a save may show.
+         * Chosen by the failure's kind, never taken from its text.
+         */
+        publicReason: string;
+        /**
+         * Why a `skipped` probe was skipped: no model was named to send it to,
+         * or a named model's request timed out, was aborted or finished empty.
+         */
+        cause?: 'no-model' | 'incomplete';
+      }
+  > {
     const model =
       typeof connection.config.defaultModel === 'string'
         ? connection.config.defaultModel.trim()
@@ -3403,6 +4585,8 @@ export class ConnectionService {
     if (!model) {
       return {
         status: 'skipped',
+        cause: 'no-model',
+        publicReason: NO_MODEL_WORDS,
         reason:
           // Names the field, not just the concept (review M1): every provider
           // form that can reach this now HAS a "Default model" field, and an
@@ -3420,7 +4604,9 @@ export class ConnectionService {
         model,
         messages: [{ role: 'user', content: 'ping' }],
         maxTokens: 1,
-        signal: controller.signal,
+        signal: callerSignal
+          ? AbortSignal.any([controller.signal, callerSignal])
+          : controller.signal,
       })) {
         // The ai-sdk path yields errors as chunks rather than throwing
         // (archive#3586), so a refusal arrives here, not in the catch.
@@ -3428,21 +4614,49 @@ export class ConnectionService {
           return {
             status: 'failed',
             reason: describeChatProbeFailure(chunk.error, chunk.errorStatus),
+            publicReason: providerCheckChatChunkWords(
+              chunk.errorStatus,
+              chunk.error,
+            ),
           };
         }
-        if (chunk.type === 'text-delta' || chunk.type === 'finish') {
+        // A stream torn down by the timeout or the caller ends with a bare
+        // `finish` chunk; that is Station giving up, not the provider
+        // answering, so it is checked before anything counts as an answer.
+        if (controller.signal.aborted || callerSignal?.aborted) break;
+        // Only answer content the probe observed counts. A `finish` chunk (its
+        // usage, finish reason or reported model) can arrive for a stream that
+        // produced no text at all, so it proves a stream ended, not that the
+        // model answered.
+        if (
+          chunk.type === 'text-delta' &&
+          typeof chunk.content === 'string' &&
+          chunk.content.trim().length > 0
+        ) {
           return { status: 'passed' };
         }
       }
-      return {
-        status: 'skipped',
-        reason: 'The chat check produced no response to judge.',
-      };
-    } catch (error) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || callerSignal?.aborted) {
         return {
           status: 'skipped',
+          cause: 'incomplete',
           reason: 'The chat check timed out before the provider answered.',
+          publicReason: CHAT_TIMED_OUT_WORDS,
+        };
+      }
+      return {
+        status: 'skipped',
+        cause: 'incomplete',
+        reason: 'The chat check produced no response to judge.',
+        publicReason: CHAT_NO_RESPONSE_WORDS,
+      };
+    } catch (error) {
+      if (controller.signal.aborted || callerSignal?.aborted) {
+        return {
+          status: 'skipped',
+          cause: 'incomplete',
+          reason: 'The chat check timed out before the provider answered.',
+          publicReason: CHAT_TIMED_OUT_WORDS,
         };
       }
       return {
@@ -3451,6 +4665,7 @@ export class ConnectionService {
           errorMessage(error),
           providerHttpErrorStatus(error),
         ),
+        publicReason: providerCheckFailureWords(error, 'chat'),
       };
     } finally {
       clearTimeout(timer);
@@ -3554,7 +4769,12 @@ export class ConnectionService {
       .listProviderConnections()
       .find((candidate) => candidate.id === id);
     if (!connection) return null;
-    return this.checkEvidenceFor(id, connectionFingerprint(connection));
+    return this.checkEvidenceFor(
+      id,
+      connectionFingerprint(connection),
+      Date.now(),
+      connection.config,
+    );
   }
 
   checkGatedModelConnectionIds(): Map<string, 'failed' | 'unreachable'> {
@@ -3565,6 +4785,7 @@ export class ConnectionService {
         connection.id,
         connectionFingerprint(connection),
         now,
+        connection.config,
       );
       // `connectionCheckGatesReadiness` is the shared predicate, not a local
       // opinion: a refusal always gates, unreachability gates only once it is
@@ -3581,7 +4802,10 @@ export class ConnectionService {
     return gated;
   }
 
-  async readQuotaSnapshot(id: string): Promise<ConnectionQuotaResult> {
+  async readQuotaSnapshot(
+    id: string,
+    profileRef?: string | null,
+  ): Promise<ConnectionQuotaResult> {
     const registry = await this.agentRegistry?.load();
     // Public IDs are the persisted contract, while runtime IDs are accepted at
     // this boundary because callers can legitimately hold an adapter identity.
@@ -3592,17 +4816,35 @@ export class ConnectionService {
     const engineIdentity = String(registryConnection?.id ?? id);
     const connection = await this.getConnection(publicConnectionId);
     if (!connection) throw new Error(`Connection '${id}' not found`);
+    // The read starts the engine's program, so a turned-off engine is not
+    // asked: it reports nothing, which is not an allowance of zero.
+    if (!connection.enabled)
+      return {
+        kind: 'unavailable',
+        reason: 'not-reported',
+        detail: 'Station reads this once the engine is turned on.',
+      };
     const adapter = this.getProviderAdapters().find(
       (candidate) => engineIdForAdapter(candidate) === engineIdentity,
     );
     const appConfig = await this.getAppConfig();
-    const credentialProfileRef = normalizeCredentialProfileRegistry(
+    const profiles = normalizeCredentialProfileRegistry(
       appConfig.agentConnections?.[engineIdentity]?.credentialRecovery,
-    ).activeProfileRef;
+    );
+    if (
+      typeof profileRef === 'string' &&
+      !profiles.profiles.some((profile) => profile.ref === profileRef)
+    ) {
+      return { kind: 'unavailable', reason: 'not-reported' };
+    }
+    const credentialProfileRef =
+      profileRef === undefined ? profiles.activeProfileRef : profileRef;
     return adapter?.readQuotaSnapshot
       ? adapter.readQuotaSnapshot({
           connectionId: publicConnectionId,
-          ...(credentialProfileRef ? { credentialProfileRef } : {}),
+          ...(credentialProfileRef !== undefined
+            ? { credentialProfileRef }
+            : {}),
         })
       : { kind: 'unavailable', reason: 'unsupported-provider' };
   }
@@ -3789,7 +5031,12 @@ export class ConnectionService {
     // stale pass vouch for new credentials.
     const check: ConnectionCheckEvidence | null =
       connection.kind === 'model'
-        ? this.checkEvidenceFor(connection.id, configurationFingerprint)
+        ? this.checkEvidenceFor(
+            connection.id,
+            configurationFingerprint,
+            Date.now(),
+            connection.config,
+          )
         : null;
     return {
       ...connection,

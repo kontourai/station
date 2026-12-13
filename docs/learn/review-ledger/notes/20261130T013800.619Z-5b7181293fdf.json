@@ -1,0 +1,21 @@
+{
+  "revision": "4ba9e92f16dcc854e25cf96621a78931779f7816",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Edited the Dialog paragraph: the body's keyboard stop now follows content changes, including a child that grows by its own state while the capped box keeps its size (Dialog.tsx useOverflows observes the body's subtree as well as its box). Checked against Dialog.tsx and the chrome test; other sections were not re-read.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the change to the shared Dialog: its overflow measure now also watches the body's subtree. None describes the body's tab stop, its tabindex or how overflow is measured; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the change to the shared Dialog: its overflow measure now also watches the body's subtree. None describes the body's tab stop, its tabindex or how overflow is measured; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the change to the shared Dialog: its overflow measure now also watches the body's subtree. None describes the body's tab stop, its tabindex or how overflow is measured; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the change to the shared Dialog: its overflow measure now also watches the body's subtree. None describes the body's tab stop, its tabindex or how overflow is measured; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the theming, backend-patterns and frontend-patterns pages and src-ui/AGENTS.md against the change to the shared Dialog: its overflow measure now also watches the body's subtree. None describes the body's tab stop, its tabindex or how overflow is measured; their claims are about chrome, tokens and which component to use.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the open-file passage of the API reference that cites JobDetail.tsx: scheduled output is still opened from the run table with its RunOutputRef through /api/runs/output. The change only moves focus to the newest attempt when a fresh read brings it, and the output wrapping into the component's own stylesheet; neither touches the route or the output contract. The rest of the page was not re-read.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the getting-started guide's Automations passages against the removal of one phone-only output wrapping rule from the view stylesheet (it now lives in the run table's own stylesheet). The guide describes the page's words and steps, not its stylesheet.","inputs":["src-ui/src/views/ScheduleView.css"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "fde102580e734da767d63ccc3824df753800e602",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Also checked against main.tsx: the only change mounts the toast stack through a lazy module, after the entry bundle; the page's claims about main.tsx (theme, accent and custom appearance applied before first render) and about the sheet rule in index.css are unchanged. The earlier note on this page covers the index.css rule.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}
