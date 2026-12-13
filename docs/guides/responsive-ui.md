@@ -441,15 +441,12 @@ are no Agents. An open desktop dock with no chat otherwise shows the start
 composer itself, ready to type ([no empty pane](../design/chat-composer.md)). The mobile bar composes the same conversation-plus glyph
 with its toolbar button styles. Both forms retain a 44px minimum target and
 an accessible name. It opens the start composer, in the dock as a draft in the
-dock body (full screen on a phone). New-chat and running-chat controls share
-[ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx): one
-Agent/model trigger opens Agent & model, containing the existing
-[ComposerChoice](../../src-ui/src/components/ComposerChoice.tsx) controls. Long
-trigger labels truncate; the sheet owns the full choices. On desktop a picker
-opened from Agent & model takes the panel's place (`yieldToChildPopover` on
-`ResponsiveDialogSurface`) and is clamped inside the composer column
-(`data-popover-boundary`); phones keep stacked sheets. Attach, mic and Start
-share the phone action row. Targets remain at least 44px; picker menus are edge
+dock body (full screen on a phone). In a reply, [AgentModelChip](../../src-ui/src/components/agent-model/AgentModelChip.tsx)
+opens the Agent & model picker directly. A wide composer shows the agent rail,
+model list and options side by side. Narrow composers and phones show a
+scrolling agent strip and a separate options page. Speed and approvals stay
+at the bottom. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
+Attach, mic and Start share the phone action row. Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents
 Input/Approval compactly and keeps reasons readable in full through details;
