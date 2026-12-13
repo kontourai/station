@@ -901,38 +901,42 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   expect(screen.queryByText('Shared Task content is unavailable.')).toBeNull();
 });
 
-test('guest keeps admitted rows on a page failure and Retry uses the same cursor', async () => {
+test('a later page stays discoverable without false activity and retries with the same cursor', async () => {
   let pageAttempts = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const url = new URL(input),
-        path = url.pathname;
-      if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
-        return success([summary('project-a', 'alpha', 'Shared planning')]);
-      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
-      if (path.endsWith('/history')) {
-        if (!url.searchParams.has('cursor'))
-          return success({
-            ...history('Retained **decision**'),
-            hasMore: true,
-            nextCursor: 'fixed-two',
-          });
-        expect(url.searchParams.get('cursor')).toBe('fixed-two');
-        if (++pageAttempts === 1) return new Response(null, { status: 503 });
-        return success({
-          ...history('Next decision'),
-          records: history('Next decision').records.map((row) => ({
-            ...row,
-            sequence: 2,
-          })),
+  let throughSeq = 1;
+  const first = history('Retained **decision**');
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(new ReadableStream(), {
+          headers: { 'Content-Type': 'text/event-stream' },
         });
-      }
-      throw Error(`Unexpected fixture request ${path}`);
-    }),
-  );
-  mount();
+      const checkpoint = { ...first.checkpoint, throughSeq };
+      if (!url.searchParams.has('cursor'))
+        return success({
+          ...first,
+          checkpoint,
+          hasMore: throughSeq > 1,
+          nextCursor: throughSeq > 1 ? 'fixed-two' : undefined,
+        });
+      expect(url.searchParams.get('cursor')).toBe('fixed-two');
+      if (++pageAttempts === 1) return new Response(null, { status: 503 });
+      return success({
+        ...first,
+        checkpoint,
+        records: [{ ...history('Next decision').records[0]!, sequence: 2 }],
+      });
+    }
+    throw Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
@@ -940,11 +944,22 @@ test('guest keeps admitted rows on a page failure and Retry uses the same cursor
   expect(
     await screen.findByText('decision', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
+  throughSeq++;
+  await client.refetchQueries({ queryKey: ['guest-shared-task-history'] });
+  const more = await screen.findByRole('button', {
+    name: 'Load more messages',
+  });
+  const list = screen.getByRole('list', { name: 'Shared history records' });
+  expect(list.nextElementSibling).toBe(more);
+  expect(pageAttempts).toBe(0);
+  expect(screen.queryByText('New messages')).toBeNull();
+  expect(screen.queryByText('Next decision')).toBeNull();
+  fireEvent.click(more);
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(screen.getByRole('list').textContent).toContain('Retained decision');
-  expect(await screen.findByText('Next decision')).toBeTruthy();
+  expect(list.textContent).toContain('Retained decision');
+  expect(await within(list).findByText('Next decision')).toBeTruthy();
   expect(pageAttempts).toBe(2);
+  expect(screen.queryByText('Load more messages')).toBeNull();
 });
 
 test.each(['legacy', 'default', 'typing'])(

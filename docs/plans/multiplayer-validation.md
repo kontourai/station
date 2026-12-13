@@ -359,6 +359,10 @@ recovery of unsent drafts across reloads unverified.
 Use the [development setup](../guides/development.md) in a sibling worktree.
 Use the pinned Node and package manager. The browser suites allocate their own
 homes, instances and ports. These checks need no paid provider.
+If enabling sharing returns `project_access_unavailable`, check whether
+Git discovers a repository above the temporary home. For a clean run,
+set `TMPDIR` to a private directory outside any checkout. Leave existing
+repositories and Git trust settings alone.
 
 ```sh
 npm run dependencies:ci

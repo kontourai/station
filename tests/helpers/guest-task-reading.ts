@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const messages = (page: Page) =>
   page.getByRole('region', { name: 'Task messages', exact: true });
@@ -14,6 +14,7 @@ export async function checkGuestReading(
   viewer: Page,
   saveTheme: (theme: 'dark' | 'light', page: Page) => Promise<void>,
   capture: (name: string, page: Page) => Promise<void>,
+  expectEndAction: (button: Locator) => Promise<void>,
 ) {
   async function post(text: string) {
     await operator
@@ -76,12 +77,21 @@ export async function checkGuestReading(
       await reply.press('Shift+Home');
       await viewer
         .getByText('Can you check the rollout window?', { exact: true })
-        .dblclick();
+        // The centre of a desktop paragraph can be beyond the last word.
+        .dblclick({ position: { x: 10, y: 9 } });
       const before = await selected(viewer);
-      expect(before?.trim()).toBeTruthy();
+      expect(before?.trim()).toBe('Can');
       await post(note);
       for (const page of readers) {
         await expect(jump(page)).toBeVisible({ timeout: 15000 });
+        await expectEndAction(jump(page));
+        const action = await jump(page).boundingBox();
+        const tab = await page
+          .getByRole('tab', { name: 'Chat', exact: true })
+          .boundingBox();
+        expect(
+          Math.abs(action!.y + action!.height / 2 - tab!.y - tab!.height / 2),
+        ).toBeLessThanOrEqual(1);
         await expect(
           messages(page).getByText(note, { exact: true }),
         ).not.toBeInViewport();
@@ -100,10 +110,6 @@ export async function checkGuestReading(
       await jump(guest).press('Enter');
       expect(await scrollTop(viewer)).toBe(0);
       await expect(jump(viewer)).toBeInViewport();
-      if (width === 390)
-        expect(
-          (await jump(viewer).boundingBox())!.height,
-        ).toBeGreaterThanOrEqual(44);
       await jump(viewer).tap();
       for (const page of readers) {
         await expect(messages(page)).toBeFocused();

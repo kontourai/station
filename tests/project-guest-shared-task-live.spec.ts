@@ -1112,6 +1112,7 @@ test.describe
           viewer,
           setGuestTheme,
           capture,
+          expectEndAction,
         );
         await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
         await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
