@@ -1145,6 +1145,17 @@ describe('CommandPalette', () => {
     }
   });
 
+  test('a skill called new opens its saved detail from search', async () => {
+    skillsMock = [{ name: 'new' }];
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'new' },
+    });
+    fireEvent.click(screen.getByText('new', { exact: true }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/new%2Foverview');
+  });
+
   test('Enter runs the highlighted command then closes', async () => {
     await renderCommandPalette();
     open();

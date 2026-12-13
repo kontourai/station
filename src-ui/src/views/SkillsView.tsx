@@ -29,6 +29,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  skillDetailPath,
+  skillNameForSelection,
+} from '../app-shell/skill-routes';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
@@ -176,13 +180,7 @@ export function SkillsView({
   browse?: ReactNode;
 }) {
   const { selectedId: rawSelectedId } = useUrlSelection(basePath);
-  // /skills/new writes a skill. An imported skill can itself be named "new".
-  const selectedId =
-    rawSelectedId === 'new'
-      ? null
-      : rawSelectedId === 'new/overview'
-        ? 'new'
-        : rawSelectedId;
+  const selectedId = skillNameForSelection(rawSelectedId);
   const [search, setSearch] = useState('');
   const [isCreating, setIsCreating] = useState(rawSelectedId === 'new');
   const [isEditing, setIsEditing] = useState(false);
@@ -225,10 +223,7 @@ export function SkillsView({
       : undefined;
   const select = useCallback(
     (id: string) =>
-      navigate(
-        `${basePath}/${id === 'new' ? 'new/overview' : encodeURIComponent(id)}`,
-        filter ? { filter } : undefined,
-      ),
+      navigate(skillDetailPath(id, basePath), filter ? { filter } : undefined),
     [basePath, filter, navigate],
   );
   const deselect = useCallback(
