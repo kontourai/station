@@ -346,7 +346,15 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.tsx",
+
+    "src-ui/src/views/project-page/IssueReference.tsx",
+
+    "src-ui/src/views/project-page/IssueSearches.tsx",
+
+    "src-ui/src/__tests__/ProjectTasksSection.test.tsx"
   ],
 
   "checks": [
