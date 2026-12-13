@@ -1,6 +1,6 @@
 import type { SessionFailedAttentionItem } from '@kontourai/station-contracts/attention';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { sessionFailureFacts } from '../../utils/attention';
+import { sessionFailureFacts } from '../../utils/sessionFailureFacts';
 
 export function SessionFailureFacts({
   item,

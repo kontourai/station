@@ -1,7 +1,7 @@
 import type { SessionFailedAttentionItem } from '@kontourai/station-contracts/attention';
 import { describe, expect, test } from 'vitest';
-import { sessionFailureFacts } from '../attention';
 import { clockTime } from '../relativeTime';
+import { sessionFailureFacts } from '../sessionFailureFacts';
 
 const NOW = Date.parse('2026-12-07T18:00:00.000Z');
 

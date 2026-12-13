@@ -1,9 +1,9 @@
 import type { AttentionItem } from '@kontourai/station-sdk';
+import { attentionKindLabel } from '../../utils/attention';
 import {
-  attentionKindLabel,
   isPeerHostedAttentionItem,
   peerAttentionElsewhereText,
-} from '../../utils/attention';
+} from '../../utils/peerAttention';
 import { AttentionCard } from '../attention/AttentionCard';
 import { Button } from '../Button';
 import { ErrorState } from '../state';

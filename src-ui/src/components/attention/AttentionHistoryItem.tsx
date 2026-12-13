@@ -6,13 +6,15 @@ import {
   attentionKindLabel,
   explainSessionFailure,
   isFlowGateKind,
-  isPeerHostedAttentionItem,
-  peerAttentionElsewhereText,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
 } from '../../utils/attentionOpen';
+import {
+  isPeerHostedAttentionItem,
+  peerAttentionElsewhereText,
+} from '../../utils/peerAttention';
 import {
   InboxContextLine,
   type InboxContextPart,

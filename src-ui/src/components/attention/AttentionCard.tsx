@@ -51,10 +51,6 @@ import {
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
-  isPeerHostedAttentionItem,
-  peerAttentionElsewhereText,
-  peerRequestDecision,
-  sessionFailedIdentity,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
@@ -62,6 +58,12 @@ import {
   openThenAcknowledge,
 } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
+import {
+  isPeerHostedAttentionItem,
+  peerAttentionElsewhereText,
+  peerRequestDecision,
+} from '../../utils/peerAttention';
+import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';

@@ -2,18 +2,13 @@ import {
   isAcknowledgeableAttentionKind,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { sessionFailureClassification } from '@kontourai/station-contracts/provider-failure';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
-  NeedsInputAttentionItem,
-  ReviewPendingAttentionItem,
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
 import { notificationCategoryLabel } from './notificationLabels';
 import { describeProviderDefaultFailure } from './providerDefaultFailure';
-import { clockTime } from './relativeTime';
 import { NO_FAILURE_DETAIL_RECORDED } from './sessionFailure';
 
 /**
@@ -275,150 +270,5 @@ export function explainSessionFailure(
     cause: provider.summary,
     details: item.body,
     action: { label: provider.actionLabel, href: provider.actionHref },
-  };
-}
-
-/** Provider limits whose recorded retry instant is worth showing as a reset. */
-const RESET_FAILURE_KINDS = new Set(['quota_exhausted', 'rate_limited']);
-
-/**
- * Short facts a failed-session row shows under its cause: when a usage or
- * rate limit resets, read only from the provider's own retry instant (never
- * parsed from the message), and how many times this chat has failed when
- * earlier Sessions' failures were folded into this one.
- */
-export function sessionFailureFacts(
-  item: SessionFailedAttentionItem,
-  now: number,
-): string[] {
-  const facts: string[] = [];
-  const failure = sessionFailureClassification(item.failure);
-  const retryAt = failure?.retryAfter ? Date.parse(failure.retryAfter) : NaN;
-  if (
-    failure &&
-    RESET_FAILURE_KINDS.has(failure.kind) &&
-    Number.isFinite(retryAt)
-  ) {
-    facts.push(
-      `${retryAt <= now ? 'Reset' : 'Resets'} ${clockTime(retryAt, now)}`,
-    );
-  }
-  if (item.earlierFailureCount && item.earlierFailureCount > 0) {
-    facts.push(`Failed ${item.earlierFailureCount + 1} times in this chat`);
-  }
-  return facts;
-}
-
-/**
- * archive#3203: the identity line that makes three failed sessions tellable
- * apart — the engine that ran it and the agent it was assigned to, both read
- * straight off the projection. `engine` arrives as the raw provider id and is
- * labelled HERE, through the same `engineDisplayLabel` every other engine
- * chip uses, falling back to the observed id for a provider this build does
- * not know (that helper's `null` contract).
- *
- * `null` when the projection carried neither, so a row with no recorded
- * engine or agent renders nothing rather than an empty separator asserting
- * structure the data does not have.
- */
-export function sessionFailedIdentity(
-  item: SessionFailedAttentionItem,
-): string | null {
-  const parts = [
-    item.engine ? (engineDisplayLabel(item.engine) ?? item.engine) : null,
-    item.agent ?? null,
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
-/**
- * A waiting item whose task runs on a PAIRED Station. The server derives
- * `environmentKind` from the session's own delegation record — the same
- * field `isPeerDelegationRecord` reads in the Activity detail — so the inbox
- * and the detail apply one rule. Its thread id names this Station's lifecycle
- * record only, so no surface may offer a local reply for it.
- */
-export function isPeerHostedAttentionItem(item: AttentionItem): item is (
-  | NeedsInputAttentionItem
-  | ReviewPendingAttentionItem
-) & {
-  environmentKind: 'peer';
-} {
-  return (
-    (item.kind === 'needs_input' || item.kind === 'review_pending') &&
-    item.environmentKind === 'peer'
-  );
-}
-
-/** Where a peer-hosted item is answered. Shared by the inbox, bell and detail. */
-export function peerAttentionElsewhereText(environmentName?: string): string {
-  return environmentName
-    ? `Answer this on ${environmentName}, the paired Station that runs the task.`
-    : 'Answer this on the paired Station that runs the task.';
-}
-
-type PeerRequestReference = NonNullable<
-  (NeedsInputAttentionItem | ReviewPendingAttentionItem)['peerRequestReference']
->;
-
-/**
- * What the inbox may offer for a paired-Station item:
- * - `decide` (Allow/Deny) for an approval or permission request;
- * - `answer` (a reply bound to the request) for an input question the
- *   paired Station reported with its event identity, which only a Station
- *   that enforces bound answers reports;
- * - otherwise the note.
- * Either needs this Station's own gates to pass for the reader
- * (`viewerCanRespond`, absent = unknown = no) and the paired Station not to
- * have said it would refuse (`callerCanRespond: false`; absent means it did
- * not say, and its refusal is shown if it comes).
- */
-export function peerRequestDecision(
-  item: NeedsInputAttentionItem | ReviewPendingAttentionItem,
-):
-  | { kind: 'decide'; reference: PeerRequestReference }
-  | {
-      kind: 'answer';
-      reference: PeerRequestReference & {
-        threadId: string;
-        requestEventId: string;
-      };
-    }
-  | { kind: 'note'; reason?: string } {
-  const reference = item.peerRequestReference;
-  if (!reference) return { kind: 'note' };
-  const decidable =
-    reference.requestType === 'approval' ||
-    reference.requestType === 'permission';
-  const answerable =
-    reference.requestType === 'input' &&
-    reference.threadId !== undefined &&
-    reference.requestEventId !== undefined;
-  if (!decidable && !answerable) return { kind: 'note' };
-  if (item.viewerCanRespond !== true)
-    return {
-      kind: 'note',
-      reason:
-        "Your access to this Station doesn't allow answering paired-Station requests from here.",
-    };
-  if (reference.callerCanRespond === false)
-    return {
-      kind: 'note',
-      reason:
-        "The paired Station doesn't allow this Station to answer its requests.",
-    };
-  if (decidable)
-    return reference.allowedDecisions?.some(
-      (choice) => choice.decision === 'accept' || choice.decision === 'decline',
-    )
-      ? { kind: 'decide', reference }
-      : { kind: 'note' };
-  return {
-    kind: 'answer',
-    reference: {
-      ...reference,
-      threadId: reference.threadId as string,
-      requestEventId: reference.requestEventId as string,
-    },
   };
 }
