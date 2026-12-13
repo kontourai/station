@@ -52,6 +52,7 @@ first-time user evidence.**
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
 | Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
+| Return through a sign-in provider | [Keycloak with an approved browser](#external-sign-in-on-december-12-2026) reopened the exact published Task and refused it after membership removal. | Repeat on a reachable HTTPS Station with a separately administered identity provider. |
 | See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
@@ -336,6 +337,25 @@ the guest’s effective access. At `8aa0f799d5`, the test compared a discussion
 link with a Task bookmark. The passing run checks both destinations separately.
 The local HTTP suite also refused a new request after removal without starting
 model work. Browser visibility alone cannot prove that refusal.
+
+## External sign-in on December 12, 2026
+
+Tested a local Keycloak 26.8.2 realm and a fresh Chromium profile against
+an isolated Station. The confidential client required S256 PKCE and the
+exact [Station callback](../guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
+The Station held two Projects, one private and one with a published Task.
+
+| Step | Observed |
+| --- | --- |
+| Sign in from an invitation at 390 px | A verified email matched the invitation. The membership list stayed empty until **Accept invitation**. |
+| Accept as Viewer | No Task title appeared before the browser request and matching six-digit approval on the host. The published Task then appeared. The private Project stayed hidden. |
+| Sign out and open the saved Task at 1440 px | With the browser callback and discovery fixes alone, Keycloak returned to the Project list. With the saved-link fix, keyboard sign-in restored the identical URL and the selected Task content loaded. |
+| Remove the Viewer and reload | The account remained signed in. The Task disappeared and the account had no shared Projects. |
+
+One operator controlled this run on loopback. It covers no hosted Kontour
+account, public social provider, physical phone or independent participant.
+Repeat the last two steps with the real member link. A generic “Shared Task”
+heading can appear before the content check finishes.
 
 ## Run the local checks
 
