@@ -22,7 +22,6 @@ import {
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
-import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -82,26 +81,7 @@ const StartPickerMenus = React.lazy(() =>
     default: module.StartPickerMenus,
   })),
 );
-const ChatSetupHelper = React.lazy(() =>
-  import('../chat-start/ChatSetupHelper').then((module) => ({
-    default: module.ChatSetupHelper,
-  })),
-);
-
-/**
- * The setup guidance, reading the device projection only when it shows (the
- * projection needs the connection directory, which Home's start must not
- * wait on).
- */
-function HomeChatSetupHelper(
-  props: Omit<
-    React.ComponentProps<typeof ChatSetupHelper>,
-    'devicePresentation'
-  >,
-) {
-  const devicePresentation = useDevicePresentation();
-  return <ChatSetupHelper {...props} devicePresentation={devicePresentation} />;
-}
+const HomeChatSetupHelper = React.lazy(() => import('./HomeChatSetupHelper'));
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -247,27 +227,21 @@ export function HomeStartComposer({
     return () => cancelAnimationFrame(frame);
   }, [projectSlug, dockHoldsComposer]);
   const previews = useSurfaceVisibilityFlags();
+  const startScope = JSON.stringify([namespace, projectSlug]);
   const draftStore = useMemo(() => {
-    if (!projectSlug) {
-      if (status !== 'verified' || !namespace?.trim())
-        return createHeldDraftStore();
-      let store = homeDraftStores.get(namespace);
-      if (!store) {
-        store = createHeldDraftStore(
-          `station-home-held-drafts-v2:${JSON.stringify(namespace)}`,
-        );
-        homeDraftStores.set(namespace, store);
-      }
-      return store;
-    }
-    const key = JSON.stringify([namespace, projectSlug]);
-    let store = projectDraftStores.get(key);
+    if (!projectSlug && (status !== 'verified' || !namespace?.trim()))
+      return createHeldDraftStore();
+    const stores = projectSlug ? projectDraftStores : homeDraftStores;
+    const key = projectSlug
+      ? `station-project-held-drafts:${startScope}`
+      : `station-home-held-drafts-v2:${JSON.stringify(namespace)}`;
+    let store = stores.get(key);
     if (!store) {
-      store = createHeldDraftStore(`station-project-held-drafts:${key}`);
-      projectDraftStores.set(key, store);
+      store = createHeldDraftStore(key);
+      stores.set(key, store);
     }
     return store;
-  }, [namespace, projectSlug, status]);
+  }, [namespace, projectSlug, startScope, status]);
   const agents = useAgents();
   const projectsQuery = useScopedProjectsQuery();
   const projects = projectsQuery.data ?? [];
@@ -378,8 +352,16 @@ export function HomeStartComposer({
   // Files go to the dock with the prompt and leave this field only once a
   // chat started with them; a dismissed start keeps them here.
   const [startFiles, setStartFiles] = useState<File[]>([]);
-  const clearSentFiles = (sent: readonly File[]) =>
-    setStartFiles((current) => current.filter((file) => !sent.includes(file)));
+  // Both dock paths capture the sending render. Keep any newer choices.
+  const clearSentOptions = () => {
+    setStartFiles((current) =>
+      current.filter((file) => !startFiles.includes(file)),
+    );
+    setApprovalPick((current) =>
+      current === approvalPick ? undefined : current,
+    );
+    setAutopilot((current) => (current === autopilot ? undefined : current));
+  };
   const startVoice = useStartDictation((text) =>
     setPrompt((current) => appendDictation(current, text)),
   );
@@ -433,7 +415,6 @@ export function HomeStartComposer({
   const [feedback, setFeedback] = useState<string | null>(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
-  const startScope = JSON.stringify([namespace, projectSlug]);
   const currentStartScope = useRef(startScope);
   currentStartScope.current = startScope;
   useEffect(() => {
@@ -523,30 +504,16 @@ export function HomeStartComposer({
       : undefined;
     setMenu(null);
     if (projectSlug) setDockState(true);
-    const text = prompt;
-    const files = startFiles;
-    const sentPick = approvalPick;
-    const sentAutopilot = autopilot;
     const accepted = dispatchNewChatIntent({
-      initialPrompt: text,
-      ...(files.length ? { initialFiles: files } : {}),
+      initialPrompt: prompt,
+      ...(startFiles.length ? { initialFiles: startFiles } : {}),
       selection: start.startSelection(target ?? agent),
       handoff,
       // Dismissed: the dock's draft as it last read (edits included) comes
       // back; started: it lives in its chat now.
       onClosed: (outcome, dockDraft) => {
-        if (outcome === 'dismissed') draftStore.hold(dockDraft ?? text);
-        else {
-          clearSentFiles(files);
-          // The pick was that chat's own; the next start begins from defaults,
-          // unless a newer pick was made meanwhile.
-          setApprovalPick((current) =>
-            current === sentPick ? undefined : current,
-          );
-          setAutopilot((current) =>
-            current === sentAutopilot ? undefined : current,
-          );
-        }
+        if (outcome === 'dismissed') draftStore.hold(dockDraft ?? prompt);
+        else clearSentOptions();
       },
     });
     if (!accepted) {
@@ -556,7 +523,7 @@ export function HomeStartComposer({
     // Only the text that was sent leaves the field. An earlier draft that
     // came back during this dispatch (its dock draft dismissed by this one)
     // then takes the emptied field.
-    clearSent(text);
+    clearSent(prompt);
     setNotice({
       text: 'Your draft moved to the chat dock to finish there.',
       tone: 'status',
@@ -676,8 +643,10 @@ export function HomeStartComposer({
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
-  const setupAgents =
-    agent && !signInTarget && !agentRunnability(agent).runnable ? [agent] : [];
+  const setupAgent =
+    agent && !signInTarget && !agentRunnability(agent).runnable
+      ? agent
+      : undefined;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -727,13 +696,10 @@ export function HomeStartComposer({
     let committed = false;
     if (projectSlug) setDockState(true);
     const sentText = prompt;
-    const sentFiles = startFiles;
-    const sentPick = approvalPick;
-    const sentAutopilot = autopilot;
     const intent: NewChatIntent = {
       startWithDefault: true,
       initialPrompt: prompt,
-      ...(sentFiles.length ? { initialFiles: sentFiles } : {}),
+      ...(startFiles.length ? { initialFiles: startFiles } : {}),
       // No Agent to offer: the dock prepares one (first run).
       selection: target
         ? start.startSelection(target)
@@ -776,15 +742,7 @@ export function HomeStartComposer({
         if (outcome === 'started') {
           workspace.reset();
           clearSent(sentText);
-          clearSentFiles(sentFiles);
-          // The pick was that chat's own; the next start begins from
-          // the defaults again, unless a newer pick was made meanwhile.
-          setApprovalPick((current) =>
-            current === sentPick ? undefined : current,
-          );
-          setAutopilot((current) =>
-            current === sentAutopilot ? undefined : current,
-          );
+          clearSentOptions();
         }
       },
     };
@@ -1107,38 +1065,16 @@ export function HomeStartComposer({
             )}
           </p>
         )}
-        {!loading && setupAgents.length > 0 && (
+        {!loading && setupAgent && (
           <React.Suspense
             fallback={<SkeletonList count={1} label="Loading setup options" />}
           >
             <HomeChatSetupHelper
-              agents={setupAgents}
+              agent={setupAgent}
               connections={agentConnections}
               busy={enabler.inFlight || setupFetching}
               onRepair={repair}
-              onSetup={(target) =>
-                target
-                  ? handOff(
-                      {
-                        kind: 'repair',
-                        agentSlug: target.slug,
-                        route: 'engines',
-                      },
-                      target.slug,
-                    )
-                  : handOff({ kind: 'connections' })
-              }
-              onModels={() =>
-                handOff(
-                  agent
-                    ? {
-                        kind: 'repair',
-                        agentSlug: agent.slug,
-                        route: 'models',
-                      }
-                    : { kind: 'connections' },
-                )
-              }
+              onConnect={() => handOff({ kind: 'connections' })}
               // A failed check leaves `setupError` saying so (with its own
               // retry); feedback here would outlive a later success.
               onCheck={() => void refreshSetup().catch(() => undefined)}
