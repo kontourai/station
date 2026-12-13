@@ -4,6 +4,43 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-13
 
+Nightly desktop `0.2.0-nightly.20261213.1` · Nightly for Android `0.2.0-nightly.20261213.1` · Nightly npm package `0.13.0-nightly.20261213.49147044846`
+
+[`8af5326`](https://github.com/kontourai/station/commit/8af5326b68cc7a6dc0dcc04918a501755fe6a3c7)
+
+### Features
+
+- [#6368](https://github.com/kontourai/station/pull/6368) feat(inbox): sync personal chat snoozes and wake on requests or failures
+- [#6406](https://github.com/kontourai/station/pull/6406) feat(tasks): verify kept GitHub merges through Flow Agents
+- [#5977](https://github.com/kontourai/station/pull/5977) feat(security): add HMAC-chained security audit log, live posture, and shell chain segmentation (Slice 2)
+- [#6359](https://github.com/kontourai/station/pull/6359) feat(delegation): let a bound operator request a paired task at an exact commit
+- [#6280](https://github.com/kontourai/station/pull/6280) feat(ui): choose a Project chat workspace (UI refresh closeout)
+
+### Fixes
+
+- [#6356](https://github.com/kontourai/station/pull/6356) fix(ui): refine Command bar results (UI refresh closeout)
+- [#6288](https://github.com/kontourai/station/pull/6288) fix(chats): wrap titles and show the recorded Station
+- [#6409](https://github.com/kontourai/station/pull/6409) fix(automation): retire triage questions when a budget cut leaves no next step
+- [#6330](https://github.com/kontourai/station/pull/6330) fix(chat): clarify transcript outcomes and estimates (UI refresh closeout)
+- [#6393](https://github.com/kontourai/station/pull/6393) fix(memory): use Corpus Store next.7 for Windows private roots
+- [#6386](https://github.com/kontourai/station/pull/6386) fix(auth): complete browser sign-in through Station’s web proxy
+- [#6381](https://github.com/kontourai/station/pull/6381) fix(auth): keep local sign-in available when an optional issuer stalls
+- [#6379](https://github.com/kontourai/station/pull/6379) fix(codex): clear pending approvals when a bound tool call ends
+- [#6378](https://github.com/kontourai/station/pull/6378) fix(tasks): keep delivered room answers from blocking later replies
+- [#6334](https://github.com/kontourai/station/pull/6334) fix(ui): polish phone Chats and approvals (UI refresh closeout)
+- [#6329](https://github.com/kontourai/station/pull/6329) fix(desktop): close the visible chat tab with Command-W (UI refresh closeout)
+- [#6343](https://github.com/kontourai/station/pull/6343) fix(ui): simplify setup, Settings, chat recovery and touch controls across Station
+- [#6360](https://github.com/kontourai/station/pull/6360) fix(ui): share package dialog ownership (UI refresh closeout)
+- [#6355](https://github.com/kontourai/station/pull/6355) fix(ui): polish Registry and Chats recovery (UI refresh closeout)
+- [#6351](https://github.com/kontourai/station/pull/6351) fix(ui): unify work status glyphs and copy (UI refresh closeout)
+- [#6369](https://github.com/kontourai/station/pull/6369) fix(sharing): reuse answer links and recheck access on same-tab reopen
+- [#6363](https://github.com/kontourai/station/pull/6363) fix(ci): restore the scheduled backlog audit after label drift
+- [#6352](https://github.com/kontourai/station/pull/6352) fix(chat): close displaced Claude notice turns (UI refresh closeout)
+- [#6347](https://github.com/kontourai/station/pull/6347) fix(agents): reject unsupported approval shapes before writing overrides
+- [#6335](https://github.com/kontourai/station/pull/6335) fix(chat): preserve patch comment status across handoffs (UI refresh closeout)
+
+## 2026-12-13
+
 Nightly desktop `0.2.0-nightly.20261213` · Nightly for Android `0.2.0-nightly.20261213` · Nightly npm package `0.13.0-nightly.20261213.49060830276`
 
 [`cbef60f`](https://github.com/kontourai/station/commit/cbef60fd7f8a740c9dbedfd23502a04cfc3884ab)
@@ -250,29 +287,3 @@ Nightly desktop `0.2.0-nightly.20261209.1` · Nightly for Android `0.2.0-nightly
 - [#6057](https://github.com/kontourai/station/pull/6057) fix(pairing): accept the host's QR in the in-app scanner and let older Stations pass the address check
 - [#6034](https://github.com/kontourai/station/pull/6034) fix(ci): requeue iOS builds after hosted runner acquisition fails
 - [#6015](https://github.com/kontourai/station/pull/6015) fix(ui): open in-dialog popovers above their host; simplify the New automation form
-
-## 2026-12-09
-
-Nightly desktop `0.2.0-nightly.20261209` · Nightly for Android `0.2.0-nightly.20261209` · Nightly npm package `0.13.0-nightly.20261209.48241552727`
-
-[`7dee253`](https://github.com/kontourai/station/commit/7dee2534b4fc11c7c3718cc2084c23acb5dc726c)
-
-### Features
-
-- [#5993](https://github.com/kontourai/station/pull/5993) feat(memory): deliver private briefs and verify workspace recall
-- [#6008](https://github.com/kontourai/station/pull/6008) feat(plugins): a pane-only plugin can be a sidebar app
-- [#5994](https://github.com/kontourai/station/pull/5994) feat(station): add worktree changes and provider failover previews
-- [#6010](https://github.com/kontourai/station/pull/6010) feat(ui): show verification evidence in Task Overview (#5983)
-- [#6009](https://github.com/kontourai/station/pull/6009) feat(first-run): share a date-relative sample workspace seed
-- [#6006](https://github.com/kontourai/station/pull/6006) feat(agents): keep a person's engine and model for a plugin Agent across updates
-
-### Fixes
-
-- [#6029](https://github.com/kontourai/station/pull/6029) fix(chat): show refused attachments in the reply composer
-- [#6016](https://github.com/kontourai/station/pull/6016) fix(chat): name an open subagent in the chat workspace header and return to its parent
-- [#6039](https://github.com/kontourai/station/pull/6039) fix(scripts): settle Windows owned commands on every launcher exit ordering
-- [#6030](https://github.com/kontourai/station/pull/6030) fix(scripts): attribute slotted pre-push failures
-- [#6013](https://github.com/kontourai/station/pull/6013) fix(orchestration): keep a Session's bound folder when its engine reports a new one
-- [#6005](https://github.com/kontourai/station/pull/6005) fix(agents): treat a listed built-in station-browser as already present
-- [#6002](https://github.com/kontourai/station/pull/6002) fix(ci): retry a source-evidence read after HTTP 500, and stop a guardrail taking refetch() for a raw fetch
-- [#6004](https://github.com/kontourai/station/pull/6004) fix(plugins): show a pane's name without its id in the install preview
