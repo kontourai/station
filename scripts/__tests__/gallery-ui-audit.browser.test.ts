@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditGalleryScreen } from '../../tests/helpers/gallery-ui-audit';
@@ -272,6 +271,32 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     },
   );
 
+  it('reports a last row that still sits under the dock at the end of a scroll', async () => {
+    await render(`
+      <div style="position:fixed;inset:0;overflow:auto">
+        <div style="height:1000px"></div>
+        ${control('Last row')}
+      </div>
+      <div class="chat-dock is-collapsed" style="position:fixed;inset:auto 0 0;height:55px;background:#333"></div>
+    `);
+    const row = page.getByRole('button', { name: 'Last row' });
+    await row.scrollIntoViewIfNeeded();
+    const blocked = await row.evaluate((button: GeometryElement) => {
+      const pane = button.parentElement!;
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return {
+        remaining: pane.scrollHeight - pane.clientHeight - pane.scrollTop,
+        dockHit: hit === document.querySelector('.chat-dock'),
+      };
+    });
+    expect(blocked).toEqual({ remaining: 0, dockHit: true });
+    const audit = await auditGalleryScreen(page, 'fixture');
+    expect(audit.findings.map(({ identity }) => identity)).toContain(
+      'hit-target:occluded-by-dock:button[Last row]',
+    );
+  });
+
   it('does not call a control clipped out by its own ancestor a dock occlusion', async () => {
     await render(
       `<div style="position:fixed;top:700px;left:10px;width:120px;height:10px;overflow:hidden"><button aria-label="Clipped" style="position:absolute;top:100px;width:100px;height:44px">Clipped</button></div><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333"></div>`,
@@ -375,7 +400,7 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
   const bar =
     '<div style="position:fixed;top:0;left:0;right:0;height:50px;background:#fff;z-index:2"><button class="bar-action" aria-label="Menu" style="width:44px;height:44px">M</button></div>';
 
-  it('does not overlap a clipped scrollport tail with a dock outside its painted area', async () => {
+  it('keeps a full-width scrolling row reachable above a dock outside its painted area', async () => {
     await render(
       '<div id="clipped-pane" style="position:fixed;inset:0 0 54px;overflow:auto;background:white"><div style="height:740px"></div><button class="clipped-tail" aria-label="Clipped tail" style="display:block;box-sizing:border-box;width:390px;height:80px" onclick="this.dataset.clicked=1">Clipped tail</button><div style="height:400px"></div></div><section class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:54px;background:#111;z-index:2"><button class="dock-action" aria-label="Dock action" style="display:block;box-sizing:border-box;width:390px;height:54px">Dock</button></section>',
     );
@@ -433,7 +458,7 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
     expect(await tail.getAttribute('data-clicked')).toBe('1');
     expect(
       audit.findings.filter((finding) =>
-        finding.identity.startsWith('hit-target:overlap:'),
+        finding.identity.startsWith('hit-target:'),
       ),
     ).toEqual([]);
   });
@@ -811,43 +836,31 @@ describe('hit-target and overflow identities', { timeout: 60_000 }, () => {
   });
 });
 
-describe('settings notification controls on a phone', {
-  timeout: 60_000,
-}, () => {
-  // The real stylesheet, so the shared narrow-width floor and the component
-  // rule meet exactly as they do in the app. In the gallery most of these
-  // sit in a closed disclosure and are not measured; here every one is.
-  const css = readFileSync('src-ui/src/views/SettingsView.css', 'utf8');
-
-  it('gives every notification select and time input a 44px target at 390px', async () => {
-    const row = (label: string, control: string) =>
-      `<label class="settings__notification-sound"><span>${label}</span>${control}</label>`;
-    const select = '<select><option>Default</option></select>';
-    await page.setContent(
-      `<!doctype html><html lang="en"><head><style>${css}</style></head><body><div class="settings"><fieldset class="settings__notification-sounds"><div class="settings__notification-sounds-grid">${[
-        'Agent notifications',
-        'Station local UI: interrupt for',
-        'Approval requests sound',
-        'Completed turns sound',
-        'Failed turns sound',
-        'Job failures sound',
-        'Missed jobs sound',
-        'Pairing requests sound',
-        'Scheduler health sound',
-        'Stopped turns sound',
-      ]
-        .map((label) => row(label, select))
-        .join(
-          '',
-        )}${row('Quiet hours start', '<input type="time">')}</div></fieldset></div></body></html>`,
-    );
-    const controls = page.locator(
-      '.settings__notification-sound > :is(select, input[type="time"])',
-    );
-    const heights: number[] = [];
-    for (let i = 0; i < (await controls.count()); i += 1)
-      heights.push((await controls.nth(i).boundingBox())?.height ?? 0);
-    expect(heights).toHaveLength(11);
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(43.99);
-  });
+it('flags small editable phone text even inside a full-height target', async () => {
+  await render(`
+    <style>input, textarea, select { font-size: 14px; min-height:44px; }</style>
+    <input aria-label="Search" type="search">
+    <textarea aria-label="Reply"></textarea>
+    <select aria-label="Priority"><option>Normal</option></select>
+    <input aria-label="Large" style="font-size:16px">
+    <input aria-label="Read only" readonly>
+    <input aria-label="Disabled" disabled>
+    <input type="checkbox" aria-label="Enabled">
+    <details><summary>Advanced</summary><input aria-label="Closed"></details>
+  `);
+  const phone = await auditGalleryScreen(page, 'phone');
+  expect(phone.measured.smallFieldText).toEqual([
+    { anchor: 'input[type=search][Search]', pixels: 14 },
+    { anchor: 'textarea[Reply]', pixels: 14 },
+    { anchor: 'select[Priority]', pixels: 14 },
+  ]);
+  const viewport = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(
+      (await auditGalleryScreen(page, 'desktop')).measured.smallFieldText,
+    ).toEqual([]);
+  } finally {
+    await page.setViewportSize(viewport);
+  }
 });

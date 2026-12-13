@@ -1137,9 +1137,57 @@ describe('NotificationContainer', () => {
       },
     ];
     render(<NotificationContainer />);
+    const card = screen.getByRole('article');
+    expect(card.hasAttribute('tabindex')).toBe(false);
+    expect(
+      within(card).getByRole('button', { name: 'Open chat' }),
+    ).toBeTruthy();
+    expect(
+      card.querySelector('button button, [role="button"] button'),
+    ).toBeNull();
     fireEvent.click(screen.getByText('Build finished again'));
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(dismissToast).toHaveBeenCalledWith('nav-2');
+  });
+
+  test('a turn with its own Open action has no duplicate chat command', () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'turn-open',
+        message: 'Build finished',
+        type: 'turn-activity',
+        timestamp: Date.now(),
+        dismissed: false,
+        onNavigate,
+        actions: [{ label: 'Open', onClick: onNavigate }],
+      },
+    ];
+    render(<NotificationContainer />);
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  test('a toast with another action keeps chat navigation in the menu', () => {
+    const onNavigate = vi.fn();
+    const undo = vi.fn();
+    notifications = [
+      {
+        id: 'with-undo',
+        message: 'Moved a chat',
+        type: 'info',
+        timestamp: Date.now(),
+        dismissed: false,
+        onNavigate,
+        actions: [{ label: 'Undo', onClick: undo }],
+      },
+    ];
+    render(<NotificationContainer />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open chat' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
   });
 
   test('a phone shows one notification and a touch click reaches it immediately', () => {

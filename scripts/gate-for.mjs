@@ -12,6 +12,10 @@
 // question BEFORE writing anything. The output is a report plus matching
 // Veritas guidance. It runs no evidence checks and exits 2 when the edit scope
 // or required governance context cannot be read.
+import {
+  GALLERY_SCREEN_ENTRIES,
+  GALLERY_SHELL_ENTRIES,
+} from '../tests/gallery-screen-sources.mjs';
 import { decideOrchestrationTransferScope } from './check-prepush-orchestration-transfer.mjs';
 import { decideSdkBarrelScope } from './check-prepush-sdk-barrel.mjs';
 import { decideStaticGateScope } from './check-prepush-static-gates.mjs';
@@ -28,6 +32,7 @@ import {
 } from './lib/gallery-screen-coverage.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { npmInvocation } from './lib/npm-cli.mjs';
+import { createUiModuleGraph } from './lib/ui-module-graph.mjs';
 import { fixturePolicyCommands } from './test-fixture-policy.mjs';
 
 function resolveBaseSha(base) {
@@ -130,20 +135,17 @@ export function gateScopes({ changedPaths, baseSha }) {
     {
       name: 'orchestration transfer budgets',
       decision: transfer,
-      command:
-        'node scripts/heavy-check-slot.mjs pre-push:transfer-budgets scripts/check-prepush-orchestration-transfer.mjs',
+      command: 'node scripts/check-prepush-orchestration-transfer.mjs',
     },
     {
       name: 'static gates (UI contracts, content)',
       decision: statics,
-      command:
-        'node scripts/heavy-check-slot.mjs pre-push:static-gates scripts/check-prepush-static-gates.mjs',
+      command: 'node scripts/check-prepush-static-gates.mjs',
     },
     {
       name: 'SDK public barrel',
       decision: barrel,
-      command:
-        'node scripts/heavy-check-slot.mjs pre-push:sdk-barrel scripts/check-prepush-sdk-barrel.mjs',
+      command: 'node scripts/check-prepush-sdk-barrel.mjs',
     },
   ].map(({ name, decision, command }) => ({
     name,
@@ -153,15 +155,43 @@ export function gateScopes({ changedPaths, baseSha }) {
   }));
 }
 
+// Share parsed modules with Gallery. A shortest static path is a place to
+// investigate, not proof that a production chunk loads before paint.
+function startupImports(graph, targets) {
+  const parents = new Map();
+  for (const path of [...GALLERY_SHELL_ENTRIES, ...GALLERY_SCREEN_ENTRIES.home])
+    parents.set(path, null);
+  // Map iterators visit new keys in insertion order, breadth first.
+  for (const path of parents.keys()) {
+    for (const next of graph.edges(path).static)
+      if (!parents.has(next)) parents.set(next, path);
+  }
+  return targets
+    .filter((target) => parents.has(target))
+    .map((target) => {
+      const chain = [];
+      for (let path = target; path; path = parents.get(path)) chain.push(path);
+      return chain.reverse();
+    });
+}
+
 /** Everything the report says, as data (`npm run gate:for -- --json`). */
 export function gatePlan({ changedPaths, baseSha }) {
+  const uiSources = changedPaths.filter(
+    (path) =>
+      /^(?:src-ui|src-shared|packages\/[^/]+\/src)\/.+\.[cm]?tsx?$/.test(
+        path,
+      ) && !/(?:^|\/)__tests__\/|\.(?:spec|test|d)\.tsx?$/.test(path),
+  );
+  const moduleGraph = uiSources.length ? createUiModuleGraph() : undefined;
   return {
     changedPaths: [...changedPaths],
     everyPush: EVERY_PUSH_CHECKS,
     scoped: gateScopes({ changedPaths, baseSha }),
     fixtureCommands: fixturePolicyCommands(changedPaths),
     conversationBoundaryCommands: conversationBoundaryCommands(changedPaths),
-    gallery: galleryCoverage({ changedPaths }),
+    gallery: galleryCoverage({ changedPaths, moduleGraph }),
+    startupImports: moduleGraph ? startupImports(moduleGraph, uiSources) : [],
     codeHealth: CODE_HEALTH_VERDICT,
     ladder: LANE_LADDER,
   };
@@ -197,6 +227,15 @@ export function gateReport({ changedPaths, baseSha }) {
     `Code health (not run by the hook):  ${plan.codeHealth.command}`,
     `          ${plan.codeHealth.note}`,
   );
+  if (plan.startupImports.length)
+    lines.push(
+      '',
+      'Cold Home first paint — static imports from the shell or Home',
+      ...plan.startupImports.map((chain) => `  ${chain.join(' → ')}`),
+      'Check new value imports along these paths. Defer optional work until it is needed.',
+      'Measure with npm run ui:first-paint -- <base-build> <candidate-build> before arming.',
+      'The source graph cannot predict production requests or bytes.',
+    );
   if (plan.gallery) lines.push('', ...formatGalleryCoverage(plan.gallery));
   if (plan.conversationBoundaryCommands.length)
     lines.push(

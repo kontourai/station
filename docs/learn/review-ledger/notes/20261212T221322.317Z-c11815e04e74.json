@@ -1,0 +1,7 @@
+{
+  "revision": "3fdb601877fb1dadb638c53a12cf747a94270740",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared package lifecycle in the responsive UI guide. The SDK and Connect still use the same dialog, focus and viewport implementations. The dialog module now imports its siblings through relative paths. A browser bundle of the packed archive resolved the public subpaths and the internal imports to one copy of each helper. No change to dismissal, focus return, viewport sizing or the public exports.","inputs":["packages/shared/src/dialog-surface.ts"]}
+  ]
+}

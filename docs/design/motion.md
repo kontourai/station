@@ -29,8 +29,9 @@ rows, including an inbox dismissal restored with Undo, have a short opacity and
 position entrance; revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
-Home's attention pulses stop while a full-screen chat covers Home. Restoring
-the dock brings back the pulses unless reduced motion is active.
+Needs you stays still in Home, Inbox and the chat pill. Working uses the same
+orbit mark across surfaces. The orbit moves in the live chat pill, Task board
+and Workflow plan. Rows and chips draw its resting frame.
 
 ## When motion stays off
 

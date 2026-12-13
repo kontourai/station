@@ -5,8 +5,6 @@ import {
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   useCallback,
   useEffect,
   useRef,
@@ -59,8 +57,6 @@ function ToastCard({
   dismissToast,
   getSessionShortcut,
   handleNavigateTo,
-  onActivate,
-  clickable,
   swipeToDismiss = false,
   queueKey,
   onMenuOpenChange,
@@ -72,8 +68,6 @@ function ToastCard({
     metadata: Record<string, unknown>,
     toastId: string,
   ) => void;
-  onActivate?: () => void;
-  clickable: boolean;
   /** Transient toasts only: a touch swipe sideways dismisses the card. */
   swipeToDismiss?: boolean;
   /**
@@ -200,14 +194,20 @@ function ToastCard({
         run: () => runToastAction(index),
       });
     });
-    if (notification.onNavigate && ownActions.length === 0)
+    if (
+      notification.onNavigate &&
+      !ownActions.some((action) => action.onClick === notification.onNavigate)
+    )
       items.push({
         key: 'open-chat',
         label: 'Open chat',
-        inMenu: false,
+        inMenu: ownActions.length > 0,
         run: navigate,
       });
-    if (notification.metadata?.navigateTo != null)
+    else if (
+      !notification.onNavigate &&
+      notification.metadata?.navigateTo != null
+    )
       items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
     if (canTroubleshoot)
       items.push({
@@ -285,24 +285,10 @@ function ToastCard({
     .filter(Boolean)
     .join('\n\n');
 
-  const activate = (event?: ReactMouseEvent | ReactKeyboardEvent) => {
-    if (
-      !clickable ||
-      !onActivate ||
-      !toastStore.isCurrentScope(notification.stationScope)
-    )
-      return;
-    event?.stopPropagation?.();
-    onActivate();
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (!clickable || event.target !== event.currentTarget) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      activate(event);
-    }
-  };
+  const clickable =
+    !isApproval &&
+    (Boolean(notification.onNavigate) ||
+      notification.metadata?.navigateTo != null);
 
   return (
     <article
@@ -337,14 +323,7 @@ function ToastCard({
         if (!event.currentTarget.contains(event.relatedTarget))
           toastStore.pause(notification.id, 'focus', false);
       }}
-      {...(clickable
-        ? {
-            role: 'button',
-            tabIndex: 0,
-            onClick: () => activate(),
-            onKeyDown,
-          }
-        : {})}
+      {...(clickable ? { onClick: navigate } : {})}
     >
       <div className="toast-card__header">
         <div className="toast-card__content">
@@ -726,18 +705,6 @@ export function NotificationContainer() {
     dismissToast(toastId);
   };
 
-  const activateNotification = (notification: Notification) => {
-    if (!toastStore.isCurrentScope(notification.stationScope)) return;
-    if (notification.onNavigate) {
-      notification.onNavigate();
-      dismissToast(notification.id);
-      return;
-    }
-    if (notification.metadata?.navigateTo != null) {
-      handleNavigateTo(notification.metadata, notification.id);
-    }
-  };
-
   const getSessionShortcut = (sessionId: string | undefined): string | null => {
     if (!sessionId || coarsePointer) return null;
     const sessionIndex = activeChatIds.indexOf(sessionId);
@@ -825,7 +792,6 @@ export function NotificationContainer() {
                 dismissToast={dismissToast}
                 getSessionShortcut={getSessionShortcut}
                 handleNavigateTo={handleNavigateTo}
-                clickable={false}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
               />
@@ -878,9 +844,6 @@ export function NotificationContainer() {
         >
           {renderedToasts.map(({ key, item: notification, phase }) => {
             const exiting = phase === 'exiting';
-            const canNavigate =
-              Boolean(notification.onNavigate) ||
-              notification.metadata?.navigateTo != null;
             return (
               <div
                 key={key}
@@ -898,13 +861,7 @@ export function NotificationContainer() {
                   dismissToast={dismissToast}
                   getSessionShortcut={getSessionShortcut}
                   handleNavigateTo={handleNavigateTo}
-                  clickable={canNavigate}
                   swipeToDismiss
-                  onActivate={
-                    canNavigate
-                      ? () => activateNotification(notification)
-                      : undefined
-                  }
                 />
               </div>
             );

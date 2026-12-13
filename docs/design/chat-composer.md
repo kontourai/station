@@ -84,9 +84,9 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. The exits belong to a load that failed: the recovery
-notice (Retry and Start new chat, which carries the draft) and the
-history-failure notice (Retry). While the open read is pending, the composer
+no **Start new chat**. If the check fails, **Resync** checks the chat again.
+The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
+carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
 wait, and with a draft Send says it can send once the chat opens
 ([stage](../../src-ui/src/components/conversation/ConversationLoadingStage.tsx),
@@ -202,10 +202,14 @@ source and workspace controls, with specialist management still in Settings.
 Home and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
-it. The **Start on several models** preview adds **Add model** so one request
-can start up to four chats in order. The offer uses this Station's worktree
-status. It is available when the branch has a commit or Git could not be
-checked. Each accepted start must return a worktree receipt before Station
+it. The **Chat workspace choice** preview adds a draft-only workspace chip for
+Project chats on this Station. It opens on the Project's effective default.
+Toggle between **New worktree** and **Current checkout** before starting. A new
+worktree requires a Git commit. The chip explains when a worktree is unavailable
+or the organization has locked the choice.
+The **Start on several models** preview adds **Add model** in **Run settings** so
+one request can start up to four chats in order. With **Chat workspace choice**
+enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
@@ -272,7 +276,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   short dock its heading, spacing and text box shrink so the Station line stays
   visible. **Runs on <Station>** opens the Station chooser when another
   permitted destination is available; choosing one continues to its Engine &
-  model. Setup, repair and read errors scroll above the composer.
+  model. On desktop, setup, repair and read errors scroll above the composer.
+  On phones, the setup card keeps its actions together and the composer
+  scrolls when both cannot fit.
 - **Header.** The dock's title slot (and the phone header) reads **New chat**
   or **New Task**. The start composer's Project chip is the single owner of
   destination choice; dock headers have no project picker.
@@ -930,9 +936,9 @@ main turn ends, using the server count and oldest reported start. Failed history
 continuation observation shows Status unavailable and withholds the cached
 working clock; the remote turn may still be running. Already loaded transcript
 content stays visible through a failed refresh. A failed continuation check owns
-one compact, neutral notice with Retry and Start new chat actions. It omits the
-chat title and supersedes historical failure and agent-availability banners at
-the composer; the transcript still retains actual provider failures. Outside
+one compact notice. It leaves the retry to Resync when present and omits the
+chat title. It replaces historical failure and agent availability banners at
+the composer. The transcript retains actual provider failures. Outside
 that recovery state, an unavailable engine links to its engine settings rather
 than suggesting a model change. A successful empty history read
 replaces that retained content, and switching conversations clears it. Its Resync action
@@ -1045,7 +1051,7 @@ keyboard loses them too; Station has no keyboard-presence signal, and that
 limit is accepted.
 
 The pill uses compact state labels such as Sending, Starting, Thinking, and
-Reconnecting. The **Chat workspace** preview shows **Running** with the active
+Reconnecting. The **Chat workspace** preview shows **Working** with the active
 tool name and the elapsed turn time when available.
 **Sending** covers the chat's own send until Station's delivery lookup says it
 has the message; from then until the agent has its turn (no turn open on the
@@ -1106,8 +1112,8 @@ row labelled **Continued after restart** (`stationRestartContinuation`), and
 like any newer row it retires the Continue action. A row without answer text has no Basis chip. The pill's state changes animate its width with
 the shared motion token, while the clock reserves a stable text column. A running
 tool call's label carries a highlight moving through its text; settled calls
-and approval requests stay still. The streaming row's "Running <tool>" line
-use the same running rule as the tool rows, so a call waiting on approval
+and approval requests stay still. The streaming row's "Working · <tool>" line
+uses the same running rule as the tool rows, so a call waiting on approval
 never reads as running in one place and not another. A queued steer's
 "Waiting for tools to finish" reads the server's record of the open turn's
 running calls, the same fact the status pill reads, so the two agree after a
@@ -2035,7 +2041,8 @@ rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
 
-Choose **Model** under **Run settings** to open the searchable **Agent & model** picker.
+To open the searchable **Agent & model** picker, select the model name when
+starting a chat. In a reply, choose **Model** under **Run settings**.
 **Favorites**, **Recent**, **All** and search use the agent’s engine
 catalog. The picker also offers provider filters when that catalog has models
 from multiple providers. Saved favorites on other engines stay available in

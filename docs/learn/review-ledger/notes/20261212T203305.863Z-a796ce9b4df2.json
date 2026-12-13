@@ -1,0 +1,7 @@
+{
+  "revision": "a5fbc3767626f780bca0ddff0a3ee68658c08661",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed reuse of the shared Escape handler and the preserved reduced-motion picker rows. Chromium passed nested Tab and Escape, the injected always-dismiss fault closed Connect early, and restoration returned the Chromium tests to green.","inputs":["docs/guides/responsive-ui.md","packages/shared/src/dialog-surface.ts"]}
+  ]
+}

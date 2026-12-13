@@ -1096,6 +1096,13 @@ export function useSendMessage(
       }
       currentState = latestBeforeSend;
       const startAutopilot = currentState?.startAutopilot;
+      const startWorkspaceMode = currentState?.startWorkspaceMode;
+      if (startWorkspaceMode && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first turn with a workspace choice from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       if (startAutopilot && options?.dispatch) {
         return {
           kind: 'not-invoked',
@@ -1198,6 +1205,7 @@ export function useSendMessage(
       if (
         !options?.dispatch &&
         !startAutopilot &&
+        !(isFirstSend && startWorkspaceMode) &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1352,6 +1360,7 @@ export function useSendMessage(
           dispatchPossiblyQueuedForeground,
           dispatchQueuedForeground,
           publishConversationInboxReceipt,
+          refreshPatchReviews,
         } = await import('../lib/composerForegroundDispatch');
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
@@ -1409,6 +1418,7 @@ export function useSendMessage(
             : currentState?.projectSlug,
           setApprovalMode: carriedAsHint ? undefined : carriedApprovalPick,
           setApprovalModeBasedOn: currentState?.approvalPostureSequence ?? null,
+          startWorkspaceMode: isFirstSend ? startWorkspaceMode : undefined,
           requestedModel: options?.executionSnapshot
             ? options.executionSnapshot.requestedModel
             : currentState?.requestedModel,
@@ -1457,6 +1467,7 @@ export function useSendMessage(
             (!preserveComposer ||
               (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
+            !dispatchInput.startWorkspaceMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
             !dispatchInput.attachmentStages?.length &&
@@ -1502,18 +1513,15 @@ export function useSendMessage(
           : offerInbox
             ? await dispatchPossiblyQueuedForeground(dispatchInput)
             : undefined;
-        const refreshPatchComments = (executionSessionId: string) => {
-          if (!content.includes('Patch comment ') || !requestScope?.isCurrent())
-            return;
-          void queryClient.invalidateQueries({
-            queryKey: [
-              'turn-checkpoint-diff',
-              apiBase,
-              requestScope.authorityKey,
-              executionSessionId,
-            ],
-          });
-        };
+        const refreshPatchComments = (executionSessionId: string) =>
+          refreshPatchReviews(
+            queryClient,
+            requestScope,
+            apiBase,
+            content,
+            executionSessionId,
+            currentState?.messages,
+          );
         if (queuedResult?.outcome === 'queued') {
           refreshPatchComments(
             currentState?.currentSessionId ?? sentConversationId,
@@ -1632,6 +1640,9 @@ export function useSendMessage(
                     : undefined,
                 agentConnectionObservedFor: receipt.sessionId,
               }
+            : {}),
+          ...(isFirstSend && startWorkspaceMode
+            ? { startWorkspaceMode: undefined }
             : {}),
           // #2436: the carried pick is settled only by what the server
           // reports became of it, never by the send's success alone. A
@@ -1966,11 +1977,16 @@ export function useSendMessage(
           return false;
         }
 
-        if (undeliverableCause && mcpPromptOrigin && !options?.dispatch) {
+        if (
+          undeliverableCause &&
+          (mcpPromptOrigin || (isFirstSend && startWorkspaceMode)) &&
+          !options?.dispatch
+        ) {
           updateChat(sessionId, {
             status: 'error',
-            error:
-              'The prompt send was not confirmed. Inspect the conversation before running it again.',
+            error: mcpPromptOrigin
+              ? 'The prompt send was not confirmed. Inspect the conversation before running it again.'
+              : 'The chat start was not confirmed. Check the conversation before sending again.',
             abortController: undefined,
             pendingClientTurnId: undefined,
             sendAwaitingTurnStart: undefined,
