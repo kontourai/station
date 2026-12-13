@@ -120,7 +120,7 @@ describe('ConversationForkDialog', () => {
     expect(rail.queryByRole('button', { name: /offline/i })).toBeNull();
     expect(
       within(picker())
-        .getByRole('button', { name: 'GPT-6', exact: true })
+        .getByRole('button', { name: /^GPT-6$/ })
         .getAttribute('aria-current'),
     ).toBe('true');
     closePicker();
@@ -139,11 +139,9 @@ describe('ConversationForkDialog', () => {
   test('forks to another Agent on that Agent’s default model', () => {
     const { onFork } = renderFork();
     openPicker();
-    fireEvent.click(
-      within(picker()).getByRole('button', { name: 'Claude', exact: true }),
-    );
+    fireEvent.click(within(picker()).getByRole('button', { name: /^Claude$/ }));
     fireEvent.keyDown(
-      within(picker()).getByRole('button', { name: 'Sonnet', exact: true }),
+      within(picker()).getByRole('button', { name: /^Sonnet$/ }),
       { key: 'Enter' },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Fork with Claude' }));
