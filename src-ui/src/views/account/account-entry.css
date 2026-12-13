@@ -497,6 +497,7 @@
   margin-inline-start: auto;
 }
 
+.account-entry__actions + .account-entry__account,
 .account-entry__guest-home + .account-entry__account {
   margin-block-start: var(--k-space-4);
 }

@@ -1320,6 +1320,16 @@ describe('member passkeys (#4303)', () => {
       };
       mount();
       const username = await screen.findByLabelText('Username');
+      if (available) {
+        const more = screen.getByText('Other sign-in methods');
+        const panel = more.closest('details')!;
+        expect(panel.open).toBe(false);
+        expect(panel.contains(username)).toBe(true);
+        fireEvent.click(more);
+        expect(panel.open).toBe(true);
+      } else {
+        expect(screen.queryByText('Other sign-in methods')).toBeNull();
+      }
       expect(
         screen.queryByRole('button', { name: 'Create an account' }),
       ).toBeNull();

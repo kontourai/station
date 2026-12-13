@@ -35,6 +35,7 @@ import {
 } from './account-entry-continuation';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { AccountSignInChoices } from './AccountSignInChoices';
 import { MemberPasskeys } from './MemberPasskeys';
 import {
   passkeyFailureMessage,
@@ -193,12 +194,12 @@ export function AccountEntryView({
   const login = descriptor.data?.login;
   const requiredEmail = invitationView?.recipientEmail;
   const needsVerifiedEmail =
-    requiredEmail && login?.kind === 'username-password';
+    !!requiredEmail && login?.kind === 'username-password';
+  const availableProviders = descriptor.data?.externalLogins?.filter(
+    (provider) => provider.available !== false,
+  );
   const preferExternal =
-    needsVerifiedEmail &&
-    descriptor.data?.externalLogins?.some(
-      (provider) => provider.available !== false,
-    );
+    needsVerifiedEmail && mode === 'sign-in' && !!availableProviders?.length;
   const wrongAccount =
     requiredEmail &&
     session.data &&
@@ -485,6 +486,13 @@ export function AccountEntryView({
       ? descriptor.data?.externalLogins?.map((provider) => (
           <Button
             key={provider.id}
+            variant={
+              preferExternal &&
+              availableProviders?.length === 1 &&
+              provider.available !== false
+                ? 'primary'
+                : undefined
+            }
             disabled={busy || provider.available === false}
             onClick={() => void externalSignIn(provider.startPath)}
           >
@@ -755,17 +763,11 @@ export function AccountEntryView({
             </div>
           ) : login?.kind === 'email-password' ||
             login?.kind === 'username-password' ? (
-            <>
-              {needsVerifiedEmail &&
-                (preferExternal ? (
-                  <div className="account-entry__actions">
-                    {externalChoices}
-                  </div>
-                ) : (
-                  <p className="account-entry__help">
-                    No verified account? Ask the sender which account to use.
-                  </p>
-                ))}
+            <AccountSignInChoices
+              requiresEmail={needsVerifiedEmail && mode === 'sign-in'}
+              hasProvider={preferExternal}
+              providers={externalChoices}
+            >
               <form
                 className="account-entry__credentials"
                 onSubmit={(event) => {
@@ -937,7 +939,7 @@ export function AccountEntryView({
                 )}
                 {!preferExternal && externalChoices}
               </div>
-            </>
+            </AccountSignInChoices>
           ) : externalChoices?.length ? (
             <div className="account-entry__actions">{externalChoices}</div>
           ) : (

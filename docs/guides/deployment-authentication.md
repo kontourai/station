@@ -192,7 +192,7 @@ section.
 | Invitation | How to join |
 | --- | --- |
 | Single-use link | Sign in or choose **Create an account**. A local username and password work without email. |
-| **Require a verified email address** | Use an account whose provider verified the displayed address. On a username-based Station, available external sign-in choices appear first. A new local username or passkey cannot verify an email address, so this link skips local registration. |
+| **Require a verified email address** | Use an account whose provider verified the displayed address. On a username-based Station, available external sign-in choices appear first. Use **Other sign-in methods** for an existing password or passkey. A new local username or passkey cannot verify an email address, so this link skips local registration. |
 | Signed in with a different address | Select **Sign out** and sign in with the invited account. The invitation stays open. |
 
 Choose **Accept invitation** to join. The server checks the invitation and
