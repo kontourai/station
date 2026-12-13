@@ -1,0 +1,7 @@
+{
+  "revision": "bab308dbfeadf400f5f08b128774a3ff8981baee",
+
+  "notes": [
+    {"path":"docs/reference/deploy-ledger.md","note":"The What's new renderer no longer ends the page with a blank line. git diff --check rejects that, and the merge queue uses the same check. Blank lines between slices stay. renderLedgerMarkdown is unchanged: the ledger markdown and JSON still have no diff versus origin/main. docs:whats-new:check matched after regenerating the page, and whats-new-page.test.ts passed 7/7, including the single trailing newline.","inputs":["scripts/deploy-ledger.mjs"]}
+  ]
+}

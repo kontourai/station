@@ -134,6 +134,7 @@ export function InputRequestCard({
   form,
   draftKey,
   planReview = false,
+  withinReview = false,
   onRespond,
 }: {
   form: InputRequestForm;
@@ -142,6 +143,7 @@ export function InputRequestCard({
    * (`toolRequestIsPlanReview`), not to answer a question.
    */
   planReview?: boolean;
+  withinReview?: boolean;
   /**
    * Saves the non-secret answers on this device under this key while the
    * request is open. Absent: nothing is saved.
@@ -167,7 +169,7 @@ export function InputRequestCard({
   const edited = useRef(false);
   const controls = useRef(new Map<string, HTMLElement>());
   const focusField = useRef<string | undefined>(undefined);
-  const isMobile = useIsMobile();
+  const needsSheet = useIsMobile() && !withinReview;
   const sheet = useRequestSheet(!done);
   const hasSecret = form.body.fields.some(
     (field) => 'secret' in field && field.secret,
@@ -258,7 +260,7 @@ export function InputRequestCard({
     }
   };
 
-  if (done && !isMobile)
+  if (done && !needsSheet)
     return (
       <section className="input-request-card" role="status">
         {done === 'accept'
@@ -541,7 +543,7 @@ export function InputRequestCard({
       primary={
         <Button
           type="submit"
-          form={isMobile ? formId : undefined}
+          form={needsSheet ? formId : undefined}
           variant="primary"
           disabled={!!pending && pending !== 'accept'}
           pending={pending === 'accept'}
@@ -562,7 +564,7 @@ export function InputRequestCard({
   );
   const title = `${form.requester} needs your input`;
 
-  if (isMobile)
+  if (needsSheet)
     return (
       <>
         <RequestCard

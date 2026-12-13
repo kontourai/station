@@ -61,8 +61,27 @@ protocol. The sender records the request key, parent conversation, intent
 digest, selected Environment,
 and a fingerprint of the peer connection before forwarding. It mints an
 attempt ID for this record. A repeat of the same request key uses the
-original record without sending a second create. Changed intent or destination
-requires a separate operator decision. A storage refusal starts no remote work.
+original record without sending a second create. The caller must still be
+authorized. With the original saved connection and identical request,
+the sender can identify that attempt even while the receiver is offline.
+Changing the connection grant, destination or intent prevents this lookup. A storage refusal starts no remote work.
+
+For a new task at a specific revision, a Station Control session bound to the
+personal Station operator can call `delegate_task` with the paired
+`environmentId`, `agent`, `prompt`, a unique `clientTurnId` and
+`preparedProject: { portableProjectId, resourceId, commit }`. Supply a full
+lowercase Git commit ID. The receiver must already offer that resource and
+have the matching checkout. Omit local workspace, session, navigation and
+appearance options. Station chooses the attempt ID. A guest account or an
+unbound caller cannot request this placement.
+
+After an uncertain response, check **Overview → Remote delegations** on the
+calling Task while the preview is enabled. If the tool loses its local reply,
+the result includes the original `clientTurnId` and `environmentId`. The
+remote Task may already exist. Keep that key with the original request and
+avoid starting it again under a new key. The
+[CLI's prepared request](../reference/cli.md#require-a-source-version-before-execution)
+requires its own attempt ID and uses the explicit lookup protocol.
 
 A confirmed reply can arm result delivery to the recorded parent. After a lost
 reply or restart, the sender looks up the original attempt using the same peer
@@ -86,16 +105,18 @@ recovered result watch stays open until it has the original accepted turn.
 ### See remote work on the Task
 
 With Remote delegation recovery enabled, open the calling Task's **Overview**
-and expand an entry under **Remote delegations**. Station shows the runner,
-attempt ID and whether the start was confirmed. A confirmed start links the
-attempt to the runner's Task and turn IDs. The result, when retained, is the
-same bounded text Station prepared for delivery from that turn. An unconfirmed
-start can still have effects. This view reads the coordinator's own records
-and is available to the Station operator with access to the Task and its
-calling conversation. It shows up to 20 recent attempts from the Task's lead.
-A prepared attempt with matching evidence shows the Git commit and **Matched
-when checked**. Station shows **Unverified** when the runner supplies no matching
-evidence. The checkout can change after the receiver checks it.
+and expand a runner under **Remote delegations**. A confirmed start can show
+the result prepared for delivery from that turn. An unconfirmed start can
+still have effects. Expand **Run IDs** for the Station and attempt IDs and,
+after a confirmed start, the runner's Task and turn IDs.
+
+**Matched** means the runner verified the resource and Git commit at the time
+shown. The checkout can change after that check. **Unverified** means Station
+has no complete matching evidence for the attempt.
+
+This read-only view shows up to 20 recent attempts tracked by the coordinator
+for the Task's lead. It requires a Station operator with access to both the
+Task and its calling conversation.
 
 ## Lookup
 

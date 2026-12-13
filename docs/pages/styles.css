@@ -485,6 +485,10 @@ nav a:focus-visible,
   font-weight: 650;
 }
 
+.feature-grid article a + a {
+  margin-left: 18px;
+}
+
 .cta {
   padding-top: 56px;
   padding-bottom: 96px;

@@ -11,6 +11,7 @@
 
 .answer-shares__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--k-space-3);
@@ -23,23 +24,48 @@
 }
 
 .answer-shares__body {
-  min-width: 0;
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.answer-shares__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-block-end: var(--k-space-1);
 }
 
 .answer-shares__name {
   color: var(--text-primary);
   font-size: var(--k-text-md);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .answer-shares__meta {
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.answer-shares__dates {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--k-space-4);
+}
+
+.answer-shares__meta summary {
+  cursor: pointer;
+  padding-block: var(--k-space-2);
 }
 
 .answer-shares__actions {
-  display: flex;
-  flex-shrink: 0;
+  margin-inline-start: auto;
+  justify-content: flex-end;
   gap: var(--k-space-2);
+}
+
+.answer-shares__actions .button,
+.answer-shares__meta summary {
+  min-block-size: 44px;
 }

@@ -1,0 +1,11 @@
+{
+  "revision": "5ab51e760b59e7976c97eaed2e4150f61c870a45",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the receipt against the Settings link identifier and expiry. The compact message still identifies the matching grant. The reader now wraps the turn ID according to available room, preserving the copy control and plain text.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/share/SharedAnswerView.css"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Checked the receipt against the Settings link identifier and expiry. The compact message still identifies the matching grant. The reader now wraps the turn ID according to available room, preserving the copy control and plain text.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/share/SharedAnswerView.css"]},
+
+    {"path":"docs/guides/testing.md","note":"The updated sender assertion checks the rendered expiry and recovery text. The test still exercises repeated copy, refused management, same-tab reopen, server expiry and the saved operator themes.","inputs":["docs/guides/testing.md","tests/answer-share-live.spec.ts"]}
+  ]
+}

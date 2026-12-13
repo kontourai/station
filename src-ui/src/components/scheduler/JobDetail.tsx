@@ -354,6 +354,7 @@ export function JobDetail({
                       a soft fill in the tone, not an outlined capsule. */}
                     <StatusChip
                       tone={RUN_TONE[visual.tone]}
+                      workStatus={visual.label}
                       running={visual.tone === 'pending'}
                     >
                       {visual.label}

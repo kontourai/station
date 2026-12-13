@@ -121,7 +121,11 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
     }
   >;
   cancelledBoundTurns?: Set<string>;
-  activeBoundRequests?: Set<string>;
+  /** Wire id to admitted dynamic call, including while policy is pending. */
+  activeBoundRequests?: Map<
+    string,
+    { turnId: string; callId: string } | undefined
+  >;
   cancelledBoundRequests?: Set<string>;
   preparedResumeBindingKey?: string;
   externalThreadId: string;

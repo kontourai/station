@@ -151,7 +151,7 @@ const RETIRED_WORK_STATUS =
 // These owners render work lifecycle. Setup, health and automation labels
 // have their own vocabulary, including Needs attention and Done.
 const WORK_STATUS_PATH =
-  /^src-ui\/src\/(?:components\/(?:status|inbox-row|chat|chat-dock(?!\/TerminalRunNotes\.tsx$)|flow|scheduler)\/|components\/(?:TaskPlanProgress\.tsx|room\/RoomAgentActivity\.tsx|home\/HomeCoordinatorCard\.tsx|project-sidebar\/ProjectSidebarRow\.tsx)$|views\/(?:home\/work-status\.ts|project-page\/(?:taskStatusPresentation\.ts|ProjectRoomCoordinator\.tsx|ProjectTaskBoard\.tsx))$|workspace-panes\/AgentsWorkspacePane\.tsx$|utils\/child-work-display\.ts$)/;
+  /^src-ui\/src\/(?:components\/(?:status|inbox-row|chat|chat-dock(?!\/TerminalRunNotes\.tsx$)|flow|scheduler)\/|components\/(?:ProjectTaskBoard\.tsx|TaskPlanProgress\.tsx|room\/RoomAgentActivity\.tsx|home\/HomeCoordinatorCard\.tsx|project-sidebar\/ProjectSidebarRow\.tsx)$|views\/(?:home\/work-status\.ts|project-page\/(?:taskStatusPresentation\.ts|ProjectRoomCoordinator\.tsx))$|views\/(?:personal-board\/board-templates\.ts|schedule\/AutomationRunsSection\.tsx|project-page\/Project(?:OverviewSection|TasksSection)\.tsx)$|workspace-panes\/AgentsWorkspacePane\.tsx$|utils\/child-work-display\.ts$)/;
 const DONE_ACTION = /^(?:text:(?:button|Button))$/;
 const VISIBLE_NAME_KEY =
   /^(?:text:|attr:(?:title|label)$|prop:(?:title|label)$)/;
