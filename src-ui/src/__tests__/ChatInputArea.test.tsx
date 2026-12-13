@@ -3085,7 +3085,10 @@ test('on a phone, another engine requires confirmation while a same-engine pick 
     expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
     expect(onModelSelect).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status').textContent).toContain('switch agents');
+    const picker = screen.getByRole('dialog', { name: 'Agent & model' });
+    expect(within(picker).getByRole('status').textContent).toContain(
+      'switch agents',
+    );
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),
