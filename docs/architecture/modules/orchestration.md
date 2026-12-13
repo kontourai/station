@@ -1856,7 +1856,12 @@ binds each comment to a Session, turn, observed checkpoint pair, file, diff side
 and line. Creation rechecks the current principal and Session authority before
 saving the authenticated author. The composer carries the comment as removable
 context. The local foreground send records the outgoing request key on the
-author's comment after accepting the message or queuing it in the Session inbox.
+author's matching comments after accepting the message or queuing it in the
+conversation inbox. It checks each Session in persisted lineage independently,
+including earlier Sessions after a handoff, and rechecks membership and
+authority while holding the comment store lock. After Session deletion commits,
+cleanup takes the same lock and removes the Session's comment file and recovery
+copy for its tenant. A refused deletion preserves both.
 
 **Restore boundary.** `CheckpointRestoreService.preview` binds a short-lived
 preview to the caller, Session/turn/phase, checkpoint identity, and current

@@ -117,15 +117,15 @@ prepush_step_verdict() {
 # Slotted checks also publish a finding with exit 40. These lanes fail closed
 # when infrastructure prevents a verdict.
 prepush_slotted_step() {
-  local label="$1" script="$2" runner="scripts/heavy-check-slot.mjs" status
-  if node "$runner" "$label" "$script"; then
+  local label="$1" script="$2" status
+  if node "$script"; then
     return 0
   else
     status=$?
   fi
   if [[ "$status" -ne 40 ]]; then
-    printf '[station pre-push] Infrastructure failure in %s (exit %s). Push refused.\nReproduce with: node %s %s %s\n' \
-      "$label" "$status" "$runner" "$label" "$script" >&2
+    printf '[station pre-push] Infrastructure failure in %s (exit %s). Push refused.\nReproduce with: node %s\n' \
+      "$label" "$status" "$script" >&2
   fi
   return 1
 }
@@ -173,9 +173,8 @@ set -e
 prepush_step_verdict "documentation review freshness" "$step_status"
 
 echo "[station pre-push] orchestration transfer budgets"
-# The three gates below each run Vitest or source scans, so each queues for a
-# host-wide heavy-check slot (scripts/lib/heavy-check-slots.mjs) instead of
-# piling onto other worktrees' checks. A wait that runs out fails the push.
+# Each script checks its diff first and takes a host-wide heavy-check slot
+# before starting any tests or scans. A wait that runs out fails the push.
 prepush_slotted_step pre-push:transfer-budgets scripts/check-prepush-orchestration-transfer.mjs
 
 # ~7s, and only when this push changes something these gates read (#3208).

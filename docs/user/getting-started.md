@@ -893,7 +893,10 @@ a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
 and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Setup** shows the chat's agent, model and account,
+sections on this device. **Project remote base** shows how many commits the
+checkout is ahead of and behind the repository's locally recorded `origin`
+default branch. The comparison is unavailable when Station cannot resolve that
+branch in the Project repository. **Setup** shows the chat's agent, model and account,
 and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.

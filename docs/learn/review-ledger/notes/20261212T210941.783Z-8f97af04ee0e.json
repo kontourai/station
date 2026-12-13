@@ -1,0 +1,13 @@
+{
+  "revision": "09e4675ad5e8212d82e99ba146a69c0f48d5d48e",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the guide and SDK instruction links after the renewal labels changed to sentence case. The published SDK context and integration entry points are the same.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the guide and SDK instruction links after the renewal labels changed to sentence case. The published SDK context and integration entry points are the same.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the component-style scope and copy guidance against the shared panel matcher. The SDK frame can declare its accessible role at the approved mount. A second frame or any other literal dialog still counts. Legacy token, alert, action and control checks continue to run.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the component-style scope and copy guidance against the shared panel matcher. The SDK frame can declare its accessible role at the approved mount. A second frame or any other literal dialog still counts. Legacy token, alert, action and control checks continue to run.","inputs":["scripts/component-style-hygiene.mjs"]}
+  ]
+}

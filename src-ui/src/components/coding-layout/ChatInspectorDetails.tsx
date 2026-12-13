@@ -4,6 +4,7 @@ import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-acc
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   type ApiRequestScope,
+  type GitStatusResult,
   getJson,
   useApiQuery,
 } from '@kontourai/station-sdk';
@@ -181,6 +182,41 @@ function Running({
 }) {
   const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
+  const base = useApiQuery(
+    [
+      'chat-inspector-project-base',
+      data.apiBase,
+      data.requestScope?.authorityKey ?? null,
+      data.conversationId,
+      checkout?.projectSlug ?? null,
+      checkout?.workingDir ?? null,
+      git?.isRepo ? (git.lastCommit?.sha ?? null) : null,
+    ],
+    async (signal): Promise<GitStatusResult> => {
+      if (!checkout || !data.requestScope)
+        throw new Error('Project checkout is unavailable');
+      const query = new URLSearchParams({
+        projectSlug: checkout.projectSlug,
+        path: checkout.workingDir,
+        compareProjectBase: '1',
+      });
+      const response = await getJson(
+        `${data.apiBase}/api/coding/git/status?${query}`,
+        { requestScope: data.requestScope, signal },
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success)
+        throw new Error('Couldn’t read Project base');
+      return result.data;
+    },
+    {
+      enabled: !!checkout && !!data.requestScope && !!git?.isRepo,
+      retry: false,
+      staleTime: 10_000,
+      refetchOnMount: 'always',
+    },
+  );
+  const comparison = base.data?.isRepo ? base.data.projectBase : undefined;
   const counts = useWorkingTreeLineCounts(
     git?.isRepo && git.changes.length ? checkout : undefined,
   );
@@ -207,6 +243,36 @@ function Running({
             </div>
           ))}
       </dl>
+      {checkout && data.requestScope && git?.isRepo && (
+        <dl className="chat-inspector__facts">
+          <div>
+            <dt>Project remote base</dt>
+            <dd>
+              {base.isError ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void base.refetch()}
+                >
+                  Retry base comparison
+                </Button>
+              ) : base.isFetching ? (
+                <SkeletonBlock count={1} label="Loading Project base" />
+              ) : comparison ? (
+                <span
+                  role="img"
+                  aria-label={`${comparison.ref} · ${comparison.ahead} ahead, ${comparison.behind} behind`}
+                >
+                  {comparison.ref.slice('refs/remotes/'.length)} · ↑
+                  {comparison.ahead} ↓{comparison.behind}
+                </span>
+              ) : (
+                'Unavailable'
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
       {git?.isRepo && git.changes.length > 0 && (
         <Button size="sm" variant="ghost" onClick={onOpenChanges}>
           {git.changes.length} changed{' '}

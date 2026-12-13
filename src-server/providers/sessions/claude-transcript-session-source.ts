@@ -856,6 +856,14 @@ export class ClaudeTranscriptSessionSource implements AttachedSessionSource {
         };
       }
       events.push(...remaining);
+      if (mapped.displacedTurnId) {
+        // Retire all parent aliases only after the boundary record has been
+        // emitted in full, so a split read can rebuild the same event list.
+        for (const [key, turn] of recordTurns) {
+          if (Array.isArray(turn) && turn[0] === mapped.displacedTurnId)
+            recordTurns.delete(key);
+        }
+      }
       const recordId = isRecord(record) ? text(record.uuid) : undefined;
       const recordTurn = mapped.completesTurn ?? mapped.nextTurn;
       if (
@@ -1182,6 +1190,7 @@ function mapClaudeRecord(
   nextTurn?: ClaudeRecordTurn;
   startsTurn?: { createdAt: string; recordId: string; threadId: string };
   usage?: ClaudeUsage;
+  displacedTurnId?: string;
   completesTurn?: ClaudeRecordTurn & {
     createdAt: string;
     recordId: string;
@@ -1256,17 +1265,39 @@ function mapClaudeRecord(
       const metadata = claudeTaskNotification(prompt, undefined, undefined)
         ? { ...bounded.metadata, claudeTranscriptPrompt: true }
         : bounded.metadata;
-      return {
-        events: [
-          {
-            ...base,
-            turnId,
-            eventId: eventId(session.sessionId, recordId, 0, 'user'),
-            method: 'turn.started',
-            prompt: bounded.value,
-            ...(metadata ? { metadata } : {}),
+      const displacedTurnId = activeTurn?.awaitingProviderContent
+        ? activeTurn.turnId
+        : undefined;
+      const events: CanonicalRuntimeEvent[] = [];
+      if (displacedTurnId) {
+        events.push({
+          ...base,
+          turnId: displacedTurnId,
+          eventId: eventId(
+            session.sessionId,
+            recordId,
+            0,
+            'provider-displaced',
+          ),
+          method: 'turn.completed',
+          finishReason: 'stop',
+          metadata: {
+            trigger: PROVIDER_TURN_TRIGGER,
+            claudeProviderDisplaced: true,
           },
-        ],
+        });
+      }
+      events.push({
+        ...base,
+        turnId,
+        eventId: eventId(session.sessionId, recordId, 0, 'user'),
+        method: 'turn.started',
+        prompt: bounded.value,
+        ...(metadata ? { metadata } : {}),
+      });
+      return {
+        events,
+        displacedTurnId,
         nextTurn: { turnId },
         startsTurn: { createdAt, recordId, threadId: session.threadId },
       };

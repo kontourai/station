@@ -33,6 +33,16 @@ import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
+vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../contexts/KeyboardShortcutsContext')
+  >()),
+  useOptionalShortcutRegistry: () => ({
+    getDisplay: (id: string) =>
+      id === 'dock.openConversation' ? 'Ctrl+O' : '',
+  }),
+}));
+
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
   id,
@@ -201,6 +211,7 @@ function Harness({
             <aside aria-label="Sidebar chats">
               <ChatSidebarSlot name="tools" />
               <ChatSidebarSlot name="ungrouped" />
+              <ChatSidebarSlot name="start:workshop" />
             </aside>
           )}
           <ChatWorkspaceLists
@@ -394,6 +405,17 @@ test('the palette exposes the saved Station scope and its filtered results', asy
   ).toBeNull();
 });
 
+test('the sidebar search button includes its visible shortcut in its accessible name', async () => {
+  mount('shared', async () => true);
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  );
+  const search = await sidebar.findByRole('button', {
+    name: /^Search chats\s*Ctrl\+O$/,
+  });
+  expect(within(search).getByText('Ctrl+O')).toBeTruthy();
+});
+
 test('the sidebar status filter persists into the phone Chats panel', async () => {
   const user = userEvent.setup();
   mount('shared', async () => true);
@@ -415,6 +437,24 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
   expect(phone.queryByRole('button', { name: /second selection/i })).toBeNull();
   await user.click(phone.getByRole('button', { name: 'Clear filters' }));
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
+});
+
+test('the Chats route suppresses compact sidebar rows and keeps project New chat', async () => {
+  mount('shared', async () => true);
+  const sidebar = within(
+    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  );
+  expect(
+    await sidebar.findByRole('button', { name: /second selection/i }),
+  ).toBeTruthy();
+  act(() => navigationStore.navigate('/chats/second'));
+  expect(
+    sidebar.queryByRole('button', { name: /second selection/i }),
+  ).toBeNull();
+  expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
+  expect(
+    sidebar.getByRole('button', { name: /new chat in workshop/i }),
+  ).toBeTruthy();
 });
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
@@ -674,6 +714,32 @@ for (const layout of ['desktop', 'mobile'] as const) {
   );
 
   test(
+    layout + ' can widen a Project search without clearing the query',
+    async () => {
+      deviceSettingsStore.set(
+        'inboxScope',
+        'project:["station:local","workshop"]',
+      );
+      mount(layout, async () => true);
+      const user = userEvent.setup();
+      if (layout === 'mobile')
+        await user.click(screen.getByRole('button', { name: 'Search chats' }));
+      const search = screen.getByRole<HTMLInputElement>('searchbox');
+      await user.type(search, 'First selection');
+      expect(
+        screen.getByText('No chats match “First selection” in Workshop'),
+      ).toBeTruthy();
+      await user.click(
+        screen.getByRole('button', { name: 'Search all projects' }),
+      );
+      expect(search.value).toBe('First selection');
+      expect(
+        screen.getByRole('button', { name: /^First selection\b/ }),
+      ).toBeTruthy();
+    },
+  );
+
+  test(
     layout +
       ' searches title, Project, agent and Station through the real shell',
     async () => {
@@ -716,7 +782,11 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toBeNull();
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'missing');
-      expect(screen.getByRole('button', { name: 'Clear filter' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', {
+          name: 'Clear search',
+        }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', {
           name: /^First selection\b/,

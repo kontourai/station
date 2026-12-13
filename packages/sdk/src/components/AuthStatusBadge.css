@@ -61,65 +61,13 @@
   border: 1.5px solid #666;
 }
 
-/* ── Confirm Modal ── */
-
-.auth-badge-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-modal, rgba(0, 0, 0, 0.5));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog, 10000);
+.auth-renewal-dialog {
+  --dialog-width: 360px;
 }
 
-.auth-badge-modal {
-  background: var(--bg-secondary, #1e1e1e);
-  border: 1px solid var(--border-primary, #333);
-  border-radius: 8px;
-  padding: 20px;
-  max-width: 360px;
-  width: 90%;
-}
-
-.auth-badge-modal__title {
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.auth-badge-modal__text {
-  margin: 0 0 16px;
+.auth-renewal-description {
+  margin: 0;
+  padding: 0 20px 16px;
   font-size: 13px;
   color: var(--text-secondary, #999);
-}
-
-.auth-badge-modal__actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.auth-badge-modal__cancel {
-  padding: 6px 14px;
-  font-size: 13px;
-  background: transparent;
-  border: 1px solid var(--border-primary, #333);
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--text-secondary, #999);
-}
-
-.auth-badge-modal__confirm {
-  padding: 6px 14px;
-  font-size: 13px;
-  background: var(--accent-primary, #3b82f6);
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--text-on-accent);
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  gap: 4px;
 }

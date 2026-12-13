@@ -1,6 +1,7 @@
 import { type SemanticTone, toneForValue } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { StatusChipFrame } from './StatusChipFrame';
+import { LiveStatusGlyph, workStatusGlyph } from './status/LiveStatusGlyph';
 
 /** The tones are the kit's, which the app's status data already speaks. */
 type StatusChipTone = SemanticTone;
@@ -24,6 +25,7 @@ type StatusChipTone = SemanticTone;
 export function StatusChip({
   tone,
   running = false,
+  workStatus,
   role,
   className,
   children,
@@ -31,6 +33,8 @@ export function StatusChip({
   /** Left out, the tone is read from the words, as the kit's `Badge` did. */
   tone?: StatusChipTone;
   running?: boolean;
+  /** The lifecycle word for a chat, run, or Task. */
+  workStatus?: string;
   /** `status` for a chip that appears after an action, so it is announced. */
   role?: 'status';
   className?: string;
@@ -38,10 +42,13 @@ export function StatusChip({
 }) {
   const resolved =
     tone ?? (typeof children === 'string' ? toneForValue(children) : 'neutral');
+  const kind =
+    workStatus === undefined ? undefined : workStatusGlyph(workStatus);
   return (
     <StatusChipFrame
       tone={resolved}
       running={running}
+      glyph={kind && <LiveStatusGlyph kind={kind} animate={false} />}
       role={role}
       className={className}
     >

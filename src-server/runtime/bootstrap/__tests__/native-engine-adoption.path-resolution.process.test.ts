@@ -201,11 +201,10 @@ posixOnly(
       try {
         await adapter.startSession({ provider: 'muse', threadId: 'path-2663' });
         await adapter.sendTurn({ threadId: 'path-2663', input: 'probe' });
-        await vi.waitFor(() => expect(existsSync(host.marker)).toBe(true), {
-          timeout: 15_000,
-          interval: 25,
-        });
-        expect(readFileSync(host.marker, 'utf-8')).toBe(binary);
+        await vi.waitFor(
+          () => expect(readFileSync(host.marker, 'utf-8')).toBe(binary),
+          { timeout: 15_000, interval: 25 },
+        );
       } finally {
         await adapter.stopAll();
       }

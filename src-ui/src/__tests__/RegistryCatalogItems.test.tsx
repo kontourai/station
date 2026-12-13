@@ -34,6 +34,25 @@ describe('RegistryCatalogCard glyph (issue #691)', () => {
       />,
     );
     expect(screen.getByText('📋')).toBeTruthy();
+    expect(
+      screen.getByText('Available').classList.contains('status-pill--neutral'),
+    ).toBe(true);
+  });
+
+  test('shows an installed integration with a positive status', () => {
+    render(
+      <RegistryCatalogCard
+        tab="integrations"
+        item={{ id: 'docs', displayName: 'Docs Server' }}
+        installed
+        selected={false}
+        layoutPending={false}
+        actions={noopActions}
+      />,
+    );
+    expect(
+      screen.getByText('Installed').classList.contains('status-pill--positive'),
+    ).toBe(true);
   });
 
   test('falls back to deterministic initials on the integrations tab when no icon is declared', () => {
