@@ -9,9 +9,8 @@ import type {
   MessageResendRequest,
 } from '../chat/fork-turn-source';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
-import { NewChatAction } from '../NewChatAction';
 import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
-import { Empty, SkeletonList } from '../state';
+import { SkeletonList } from '../state';
 import { ChatDockBody } from './ChatDockBody';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 
@@ -33,11 +32,6 @@ const loadConversationHistory = () =>
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
   onOpenTurnPatch?: ContextType<typeof ChatTurnPatchContext>;
-  /**
-   * #5592: with no chat open the desktop dock shows its New chat draft
-   * instead of an empty card. With no Agents the card remains and says so.
-   */
-  noAgentReady?: boolean;
   transcriptSnapshotRef?: ComponentProps<
     typeof ChatDockBody
   >['transcriptSnapshotRef'];
@@ -111,7 +105,7 @@ interface ChatDockContentAreaProps {
   >['onOpenConversation'];
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
-  /** Starts a new chat from the empty state (#800). */
+  /** Starts a chat from a conversation or recovery action. */
   onNewChat: (
     initialMessage?: string,
     attachments?: FileAttachment[],
@@ -176,7 +170,6 @@ function ChatDockContentAreaImpl({
   onForkFromTurn,
   onResendFromMessage,
   onNewChat,
-  noAgentReady = false,
   onRetryConversationOpen,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
@@ -305,21 +298,7 @@ function ChatDockContentAreaImpl({
               onForkFromTurn={onForkFromTurn}
               onResendFromMessage={onResendFromMessage}
             />
-          ) : (
-            // #800: this instructed the user to click "New", which renders as a
-            // bare + icon on phone — naming a control the eye cannot find. The
-            // empty state carries the action itself: the one New chat action,
-            // not a second "Start a chat" wording for the same act.
-            <Empty
-              variant="prominent"
-              className="chat-dock__no-chat"
-              label={noAgentReady ? 'No Agents yet' : 'No chat open'}
-              description={
-                noAgentReady ? 'Create an Agent to start a chat.' : undefined
-              }
-              action={<NewChatAction onClick={() => onNewChat()} />}
-            />
-          )}
+          ) : null}
         </div>
       </SkillExperienceWorkspace>
     </div>
