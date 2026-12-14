@@ -1405,6 +1405,7 @@ export function ChatInputArea({
         body.toggleAttribute(
           'data-laptop-blocked',
           !body.firstElementChild?.classList.contains('chat-messages') ||
+            !!root.querySelector('.composer-attachments') ||
             !!body.querySelector(
               ':scope > .queued-messages-presence, :scope > .chat-dock__session-failure',
             ) ||
