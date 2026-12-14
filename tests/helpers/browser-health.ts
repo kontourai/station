@@ -1,4 +1,14 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
+
+function isExpectedAbort(request: Request, failure: string, webkit: boolean) {
+  return (
+    failure === 'net::ERR_ABORTED' ||
+    (webkit &&
+      failure === 'cancelled' &&
+      request.resourceType() === 'fetch' &&
+      request.method() === 'GET')
+  );
+}
 
 export async function monitorBrowserHealth(
   page: Pick<Page, 'on' | 'context' | 'addInitScript'>,
@@ -39,13 +49,7 @@ export async function monitorBrowserHealth(
       ['document', 'fetch', 'xhr', 'script', 'stylesheet'].includes(
         resourceType,
       ) &&
-      failure !== 'net::ERR_ABORTED' &&
-      !(
-        failure === 'cancelled' &&
-        resourceType === 'fetch' &&
-        request.method() === 'GET' &&
-        webkit
-      ) &&
+      !isExpectedAbort(request, failure, webkit) &&
       !new URL(request.url()).pathname.endsWith('/events')
     ) {
       failures.push(`${resourceType} failed: ${request.url()} (${failure})`);

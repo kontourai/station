@@ -1,6 +1,9 @@
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import { expect, type Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './authenticated-request';
 import { resolveE2EApiBase } from './e2e-target';
+
+const preferencesPath = '/api/me/preferences';
 
 export async function withOfferedPreviews(
   operator: AuthenticatedE2ERequest,
@@ -24,6 +27,11 @@ export async function withOfferedPreviews(
   };
   const offered = await read();
   expect(offered.length).toBeGreaterThan(0);
+  const preferencesUrl = `${resolveE2EApiBase()}${preferencesPath}`;
+  const preferences = await operator.get(preferencesUrl);
+  expect(preferences.ok()).toBe(true);
+  const { data: original }: { data: AccountPreferencesView } =
+    await preferences.json();
   const changed: string[] = [];
   try {
     for (const preview of offered) {
@@ -48,8 +56,37 @@ export async function withOfferedPreviews(
       }
     }
     expect.soft(failures, 'Could not restore Station previews').toEqual([]);
+    const restored = await operator.patch(preferencesUrl, {
+      data: {
+        developerToolsEnabled: original.values.developerToolsEnabled ?? null,
+      },
+    });
+    expect(restored.ok()).toBe(true);
+    expect((await restored.json()).data.values.developerToolsEnabled).toBe(
+      original.values.developerToolsEnabled,
+    );
     expect(await read()).toEqual(offered);
   }
+}
+
+async function enableDeveloperTools(page: Page) {
+  const master = page.getByRole('switch', {
+    name: 'Enable developer tools',
+    exact: true,
+  });
+  await expect(master).toBeVisible();
+  if (await master.isChecked()) return;
+  const [saved] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.url()).pathname === preferencesPath &&
+        response.request().postDataJSON()?.developerToolsEnabled === true,
+    ),
+    master.click(),
+  ]);
+  expect(saved.ok()).toBe(true);
+  expect((await saved.json()).data.values.developerToolsEnabled).toBe(true);
 }
 
 async function enableDevicePreviews(page: Page, previewCount: number) {
@@ -59,12 +96,7 @@ async function enableDevicePreviews(page: Page, previewCount: number) {
   ).toHaveCount(previewCount);
   await page.goto('/settings?view=developer-tools');
   const switches = page.locator('#section-developer-tools').getByRole('switch');
-  const master = page.getByRole('switch', {
-    name: 'Enable developer tools',
-    exact: true,
-  });
-  await expect(master).toBeVisible();
-  if (!(await master.isChecked())) await master.click();
+  await enableDeveloperTools(page);
   const device = page
     .locator('.settings__experimental-features')
     .getByRole('switch');
