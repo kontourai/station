@@ -5,15 +5,18 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { useSTT } from '../../hooks/useSTT';
 import { useTTS } from '../../hooks/useTTS';
 import { claimAudio, releaseAudio } from '../../providers/voice/voicePlayback';
 import type { ChatMessage } from '../../types';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { InlineLink } from '../InlineLink';
+import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { useCallKeys } from './useCallKeys';
 import { useCallPosition } from './useCallPosition';
 import './ChatVoiceCall.css';
@@ -85,7 +88,8 @@ function CallPanel({
   const [started, setStarted] = useState<number>();
   const [elapsed, setElapsed] = useState(0);
   const pending = useRef<AbortController | null>(null);
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const mobile = useIsMobile();
   const position = useCallPosition(panel);
   useCallKeys(
     started !== undefined,
@@ -116,7 +120,6 @@ function CallPanel({
   useEffect(() => {
     endPrevious?.();
     endPrevious = close;
-    panel.current?.focus();
     const hide = () => {
       if (document.hidden) close();
     };
@@ -304,29 +307,78 @@ function CallPanel({
     speaking: 'Speaking',
     paused: 'Muted',
   }[phase];
-  return createPortal(
-    <section
-      tabIndex={-1}
-      ref={panel}
-      style={position.style}
-      className={
-        compact ? 'chat-voice-call chat-voice-call--compact' : 'chat-voice-call'
-      }
-      aria-label={`Voice with ${agent}`}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation();
-          close();
-        }
-      }}
-    >
-      <div
-        className="chat-voice-call__row chat-voice-call__handle"
-        {...position.handle}
+  const title = `Voice with ${agent}`;
+  const hangup = (
+    <Button onClick={close}>
+      {started !== undefined ? 'End call' : 'Cancel'}
+    </Button>
+  );
+  const mute = (
+    <Button title="Mute (Ctrl or Command + Shift + M)" onClick={() => pause()}>
+      Mute
+    </Button>
+  );
+  const resume = (
+    <Button disabled={!allowed} onClick={listen}>
+      Resume
+    </Button>
+  );
+  const canMute = ['listening', 'speaking', 'waiting'].includes(phase);
+  if (compact)
+    return (
+      <section
+        aria-label={title}
+        className="chat-voice-call chat-voice-call--compact"
+        data-phone={mobile || undefined}
+        onKeyDown={(event) => dismissOnEscape(event, close)}
       >
-        <strong>{agent}</strong>
+        <div className="chat-voice-call__row">
+          <strong>{agent}</strong>
+          <span role="status">{label}</span>
+          <Button onClick={() => setCompact(false)}>Expand</Button>
+        </div>
+        <ActionRow
+          overflowLabel="More call controls"
+          primary={hangup}
+          secondary={canMute ? mute : phase === 'paused' ? resume : null}
+        />
+      </section>
+    );
+  return (
+    <ResponsiveDialogSurface
+      layer="popover"
+      ariaLabel={title}
+      panelClassName="chat-voice-call"
+      overlayClassName="chat-voice-overlay"
+      panelStyle={mobile ? undefined : position.style}
+      panelRef={panel}
+      historyMode="none"
+      dismissOnBackdrop={false}
+      sheetGesture={false}
+      onClose={close}
+    >
+      <div className="chat-voice-call__row">
+        <strong
+          className="chat-voice-call__handle"
+          {...(mobile ? {} : position.handle)}
+        >
+          {agent}
+        </strong>
+        {started !== undefined && phase !== 'review' && (
+          <Button
+            onClick={() => {
+              position.reset();
+              setCompact(true);
+            }}
+          >
+            Minimize
+          </Button>
+        )}
+        {hangup}
+      </div>
+      <div className="chat-voice-call__row">
         <span role="status">{label}</span>
-        {!compact && started !== undefined && (
+        {started !== undefined && (
           <span>
             {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
           </span>
@@ -368,60 +420,42 @@ function CallPanel({
               : 'Choose available input and playback services in Voice settings.'}
         </p>
       )}
-      <div className="chat-voice-call__row">
-        {phase === 'setup' && (
-          <Button variant="primary" disabled={!allowed} onClick={listen}>
-            Start call
-          </Button>
-        )}
-        {phase === 'listening' && stt.state === 'listening' && (
-          <Button variant="primary" onClick={() => stt.stopListening()}>
-            Done speaking
-          </Button>
-        )}
-        {phase === 'review' && (
-          <Button
-            variant="primary"
-            disabled={!allowed}
-            onClick={() => void submit(text)}
-          >
-            Send message
-          </Button>
-        )}
-        {phase === 'review' && (
-          <Button disabled={!allowed} onClick={listen}>
-            Try again
-          </Button>
-        )}
-        {phase === 'paused' && (
-          <Button disabled={!allowed} onClick={listen}>
-            Resume
-          </Button>
-        )}
-        {phase === 'speaking' && <Button onClick={listen}>Interrupt</Button>}
-        {['listening', 'speaking', 'waiting'].includes(phase) && (
-          <Button
-            title="Mute (Ctrl or Command + Shift + M)"
-            onClick={() => pause()}
-          >
-            Mute
-          </Button>
-        )}
-        {started !== undefined && phase !== 'review' && (
-          <Button
-            onClick={() => {
-              position.reset();
-              setCompact(!compact);
-            }}
-          >
-            {compact ? 'Expand' : 'Minimize'}
-          </Button>
-        )}
-        <Button onClick={close}>
-          {started !== undefined ? 'End call' : 'Cancel'}
-        </Button>
-      </div>
-    </section>,
-    document.body,
+      <ActionRow
+        overflowLabel="More voice actions"
+        primaryFirst
+        primary={
+          phase === 'setup' ? (
+            <Button variant="primary" disabled={!allowed} onClick={listen}>
+              Start call
+            </Button>
+          ) : phase === 'listening' && stt.state === 'listening' ? (
+            <Button variant="primary" onClick={() => stt.stopListening()}>
+              Done speaking
+            </Button>
+          ) : phase === 'review' ? (
+            <Button
+              variant="primary"
+              disabled={!allowed}
+              onClick={() => void submit(text)}
+            >
+              Send message
+            </Button>
+          ) : phase === 'paused' ? (
+            resume
+          ) : phase === 'speaking' ? (
+            <Button onClick={listen}>Interrupt</Button>
+          ) : null
+        }
+        secondary={
+          phase === 'review' ? (
+            <Button disabled={!allowed} onClick={listen}>
+              Try again
+            </Button>
+          ) : canMute ? (
+            mute
+          ) : null
+        }
+      />
+    </ResponsiveDialogSurface>
   );
 }

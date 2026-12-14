@@ -554,7 +554,7 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
       await openChatRegion(page);
       await page.getByRole('button', { name: 'Talk', exact: true }).click();
-      const call = page.getByRole('region', { name: /Voice with/ });
+      const call = page.getByRole('dialog', { name: /Voice with/ });
       await expect(call.getByRole('checkbox')).not.toBeChecked();
       await expect(page.locator('html')).not.toHaveAttribute(
         'data-mic-started',
@@ -565,6 +565,12 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
         'data-mic-started',
         'yes',
       );
+      await call.getByRole('button', { name: 'Minimize' }).click();
+      const strip = page.getByRole('region', { name: /Voice with/ });
+      await expect(
+        strip.getByRole('button', { name: 'End call' }),
+      ).toBeInViewport({ ratio: 1 });
+      await strip.getByRole('button', { name: 'Expand' }).click();
       await call.getByRole('button', { name: 'Done speaking' }).click();
       await expect(call.getByText('Summarize the changes')).toBeVisible();
       await expect(
@@ -572,6 +578,13 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
       ).toBeEnabled();
       for (const theme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme: theme });
+        await call.evaluate(async (element) => {
+          await Promise.allSettled(
+            element
+              .getAnimations({ subtree: true })
+              .map((animation) => animation.finished),
+          );
+        });
         await expect(
           call.getByRole('button', { name: 'End call' }),
         ).toBeInViewport({ ratio: 1 });

@@ -21,7 +21,7 @@ export function useCallPosition(panel: RefObject<HTMLElement | null>) {
     handle: {
       onPointerDown(event: PointerEvent<HTMLElement>) {
         const bounds = panel.current?.getBoundingClientRect();
-        if (!bounds || event.button !== 0 || window.innerWidth <= 600) return;
+        if (!bounds || event.button !== 0) return;
         pointer.current = {
           id: event.pointerId,
           x: event.clientX - bounds.left,

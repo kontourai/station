@@ -1,6 +1,5 @@
 .chat-voice-call {
   position: fixed;
-  z-index: var(--layer-floating-action);
   inset-inline-end: var(--k-space-4);
   bottom: calc(var(--k-space-4) + env(safe-area-inset-bottom));
   box-sizing: border-box;
@@ -30,39 +29,39 @@
   margin-inline-end: auto;
   min-width: 0;
 }
-@media (max-width: 600px) {
-  .chat-voice-call :is(button, label, a) {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-}
 
+.chat-voice-overlay {
+  position: fixed;
+  inset: 0;
+}
+.chat-voice-call :is(button, label, a) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
 .chat-voice-call--compact {
+  z-index: var(--layer-floating-action);
   width: fit-content;
   max-width: calc(100vw - 2 * var(--k-space-4));
   padding: var(--k-space-2);
   gap: var(--k-space-1);
 }
-
-@media (min-width: 601px) {
-  .chat-voice-call__handle {
-    cursor: move;
-    touch-action: none;
-    user-select: none;
-  }
+.chat-voice-overlay:not([data-sheet]) .chat-voice-call__handle {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
-@media (max-width: 600px) {
-  .chat-voice-call {
-    bottom: env(safe-area-inset-bottom);
-    inset-inline: 0;
-    width: 100%;
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
-  }
-  .chat-voice-call--compact {
-    max-width: 100%;
-    top: env(safe-area-inset-top);
-    bottom: auto;
-  }
+.chat-voice-overlay[data-sheet] .chat-voice-call {
+  bottom: env(safe-area-inset-bottom);
+  inset-inline: 0;
+  width: 100%;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.chat-voice-call--compact[data-phone] {
+  inset-inline: 0;
+  width: 100%;
+  max-width: 100%;
+  top: env(safe-area-inset-top);
+  bottom: auto;
 }
