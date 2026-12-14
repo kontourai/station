@@ -24,28 +24,36 @@ export function createNdjsonLineSplitter(
   const decoder = new StringDecoder('utf8');
   let pending = '';
   let dropping = false;
+  function append(fragment: string, ready: (string | null)[]) {
+    if (dropping) return;
+    if (limit && pending.length + fragment.length > limit.maxChars) {
+      pending = '';
+      dropping = true;
+      ready.push(null);
+      return;
+    }
+    pending += fragment;
+  }
   function accept(text: string, final: boolean) {
-    // Scan each chunk once and commit its tail before invoking callbacks.
-    // A throwing handler must never prefix an already delivered frame to the next one.
+    // Commit the tail before callbacks so a throwing consumer cannot replay a prefix.
     const ready: (string | null)[] = [];
     let start = 0;
-    for (;;) {
-      const newline = text.indexOf('\n', start);
-      const end = newline < 0 ? text.length : newline;
-      if (!dropping) {
-        if (limit && pending.length + end - start > limit.maxChars) {
-          pending = '';
-          dropping = true;
-          ready.push(null);
-        } else pending += text.slice(start, end);
-      }
-      if (newline < 0 && !final) break;
-      if (!dropping && (newline >= 0 || pending.length > 0))
-        ready.push(pending);
+    for (
+      let end = text.indexOf('\n');
+      end >= 0;
+      end = text.indexOf('\n', start)
+    ) {
+      append(text.slice(start, end), ready);
+      if (!dropping) ready.push(pending);
       pending = '';
       dropping = false;
-      if (newline < 0) break;
-      start = newline + 1;
+      start = end + 1;
+    }
+    append(text.slice(start), ready);
+    if (final) {
+      if (pending) ready.push(pending);
+      pending = '';
+      dropping = false;
     }
     for (const line of ready) {
       if (line === null) limit?.onOverflow();

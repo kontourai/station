@@ -59,8 +59,8 @@ export const INBOX_IDLE_POLL_MS = 15_000;
  * not flicker between its rows and "Couldn't load" on every missed poll. An
  * authority or absence answer is final and is not retried.
  */
-export const INBOX_READ_RETRIES = 2;
-export const INBOX_READ_RETRY_DELAY_MS = 400;
+const INBOX_READ_RETRIES = 2;
+const INBOX_READ_RETRY_DELAY_MS = 400;
 
 function isFinalInboxError(error: unknown): boolean {
   return (

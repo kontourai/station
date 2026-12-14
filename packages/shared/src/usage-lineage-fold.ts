@@ -139,9 +139,32 @@ export function foldLineageUsageEvents(
 interface UsageRun {
   provider: string;
   events: CanonicalRuntimeEvent[];
-  lastThread?: string;
   /** Position in the lineage of the newest Session the run holds. */
   newestSession: number;
+}
+
+// Only a run's last thread can be resumed. Missing identity starts a fresh run.
+function runForNativeThreads(
+  threads: readonly string[],
+  index: Map<string, UsageRun>,
+  createRun: () => UsageRun,
+): UsageRun {
+  const first = threads[0];
+  if (!first) return createRun();
+  const run = index.get(first) ?? createRun();
+  const last = threads[threads.length - 1]!;
+  if (first !== last) index.delete(first);
+  index.set(last, run);
+  return run;
+}
+
+function sessionProvider(events: readonly CanonicalRuntimeEvent[]) {
+  // Use the newest provider, as in the per-Session fold.
+  for (let i = events.length - 1; i >= 0; i--) {
+    const provider = events[i]!.provider;
+    if (provider) return provider;
+  }
+  return undefined;
 }
 
 /** Sessions grouped into runs, by the rules on {@link foldLineageUsageEvents}. */
@@ -152,35 +175,27 @@ function groupRuns(
   const byProvider = new Map<string, Map<string, UsageRun>>();
   let previous: UsageRun | undefined;
   for (const [position, events] of sessions.entries()) {
-    // The Session's engine as its own fold names it: the newest event's.
-    let provider: string | undefined;
-    for (const event of events) if (event.provider) provider = event.provider;
+    const provider = sessionProvider(events);
     if (!provider) continue;
-    const cumulative = CUMULATIVE_USAGE_PROVIDERS.has(provider);
-    const threads = cumulative ? nativeThreads(events, provider) : [];
-    const index = byProvider.get(provider);
-    let run = cumulative
-      ? threads[0]
-        ? index?.get(threads[0])
-        : undefined
-      : previous?.provider === provider
-        ? previous
-        : undefined;
-    if (run) {
-      for (const event of events) run.events.push(event);
-      run.newestSession = position;
-    } else {
-      run = { provider, events: [...events], newestSession: position };
+    const createRun = (): UsageRun => {
+      const run = { provider, events: [], newestSession: position };
       runs.push(run);
+      return run;
+    };
+    let run: UsageRun;
+    if (CUMULATIVE_USAGE_PROVIDERS.has(provider)) {
+      const index = byProvider.get(provider) ?? new Map<string, UsageRun>();
+      byProvider.set(provider, index);
+      run = runForNativeThreads(
+        nativeThreads(events, provider),
+        index,
+        createRun,
+      );
+    } else {
+      run = previous?.provider === provider ? previous : createRun();
     }
-    const last = threads.at(-1);
-    if (last) {
-      const active = index ?? new Map<string, UsageRun>();
-      if (run.lastThread) active.delete(run.lastThread);
-      run.lastThread = last;
-      active.set(last, run);
-      if (!index) byProvider.set(provider, active);
-    }
+    for (const event of events) run.events.push(event);
+    run.newestSession = position;
     previous = run;
   }
   return runs;
