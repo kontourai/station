@@ -8,6 +8,7 @@ import {
   coldLaunchBookSnapshot,
   coldLaunchFirstSnapshot,
   flatSnapshot,
+  laptopSnapshot,
 } from '../platform/fold/__tests__/nativeFoldFixtures';
 import { completeNativeCapabilityReport } from '../platform/native/__tests__/completeNativeCapabilityReportFixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -539,10 +540,85 @@ test('a Book menu stays on the trigger side and its dialog keeps a full scrim', 
     expect((await page.locator('.modal-overlay').boundingBox())!.width).toBe(
       951,
     );
-    await page.mouse.click(100, 200);
+    await page.setViewportSize({ width: 669, height: 951 });
+    await page.evaluate((laptop) => {
+      Reflect.set(window, '__foldState', laptop);
+      Reflect.get(window, '__foldNudge')();
+    }, laptopSnapshot);
+    await page.waitForSelector('.modal-overlay[data-fold-split="horizontal"]');
+    await settle(page);
+    expect(
+      await dialog.evaluate((el) => el.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(456);
+    await page.mouse.click(100, 600);
     await dialog.waitFor({ state: 'detached' });
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
+
+const PARTIAL_DOCK = `
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import './src-ui/src/components/chat-dock/DockShell.css';
+createRoot(document.getElementById('root')).render(
+  <div className="app" data-chat-workspace="">
+    <div className="app__main">
+      <header className="app-toolbar">Toolbar</header>
+      <main className="main-content">Route</main>
+      <section id="chat-dock" className="chat-dock chat-dock--bottom" data-region="bottom">Chat</section>
+    </div>
+  </div>
+);
+`;
+
+test.each([
+  { axis: 'vertical', width: 700, start: 330, end: 330 },
+  { axis: 'horizontal', width: 830, start: 456, end: 455 },
+  { axis: 'horizontal', width: 669, start: 456, end: 455 },
+])(
+  'the partial $axis dock follows the keyboard once at $width px',
+  async ({ axis, width, start, end }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      PARTIAL_DOCK,
+      [],
+      { viewport: { width, height: 951 }, hasTouch: true, isMobile: true },
+    );
+    try {
+      await page.addStyleTag({ content: CSS });
+      const main = page.locator('.app__main');
+      await main.evaluate(
+        (el, { axis, start, end }) => {
+          el.setAttribute('data-workspace-split', axis);
+          el.setAttribute(
+            'style',
+            `height:951px;--fold-split-start:${start}px;--fold-split-gap:40px;--fold-split-end:${end}px;--region-bottom-size:300px`,
+          );
+        },
+        { axis, start, end },
+      );
+      const dock = page.locator('#chat-dock');
+      for (const inset of [0, 311]) {
+        await main.evaluate((el, inset) => {
+          const style = (el as HTMLElement).style;
+          style.setProperty('--visual-viewport-bottom-inset', `${inset}px`);
+          style.setProperty('--chat-visual-viewport-bottom', `${inset}px`);
+          style.setProperty(
+            '--chat-visual-viewport-height',
+            951 - `${inset}px`,
+          );
+        }, inset);
+        await settle(page);
+        const rect = (await dock.boundingBox())!;
+        expect(rect.y + rect.height).toBeCloseTo(951 - inset, 0);
+        expect(rect.y).toBeGreaterThan(0);
+        if (axis === 'horizontal' && !inset) expect(rect.y).toBeCloseTo(496, 0);
+        if (axis === 'vertical') expect(rect.x).toBeCloseTo(370, 0);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

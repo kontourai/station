@@ -43,6 +43,7 @@ function startFoldReader() {
   const viewport = (window as Window & { viewport?: { segments?: DOMRect[] } })
     .viewport;
   if (!hasTauriRuntime() && viewport?.segments?.length !== 2) return;
+  document.removeEventListener('DOMContentLoaded', startFoldReader);
   window.removeEventListener('resize', startFoldReader);
   document.removeEventListener('visibilitychange', startFoldReader);
   folded.removeEventListener('change', startFoldReader);
@@ -53,6 +54,7 @@ function startFoldReader() {
 const folded = window.matchMedia(
   '(device-posture: folded), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)',
 );
+document.addEventListener('DOMContentLoaded', startFoldReader, { once: true });
 window.addEventListener('resize', startFoldReader);
 document.addEventListener('visibilitychange', startFoldReader);
 folded.addEventListener('change', startFoldReader);

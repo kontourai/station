@@ -6796,7 +6796,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     {/* Keep drafts and the phone inbox mounted across dock collapse. */}
                     <div
                       className="chat-dock__workspace"
-                      data-fold-aware={workspaceShown || undefined}
+                      data-fold-aware={
+                        (workspaceShown &&
+                          (!isFullscreenPlacement || fullscreenOnScreen)) ||
+                        undefined
+                      }
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >

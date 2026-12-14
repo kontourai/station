@@ -26,3 +26,17 @@
   max-width: 100%;
   box-sizing: border-box;
 }
+
+/* Centered dialogs stay above a laptop hinge, clear of the keyboard.
+   Bottom sheets and anchored popovers have their own positioning. */
+.responsive-surface-overlay[data-fold-split="horizontal"]:not(
+  [data-anchored],
+  .responsive-sheet
+) {
+  padding-bottom: calc(var(--fold-split-end) + var(--fold-split-gap));
+  > .responsive-surface-panel {
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

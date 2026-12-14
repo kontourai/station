@@ -1151,20 +1151,23 @@
 
 /* The transcript scrolls above the hinge. Keep the composer, approvals and
    queue in normal flow so the keyboard can reclaim the lower segment. */
-.chat-dock__body[data-laptop]:has(> .chat-input) > .chat-messages {
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]):has(> .chat-input)
+  > .chat-messages {
   flex: 0 0 var(--fold-split-start);
   margin-bottom: var(--fold-split-gap);
 }
 
-.chat-dock__body[data-laptop] > .chat-input {
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]) > .chat-input {
   flex: 1;
   min-height: 0;
   padding: var(--k-space-3);
   padding-bottom: max(var(--k-space-3), var(--safe-bottom));
 }
 
-.chat-dock__body[data-laptop] .chat-input__capsule,
-.chat-dock__body[data-laptop] .chat-input__textarea-wrapper > textarea {
+.chat-dock__body[data-laptop]:not([data-laptop-blocked]) .chat-input__capsule,
+.chat-dock__body[data-laptop]:not([data-laptop-blocked])
+  .chat-input__textarea-wrapper
+  > textarea {
   flex: 1;
   max-height: none;
 }

@@ -1396,6 +1396,21 @@ export function ChatInputArea({
           others += child.getBoundingClientRect().height + margins;
         }
       }
+      // Notices before the log move its origin. A queue or tall draft can
+      // also need more than the bottom segment. Keep Send reachable first.
+      if (body.hasAttribute('data-laptop')) {
+        const lower = Number.parseFloat(
+          body.style.getPropertyValue('--fold-split-end'),
+        );
+        body.toggleAttribute(
+          'data-laptop-blocked',
+          !body.firstElementChild?.classList.contains('chat-messages') ||
+            !!body.querySelector(
+              ':scope > .queued-messages-presence, :scope > .chat-dock__session-failure',
+            ) ||
+            needed + others > lower,
+        );
+      }
       const available = body.clientHeight - others;
       const transcriptSpace = available - (needed + closedFailure + yielding);
       const priority = transcriptSpace < -0.5;
@@ -1466,6 +1481,7 @@ export function ChatInputArea({
       body?.removeAttribute('data-composer-retry-action');
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
+      body?.removeAttribute('data-laptop-blocked');
       root.style.minHeight = '';
       textarea.style.minHeight = '';
     };
@@ -1522,7 +1538,10 @@ export function ChatInputArea({
     });
     mutations.observe(root, { childList: true, subtree: true });
     if (body) {
-      mutations.observe(body, { childList: true });
+      mutations.observe(body, {
+        childList: true,
+        attributeFilter: ['data-laptop'],
+      });
       body.addEventListener('toggle', scheduleReserve, true);
     }
     return () => {

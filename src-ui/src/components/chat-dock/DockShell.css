@@ -78,6 +78,7 @@
   }
   > #chat-dock {
     position: relative;
+    bottom: auto;
     grid-area: 2 / 3;
     height: 100% !important;
     min-width: 0;
@@ -97,6 +98,12 @@
       .is-dragging
     )
 ) {
+  /* The desktop grid must include the keyboard clearance in its track.
+     On mobile the fixed sheet already follows the visual viewport. */
+  --region-bottom-track: max(
+    var(--fold-split-end),
+    calc(220px + var(--visual-viewport-bottom-inset, 0px))
+  );
   > .main-content {
     max-height: calc(var(--fold-split-start) - var(--app-toolbar-total-height));
     --dock-bottom-clearance: 0px;
