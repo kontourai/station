@@ -47,8 +47,9 @@ does, and what it leaves to you.
 ### 5. Ask an agent inside the Task
 
 In the Task room, write a message, choose **Ask an agent** and pick an agent.
-Its answer arrives in the same room with the Task brief attached, and the
-**Work chats** tab shows each agent conversation.
+Choose **Preview brief** to see the saved text the request will include.
+If it changes before you send, choose **Use updated brief** or **Leave out brief**.
+Then send. The answer appears in the room and **Work chats** lists the conversations.
 
 ### 6. Answer from your phone
 
@@ -145,7 +146,9 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-Choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
+**More → Work** in Chats for a chat you can edit on this Station.
+Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
@@ -838,13 +841,19 @@ for the same Project.
 Setup from Home continues in the chat dock. When you choose **Connect**,
 **Set up**, **Edit agent**, or **Use a visual skill** on Home, your message,
 project, Agent and Model move into the chat dock's composer, which opens the
-setup page or the skills list; Home says your draft moved. If you then close
-that draft or cancel the setup return, the message comes back to Home as you
-left it in the dock. If Home's text box is empty, it goes straight back in.
-If you have typed something new meanwhile, Home keeps your new text and offers
-**Restore your earlier draft** (which swaps the two, so neither is lost) or
-**Discard it**. A draft waiting to come back survives reloading the page,
-but not closing the tab.
+setup page or the skills list; Home says your draft moved. Closing that draft
+or cancelling the setup return brings its edited message back without
+overwriting newer Home text. A waiting draft offers **Restore your earlier
+draft** (a swap, so neither message is lost) or **Discard it**. In personal
+Home, that return stays with the verified Station and access it came from,
+even if it arrives after you switch. Waiting drafts can survive a reload when
+tab storage is available and you return with the same access. They do not
+survive closing the tab, and blocked or failed storage can prevent reload
+recovery. If Station cannot verify your
+access, waiting drafts stay only in that Home view and may be lost when you
+leave or reload. Older drafts saved without their original context remain
+untouched but are not restored: signing in does not establish who wrote them,
+and there is no recovery control for them yet.
 **Enable** prepares an Agent in place on either surface.
 
 Context handed to a new chat, such as a prepared request from a plugin page,
@@ -877,7 +886,14 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-In **Jump to a turn…**, choose **First new message** to return to the
+In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
+file or pull request to inspect it or keep it in a Task. Choose **Before
+handoff** for earlier outputs. Open a file under **Changed files** to see
+its turns. Select a tool outcome or a message count to find the related
+turn. With only part of the history open, **4+** means at least four
+and a dash means none are visible yet.
+
+In **Work** or **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -1015,11 +1031,15 @@ found but has not connected (for Claude Code or Codex it opens the Add page for
 that engine, which goes on to its sign-in). Claude Code and Codex also show the
 share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. When every engine found is turned off and there is nothing to add, Home says to
-turn one on. Nothing found is changed until you choose its step.
+in. Station changes nothing until you choose a step.
 
-With nothing installed, Home asks for the one choice first, under **Pick what
-will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+If your provider can already run a chat and the engines listed are off or
+waiting to be added, Home says **Ready to chat**. Type a message and choose
+**Start**. You can add an engine later. If nothing can run and every engine
+listed is off, Home asks you to turn one on.
+
+With no engine installed and no way to start a chat, Home shows **Pick what
+will do the work** above three cards, **Claude Code**, **Codex** and **Station's own
 engine**, with none picked for you. **Start** waits, and says so beside it:
 "Choose an engine above to start". The message you type stays in the field.
 **Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
@@ -1084,12 +1104,11 @@ in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
-**Add a project** and **Connect something else** go on from there. **Change
-default** is a third link, shown only once Station has recorded a default for new
-chats and at least one Agent can be chosen. It opens the same "New chats start
-on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent runs on one of the listed engines the **Default for new chats** tag moves
-to its row. A default with no listed row to carry the tag (Station's own
+Use **Add a project** or **Connect something else** to continue setup.
+Below these links, **Change default** appears once Station has saved a default
+and you have at least one Agent to choose from. It opens the same **New chats
+start on** picker as Customize. Choosing an Agent saves it and moves the
+**Default for new chats** tag to its engine’s row. A default with no listed row to carry the tag (Station's own
 assistant, for example) is named under the links instead as "New chats start on"
 and its name, with ", which can't start right now" when it cannot start. While the
 list is loading or could not be read, Home says nothing about the default.
@@ -1687,8 +1706,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The Brief is shared with agent requests unless
-you turn off **Brief attached**. Saved answers appear in Results, with their
+with **Retry** and **Open run**. The latest saved brief is included by default.
+Clear **Include brief** to leave it out of a new request. Saved answers appear in Results, with their
 source and evidence available through **Answer details**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.

@@ -1,0 +1,7 @@
+{
+  "revision": "04e0a8fe22cf8a1fbe280c9bc934b9d803fbc98a",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Confirmed reservation, provider and account selection still match the guide after exposing selected view state, grouping the controls and adopting the shared empty state.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

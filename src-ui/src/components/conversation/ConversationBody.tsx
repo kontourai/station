@@ -117,7 +117,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -2502,9 +2502,9 @@ function LiveConversationBody({
       outboxRows ||
       !activeSession.replay ? (
         <LazyBoundary
-          // The chat's own id: a new chat gaining its conversation id is the
-          // same list, not a new one to mount (and replay its rows' entry).
-          key={activeSession.id}
+          // The chat keeps its queue when it gains a conversation id. The
+          // two ids can match, so terminal notes need a separate key space.
+          key={`queue:${activeSession.id}`}
           load={loadConversationInboxMessages}
           pending={null}
           componentProps={{
@@ -2947,7 +2947,7 @@ function LiveConversationBody({
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
         <LazyBoundary
-          key={activeSession.conversationId}
+          key={`terminal:${activeSession.conversationId}`}
           load={loadTerminalRunNotes}
           surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
           componentProps={{

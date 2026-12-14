@@ -612,6 +612,13 @@ export class ProjectRoomAgentModule {
     };
     await this.refreshEvidence(authority, capture);
     current();
+    if (answer)
+      this.store.admitAgentResult(
+        authority.scope,
+        id,
+        current,
+        authority.channelId,
+      );
     if (answer && 'failed' in answer) {
       this.failure(id, 'execution_failed');
       if (request.state === 'started')
