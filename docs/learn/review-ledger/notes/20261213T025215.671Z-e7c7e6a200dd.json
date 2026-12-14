@@ -1,0 +1,7 @@
+{
+  "revision": "ea111d574d567a2c9cecb23d47729f40be48387d",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the combined coordinator and proposal editor against the preview guide. The same request, reviewed fields and separate Start remain in place. Only the UI module boundary changed.","inputs":["docs/user/settings.md","src-ui/src/views/project-page/ProjectRoomCoordinator.tsx"]}
+  ]
+}

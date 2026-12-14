@@ -54,10 +54,10 @@ import {
 import { StreamingMessage } from '../components/chat/StreamingMessage';
 import { SubagentCardsForCalls } from '../components/chat/SubagentTranscriptCard';
 import {
-  foldTranscriptChildren,
   TranscriptChildrenContext,
   TranscriptTurnContext,
 } from '../components/chat/transcript-child-work';
+import { foldTranscriptChildren } from '../components/chat/transcriptChildProjection';
 import type { ChatContentPart } from '../contexts/active-chats-state';
 
 const THREAD = 'claude-session-1';
