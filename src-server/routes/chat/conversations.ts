@@ -23,6 +23,7 @@ import {
   SIDE_CHATS_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   PAIRED_STATION_REQUIRED_CODE,
 } from '@kontourai/station-contracts/peer-chat';
@@ -1814,7 +1815,11 @@ export function createConversationRoutes(
       }
       if ('lookupCheckpointDigest' in body)
         return c.json(
-          { success: false, error: 'Checkpoint unavailable.' },
+          {
+            success: false,
+            code: CONVERSATION_CHECKPOINT_MISSING_CODE,
+            error: 'Checkpoint unavailable.',
+          },
           404,
         );
       const ownedTargetProject =

@@ -1,5 +1,6 @@
 import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   PEER_CONVERSATION_HANDOFF_ACCESS_CODE,
   PEER_CONVERSATION_HANDOFF_MAX_MESSAGES,
@@ -472,6 +473,15 @@ export function ConversationStationHandoff({
         if (earlier && code === CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE) {
           setState('indeterminate');
           setFeedback('Wait for this chat to finish, then retry.');
+          return;
+        }
+        if (
+          earlier?.checkpointDigest &&
+          code !== CONVERSATION_IMPORT_DELETED_CODE &&
+          code !== CONVERSATION_CHECKPOINT_MISSING_CODE
+        ) {
+          setState('indeterminate');
+          setFeedback(userFacingErrorMessage(error));
           return;
         }
         clearPendingStationHandoff(apiBase, conversationId);

@@ -270,6 +270,12 @@ describe('continuing a chat on a paired Station', () => {
       .mockRejectedValueOnce(
         Object.assign(new Error('lost'), { outcome: 'indeterminate' }),
       )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Enable Parallel worktree changes.'), {
+          status: 404,
+          code: 'feature_preview_disabled',
+        }),
+      )
       .mockResolvedValueOnce({ ...receipt, checkpointDigest: digest });
     try {
       const first = renderDialog();
@@ -302,10 +308,13 @@ describe('continuing a chat on a paired Station', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Retry safely' }),
       );
+      await screen.findByText('Enable Parallel worktree changes.');
+      expect(handoffConversationToStation.mock.calls[1]![2]).toEqual(sent);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry safely' }));
       await waitFor(() =>
         expect(second.onContinuedOnStation).toHaveBeenCalledOnce(),
       );
-      expect(handoffConversationToStation.mock.calls[1]![2]).toEqual(sent);
+      expect(handoffConversationToStation.mock.calls[2]![2]).toEqual(sent);
     } finally {
       vi.unstubAllGlobals();
     }

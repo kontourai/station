@@ -13,6 +13,7 @@ import {
 } from '@kontourai/station-contracts/http';
 import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   type ConversationImportRequestV1,
   PAIRED_STATION_REQUIRED_CODE,
@@ -458,6 +459,20 @@ export function createPeerChatRoutes(deps: {
       // The paired Station's own text is not relayed: it may name its
       // internals, and its copy is not this Station's to show. Its machine
       // code says which of three reasons applies.
+      if (
+        expected &&
+        !transfer.checkpoint &&
+        response.status === 404 &&
+        replyRecord.code === CONVERSATION_CHECKPOINT_MISSING_CODE
+      )
+        return c.json(
+          {
+            success: false,
+            code: CONVERSATION_CHECKPOINT_MISSING_CODE,
+            error: 'Review the latest patch again or continue without it.',
+          },
+          409,
+        );
       const pairingRequired =
         response.status === 403 &&
         replyRecord.code === PAIRED_STATION_REQUIRED_CODE;

@@ -152,6 +152,9 @@ export const PAIRED_STATION_REQUIRED_CODE = 'paired_station_required';
  * remains, so a new request (a new key) is safe.
  */
 export const CONVERSATION_IMPORT_DELETED_CODE = 'conversation_import_deleted';
+/** The receiver found no prior import when the reviewed source had changed. */
+export const CONVERSATION_CHECKPOINT_MISSING_CODE =
+  'conversation_checkpoint_missing';
 export const PEER_CONVERSATION_HANDOFF_MAX_MESSAGES = 400;
 /**
  * Bytes of carried message text AS JSON-ENCODED on the wire (escapes such as
