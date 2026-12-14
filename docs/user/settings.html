@@ -34,7 +34,7 @@
 <p>Search for <strong>quiet hours</strong> to set a delivery window, or <strong>text size</strong> to open Appearance. <strong>Clear search</strong> returns to the section you were reading.</p>
 <p>In <strong>Notifications</strong>, browser Web Push reflects the selected Station’s registration. Turning it off removes the local subscription. Station reports failed registration cleanup separately. <a href="https://github.com/kontourai/station/blob/main/docs/guides/web-push-notifications.md">Web Push notifications</a></p>
 <p>Use <strong>Keyboard shortcuts</strong> to inspect focus conditions and change bindings on this device. On small screens the list is read-only. See the <a href="../guides/keyboard-shortcuts.html">keyboard shortcut guide</a>.</p>
-<p>Use Settings search or the command palette to jump to <strong>Accounts and sign-in</strong>, <strong>What usage sharing includes</strong>, <strong>Skill shortcuts</strong>, or <strong>Model picker preferences</strong>. Accounts and sign-in describes any access restriction on the connected Station. The usage disclosure lists what the Station reports for each sharing choice.</p>
+<p>Use Settings search or the command palette to jump to <strong>Accounts and sign-in</strong>, <strong>What usage sharing includes</strong>, <strong>Skill shortcuts</strong>, or <strong>Model picker preferences</strong>. The usage disclosure lists what the Station reports for each sharing choice.</p>
 <p>Use <strong>Settings → Chat → Show estimated costs</strong> to control estimated amounts on this device. The <strong>Estimated costs</strong> link under <strong>This device</strong> on the Settings overview opens the same switch. Monitoring → Usage, engine account activity, Profile insights, and Project Usage share that setting. Estimated amounts are marked <strong>est.</strong> Reported amounts keep their original currency or unit. <strong>Restore device defaults</strong> turns estimated costs back on if you switched them off.</p>
 <p>With the Chat workspace preview on, choose <strong>Row details</strong> to customize the four-corner chat rows. You can respond to eligible approvals in the Inbox with the preview on or off.</p>
 <p>Settled replies show the model, cost and duration when the engine supplies them. With the Chat workspace preview enabled, choose <strong>Customize</strong> from a reply’s <strong>More answer actions</strong> menu or from <strong>Settings → Chat → Reply signature</strong>. Turn model, cost, duration, tokens and settle time on or off for this device.</p>
@@ -74,6 +74,20 @@
 </li>
 </ul>
 <p>The preview is not offered on a hosted Station, and linked issues are not considered.</p>
+<h2 id="let-people-sign-in-to-your-station">Let people sign in to your Station</h2>
+<p>Working alone? Leave accounts off. To invite people without a mail service, search Settings for <strong>password</strong> and open <strong>Accounts and sign-in</strong>.</p>
+<ol>
+<li>Select <strong>Show setup</strong> to enable the <strong>Project sharing setting</strong> preview. This reveals the controls. Your Station stays private.
+</li>
+<li>Turn on <strong>Project sharing with local accounts</strong> and choose an HTTPS address your guests can reach. Skip addresses marked <strong>Only people on this computer</strong> when inviting someone on another device.
+</li>
+<li>Select <strong>Review change</strong>, then <strong>Open review</strong>. Confirm the restart on the separate page. Wait for <strong>On</strong>. If saving stays unconfirmed, select <strong>Check again</strong> to check whether Station saved the change.
+</li>
+<li>Open <strong>Project settings → People and access</strong> and invite someone. They choose a username and password, sign in and accept the invitation. Approve their browser separately. A Project invitation covers that Project's published work, including future publications.
+</li>
+</ol>
+<p>If the deployment controls sign-in, open <strong>Configuration</strong> to see which settings the operator manages on the server.</p>
+<p><strong>Sign-in methods</strong> shows what the Station offers. To add passkeys, turn on <strong>Member passkeys</strong> in <strong>Advanced → Feature previews</strong>. To offer a work or social account, the operator can <a href="https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts">configure an OpenID Connect provider</a>. If a provider shows <strong>Unavailable</strong>, someone who already has a local password can still use it. Matching email addresses do not join accounts.</p>
 <h2 id="project-settings">Project settings</h2>
 <p>Open a Project's settings to change its defaults, sources and access. Desktop uses the same vertical section navigation as Settings; on a narrow screen, choose a section from the picker. One section is shown at a time. Section links remain bookmarkable, and moving between sections keeps unsaved edits.</p>
 <p><strong>Save</strong> applies project defaults. Layout, source, access and knowledge actions apply separately when confirmed, and <strong>Pull requests</strong> saves as you change it. A saved provider that is no longer available stays visible until you choose a replacement; an unrelated edit does not reset it to the Station default. Opening a Project's settings reads the Project again, so a <strong>Default agent</strong> saved from another place shows its saved value rather than the copy from your last visit.</p>
