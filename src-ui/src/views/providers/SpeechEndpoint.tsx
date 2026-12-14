@@ -1,6 +1,6 @@
 import { voiceRegistry } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { Select } from '@kontourai/ui/react';
+import { Field, Input, Select } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
@@ -129,20 +129,21 @@ export function SpeechEndpointSetup({
       />
       {open && !connected && (
         <div className="content-stack">
-          <label htmlFor="speech-address">Server address</label>
-          <input
-            id="speech-address"
-            type="url"
-            value={address}
-            disabled={pending}
-            onChange={(e) => {
-              reset();
-              setAddress(e.currentTarget.value);
-              setModels([]);
-              setCatalog([]);
-              setNotice('');
-            }}
-          />
+          <Field htmlFor="speech-address" label="Server address">
+            <Input
+              id="speech-address"
+              type="url"
+              value={address}
+              disabled={pending}
+              onChange={(e) => {
+                reset();
+                setAddress(e.currentTarget.value);
+                setModels([]);
+                setCatalog([]);
+                setNotice('');
+              }}
+            />
+          </Field>
           <p className="form-help">
             Use HTTPS or loopback with keyless browser access. Model changes
             affect everyone on this server.
@@ -235,16 +236,16 @@ export function SpeechEndpointSetup({
                   ))}
               </Select>
               {output && (
-                <>
-                  <label htmlFor="speech-speaker">
-                    Voice name on the server
-                  </label>
-                  <input
+                <Field
+                  htmlFor="speech-speaker"
+                  label="Voice name on the server"
+                >
+                  <Input
                     id="speech-speaker"
                     value={speaker}
                     onChange={(e) => setSpeaker(e.currentTarget.value)}
                   />
-                </>
+                </Field>
               )}
               <Button
                 disabled={
