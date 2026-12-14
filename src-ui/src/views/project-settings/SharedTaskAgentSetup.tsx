@@ -407,10 +407,9 @@ function SetupDialog({
       <Dialog
         title="Shared Task agent"
         subtitle={`Contributors in ${project.name} can ask and refine answers on shared Tasks.`}
-        closeLabel="Close shared Task agent setup"
+        closeLabel={pending ? undefined : 'Close shared Task agent setup'}
         onClose={close}
         dismissible={!pending}
-        hideClose={pending}
         footer={
           <>
             <Button variant="ghost" disabled={pending} onClick={close}>
