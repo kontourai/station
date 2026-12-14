@@ -3626,3 +3626,94 @@ it('writes member records as v5 and permanently fences older writers after reten
     await room.close();
   }
 });
+
+it('preserves trimmed proposal receipts and refuses a nonempty target or revoked import without partial rows', async () => {
+  const source = history();
+  const existing = history();
+  const target = history();
+  const authorized = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+  };
+  const read = { grant: grant('history-read') };
+  try {
+    for (const room of [source, existing, target])
+      expect((await room.open({ grant: grant('discover') })).kind).toBe(
+        'opened',
+      );
+    const first = await source.append(message('original'));
+    expect(first.kind).toBe('committed');
+    for (let index = 0; index < TEST_RETENTION; index++)
+      expect((await source.append(message(`next-${index}`))).kind).toBe(
+        'committed',
+      );
+    const check = await target.transferReplica({
+      ...authorized,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    expect(
+      await source.transferReplica({
+        ...authorized,
+        replica: { action: 'export', scopeDigest: '0'.repeat(64) },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const archive = await source.transferReplica({
+      ...authorized,
+      replica: { action: 'export', scopeDigest: check.scopeDigest },
+    });
+    if (archive.kind !== 'exported')
+      throw new Error('Expected a sealed room archive');
+    const replica = { action: 'import' as const, packet: archive.packet };
+    expect((await existing.append(message('do not overwrite'))).kind).toBe(
+      'committed',
+    );
+    expect(await existing.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await existing.read(read)).toMatchObject({
+      kind: 'available',
+      records: [{ body: { text: 'do not overwrite' } }],
+    });
+    expect(await existing.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    let checks = 0;
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        replica,
+        current: () => ++checks === 1,
+      }),
+    ).toEqual({ kind: 'denied' });
+    expect(checks).toBe(2);
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    expect(await target.read(read)).toMatchObject({
+      kind: 'available',
+      records: [],
+    });
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        operationId: 'other-operation',
+        replica,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.readSourceSeal(read)).toEqual(
+      await source.readSourceSeal(read),
+    );
+    expect(await target.append(message('original'))).toMatchObject({
+      ...first,
+      kind: 'duplicate',
+    });
+    expect(await target.append(message('another'))).toEqual({ kind: 'denied' });
+  } finally {
+    await Promise.all([source.close(), existing.close(), target.close()]);
+  }
+});

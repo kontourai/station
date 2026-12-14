@@ -2113,9 +2113,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`

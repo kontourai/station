@@ -422,7 +422,7 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
       isStreamingMessage={false}
     />,
   );
-  const milestone = screen.getByText('Milestone reached');
+  const milestone = await screen.findByText('Milestone reached');
   const toggle = await screen.findByRole('button', {
     name: /Used 2 tools|Read 2/,
   });
