@@ -82,6 +82,17 @@ describe.skipIf(process.platform === 'win32')(
       });
       expect(await f.status()).toMatchObject({ phase: 'ready' });
     });
+    test('replaying an acknowledged arm or heartbeat cannot keep a dead writer in charge', async () => {
+      const f = await fixture();
+      await f.source.mirror.tick();
+      await f.source.mirror.tick();
+      f.restartTarget();
+      f.advance();
+      expect((await f.replay.get('arm')!()).status).toBe(204);
+      expect((await f.replay.get('heartbeat')!()).status).toBe(409);
+      await f.target.mirror.tick();
+      expect(await f.status()).toMatchObject({ phase: 'active' });
+    });
     test('refuses changed bytes, revoked pairings and disabled previews', async () => {
       const f = await fixture();
       f.interrupt('tamper');

@@ -167,6 +167,7 @@ export async function pairedRoomHosts() {
     | 'wrong-identity'
     | 'tamper'
     | undefined;
+  const replay = new Map<string, () => Promise<Response>>();
   const fetcher: typeof fetch = async (url, init) => {
     traffic.push({
       method: init?.method ?? 'GET',
@@ -179,6 +180,10 @@ export async function pairedRoomHosts() {
     }
     const body = String(init?.body);
     const { command } = JSON.parse(body);
+    if (command.kind === 'arm' || command.kind === 'heartbeat')
+      replay.set(command.kind, () =>
+        fetch(url, { ...init, signal: undefined }),
+      );
     if (failure === 'before-publish' && command.kind === 'publish')
       throw new Error('network interrupted');
     const response = await fetch(
@@ -222,6 +227,7 @@ export async function pairedRoomHosts() {
     return response.json();
   };
   return {
+    replay,
     sourceHome: a.home,
     sourcePath: a.path,
     startSource: () => start(a),

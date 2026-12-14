@@ -16,6 +16,7 @@ const record = z
       'active',
     ]),
     version: count,
+    heartbeat: count,
     digest: roomDigest,
     ticket: z.string().uuid().nullable(),
     updated: count,

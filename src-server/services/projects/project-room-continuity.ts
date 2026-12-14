@@ -38,7 +38,12 @@ export const mirrorCommand = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('prepare'), snapshot }).strict(),
   z.object({ kind: z.literal('arm'), snapshot }).strict(),
   z
-    .object({ kind: z.literal('heartbeat'), version, digest: roomDigest })
+    .object({
+      kind: z.literal('heartbeat'),
+      version,
+      heartbeat: version,
+      digest: roomDigest,
+    })
     .strict(),
   z
     .object({ kind: z.literal('grant'), version, digest: roomDigest, ticket })
@@ -86,12 +91,15 @@ export function createRoomStandby({ rooms, journal, transfer, now }: Mirror) {
             state.phase !== 'ready')
         )
           unavailable();
-        if (!state)
-          rooms.stageReplica(scope, transfer, command.snapshot, check);
+        // A lost arm acknowledgement can be retried, but replay of an
+        // earlier packet must not postpone takeover.
+        if (state) return;
+        rooms.stageReplica(scope, transfer, command.snapshot, check);
         current();
         journal.change(state, {
           phase: 'ready',
           version: 0,
+          heartbeat: 0,
           digest,
           ticket: null,
           updated: now(),
@@ -102,10 +110,15 @@ export function createRoomStandby({ rooms, journal, transfer, now }: Mirror) {
         if (
           state?.phase !== 'ready' ||
           state.version !== command.version ||
-          state.digest !== command.digest
+          state.digest !== command.digest ||
+          command.heartbeat <= state.heartbeat
         )
           unavailable();
-        journal.change(state, { ...state, updated: now() });
+        journal.change(state, {
+          ...state,
+          heartbeat: command.heartbeat,
+          updated: now(),
+        });
         return;
       case 'grant':
         if (
@@ -194,6 +207,7 @@ export function createRoomSource({
     return journal.change(undefined, {
       phase: 'arming',
       version: 0,
+      heartbeat: 0,
       digest: snapshot.digest,
       ticket: null,
       updated: now(),
@@ -259,18 +273,25 @@ export function createRoomSource({
         journal.change(state, { ...state, phase: 'ready', updated: now() });
         break;
       }
-      case 'ready':
+      case 'ready': {
+        // Persist before sending so restart never reuses a heartbeat after a lost reply.
+        const next = journal.change(state, {
+          ...state,
+          heartbeat: state.heartbeat + 1,
+        });
         await send(
           {
             kind: 'heartbeat',
+            heartbeat: next.heartbeat,
             digest: state.digest,
             version: state.version,
           },
           current,
         );
         current();
-        journal.change(state, { ...state, updated: now() });
+        journal.change(next, { ...next, updated: now() });
         break;
+      }
       case 'granted':
         // The previous process might have committed before it died. Consume
         // the ticket first, then publish the actual bytes. Never replay user code.
