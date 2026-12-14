@@ -440,7 +440,17 @@
 
     "packages/contracts/src/contribution.ts",
 
-    "packages/contracts/src/work-item-provider.ts"
+    "packages/contracts/src/work-item-provider.ts",
+
+    "packages/contracts/src/pull-request-watch.ts",
+
+    "packages/contracts/src/pull-request-feedback.ts",
+
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/services/pull-requests/github-check-details.ts",
+
+    "src-server/services/pull-requests/gitlab-pull-request-provider.ts"
   ],
 
   "checks": [

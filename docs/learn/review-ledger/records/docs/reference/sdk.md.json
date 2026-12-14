@@ -942,7 +942,11 @@
 
     "packages/sdk/src/query-domains/workItems.ts",
 
-    "packages/sdk/src/query-domains/fileSystemBrowse.ts"
+    "packages/sdk/src/query-domains/fileSystemBrowse.ts",
+
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
   ],
 
   "checks": [

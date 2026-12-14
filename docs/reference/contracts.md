@@ -2332,6 +2332,14 @@ and native ID. Only a matching merge counts. An `open`, `closed-without-merge`
 or `unavailable` result keeps the Task open. If the method is absent or returns
 `unsupported`, Station can use the provider's exact detail read.
 
+`pull-request-watch` defines status subscriptions through
+`PullRequestWaitOptions` and `PullRequestWaitResult`. A baseline from
+`pullRequestWaitStatus` describes the observed head. `ready` requires an
+open, non-draft, mergeable head, complete passing checks, an approval
+or a clean provider gate and no unresolved current threads. This is a
+handoff signal. It grants no merge authority. See
+[Session coordination](../guides/self-configuring-agent.md).
+
 `pull-request-watch` defines Task-owned pull requests (#5066): the Project
 setting (`ProjectPullRequestWatchSettings`, parsed by
 `parseProjectPullRequestWatchSettings`), a Task's own choice
@@ -2532,6 +2540,16 @@ text revision. It conveys no authorization grant or evidence verdict. The
 quote-source HTTP route checks current read authority before and after owner
 I/O and refuses oversized text instead of returning an incomplete source.
 
+The optional `PullRequestReviewPart` argument to `getReviewSnapshot` selects
+`checks`, `conversation` or `files`. A matching `part` on the response
+identifies which fields were requested. An absent `part` denotes the full
+read. Checks may report required jobs, approval holds, superseded runs,
+direct blockers and excerpts. Queue state in `landing` describes the PR
+separately from head checks. The optional `getCheckDetails` reads one
+verified job for a specific head. `PullRequestCheckDetails` carries failed
+steps, a bounded log page when available and any verified static `needs`.
+A declared dependency alone does not establish that a job is blocked.
+
 `PullRequestReviewSnapshot` on `pull-request-provider` binds provider-supplied
 review content to an observed head/base pair and timestamp. Diff availability
 and discussion completeness are explicit; a provider diff is not a claim that
@@ -2546,9 +2564,9 @@ The snapshot's optional `checks` and `reviewComments` are observations too.
 `checks` lists the provider's CI for the observed head (GitHub's check runs and
 commit statuses, GitLab's head pipeline only when it ran on that head); an
 entry the reader cannot classify makes it `partial` rather than guessed, and
-so does a GitHub rollup beyond the reader's 1000-context payload cap (`gh pr
-view` pages the rollup itself; the cap bounds the snapshot, and only a rollup
-past it is cut). A GitLab merged-results pipeline runs
+so does a GitHub rollup beyond the reader's 1000-context payload cap.
+Section and feedback reads page GitHub checks in batches of 100, rejecting
+a changed commit or context count while paging. A GitLab merged-results pipeline runs
 on a merge commit the merge-request payload never names, so it is reported
 `unavailable` with that reason rather than tied to the observed head.
 `reviewComments` carries inline comments with their diff side and line, `line`
