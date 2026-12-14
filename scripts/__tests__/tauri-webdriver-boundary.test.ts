@@ -350,6 +350,27 @@ describe('Tauri embedded WebDriver boundary', () => {
     });
   });
 
+  test('navigateApp waits for the shell URL before resolving a pane route', async () => {
+    const driver = new DirectWebDriver(4444);
+    driver.sessionId = 'session-under-test';
+    const reads = ['about:blank', 'tauri://localhost/index.html'];
+    const navigations: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') return Response.json({ value: reads.shift() });
+      navigations.push(JSON.parse(String(init.body)));
+      return Response.json({ value: null });
+    });
+    try {
+      await driver.navigateApp('/?surface=device');
+      expect(reads).toEqual([]);
+      expect(navigations).toEqual([
+        { url: 'tauri://localhost/?surface=device' },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('the script timeout is applied, not merely requested (#2089)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
