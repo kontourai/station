@@ -215,7 +215,7 @@ test('provider failures cannot include private error details in a reservation re
   const { request, enable, driver } = setup();
   enable();
   const op = (body: unknown) => request('operator', 'alpha', body);
-  const admin = (body: unknown) => request('admin-id-alpha', 'alpha', body);
+  const admin = (body?: unknown) => request('admin-id-alpha', 'alpha', body);
   await op({
     kind: 'policy',
     provider: 'browserstack',
