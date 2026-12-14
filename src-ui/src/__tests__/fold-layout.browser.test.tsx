@@ -599,7 +599,7 @@ test.each([
         { axis, start, end },
       );
       const dock = page.locator('#chat-dock');
-      for (const inset of [0, 311]) {
+      for (const inset of [0, 311, 0]) {
         await main.evaluate((el, inset) => {
           const style = (el as HTMLElement).style;
           style.setProperty('--visual-viewport-bottom-inset', `${inset}px`);
@@ -610,6 +610,9 @@ test.each([
           );
         }, inset);
         await settle(page);
+        await dock.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished)),
+        );
         const rect = (await dock.boundingBox())!;
         expect(rect.y + rect.height).toBeCloseTo(951 - inset, 0);
         expect(rect.y).toBeGreaterThan(0);
