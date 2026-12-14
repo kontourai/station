@@ -829,6 +829,14 @@
 .mn-record-link {
   overflow-wrap: anywhere;
 }
+.mn-record-link summary {
+  cursor: pointer;
+  color: var(--mn-brand);
+  font-weight: 600;
+}
+.mn-record-link[open] summary {
+  margin-bottom: 0.5rem;
+}
 @container capture (max-width: 690px) {
   .mn-workspace,
   .mn-options {

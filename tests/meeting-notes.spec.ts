@@ -314,6 +314,8 @@ test.describe('Meeting Notes plugin', () => {
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
 
+    await page.getByText('Transcript record details', { exact: true }).click();
+    await expect(page.getByText('rec_raw_1', { exact: true })).toBeVisible();
     await expect(page.getByTestId('mn-raw-record')).toContainText('rec_raw_1', {
       timeout: 15_000,
     });
@@ -322,6 +324,11 @@ test.describe('Meeting Notes plugin', () => {
     await expect(compileButton).toBeEnabled();
     await compileButton.click();
 
+    await page.getByText('Note and source details', { exact: true }).click();
+    await expect(
+      page.getByText('rec_compiled_1', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('rec_raw_1', { exact: true })).toBeVisible();
     await expect(page.getByTestId('mn-compiled-record')).toContainText(
       'rec_compiled_1',
       { timeout: 15_000 },
@@ -604,6 +611,12 @@ test.describe('Meeting Notes plugin', () => {
         await expect(
           page.getByTestId('mn-compiled-record'),
           await response.text(),
+        ).toBeVisible();
+        await page
+          .getByText('Note and source details', { exact: true })
+          .click();
+        await expect(
+          page.getByTestId('mn-compiled-record').locator('code').first(),
         ).toBeVisible();
         const [note, source] = await page
           .getByTestId('mn-compiled-record')

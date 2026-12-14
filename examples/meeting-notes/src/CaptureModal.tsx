@@ -113,7 +113,7 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
       setCompiledRecord(null);
       setNotice({
         kind: 'success',
-        text: `Saved raw transcript record ${id}.`,
+        text: 'Transcript saved to Knowledge.',
       });
       if (request.compile && assistant)
         compileMutation.mutate({ ...request, rawRecordId: id });
@@ -150,7 +150,7 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
       setCompiledRecord({ id, result, rawRecordId: request.rawRecordId });
       setNotice({
         kind: 'success',
-        text: `Compiled note ${id}, linked to raw transcript ${request.rawRecordId}.`,
+        text: 'Note saved and linked to the original transcript.',
       });
     },
     onError: (error: unknown, request) => {
@@ -421,10 +421,11 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
         </div>
       )}
 
-      {rawRecordId && (
-        <p className="mn-record-link" data-testid="mn-raw-record">
-          Transcript saved · <code>{rawRecordId}</code>
-        </p>
+      {rawRecordId && rawRecordId !== compiledRecord?.rawRecordId && (
+        <details className="mn-record-link" data-testid="mn-raw-record">
+          <summary>Transcript record details</summary>
+          <code>{rawRecordId}</code>
+        </details>
       )}
       {assistant && compiledRecord && (
         <article className="mn-review mn-note">
@@ -444,11 +445,15 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
         </article>
       )}
       {compiledRecord && (
-        <p className="mn-record-link" data-testid="mn-compiled-record">
-          Compiled note record: <code>{compiledRecord.id}</code> — links to{' '}
-          <code>{compiledRecord.rawRecordId}</code> (<code>kind: "source"</code>
-          )
-        </p>
+        <details className="mn-record-link" data-testid="mn-compiled-record">
+          <summary>Note and source details</summary>
+          <p>
+            Note · <code>{compiledRecord.id}</code>
+          </p>
+          <p>
+            Transcript source · <code>{compiledRecord.rawRecordId}</code>
+          </p>
+        </details>
       )}
     </div>
   );
