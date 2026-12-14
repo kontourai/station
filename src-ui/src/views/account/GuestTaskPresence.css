@@ -23,6 +23,9 @@
 .guest-presence__self {
   flex-wrap: wrap;
 }
+.guest-presence__status {
+  margin-inline-start: auto;
+}
 .guest-presence__people + .guest-presence__self {
   padding-block-start: var(--k-space-3);
   border-block-start: var(--k-border-thin) solid var(--k-line);
