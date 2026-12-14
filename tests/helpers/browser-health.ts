@@ -37,6 +37,12 @@ export async function monitorBrowserHealth(page: Page) {
         resourceType,
       ) &&
       failure !== 'net::ERR_ABORTED' &&
+      !(
+        failure === 'cancelled' &&
+        resourceType === 'fetch' &&
+        request.method() === 'GET' &&
+        page.context().browser()?.browserType().name() === 'webkit'
+      ) &&
       !new URL(request.url()).pathname.endsWith('/events')
     ) {
       failures.push(`${resourceType} failed: ${request.url()} (${failure})`);

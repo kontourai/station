@@ -6,6 +6,7 @@ import {
   type AuthenticatedE2ERequest,
   test,
 } from './helpers/authenticated-request';
+import { withOfferedPreviews } from './helpers/offered-previews';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -24,29 +25,29 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  * computed routes, so adding a surface requires a phone coverage decision.
  */
 
-const ROUTES: readonly string[] = [
-  '/',
-  '/agents',
-  '/appearance',
-  '/chats',
-  '/connections/computers',
-  '/customize',
-  '/customize/engines',
-  '/customize/knowledge',
-  '/customize/providers',
-  '/customize/tools',
-  '/developer',
-  '/developer/telemetry',
-  '/skills',
-  '/notifications',
-  '/apps',
-  '/profile',
-  '/automations',
-  '/settings',
-  '/standing-agents',
-  '/station',
-  '/station/fleet',
-];
+const DESTINATIONS = {
+  '/': ['region', 'Home'],
+  '/agents': ['heading', 'Agents'],
+  '/appearance': ['heading', 'Appearance'],
+  '/chats': ['button', 'Search chats'],
+  '/connections/computers': ['heading', 'Computers'],
+  '/customize': ['heading', 'Customize'],
+  '/customize/engines': ['heading', 'Engines'],
+  '/customize/knowledge': ['heading', 'Knowledge'],
+  '/customize/providers': ['heading', 'Providers'],
+  '/customize/tools': ['heading', 'Tool servers'],
+  '/developer': ['heading', 'Logs'],
+  '/developer/telemetry': ['heading', 'Monitoring'],
+  '/skills': ['heading', 'Skills'],
+  '/notifications': ['heading', 'Notifications'],
+  '/apps': ['heading', 'Apps'],
+  '/profile': ['heading', 'Profile'],
+  '/automations': ['heading', 'Automations'],
+  '/settings': ['heading', 'Settings'],
+  '/standing-agents': ['heading', 'Standing Agents'],
+  '/station': ['group', 'Server controls'],
+  '/station/fleet': ['region', 'Execution hosts'],
+} as const;
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';
 const SWEEP_SKILL = 'e2e-sweep-skill';
@@ -141,11 +142,11 @@ async function assertNoHorizontalScroll(
   }));
   expect(
     measurement.scrollWidth,
-    `${route} scrolls horizontally at 390 (${measurement.scrollWidth} > ${measurement.innerWidth})`,
+    `${route} scrolls horizontally at ${measurement.innerWidth} (${measurement.scrollWidth} > ${measurement.innerWidth})`,
   ).toBeLessThanOrEqual(measurement.innerWidth);
 }
 
-test.describe('Mobile surface sweep at 390x844', () => {
+test.describe('Mobile surface sweep', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -169,52 +170,55 @@ test.describe('Mobile surface sweep at 390x844', () => {
           ),
         ),
       ].sort(),
-    ).toEqual([...ROUTES].sort());
+    ).toEqual(Object.keys(DESTINATIONS).sort());
   });
 
-  test('every registered route fits the phone', async ({ page }) => {
+  test('every registered route fits the phone', async ({
+    page,
+    authenticatedRequest,
+  }) => {
     test.setTimeout(180_000);
-    // Follow the shipped catalog as destinations move in and out of preview.
-    // This exercises client routing. Settings separately verifies real writes.
-    await page.route('**/api/feature-previews', async (route) => {
-      const response = await route.fetch();
-      expect(response.ok()).toBe(true);
-      const catalog = await response.json();
-      expect(catalog.data.length).toBeGreaterThan(0);
-      await route.fulfill({
-        response,
-        json: {
-          ...catalog,
-          data: catalog.data.map((item: { id: string }) => ({
-            ...item,
-            enabled: true,
-          })),
-        },
-      });
+    await withOfferedPreviews(authenticatedRequest, async () => {
+      const visits = {
+        ...DESTINATIONS,
+        '/registry/agents': DESTINATIONS['/agents'],
+      };
+      for (const [route, [role, name]] of Object.entries(visits)) {
+        await page.goto(route);
+        const destination = route === '/registry/agents' ? '/agents' : route;
+        const target = page
+          .getByRole('main')
+          .getByRole(role, { name, exact: true });
+        await expect(target, route).toBeVisible({ timeout: 30_000 });
+        await expect(page, route).toHaveURL(
+          (url) => url.pathname === destination,
+        );
+        await assertNoHorizontalScroll(page, route);
+      }
     });
-    for (const route of [...ROUTES, '/registry/agents']) {
-      await page.goto(route);
-      if (route === '/registry/agents') {
-        await expect(page).toHaveURL((url) => url.pathname === '/agents');
-      }
-      if (route === '/standing-agents') {
-        await expect(
-          page.getByRole('heading', { name: 'Standing Agents', exact: true }),
-        ).toBeVisible();
-      }
-      if (route === '/station/fleet') {
-        await expect(page).toHaveURL((url) => url.pathname === route);
-        await expect(
-          page.getByRole('region', { name: 'Execution hosts', exact: true }),
-        ).toBeVisible();
-      }
-      // Measure after the route replaces the shell.
-      const heading = page.locator('h1').filter({ visible: true }).first();
-      await expect(heading, route).toBeVisible({
-        timeout: 30_000,
-      });
-      await assertNoHorizontalScroll(page, route);
-    }
+  });
+
+  test('phone search accepts text without zooming on focus', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/settings');
+    const search = page.getByRole('searchbox', { name: 'Filter settings' });
+    await search.tap();
+    await expect(search).toBeFocused();
+    await page.keyboard.type('text size');
+    await expect(
+      page.getByRole('button', { name: 'Adjust text size' }),
+    ).toBeVisible();
+    expect(
+      await search.evaluate((input) =>
+        parseFloat(getComputedStyle(input).fontSize),
+      ),
+    ).toBeGreaterThanOrEqual(16);
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBeCloseTo(
+      1,
+    );
+    await assertNoHorizontalScroll(page, 'Focused Settings search');
   });
 
   test('the Station page pushes to a section and Back returns to its overview', async ({
@@ -373,20 +377,36 @@ test.describe('Mobile surface sweep at 390x844', () => {
     const action = page.getByRole('button', { name: SWEEP_SKILL, exact: true });
     const row = page.locator('.split-pane__item').filter({ has: action });
     await expect(action).toBeVisible();
+    await expect(action).toHaveAccessibleDescription(
+      /Guarantees the Skills rail has a row to open/,
+    );
     await row.scrollIntoViewIfNeeded();
     const box = await row.boundingBox();
     if (!box) throw new Error('Missing skill row');
     expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    const coversRow = await action.evaluate(
+      (button, bounds) =>
+        [8, bounds.width / 2, bounds.width - 8].every((x) =>
+          [8, bounds.height / 2, bounds.height - 8].every((y) =>
+            button.contains(
+              document.elementFromPoint(bounds.x + x, bounds.y + y),
+            ),
+          ),
+        ),
+      box,
+    );
+    expect(coversRow).toBe(true);
     await page.touchscreen.tap(box.x + box.width - 3, box.y + box.height / 2);
     await expect(page.locator('.split-pane__left')).toBeHidden();
-    await expect(
-      page
-        .locator('.split-pane__right--sheet')
-        .getByRole('heading', { name: SWEEP_SKILL, exact: true }),
-    ).toBeVisible();
+    const detail = page
+      .locator('.split-pane__right--sheet')
+      .getByRole('heading', { name: SWEEP_SKILL, exact: true });
+    await expect(detail).toBeVisible();
     await assertNoHorizontalScroll(page, 'Skill detail');
     await page.getByRole('button', { name: '← Back to list' }).tap();
     await expect(page.locator('.split-pane__right--sheet')).toHaveCount(0);
     await expect(action).toBeVisible();
+    await action.press('Enter');
+    await expect(detail).toBeVisible();
   });
 });

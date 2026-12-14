@@ -4,6 +4,7 @@ import { ensureChatDockOpen } from './helpers/agents-journey';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { withOfferedPreviews } from './helpers/offered-previews';
 import { openHeaderSettings } from './helpers/orchestration';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -1523,79 +1524,42 @@ test('combined previews survive reload and keep phone settings usable', async ({
   request,
 }) => {
   test.setTimeout(180_000);
-  expect(process.env.STATION_E2E_RUNNER).toBe('1');
-  expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const operator = createAuthenticatedE2ERequest(request);
-  const url = `${resolveE2EApiBase()}/api/feature-previews`;
-  type Preview = { id: string; enabled: boolean; transitional?: boolean };
-  const read = async (): Promise<Preview[]> => {
-    const response = await operator.get(url);
-    expect(response.ok()).toBe(true);
-    return (await response.json()).data.filter(
-      (item: Preview) => !item.transitional,
-    );
-  };
-  const set = async (id: string, enabled: boolean) => {
-    const response = await operator.put(`${url}/${id}`, { data: { enabled } });
-    expect(response.ok(), id).toBe(true);
-  };
-  const offered = await read();
-  expect(offered.length).toBeGreaterThan(0);
-  const changed: string[] = [];
-  try {
-    for (const preview of offered) {
-      if (preview.enabled) continue;
-      changed.push(preview.id);
-      await set(preview.id, true);
-    }
-    const enabled = await read();
-    expect(enabled.filter((item) => !item.enabled)).toEqual([]);
-    expect(enabled.map((item) => item.id).sort()).toEqual(
-      offered.map((item) => item.id).sort(),
-    );
-    await page.goto('/settings?view=feature-previews');
-    await expect(
-      page.locator(
-        '#section-feature-previews [role=switch][aria-checked=true]',
-      ),
-    ).toHaveCount(enabled.length);
-    await page.goto('/settings?view=developer-tools');
-    const switches = page
-      .locator('#section-developer-tools')
-      .getByRole('switch');
-    const master = page.getByRole('switch', {
-      name: 'Enable developer tools',
-      exact: true,
-    });
-    await expect(master).toBeVisible();
-    if (!(await master.isChecked())) await master.click();
-    const device = page
-      .locator('.settings__experimental-features')
-      .getByRole('switch');
-    await expect(device.first()).toBeVisible();
-    const count = await device.count();
-    for (const control of await device.all()) {
-      if (!(await control.isChecked())) await control.click();
-      await expect(control).toBeChecked();
-    }
-    await page.reload();
-    await expect(switches).toHaveCount(count + 1);
-    for (const control of await switches.all())
-      await expect(control).toBeChecked();
-    console.log(
-      `Verified ${enabled.length} Station previews and ${count} device previews`,
-    );
-    await checkPhoneTextSize(page);
-  } finally {
-    const failures: unknown[] = [];
-    for (const id of changed.reverse()) {
-      try {
-        await set(id, false);
-      } catch (error) {
-        failures.push(error);
+  await withOfferedPreviews(
+    createAuthenticatedE2ERequest(request),
+    async (previewCount) => {
+      await page.goto('/settings?view=feature-previews');
+      await expect(
+        page.locator(
+          '#section-feature-previews [role=switch][aria-checked=true]',
+        ),
+      ).toHaveCount(previewCount);
+      await page.goto('/settings?view=developer-tools');
+      const switches = page
+        .locator('#section-developer-tools')
+        .getByRole('switch');
+      const master = page.getByRole('switch', {
+        name: 'Enable developer tools',
+        exact: true,
+      });
+      await expect(master).toBeVisible();
+      if (!(await master.isChecked())) await master.click();
+      const device = page
+        .locator('.settings__experimental-features')
+        .getByRole('switch');
+      await expect(device.first()).toBeVisible();
+      const count = await device.count();
+      for (const control of await device.all()) {
+        if (!(await control.isChecked())) await control.click();
+        await expect(control).toBeChecked();
       }
-    }
-    expect.soft(failures, 'Could not restore Station previews').toEqual([]);
-    expect(await read()).toEqual(offered);
-  }
+      await page.reload();
+      await expect(switches).toHaveCount(count + 1);
+      for (const control of await switches.all())
+        await expect(control).toBeChecked();
+      console.log(
+        `Verified ${previewCount} Station previews and ${count} device previews`,
+      );
+      await checkPhoneTextSize(page);
+    },
+  );
 });

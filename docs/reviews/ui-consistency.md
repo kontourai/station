@@ -99,6 +99,21 @@ Desktop WebKit did not complete the separate sign-in and navigation probe.
 Browser checks leave physical touch, Voice Control, native pairing, live
 provider execution and release qualification unverified.
 
+## Unattended checks
+
+The [weekly browser jobs](../guides/testing.md#combined-preview-journey)
+repeat the Settings and phone checks in Chromium and touch-enabled WebKit.
+The route sweep writes the current Station previews in a temporary home,
+checks each destination inside the main landmark and restores the catalog.
+Search must retain focus at a readable size without zoom. Skills must
+expose the row's description, accept edge taps and open from the keyboard.
+A microphone denial must leave the draft intact. A successful retry must
+append the dictated words once without sending.
+
+These tests cover the browser side of pairing and speech. They cannot
+verify a physical microphone, system Voice Control, native keychain storage
+or a paid provider.
+
 ## Keeping the next change small
 
 Use the [UI instructions](../../src-ui/AGENTS.md) and [Gallery product assertions](../guides/testing.md#gallery-product-assertions). Reproduce the task from its normal entry point with the default configuration, then with relevant previews together in a temporary home. Wait for the destination's actual control. Check the saved result after reload, the failure path, and keyboard return.
