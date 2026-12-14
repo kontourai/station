@@ -554,18 +554,6 @@ test.describe('Paired-device chat round trip', () => {
             await viewer.screenshot({
               path: testInfo.outputPath('paired-desktop-two-turns.png'),
             });
-            // After revocation several reads can be denied before the stream
-            // reconnects. A 429 parks that stream until the server's Retry-After.
-            let retryAfterMs = 0;
-            viewer.on('response', (response) => {
-              if (
-                response.status() === 429 &&
-                new URL(response.url()).pathname === '/api/orchestration/events'
-              ) {
-                const seconds = Number(response.headers()['retry-after']);
-                if (seconds > 0 && seconds <= 60) retryAfterMs = seconds * 1000;
-              }
-            });
             const revoked = await authenticatedRequest.delete(
               `/api/pairing/devices/${encodeURIComponent(viewerPair!.device.id)}`,
             );
@@ -593,11 +581,14 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Only the still-authorized device receives this turn.',
             );
+            // The viewer can receive Retry-After: 60 when the first wave
+            // of denied reads reaches the auth limiter before SSE reconnects.
+            // Require the terminal state after that window and the normal UI wait.
             await expect(
               viewer
                 .locator('[data-chat-status-pill="blocked"]')
                 .filter({ hasText: 'Check connection' }),
-            ).toBeVisible({ timeout: 15_000 + retryAfterMs });
+            ).toBeVisible({ timeout: 60_000 + 15_000 });
             await expect(hostTranscript).not.toContainText(
               'Only the still-authorized device receives this turn.',
             );
