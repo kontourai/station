@@ -50,7 +50,17 @@
 
     "src-ui/src/views/project-page/RoomFollow.tsx",
 
-    "src-ui/src/views/project-page/RoomFollow.test.tsx"
+    "src-ui/src/views/project-page/RoomFollow.test.tsx",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.css",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.test.tsx",
+
+    "src-ui/src/views/project-page/RoomFollow.css",
+
+    "src-ui/src/views/project-page/ProjectRoom.tsx"
   ],
 
   "checks": []

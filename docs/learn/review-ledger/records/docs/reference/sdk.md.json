@@ -936,7 +936,9 @@
 
     "packages/sdk/src/client/conversationStationHandoff.ts",
 
-    "packages/sdk/src/client/execution-response.ts"
+    "packages/sdk/src/client/execution-response.ts",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx"
   ],
 
   "checks": [

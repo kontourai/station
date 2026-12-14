@@ -160,7 +160,27 @@
 
     "src-server/services/orchestration/project-task-room-replica-journal.ts",
 
-    "src-server/services/orchestration/project-task-room-replica-memory.ts"
+    "src-server/services/orchestration/project-task-room-replica-memory.ts",
+
+    "src-server/services/projects/project-room-copy.ts",
+
+    "src-server/services/projects/__tests__/project-room-copy.test.ts",
+
+    "src-server/runtime/routes/project-room-copy-runtime.ts",
+
+    "src-server/runtime/routes/project-room-setup.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts",
+
+    "src-server/runtime/routes/project-room-setup-transport.ts",
+
+    "src-server/runtime/routes/project-room-setup-storage.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
+    "src-ui/src/views/project-page/RoomStandbySetup.test.tsx"
   ],
 
   "checks": [

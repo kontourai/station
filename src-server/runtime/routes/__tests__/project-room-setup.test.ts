@@ -10,6 +10,14 @@ import { createRoomStandbySetup } from '../project-room-setup.js';
 import { mirrorSetupPath } from '../project-room-setup-storage.js';
 import { roomSetupHosts } from './fixtures/project-room-continuity.js';
 
+function barrier() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 async function fixture() {
   const { a, b, configureAuthenticatedApp, listen, pair, dispose } =
     await roomSetupHosts();
@@ -212,8 +220,8 @@ async function fixture() {
     },
     hold(kind = 'copy') {
       pausedKind = kind;
-      const entered = Promise.withResolvers<void>(),
-        release = Promise.withResolvers<void>();
+      const entered = barrier(),
+        release = barrier();
       pause = async () => {
         entered.resolve();
         await release.promise;
