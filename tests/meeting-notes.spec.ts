@@ -362,8 +362,18 @@ test.describe('Meeting Notes plugin', () => {
     const setPreview = (id: string, enabled: boolean) =>
       write(`feature-previews/${id}`, { enabled }, 'PUT');
     const url = `/projects/${PROJECT_SLUG}/layouts/meeting-notes`;
-    await page.goto(url);
-    await expect(page.getByTestId('mn-transcript')).toBeVisible();
+    async function openCapture() {
+      await page.goto(url);
+      // The Project shell renders its tabs before loading the plugin bundle.
+      await page
+        .getByRole('button', { name: 'Capture', exact: true })
+        .waitFor();
+      await page
+        .getByRole('status', { name: 'Loading extension layout' })
+        .waitFor({ state: 'hidden' });
+      await expect(page.getByTestId('mn-transcript')).toBeVisible();
+    }
+    await openCapture();
     await expect(page.getByLabel('Meeting assistant')).toHaveCount(0);
     const requests: unknown[] = [];
     const port = process.env.STATION_MEETING_TEST_OLLAMA_PORT;
@@ -403,7 +413,7 @@ test.describe('Meeting Notes plugin', () => {
           prerequisites: [],
         });
         await setPreview('meeting-assistant', true);
-        await page.reload();
+        await openCapture();
         await expect(
           page.getByText(/Enable Local speech in Settings/),
         ).toBeVisible();
@@ -494,7 +504,7 @@ test.describe('Meeting Notes plugin', () => {
           },
           { wave, call },
         );
-        await page.reload();
+        await openCapture();
         await page.getByTestId('mn-root-select').selectOption(root.id);
         await page
           .getByLabel('Summary template')
