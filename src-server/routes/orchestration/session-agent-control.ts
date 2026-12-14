@@ -46,6 +46,12 @@ import {
 import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+} from '@kontourai/station-contracts/pull-request-watch';
+import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
@@ -121,6 +127,11 @@ const sendToSessionBodySchema = z
 
 const watchPullRequestBodySchema = z
   .object({
+    until: z.enum(PR_WAIT_GOALS).optional(),
+    notifyOn: z
+      .array(z.enum(PR_WAIT_EVENTS))
+      .max(PR_WAIT_EVENTS.length)
+      .optional(),
     sessionId: sessionIdSchema,
     ref: z
       .string()
@@ -218,9 +229,8 @@ export interface SessionAgentControlDeps {
       Parameters<DelegationResultDelivery['watchPullRequest']>[0],
       'taskId' | 'childConversationId'
     >,
-  ) =>
-    | { id: string; status: 'armed' | 'already-armed' | 'capacity' }
-    | undefined;
+    options?: PullRequestWaitOptions,
+  ) => Promise<PullRequestWaitResult | undefined> | undefined;
   orchestrationService: Pick<
     OrchestrationService,
     | 'canUserReadSession'
@@ -883,7 +893,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
     validate(watchPullRequestBodySchema, {
       maxBodyBytes: SMALL_BODY_MAX_BYTES,
     }),
-    (c) => {
+    async (c) => {
       const caller = callerOf(c);
       if (caller instanceof Response) return caller;
       const body = getBody(c) as z.infer<typeof watchPullRequestBodySchema>;
@@ -906,7 +916,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
         return notFound(c);
       const actor = resolveDispatchActor(deps, c);
       if (!actor.ownerAttribution) return notFound(c);
-      const watch = deps.watchPullRequest?.(
+      const watch = await deps.watchPullRequest?.(
         target.conversationId,
         scope.id,
         body.ref,
@@ -918,7 +928,14 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
             ...(actor.principal ? { principal: actor.principal } : {}),
           },
         },
+        { until: body.until, notifyOn: body.notifyOn },
       );
+      const latest = actingSession(body.sessionId);
+      if (
+        latest.conversationId !== target.conversationId ||
+        authorizeTarget(c, latest)
+      )
+        return notFound(c);
       return watch ? c.json({ success: true, data: watch }) : notFound(c);
     },
   );

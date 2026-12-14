@@ -16,6 +16,7 @@ import {
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
+import { HOST_STATION_COMPATIBILITY } from '../../../services/ssh/environment-security-service.js';
 import { createPeerChatRoutes } from '../peer-chat-routes.js';
 
 const HISTORY: ConversationMessage[] = [
@@ -35,11 +36,13 @@ const HISTORY: ConversationMessage[] = [
 function fixture(
   options: {
     flags?: Record<string, unknown>;
+    handshake?: unknown;
     importReply?: () => Response;
     source?:
       | { agentSlug: string; title: string; messages: ConversationMessage[] }
       | undefined;
     readSourceError?: Error;
+    isCurrent?: () => boolean;
     owner?: boolean;
     preview?: boolean;
     /** Conversations an automation rule started that are held. */
@@ -58,9 +61,13 @@ function fixture(
   const peers = { get: vi.fn(() => ({ ...peer })) };
   const readSource = vi.fn(async () => {
     if (options.readSourceError) throw options.readSourceError;
-    return 'source' in options
-      ? options.source
-      : { agentSlug: 'helper', title: 'Move plan', messages: HISTORY };
+    const source =
+      'source' in options
+        ? options.source
+        : { agentSlug: 'helper', title: 'Move plan', messages: HISTORY };
+    return (
+      source && { ...source, isCurrent: options.isCurrent ?? (() => true) }
+    );
   });
   const app = createPeerChatRoutes({
     peers,
@@ -87,10 +94,16 @@ function fixture(
   const fetch = vi.fn(
     async (input: string | URL | Request, _init?: RequestInit) => {
       if (String(input).endsWith('/.well-known/station/v1'))
-        return Response.json({
-          environmentId: 'receiver',
-          capabilities: options.flags ?? { conversationStationHandoff: true },
-        });
+        return Response.json(
+          options.handshake ?? {
+            schemaVersion: 1,
+            environmentId: 'receiver',
+            authentication: { scheme: 'bearer', protocolVersion: 1 },
+            transports: { http: 1, sse: 1, websocket: 1 },
+            compatibility: HOST_STATION_COMPATIBILITY,
+            capabilities: options.flags ?? { conversationStationHandoff: true },
+          },
+        );
       return (
         options.importReply?.() ??
         Response.json(
@@ -213,6 +226,35 @@ describe('continuing a conversation on a paired Station (source side)', () => {
       nonTextMessages: 1,
       shortenedMessages: 0,
     });
+  });
+
+  test('checks identity without a bearer and withholds history if the source changed during the handshake', async () => {
+    const { call, fetch, imports } = fixture({ isCurrent: () => false });
+    const response = await call();
+    expect(imports()).toHaveLength(0);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'conversation_handoff_predecessor_busy',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization'),
+    ).toBe(false);
+  });
+
+  test('a matching name and capability alone cannot receive a credential or transcript', async () => {
+    const { call, fetch, imports } = fixture({
+      handshake: {
+        environmentId: 'receiver',
+        capabilities: { conversationStationHandoff: true },
+      },
+    });
+    expect((await call()).status).toBe(409);
+    expect(imports()).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization'),
+    ).toBe(false);
   });
 
   test('refuses a paired Station that does not advertise the import, before sending history', async () => {

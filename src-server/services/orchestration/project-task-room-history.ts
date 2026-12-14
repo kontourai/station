@@ -34,6 +34,14 @@ import {
   projectTaskRoomHistoryPageRecords,
 } from '../../telemetry/metrics.js';
 import { measureBoundedJson, plainDataObject } from './bounded-json.js';
+import {
+  REPLICA_BYTES,
+  type ReplicaAction,
+  type ReplicaIntent,
+  type ReplicaOutcome,
+  replicaScopeDigest,
+  validReplicaAction,
+} from './project-task-room-replica.js';
 import type { ProjectTaskRoomSourceSeal } from './project-task-room-source-seal.js';
 
 export const PROJECT_TASK_ROOM_LIMITS = Object.freeze({
@@ -198,6 +206,13 @@ export interface ProjectTaskRoomHistory extends ProjectTaskRoomAuthority {
     proposalId: string;
   }): Promise<ProjectTaskRoomRecord | undefined>;
 
+  transferReplica(
+    input: ReplicaIntent & {
+      grant: ProjectTaskRoomGrant<'home-transfer'>;
+      replica: ReplicaAction;
+      current: () => boolean;
+    },
+  ): Promise<ReplicaOutcome>;
   sealSource(input: {
     grant: ProjectTaskRoomGrant<'home-transfer'>;
     operationId: string;
@@ -837,13 +852,39 @@ function createProjectTaskRoomHistoryInternal(
     };
   }
 
-  async function sealSource({
-    grant,
-    operationId,
-    sourceHomeRef,
-    targetHomeRef,
-  }: Parameters<ProjectTaskRoomHistory['sealSource']>[0]): ReturnType<
-    ProjectTaskRoomHistory['sealSource']
+  async function sealSource(
+    input: Parameters<ProjectTaskRoomHistory['sealSource']>[0],
+  ): ReturnType<ProjectTaskRoomHistory['sealSource']> {
+    const result = await writeTransfer(input);
+    return result.kind === 'ready' ||
+      result.kind === 'imported' ||
+      result.kind === 'exported'
+      ? { kind: 'unavailable' }
+      : result;
+  }
+  async function transferReplica(
+    input: Parameters<ProjectTaskRoomHistory['transferReplica']>[0],
+  ): Promise<ReplicaOutcome> {
+    if (!validReplicaAction(input.replica) || !input.current())
+      return { kind: 'denied' };
+    const result = await writeTransfer(
+      input,
+      structuredClone(input.replica),
+      input.current,
+    );
+    return result.kind === 'sealed' ? { kind: 'unavailable' } : result;
+  }
+  async function writeTransfer(
+    {
+      grant,
+      operationId,
+      sourceHomeRef,
+      targetHomeRef,
+    }: Parameters<ProjectTaskRoomHistory['sealSource']>[0],
+    replica?: ReplicaAction,
+    current: () => boolean = () => true,
+  ): Promise<
+    ReplicaOutcome | { kind: 'sealed'; seal: ProjectTaskRoomSourceSeal }
   > {
     const operationGeneration = generation;
     if (
@@ -861,10 +902,24 @@ function createProjectTaskRoomHistoryInternal(
       resolved.receipt.principal.kind !== 'operator'
     )
       return { kind: 'denied' };
+    if (
+      replica?.action === 'export' &&
+      replica.scopeDigest !==
+        replicaScopeDigest({
+          scope: resolved.receipt.scope,
+          channelId: projectTaskRoomChannelId(resolved.receipt.scope),
+          policyRevision: resolved.receipt.policyRevision,
+          operationId,
+          sourceHomeRef,
+          targetHomeRef,
+        })
+    )
+      return { kind: 'conflict' };
     const stored = await totalStorage(
       storage,
       {
         type: 'seal-source',
+        ...(replica ? { replica } : {}),
         scope: resolved.receipt.scope,
         channelId: projectTaskRoomChannelId(resolved.receipt.scope),
         policyRevision: resolved.receipt.policyRevision,
@@ -875,9 +930,12 @@ function createProjectTaskRoomHistoryInternal(
       },
       async () => {
         if (!active(operationGeneration)) return 'unavailable';
-        return authorizationDisposition(
-          await resolveAuthorized(grant, 'home-transfer', resolved.receipt),
+        const admission = await resolveAuthorized(
+          grant,
+          'home-transfer',
+          resolved.receipt,
         );
+        return current() ? authorizationDisposition(admission) : 'denied';
       },
     );
     if (!active(operationGeneration)) return { kind: 'unavailable' };
@@ -899,6 +957,42 @@ function createProjectTaskRoomHistoryInternal(
           | 'publication-pending'
           | 'execution-pending';
       };
+    const delivery = await resolveAuthorized(
+      grant,
+      'home-transfer',
+      resolved.receipt,
+    );
+    if (
+      !active(operationGeneration) ||
+      !current() ||
+      delivery.kind !== 'granted'
+    )
+      return { kind: 'denied' };
+    if (replica) {
+      if (
+        replica.action === 'export' &&
+        isPlainOwn(stored, ['kind', 'packet']) &&
+        stored.kind === 'exported' &&
+        typeof stored.packet === 'string' &&
+        Buffer.byteLength(stored.packet) <= REPLICA_BYTES
+      )
+        return { kind: 'exported', packet: stored.packet };
+      if (
+        replica.action === 'check' &&
+        isPlainOwn(stored, ['kind', 'scopeDigest']) &&
+        stored.kind === 'ready' &&
+        typeof stored.scopeDigest === 'string' &&
+        /^[a-f0-9]{64}$/.test(stored.scopeDigest)
+      )
+        return { kind: 'ready', scopeDigest: stored.scopeDigest };
+      if (
+        replica.action === 'import' &&
+        isPlainOwn(stored, ['kind']) &&
+        stored.kind === 'imported'
+      )
+        return { kind: 'imported' };
+      return { kind: 'unavailable' };
+    }
     if (
       !isPlainOwn(stored, ['kind', 'seal']) ||
       stored.kind !== 'sealed' ||
@@ -919,13 +1013,6 @@ function createProjectTaskRoomHistoryInternal(
         projectTaskRoomChannelId(resolved.receipt.scope)
     )
       return { kind: 'unavailable' };
-    const delivery = await resolveAuthorized(
-      grant,
-      'home-transfer',
-      resolved.receipt,
-    );
-    if (!active(operationGeneration) || delivery.kind !== 'granted')
-      return { kind: 'denied' };
     return deepCloneFreeze(stored) as {
       kind: 'sealed';
       seal: ProjectTaskRoomSourceSeal;
@@ -998,6 +1085,7 @@ function createProjectTaskRoomHistoryInternal(
     append,
     read,
     sealSource,
+    transferReplica,
     readSourceSeal,
     findByProposal,
     close,

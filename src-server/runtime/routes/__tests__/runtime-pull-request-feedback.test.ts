@@ -10,6 +10,10 @@ import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-reques
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createInboxHarness } from '../../../routes/orchestration/__tests__/helpers/thread-inbox-harness.js';
+import recorded from '../../../services/pull-requests/__tests__/fixtures/github-feedback-observation.json' with {
+  type: 'json',
+};
+import { GitHubPullRequestProvider } from '../../../services/pull-requests/github-pull-request-provider.js';
 import {
   PullRequestFeedbackStore,
   pullRequestFeedbackStorePath,
@@ -38,6 +42,10 @@ function setup(
     addressReviewComments: boolean;
   },
   preview: { on: boolean } = { on: true },
+  ports?: Pick<
+    Parameters<typeof composePullRequestFeedbackRuntime>[0],
+    'coordination' | 'providers'
+  >,
 ) {
   const world = station();
   const homeDir = tempDir('pr-feedback-runtime-');
@@ -69,6 +77,7 @@ function setup(
     orchestration: world.service,
     eventBus: { subscribe: () => () => {} },
     providers: () => [],
+    ...ports,
     links: { list: () => links.list } as never,
     keptForSessions: () => [],
     access: {
@@ -83,6 +92,69 @@ function setup(
   closers.push(() => store.close());
   return { runtime, links, store, world };
 }
+
+it('uses one exact linked PR and a shared baseline for concurrent parent subscriptions', async () => {
+  const read = vi.fn(async () => ({ stdout: JSON.stringify(recorded) }));
+  const provider = new GitHubPullRequestProvider(read);
+  const preview = { on: true };
+  const { runtime, links } = setup(
+    { fixFailingChecks: false, addressReviewComments: false },
+    preview,
+    {
+      providers: () => [provider],
+      coordination: {
+        watchedPullRequests: () => [],
+        observePullRequest: () => false,
+        async startPullRequestWatch(
+          owner,
+          key,
+          identity,
+          authorization,
+          baseline,
+        ) {
+          expect(key).toBe(pullRequestFeedbackKey(PR));
+          expect(identity).toEqual(PR);
+          expect(authorization).toEqual({
+            sourceConversationId: 'chat-a',
+            projectId: 'p',
+            until: 'merged',
+            notifyOn: [],
+          });
+          expect(await baseline()).toMatchObject({
+            identity: PR,
+            headSha: HEAD,
+          });
+          return { id: owner.childConversationId, status: 'armed' };
+        },
+      },
+    },
+  );
+  const subscribe = (parentConversationId: string) =>
+    runtime.subscribeStatus(
+      'chat-a',
+      'p',
+      '42',
+      {
+        parentConversationId,
+        actor: { userId: 'owner', attribution: 'verified-bound' },
+      },
+      { until: 'merged', notifyOn: [] },
+    );
+  const results = await Promise.all([subscribe('a'), subscribe('b')]);
+  expect(results.map((value) => value?.status)).toEqual(['armed', 'armed']);
+  expect(results[0]?.id).not.toBe(results[1]?.id);
+  links.list.push({
+    ...PR,
+    repository: { owner: 'different', name: 'widgets' },
+  });
+  expect(await subscribe('a')).toBeUndefined();
+  links.list = [];
+  expect(await subscribe('a')).toBeUndefined();
+  links.list = [PR];
+  preview.on = false;
+  expect(await subscribe('a')).toBeUndefined();
+  expect(read).toHaveBeenCalledTimes(1);
+});
 
 describe('the composed #4508 hand-off', () => {
   it('passes the kind through: only checks are owned when only checks are on', () => {
