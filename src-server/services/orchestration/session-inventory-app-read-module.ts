@@ -109,14 +109,11 @@ function asV1Group({
   ...group
 }: AnySessionInventoryGroup): SessionInventoryGroup | null {
   if (id === 'work-items') return null;
-  return {
-    ...group,
-    id,
-    items: items.filter(
-      (row): row is SessionInventoryRow =>
-        row.kind !== 'station-session-work-item',
-    ),
-  };
+  const rows: SessionInventoryRow[] = [];
+  for (const row of items) {
+    if (row.kind !== 'station-session-work-item') rows.push(row);
+  }
+  return { ...group, id, items: rows };
 }
 function asV1(
   projection: AnySessionInventoryProjection,
