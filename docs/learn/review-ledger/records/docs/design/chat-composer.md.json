@@ -398,7 +398,15 @@
 
     "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
 
-    "src-ui/src/hooks/useStationModelCatalog.ts"
+    "src-ui/src/hooks/useStationModelCatalog.ts",
+
+    "src-server/services/peers/peer-handoff-checkpoint.ts",
+
+    "src-server/services/peers/peer-conversation-handoff.ts",
+
+    "src-ui/src/components/chat/ConversationHandoff.css",
+
+    "tests/helpers/peer-chat-stations.ts"
   ],
 
   "checks": [

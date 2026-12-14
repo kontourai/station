@@ -148,7 +148,19 @@
 
     "src-server/runtime/routes/__tests__/fixtures/project-room-host.ts",
 
-    "src-server/runtime/routes/__tests__/fixtures/project-room-source.ts"
+    "src-server/runtime/routes/__tests__/fixtures/project-room-source.ts",
+
+    "src-server/services/projects/project-room-mirror-witness.ts",
+
+    "src-server/services/orchestration/project-task-room-activation.ts",
+
+    "src-server/services/projects/task-transfer-fence.ts",
+
+    "src-server/services/orchestration/project-task-room-replica-files.ts",
+
+    "src-server/services/orchestration/project-task-room-replica-journal.ts",
+
+    "src-server/services/orchestration/project-task-room-replica-memory.ts"
   ],
 
   "checks": [
