@@ -4049,6 +4049,23 @@ export function configureRuntimeRoutes(
     );
   }
 
+  const getInvitationRoutes = async (request: Request) => {
+    if (
+      localClientsOnly ||
+      !context.localAccounts ||
+      context.localAccounts.service !==
+        context.deploymentAuthentication?.service ||
+      !isOperatorInPersonNotAgent(request)
+    )
+      return undefined;
+    const options = await invitationRoutes(
+      context.localAccounts,
+      originPolicy,
+      context.port,
+      context.consentChannel?.publication?.consentOrigin,
+    );
+    return isRequestPrincipalCurrent(request) ? options : undefined;
+  };
   configureDevicePairingHostRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
@@ -4058,6 +4075,10 @@ export function configureRuntimeRoutes(
       resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
         .resolveOwned,
       endpointCheck: {
+        mayCheckInvitation: async (request, origin) =>
+          (await getInvitationRoutes(request))?.passwordOrigins.includes(
+            origin,
+          ) === true,
         environmentId: async () =>
           (await context.environmentSecurityService.getPublicHandshake())
             .environmentId,
@@ -4204,23 +4225,7 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
-        invitationRoutes: async (request) => {
-          if (
-            localClientsOnly ||
-            !context.localAccounts ||
-            context.localAccounts.service !==
-              context.deploymentAuthentication?.service ||
-            !isOperatorInPersonNotAgent(request)
-          )
-            return undefined;
-          const options = await invitationRoutes(
-            context.localAccounts,
-            originPolicy,
-            context.port,
-            context.consentChannel?.publication?.consentOrigin,
-          );
-          return isRequestPrincipalCurrent(request) ? options : undefined;
-        },
+        invitationRoutes: getInvitationRoutes,
         stationStorage: workloadOperator
           ? createStationStorageProbe(
               context.configLoader.getProjectHomeDir(),

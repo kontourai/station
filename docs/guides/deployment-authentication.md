@@ -824,13 +824,14 @@ your connection and existing links alone.
 The picker appears only when there is an eligible alternative. For built-in
 accounts, serve the Station UI at a second HTTPS origin, allow that exact
 origin in both `STATION_AUTHENTICATION_BROWSER_ORIGINS` and `ALLOWED_ORIGINS`,
-and restart. Use a route advertised by this Station or saved for the same
-Station on your Device. Adding a pairing address alone does not enable sign-in.
+and restart. Keep the original browser host when proxying to the Station UI.
+Use a route advertised by this Station or add it under **Settings → Devices →
+Routes** for the same saved Station. Adding a pairing address alone does not enable sign-in.
 Use the default address for verified email, provider sign-in or passkeys.
 Alternates support username and password.
 
 Before creating the link, Station checks the chosen alternate again and reads
-its public handshake. If it cannot confirm the same Station, choose a different
+its public handshake, guest page and password sign-in options. If it cannot confirm the same Station, choose a different
 route or retry. The guest still needs network access and a trusted certificate.
 
 ### Share the invitation

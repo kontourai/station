@@ -823,16 +823,19 @@ function inviteViaRoutes() {
       });
     }
     if (target.pathname === '/api/pairing/endpoint-check') {
-      const { endpoint } = JSON.parse(String(init?.body));
+      const { endpoint, purpose } = JSON.parse(String(init?.body));
       state.checks.push(endpoint);
       if (state.outcome === 'missing')
         return new Response(null, { status: 404 });
       if (state.outcome === 'wrong-endpoint')
         return Response.json({
           endpoint: host.apiBase,
+          purpose: 'invitation',
           result: 'same-station',
         });
-      return Response.json({ endpoint, result: state.outcome });
+      if (state.outcome === 'handshake-only')
+        return Response.json({ endpoint, result: 'same-station' });
+      return Response.json({ endpoint, purpose, result: state.outcome });
     }
     if (target.pathname.endsWith('/invitations')) {
       const body = JSON.parse(String(init?.body));
@@ -899,6 +902,7 @@ test.each([
   'missing',
   'withdrawn',
   'wrong-endpoint',
+  'handshake-only',
   'other-host',
 ])('a %s alternate route cannot create an invitation', async (outcome) => {
   const state = inviteViaRoutes();
@@ -965,6 +969,7 @@ test('leaving during the route handshake cancels the invite', async () => {
     finish(
       Response.json({
         endpoint: 'https://lan.example',
+        purpose: 'invitation',
         result: 'same-station',
       }),
     );

@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-sdk/project-access-client';
 import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
+import { createStationInvitationProbe } from '../src-server/services/connections/tailscale-serve-exposure.js';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import { guestHttps } from './helpers/guest-https';
@@ -127,6 +128,17 @@ test.describe
       expect(enabled.kind).toBe('enabled');
       if (enabled.kind !== 'enabled')
         throw new Error('Sharing was not enabled');
+      // Resolve only the test hostname in this probe. Exercise the real public
+      // handshake through the UI listener without touching machine DNS or trust.
+      const probe = createStationInvitationProbe({ ca: https.ca });
+      expect(
+        await probe(https.alternate, enabled.view.scope.stationId, [
+          '127.0.0.1',
+        ]),
+      ).toBe('same-station');
+      expect(
+        await probe(https.alternate, 'another-station', ['127.0.0.1']),
+      ).toBe('different-station');
       const invitation = await changeProjectAccess(
         live.api,
         shared.slug,

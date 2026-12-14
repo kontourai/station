@@ -52,7 +52,8 @@ sign-in origins from ordinary route discovery. A paired Device, a working
 connection or a successful handshake alone grants no account access.
 
 On **Create link**, the client refreshes the list and asks the host to check
-the selected alternate using the credential-free handshake. A missing check,
+the selected alternate using the credential-free handshake, the guest entry
+page and the account descriptor. The password issuer must match this Station. A missing check,
 changed Station or withdrawn route stops creation. The Project command carries
 the same recipient, role, scope and expiry on every route. Only the origin
 of the resulting URL changes. The invitation and optional Task destination

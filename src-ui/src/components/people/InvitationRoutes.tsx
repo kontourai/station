@@ -88,7 +88,7 @@ export function InvitationRouteOptions({
 
   async function confirm(origin: string) {
     // Never send a token or Station credential to the candidate. The host checks
-    // its public handshake. An absent check cannot approve an alternate route.
+    // the public handshake, guest page and password provider. An absent check cannot approve an alternate route.
     if (routes.isFetching || !routes.data?.includes(origin)) return false;
     const fresh = await routes.refetch({ throwOnError: true });
     if (
@@ -103,11 +103,13 @@ export function InvitationRouteOptions({
         method: 'POST',
         requestScope: authority,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: origin }),
+        body: JSON.stringify({ endpoint: origin, purpose: 'invitation' }),
       },
     );
     if (!response.ok) return false;
-    const checked = parseStationEndpointCheck(await response.json());
+    const answer = await response.json();
+    if (answer?.purpose !== 'invitation') return false;
+    const checked = parseStationEndpointCheck(answer);
     return (
       current.current.includes(origin) &&
       checked?.endpoint === origin &&

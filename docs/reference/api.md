@@ -10027,6 +10027,12 @@ loopback, wildcard, consent and API listener addresses. The object is absent
 when no alternative qualifies. Match the default and Station identity, intersect
 the list with saved or reported routes, and require a fresh `same-station`
 result from `POST /api/pairing/endpoint-check` before using an alternate.
+Include `"purpose": "invitation"` alongside `endpoint` and require the same
+purpose in the response. This check requires operator admission for the
+address. It reads the public handshake, Station shell at `/account/join`
+and local password descriptor at `/api/account-auth` over HTTPS in parallel.
+Each request has the same five-second and 64 KiB bounds, with no redirects,
+credentials or invitation proof. A proxy serving only the API fails this check.
 The [invitation route](../design/station-routes.md#choosing-an-invitation-route)
 is a link choice. There is no route parameter in the Project access mutation.
 
