@@ -346,6 +346,7 @@ test.describe
         await page.screenshot({
           path: testInfo.outputPath(name),
           fullPage: true,
+          animations: 'disabled',
         });
         retainCapture(name);
       };

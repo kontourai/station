@@ -34,6 +34,16 @@ export async function exerciseGuestAgentHandoff(input: {
     operatorOptions,
     capture,
   } = input;
+  const throttled: string[] = [];
+  for (const page of [guest, viewer]) {
+    page.on('response', (response) => {
+      if (
+        response.status() === 429 &&
+        new URL(response.url()).pathname === '/api/account-auth/session'
+      )
+        throttled.push(page === guest ? 'writer' : 'reviewer');
+    });
+  }
   const room = `/api/tasks/${encodeURIComponent(taskId)}/room`;
   const publication = `?share=${encodeURIComponent(shareId)}`;
   const capability = `${room}/agent-requests/shared-capabilities${publication}`;
@@ -188,6 +198,14 @@ export async function exerciseGuestAgentHandoff(input: {
     });
     await page.reload();
     await ask(page).click({ timeout: 20000 });
+    expect(throttled).toEqual([]);
+    await expect(
+      page
+        .getByRole('tabpanel')
+        .getByText('The rollout is now scheduled for Friday at 11 am.', {
+          exact: true,
+        }),
+    ).toBeVisible();
   }
   const send = async (page: Page, text: string, review = false) => {
     const field = page.getByRole('textbox', {
@@ -206,6 +224,14 @@ export async function exerciseGuestAgentHandoff(input: {
           height: width === 390 ? 844 : 900,
         });
         await expect(field).toHaveValue(text);
+        await expect
+          .poll(() =>
+            field.evaluate(
+              (node) => node.scrollHeight <= node.clientHeight + 1,
+            ),
+          )
+          .toBe(true);
+        expect(throttled).toEqual([]);
         const inputBox = await field.boundingBox();
         const sendBox = await sendButton.boundingBox();
         if (!inputBox || !sendBox)
@@ -351,6 +377,7 @@ export async function exerciseGuestAgentHandoff(input: {
   expect(history.status).toBe(200);
   expect(history.body.data.kind).toBe('available');
   expect(JSON.stringify(history.body.data)).not.toContain('Support confirmed');
+  expect(throttled).toEqual([]);
   await role(guest, 'commenter');
   await configure('/api/feature-previews/task-review', 'PUT', {
     enabled: false,
@@ -359,9 +386,11 @@ export async function exerciseGuestAgentHandoff(input: {
   for (const page of [guest, viewer]) {
     await page.reload();
     await expect(
-      page.getByText('The rollout is now scheduled for Friday at 11 am.', {
-        exact: true,
-      }),
+      page
+        .getByRole('tabpanel')
+        .getByText('The rollout is now scheduled for Friday at 11 am.', {
+          exact: true,
+        }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
   }
