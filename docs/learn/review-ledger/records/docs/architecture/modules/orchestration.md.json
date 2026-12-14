@@ -32,7 +32,11 @@
 
     "src-server/domain/migrations/003-orchestration-events.ts",
 
-    "src-server/services/orchestration/session-inventory.ts"
+    "src-server/services/orchestration/session-inventory.ts",
+
+    "src-server/services/orchestration/conversation-station-handoff.ts",
+
+    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"
   ],
 
   "checks": []

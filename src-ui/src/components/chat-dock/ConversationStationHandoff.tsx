@@ -1,3 +1,4 @@
+import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_IMPORT_DELETED_CODE,
   PEER_CONVERSATION_HANDOFF_ACCESS_CODE,
@@ -404,11 +405,17 @@ export function ConversationStationHandoff({
       });
     } catch (error) {
       if (isDefiniteFailure(error)) {
+        const code = (error as { code?: unknown }).code;
+        // A local refusal says nothing about a previous import whose reply was lost.
+        if (earlier && code === CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE) {
+          setState('indeterminate');
+          setFeedback('Wait for this chat to finish, then retry.');
+          return;
+        }
         clearPendingStationHandoff(apiBase, conversationId);
         retained.current = null;
         idempotencyKey.current = randomCorrelationId();
         setState('error');
-        const code = (error as { code?: unknown }).code;
         setFeedback(
           code === CONVERSATION_IMPORT_DELETED_CODE
             ? `That chat was removed on ${stationName}. Try again to send a fresh copy.`
