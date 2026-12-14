@@ -299,35 +299,32 @@ function ApprovalDecisionStatus({
         </p>
       )}
       {failure && (
-        <ErrorState
-          className="tool-call__approve-error"
-          variant="compact"
-          title={
-            phase === 'unconfirmed'
-              ? 'Delivery is not confirmed.'
-              : phase === 'sent'
-                ? 'Current status is not confirmed.'
-                : 'Your decision was not delivered.'
-          }
-          description={
-            <>
-              <span>{failure.summary}</span>
-              {failure.detail && (
-                <details>
-                  <summary>Details</summary>
-                  <span>{failure.detail}</span>
-                </details>
-              )}
-            </>
-          }
-          action={
-            phase === 'unconfirmed' && check ? (
-              <Button pending={checking} onClick={() => void check()}>
-                Check status
-              </Button>
-            ) : undefined
-          }
-        />
+        <div className="tool-call__approve-error">
+          <ErrorState
+            variant="compact"
+            title={
+              phase === 'unconfirmed'
+                ? 'Delivery is not confirmed.'
+                : phase === 'sent'
+                  ? 'Current status is not confirmed.'
+                  : 'Your decision was not delivered.'
+            }
+            description={failure.summary}
+            action={
+              phase === 'unconfirmed' && check ? (
+                <Button pending={checking} onClick={() => void check()}>
+                  Check status
+                </Button>
+              ) : undefined
+            }
+          />
+          {failure.detail && (
+            <details>
+              <summary>Details</summary>
+              <p>{failure.detail}</p>
+            </details>
+          )}
+        </div>
       )}
     </>
   );
