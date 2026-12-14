@@ -248,7 +248,7 @@ running that case again.
 
 For screenshots, set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR` to a fresh,
 private absolute directory before running the guest suite. Inspect the
-invitation, sign-in preview, read-only and reply states and the operator's
+audience review, invitation, sign-in preview, read-only and reply states and the operator's
 saved Device setting at 390 and 1440 pixels in both themes. Compare the
 published list to the guest's actual reads. Use the keyboard and check the actual
 control after a permission change. Keep

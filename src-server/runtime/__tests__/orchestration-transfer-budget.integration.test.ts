@@ -6,7 +6,7 @@ import { inspect } from 'node:util';
 import { serve } from '@hono/node-server';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import * as sdk from '../../../packages/sdk/src/client/index.js';
 import { assertDeterministicBaseline } from '../../../scripts/orchestration-transfer-budget.mjs';
 import { runTransferCapture } from '../../../scripts/orchestration-transfer-gate.mjs';
@@ -62,9 +62,9 @@ afterEach(async () => {
 });
 
 async function until(predicate: () => boolean, description: string) {
-  const deadline = Date.now() + 5_000;
+  const deadline = performance.now() + 5_000;
   while (!predicate()) {
-    if (Date.now() > deadline)
+    if (performance.now() > deadline)
       throw new Error(`barrier timed out: ${description}`);
     await new Promise<void>((resolve) => setTimeout(resolve, 5));
   }
@@ -386,6 +386,14 @@ async function startMeasurement({
 }
 
 describe('orchestration transfer byte budgets', () => {
+  // Match orchestration-transfer-capture's single burst. Across the one-second
+  // coalescing window, the last session.state-changed can carry activity itself
+  // and no trailing frame is due. Timers and monotonic deadlines stay real.
+  beforeEach(() => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 7, 25));
+    return () => clock.mockRestore();
+  });
+
   // `holdLiveOpenMs` forces the slow-host path: the harness keeps the live
   // stream open past the route's 100ms activity debounce after the heavy turn.
   test.each([
