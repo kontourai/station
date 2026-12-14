@@ -140,7 +140,19 @@
 
     "src-ui/src/workspace-panes/PaneOverflowMenu.tsx",
 
-    "src-ui/src/workspace-panes/PaneOverflowMenu.css"
+    "src-ui/src/workspace-panes/PaneOverflowMenu.css",
+
+    "src-server/services/devices/device-lab.ts",
+
+    "src-server/services/devices/device-lab-local.ts",
+
+    "src-server/services/devices/device-lab-providers.ts",
+
+    "src-server/routes/device-lab.ts",
+
+    "src-ui/src/workspace-panes/device/DeviceLab.tsx",
+
+    "src-ui/src/float-over-chat/EndSession.tsx"
   ],
 
   "checks": [

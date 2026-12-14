@@ -176,7 +176,9 @@
 
     "tests/inline-browser-activity.spec.ts",
 
-    "src-ui/src/components/chat/BrowserTurnActivity.tsx"
+    "src-ui/src/components/chat/BrowserTurnActivity.tsx",
+
+    "src-ui/src/float-over-chat/EndSession.tsx"
   ],
 
   "checks": [

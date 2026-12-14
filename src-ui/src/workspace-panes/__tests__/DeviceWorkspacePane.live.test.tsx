@@ -309,7 +309,7 @@ describe('opening a device', () => {
     });
     release();
   });
-  test('closing the device stage promotes its session to a floater with preview enabled', async () => {
+  test('Close dismisses the stage even with automatic floating enabled', async () => {
     activeProject.slug = 'project-one';
     stubDeviceFetch({
       inventory: readyInventory([ANDROID_DEVICE]),
@@ -320,12 +320,8 @@ describe('opening a device', () => {
     await openFirst('Open Pixel 10 Pro XL');
     await waitForMenuItem('Record to Task');
     await chooseDeviceMenuItem('Close');
-    expect(takeFloatRequest()?.source).toMatchObject({
-      kind: 'device',
-      hostId: 'local',
-      deviceId: ANDROID_DEVICE.deviceId,
-      projectSlug: 'project-one',
-    });
+    await screen.findByRole('heading', { name: 'Android Emulators' });
+    expect(takeFloatRequest()).toBeNull();
     release();
   });
 
@@ -1301,6 +1297,11 @@ describe('the device toolbar', () => {
 
     await openFirst('Open iPhone 17 Pro');
     await chooseDeviceMenuItem('End for everyone');
+    await click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'End session',
+      }),
+    );
     await waitFor(() =>
       expect(
         log.requests.some(
@@ -1319,6 +1320,11 @@ describe('the device toolbar', () => {
 
     await openFirst('Open iPhone 17 Pro');
     await chooseDeviceMenuItem('Power off');
+    await click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Power off',
+      }),
+    );
     await waitFor(() =>
       expect(
         log.requests.some(

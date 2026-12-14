@@ -174,7 +174,13 @@ or native shell.
 
 ## Browser shortcuts
 
-With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod+T, Mod+W and Mod+Shift+T open, close and reopen Browser tabs in the desktop shell; web browsers reserve these keys. Mod means Command on macOS and Control elsewhere.
+With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
+
+With this preview on in the desktop app, **Mod+T** opens a Browser tab and
+**Mod+Shift+T** reopens one. **Mod+W** asks before ending the selected Browser session for everyone.
+Choose **Cancel** to keep the tab open or **End session** to close it. To stop
+watching while others continue, choose **⋯ → Close view**. Web browsers
+reserve these shortcuts.
 
 Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is available in the screenshot tray and command palette. The command palette also offers take control and hand back without default bindings. While the live page has focus, Station suppresses shortcuts such as Mod+K. Screenshot and Browser Close Tab can still run. Tab moves focus out of the page. Find in page is not available on the streamed host yet.
 

@@ -1,0 +1,13 @@
+{
+  "revision": "6cb62f5b696f139309d43564bf815278e77f55c7",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Verified the current ghost button with link tone uses the same rendering as the retired link variant. Checked keyboard order, action targets, default controls and recheck behavior against Getting Started, Starter Work and onboarding. Production browser fixtures covered light and dark Home at both widths. The link migration does not change routes or setup choices.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the current ghost button with link tone uses the same rendering as the retired link variant. Checked keyboard order, action targets, default controls and recheck behavior against Getting Started, Starter Work and onboarding. Production browser fixtures covered light and dark Home at both widths. The link migration does not change routes or setup choices.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the current ghost button with link tone uses the same rendering as the retired link variant. Checked keyboard order, action targets, default controls and recheck behavior against Getting Started, Starter Work and onboarding. Production browser fixtures covered light and dark Home at both widths. The link migration does not change routes or setup choices.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the final discovery logic against Getting Started. Existing connection ordering and engine detection stay intact. A runnable Agent removes the instruction to add or enable an engine. Focused tests passed for both provider states and the missing-program case.","inputs":["src-ui/src/components/home/found-engines.ts"]}
+  ]
+}

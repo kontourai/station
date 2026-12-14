@@ -72,7 +72,7 @@ describe('the device picker (#1970)', () => {
     expect(rows[0]!.textContent).toContain('Running');
     expect(rows[1]!.textContent).toContain('Stopped');
     expect(
-      within(group(/iOS Simulators/)).getByText(/iOS · iOS 26\.5 · Running/),
+      within(group(/iOS Simulators/)).getByText('iOS 26.5 · Running'),
     ).toBeTruthy();
   });
 
@@ -137,6 +137,8 @@ describe('the device picker (#1970)', () => {
     stubDeviceFetch({ inventory: partialInventory() });
     renderInQueryClient(<DeviceWorkspacePane />);
     expect(await screen.findByText(/may be incomplete/)).toBeTruthy();
+    expect(screen.queryByText('No Android emulators')).toBeNull();
+    expect(screen.getByText('Discovery incomplete')).toBeTruthy();
   });
 
   test('an unconfigured host renders the setup slot, with no retry', async () => {
@@ -158,6 +160,15 @@ describe('the device picker (#1970)', () => {
     expect(
       screen.getByRole('button', { name: 'Refresh devices' }),
     ).toBeTruthy();
+  });
+
+  test('a Project viewer sees shared devices without local management controls', async () => {
+    stubDeviceFetch({
+      inventory: { ...readyInventory(), canManageDevices: false },
+    });
+    renderInQueryClient(<DeviceWorkspacePane />);
+    await screen.findByRole('button', { name: 'Open iPhone 17 Pro' });
+    expect(screen.queryByRole('button', { name: 'Manage devices' })).toBeNull();
   });
 
   test('a refused read renders an error, not an empty', async () => {

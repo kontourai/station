@@ -52,6 +52,7 @@ import {
   useOptionalKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { useSessionEnd } from '../../float-over-chat/EndSession';
 import {
   browserFloatSourceKey,
   browserShownSourceKey,
@@ -384,6 +385,7 @@ export default function BrowserPane({
   );
   const queryClient = useQueryClient();
   const visibility = useSurfaceVisibilityFlags();
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const [browserFocused, setBrowserFocused] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -491,14 +493,20 @@ export default function BrowserPane({
         />
       </div>
     );
-  if (target.kind === 'new')
+  if (
+    target.kind === 'new' ||
+    (target.kind === 'session' && target.browserSessionId === dismissed)
+  )
     return (
       <div className="browser-pane">
         <BrowserNewSession
           apiBase={apiBase}
           api={api}
           projectSlug={projectSlug}
-          onAttach={onAttach}
+          onAttach={(id) => {
+            setDismissed(null);
+            onAttach(id);
+          }}
           canDrive={access.data.canDrive !== false}
         />
       </div>
@@ -559,6 +567,7 @@ export default function BrowserPane({
       ) : null}
       <BrowserSessionPane
         key={target.browserSessionId}
+        onDismiss={() => setDismissed(target.browserSessionId)}
         apiBase={apiBase}
         api={api}
         projectSlug={projectSlug}
@@ -782,6 +791,7 @@ function BrowserNewSession({
 }
 
 function BrowserSessionPane({
+  onDismiss,
   apiBase,
   api,
   projectSlug,
@@ -797,6 +807,7 @@ function BrowserSessionPane({
   api: BrowserPaneApi;
   projectSlug: string;
   browserSessionId: string;
+  onDismiss: () => void;
   canDrive: boolean;
   browserFocused: boolean;
   experienceEnabled: boolean;
@@ -1000,6 +1011,7 @@ function BrowserSessionPane({
     onSuccess: apply,
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
+  const end = useSessionEnd();
   const close = useMutation({
     mutationFn: () => api.close(browserSessionId),
     onSuccess: apply,
@@ -1909,6 +1921,13 @@ function BrowserSessionPane({
       disabled: !canDrive,
       onSelect: openBrowserSettings,
     },
+    {
+      kind: 'action',
+      id: 'dismiss',
+      label: 'Close view',
+      glyph: <CloseGlyph />,
+      onSelect: onDismiss,
+    },
     ...(canDriveLive
       ? [
           // The destructive row stands alone, last, in a group of its own.
@@ -1916,10 +1935,10 @@ function BrowserSessionPane({
           {
             kind: 'danger' as const,
             id: 'close',
-            label: 'Close session',
+            label: 'End for everyone',
             glyph: <CloseGlyph />,
             disabled: close.isPending,
-            onSelect: () => close.mutate(),
+            onSelect: () => end.ask('browser', () => close.mutate()),
           },
         ]
       : []),
@@ -2103,6 +2122,7 @@ function BrowserSessionPane({
         />
       ) : null}
       <div className="browser-pane__stage" ref={stageRef}>
+        {end.dialog}
         {floating ? (
           <Empty
             label="This Browser is floating over chat"

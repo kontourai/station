@@ -10466,6 +10466,24 @@ Owners: [review routes](../../src-server/routes/orchestration/task-review.ts),
 [runtime route tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts)
 exercise the composed runtime and plan editing.
 
+### Device lab
+
+On a personal host, the **Device lab** preview offers
+`GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
+remaining minutes, queue positions and reservations. The operator can omit
+the Project to manage providers. Project access requires a current admin or
+owner. No regular share is required. The disabled route answers 404 with
+`feature_preview_disabled`.
+
+`POST` to the same path requires `terminal:operate` and a person. The
+[route](../../src-server/routes/device-lab.ts) validates a bounded JSON
+command. Only the operator can change provider policy, grant operator
+accounts or reconcile a blocked remote reservation. Returns, screen actions
+and AWS launches identify both the slot and reservation. A remote start
+requires `confirmCharge: true`. A screen read or tap returns PNG data.
+The AWS launch response contains a sensitive interactive URL.
+See [provider requirements](browser-and-devices.md#device-lab-preview).
+
 ### Private operational outcomes
 
 `POST /api/analytics/recipient-candidates/:recipientId/outcomes` is a read-only

@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -194,7 +195,7 @@ test.each([
 );
 
 test.each(['keydown', 'station:desktop-close-tab'])(
-  '%s sends a shared chord to the focused Browser tab, then to Chat after focus moves',
+  '%s asks before ending the focused Browser tab and closes Chat after focus moves',
   async (eventType) => {
     const closeChat = vi.fn();
     const forwardPageKey = vi.fn();
@@ -267,16 +268,30 @@ test.each(['keydown', 'station:desktop-close-tab'])(
       ambiguous: false,
       shortcuts: [{ id: 'dock.closeTab' }, { id: 'browser.closeTab' }],
     });
-    expect(press(page, 'w', eventType)).toBe(false);
-    await waitFor(() =>
-      expect(requests.mock.calls).toContainEqual([
-        `${apiBase}/api/browser/sessions/selected`,
-        expect.objectContaining({ method: 'DELETE' }),
-      ]),
-    );
+    const deletedUrls = () =>
+      requests.mock.calls
+        .filter(([, init]) => init?.method === 'DELETE')
+        .map(([url]) => url);
+    const requestClose = async () => {
+      expect(press(page, 'w', eventType)).toBe(false);
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'End this session for everyone?',
+      });
+      expect(deletedUrls()).toEqual([]);
+      expect(changeTabs).not.toHaveBeenCalled();
+      return within(dialog);
+    };
+
+    const first = await requestClose();
+    fireEvent.click(first.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(page));
+    const second = await requestClose();
+    fireEvent.click(second.getByRole('button', { name: 'End session' }));
     await waitFor(() =>
       expect(changeTabs).toHaveBeenCalledWith(['remaining'], 'remaining'),
     );
+    expect(deletedUrls()).toEqual([`${apiBase}/api/browser/sessions/selected`]);
     expect(closeChat).not.toHaveBeenCalled();
     expect(forwardPageKey).not.toHaveBeenCalled();
 
