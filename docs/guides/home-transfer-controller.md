@@ -503,7 +503,32 @@ Disabling the preview does not undo enrollment.
 | Source and standby | Both Stations | A synchronized standby can take over after 90 seconds |
 | Add an independent witness | Source and witness | The standby also needs the witness and the latest confirmed copy |
 
-The two-Station path works as follows.
+### Start from the Project room
+
+Use **Station Fleet** on two personal POSIX Stations with the same portable
+Project. An operator must [pair the servers](#set-up-the-pair) first. A
+saved sign-in on your device alone cannot copy a discussion.
+
+| Step | Studio · standby | Laptop · source |
+| --- | --- | --- |
+| 1 | In the empty Project, select **Use this room as standby** → **Laptop** → **Allow for 5 minutes**. Leave the room unopened. | |
+| 2 | | In the full room, select **Set up room standby** → **Studio** → **Check standby**. |
+| 3 | | Check the arrow points to Studio. Select **Start mirroring** to copy all channels. |
+| 4 | Wait for **Standby ready**. | Send a test message. Turn on **Follow takeover** to switch this device when Studio takes over. |
+
+Use the desktop connected to its own server for each approval, or use
+[the operator API](../reference/api.md). **Cancel approval** releases an
+empty room. If approval expires before setup finishes, allow the same source
+again. Once enrolled, both servers must be reachable for writes. A promoted
+standby stays the writer even if the old server returns.
+
+The servers generate the key and install one private configuration per home.
+Keep the hidden sibling directory `.station-project-room-<hash>` beside each
+home on persistent local storage. The server user needs permission to create
+it. Never share or move it with a copied home. Use the manual path below if
+you need an independent witness. Choose one setup method before enrolling.
+
+### How a write is confirmed
 
 ```mermaid
 sequenceDiagram
@@ -533,8 +558,7 @@ sequenceDiagram
    Project sharing off. Enable **Station Fleet** in Feature Previews on both.
    This path uses no third controller or external authority database.
 2. Use the same portable Project on both Stations. Check the portable `id`
-   in each Project's `manifest.json` and record the local `id` from each
-   `project.json`. Open the source room. Leave the target room **unopened
+   in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
    and empty**. Check the source has no linked files or unsettled Agent
    requests. All channels together must fit in a 1 MiB snapshot.
 3. On the target, issue a dedicated `home:transfer` pairing to the source.
@@ -544,7 +568,14 @@ sequenceDiagram
    this grant. Record both environment IDs from `/.well-known/station/v1`.
    Use a test pair with no other outbound credential for that target, since
    the peer store has one slot per Station.
-4. Generate a fresh UUID and a random 32-byte key for this pair. Store the
+
+For two Stations, [continue in the Project room](#start-from-the-project-room).
+The following alternative uses operator-managed files.
+
+### Manual enrollment
+
+1. Record each local `id` from its `project.json`.
+   Generate a fresh UUID and a random 32-byte key for this pair. Store the
    following JSON under a private, owner-only directory **outside both homes**
    on each server. Use mode `0700` for the directory and `0600` for the file.
    Replace each placeholder. Only `slug` can differ between copies. Never
@@ -567,7 +598,7 @@ sequenceDiagram
 }
 ```
 
-5. Set `STATION_PROJECT_ROOM_MIRROR` to the absolute path of that server's
+2. Set `STATION_PROJECT_ROOM_MIRROR` to the absolute path of that server's
    file. Restart the standby first and then the source. Each supports one
    configured Project. On each server, use its operator credential to read
    `GET /api/home-authority/project-rooms/status`. Wait for `ready` with
@@ -641,18 +672,20 @@ Sessions and credentials stay local. Accounts and actors retain their original i
 ### Follow a room on this device
 
 Save a direct sign-in to the standby and enable **Paired Station chats** on
-the source. If the Project slugs differ, set `targetSlug` in the source mirror
-configuration. Open the full room and select **Follow takeover**. While that
-room stays open, Station checks the saved destination every 15 seconds. It
+the source. Setup records the destination slug. For manual enrollment with
+different slugs, set `targetSlug` in the source file. Open the full room and
+select **Follow takeover**. While that room stays open, Station checks the saved destination every 15 seconds. It
 keeps the channel and thread when the verified copy becomes active. It pauses
 while you edit or a send is pending. Drafts and pending sends stay on their
-original Station. Select **Stop following** to cancel.
+original Station. Turn off **Follow takeover** to cancel.
 
-The control needs one unambiguous saved destination. If the original Station
-is already offline when you open the app, select the standby yourself and
+Use **Connect** to add the missing sign-in or **Manage stations** to resolve
+duplicate sign-ins. If the original Station is already offline when you open
+the app, select the standby yourself and
 check its status. There is no automatic switch back.
 
-The [HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
+The [setup tests](../../src-server/runtime/routes/__tests__/project-room-setup.test.ts),
+[HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
 and [process test](../../src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts)
 exercise isolated homes on loopback. They do not certify a two-machine
 installation or provide a general backup procedure.

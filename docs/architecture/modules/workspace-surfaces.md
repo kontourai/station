@@ -529,6 +529,15 @@ and host process identities. A copied database cannot establish a second writer.
 The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
 and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
+Without a manual file, the [room controls](../../../src-ui/src/views/project-page/RoomStandbySetup.tsx)
+use [operator setup](../../../src-server/runtime/routes/project-room-setup.ts).
+An empty destination reserves one existing transfer grant for five minutes.
+The source checks the portable identity and current peer before accepting
+a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
+and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
+A lost installation reply resumes by operation ID. Manual witness enrollment
+continues through the existing file reader.
+
 The target stages a validated snapshot before the source protects every
 channel. Once protected, the source requires a fresh grant per write.
 The [journal](../../../src-server/services/projects/project-room-mirror-journal.ts)

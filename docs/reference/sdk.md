@@ -1010,6 +1010,13 @@ requires an explicit `ApiRequestScope`; discovery also requires the local
 Project ID. These calls use the SDK's authenticated HTTP and fetch-SSE
 transport. They never select an ambient operator connection.
 
+For [personal standby setup](../guides/home-transfer-controller.md#start-from-the-project-room),
+`readRoomStandbySetup(scope, slug, projectId, signal)` returns the local phase
+or `null` when unavailable or refused. `changeRoomStandbySetup(scope, slug, projectId, action)`
+accepts `allow` or `cancel` on the standby and `check` or `start` on the source.
+Show the reviewed destination and obtain confirmation before using its ticket.
+After an uncertain response read status again before offering another action.
+
 Pass `true` as the last argument to
 `discoverProjectRoom(scope, slug, projectId, signal, channelId, true)` to ask
 for optional `continuity` metadata. An older server or a room without a

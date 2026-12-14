@@ -1726,6 +1726,25 @@ sequence. Clients supply no writer identity.
 Version 4 adds durable Project-wide writer fences. The optional
 [personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
 requires separate operator enrollment on both Stations and Station Fleet.
+
+With no manual mirror, use the operator credential or the desktop's current
+local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+returns available paired Stations or the current setup phase. POST to the same
+path using the local Project ID on that host.
+
+| Where | Body | Result |
+| --- | --- | --- |
+| Empty standby | `{"kind":"allow","deviceId":"…"}` | Reserve for the selected source for five minutes |
+| Empty standby | `{"kind":"cancel"}` | Release a pending approval |
+| Source | `{"kind":"check","peerId":"…"}` | Verify the partner and get an expiring review ticket |
+| Source | `{"kind":"start","ticket":"…"}` | Recheck the approved destination and start one-way mirroring |
+
+For a 409, check `room_standby_files` (linked files), `room_standby_capacity`
+(snapshot over 1 MiB) or `room_standby_conflict` (check pending Agent requests).
+Otherwise read the setup again. A refused or unsupported read
+can return 403 or 404. Setup never returns a credential or the mirror key.
+The paired `standby` and `mirror` exchanges are private server protocols.
+
 `GET /api/home-authority/project-rooms/status` returns the operator's local
 `slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
 null) and `lastAttemptFailed`. The paired mirror POST is a private replication
