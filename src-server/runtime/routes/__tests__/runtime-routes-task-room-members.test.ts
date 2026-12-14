@@ -1629,6 +1629,33 @@ test('two paired contributors publish and refine an approved agent answer throug
       }),
     ),
   ).toMatchObject({ thread: { state: 'resolved' } });
+  const selected = {
+    threadId: opened.thread.threadId,
+    ordinal: 1,
+    body: comment.body,
+  };
+  const requestReview = {
+    ...input,
+    operationId: 'review-zone',
+    prompt: 'Address the selected feedback.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [first] },
+    review: [selected],
+  };
+  expect(await read(alice, requests, post(requestReview))).toEqual({
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'not-sent',
+    reason: 'context',
+    expectedActorId: alice.principal.id,
+    projectId: f.project.id,
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    operationId: requestReview.operationId,
+    inputDigest: hash('sha256', canonicalJson(requestReview)),
+  });
+  expect(await read(alice, requests)).toMatchObject({
+    records: [{ operationId: input.operationId }],
+  });
   const reopened = await read(
     alice,
     thread,
@@ -1682,19 +1709,6 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
-  const selected = {
-    threadId: opened.thread.threadId,
-    ordinal: 1,
-    body: comment.body,
-  };
-  const requestReview = {
-    ...input,
-    operationId: 'review-zone',
-    prompt: 'Address the selected feedback.',
-    target: { kind: 'thread', thread: accepted.record.thread },
-    context: { ...input.context, results: [first] },
-    review: [selected],
-  };
   for (const candidate of [
     { ...requestReview, review: [{ ...selected, body: 'forged' }] },
     { ...requestReview, context: { ...input.context, results: [revised] } },
@@ -1759,6 +1773,20 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
     reference: revised,
     threads: [],
+  });
+  await read(
+    bob,
+    thread,
+    options(bob, {
+      kind: 'resolved',
+      operationId: 'after-publication',
+      reason: 'Time updated',
+    }),
+  );
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { state: 'placed' },
   });
   const delayed = await f.request(bob, review, options(bob));
   expect(delayed.status).toBe(200);

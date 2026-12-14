@@ -2059,8 +2059,11 @@ To send feedback, use `POST /api/tasks/:taskId/room/agent-requests/shared?share=
 with the existing thread, one exact answer, a new prompt and the optional
 [`review` selection](contracts.md#shared-answer-comments). Use the original
 Agent and model. Supply `expectedActorId` in the request body. Both previews
-must be on. Invalid selections and disabled review can return a generic 404
-on this route.
+must be on. Invalid selections and disabled review can return a generic 404.
+With current access, a new request whose selected events all match but
+include a resolved thread returns `not-sent` with reason `context` and the
+input digest. An exact retry of an accepted request still returns its receipt
+after resolution.
 
 An `accepted` response records the request. After publication, `GET /review`
 relative to the source answer adds `agentReplies` to each selected thread.

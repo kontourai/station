@@ -23,6 +23,7 @@ export type ReviewAgent = {
   modelId: string;
   brief: TaskRoomContextSnapshot;
   locked: boolean;
+  recovery?: { request: ReviewRequest; clear(): void };
   send(request: ReviewRequest): Promise<boolean>;
 };
 
@@ -58,20 +59,23 @@ export function GuestReviewSelection({
   close(): void;
 }) {
   const promptId = useId();
-  const [items, setItems] = useState<Choice[]>([]);
-  const [preview, setPreview] = useState(false);
-  const [prompt, setPrompt] = useState('');
+  const [items, setItems] = useState<Choice[]>(() => [
+    ...(agent.recovery?.request.review ?? []),
+  ]);
+  const [previewedBrief, setPreviewedBrief] = useState<string>();
+  const [prompt, setPrompt] = useState(agent.recovery?.request.prompt ?? '');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
   const mounted = useRef(false);
   const { guard, DiscardModal } = useUnsavedGuard(!!prompt.trim());
   const { brief } = agent;
+  const preview = previewedBrief === brief.digest;
   const selection = sharedReviewSelectionText(items);
   const valid = current(items, threads);
   const reset = useCallback(() => {
     setItems([]);
-    setPreview(false);
+    setPreviewedBrief(undefined);
     setMessage('Comments changed. Choose again.');
   }, []);
   useLayoutEffect(() => {
@@ -132,7 +136,7 @@ export function GuestReviewSelection({
               <Button
                 variant="ghost"
                 disabled={pending}
-                onClick={() => setPreview(false)}
+                onClick={() => setPreviewedBrief(undefined)}
               >
                 Back
               </Button>
@@ -153,7 +157,7 @@ export function GuestReviewSelection({
               <Button
                 variant="primary"
                 disabled={!selection || !valid}
-                onClick={() => setPreview(true)}
+                onClick={() => setPreviewedBrief(brief.digest)}
               >
                 Preview
               </Button>

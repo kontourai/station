@@ -16,7 +16,7 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import type { AgentService } from '../agents/agent-service.js';
 import { captureSharedTaskStanding } from '../identity/shared-task-standing.js';
-import { selectSharedAnswerReviewText } from './shared-answer-review-selection.js';
+import { inspectSharedAnswerReviewSelection } from './shared-answer-review-selection.js';
 import type { TaskReviewModule } from './task-review-module.js';
 import {
   reserveSharedTaskAgent,
@@ -314,11 +314,18 @@ export function sharedTaskRequester(
       const reviewCurrent = () =>
         !intent.review || sources.review?.current() === true;
       if (!reviewCurrent()) return;
-      if (intent.review && !requestById(operationId)) {
+      // The journal reads fresh context only after ruling out an accepted
+      // operation. A later resolution cannot invalidate an exact replay.
+      let invalidSelection = false;
+      const readBrief = async () => {
+        if (!intent.review) return sources.readBrief(request, taskId);
         const reference = intent.context.results[0];
         const authority = reference && resultAuthority(reference);
-        if (!sources.review || !reference || !authority) return;
-        const selected = await selectSharedAnswerReviewText(
+        if (!sources.review || !reference || !authority) {
+          invalidSelection = true;
+          return;
+        }
+        const selected = await inspectSharedAnswerReviewSelection(
           sources.review.module,
           {
             reference,
@@ -329,8 +336,10 @@ export function sharedTaskRequester(
           },
           intent.review,
         );
-        if (!selected || !reviewCurrent()) return;
-      }
+        invalidSelection = !selected;
+        if (selected?.kind !== 'open' || !reviewCurrent()) return;
+        return sources.readBrief(request, taskId);
+      };
       const accepted = await reserveSharedTaskAgent({
         access: sources.access,
         owners: sources.owners,
@@ -352,9 +361,10 @@ export function sharedTaskRequester(
           modelId,
           expectedActorId: actorId,
         },
-        readBrief: () => sources.readBrief(request, taskId),
+        readBrief,
         resultAuthority,
       });
+      if (invalidSelection || !reviewCurrent()) return;
       // Only the journal can distinguish a fresh refusal from a lost
       // acknowledgement. It checks for earlier acceptance under the same lock.
       if (

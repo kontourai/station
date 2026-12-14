@@ -66,12 +66,18 @@ review delivery.
 ### Send selected comments
 
 The [picker](../../src-ui/src/views/account/GuestReviewSelection.tsx) starts
-empty. It shows the original Agent and model, selected text, Brief and answer.
-A Contributor can include another person's feedback. The picker refreshes the
-threads before sending and clears stale selections. The server independently
-[checks every selection](../../src-server/services/projects/shared-answer-review-selection.ts)
-before a new reservation and again after placement. One mismatch blocks
-the whole set.
+empty for new feedback. It shows the original Agent and model, selected text,
+Brief and answer. A Contributor can include another person's feedback. The
+picker refreshes the threads before sending and clears stale selections.
+If the Brief changes, preview it again. When a retry confirms the request
+was never sent, the picker restores the instructions and still-valid selection
+on the same answer. A separate question draft stays intact.
+
+The journal checks for an accepted request before Station
+[checks the selection](../../src-server/services/projects/shared-answer-review-selection.ts)
+for a new reservation. Resolving a selected thread blocks a new send and
+preserves the receipt for an accepted request. Station checks the selection
+again after placement. One mismatch blocks the whole set.
 
 The [model request](../../src-server/services/projects/task-room-shared-inference.ts)
 includes the Brief, the selected answer once, new instructions and

@@ -52,12 +52,12 @@ const task = {
   projectId: shared.project.localProjectId,
 };
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-const brief = {
+const makeBrief = (documentRevision: string, text: string) => ({
   version: TASK_ROOM_CONTEXT_VERSION,
   title: 'Rollout',
   description: '',
-  text: 'Friday at 11',
-  documentRevision: 'v1',
+  text,
+  documentRevision,
   digest: hash(
     JSON.stringify([
       TASK_ROOM_CONTEXT_VERSION,
@@ -66,11 +66,12 @@ const brief = {
       task.taskCreatedAt,
       'Rollout',
       '',
-      'v1',
-      'Friday at 11',
+      documentRevision,
+      text,
     ]),
   ),
-};
+});
+const brief = makeBrief('v1', 'Friday at 11');
 const markdown =
   '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
 const thread = {
@@ -130,6 +131,7 @@ function mount({
   const violations: string[] = [];
   let session = principalId;
   let accepted: SharedWorkRecord | undefined;
+  let currentBrief = brief;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -189,7 +191,7 @@ function mount({
                 modelIds: availableModels,
               },
             ],
-            context: brief,
+            context: currentBrief,
           })
         : new Response(null, { status: 404 });
     if (path.endsWith('/agent-results/shared') && !granted)
@@ -244,7 +246,8 @@ function mount({
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
-        if (refuseRetry && commands.length === 2)
+        if (refuseRetry && commands.length === (loseAck ? 2 : 1)) {
+          if (command.review) currentBrief = makeBrief('v2', 'Friday at 12');
           return ok({
             version: TASK_ROOM_SHARED_WORK_VERSION,
             kind: 'not-sent',
@@ -254,9 +257,10 @@ function mount({
             operationId: command.operationId,
             inputDigest: await taskRoomModelOptionsDigest(command),
           });
+        }
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-          brief,
+          brief: currentBrief,
           results: command.context.results.map((reference) => ({
             reference,
             markdown,
@@ -893,6 +897,50 @@ test('explicit preview sends only checked events to the original agent and keeps
   ).toHaveProperty('value', 'Unposted draft');
   expect(result.violations).toEqual([]);
 });
+
+test.each([false, true])(
+  'a declined feedback request keeps its own instructions and requires another preview (lost reply: %s)',
+  async (loseAck) => {
+    const result = mount({
+      loseAck,
+      refuseRetry: true,
+      review: () => ok({ reference, threads: [discussion] }),
+    });
+    await openReview();
+    fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+    await chooseReply();
+    fireEvent.click(await button('Send feedback'));
+    if (loseAck) {
+      fireEvent.click(await button('Retry'));
+      await waitFor(() => expect(result.commands).toHaveLength(2));
+      expect(result.commands[1]).toEqual(result.commands[0]);
+    }
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Select feedback',
+    });
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Keep 11:00/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(await button('Preview'));
+    const prompt = await screen.findByRole('textbox', {
+      name: 'Instructions for agent',
+    });
+    expect(prompt).toHaveProperty('value', 'Reconcile the timeline.');
+    expect(screen.getByRole('dialog').textContent).toContain('Friday at 12');
+    fireEvent.click(await button('Send feedback'));
+    fireEvent.click(await button('Withdraw'));
+    await screen.findByText('Request withdrawn');
+    const updated = result.commands.at(-1);
+    expect(updated?.operationId).not.toBe(result.commands[0]?.operationId);
+    expect(updated).toMatchObject({
+      target: { kind: 'thread', thread },
+      context: { brief: { documentRevision: 'v2' }, results: [reference] },
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    });
+    expect(field()).toHaveProperty('value', 'Unrelated question');
+  },
+);
 
 test('preview names the selected revision and omits the original answer', async () => {
   const result = mount({

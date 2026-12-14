@@ -290,6 +290,10 @@ function AgentPanel({
   const [selection, setSelection] = useState<string>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
+  const [returnedFeedback, setReturnedFeedback] = useState<{
+    answer: string;
+    request: ReviewRequest;
+  }>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -435,12 +439,20 @@ function AgentPanel({
           (response.reason === 'context' || response.reason === 'capacity')
         ) {
           if (pending?.intent.operationId === intent.operationId) {
-            setDraft(intent.prompt);
             const [answer] = intent.context.results;
-            if (answer) {
-              const key = keyOf(answer);
-              setSelection(key);
-              setRefine(key);
+            if (intent.review) {
+              if (answer)
+                setReturnedFeedback({
+                  answer: keyOf(answer),
+                  request: { prompt: intent.prompt, review: intent.review },
+                });
+            } else {
+              setDraft(intent.prompt);
+              if (answer) {
+                const key = keyOf(answer);
+                setSelection(key);
+                setRefine(key);
+              }
             }
           }
           setPending(undefined);
@@ -600,7 +612,19 @@ function AgentPanel({
                 text={answer.data}
                 editor={editor}
                 agent={
-                  originalModel && { ...originalModel, brief, locked, send }
+                  originalModel && {
+                    ...originalModel,
+                    brief,
+                    locked,
+                    send,
+                    recovery:
+                      returnedFeedback && returnedFeedback.answer === selection
+                        ? {
+                            request: returnedFeedback.request,
+                            clear: () => setReturnedFeedback(undefined),
+                          }
+                        : undefined,
+                  }
                 }
                 locate={({ reference, agentId, requesterId }) => {
                   const key = keyOf(reference);

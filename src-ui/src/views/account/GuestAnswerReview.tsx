@@ -368,13 +368,9 @@ export function GuestAnswerReview({
           )}
         </section>
       )}
-      {choosing && agent && open && (
+      {agent && open && (choosing || (agent.recovery && threads)) && (
         <GuestReviewSelection
-          key={JSON.stringify([
-            agent.key,
-            agent.brief.digest,
-            agent.brief.documentRevision,
-          ])}
+          key={agent.key}
           agent={agent}
           principalId={principalId}
           threads={threads ?? []}
@@ -383,7 +379,10 @@ export function GuestAnswerReview({
             const checked = await reviews.refetch();
             return checked.isSuccess ? checked.data : undefined;
           }}
-          close={() => setChoosing(false)}
+          close={() => {
+            agent.recovery?.clear();
+            setChoosing(false);
+          }}
         />
       )}
     </>
