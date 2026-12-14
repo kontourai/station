@@ -119,8 +119,11 @@ export interface PeerCredentialStoreOptions {
 type PeerCredentialMutationAuthorizer = () => boolean;
 
 export class PeerDestinationExistsError extends Error {
+  static readonly publicMessage =
+    'A connection to this Station is already saved. Review its access in Other Stations.';
+
   constructor() {
-    super('This Station already has a saved task connection.');
+    super(PeerDestinationExistsError.publicMessage);
   }
 }
 

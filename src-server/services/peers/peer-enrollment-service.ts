@@ -492,7 +492,7 @@ export class PeerEnrollmentService {
       state.view.error =
         self === input.environmentId
           ? 'This is the sending Station. Choose a different Station.'
-          : 'A task connection to this Station is already saved. Review it in Other Stations.';
+          : PeerDestinationExistsError.publicMessage;
       this.#save(state, true);
       return { ...state.view };
     }
@@ -658,7 +658,7 @@ export class PeerEnrollmentService {
     return this.#finish(
       state,
       'failed',
-      'Another task connection was saved first. We kept it. Check the new request on the receiving Station and revoke any unused grant.',
+      'We kept the connection that was saved first. Check the new request on the receiving Station and revoke any unused grant.',
     );
   }
 

@@ -435,7 +435,8 @@ work. In **Stations you can open**, expand the destination’s saved direct
 address and choose **Connect for tasks**. Check the direction and the
 address before continuing. Station checks that the saved identity still
 matches. This shortcut leaves your device pairing alone. If the sender
-already has a connection, choose **Review task connection** instead.
+already has a connection, choose **Review task access** to see what it
+allows. A connection saved for room mirroring alone cannot send tasks.
 
 For a tunnel or broker address that only this device can use, open **Other
 Stations → Connect for tasks** and enter an address the sender can reach.

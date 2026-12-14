@@ -1276,7 +1276,7 @@ describe('Connect Station grant composition', () => {
       ...pending,
       status: 'failed',
       error:
-        'A task connection to this Station is already saved. Review it in Other Stations.',
+        'A connection to this Station is already saved. Review its access in Other Stations.',
     };
     wire.start.mockResolvedValue(result);
     wire.get.mockResolvedValue(result);

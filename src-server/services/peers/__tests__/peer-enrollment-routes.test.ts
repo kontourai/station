@@ -769,17 +769,18 @@ describe('server-owned peer enrollment through Station routes', () => {
     expect(h.store.list()).toEqual([]);
   });
 
-  test('new task setup preserves an existing connection even through a second address', async () => {
+  test('task setup preserves a transfer-only connection at a second address without claiming task access', async () => {
     const h = await stations();
     const original = await h.store.upsert({
       environmentId: h.input.environmentId,
       apiBase: 'https://studio.example.test',
       credential: 'existing-fixture-grant',
-      scope: 'orchestration:read',
+      scope: 'home:transfer',
     });
     const result = (await readEnrollment(await h.start())).data;
     expect(result.status).toBe('failed');
     expect(result.error).toContain('already saved');
+    expect(result.error).not.toMatch(/task connection/i);
     expect((await readEnrollment(await h.start())).data).toEqual(result);
     expect(h.pairing.listRequests()).toEqual([]);
     expect(h.store.list()).toEqual([original]);
@@ -807,6 +808,7 @@ describe('server-owned peer enrollment through Station routes', () => {
     const result = (await readEnrollment(await h.complete())).data;
     expect(result.status).toBe('failed');
     expect(result.error).toContain('revoke any unused grant');
+    expect(result.error).not.toMatch(/task connection/i);
     expect((await readEnrollment(await h.complete())).data).toEqual(result);
     expect(h.store.get(h.input.environmentId)?.credential).toBe(
       'concurrent-fixture-grant',

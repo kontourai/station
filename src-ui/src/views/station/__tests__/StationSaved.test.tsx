@@ -249,13 +249,13 @@ describe('task setup from an already saved Station', () => {
     { environmentId: 'notes-env', apiBase: 'https://other.test' },
     { environmentId: 'another', apiBase: 'https://notes.example.test' },
   ])(
-    'offers review for an existing task connection at the same identity or address (%j)',
+    'offers review for an existing connection at the same identity or address (%j)',
     (peer) => {
       state.peers = [peer];
       renderSaved();
       expect(
         screen
-          .getByRole('link', { name: 'Review task connection' })
+          .getByRole('link', { name: 'Review task access' })
           .getAttribute('href'),
       ).toBe('/station/other-stations');
       expect(screen.queryByRole('button')).toBeNull();

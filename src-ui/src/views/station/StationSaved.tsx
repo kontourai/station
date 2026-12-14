@@ -132,7 +132,7 @@ export function StationSaved() {
           )
             return (
               <InlineLink to={stationSectionPath('stations')}>
-                Review task connection
+                Review task access
               </InlineLink>
             );
           return (
