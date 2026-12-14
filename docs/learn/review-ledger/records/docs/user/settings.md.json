@@ -44,6 +44,14 @@
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "config/feature-previews/work-follow-up.json",
+
+    "src-server/services/projects/work-follow-up.ts",
+
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
 
     "tests/task-review.spec.ts",
@@ -184,15 +192,7 @@
 
     "src-ui/src/contexts/station-history.ts",
 
-    "src-ui/src/components/header/NavigationHistoryControls.tsx",
-
-    "src-server/services/pull-requests/github-feedback-observation.ts",
-
-    "src-server/runtime/routes/runtime-work-follow-up.ts",
-
-    "config/feature-previews/work-follow-up.json",
-
-    "src-server/services/projects/work-follow-up.ts"
+    "src-ui/src/components/header/NavigationHistoryControls.tsx"
   ],
 
   "checks": [

@@ -106,6 +106,12 @@
 
     "src-ui/src/views/ProjectPage.tsx",
 
+    "src-ui/src/views/work-follow-up/WorkFollowUp.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkDetail.tsx",
+
+    "tests/work-follow-up.spec.ts",
+
     "src-ui/src/views/ScheduleView.css",
 
     "src-ui/src/views/learning-review/LearningSourceAction.tsx",
@@ -346,13 +352,7 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
-
-    "src-ui/src/views/work-follow-up/WorkFollowUp.tsx",
-
-    "src-ui/src/views/work-follow-up/WorkDetail.tsx",
-
-    "tests/work-follow-up.spec.ts"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
   ],
 
   "checks": [
