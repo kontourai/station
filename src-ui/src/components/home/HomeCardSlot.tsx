@@ -11,6 +11,7 @@ import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
 import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { UsageSharingPrompt } from '../UsageSharingPrompt';
 import {
   USAGE_TELEMETRY_SNOOZE_DURATION_MS,
@@ -190,7 +191,7 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
           <LazyBoundary
             load={loadCodexPromptImportDialog}
             surface={{ id: 'codex-import', label: 'Codex prompt import' }}
-            pending={<p role="status">Loading Codex prompts…</p>}
+            pending={<SkeletonBlock label="Loading Codex prompts" />}
             componentProps={{
               open: true,
               existingSkillNames: existing,
