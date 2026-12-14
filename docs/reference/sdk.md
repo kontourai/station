@@ -648,6 +648,13 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
+
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
 
