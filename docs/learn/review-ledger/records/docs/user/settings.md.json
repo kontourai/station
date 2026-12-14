@@ -188,7 +188,9 @@
 
     "src-ui/src/views/station/ConversationMcpSetup.tsx",
 
-    "packages/cli/src/commands/conversation-mcp.ts"
+    "packages/cli/src/commands/conversation-mcp.ts",
+
+    "src-ui/src/views/station/ConversationMcpAccess.tsx"
   ],
 
   "checks": [
