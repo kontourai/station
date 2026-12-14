@@ -4999,11 +4999,16 @@ statement or complete provider-wide usage. See [measurement coverage](../guides/
 ### Read Usage Receipts and Rollups
 
 `GET /api/analytics/usage-rollup` reads authorized canonical observations, with
-an exact 7-, 14-, or 30-day Station-observation window. `days` defaults to 14;
+an exact 7-, 14-, or 30-day Station-observation window. The window includes
+both dates in UTC. `days` defaults to 14 and
 `from` and `to` can supply the exact window. `groupBy` accepts `provider`,
 `model`, `station`, `conversation`, `task`, `project`, `day`, `connection`, or
-`modelConnection`. `pageSize` accepts 1–100;
-`cursor` advances the receipt drilldown without changing the aggregate.
+`modelConnection`. `pageSize` accepts 1–100.
+The cursor advances the receipt drilldown without changing the aggregate.
+Pass the opaque `nextCursor` as `cursor` with the same filters and dates until
+the response omits it. A page can be short or empty while a Station still has
+observations to check. Use `drilldown=0` to skip the receipt page and return
+totals and coverage without a continuation.
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
 
