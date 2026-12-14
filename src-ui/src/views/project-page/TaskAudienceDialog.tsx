@@ -100,7 +100,6 @@ export default function TaskAudienceDialog({
   return (
     <Dialog
       title="Review audience"
-      subtitle={title}
       closeLabel="Close audience review"
       onClose={() => {
         if (!pending) close();
@@ -117,6 +116,9 @@ export default function TaskAudienceDialog({
       }
     >
       <div className="content-stack">
+        <div className="task-audience__title">
+          <bdi>{title}</bdi>
+        </div>
         <div className="task-audience__row">
           <PeopleGlyph />
           <div>

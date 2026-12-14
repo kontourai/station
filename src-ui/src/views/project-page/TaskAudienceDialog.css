@@ -1,3 +1,9 @@
+.task-audience__title {
+  overflow-wrap: anywhere;
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-medium);
+}
+
 .task-audience__row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
