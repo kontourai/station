@@ -82,8 +82,6 @@
 
     "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
 
-    "src-ui/src/components/skill-experiences/SkillQuestionContext.ts",
-
     "src-ui/src/components/skill-experiences/skill-experiences.css",
 
     "src-ui/src/components/skill-experiences/__tests__/SkillQuestions.browser.test.tsx",
@@ -98,7 +96,11 @@
 
     "src-ui/src/__tests__/InputRequestCard.test.tsx",
 
-    "src-ui/src/__tests__/RichExperiencePane.test.tsx"
+    "src-ui/src/__tests__/RichExperiencePane.test.tsx",
+
+    "src-ui/src/components/chat/ChatInteractionContexts.ts",
+
+    "src-ui/src/components/skill-experiences/useGuidedQuestion.ts"
   ],
 
   "checks": [
