@@ -1,0 +1,15 @@
+{
+  "revision": "5d06681d1ca331076c14ae714cbc5ed2e6bfa42f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Reviewed the merged sharing caller after restoring the default button style for Review in the app dialog. The label, synchronous browser activation, native requester custody, permissions and restart checks are unchanged. Button cap and 138 focused tests passed. This is not installed-app evidence.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the merged sharing caller after restoring the default button style for Review in the app dialog. The label, synchronous browser activation, native requester custody, permissions and restart checks are unchanged. Button cap and 138 focused tests passed. This is not installed-app evidence.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the merged sharing caller after restoring the default button style for Review in the app dialog. The label, synchronous browser activation, native requester custody, permissions and restart checks are unchanged. Button cap and 138 focused tests passed. This is not installed-app evidence.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the merged sharing caller after restoring the default button style for Review in the app dialog. The label, synchronous browser activation, native requester custody, permissions and restart checks are unchanged. Button cap and 138 focused tests passed. This is not installed-app evidence.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the merged sharing caller after restoring the default button style for Review in the app dialog. The label, synchronous browser activation, native requester custody, permissions and restart checks are unchanged. Button cap and 138 focused tests passed. This is not installed-app evidence.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]}
+  ]
+}
