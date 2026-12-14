@@ -10,6 +10,7 @@ import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-
 import { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { createTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   composeLearningReviewRuntime,
@@ -208,8 +209,39 @@ test('real owner activation contributes the exact revision after restart; retire
       };
     },
   });
-  const ref = (await restarted.forTask(laterTask, 'person:member'))
-    ?.contributions[0];
+  const briefs = createTaskBriefSource({
+    learningContext: restarted.forTask,
+    readTask: f.options.readTask,
+    memory: f.memory,
+    readDocument: async () => ({
+      kind: 'available',
+      revision: '1',
+      text: 'Why was this decision made?',
+    }),
+    listTaskSessions: () => [],
+    readBinding: () => ({
+      projectId: laterTask.projectId,
+      taskId: laterTask.id,
+    }),
+    ownerOf: () => 'person:member',
+    workItemObserver: {
+      observeWorkItem: async () => {
+        throw new Error('No linked item');
+      },
+    },
+  });
+  const dispatch = () =>
+    briefs.forDispatch(laterTask, 'fresh-session', 'person:member');
+  const { brief } = await dispatch();
+  expect(brief.text).toContain('Attach immutable source references.');
+  expect(brief.text).not.toContain(prepared.body);
+  const checkPlacement = () =>
+    briefs.assertMandatoryContextCurrent(
+      'fresh-session',
+      brief.mandatoryContextDigest,
+    );
+  await checkPlacement();
+  const ref = brief.learningContributions[0];
   if (!ref) throw new Error('Later Task has no citation');
   const open = (revision = ref.revision, projectId = scope.id) =>
     app.request(
@@ -250,6 +282,10 @@ test('real owner activation contributes the exact revision after restart; retire
   const queued = await open();
   f.options.mayReadTask = (id) => id !== source.taskId;
   await expect(queued.text()).rejects.toThrow(/authorization ended/);
+  await expect(checkPlacement()).rejects.toMatchObject({
+    name: 'TaskContextAdmissionError',
+  });
+  expect((await dispatch()).brief.text).not.toContain('Attach immutable');
   expect(await (await open()).json()).toEqual({
     success: true,
     data: { projectId: scope.id, lessons: [] },
@@ -270,6 +306,10 @@ test('real owner activation contributes the exact revision after restart; retire
     (await restarted.forTask(laterTask, 'person:operator'))?.text,
   ).not.toContain('Attach immutable');
   await expect(pending.text()).rejects.toThrow(/authorization ended/);
+  await expect(checkPlacement()).rejects.toMatchObject({
+    name: 'TaskContextAdmissionError',
+  });
+  expect((await dispatch()).brief.learningContributions).toEqual([]);
   expect(await (await open()).json()).toEqual({
     success: true,
     data: { projectId: scope.id, lessons: [] },
