@@ -15,6 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Toggle } from '../../components/Toggle';
@@ -388,42 +389,47 @@ function FollowControl({
         }
         badge={manual ? moveBadges[status] : badges[status]}
         action={
-          <div className="room-follow__actions">
-            {(!profile || status === 'disconnected') && (
-              <Button
-                size="sm"
-                aria-haspopup="dialog"
-                onClick={() =>
-                  openConnectionsModal(
-                    status === 'missing'
-                      ? {
-                          mode: 'connect-station',
-                          deviceSelected: true,
-                          peerSelected: false,
-                        }
-                      : { mode: 'list' },
-                  )
-                }
-              >
-                {status === 'missing' ? 'Connect' : 'Manage stations'}
-              </Button>
-            )}
-            {profile && (
-              <label htmlFor={toggleId} className="room-follow__switch">
-                {followLabel}
-                <Toggle
-                  id={toggleId}
-                  checked={follow}
-                  label={followLabel}
-                  disabled={status === 'switching'}
-                  onChange={(checked) => {
-                    setPhase('checking');
-                    setFollow(checked);
-                  }}
-                />
-              </label>
-            )}
-          </div>
+          <ActionRow
+            overflowLabel="Room connection actions"
+            secondary={
+              (!profile || status === 'disconnected') && (
+                <Button
+                  size="sm"
+                  aria-haspopup="dialog"
+                  onClick={() =>
+                    openConnectionsModal(
+                      status === 'missing'
+                        ? {
+                            mode: 'connect-station',
+                            deviceSelected: true,
+                            peerSelected: false,
+                          }
+                        : { mode: 'list' },
+                    )
+                  }
+                >
+                  {status === 'missing' ? 'Connect' : 'Manage stations'}
+                </Button>
+              )
+            }
+            primary={
+              profile && (
+                <label htmlFor={toggleId} className="room-follow__switch">
+                  {followLabel}
+                  <Toggle
+                    id={toggleId}
+                    checked={follow}
+                    label={followLabel}
+                    disabled={status === 'switching'}
+                    onChange={(checked) => {
+                      setPhase('checking');
+                      setFollow(checked);
+                    }}
+                  />
+                </label>
+              )
+            }
+          />
         }
       />
     </section>

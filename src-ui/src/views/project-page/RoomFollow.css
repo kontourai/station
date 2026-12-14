@@ -1,6 +1,5 @@
 .room-follow {
   flex: none;
-  container-type: inline-size;
   padding: var(--k-space-2) var(--k-space-4);
   border-bottom: var(--k-border-thin) solid var(--k-line);
   background: var(--k-panel);
@@ -11,12 +10,7 @@
   display: none;
 }
 
-.room-standby--source + .room-follow--manual .status-summary__action {
-  flex-basis: auto;
-}
-
 .room-follow__route,
-.room-follow__actions,
 .room-follow__switch {
   display: flex;
   align-items: center;
@@ -38,32 +32,12 @@
   margin-inline-start: auto;
 }
 
-.room-follow__actions {
-  flex-wrap: wrap;
+.room-follow .action-row {
+  justify-content: flex-end;
   font-size: var(--k-text-sm);
 }
 
 .room-follow__switch {
   cursor: pointer;
-  min-height: var(--k-space-5);
-}
-
-@container (max-width: 32rem) {
-  .room-follow .status-summary__identity {
-    flex-basis: 8rem;
-  }
-
-  .room-follow .status-summary__action {
-    flex-basis: 100%;
-  }
-
-  .room-follow__actions {
-    justify-content: flex-end;
-  }
-}
-
-@media (max-width: 40rem), (pointer: coarse) {
-  .room-follow__switch {
-    min-height: 44px;
-  }
+  min-height: var(--touch-target-min, var(--k-space-5));
 }

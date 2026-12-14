@@ -11,7 +11,7 @@
 }
 
 .room-standby .disclosure-toggle {
-  min-height: var(--k-space-6);
+  min-height: var(--touch-target-min, var(--k-space-6));
 }
 
 .room-standby__options {
@@ -21,6 +21,7 @@
 
 .room-standby .button {
   justify-self: start;
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
 }
 
 .room-standby__sync {
@@ -39,11 +40,4 @@
 
 .room-standby__route > [aria-hidden] {
   color: var(--k-action);
-}
-
-@media (pointer: coarse), (max-width: 40rem) {
-  .room-standby .button,
-  .room-standby .disclosure-toggle {
-    min-height: 44px;
-  }
 }
