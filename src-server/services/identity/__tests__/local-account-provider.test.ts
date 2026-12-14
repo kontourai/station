@@ -1983,7 +1983,7 @@ test('the requester can reopen a lost acknowledgement and withdraw only the exac
   ).toBeUndefined();
   expect(bridge).not.toHaveBeenCalled();
   const accepted = await sender.submit(input);
-  if (!accepted) throw Error('Expected a waiting request');
+  if (accepted?.kind !== 'accepted') throw Error('Expected a waiting request');
   expect(accepted).toMatchObject({
     kind: 'accepted',
     replayed: false,
@@ -2170,7 +2170,7 @@ test('two approved accounts refine a published answer without adopting the other
     prompt: 'First private request',
   } as const;
   const first = await a.submit(input);
-  if (!first) throw Error('Missing first request');
+  if (first?.kind !== 'accepted') throw Error('Missing first request');
   expect(b.list()?.records).toEqual([]);
   expect(
     await b.withdraw(input.operationId, {
@@ -2219,7 +2219,10 @@ test('two approved accounts refine a published answer without adopting the other
     target: { kind: 'thread', thread: first.record.thread },
     context: { ...input.context, results: [original] },
   });
-  expect(retry?.record.requesterId).toBe(other.id);
+  expect(retry).toMatchObject({
+    kind: 'accepted',
+    record: { requesterId: other.id },
+  });
   await drive();
   expect(send).toHaveBeenCalledTimes(2);
   const secondBody = String(send.mock.calls[1]![1]?.body);

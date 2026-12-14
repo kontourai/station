@@ -1,0 +1,7 @@
+{
+  "revision": "a3810de58404467e20a8c1cf8bb82fc52c12915c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed source-size:ratchet and --update against the CLI and new Git-backed fixtures. The section now specifies the inherited ceiling for a new file, the ambiguity rule for oversized functions, the enforced base flag, and which baseline edits remedy each diagnostic. The source baseline stays advisory pending the owner-timed refresh.","inputs":["docs/guides/testing.md","scripts/source-size-ratchet.mjs"]}
+  ]
+}

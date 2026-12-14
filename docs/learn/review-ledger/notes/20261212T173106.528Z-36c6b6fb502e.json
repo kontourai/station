@@ -1,0 +1,29 @@
+{
+  "revision": "81b527b08e52ef6d7c8128113da76285c8c13ec1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the existing palette key legend after moving it to an optional chunk. Its command names and keyboard routing remain the same when the palette opens.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the existing palette key legend after moving it to an optional chunk. Its command names and keyboard routing remain the same when the palette opens.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the existing palette key legend after moving it to an optional chunk. Its command names and keyboard routing remain the same when the palette opens.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the existing palette key legend after moving it to an optional chunk. Its command names and keyboard routing remain the same when the palette opens.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed how the constrained dock reserves the closed failure banner and how the draft wrapper can shrink to keep the full Send target in view.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the browser fixture against the full Send hit area, including its lower edge, at the intermediate dock heights.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the browser fixture against the full Send hit area, including its lower edge, at the intermediate dock heights.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

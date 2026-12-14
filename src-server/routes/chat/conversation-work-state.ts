@@ -8,7 +8,23 @@ import {
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import type { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 
-const change = z.object({ settled: z.boolean() }).strict();
+const change = z.union([
+  z.object({ settled: z.boolean() }).strict(),
+  z
+    .object({
+      snoozeUntil: z
+        .number()
+        .int()
+        .refine((until) => {
+          const now = Date.now();
+          return until > now && until <= now + 30 * 86_400_000;
+        })
+        .nullable(),
+      expectedRevision: z.number().int().nonnegative().safe(),
+      snapshot: z.number().int().nonnegative().safe(),
+    })
+    .strict(),
+]);
 const hiding = z.object({ hidden: z.boolean() }).strict();
 /**
  * Preview-only personal inbox resolution; every write rechecks conversation
@@ -23,7 +39,14 @@ const hiding = z.object({ hidden: z.boolean() }).strict();
 export function createConversationWorkStateRoutes(deps: {
   store: Pick<
     ConversationWorkStateStore,
-    'read' | 'set' | 'readHidden' | 'setHidden' | 'readAutoSettled'
+    | 'read'
+    | 'set'
+    | 'readSnoozes'
+    | 'snoozeSnapshot'
+    | 'setSnooze'
+    | 'readHidden'
+    | 'setHidden'
+    | 'readAutoSettled'
   >;
   preview: FeaturePreviewSelector;
   authorityFor(request: Request): SessionReadAuthority;
@@ -87,6 +110,8 @@ export function createConversationWorkStateRoutes(deps: {
       data: {
         settled: deps.store.read(key),
         hidden: deps.store.readHidden(key),
+        snoozes: deps.store.readSnoozes(key),
+        snoozeSnapshot: deps.store.snoozeSnapshot(),
         ...(deps.autoSettled?.()
           ? { autoSettled: deps.store.readAutoSettled(key) }
           : {}),
@@ -109,7 +134,7 @@ export function createConversationWorkStateRoutes(deps: {
     const parsed = change.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success)
       return c.json(
-        { success: false, error: 'settled must be a boolean' },
+        { success: false, error: 'Invalid settlement or snooze change' },
         400,
       );
     if (!(await deps.canRead(id, deps.authorityFor(c.req.raw))))
@@ -119,7 +144,22 @@ export function createConversationWorkStateRoutes(deps: {
         { success: false, error: 'Request authority expired' },
         403,
       );
-    deps.store.set(key, id, parsed.data.settled, new Date().toISOString());
+    if ('snoozeUntil' in parsed.data) {
+      if (
+        !deps.store.setSnooze(
+          key,
+          id,
+          parsed.data.snoozeUntil,
+          parsed.data.expectedRevision,
+          parsed.data.snapshot,
+        )
+      )
+        return c.json(
+          { success: false, error: 'Snooze changed on Station' },
+          409,
+        );
+    } else
+      deps.store.set(key, id, parsed.data.settled, new Date().toISOString());
     return c.json({ success: true });
   });
   app.put('/:id/inbox-hidden', async (c) => {

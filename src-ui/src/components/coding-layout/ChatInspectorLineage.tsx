@@ -6,7 +6,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../Button';
-import { foldTranscriptChildren } from '../chat/transcript-child-work';
+import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 
 export function useChatInspectorLineage(

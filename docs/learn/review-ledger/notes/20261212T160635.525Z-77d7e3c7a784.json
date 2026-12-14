@@ -1,0 +1,7 @@
+{
+  "revision": "62aafaaec924dcd341df92f9aa8d37f74d9cc42e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the fresh-reader transcript from Station conversation activity through history projection and tool group and row outcomes. An exact open turn uses per-call running IDs, while absent evidence for a call in that turn displays Outcome unknown. Verified reply signature defaults and optional device fields in their owner. Source review only; live provider and screen checks are separate.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ToolCallBatch.tsx","src-ui/src/components/chat/tool-call-groups.ts","src-ui/src/components/chat/tool-call-labels.ts"]}
+  ]
+}

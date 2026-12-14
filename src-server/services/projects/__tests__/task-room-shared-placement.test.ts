@@ -67,6 +67,11 @@ async function reserve(
     computeDigest: 'provider',
     ...overrides,
   };
+  const task = {
+    projectId: target.projectId,
+    taskId: target.taskId,
+    taskCreatedAt: target.taskCreatedAt,
+  };
   const brief = createTaskRoomContext(task, {
     title: 'Task',
     description: '',
@@ -242,6 +247,41 @@ test('a follow-up holds through uncertain dispatch, freezes only the eventual pu
       inferenceDigest: placed.inferenceDigest,
     }),
   ).toMatchObject({ ...placed, kind: 'dispatch' });
+});
+
+test('a full Project leaves room for another Project, then withdrawal releases only unused space', async () => {
+  const file = freshFile();
+  const first = await reserve(file, 'one');
+  for (const operation of ['two', 'three', 'four', 'five'])
+    await reserve(file, operation);
+  await expect(reserve(file, 'six', 'bob')).rejects.toMatchObject({
+    receipt: { kind: 'refused', reason: 'capacity' },
+  });
+  for (const operation of ['one', 'two', 'three', 'four', 'five'])
+    await reserve(file, operation, 'bob', {
+      ...thread,
+      projectId: 'other-project',
+      taskId: 'other-task',
+    });
+  await expect(
+    reserve(file, 'third', 'bob', {
+      ...thread,
+      projectId: 'third-project',
+      taskId: 'third-task',
+    }),
+  ).rejects.toMatchObject({ receipt: { kind: 'refused', reason: 'capacity' } });
+  expect(await first.advance({ kind: 'withdraw', actorId: 'alice' })).toEqual({
+    kind: 'withdrawn',
+  });
+  await reserve(file, 'six', 'bob');
+  expect(await first.replay()).toMatchObject({
+    replayed: true,
+    state: 'withdrawn',
+  });
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  stored.shared[1].inferenceSpace = null;
+  await writeFile(file, JSON.stringify(stored));
+  expect(await first.replay()).toEqual({ kind: 'unconfirmed' });
 });
 
 test('withdrawal requires the current author and exact key and can only win before placement', async () => {

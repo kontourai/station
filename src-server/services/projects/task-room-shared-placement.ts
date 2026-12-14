@@ -204,7 +204,8 @@ export function restoreSharedTurn<B extends SharedReservationBinding>(
   const originalDigest = digest(original);
   if (row.originalDigest !== originalDigest) return;
   const turn: RetainedSharedTurn<B> = { original, originalDigest };
-  if (row.inferenceSpace !== INFERENCE_SPACE) {
+  const released = row.inferenceSpace === null;
+  if (!released && row.inferenceSpace !== INFERENCE_SPACE) {
     const parsed = inference.safeParse(row.inferenceSpace);
     if (!parsed.success || !fits(parsed.data, INFERENCE_SPACE)) return;
     const { history, dispatched } = parsed.data;
@@ -240,6 +241,7 @@ export function restoreSharedTurn<B extends SharedReservationBinding>(
       return;
     turn.disposition = disposition;
   }
+  if (released && !turn.disposition) return;
   return turn;
 }
 
@@ -321,7 +323,10 @@ export async function advanceSharedTurn<B extends SharedReservationBinding>(
   ): SharedTransition<SharedAdvanceOutcome<B>> => {
     const terminalSpace = terminalState(originalDigest, placed, next);
     if (!fits(terminalSpace, TERMINAL_SPACE)) return denied('input');
-    return change(terminalOutcome(next), { terminalSpace });
+    return change(terminalOutcome(next), {
+      terminalSpace,
+      ...(placed ? {} : { inferenceSpace: null }),
+    });
   };
   if (action.kind === 'settle' || action.kind === 'dispatch') {
     if (!placed || action.inferenceDigest !== placed.inferenceDigest)

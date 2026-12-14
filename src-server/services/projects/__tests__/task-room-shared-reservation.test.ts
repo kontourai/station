@@ -438,7 +438,7 @@ test('honors the shared and personal journal caps and counts the full UTF-8 sele
     );
   expect(await submit()).toMatchObject({ kind: 'recorded' });
   const store = JSON.parse(await readFile(file, 'utf8'));
-  const records = Array.from({ length: 255 }, (_, index) => ({
+  const records = Array.from({ length: 254 }, (_, index) => ({
     ...store.records[0],
     operationId: String(index),
     sessionId: `task:${randomUUID()}`,
@@ -451,7 +451,11 @@ test('honors the shared and personal journal caps and counts the full UTF-8 sele
     kind: 'refused',
     reason: 'capacity',
   });
-  expect(await submit()).toEqual({ kind: 'refused', reason: 'capacity' });
+  expect(await submit()).toMatchObject({ kind: 'recorded' });
+  expect(await work.reserveShared(request('bob'))).toEqual({
+    kind: 'refused',
+    reason: 'capacity',
+  });
   expect(await work.reserveShared(request())).toMatchObject({
     kind: 'reserved',
     replayed: true,

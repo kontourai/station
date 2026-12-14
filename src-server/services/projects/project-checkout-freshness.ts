@@ -284,8 +284,10 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
   // case-insensitive file system finds it whatever the folder's case). It
   // exits 1 for a missing ref; a missing object (a damaged repository) is
   // another failure, `unreadable` rather than an absent upstream.
+  let upstreamCommit: string;
   try {
     await git(['show-ref', '--verify', '--quiet', upstreamRef]);
+    upstreamCommit = await git(['rev-parse', '--verify', upstreamRef]);
   } catch (error) {
     if (exitCode(error) === 1)
       return { kind: 'unknown', reason: 'no-upstream' };
@@ -293,7 +295,12 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
   }
 
   const [ahead, behind] = (
-    await git(['rev-list', '--left-right', '--count', `HEAD...${upstreamRef}`])
+    await git([
+      'rev-list',
+      '--left-right',
+      '--count',
+      `HEAD...${upstreamCommit}`,
+    ])
   )
     .split(/\s+/)
     .map((value) => Number.parseInt(value, 10));
@@ -309,7 +316,7 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
         'rev-list',
         '--first-parent',
         '--count',
-        `HEAD..${upstreamRef}`,
+        `HEAD..${upstreamCommit}`,
       ]),
       10,
     );
@@ -321,7 +328,7 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
           '--first-parent',
           `--skip=${landed - 1}`,
           '--format=%cI',
-          `HEAD..${upstreamRef}`,
+          `HEAD..${upstreamCommit}`,
         ]),
       );
       if (Number.isFinite(committed)) behindSince = committed;
@@ -345,6 +352,7 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
     facts: {
       branch,
       upstream: upstreamRef.replace(/^refs\/(?:remotes|heads)\//, ''),
+      upstreamCommit,
       behind,
       ahead,
       ...(behindSince !== undefined

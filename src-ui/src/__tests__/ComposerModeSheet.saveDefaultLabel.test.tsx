@@ -82,3 +82,17 @@ test.each([
     interactiveApprovalModes: { [id]: 'never' },
   });
 });
+
+test('shows the mode guidance and cautions before selecting Full access', () => {
+  renderSheet('codex');
+  expect(
+    screen.getByText('Mode · what the agent may do without asking'),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('radio', { name: /^Full access Caution/ }),
+  ).toBeTruthy();
+  expect(screen.getByText('New chats start from')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Settings › Permissions and safety' }),
+  ).toBeTruthy();
+});

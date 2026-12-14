@@ -425,56 +425,6 @@
     color var(--motion-base) var(--ease-standard);
 }
 
-.workflow-plan-panel__runtime-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--accent-primary);
-  flex-shrink: 0;
-}
-
-/* Liveness: pulse the dot while the runtime is actively working. */
-.workflow-plan-panel__runtime-dot--live {
-  position: relative;
-  animation: workflow-runtime-dot-breathe var(--motion-status-pulse)
-    var(--ease-out) infinite;
-}
-
-.workflow-plan-panel__runtime-dot--live::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: currentColor;
-  border-radius: inherit;
-  pointer-events: none;
-  animation: workflow-runtime-pulse var(--motion-status-pulse) var(--ease-out)
-    infinite;
-}
-
-@keyframes workflow-runtime-dot-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 0.75;
-  }
-}
-
-@keyframes workflow-runtime-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.3;
-  }
-  70%,
-  100% {
-    transform: scale(2.75);
-    opacity: 0;
-  }
-}
-
-/* Tone accents so the state pill reads at a glance. currentcolor drives the
-   dot's pulse ring, so set color on the dot per tone. */
 .workflow-plan-panel__runtime-state--live {
   border-color: color-mix(
     in srgb,
@@ -482,9 +432,8 @@
     var(--border-primary)
   );
 }
-.workflow-plan-panel__runtime-state--live .workflow-plan-panel__runtime-dot {
-  background: var(--accent-primary);
-  color: var(--accent-primary);
+.workflow-plan-panel__runtime-state--live .live-status-glyph {
+  color: var(--k-active);
 }
 
 .workflow-plan-panel__runtime-state--attention {
@@ -494,19 +443,11 @@
     var(--border-primary)
   );
 }
-.workflow-plan-panel__runtime-state--attention
-  .workflow-plan-panel__runtime-dot {
-  background: var(--warning-text);
-  color: var(--warning-text);
+.workflow-plan-panel__runtime-state--attention .live-status-glyph {
+  color: var(--accent-primary);
 }
 
-/* archive#3050 fixed `--color-warning` in the rule above; `--color-success` is
-   the same orphan in the same runtime-state family one rule below, so it is
-   swept with it. Leaving it would repeat station#1246 exactly — that defect
-   shipped because station#1168's search was scoped to the `--error-` prefix
-   and stopped one rule short of its own mirror. */
-.workflow-plan-panel__runtime-state--idle .workflow-plan-panel__runtime-dot {
-  background: var(--k-text-muted);
+.workflow-plan-panel__runtime-state--idle .live-status-glyph {
   color: var(--k-text-muted);
 }
 

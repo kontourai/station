@@ -43,7 +43,10 @@ marker namespace, so only Station mints one. A marker never splits a turn: one t
 during a turn is held until the turn closes and follows its single answer row,
 so the turn keeps its canonical id and answer eligibility. Consecutive Claude
 task notices can share a provider turn before any reply or tool activity. Their
-markers appear immediately. The projection also uses these marker labels when
+markers appear immediately. A person prompt can displace an empty provider
+turn. That closure adds no assistant row. Replay also ignores a late terminal
+when a contiguous history window shows an older empty provider turn being
+displaced. The projection uses these marker labels when
 it encounters a notice stored as prompt text by an older Claude import. One table
 entry binds and renders a tuple. The label never comes from the engine payload.
 Claude task registry/settled

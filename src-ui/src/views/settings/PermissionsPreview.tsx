@@ -3,7 +3,7 @@ import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { startApprovalControl } from '../../components/chat-start/StartApprovalSummary';
 import { InfoTip } from '../../components/InfoTip';
@@ -36,6 +36,7 @@ export function PermissionsPreview({
   agents: readonly AgentData[];
   stationDefault?: ApprovalMode;
 }) {
+  const id = useId();
   const [projectSlug, setProject] = useState('');
   const [agentSlug, setAgent] = useState('');
   const [engineId, setEngine] = useState('');
@@ -83,8 +84,8 @@ export function PermissionsPreview({
   const reasonBySource: Record<typeof resolved.source, string> = {
     'session override': 'you chose it in this chat.',
     'agent default': `the ${agent?.name} agent sets it.`,
-    'project default': `the ${project?.name} project sets it.`,
-    'project last used': `it was last used in the ${project?.name} project.`,
+    'project default': `the ${project?.name} Project sets it.`,
+    'project last used': `it was last used in the ${project?.name} Project.`,
     'project unavailable': '',
     'account default':
       accountEngine &&
@@ -115,65 +116,80 @@ export function PermissionsPreview({
         </InfoTip>
       </h4>
       <div className="permissions-settings__choices">
-        <span>A new chat in</span>
-        <Select
-          aria-label="Preview project"
-          value={project?.slug ?? ''}
-          onChange={(event) => setProject(event.target.value)}
-        >
-          <option value="">Without a project</option>
-          {projects.map(({ slug, name }) => (
-            <option value={slug} key={slug}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Preview agent"
-          value={agent?.slug ?? ''}
-          onChange={(event) => setAgent(event.target.value)}
-        >
-          <option value="">Without an agent</option>
-          {agents.map(({ slug, name }) => (
-            <option value={slug} key={slug}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        {!agent && (
+        <label htmlFor={`${id}-project`}>
+          Project
           <Select
-            aria-label="Preview engine"
-            value={selectedEngine?.id ?? ''}
-            onChange={(event) => setEngine(event.target.value)}
+            id={`${id}-project`}
+            aria-label="Preview project"
+            value={project?.slug ?? ''}
+            onChange={(event) => setProject(event.target.value)}
           >
-            <option value="">Choose engine</option>
-            {engines.data?.map(({ id, name }) => (
-              <option value={id} key={id}>
-                {name || engineDisplayLabel(id)}
+            <option value="">Without a project</option>
+            {projects.map(({ slug, name }) => (
+              <option value={slug} key={slug}>
+                {name}
               </option>
             ))}
           </Select>
+        </label>
+        <label htmlFor={`${id}-agent`}>
+          Agent
+          <Select
+            id={`${id}-agent`}
+            aria-label="Preview agent"
+            value={agent?.slug ?? ''}
+            onChange={(event) => setAgent(event.target.value)}
+          >
+            <option value="">Without an agent</option>
+            {agents.map(({ slug, name }) => (
+              <option value={slug} key={slug}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </label>
+        {!agent && (
+          <label htmlFor={`${id}-engine`}>
+            Engine
+            <Select
+              id={`${id}-engine`}
+              aria-label="Preview engine"
+              value={selectedEngine?.id ?? ''}
+              onChange={(event) => setEngine(event.target.value)}
+            >
+              <option value="">Choose engine</option>
+              {engines.data?.map(({ id, name }) => (
+                <option value={id} key={id}>
+                  {name || engineDisplayLabel(id)}
+                </option>
+              ))}
+            </Select>
+          </label>
         )}
         {supported && (
-          <Select
-            aria-label="Preview chat mode"
-            value={chatMode ?? ''}
-            onChange={(event) => {
-              const value = event.target.value;
-              setChatMode(isApprovalMode(value) ? value : undefined);
-            }}
-          >
-            <option value="">Use saved mode</option>
-            {APPROVAL_MODE_OPTIONS.map(({ value, label }) => (
-              <option
-                value={value}
-                disabled={managed.aboveCeiling(value)}
-                key={value}
-              >
-                {label}
-              </option>
-            ))}
-          </Select>
+          <label htmlFor={`${id}-chat-mode`}>
+            Chat mode
+            <Select
+              id={`${id}-chat-mode`}
+              aria-label="Preview chat mode"
+              value={chatMode ?? ''}
+              onChange={(event) => {
+                const value = event.target.value;
+                setChatMode(isApprovalMode(value) ? value : undefined);
+              }}
+            >
+              <option value="">Use saved mode</option>
+              {APPROVAL_MODE_OPTIONS.map(({ value, label }) => (
+                <option
+                  value={value}
+                  disabled={managed.aboveCeiling(value)}
+                  key={value}
+                >
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </label>
         )}
       </div>
       {engines.isError || acp.isError || account.status === 'error' ? (
@@ -207,11 +223,11 @@ export function PermissionsPreview({
         />
       ) : agent || selectedEngine ? (
         <output>
-          would start in <strong>{approvalModeLabel(requestedMode)}</strong>,{' '}
-          because {reason}
+          A new chat would start in{' '}
+          <strong>{approvalModeLabel(requestedMode)}</strong>, because {reason}
         </output>
       ) : (
-        <p>Choose an Agent or engine to see the mode.</p>
+        <p>Choose an agent or engine to see the mode.</p>
       )}
     </div>
   );

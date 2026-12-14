@@ -11,6 +11,8 @@ import {
   toggleInboxPin,
 } from '../../utils/inbox-pin-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import type { WorkFacts } from '../../views/home/work-facts';
+import { useChangeWorkSnooze } from '../chat-dock/useWorkSnoozes';
 import { inboxRowCopyTargets } from './inbox-row-actions';
 
 const subscribeDisabled = () => () => {};
@@ -31,7 +33,11 @@ export function useInboxPins() {
   return { enabled, namespace, pins };
 }
 
-export function useInboxRowIdentityActions(item: HomeWorkItem) {
+export function useInboxRowIdentityActions(
+  item: HomeWorkItem,
+  facts?: WorkFacts,
+) {
+  const changeSnooze = useChangeWorkSnooze();
   const { enabled, namespace, pins } = useInboxPins();
   const pinned = isInboxPinned(item, pins);
   const copy = useInboxRowCopy();
@@ -42,7 +48,9 @@ export function useInboxRowIdentityActions(item: HomeWorkItem) {
       key: 'pin',
       label: pinned ? 'Unpin' : 'Pin to top',
       onSelect: () => {
-        if (enabled) toggleInboxPin(item, namespace);
+        if (!enabled) return;
+        if (!pinned) changeSnooze(item, null, facts);
+        toggleInboxPin(item, namespace);
       },
     },
     copyActions: enabled ? copy(item) : [],

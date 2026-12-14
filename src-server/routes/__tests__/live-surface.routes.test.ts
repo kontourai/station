@@ -49,7 +49,7 @@ function harness(
     dispatchTimeoutMs?: number;
     routes?: Pick<
       LiveSurfaceRouteOptions,
-      'now' | 'viewRecheckWaitMs' | 'viewBusyGraceMs'
+      'now' | 'viewRecheckWaitMs' | 'viewBusyGraceMs' | 'agentActionsEnabled'
     >;
   } = {},
 ) {
@@ -174,6 +174,34 @@ const click = (x: number, y: number) => [
 ];
 
 describe('live surface routes through runtime authentication', () => {
+  test.each(['1', '2'])(
+    'agent action negotiation version %s retains legacy payloads',
+    async (version) => {
+      const h = harness({ routes: { agentActionsEnabled: () => true } });
+      h.registry
+        .get(SURFACE)!
+        .hub.publishAgentActivity({ generation: 0, kind: 'key' });
+      const response = await h.request(
+        `${base}/frames?agentActions=${version}`,
+        'operator',
+      );
+      expect(response.status).toBe(200);
+      const reader = recordReader(response);
+      try {
+        const record = await reader.next();
+        if (record?.kind !== 'state') throw new Error('Expected a state');
+        if (version === '2')
+          expect(record.state.agentActivity?.events).toMatchObject([
+            { kind: 'key' },
+          ]);
+        else expect(record.state).not.toHaveProperty('agentActivity');
+      } finally {
+        await reader.cancel();
+        await h.registry.dispose();
+      }
+    },
+  );
+
   test('with no producer registered every route is an inert typed 404', async () => {
     const h = harness({ register: false });
     for (const [path, body] of [

@@ -65,12 +65,13 @@ function expression(
 }
 
 describe('version PR credential boundary', () => {
-  test('excludes only the two generated ledger paths and retains deliberate publication', () => {
+  test('excludes the generated ledger paths and retains deliberate publication', () => {
     expect(workflow.on.push).toEqual({
       branches: ['main'],
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(Object.hasOwn(workflow.on, 'workflow_dispatch')).toBe(true);
@@ -81,6 +82,15 @@ describe('version PR credential boundary', () => {
     [['docs/reference/deploy-ledger.md'], false],
     [
       ['docs/reference/deploy-ledger.json', 'docs/reference/deploy-ledger.md'],
+      false,
+    ],
+    [['docs/user/whats-new.md'], false],
+    [
+      [
+        'docs/reference/deploy-ledger.json',
+        'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
+      ],
       false,
     ],
     [['docs/reference/deploy-ledger.json', 'packages/sdk/src/index.ts'], true],

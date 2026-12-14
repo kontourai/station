@@ -40,6 +40,8 @@
 
     "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
 
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
     "src-server/routes/projects/shared-task-presence.ts",
 
     "src-server/routes/projects/__tests__/shared-task-presence.test.ts",

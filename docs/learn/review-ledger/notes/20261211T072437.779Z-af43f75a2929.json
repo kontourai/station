@@ -1,0 +1,17 @@
+{
+  "revision": "83ef96ee7940e85d00851592d280cadec3eb26c1",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Verified the formatter-only change to the confirmed empty Projects row. The wording, props, sidebar layout and behavior remain as reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

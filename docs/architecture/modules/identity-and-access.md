@@ -315,12 +315,15 @@ the operator contract and the remaining account/member delivery boundaries.
 `local-account-oidc.ts` reads bounded operator configuration and secret references. The
 local account provider composes pinned Better Auth verification and server-controlled
 invitation state with the private session/administration owners. The descriptor, SDK and
-account entry view expose configured browser choices alongside passwords. A failed or
-mismatched discovery response disables the external choice. A stalled discovery request
-can instead delay all account startup; optional OIDC has no independent Station-owned
-discovery deadline. The HTTP issuer fixture in `local-account-oidc.test.ts` exercises
-identity and callback failures. It does not qualify a production issuer or Windows
-custody.
+account entry view expose configured browser choices alongside passwords.
+
+The [Better Auth patch](../../../patches/better-auth-1.7.15.patch) runs startup
+discovery in parallel with a five-second abort signal per issuer. Station
+records availability once at startup. A timeout, failed lookup or issuer
+mismatch disables that choice until restart. Keep the patch until upstream
+bounds startup discovery and the [HTTP issuer tests](../../../src-server/services/identity/__tests__/local-account-oidc.test.ts)
+pass without it. These tests cover cancellation, password fallback and verified
+callbacks. They do not qualify a production issuer or Windows custody.
 
 ## VirtualApplicationIngress
 

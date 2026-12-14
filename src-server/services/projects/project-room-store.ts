@@ -39,6 +39,10 @@ import {
   parseProjectRoomNote,
 } from '@kontourai/station-contracts/project-room-browser';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import {
+  PROJECT_ROOM_WRITERS,
+  recordRoomCommit,
+} from './project-room-writer.js';
 
 export class ProjectRoomRefusal extends Error {
   constructor(
@@ -49,6 +53,7 @@ export class ProjectRoomRefusal extends Error {
       | 'invalid'
       | 'duplicate'
       | 'archived'
+      | 'writer_unavailable'
       /** Only a message's own person author may edit or delete it. */
       | 'forbidden'
       /** The room's file store cannot prove its references (#4852). */
@@ -196,9 +201,10 @@ function storedRoom(row: Row): ProjectRoomIdentity {
  * its `#general` channel and keeps its room id, so its messages, note and
  * Agent requests stay where they are. 2 adds message activity (#4796, #4797,
  * #4812): reactions, superseding edit and delete records, the attachment
- * links of messages, and a per-room activity counter. No stored row changes.
+ * links of messages, and a per-room activity counter. 3 fences writers and
+ * counts all commits without changing existing message sequences or receipts.
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 /** Version 2's tables. Each is new, so the step has no data to transform. */
 const MESSAGE_ACTIVITY_TABLES = `CREATE TABLE IF NOT EXISTS project_room_revisions (room_id TEXT NOT NULL, message_id TEXT NOT NULL, revision INTEGER NOT NULL, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(message_id, revision), UNIQUE(room_id, author, intent_id)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_reactions (room_id TEXT NOT NULL, message_id TEXT NOT NULL, emoji TEXT NOT NULL, author TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(message_id, emoji, author)) STRICT;
@@ -262,8 +268,15 @@ export class ProjectRoomStore {
       .prepare(`SELECT
       (SELECT COALESCE(MAX(seq),0) FROM project_room_messages WHERE room_id=?) AS seq,
       (SELECT record FROM project_room_notes WHERE room_id=?) AS note,
-      (SELECT revision FROM project_room_activity WHERE room_id=?) AS activity`)
-      .get(roomId, roomId, roomId)!;
+      (SELECT revision FROM project_room_activity WHERE room_id=?) AS activity,
+      epoch, revision FROM project_room_writers WHERE room_id=?`)
+      .get(roomId, roomId, roomId, roomId);
+    if (
+      !row ||
+      !Number.isSafeInteger(row.epoch) ||
+      !Number.isSafeInteger(row.revision)
+    )
+      throw new ProjectRoomRefusal('writer_unavailable');
     return {
       roomId,
       lastSeq: Number(row.seq),
@@ -271,6 +284,8 @@ export class ProjectRoomStore {
         ? parseProjectRoomNote(JSON.parse(String(row.note))).revision
         : 0,
       activity: Number(row.activity ?? 0),
+      epoch: Number(row.epoch),
+      revision: Number(row.revision),
     };
   }
   private pendingRoom: string | undefined;
@@ -300,7 +315,7 @@ export class ProjectRoomStore {
     this.transaction(() => {
       // Re-read under the lock: a newer Station may have upgraded the file
       // since the first read, and writing our version would downgrade it.
-      this.schemaVersion();
+      const previousVersion = this.schemaVersion();
       this.db.exec(`CREATE TABLE IF NOT EXISTS project_rooms (scope_key TEXT PRIMARY KEY, room_id TEXT NOT NULL UNIQUE, record TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_messages (room_id TEXT NOT NULL, seq INTEGER NOT NULL, message_id TEXT NOT NULL UNIQUE, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(room_id, seq), UNIQUE(room_id, author, intent_id)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_notes (room_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
@@ -308,6 +323,11 @@ export class ProjectRoomStore {
       CREATE TABLE IF NOT EXISTS project_room_channels (room_id TEXT PRIMARY KEY, scope_key TEXT NOT NULL, name TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(scope_key, name)) STRICT;`);
       // Version 2.
       this.db.exec(MESSAGE_ACTIVITY_TABLES);
+      if (previousVersion < 3) {
+        this.db.exec(PROJECT_ROOM_WRITERS);
+        this.db.exec(`INSERT INTO project_room_writers(room_id,epoch,revision)
+          SELECT room_id,0,0 FROM project_room_channels`);
+      }
       // Every open, not only from version 0: a room an older Station created
       // after a downgrade is adopted on the next upgrade.
       for (const row of this.pending()) {
@@ -361,12 +381,19 @@ export class ProjectRoomStore {
         channel.name,
         JSON.stringify(channel),
       );
+    this.db
+      .prepare(
+        'INSERT INTO project_room_writers(room_id,epoch,revision) VALUES (?,0,0)',
+      )
+      .run(channel.channelId);
   }
   private transaction<T>(run: () => T, readOnly = false): T {
     this.db.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
     let result: T;
     try {
       result = run();
+      if (this.pendingRoom && !recordRoomCommit(this.db, this.pendingRoom))
+        throw new ProjectRoomRefusal('writer_unavailable');
       this.db.exec('COMMIT');
     } catch (error) {
       this.pendingRoom = undefined;
@@ -549,6 +576,7 @@ export class ProjectRoomStore {
       };
       assertSynchronousCurrent(assertCurrent);
       this.insertChannel(channel);
+      this.pendingRoom = channel.channelId;
       return this.publicChannel(channel, defaultRoomId);
     });
   }
@@ -588,6 +616,7 @@ export class ProjectRoomStore {
           'UPDATE project_room_channels SET name=?, record=? WHERE room_id=? AND scope_key=?',
         )
         .run(next.name, JSON.stringify(next), next.channelId, key(scope));
+      this.pendingRoom = next.channelId;
       return this.publicChannel(next, defaultRoomId);
     });
   }
@@ -612,6 +641,7 @@ export class ProjectRoomStore {
         scope: { ...scope },
         name: PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
       });
+      this.pendingRoom = room.roomId;
       return room;
     });
   }
@@ -1426,7 +1456,11 @@ export class ProjectRoomStore {
         if (existing.payload !== payload)
           throw new ProjectRoomRefusal('conflict');
         assertSynchronousCurrent(assertCurrent);
-        return this.storedRequest(existing);
+        const request = this.storedRequest(existing);
+        // An incomplete reservation can still lead to a preparation, private
+        // capture and launch. Only the writer may resume those effects.
+        if (request.state === 'reserved') this.pendingRoom = roomId;
+        return request;
       }
       if (value.replyTo) this.message(roomId, value.replyTo);
       if (
@@ -1477,6 +1511,20 @@ export class ProjectRoomStore {
       .get(this.room(scope, channelId).roomId, requestId);
     if (!row) throw new ProjectRoomRefusal('not_found');
     return this.storedRequest(row);
+  }
+  /** Claim the room before writing a failure or routing an Agent answer
+   * outside this database. Only process death can displace this writer. */
+  admitAgentResult(
+    scope: ProjectMembershipScope,
+    id: string,
+    assertCurrent: ProjectRoomAssertCurrent,
+    channelId?: string,
+  ) {
+    this.transaction(() => {
+      const request = this.getRequest(scope, id, channelId);
+      assertSynchronousCurrent(assertCurrent);
+      this.pendingRoom = request.roomId;
+    });
   }
   private transition(
     scope: ProjectMembershipScope,

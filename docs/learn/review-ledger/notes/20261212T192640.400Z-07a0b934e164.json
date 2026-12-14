@@ -1,0 +1,27 @@
+{
+  "revision": "7c507707bdc8f02fdd290c5c84cd0b47fbff6a02",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the bounded Claude history page delta against citing architecture, history, configuration and placement claims. The marker follows the adjacent provider start across a page boundary while retaining its original event data. The Session API describes the condition. Other cited persistence, authorization and API claims are unaffected.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

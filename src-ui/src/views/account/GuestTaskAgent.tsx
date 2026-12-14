@@ -30,6 +30,7 @@ import {
 } from 'react';
 import { Button } from '../../components/Button';
 import { MessageGlyph, SparkleGlyph } from '../../components/icons/Glyph';
+import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -219,11 +220,11 @@ function GuestAgentEntry({
         </fieldset>
       )}
       {lost && (
-        <div className="guest-agent__row">
+        <div className="guest-agent__row guest-agent__actions">
           <p role="status">Agent requests are unavailable.</p>
           {enabled && (
             <Button variant="ghost" onClick={() => setLost(false)}>
-              Check agent access
+              Check access
             </Button>
           )}
         </div>
@@ -287,6 +288,7 @@ function AgentPanel({
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  const fieldId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState('');
   const { DiscardModal } = useUnsavedGuard(!!draft.trim());
@@ -407,6 +409,29 @@ function AgentPanel({
         command(apiBase, task, intent, options),
       );
       if (response.kind === 'not-sent') {
+        // A local preflight failure cannot resolve a previous lost reply.
+        if (
+          action === 'send' &&
+          (response.reason === 'context' || response.reason === 'capacity')
+        ) {
+          if (pending?.intent.operationId === intent.operationId) {
+            setDraft(intent.prompt);
+            const [answer] = intent.context.results;
+            if (answer) {
+              const key = keyOf(answer);
+              setSelection(key);
+              setRefine(key);
+            }
+          }
+          setPending(undefined);
+          setNotice(
+            response.reason === 'context'
+              ? 'Review the latest Brief and answers before sending again.'
+              : 'Request limit reached. Try a shorter question or ask the host.',
+          );
+          recheck();
+          return;
+        }
         setNotice(
           action === 'withdraw'
             ? 'Check the request. It may have started.'
@@ -502,7 +527,7 @@ function AgentPanel({
         </details>
         {publications.isError && (
           <Button onClick={() => void publications.refetch()}>
-            Retry shared answers
+            Retry answers
           </Button>
         )}
         {!!answers.length && (
@@ -517,7 +542,7 @@ function AgentPanel({
                   onClick={() => {
                     if (key !== selection) {
                       setSelection(key);
-                      setRefine(undefined);
+                      if (!draft.trim()) setRefine(undefined);
                     }
                   }}
                 >
@@ -536,16 +561,14 @@ function AgentPanel({
                 <Button
                   variant="ghost"
                   tone="link"
-                  disabled={locked}
+                  disabled={locked || (!!refine && !refining)}
                   onClick={() => {
                     if (!refining) setModel(originalModel.key);
                     setRefine(refining ? undefined : selection);
                     field.current?.focus();
                   }}
                 >
-                  {refining
-                    ? 'Remove answer from request'
-                    : 'Refine this answer'}
+                  {refining ? 'Detach answer' : 'Refine'}
                 </Button>
               ) : (
                 <p role="status">The original agent or model is unavailable.</p>
@@ -557,9 +580,10 @@ function AgentPanel({
             <SkeletonBlock label="Opening answer" />
           ))}
         {refine && !refining && (
-          <Button onClick={() => setRefine(undefined)}>
-            Remove unavailable answer
-          </Button>
+          <div className="guest-agent__row guest-agent__actions">
+            <p role="status">Return to the attached answer or detach it.</p>
+            <Button onClick={() => setRefine(undefined)}>Detach</Button>
+          </div>
         )}
         <GuestPendingRequests
           id={id}
@@ -571,7 +595,7 @@ function AgentPanel({
           read={read}
         />
         {pending && (
-          <div className="guest-agent__row">
+          <div className="guest-agent__row guest-agent__actions">
             <StatusChip role="status" running={!terminal(state)}>
               {state
                 ? states[state]
@@ -585,7 +609,7 @@ function AgentPanel({
                 onClick={() => void status.refetch()}
                 disabled={busy || status.isFetching}
               >
-                Check request
+                Check status
               </Button>
             )}
             {recoveryAction && (
@@ -593,41 +617,37 @@ function AgentPanel({
                 disabled={busy}
                 onClick={() => void dispatch(pending.intent, recoveryAction)}
               >
-                {recoveryAction === 'withdraw'
-                  ? 'Withdraw request'
-                  : 'Retry same request'}
+                {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
               </Button>
             )}
           </div>
         )}
         {!locked && (
-          <>
-            <label>
-              {refining ? 'Refine the selected answer' : 'Ask about this Task'}
-              <textarea
-                ref={field}
-                aria-label="Ask about this Task"
-                placeholder={
-                  refining
-                    ? 'What should change?'
-                    : 'What would you like to know?'
-                }
-                rows={3}
-                maxLength={12000}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            </label>
-            <Button
-              variant="primary"
-              onClick={send}
-              disabled={
-                !draft.trim() || !selectedModel || (!!refine && !refining)
-              }
-            >
-              Send to agent
-            </Button>
-          </>
+          <RoomComposer
+            id={fieldId}
+            textareaRef={field}
+            label="Ask about this Task"
+            placeholder={
+              refining ? 'What should change?' : 'Ask about this Task…'
+            }
+            above={
+              refining &&
+              source && (
+                <StatusChip>
+                  Refining answer {answers.indexOf(source) + 1}
+                </StatusChip>
+              )
+            }
+            value={draft}
+            onValueChange={setDraft}
+            onSend={() => void send()}
+            canSend={
+              !!draft.trim() && !!selectedModel && (!refine || !!refining)
+            }
+            sendOnEnter={false}
+            sendLabel="Send to agent"
+            inputProps={{ maxLength: 12000 }}
+          />
         )}
         {busy && <p role="status">Sending…</p>}
         {notice && <p role="status">{notice}</p>}

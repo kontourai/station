@@ -1,0 +1,7 @@
+{
+  "revision": "31ddba873376a8824dc548ab13c5c23b91092981",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Traced the existing device- and authority-scoped warning store through the checkout warning and Settings Notifications. In an isolated Station, hid the stale checkout, found it listed under Hidden warnings, then fetched a new upstream commit and observed the warning return. Browser evidence for this checkout journey only.","inputs":["docs/user/settings.md","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/project-settings/ProjectCheckoutFreshnessNotice.tsx"]}
+  ]
+}

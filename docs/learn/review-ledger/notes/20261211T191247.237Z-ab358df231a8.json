@@ -1,0 +1,7 @@
+{
+  "revision": "ace8768052061e7cd4432fc9beb136b298e93595",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"The same authenticated availability assertions read the HTTP response envelope directly; the documented isolation policy is unchanged.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]}
+  ]
+}

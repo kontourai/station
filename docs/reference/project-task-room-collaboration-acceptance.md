@@ -182,7 +182,7 @@ settings and checks the saved audience, connection and model.
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
 | Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
-| Second person refines | **Refine this answer** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
+| Second person refines | **Refine** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
 | Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
 
 Report the model, host, actual browser locations, assistance, revision and

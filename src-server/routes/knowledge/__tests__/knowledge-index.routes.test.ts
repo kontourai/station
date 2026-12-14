@@ -16,6 +16,10 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { SqliteVecIndexProvider } from '../../../knowledge-index/sqlite-vec-index-provider.js';
+import {
+  createMarkdownFolderDescriptor,
+  markdownFolderIdentity,
+} from '../../../knowledge-store/adapters/markdown-folder.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { guardProjectResponse } from '../../../services/projects/project-response-guard.js';
 import { createKnowledgeIndexRoutes } from '../knowledge-index-routes.js';
@@ -161,6 +165,268 @@ describe('knowledge-index routes', () => {
       expect(getEmbedder).not.toHaveBeenCalled();
     },
   );
+
+  test('direct search pins the registration, ranks current records and bypasses the embedding connection', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    const root = await actual.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Notes',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await actual.adapterFor(root.id);
+    const note = {
+      type: 'raw' as const,
+      category: 'notes',
+      provenance: { agent: 'writer' },
+      title: 'Other',
+      body: 'Release-check',
+    };
+    await adapter.create({
+      ...note,
+      id: 'prior',
+      expires_at: '2020-01-01T00:00:00Z',
+    });
+    await adapter.create({ ...note, id: 'related' });
+    await adapter.create({
+      ...note,
+      id: 'release-check',
+      body: 'A different string',
+    });
+    let enabled = false;
+    const getEmbedder = vi.fn(() => embedder);
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      getEmbedder,
+      scopedRecallEnabled: () => enabled,
+    });
+    const search = (registrationId = root.registrationId) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          rootIds: [root.id],
+          query: 'RELEASE-CHECK',
+          localRegistrationId: registrationId,
+        }),
+      });
+    expect((await search()).status).toBe(404);
+    enabled = true;
+    expect((await search('changed')).status).toBe(409);
+    const result = await search();
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({
+      index: { mode: 'local' },
+      data: [{ recordId: 'release-check' }, { recordId: 'related' }],
+    });
+    expect(getEmbedder).not.toHaveBeenCalled();
+  });
+
+  test('live folder search stays local, combines with authorized indexed hits and reports unreadable files', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    let enabled = true;
+    actual.registerAdapter(
+      createMarkdownFolderDescriptor(dataDir, () => enabled),
+    );
+    const path = join(storeDir, 'manuals');
+    mkdirSync(path);
+    writeFileSync(join(path, 'Guide.md'), 'Private copy of release steps');
+    writeFileSync(join(path, 'Binary.md'), Buffer.from([0xff]));
+    const folder = await actual.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'markdown-folder',
+      storeRoot: path,
+      displayName: 'Guides',
+      folderIdentity: await markdownFolderIdentity(path),
+    });
+    const kit = await actual.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'kit-default-store',
+      storeRoot: join(storeDir, 'kit'),
+      displayName: 'Kit',
+    });
+    await (await actual.adapterFor(kit.id)).create({
+      type: 'raw',
+      title: 'Checklist',
+      body: 'release steps',
+      category: 'notes',
+      provenance: { agent: 'fixture' },
+    });
+    let allowed = true;
+    let connected = true;
+    const embed = vi.spyOn(embedder, 'embed');
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      scopedRecallEnabled: () => enabled,
+      mayReadHitRoot: (_, root) => allowed || root.id !== folder.id,
+      guardReadResponse: (_, roots, response) =>
+        guardProjectResponse(
+          response,
+          async () => allowed || !roots.some((root) => root.id === folder.id),
+        ),
+      getEmbedder: () => (connected ? embedder : null),
+    });
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+    const search = (options = {}) =>
+      post('/index/search', { query: 'release steps', ...options });
+    const only = { rootIds: [folder.id] };
+    expect((await post('/index/rebuild', { rootId: folder.id })).status).toBe(
+      400,
+    );
+    expect(
+      (await search({ ...only, indexedRegistrationId: folder.registrationId }))
+        .status,
+    ).toBe(400);
+    expect(await (await search(only)).json()).toMatchObject({
+      data: [{ rootId: folder.id, title: 'Guide.md' }],
+      index: { mode: 'local', incompleteRoots: [folder.id] },
+    });
+    enabled = false;
+    expect(await (await search(only)).json()).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect(
+      (await search({ ...only, localRegistrationId: folder.registrationId }))
+        .status,
+    ).toBe(404);
+    expect(embed).not.toHaveBeenCalled();
+    enabled = true;
+    expect(await (await post('/index/rebuild', {})).json()).toMatchObject({
+      data: { roots: [{ rootId: kit.id, status: 'ok' }] },
+    });
+    expect(embed.mock.calls).toEqual([[['release steps']]]);
+    const mixed = await search();
+    expect(await mixed.json()).toMatchObject({
+      data: [{ rootId: folder.id }, { rootId: kit.id }],
+      index: { incompleteRoots: [folder.id] },
+    });
+    expect(await (await search({ topK: 1 })).json()).toMatchObject({
+      data: [{ rootId: folder.id }],
+    });
+    expect(
+      await (await search({ filter: { type: 'raw' } })).json(),
+    ).toMatchObject({
+      data: [{ rootId: kit.id }],
+      index: { skippedRoots: [folder.id] },
+    });
+    const held = await search();
+    allowed = false;
+    await expect(held.text()).rejects.toThrow(/authorization/);
+    expect(await (await search()).json()).toEqual({
+      success: true,
+      data: [expect.objectContaining({ rootId: kit.id })],
+      index: { staleRoots: [], staleRecords: 0, scanLimitReached: false },
+    });
+    allowed = true;
+    rmSync(path, { recursive: true });
+    expect((await search(only)).status).toBe(503);
+    for (const withModel of [true, false]) {
+      connected = withModel;
+      expect(await (await search()).json()).toMatchObject({
+        data: [{ rootId: kit.id }],
+        index: { skippedRoots: [folder.id] },
+      });
+    }
+  });
+
+  test('a pinned index query checks the selected source before embedding and returns the same current hits as agent search', async () => {
+    const root = await store.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Manuals',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await store.adapterFor(root.id);
+    const note = {
+      type: 'raw' as const,
+      category: 'notes',
+      provenance: { agent: 'writer' },
+      title: 'Rollback',
+      body: 'Verify staging',
+    };
+    await adapter.create({ ...note, id: 'checklist' });
+    await adapter.create({
+      ...note,
+      id: 'expired',
+      expires_at: '2020-01-01T00:00:00Z',
+    });
+    let permitted = true;
+    let enabled = false;
+    let connected = true;
+    const app = createKnowledgeIndexRoutes({
+      store,
+      indexProvider,
+      dataDir,
+      getEmbedder: () => (connected ? embedder : null),
+      mayReadHitRoot: () => permitted,
+      scopedRecallEnabled: () => enabled,
+      guardReadResponse: async (_, roots, response) => {
+        expect(roots).toMatchObject([
+          { id: root.id, registrationId: root.registrationId },
+        ]);
+        return permitted ? response : new Response(null, { status: 403 });
+      },
+    });
+    const search = (options: Record<string, unknown> = {}) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: note.body,
+          rootIds: [root.id],
+          indexedRegistrationId: root.registrationId,
+          ...options,
+        }),
+      });
+    const embed = vi.spyOn(embedder, 'embed');
+    expect((await search()).status).toBe(404);
+    enabled = true;
+    expect((await search({ rootIds: [] })).status).toBe(400);
+    expect(
+      (await search({ localRegistrationId: root.registrationId })).status,
+    ).toBe(400);
+    expect((await search({ indexedRegistrationId: 'obsolete' })).status).toBe(
+      409,
+    );
+    permitted = false;
+    expect((await search()).status).toBe(409);
+    permitted = true;
+    connected = false;
+    expect((await search()).status).toBe(503);
+    connected = true;
+    expect(await (await search()).json()).toMatchObject({
+      data: [],
+      index: { mode: 'indexed', emptyIndex: true },
+    });
+    expect(embed).not.toHaveBeenCalled();
+    const built = await app.request('/index/rebuild', {
+      method: 'POST',
+      body: JSON.stringify({ rootId: root.id }),
+    });
+    expect(built.status).toBe(200);
+    const pinned = await readJson<{ data: unknown[] }>(await search());
+    expect(pinned).toMatchObject({
+      data: [{ rootId: root.id, recordId: 'checklist', excerpt: note.body }],
+      index: { mode: 'indexed' },
+    });
+    expect(
+      await (await search({ indexedRegistrationId: undefined })).json(),
+    ).toMatchObject({ data: pinned.data });
+    embed.mockImplementationOnce(async () => {
+      permitted = false;
+      return [deterministicVector(note.body, 4)];
+    });
+    const revoked = await search();
+    expect(revoked.status).toBe(403);
+    expect(await revoked.text()).not.toContain(note.body);
+  });
 
   describe('POST /index/rebuild', () => {
     const makeAdditionalStoreDir = trackTempDirs();

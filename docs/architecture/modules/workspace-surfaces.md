@@ -511,6 +511,21 @@ and reclaim only blobs a complete scan proves are unbound. Persisted records
 are validated against their row identities before use. History reads use a deferred transaction;
 discovery is lookup-only. Explicit opening requires current discussion authority.
 
+Schema version 3 adds a [writer record](../../../src-server/services/projects/project-room-writer.ts)
+per channel. The Station process takes ownership on its first mutation. All
+connections in that process share it. Each commit updates the private revision
+inside the same SQLite transaction as the room change. Another process can read
+history and resolve committed message retries. It can take over only when the
+previous process is gone or its PID has provably been reused. An uncertain
+identity keeps the room closed to new writes. A takeover advances the writer
+epoch and preserves message sequence, receipts and read markers. See the
+[two-process test](../../../src-server/services/projects/__tests__/project-room-writer.process.test.ts).
+
+Run one Station per home on local storage. Stop the old version before upgrading.
+An older server refuses a version 3 database. All writers must see the same
+file and host process identities. Copies on other machines have independent
+locks. Moving a room between hosts needs [separate transfer authority](../../design/channel-home-authority.md).
+
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at
 mutation commit and delivery. Reading, discussion, note editing and Agent execution
@@ -520,8 +535,8 @@ history and guarded live delivery. [One live stream](../../../src-server/routes/
 per client and Project carries up to 50 channels, each admitted as its own history
 read and re-checked before each frame (#4798). It sends the next message and the
 messages a reaction, edit or delete changed, from the store's commit hints, with the
-sequence and activity range each covers; a change it cannot describe exactly (an
-other-process writer, a burst) is a `resync`. Typing and stream-bound presence live
+sequence and activity range each covers. A writer change, an incomplete range
+of edit IDs or a burst too large for one page triggers a `resync`. Typing and stream-bound presence live
 in the service's memory and clear when their stream closes. Structured person
 mentions (#4799) are validated against the access adapter's member directory and
 told once per newly named person through the notification service's principal
@@ -560,6 +575,11 @@ brief and memory arrive through its Session start (`composeProjectSessionContext
 #5132), and each request rebuilds its picture from the
 [store](../../../src-server/services/projects/project-room-coordinator-store.ts)'s rows
 and the room, so a replacement coordinator Session loses nothing (#3513).
+For a manually reviewed proposal, the
+[Agent module](../../../src-server/services/projects/project-room-agent-module.ts)
+checks the requester and the published answer in the default room. The
+coordinator records the message link and proposed row in one transaction
+under the original request key. This path always waits for a separate Start.
 The private `security/project-room-coordinator.sqlite` store is Station home
 state. Home backups check and checkpoint the database before copying it.
 Rows move
@@ -741,8 +761,10 @@ composes request publication, todo/ready to in_progress transitions, exact-sessi
 thread replies, and canonical completed-answer reads. Turn events and startup
 reconcile the existing agent-publish text append path; no new history body or
 storage worker is needed.
-An unavailable canonical answer remains visibly blocked and is logged with its
-Task, Session, and turn identity. Lifecycle reconciliation continues with other
+When a canonical answer becomes unavailable, the runtime checks the room receipt
+for that Session and turn. A delivered answer leaves later replies free to post.
+An unconfirmed answer remains visibly blocked and is logged with its Task,
+Session, and turn identity. Lifecycle reconciliation continues with other
 Sessions so that answer cannot prevent startup. An authorized agent-request list
 read retries publication without restarting its provider. Other recovery errors
 still fail readiness.
@@ -967,7 +989,13 @@ which retains bounded, redacted request metadata in memory per generation.
 an optional target PNG crop after checking page identity. The Browser pane's
 annotation overlay maps pointer positions to the target viewport; its file
 intake passes the image and JSON description to the selected conversation's
-existing attachment staging owner. A person can capture a bounded WebM through
+existing attachment staging owner. For image-only engines, the receiver commits
+the same parsed provenance as labeled draft data with the images, preserving
+current text and refusing a stale target, authority, capability or oversized
+saved draft. `useChatInput.browserIntake.test.tsx` exercises that real receiver,
+file conversion and staging service, including cancellation and upload retry.
+Closing the artifact editor after commit does not invalidate draft-owned uploads.
+A person can capture a bounded WebM through
 `browser-human-recording.ts`, save it locally, or stage four sampled frames with untrusted provenance in chat. A Task-bound person recording pins the workspace at start and can publish through the Task clip store after rechecks. Human and Task Browser capture share a runtime recording limiter. The separate Task recorder described below accepts a bound Agent call.
 
 **Evidence and limits.** Synthetic tests include `chromium-acquisition.test.ts`,
@@ -994,6 +1022,19 @@ dispatch adapter; `registry.ts` registers a producer with its authorizer, hub
 and read-only lease. A live surface is not a placement Surface or a second
 Project authorization system. Browser and Device callers supply their own
 view/input/control decisions; absent authority fails closed.
+
+**Agent feedback.** Device automation publishes accepted tap/swipe geometry in
+the producer's shown-pixel input space, including rotation, and publishes
+non-spatial keyboard/app activity without input text, URLs or app identifiers.
+Both require the Browser experience preview and the current surface/control
+fence. The hub retains at most twelve events per kind of feedback. The existing
+frames route negotiates `agentActions=2` for activity plus geometry; version 1
+keeps its old geometry-only payload. A viewer falls back to version 1 only when
+the host returns HTTP 400 with `invalid-request` and either names
+`agentActions` or omits the field name (older hosts). The UI expires
+geometry after 700 ms and activity after 2.5 seconds, using the server-relative
+age so reconnecting does not replay old feedback. The Device pane's menu and
+command palette share action records and retire their scope when focus leaves.
 
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
