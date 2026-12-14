@@ -95,8 +95,7 @@ const STAGE_EXPIRED_MESSAGE =
 function unavailable(
   stage: ComposerAttachmentStageSnapshot,
   hasBytes: boolean,
-  message: string,
-  expired = false,
+  reason: 'expired' | 'pending' | 'missing',
 ): ComposerAttachmentStageSnapshot {
   const { reference: _reference, delivery: _delivery, ...rest } = stage;
   return {
@@ -104,8 +103,13 @@ function unavailable(
     state: hasBytes ? 'retryable' : 'failed',
     progress: 0,
     needsFile: !hasBytes,
-    error: message,
-    ...(expired ? { expired: true } : {}),
+    error:
+      reason === 'expired'
+        ? STAGE_EXPIRED_MESSAGE
+        : reason === 'pending'
+          ? 'Attachment upload did not finish. Retry or choose the file again.'
+          : 'Choose this file again to retry.',
+    ...(reason === 'expired' ? { expired: true } : {}),
   };
 }
 
@@ -476,7 +480,7 @@ export function useComposerAttachments(options: {
         replaceStages(
           currentStages().map((stage) =>
             stage.clientAttachmentId === clientAttachmentId
-              ? unavailable(stage, false, 'Choose this file again to retry.')
+              ? unavailable(stage, false, 'missing')
               : stage,
           ),
         );
@@ -561,73 +565,25 @@ export function useComposerAttachments(options: {
     if (stageIds.length === 0) return;
     for (const stageId of stageIds)
       owned.reconciledStageIds.current.add(stageId);
-    void import('@kontourai/station-sdk/client')
-      .then(({ reconcileAttachmentStages }) =>
-        reconcileAttachmentStages(options.apiBase, stageIds, {
-          requestScope: options.requestScope,
-        }),
+    void import('./reconcile-composer-attachments')
+      .then(({ reconcileComposerAttachments }) =>
+        reconcileComposerAttachments(
+          options.apiBase,
+          stageIds,
+          options.requestScope,
+          {
+            currentStages,
+            replaceStages,
+            update,
+            unavailable: (stage, reason) =>
+              unavailable(
+                stage,
+                owned.filesById.current.has(stage.clientAttachmentId),
+                reason,
+              ),
+          },
+        ),
       )
-      .then((statuses) => {
-        for (const status of statuses) {
-          const current = currentStages().find(
-            (stage) => stage.stageId === status.stageId,
-          );
-          if (!current) continue;
-          if (status.state === 'complete') {
-            update({
-              clientAttachmentId: current.clientAttachmentId,
-              state: 'complete',
-              progress: 1,
-              stageId: status.stageId,
-              reference: status.reference,
-              delivery: 'staged',
-            });
-          } else if (status.state === 'accepted') {
-            // The exact bound turn was accepted and the server released its
-            // bytes. This is not an expired upload the user may re-stage: a
-            // retry here could create a second turn after an uncertain reply.
-            replaceStages(
-              currentStages().map((stage) => {
-                if (stage.clientAttachmentId !== current.clientAttachmentId)
-                  return stage;
-                const { reference: _reference, error: _error, ...rest } = stage;
-                return {
-                  ...rest,
-                  state: 'accepted' as const,
-                  progress: 1,
-                  delivery: 'staged' as const,
-                  needsFile: false,
-                };
-              }),
-            );
-          } else if (status.state === 'pending') {
-            replaceStages(
-              currentStages().map((stage) =>
-                stage.clientAttachmentId === current.clientAttachmentId
-                  ? unavailable(
-                      stage,
-                      owned.filesById.current.has(stage.clientAttachmentId),
-                      'Attachment upload did not finish. Retry or choose the file again.',
-                    )
-                  : stage,
-              ),
-            );
-          } else {
-            replaceStages(
-              currentStages().map((stage) =>
-                stage.clientAttachmentId === current.clientAttachmentId
-                  ? unavailable(
-                      stage,
-                      owned.filesById.current.has(stage.clientAttachmentId),
-                      STAGE_EXPIRED_MESSAGE,
-                      true,
-                    )
-                  : stage,
-              ),
-            );
-          }
-        }
-      })
       .catch(() => undefined);
   }, [
     options.apiBase,
@@ -661,8 +617,7 @@ export function useComposerAttachments(options: {
               ? unavailable(
                   stage,
                   owned.filesById.current.has(stage.clientAttachmentId),
-                  STAGE_EXPIRED_MESSAGE,
-                  true,
+                  'expired',
                 )
               : stage,
           ),
