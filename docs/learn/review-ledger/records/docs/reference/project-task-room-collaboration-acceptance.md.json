@@ -48,7 +48,15 @@
 
     "tests/helpers/guest-browser.ts",
 
-    "src-ui/src/views/account/GuestSharedTaskView.tsx"
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/project-settings/AccessPanelView.tsx",
+
+    "src-ui/src/views/project-settings/AccessSection.tsx",
+
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx",
+
+    "src-ui/src/__tests__/project-settings.browser.test.tsx"
   ],
 
   "checks": [

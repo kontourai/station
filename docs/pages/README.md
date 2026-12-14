@@ -101,8 +101,9 @@ renders no page for it and this builder never publishes it. The manifest's
   parentheses.
 - `docs/user/workspace-checkpoints.md` and `docs/user/houston.md`: the
   unadmitted user guides.
-- For each new internal review under `docs/reviews/` or `docs/ui/reviews/`,
-  add its exact Markdown path to `exclude` in `corpus.json`. The Docs kit
-  reachability check flags any review left unclassified.
+- For internal reviews under `docs/reviews/` or `docs/ui/reviews/`, add each
+  Markdown file’s exact path to `exclude` in [the Corpus manifest](../../corpus.json).
+  Include the README for each new screenshot review. The Docs kit reachability
+  check flags unclassified reviews.
 
 Admitting or withdrawing a document changes both files.

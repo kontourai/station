@@ -31,6 +31,41 @@ function provider(answer: (args: string[]) => Promise<{ stdout: string }>) {
 }
 
 describe('GitHub feedback observation', () => {
+  it.each([false, true])(
+    'reads every page against one commit (pushed during paging: %s)',
+    async (pushed) => {
+      const { github, calls } = provider(async (args) => {
+        const response = JSON.parse(recorded);
+        const pr = response.data.repository.pullRequest;
+        const commit = pr.commits.nodes[0].commit;
+        const contexts = commit.statusCheckRollup.contexts;
+        const last = args.includes('cursor=second');
+        contexts.totalCount = 101;
+        contexts.pageInfo = {
+          hasNextPage: !last,
+          endCursor: last ? 'last' : 'second',
+        };
+        contexts.nodes = Array.from({ length: last ? 1 : 100 }, (_, index) => ({
+          ...contexts.nodes[0],
+          name: last ? 'deploy' : `test-${index}`,
+          conclusion: 'SUCCESS',
+        }));
+        if (last && pushed) commit.oid = pr.headRefOid = 'b'.repeat(40);
+        return { stdout: JSON.stringify(response) };
+      });
+      const result = await github.getFeedbackObservation(CONTEXT, '42');
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.join(' ')).not.toContain('reviewThreads(');
+      if (pushed) expect(result.state).toBe('unavailable');
+      else {
+        if (result.state !== 'observed') throw Error('Missing observation');
+        expect(result.observation.checksTruncated).toBe(false);
+        expect(result.observation.checks).toHaveLength(101);
+        expect(result.observation.checks.at(-1)?.name).toContain('deploy');
+      }
+    },
+  );
+
   it('reads once, with the host named, and normalizes threads, checks and reviews', async () => {
     const { github, calls } = provider(async () => ({ stdout: recorded }));
     const result = await github.getFeedbackObservation(CONTEXT, '42');
@@ -182,6 +217,17 @@ describe('GitHub feedback observation', () => {
           expect.objectContaining({ id: '7001' }),
         ]),
       },
+    });
+  });
+
+  it('rejects a rollup for the previous head', async () => {
+    const moved = JSON.parse(recorded);
+    moved.data.repository.pullRequest.headRefOid = 'f'.repeat(40);
+    const { github } = provider(async () => ({
+      stdout: JSON.stringify(moved),
+    }));
+    expect(await github.getFeedbackObservation(CONTEXT, '42')).toMatchObject({
+      state: 'unavailable',
     });
   });
 
