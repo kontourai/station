@@ -14,7 +14,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -55,7 +55,9 @@ function git(cwd: string, ...args: string[]): string {
 
 /** A station home with one captured checkpoint whose object really exists. */
 function fixture(threadId = 'thread-1'): { home: string; repo: string } {
-  const segment = threadId.replaceAll(':', '+');
+  const segment = threadId.includes(':')
+    ? `+${hash('sha256', threadId)}`
+    : threadId;
   const root = mkdtempSync(join(tmpdir(), 'station-cp-cli-'));
   scratch.push(root);
   const repo = join(root, 'repo');
@@ -148,6 +150,7 @@ describe('station checkpoints (real git, default runner)', () => {
   it('reports and prunes encoded Session refs by the original chat id', async () => {
     const id = 'agent:1794521333066';
     const { home, repo } = fixture(id);
+    const segment = `+${hash('sha256', id)}`;
     const lines: string[] = [];
     const deps = {
       env: { ...process.env, STATION_HOME: home },
@@ -159,14 +162,12 @@ describe('station checkpoints (real git, default runner)', () => {
     expect(lines.join('\n')).toContain('1 checkpoint(s)');
     await runCheckpointsCommand(['prune', `--thread=${id}`], deps);
     expect(lines.join('\n')).toContain('removed 1 checkpoint ref');
-    expect(
-      existsSync(join(home, 'turn-checkpoints', 'agent+1794521333066.json')),
-    ).toBe(false);
-    expect(
-      existsSync(
-        join(repo, '.git', 'STATION_CHECKPOINTS', 'agent+1794521333066'),
-      ),
-    ).toBe(false);
+    expect(existsSync(join(home, 'turn-checkpoints', `${segment}.json`))).toBe(
+      false,
+    );
+    expect(existsSync(join(repo, '.git', 'STATION_CHECKPOINTS', segment))).toBe(
+      false,
+    );
   });
 
   it('refuses a --thread value that escapes the home directory', async () => {

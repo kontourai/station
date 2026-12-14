@@ -309,7 +309,7 @@ describe('continuing a chat on a paired Station', () => {
         await screen.findByRole('button', { name: 'Retry safely' }),
       );
       await screen.findByText(
-        'Enable Parallel worktree changes to retry this handoff.',
+        'To retry, enable Parallel worktree changes in Settings.',
       );
       expect(handoffConversationToStation.mock.calls[1]![2]).toEqual(sent);
       fireEvent.click(screen.getByRole('button', { name: 'Retry safely' }));

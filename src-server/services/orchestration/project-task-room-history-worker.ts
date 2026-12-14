@@ -36,6 +36,7 @@ import {
 } from './project-task-room-append-receipt.js';
 import {
   exportReplica,
+  isReplicaReservation,
   matchesReplica,
   REPLICA_BYTES,
   type ReplicaAction,
@@ -43,6 +44,7 @@ import {
   recordReplica,
   replicaDigest,
   replicaReceipt,
+  replicaScopeDigest,
   roomWorkingStateDigest,
   validReplicaAction,
 } from './project-task-room-replica.js';
@@ -401,7 +403,7 @@ function validRequest(value: unknown): value is Request {
         typeof capturedFiles !== 'string' ||
         Buffer.byteLength(capturedFiles) > REPLICA_BYTES ||
         !plainDataObject(replica) ||
-        replica.action !== 'export')
+        (replica.action !== 'export' && replica.action !== 'inspect'))
     )
       return false;
     if (taskCreatedAt !== undefined || taskDigest !== undefined) {
@@ -655,6 +657,16 @@ function inspectSourceSeal(
 ) {
   db.exec('BEGIN');
   try {
+    const row = readProjectTaskRoomSourceSeal(db, request.scope) as
+      | {
+          operationId: unknown;
+          sourceHomeRef: unknown;
+          targetHomeRef: unknown;
+          checkpointJson: unknown;
+          workingStateDigest: unknown;
+        }
+      | undefined;
+    if (isReplicaReservation(row)) return { kind: 'unsealed' };
     const room = head(request.scope);
     if (
       !room ||
@@ -668,15 +680,6 @@ function inspectSourceSeal(
       )
       .iterate(room.channel_id, room.epoch) as IterableIterator<Row>;
     if (!validateHistory(room, all)) return { kind: 'unavailable' };
-    const row = readProjectTaskRoomSourceSeal(db, request.scope) as
-      | {
-          operationId: unknown;
-          sourceHomeRef: unknown;
-          targetHomeRef: unknown;
-          checkpointJson: unknown;
-          workingStateDigest: unknown;
-        }
-      | undefined;
     if (!row) return { kind: 'unsealed' };
     if (
       ![row.operationId, row.sourceHomeRef, row.targetHomeRef].every(
@@ -745,11 +748,21 @@ async function sealSource(
   let freshArchive = false;
   try {
     const replica = request.replica;
-    if (replica && replica.action !== 'export') {
+    if (
+      replica &&
+      'scopeDigest' in replica &&
+      replicaScopeDigest(request) !== replica.scopeDigest
+    ) {
+      db.exec('ROLLBACK');
+      return { kind: 'conflict' };
+    }
+    if (
+      replica &&
+      replica.action !== 'export' &&
+      replica.action !== 'inspect'
+    ) {
       freshArchive =
-        replica.action === 'import' &&
-        !readProjectTaskRoomSourceSeal(db, request.scope) &&
-        !replicaReceipt(db, request.scope);
+        replica.action === 'import' && !replicaReceipt(db, request.scope);
       const result = receiveReplica(db, request, replica, () => {
         const current = head(request.scope);
         if (
@@ -828,7 +841,8 @@ async function sealSource(
         (!existing ||
           receipt.role !== 'source' ||
           !matchesReplica(receipt, request))) ||
-      (replica && existing && !receipt)
+      (replica && existing && !receipt) ||
+      isReplicaReservation(existing)
     ) {
       db.exec('ROLLBACK');
       return { kind: 'conflict' };
@@ -855,6 +869,8 @@ async function sealSource(
         (receipt && receipt.packet_digest !== existing.workingStateDigest)
       )
         return { kind: 'unavailable' };
+      if (packet && replica?.action === 'inspect')
+        return { kind: 'ready', scopeDigest: replica.scopeDigest };
       if (packet) return { kind: 'exported', packet };
       return {
         kind: 'sealed',
@@ -914,7 +930,8 @@ async function sealSource(
       targetHomeRef: request.targetHomeRef,
       checkpoint: checkpoint(room),
     };
-    freshArchive = replica?.action === 'export';
+    freshArchive =
+      replica?.action === 'export' || replica?.action === 'inspect';
     if (request.capturedFiles) {
       const files: unknown = JSON.parse(request.capturedFiles);
       if (!Array.isArray(files)) throw new Error('Invalid captured files');
@@ -944,6 +961,10 @@ async function sealSource(
         db.exec('ROLLBACK');
         return refused(current);
       }
+    }
+    if (packet && replica?.action === 'inspect') {
+      db.exec('ROLLBACK');
+      return { kind: 'ready', scopeDigest: replica.scopeDigest };
     }
     if (packet) {
       recordReplica(db, request, 'source', packet);

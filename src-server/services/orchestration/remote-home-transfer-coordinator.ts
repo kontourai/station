@@ -280,7 +280,7 @@ export function createRemoteHomeTransferCoordinator(
             raw.digest === replica.packetDigest
           )
             return { kind: 'activated' };
-          if (replica.action === 'export') {
+          if (replica.action === 'export' || replica.action === 'inspect') {
             if (
               raw.kind === 'execution-pending' ||
               raw.kind === 'publication-pending'
@@ -301,7 +301,9 @@ export function createRemoteHomeTransferCoordinator(
           )
             return { kind: 'imported' };
           if (
-            replica.action === 'check' &&
+            (replica.action === 'check' ||
+              replica.action === 'inspect' ||
+              replica.action === 'reserve') &&
             raw.kind === 'ready' &&
             typeof raw.scopeDigest === 'string' &&
             /^[a-f0-9]{64}$/.test(raw.scopeDigest)
@@ -337,6 +339,28 @@ export function createRemoteHomeTransferCoordinator(
           const ready = await exchange(resolved.target, { action: 'check' });
           if (ready.kind !== 'ready')
             return ready.kind === 'denied' ? 'denied' : 'conflict';
+          const { scopeDigest } = ready;
+          const inspected = await exchange(resolved.source, {
+            action: 'inspect',
+            scopeDigest,
+          });
+          if (
+            inspected.kind === 'execution-pending' ||
+            inspected.kind === 'publication-pending' ||
+            inspected.kind === 'denied'
+          )
+            return inspected.kind;
+          if (
+            inspected.kind !== 'ready' ||
+            inspected.scopeDigest !== scopeDigest
+          )
+            return 'conflict';
+          const reserved = await exchange(resolved.target, {
+            action: 'reserve',
+            scopeDigest,
+          });
+          if (reserved.kind !== 'ready' || reserved.scopeDigest !== scopeDigest)
+            return 'conflict';
           const result = await exchange(resolved.source, {
             action: 'export',
             scopeDigest: ready.scopeDigest,

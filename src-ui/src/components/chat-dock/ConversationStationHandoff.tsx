@@ -483,7 +483,7 @@ export function ConversationStationHandoff({
           setState('indeterminate');
           setFeedback(
             code === 'feature_preview_disabled'
-              ? 'Enable Parallel worktree changes to retry this handoff.'
+              ? 'To retry, enable Parallel worktree changes in Settings.'
               : userFacingErrorMessage(error),
           );
           return;

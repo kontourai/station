@@ -224,8 +224,8 @@ another endpoint or start execution.
    withdraw it. Restart requires fresh approval. Revocation cannot undo a seal.
 4. With the **source participant** credential, send `{}` to the controller's
    `POST /api/home-authority/transfers/:operationId/replicate`. The controller
-   checks the target, requests closure and export, relays the archive to the
-   target and verifies the two durable seals. Ordinary `/advance` never starts a
+   checks both sides, reserves the target and closes the source. It relays
+   the archive to the target and verifies the two durable seals. Ordinary `/advance` never starts a
    copy, even while approvals exist.
 
 | Result | Action |
@@ -260,7 +260,10 @@ holds up to 2 MiB including encoded files. Use the same build on all three Stati
    write. Never start a second transfer to resolve an uncertain one.
 
 The source stays read-only across restart. A crash during the move can leave
-Task details locked until the same operation completes. Keep the original
+Task details locked until the same operation completes. The target reservation
+survives a failed export or import and never expires automatically. If the
+source changed after inspection, resolve the conflict on the source and retry
+the same operation. A change that cannot be reversed can strand the reservation. Keep the original
 data and never restore an old home into service. This one-way preview cannot
 move the Task again or resume a provider Session. Both execution flags stay
 false. Start any new work separately under the target's own permissions.

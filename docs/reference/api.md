@@ -51,7 +51,7 @@ and [connection design](../design/station-connection.md) for limits and evidence
 ### Continue a conversation on a paired Station
 
 `POST /api/environments/peers/:id/conversation-handoffs` takes
-`{idempotencyKey, conversationId, targetAgent, projectSlug?}`
+`{idempotencyKey, conversationId, targetAgent, projectSlug?, checkpointDigest?}`
 (`PeerConversationHandoffRequestV1`). Admission matches the tunnel: an owner
 Device or the operator, the preview on, never an agent. The source reads the
 conversation's text history with the caller's own authority (the lineage and
@@ -83,7 +83,17 @@ A **409** with `conversation_handoff_predecessor_busy` means the source has
 unsettled work or changed during the destination check. Wait for the turn to
 finish, then retry with the same key. This refusal cannot resolve a previous
 unconfirmed import. The destination starts a new Session on the next turn.
-No running provider process, files or credentials move.
+No running provider process, checkout or credentials move.
+
+To review a patch, send the same selection with `reviewKey` in place of
+`idempotencyKey` and omit `checkpointDigest`. With **Parallel worktree changes**
+enabled on the sender, this returns `data: { digest, patch }` for the last
+completed turn without importing anything. Review the text before sharing.
+Use that key as `idempotencyKey` and that digest as `checkpointDigest` to send.
+The receiver must advertise `conversationStationCheckpoint` and return the
+matching digest. It saves the patch as quoted context, never applying it.
+If the source changed, a retry looks up the original receipt without sending
+new text. Keep the original key and digest until the outcome is known.
 
 ## Session Goals
 
@@ -1722,8 +1732,18 @@ null) and `lastAttemptFailed`. The paired mirror POST is a private replication
 protocol. Clients continue using the normal room routes. An unconfirmed send
 can have committed on the source. Check status before retrying it and never
 repost it as a new message on another Station without checking history.
+With a third Station, the mirror reports `witnessed: true` and the source
+also reports `standbyVersion` (null until known). The witness reports only
+`role: "witness"`, phase, version and update time. Authenticated Project room
+discovery with `?continuity=1` can return a takeover hint. A following client
+verifies the active copy through its own saved Device connection.
+
 The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
-has separate approvals and never grants a writer.
+reserves an empty target before sealing the source. Both copies stay sealed
+after replication. Only a separate target approval and controller
+`POST /api/home-authority/transfers/:operationId/activate` can open the
+verified copy for edits. Retry the same operation after a lost response.
+The stored activation receipt protects edits made after the first success.
 
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current

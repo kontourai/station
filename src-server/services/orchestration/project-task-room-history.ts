@@ -925,7 +925,8 @@ function createProjectTaskRoomHistoryInternal(
     )
       return { kind: 'denied' };
     if (
-      replica?.action === 'export' &&
+      replica &&
+      'scopeDigest' in replica &&
       replica.scopeDigest !==
         replicaScopeDigest({
           taskDigest,
@@ -941,7 +942,7 @@ function createProjectTaskRoomHistoryInternal(
     let capturedFiles: string | undefined;
     try {
       if (
-        replica?.action === 'export' &&
+        (replica?.action === 'export' || replica?.action === 'inspect') &&
         taskCreatedAt &&
         readLocalFile &&
         input.replicaFiles
@@ -1039,9 +1040,13 @@ function createProjectTaskRoomHistoryInternal(
       )
         return { kind: 'exported', packet: stored.packet };
       if (
-        replica.action === 'check' &&
+        (replica.action === 'check' ||
+          replica.action === 'reserve' ||
+          replica.action === 'inspect') &&
         isPlainOwn(stored, ['kind', 'scopeDigest']) &&
         stored.kind === 'ready' &&
+        (replica.action === 'check' ||
+          replica.scopeDigest === stored.scopeDigest) &&
         typeof stored.scopeDigest === 'string' &&
         /^[a-f0-9]{64}$/.test(stored.scopeDigest)
       )

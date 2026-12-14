@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -51,10 +52,9 @@ export async function directoryDiskUsage(path: string): Promise<number> {
 export const CHECKPOINT_REF_ROOT = 'STATION_CHECKPOINTS';
 
 /**
- * One plain path segment of a checkpoint ref name. Anything failing this
- * (path separators, `..`,
- * traversal, control characters, over-long ids) is rejected before it can
- * reach the filesystem or a git argv.
+ * One plain path segment of a checkpoint ref name. Path separators,
+ * traversal, control characters and over-long ids are rejected before
+ * they can reach the filesystem or a Git command.
  */
 const REF_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
@@ -64,14 +64,16 @@ export function isSafeCheckpointRefSegment(segment: string): boolean {
 
 /**
  * The UI uses Session ids like `agent:timestamp`. Colons are illegal in Git
- * refs and Windows filenames. A plus is valid in both and absent from the
- * plain segment alphabet, so this encoding is disjoint and reversible.
+ * refs and Windows filenames. A leading plus is outside the plain segment
+ * alphabet. Hash these ids to keep them distinct on case-insensitive disks.
  * Keep the original id in records, requests and audit events.
  */
 export function checkpointThreadSegment(threadId: string): string | null {
   if (typeof threadId !== 'string' || threadId.length > 128) return null;
-  return threadId.split(':').every(isSafeCheckpointRefSegment)
-    ? threadId.replaceAll(':', '+')
+  if (isSafeCheckpointRefSegment(threadId)) return threadId;
+  return threadId.includes(':') &&
+    threadId.split(':').every(isSafeCheckpointRefSegment)
+    ? `+${hash('sha256', threadId)}`
     : null;
 }
 

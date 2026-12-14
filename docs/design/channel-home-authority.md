@@ -331,8 +331,10 @@ locally issued controller device ID. Replacement, revocation, expiry and process
 restart invalidate it. The runtime resolves a fresh room grant, checks that the
 Task still belongs to the same scope and rechecks approval at commit and delivery.
 
-The controller preflights `replica-check` at the target, requests `replica-export`
-at the source, and relays the archive in memory to `replica-import`. Each peer
+The controller checks an empty target, inspects the source without committing
+a seal, then reserves the target before requesting `replica-export`. New writes
+at the destination cannot race the copy. The controller relays the archive in
+memory to `replica-import` under the same reservation. Each peer
 reply binds a fresh nonce, the enrolled environment and device, Task and full
 transfer intent. These calls use HTTPS or loopback, refuse redirects and retain
 the 15-second per-call limit. The archive is bounded to 2 MiB before JSON

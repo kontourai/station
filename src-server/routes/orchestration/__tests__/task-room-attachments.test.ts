@@ -487,6 +487,25 @@ test('Task transfer binds only posted files to the approved target and verifies 
       replica: { action: 'check' },
     });
     if (ready.kind !== 'ready') throw new Error('Expected target to be ready');
+    expect(
+      await source.runtime.transferRoomReplica({
+        ...source.action,
+        replica: { action: 'inspect', scopeDigest: ready.scopeDigest },
+      }),
+    ).toEqual(ready);
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'reserve', scopeDigest: ready.scopeDigest },
+      }),
+    ).toEqual(ready);
+    await target.restart();
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'check' },
+      }),
+    ).toEqual(ready);
     const archive = await source.runtime.transferRoomReplica({
       ...source.action,
       replica: { action: 'export', scopeDigest: ready.scopeDigest },

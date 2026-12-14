@@ -10,6 +10,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { hash } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -765,7 +766,8 @@ describe('turn patches from real Git checkpoints', () => {
     expect(restarted.listThread(threadId).map((turn) => turn.threadId)).toEqual(
       [threadId, threadId],
     );
-    expect(restarted.listThread('agent+1794521333066+2')).toEqual([]);
+    expect(restarted.listThread(`+${hash('sha256', threadId)}`)).toEqual([]);
+    expect(restarted.listThread(threadId.toUpperCase())).toEqual([]);
     expect(restarted.listThreadDiscovery(threadId)).toMatchObject({
       status: 'ok',
       records: [{ threadId }, { threadId }],

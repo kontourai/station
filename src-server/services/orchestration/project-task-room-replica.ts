@@ -37,6 +37,8 @@ export type ReplicaIntent = Pick<
 export type ReplicaAction =
   | { action: 'check' }
   | { action: 'activate'; packetDigest: string }
+  | { action: 'inspect'; scopeDigest: string }
+  | { action: 'reserve'; scopeDigest: string }
   | { action: 'export'; scopeDigest: string }
   | { action: 'import'; packet: string };
 export type ReplicaOutcome =
@@ -63,7 +65,11 @@ export function validReplicaAction(value: unknown): value is ReplicaAction {
       typeof value.packetDigest === 'string' &&
       /^[a-f0-9]{64}$/.test(value.packetDigest)
     );
-  if (value.action === 'export')
+  if (
+    value.action === 'export' ||
+    value.action === 'inspect' ||
+    value.action === 'reserve'
+  )
     return (
       Object.keys(value).length === 2 &&
       typeof value.scopeDigest === 'string' &&
@@ -432,6 +438,56 @@ function emptyTarget(db: ReplicaDatabase, room: ReplicaRoom) {
   return true;
 }
 
+// A reservation uses the existing writer barrier, including for older
+// processes that only know how to check for the presence of a seal. It has
+// no closing digest and cannot be presented as source closure evidence.
+function reservationMarker(room: ReplicaRoom) {
+  return JSON.stringify([
+    'station.task-room-reservation/v1',
+    replicaScopeDigest(room),
+    room.taskCreatedAt ?? null,
+  ]);
+}
+export function isReplicaReservation(
+  row: { checkpointJson: unknown; workingStateDigest: unknown } | undefined,
+) {
+  if (
+    !row ||
+    row.workingStateDigest !== null ||
+    typeof row.checkpointJson !== 'string'
+  )
+    return false;
+  const value: unknown = JSON.parse(row.checkpointJson);
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value[0] === 'station.task-room-reservation/v1' &&
+    typeof value[1] === 'string' &&
+    /^[a-f0-9]{64}$/.test(value[1]) &&
+    (value[2] === null || typeof value[2] === 'string')
+  );
+}
+
+function reserveTarget(db: ReplicaDatabase, room: ReplicaRoom) {
+  // Live recovery used an unconditional UPSERT. Fence even a writer that
+  // opened the shared database before this Station installed the reservation.
+  db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS project_task_room_reserved_recovery
+    BEFORE INSERT ON project_task_room_live_recovery
+    WHEN EXISTS(SELECT 1 FROM project_task_room_source_seals
+      WHERE project_id=NEW.project_id AND task_id=NEW.task_id)
+    BEGIN SELECT RAISE(ABORT, 'Room closed for transfer'); END`);
+  db.prepare(`INSERT INTO project_task_room_source_seals
+    (project_id,task_id,operation_id,source_home_ref,target_home_ref,checkpoint_json) VALUES(?,?,?,?,?,?)`).run(
+    room.scope.projectId,
+    room.scope.taskId,
+    room.operationId,
+    room.sourceHomeRef,
+    room.targetHomeRef,
+    reservationMarker(room),
+  );
+}
+
 /** The history worker owns BEGIN IMMEDIATE, native history verification and final authorization. */
 export function receiveReplica(
   db: ReplicaDatabase,
@@ -450,7 +506,20 @@ export function receiveReplica(
     (!receipt || receipt.packet_digest !== action.packetDigest)
   )
     return { kind: 'conflict' };
-  if (prior) {
+  const reserved =
+    prior &&
+    !receipt &&
+    prior.operationId === room.operationId &&
+    prior.sourceHomeRef === room.sourceHomeRef &&
+    prior.targetHomeRef === room.targetHomeRef &&
+    prior.checkpointJson === reservationMarker(room) &&
+    prior.workingStateDigest === null;
+  if (
+    action.action === 'reserve' &&
+    action.scopeDigest !== replicaScopeDigest(room)
+  )
+    return { kind: 'conflict' };
+  if (prior && !reserved) {
     if (
       !receipt ||
       prior.operationId !== room.operationId ||
@@ -472,7 +541,7 @@ export function receiveReplica(
       return { kind: 'conflict' };
     if (action.action === 'activate')
       return activateTaskReplica(db, room, action);
-    if (action.action === 'check')
+    if (action.action === 'check' || action.action === 'reserve')
       return { kind: 'ready', scopeDigest: replicaScopeDigest(room) };
     return {
       kind:
@@ -484,9 +553,10 @@ export function receiveReplica(
   if (action.action === 'activate')
     return activateTaskReplica(db, room, action);
   if (receipt || !emptyTarget(db, room)) return { kind: 'conflict' };
-  if (action.action === 'check')
+  if (action.action === 'reserve' && !reserved) reserveTarget(db, room);
+  if (action.action === 'check' || action.action === 'reserve')
     return { kind: 'ready', scopeDigest: replicaScopeDigest(room) };
-  if (action.action !== 'import') return { kind: 'denied' };
+  if (action.action !== 'import' || !reserved) return { kind: 'conflict' };
   const archive: unknown = JSON.parse(action.packet);
   if (
     !Array.isArray(archive) ||
@@ -607,6 +677,11 @@ export function receiveReplica(
     exportReplica(db, room, actual) !== action.packet
   )
     return { kind: 'conflict' };
+  // Remove the exact reservation only when replacing it with the verified
+  // imported seal in this same transaction. Authorization failure rolls both back.
+  db.prepare(
+    `DELETE FROM project_task_room_source_seals WHERE ${scoped} AND checkpoint_json=?`,
+  ).run(...ids, reservationMarker(room));
   recordReplica(db, room, 'target', action.packet);
   persistProjectTaskRoomSourceSeal(db, room.scope, {
     operationId: room.operationId,

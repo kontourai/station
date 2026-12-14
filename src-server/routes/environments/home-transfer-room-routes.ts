@@ -293,7 +293,7 @@ export function createHomeTransferRoomRoutes(options: {
         'nonce',
         ...(action === 'import'
           ? ['packet', 'digest']
-          : action === 'export'
+          : action === 'export' || action === 'reserve' || action === 'inspect'
             ? ['scopeDigest']
             : action === 'activate'
               ? ['packetDigest']
@@ -304,7 +304,7 @@ export function createHomeTransferRoomRoutes(options: {
       const input = parsed.value;
       const expected = binding(
         input,
-        action === 'export'
+        action === 'export' || action === 'inspect'
           ? 'source'
           : action === 'activate'
             ? 'activate'
@@ -329,7 +329,9 @@ export function createHomeTransferRoomRoutes(options: {
         const replica: ReplicaAction =
           action === 'import'
             ? { action, packet: input.packet }
-            : action === 'export'
+            : action === 'export' ||
+                action === 'reserve' ||
+                action === 'inspect'
               ? { action, scopeDigest: input.scopeDigest }
               : action === 'activate'
                 ? { action, packetDigest: input.packetDigest }
@@ -373,6 +375,8 @@ export function createHomeTransferRoomRoutes(options: {
       }
     };
   app.post('/:taskId/replica-check', transfer('check'));
+  app.post('/:taskId/replica-inspect', transfer('inspect'));
+  app.post('/:taskId/replica-reserve', transfer('reserve'));
   app.post('/:taskId/replica-export', transfer('export'));
   app.post('/:taskId/replica-import', transfer('import'));
   app.post('/:taskId/replica-activate', transfer('activate'));

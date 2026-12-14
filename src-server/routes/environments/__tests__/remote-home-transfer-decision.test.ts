@@ -306,10 +306,15 @@ test.skipIf(process.platform === 'win32')(
     let corruptArchive = false;
     let dropActivationReply = false;
     let wrongActivationDigest = false;
+    let betweenReservationAndExport: (() => Promise<void>) | undefined;
     const fetchRemote: typeof fetch = async (input, init) => {
       let request = new Request(input, init);
       const url = new URL(request.url);
-      if (url.origin === source.origin) return source.app.fetch(request);
+      if (url.origin === source.origin) {
+        if (url.pathname.endsWith('/replica-export'))
+          await betweenReservationAndExport?.();
+        return source.app.fetch(request);
+      }
       if (url.origin !== target.origin)
         throw new Error(`Unexpected transfer origin: ${url.origin}`);
       if (corruptArchive && url.pathname.endsWith('/replica-import')) {
@@ -597,8 +602,28 @@ test.skipIf(process.platform === 'win32')(
         source.task.title,
         target.task.createdAt,
       );
+      let racedWrite: unknown;
+      let racedTitle: unknown;
+      betweenReservationAndExport = async () => {
+        racedWrite = await targetHistory.append({
+          grant: grant('message-write'),
+          intent: {
+            proposalId: 'during-export',
+            occurredAt: '2026-09-06T00:01:00.000Z',
+            body: { kind: 'human-message', text: 'raced write' },
+          },
+        });
+        racedTitle = await target
+          .reopenedGraph()
+          .updateTaskTitle(taskId, 'raced title', target.task.createdAt)
+          .catch((error) => error);
+      };
       corruptArchive = true;
       expect((await replicate()).status).toBe(409);
+      expect(racedWrite).toEqual({ kind: 'denied' });
+      expect(racedTitle).toBeInstanceOf(Error);
+      expect(String(racedTitle)).toContain('locked for transfer');
+      betweenReservationAndExport = undefined;
       const sealed = await sourceHistory.readSourceSeal({
         grant: grant('history-read'),
       });

@@ -31,7 +31,7 @@ interface Graph {
 export interface TaskTransferRequest {
   taskId: string;
   operation: string;
-  action: 'check' | 'export' | 'import' | 'activate';
+  action: 'check' | 'inspect' | 'reserve' | 'export' | 'import' | 'activate';
   current(): boolean;
 }
 
@@ -152,7 +152,11 @@ export async function transferTaskGraph<T extends { kind: string }>(
   run: (identity: { taskCreatedAt: string; taskDigest: string }) => Promise<T>,
 ): Promise<T | { kind: 'conflict' | 'denied' }> {
   const prior = data.transferFences?.find((f) => f.taskId === input.taskId);
-  const phase = input.action === 'export' ? 'source' : 'target';
+  const phase =
+    input.action === 'export' || input.action === 'inspect'
+      ? 'source'
+      : 'target';
+  const freeze = input.action === 'reserve' || input.action === 'export';
   if (!input.current()) return { kind: 'denied' };
   if (
     prior &&
@@ -162,7 +166,8 @@ export async function transferTaskGraph<T extends { kind: string }>(
         : prior.phase !== phase))
   )
     return { kind: 'conflict' };
-  if (input.action === 'activate' && !prior) return { kind: 'conflict' };
+  if ((input.action === 'activate' || input.action === 'import') && !prior)
+    return { kind: 'conflict' };
   let fence = prior;
   if (!fence) {
     const task = isolatedTask(data, input.taskId);
@@ -174,7 +179,7 @@ export async function transferTaskGraph<T extends { kind: string }>(
       taskDigest: digest(task),
       phase,
     };
-    if (input.action !== 'check') {
+    if (freeze) {
       data.transferFences ??= [];
       data.transferFences.push(fence);
       persist();
@@ -193,7 +198,7 @@ export async function transferTaskGraph<T extends { kind: string }>(
     persist();
   } else if (
     !prior &&
-    input.action !== 'check' &&
+    freeze &&
     ['publication-pending', 'execution-pending', 'conflict'].includes(
       result.kind,
     )

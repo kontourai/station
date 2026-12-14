@@ -3678,6 +3678,17 @@ it('preserves trimmed proposal receipts and refuses a nonempty target or revoked
       records: [{ body: { text: 'do not overwrite' } }],
     });
     expect(await existing.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const reserve = {
+      ...authorized,
+      replica: { action: 'reserve' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await existing.transferReplica(reserve)).toEqual({
+      kind: 'conflict',
+    });
+    expect(await target.transferReplica(reserve)).toEqual(check);
     let checks = 0;
     expect(
       await target.transferReplica({
@@ -3850,7 +3861,54 @@ it('moves edit replay, save history, an unclaimed publication and Task memory wi
       version: 2,
       action: 'answer',
     });
+    const inspect = {
+      ...approved,
+      replica: { action: 'inspect' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await source.transferReplica(inspect)).toEqual(check);
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const reserve = {
+      ...receiving,
+      replica: { action: 'reserve' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    expect(
+      await target.transferReplica({ ...reserve, taskCreatedAt: 'different' }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await target.transferReplica({ ...reserve, operationId: 'different' }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    expect(await target.append(message('blocked-before-import'))).toEqual({
+      kind: 'denied',
+    });
+    expect(await restored.settle(edit('racing'))).toEqual({
+      kind: 'unavailable',
+    });
+    expect(
+      await restored.recovery({
+        scope: document,
+        generation: 'one',
+        value: {},
+      }),
+    ).toBe('unavailable');
+    expect(
+      await targetStore.bindProjectTaskRoomExecution({
+        ...targetTask,
+        sessionId: 'racing',
+      }),
+    ).toEqual({ kind: 'unavailable' });
+    expect(
+      destination.updateSummary({
+        ...targetTask,
+        author,
+        baseRevision: 0,
+        text: 'race',
+      }),
+    ).toEqual({ kind: 'stale' });
     const archive = await source.transferReplica(send);
+    expect(await source.transferReplica(inspect)).toEqual(check);
     expect(archive.kind).toBe('exported');
     if (archive.kind !== 'exported') throw new Error('Expected export');
     expect(archive.packet).not.toContain('unrelated memory');
@@ -3891,6 +3949,7 @@ it('moves edit replay, save history, an unclaimed publication and Task memory wi
     expect(destination.readSummary(targetTask)).toBeUndefined();
     expect(await restored.receipt(edit('first'))).toEqual({ kind: 'missing' });
     expect(await target.transferReplica(receive)).toEqual({ kind: 'imported' });
+    expect(await target.transferReplica(reserve)).toEqual(check);
     expect(
       await target.transferReplica({
         ...send,
@@ -4001,6 +4060,12 @@ it('activates only the matching target once and rechecks authority on a retry af
       ...approved,
       replica: { action: 'export' as const, scopeDigest: check.scopeDigest },
     };
+    expect(
+      await target.transferReplica({
+        ...approved,
+        replica: { action: 'reserve', scopeDigest: check.scopeDigest },
+      }),
+    ).toEqual(check);
     const archive = await source.transferReplica(send);
     if (archive.kind !== 'exported') throw new Error('Expected an export');
     const packetDigest = sha(archive.packet);

@@ -86,7 +86,7 @@ export function transferHomeRoomReplica(
           packet: replica.packet,
           digest: replicaDigest(replica.packet),
         }
-      : replica.action === 'export'
+      : 'scopeDigest' in replica
         ? { ...fields, scopeDigest: replica.scopeDigest }
         : replica.action === 'activate'
           ? { ...fields, packetDigest: replica.packetDigest }
