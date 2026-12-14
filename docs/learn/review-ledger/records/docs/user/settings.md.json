@@ -20,6 +20,20 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
+    "docs/user/html-replies.md",
+
+    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
+
+    "src-ui/src/components/task-references/TaskReferences.tsx",
+
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
+
+    "config/feature-previews/adaptive-skill-questions.json",
+
+    "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
+
+    "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
+
     "src-server/knowledge-store/memory-brief-provider.ts",
 
     "packages/contracts/src/device-settings.ts",
@@ -186,19 +200,11 @@
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
 
-    "docs/user/html-replies.md",
+    "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
-    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
 
-    "src-ui/src/components/task-references/TaskReferences.tsx",
-
-    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
-
-    "config/feature-previews/adaptive-skill-questions.json",
-
-    "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
-
-    "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx"
+    "src-ui/src/views/settings/AccountSignInMethods.tsx"
   ],
 
   "checks": [

@@ -1,0 +1,7 @@
+{
+  "revision": "d46aed3d5cb23db821182a1f2cbb2f8e6f5d6cdd",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply field sizing effect, dock reservation, resize observers, mounted fork and resend actions, request filtering and virtual row keys. The two-line floor, short-dock priorities, full fork history, approval eligibility and scroll anchors still apply. Reviewed the new mount test and the existing width fixture. No device or provider qualification.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]}
+  ]
+}

@@ -1816,6 +1816,18 @@ answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
   waiting, and the newest 20 cards, each with its message id and rows.
   Card refusals give a recovery step. Detailed Task diagnostics stay in the
   private coordinator journal.
+- `POST …/room/coordinator/proposals` (execute) takes the room guards and
+  `{ requestKey, messageId, title, prompt }` when the view advertises
+  `answerProposals: true`. Set `requestKey` to the original Agent request’s
+  `requestId` and reuse it on retry. The host checks that the request
+  published this message and uses the same key for automatic and reviewed
+  cards. Only the person who asked can propose from their
+  published answer. Station derives the Agent from that answer. The trimmed
+  title is one line of 1–120 characters and the trimmed prompt is 1–4,000.
+  This returns the updated view. The card always waits for Start. Retrying
+  the same input returns the existing card while it remains in the view.
+  A conflicting or older card outside the view returns 409. No private
+  transcript or attachments are copied.
 - `POST …/room/coordinator/proposals/:proposalId/start` (execute), body the
   room guards plus optional `rowIds` (absent is **Start all**), moves the
   card's proposed rows to waiting as the caller, starts as many as the
@@ -10539,9 +10551,12 @@ exercise the composed runtime and plan editing.
 
 On a personal host, the **Device lab** preview offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
-remaining minutes, queue positions and reservations. The operator can omit
-the Project to manage providers. Project access requires a current admin or
-owner. No regular share is required. The disabled route answers 404 with
+remaining minutes, queue positions and reservations. Each slot can include
+`usage.dailyMinutes` and `usage.projects` with today's requested minutes by
+current Project slug. A Project query includes only that Project's row.
+The operator can omit the Project to see all rows and manage providers.
+Project access requires a current admin or owner. No regular share is
+required. The disabled route answers 404 with
 `feature_preview_disabled`.
 
 `POST` to the same path requires `terminal:operate` and a person. The

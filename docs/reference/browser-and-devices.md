@@ -664,7 +664,14 @@ and narrow provider permissions. No automatic key renewal is provided.
 
 The daily allowance is a per-connection limit on requested minutes, reset at
 UTC midnight. It includes early returns and attempted starts. It cannot cap
-a provider invoice. A reservation lasts 5–60 minutes. The queue expires
+a provider invoice. **Usage** shows the balance and requests for each saved
+connection. Station records today's minutes by Project ID with the reservation
+and displays current slugs. Only the operator in **This Station** can see
+other Projects by name. **Other usage** includes minutes from outside the
+selected Project, removed Projects and requests made before tracking began.
+Removing the connection also removes its counters.
+
+A reservation lasts 5–60 minutes. The queue expires
 after an hour. Local devices are created with empty storage. Cleanup
 targets only the generated device, never the source or a physical phone.
 

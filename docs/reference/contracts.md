@@ -2331,7 +2331,9 @@ a missing or malformed block is an answer), the row states
 (`COORDINATOR_TASK_STATES`, with `coordinatorTaskHoldsSlot` and
 `coordinatorTaskIsOpen`), the card view, the status sweep result and
 `coordinatorTaskPath`. `StationCapabilityFlags.projectRoomCoordinator` names
-the routes.
+the routes. A view with `answerProposals: true` also accepts
+`ProjectRoomAnswerProposalInput`. It pairs a published request and answer
+with a reviewed title and first message. Older views omit the flag.
 
 `TaskRecord.closeOnMerge` is optional and absent means off. It is a person's
 opt-in to move a Task to `done` when every pull request kept on it is merged;
@@ -2596,7 +2598,9 @@ ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
 The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
-for display. Only account setup takes a secret. Listing a slot does not
+for display. A slot's optional `usage` contains the daily limit and requested
+minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 
