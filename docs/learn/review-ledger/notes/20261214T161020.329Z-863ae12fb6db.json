@@ -1,0 +1,13 @@
+{
+  "revision": "081e5f428dea4599bb3d9f81ff61ffd1959ec408",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared Settings with the original base after withdrawing the built-in Meeting assistant row. Agent efficiency choices, including tool folding and isolated repair, are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed the built-in registry and Settings table match the base again. The plugin declares its own off-by-default switch through plugin settings and still consumes the existing Local speech preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The UX-09 scope still describes an installable example and the core registry again has no Meeting Notes entry.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Settings table against the restored registry. Local speech is the Station-wide control. Meeting assistant and Team summary template are settings of the installed plugin in Apps Library.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

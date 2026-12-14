@@ -90,7 +90,9 @@
 
     "examples/meeting-notes/package.json",
 
-    "examples/meeting-notes/vitest.config.ts"
+    "examples/meeting-notes/vitest.config.ts",
+
+    "examples/meeting-notes/tsconfig.json"
   ],
 
   "checks": [

@@ -1,0 +1,13 @@
+{
+  "revision": "081e5f428dea4599bb3d9f81ff61ffd1959ec408",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Speech client detection affects the optional audio controls. The same canonical createKnowledgeRecord call still writes submitted records and retains separate indexing.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed submitted registration ID checks and fallback against CaptureDraft. Missing registration IDs disable automatic writing, while manual capture still uses the selected root.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The SDK compatibility checks leave the raw and compiled write order and provenance fields unchanged. The plugin guide explains the registration requirement for automation.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Verified that the unmodified host owns speech support and registration metadata. The optional export guard preserves text capture on older hosts. The standalone plugin typechecked and built against npm 0.8.0 as well as this checkout.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/package.json","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/recording.ts","examples/meeting-notes/tsconfig.json"]}
+  ]
+}
