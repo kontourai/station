@@ -6,7 +6,10 @@ import { describe, expect, test } from 'vitest';
 import { ProjectRoomService } from '../../../services/projects/project-room-service.js';
 import { createProjectRoomRuntime } from '../../../services/projects/project-room-store.js';
 import { createProjectRoomAccess } from '../project-room-access.js';
-import { createRoomStandbySetup } from '../project-room-setup.js';
+import {
+  createRoomStandbyRoutes,
+  createRoomStandbySetup,
+} from '../project-room-setup.js';
 import { mirrorSetupPath } from '../project-room-setup-storage.js';
 import { roomSetupHosts } from './fixtures/project-room-continuity.js';
 
@@ -85,7 +88,7 @@ async function fixture() {
       c.json(await host.security.getPublicHandshake()),
     );
     app.all('/api/home-authority/project-rooms/*', (c) =>
-      manager.app.fetch(c.req.raw),
+      createRoomStandbyRoutes(manager).fetch(c.req.raw),
     );
     const origin = await listen(app);
     const url = `${origin}/api/home-authority/project-rooms/setup/${host.project.slug}/${host.project.id}`;

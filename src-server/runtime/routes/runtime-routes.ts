@@ -353,7 +353,10 @@ import {
   createProjectRoomContinuityRoutes,
 } from './project-room-continuity.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
-import { createRoomStandbySetup } from './project-room-setup.js';
+import {
+  createRoomStandbyRoutes,
+  createRoomStandbySetup,
+} from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
@@ -11521,7 +11524,8 @@ export function configureRuntimeRoutes(
       : undefined;
   if (manualMirror)
     context.app.route('/', createProjectRoomContinuityRoutes(manualMirror));
-  if (managedMirror) context.app.route('/', managedMirror.app);
+  if (managedMirror)
+    context.app.route('/', createRoomStandbyRoutes(managedMirror));
   const roomMirror = manualMirror ?? managedMirror;
   const roomAccess = createProjectRoomAccess({
     mirrorWrite: roomMirror?.write,

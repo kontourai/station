@@ -614,19 +614,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
       return c.body(null, 409);
     }
   };
-  const app = new Hono();
-  app.get('/api/home-authority/project-rooms/setup/:slug/:projectId', local);
-  app.post('/api/home-authority/project-rooms/setup/:slug/:projectId', local);
-  app.post(roomSetupExchange, exchange);
-  app.route(
-    '/',
-    createProjectRoomContinuityRoutes({
-      receive: (c, next) =>
-        mirror ? mirror.receive(c, next) : c.body(null, 404),
-      status: (c, next) =>
-        mirror ? mirror.status(c, next) : c.body(null, 404),
-    }),
-  );
   async function write<T>(
     scope: Scope,
     current: () => void,
@@ -647,7 +634,9 @@ export function createRoomStandbySetup(deps: Dependencies) {
     return operation();
   }
   return {
-    app,
+    local,
+    exchange,
+    getMirror: () => mirror,
     write,
     follow: (scope: Scope) => mirror?.follow(scope),
     close() {
@@ -656,4 +645,28 @@ export function createRoomStandbySetup(deps: Dependencies) {
     },
     tick: async () => mirror?.tick(),
   };
+}
+
+export function createRoomStandbyRoutes(
+  setup: ReturnType<typeof createRoomStandbySetup>,
+) {
+  const { local, exchange, getMirror } = setup;
+  const app = new Hono();
+  app.get('/api/home-authority/project-rooms/setup/:slug/:projectId', local);
+  app.post('/api/home-authority/project-rooms/setup/:slug/:projectId', local);
+  app.post(roomSetupExchange, exchange);
+  app.route(
+    '/',
+    createProjectRoomContinuityRoutes({
+      receive: (c, next) => {
+        const mirror = getMirror();
+        return mirror ? mirror.receive(c, next) : c.body(null, 404);
+      },
+      status: (c, next) => {
+        const mirror = getMirror();
+        return mirror ? mirror.status(c, next) : c.body(null, 404);
+      },
+    }),
+  );
+  return app;
 }
