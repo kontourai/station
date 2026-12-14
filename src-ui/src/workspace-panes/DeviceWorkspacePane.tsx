@@ -49,12 +49,12 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { useSessionEnd } from '../float-over-chat/EndSession';
 import {
   activateShortcutScope,
   useOptionalKeyboardShortcuts,
 } from '../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../contexts/navigation-store';
+import { useSessionEnd } from '../float-over-chat/EndSession';
 import {
   type DeviceFloatSource,
   deviceFloatSourceKey,
