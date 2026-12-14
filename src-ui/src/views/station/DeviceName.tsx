@@ -65,12 +65,12 @@ export function DeviceName({
   onRename: (name: string) => Promise<boolean>;
 }) {
   const renaming = draft !== null;
-  const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
-    if (renaming) {
-      input.current?.focus();
-      input.current?.select();
-    }
+    if (!renaming) return;
+    const input = form.current?.querySelector('input');
+    input?.focus();
+    input?.select();
   }, [renaming]);
   if (!renaming)
     return (
@@ -83,6 +83,7 @@ export function DeviceName({
   const inputId = `device-name-${device.id}`;
   return (
     <form
+      ref={form}
       className="station-device-name station-device-name--editing"
       onSubmit={(event) => {
         event.preventDefault();
@@ -99,7 +100,6 @@ export function DeviceName({
       </label>
       <div className="station-device-name__field">
         <Input
-          ref={input}
           id={inputId}
           type="text"
           value={draft}
