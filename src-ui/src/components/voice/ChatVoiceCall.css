@@ -11,7 +11,7 @@
   gap: var(--k-space-3);
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-lg);
+  border-radius: var(--k-radius-overlay);
   background: var(--k-panel);
   color: var(--k-text);
   box-shadow: var(--st-elev-2);
