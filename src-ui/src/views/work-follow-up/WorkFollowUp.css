@@ -45,7 +45,7 @@
 .work-editor,
 .work-detail,
 .work-note,
-.work-detail section {
+.work-detail > section {
   display: grid;
   min-width: 0;
   gap: var(--k-space-2);
@@ -55,7 +55,7 @@
 .work-editor {
   gap: var(--k-space-4);
 }
-.work-detail section,
+.work-detail > section,
 .work-detail details {
   border-block-start: var(--k-border-thin) solid var(--k-line);
   padding-block-start: var(--k-space-3);

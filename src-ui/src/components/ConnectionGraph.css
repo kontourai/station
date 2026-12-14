@@ -1,0 +1,180 @@
+.connection-graph {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+.connection-graph .connection-tree {
+  --wire: var(--k-border-thin) solid
+    color-mix(in srgb, var(--st-accent) 52%, var(--k-line-strong));
+  --arm: var(--k-space-5);
+  display: grid;
+  align-items: center;
+  justify-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+}
+.connection-tree .connection-node {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-3);
+  text-align: start;
+  color: var(--k-text);
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-sm);
+  block-size: auto;
+  min-block-size: 44px;
+  inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+.connection-tree > .connection-node,
+.connection-tree button.connection-node:hover {
+  border-color: var(--st-accent);
+  background: var(--k-panel-raised);
+}
+.connection-node__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--st-accent);
+  font-size: var(--k-text-lg);
+}
+.connection-node[data-tone="negative"] .connection-node__mark {
+  color: var(--k-negative);
+}
+.connection-node[data-tone="caution"] .connection-node__mark {
+  color: var(--k-caution);
+}
+.connection-node[data-tone="positive"] .connection-node__mark {
+  color: var(--k-positive);
+}
+.connection-node[data-tone="active"] .connection-node__mark {
+  color: var(--k-active);
+}
+.connection-node[data-tone="neutral"] .connection-node__mark {
+  color: var(--k-text-muted);
+}
+.connection-node small,
+.connection-tree > small {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: normal;
+}
+.connection-tree > small {
+  padding: var(--k-space-2);
+}
+.connection-graph .connection-tree > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  margin-inline-start: var(--k-space-4);
+}
+.connection-tree li {
+  position: relative;
+  padding-block: var(--k-space-1);
+  padding-inline-start: var(--arm);
+}
+.connection-tree li::before,
+.connection-tree li::after,
+.connection-tree__source::after {
+  content: "";
+  display: block;
+  border-inline-start: var(--wire);
+}
+.connection-tree li::before,
+.connection-tree li::after {
+  position: absolute;
+  inset-inline-start: 0;
+  block-size: 50%;
+}
+.connection-tree li::before {
+  inset-block-start: 0;
+  inline-size: var(--arm);
+  border-block-end: var(--wire);
+  border-end-start-radius: var(--k-radius-sm);
+}
+.connection-tree li:not(:last-child)::after {
+  inset-block-end: 0;
+}
+.connection-tree li:last-child::after {
+  display: none;
+}
+.connection-tree__source::after {
+  block-size: var(--k-space-4);
+  margin-inline-start: var(--k-space-4);
+}
+.connection-tree > button:last-child {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+@container (min-width: 38rem) {
+  .connection-graph .connection-tree:has(ul) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .connection-tree:has(ul) > .connection-node {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .connection-tree:has(ul) > .connection-tree__source {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: end;
+    margin-block-end: var(--k-space-4);
+  }
+  .connection-tree:has(.connection-tree__source):has(ul) > .connection-node {
+    grid-row: 2;
+    align-self: start;
+  }
+  .connection-tree:has(ul) .connection-tree__source::after {
+    display: none;
+  }
+  .connection-tree:has(ul) .connection-tree__source {
+    position: relative;
+  }
+  .connection-tree:has(ul) .connection-tree__source::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 50%;
+    block-size: var(--k-space-4);
+    border-inline-start: var(--wire);
+  }
+  .connection-graph .connection-tree > ul {
+    grid-column: 2;
+    grid-row: 1;
+    margin-inline-start: var(--arm);
+    position: relative;
+  }
+  .connection-graph .connection-tree:has(.connection-tree__source) > ul {
+    grid-row: 2;
+    align-self: start;
+  }
+  .connection-tree ul::before {
+    content: "";
+    position: absolute;
+    inset-inline-end: 100%;
+    inset-block-start: 50%;
+    inline-size: var(--arm);
+    border-block-start: var(--wire);
+  }
+  .connection-tree:has(.connection-tree__source) ul::before {
+    inset-block-start: var(--k-space-5);
+  }
+  .connection-tree li:first-child::before {
+    border-inline-start: none;
+  }
+  .connection-tree:has(.connection-tree__source) li:first-child::before {
+    inset-block-start: var(--k-space-5);
+    block-size: calc(50% - var(--k-space-5));
+    border-inline-start: var(--wire);
+    border-end-start-radius: 0;
+  }
+}

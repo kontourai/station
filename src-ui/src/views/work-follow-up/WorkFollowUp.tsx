@@ -9,6 +9,7 @@ import {
 import { Select } from '@kontourai/ui/react';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { GraphToggle } from '../../components/ConnectionGraph';
 import { SplitPaneCompanion } from '../../components/SplitPaneLayout';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -70,6 +71,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
   );
   const [query, search] = useState('');
   const [limit, more] = useState(40);
+  const [graph, setGraph] = useState(false);
   const [selected, choose] = useState<string>();
 
   const [notice, setNotice] = useState('');
@@ -130,7 +132,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
 
     requestAnimationFrame(() => {
       back.current?.focus({ preventScroll: true });
-      back.current?.parentElement?.scrollTo(0, 0);
+      back.current?.closest('.work-reader')?.scrollTo(0, 0);
     });
   }
   function jump(i: WorkItem) {
@@ -313,10 +315,14 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
               className="work-reader"
               data-companion-content=""
             >
-              <Button ref={back} onClick={returnToList} className="work-back">
-                Back to list
-              </Button>
+              <div className="work-actions work-back">
+                <Button ref={back} onClick={returnToList}>
+                  Back to list
+                </Button>
+                <GraphToggle expanded={graph} toggle={() => setGraph(!graph)} />
+              </div>
               <WorkDetail
+                graph={graph}
                 key={row.key}
                 row={row}
                 items={items}

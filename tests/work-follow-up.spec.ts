@@ -38,13 +38,20 @@ test.beforeAll(async () => {
       'process.env.NODE_ENV': '"production"',
       'import.meta.env.DEV': 'false',
     },
-    loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.png': 'dataurl' },
+    loader: {
+      '.woff2': 'dataurl',
+      '.woff': 'dataurl',
+      '.png': 'dataurl',
+      '.svg': 'dataurl',
+    },
     plugins: [
       {
         name: 'host',
         setup(builder) {
           builder.onResolve({ filter: /^\// }, (args) =>
-            args.path.startsWith('/fonts/') || args.path.startsWith('/favicon')
+            args.path.startsWith('/provider-icons/') ||
+            args.path.startsWith('/fonts/') ||
+            args.path.startsWith('/favicon')
               ? { path: join(root, 'src-ui/public', args.path.slice(1)) }
               : undefined,
           );
@@ -289,11 +296,25 @@ for (const width of [390, 1440])
       await expect(
         detail.getByText('Test on a phone', { exact: true }),
       ).toBeVisible();
-      await detail
-        .getByRole('button', { name: 'Repair iOS session restore' })
+      const graph = detail.getByRole('region', { name: 'Connected work' });
+      await page.getByRole('button', { name: 'Graph' }).click();
+      await graph
+        .getByRole('button', { name: /Repair iOS session restore.*blocked/ })
         .click();
+      await expect(graph.getByText('GitHub · team/app#42')).toBeVisible();
+      await expect(graph.getByText('PR · Checks failed')).toBeVisible();
+      await expect(
+        graph.getByRole('button', {
+          name: /Restore mobile sign-in.*Parent Task/,
+        }),
+      ).toBeVisible();
+      await testInfo.attach('graph', {
+        body: await page.screenshot({ path: testInfo.outputPath('graph.png') }),
+        contentType: 'image/png',
+      });
+      await page.getByRole('button', { name: 'Graph' }).click();
       await expect(detail.getByText('GitHub · team/app#42')).toBeVisible();
-      await detail.getByRole('button', { name: 'Open Task room' }).click();
+      await detail.getByRole('button', { name: 'Open room' }).click();
       await expect(page.locator('body')).toHaveAttribute(
         'data-route',
         JSON.stringify(['/tasks/ios', { taskView: 'conversation' }]),
@@ -318,7 +339,7 @@ for (const width of [390, 1440])
         }),
         contentType: 'image/png',
       });
-      await detail.getByRole('button', { name: 'Plan & memory' }).click();
+      await detail.getByRole('button', { name: 'Plan', exact: true }).click();
       await expect(page.locator('body')).toHaveAttribute(
         'data-route',
         JSON.stringify(['/tasks/ios', { taskView: 'plan' }]),
@@ -343,7 +364,13 @@ for (const width of [390, 1440])
       await page.getByLabel('Find work').fill('unmatched');
       await expect(list.getByText('No matching work')).toBeVisible();
       expect(requests.filter((r) => r === 'POST')).toHaveLength(1);
-      await page.getByLabel('Find work').clear();
+      const search = page.getByLabel('Find work');
+      await search.press('ControlOrMeta+a');
+      await search.press('Backspace');
+      await expect(search).toHaveValue('');
+      await expect(
+        list.getByRole('button', { name: /Repair iOS session restore/ }),
+      ).toBeVisible();
       await page.getByLabel('Group by').selectOption('tracker');
       await expect(list.getByText('Add biometric fallback')).toBeVisible();
       expect(starts).toHaveLength(0);

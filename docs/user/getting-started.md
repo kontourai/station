@@ -737,10 +737,22 @@ pull request's number, URL or title.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
-open **Work map** and select a Task to see its subtasks. Choose **Open Task
-room** for the conversation or **Plan & memory** for decisions and the brief. On narrow screens use
+open **Work map** and select a Task to see its subtasks. Choose **Open room**
+for the conversation or **Plan** for decisions and the brief. On narrow screens use
 **Back to list** to return to the same filters. A Task's Overview also offers
 the map with that Task selected.
+
+Choose **Graph** to trace the selected item. Follow a parent or subtask to
+refocus the graph, open a linked conversation, or select a PR to review it
+when the review pane is available. Tracker and knowledge links find related
+work. A private follow-up stays with its author when they open the shared room.
+
+In chat History, **Outline** jumps between nearby user turns. **Timing** shows
+the selected turn and its recorded tool calls on a common time scale. The
+offset below each duration is measured from the turn start. Select a call to
+seek its recorded result, or its start if the result is missing. Unknown
+durations include calls without a confirmed end. These are replay timestamps,
+so they can include delivery delays.
 
 - Choose **All work** and group by **Tracker item** to see references alongside
   ready GitHub issues from the Project's configured board. **Start Task**

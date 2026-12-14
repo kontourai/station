@@ -1,3 +1,4 @@
+import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   pullSignal,
   type WorkCommitment,
@@ -8,6 +9,23 @@ import {
 import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import {
+  ConnectionGraph,
+  type ConnectionNode,
+} from '../../components/ConnectionGraph';
+import { ForgeMark, forgeForHost } from '../../components/icons/ForgeMark';
+import {
+  AgentGlyph,
+  BranchGlyph,
+  ChecklistGlyph,
+  LinkGlyph,
+  MessageGlyph,
+  PullRequestGlyph,
+} from '../../components/icons/Glyph';
+import {
+  TrackerBrand,
+  trackerFromUrl,
+} from '../../components/icons/TrackerBrand';
 import { ErrorState } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
@@ -28,21 +46,24 @@ import {
 
 export function Tracker({ value }: { value: string }) {
   const href = trackerUrl(value);
+  const brand = href && trackerFromUrl(href);
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer">
-      {trackerLabel(value)}
+      {brand && <TrackerBrand name={brand} markOnly />} {trackerLabel(value)}
     </a>
   ) : (
     <span>{value}</span>
   );
 }
 export function WorkDetail({
+  graph,
   row,
   items,
   pivot,
   select,
   now,
 }: {
+  graph: boolean;
   row: WorkRow;
   items: WorkItem[];
   pivot: (group: WorkGrouping, q: string) => void;
@@ -81,11 +102,109 @@ export function WorkDetail({
       messageId,
     });
   };
+  function review(p: WorkItem['pulls'][number]) {
+    if (!open) return;
+    const { host, repository, ref } = p;
+    fail(
+      !open(
+        { host, owner: repository.owner, repository: repository.name, ref },
+        item.projectId ?? null,
+      ).ok,
+    );
+  }
   const openTask = () =>
     task &&
     navigate(`/tasks/${encodeURIComponent(task.taskId)}`, {
       taskView: 'conversation',
     });
+  function connections() {
+    const links: ConnectionNode[] = [];
+    for (const child of children) {
+      if (child.task)
+        links.push({
+          key: child.key,
+          name: child.task.title,
+          icon: <BranchGlyph />,
+          detail: `Subtask · ${child.task.status.replaceAll('_', ' ')}`,
+          tone: child.task.status === 'blocked' ? 'caution' : 'active',
+          open: () => select(child),
+        });
+    }
+    for (const pull of item.pulls) {
+      const forge = forgeForHost(pull.host);
+      const signal = pullSignal(pull, now);
+      links.push({
+        key: `pr:${pullRequestFeedbackKey(pull)}`,
+        name: pullLabel(pull),
+        icon: forge ? <ForgeMark forge={forge} /> : <PullRequestGlyph />,
+        detail: `PR · ${signal.reason}`,
+        tone: signal.urgent
+          ? 'negative'
+          : signal.state === 'done'
+            ? 'positive'
+            : 'active',
+        open: open ? () => review(pull) : undefined,
+      });
+    }
+    for (const ref of refs) {
+      const url = trackerUrl(ref);
+      const brand = url && trackerFromUrl(url);
+      links.push({
+        key: `ref:${ref}`,
+        name: trackerLabel(ref),
+        icon: brand ? <TrackerBrand name={brand} markOnly /> : <LinkGlyph />,
+        detail:
+          task?.verifiedTracker && task.tracker === ref
+            ? 'Project board'
+            : 'Reference',
+        open: () => pivot('tracker', ref),
+      });
+    }
+    for (const c of item.chats)
+      links.push({
+        key: `chat:${c.sessionId}`,
+        name: c.title ?? 'Chat',
+        detail: [c.agent, c.state].filter(Boolean).join(' · '),
+        icon: <MessageGlyph />,
+        open: () => chat(c.sessionId),
+      });
+    const agent = task?.agent;
+    if (agent)
+      links.push({
+        key: `agent:${agent}`,
+        name: agent,
+        detail: 'Agent',
+        icon: <AgentGlyph />,
+        open: () => pivot('agent', agent),
+      });
+    for (const r of task?.references ?? [])
+      links.push({
+        key: JSON.stringify([r.kind, r.id]),
+        icon: <LinkGlyph />,
+        name: r.label,
+        detail: 'Knowledge & evidence',
+        open: () => pivot('knowledge', r.label),
+      });
+    return {
+      source: parent?.task
+        ? {
+            key: parent.key,
+            name: parent.task.title,
+            detail: 'Parent Task',
+            icon: <ChecklistGlyph />,
+            open: () => select(parent),
+          }
+        : undefined,
+      center: {
+        key: item.key,
+        name: task?.title ?? row.title,
+        detail: task ? 'Task room' : row.signal.reason,
+        icon: task ? <ChecklistGlyph /> : <MessageGlyph />,
+        open: task ? openTask : undefined,
+      },
+      links,
+    };
+  }
   return (
     <div className="work-detail">
       <div>
@@ -100,7 +219,7 @@ export function WorkDetail({
           overflowLabel="More Task actions"
           primary={
             <Button variant="primary" onClick={openTask}>
-              Open Task room
+              Open room
             </Button>
           }
           secondary={
@@ -111,7 +230,7 @@ export function WorkDetail({
                 })
               }
             >
-              Plan & memory
+              Plan
             </Button>
           }
           overflow={
@@ -127,6 +246,7 @@ export function WorkDetail({
           }
         />
       )}
+      {graph && <ConnectionGraph label="Connected work" {...connections()} />}
       {(parent || children.length > 0) && (
         <section>
           <h4>Task breakdown</h4>
@@ -303,25 +423,7 @@ export function WorkDetail({
                   </small>
                 )}
                 <div className="work-actions">
-                  {open && (
-                    <Button
-                      onClick={() =>
-                        fail(
-                          !open(
-                            {
-                              host,
-                              owner: repository.owner,
-                              repository: repository.name,
-                              ref,
-                            },
-                            item.projectId ?? null,
-                          ).ok,
-                        )
-                      }
-                    >
-                      Review PR
-                    </Button>
-                  )}
+                  {open && <Button onClick={() => review(p)}>Review PR</Button>}
                   {href && (
                     <a target="_blank" rel="noopener noreferrer" href={href}>
                       Open on forge
@@ -329,12 +431,12 @@ export function WorkDetail({
                   )}
                   {p.waits.map((w) => (
                     <Button key={w.chat + w.since} onClick={() => chat(w.chat)}>
-                      Waiting for {w.until} · Open chat
+                      Chat · Waiting for {w.until}
                     </Button>
                   ))}
                   {p.feedback && (
                     <Button onClick={() => p.feedback && chat(p.feedback.chat)}>
-                      Feedback {p.feedback.state} · Open chat
+                      Chat · {p.feedback.state}
                     </Button>
                   )}
                   <Button
@@ -347,7 +449,7 @@ export function WorkDetail({
                       })
                     }
                   >
-                    Follow up on #{ref}
+                    Follow up
                   </Button>
                 </div>
               </div>

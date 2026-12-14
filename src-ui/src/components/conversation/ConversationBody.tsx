@@ -3250,6 +3250,7 @@ function LiveConversationBody({
           componentProps={{
             sessionId: activeSession.id,
             onForkFromTurn: forkFromTurn,
+            showOutline: visibilityFlags.has('work-follow-up'),
           }}
         />
       ) : activeSession.replay ? (
