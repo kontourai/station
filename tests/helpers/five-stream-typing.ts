@@ -177,10 +177,19 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
   const box = await input.boundingBox();
   if (!box) throw new Error('Missing draft');
   // Decode after CPU and heap sampling. Never retain a recording on disk.
-  const frames: Frame[] = [];
+  const windows: Frame[][] = [];
+  let latest: Frame | undefined;
   const captureLimit = 192 * 1024 * 1024;
   let encodedBytes = 0;
   let captureError: unknown;
+  function retain(window: Frame[], frame: Frame) {
+    encodedBytes += frame.data.length;
+    if (encodedBytes > captureLimit) {
+      captureError = new Error('Composer captures exceeded 192 MiB');
+      return;
+    }
+    window.push(frame);
+  }
   const client = await page.context().newCDPSession(page);
   client.on('Page.screencastFrame', ({ metadata, data, sessionId }) => {
     void client
@@ -188,20 +197,19 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
       .catch((error: unknown) => {
         captureError = error;
       });
-    encodedBytes += data.length;
-    if (!metadata.timestamp || encodedBytes > captureLimit) {
-      captureError = new Error(
-        'Missing frame time or screencast exceeded capture limit',
-      );
+    if (!metadata.timestamp) {
+      captureError = new Error('Missing screencast timestamp');
       return;
     }
-    frames.push({ time: metadata.timestamp * 1000, data });
+    latest = { time: metadata.timestamp * 1000, data };
+    const current = windows.at(-1);
+    if (current && current.length < 7) retain(current, latest);
   });
   const workload = { streams: replayThreads.length, probes, rounds: 0 };
   let times: number[] = [];
   try {
     await client.send('Page.startScreencast', { format: 'png' });
-    await expect.poll(() => frames.length).toBeGreaterThan(0);
+    await expect.poll(() => latest).toBeDefined();
     await profileJourney(
       page,
       info,
@@ -229,7 +237,14 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
               ),
             );
             if (round === 1) await expect(log).toContainText('replay-1.1');
-            if (batch === 1) await page.keyboard.press('x');
+            if (batch === 1) {
+              if (!latest) throw new Error('Missing pre-key frame');
+              const window: Frame[] = [];
+              retain(window, latest);
+              if (captureError) throw captureError;
+              windows.push(window);
+              await page.keyboard.press('x');
+            }
             await pause(
               Math.max(0, interval / 4 - (performance.now() - started)),
             );
@@ -243,7 +258,7 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
       },
       () => {
         if (captureError) throw captureError;
-        return echoTimes(times, frames, box);
+        return echoTimes(times, windows, box);
       },
     );
   } finally {

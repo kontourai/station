@@ -26,18 +26,20 @@ function glyphChanged(before: PNG, after: PNG, box: Box) {
   return false;
 }
 
-export function echoTimes(keys: number[], frames: Frame[], box: Box) {
-  if (
-    frames.some(
-      (frame, i) =>
-        !Number.isFinite(frame.time) ||
-        (i > 0 && frame.time < frames[i - 1].time),
-    )
-  )
-    throw new Error('Invalid frame order');
+export function echoTimes(keys: number[], windows: Frame[][], box: Box) {
+  if (windows.length !== keys.length) throw new Error('Missing capture window');
   const image = (frame: Frame) =>
     PNG.sync.read(Buffer.from(frame.data, 'base64'));
   return keys.map((start, index) => {
+    const frames = windows[index];
+    if (
+      frames.some(
+        (frame, i) =>
+          !Number.isFinite(frame.time) ||
+          (i > 0 && frame.time < frames[i - 1].time),
+      )
+    )
+      throw new Error('Invalid frame order');
     const i = frames.findIndex((frame) => frame.time >= start);
     if (i < 1) throw new Error(`Missing frame around key ${index + 1}`);
     const before = image(frames[i - 1]);

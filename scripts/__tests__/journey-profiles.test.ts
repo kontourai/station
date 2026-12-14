@@ -399,13 +399,17 @@ test('composer echo ignores the caret and other panes and never credits a later 
     frame(25, [5, 6, 7]),
     frame(65, [5, 6, 7, 8, 9, 10]),
   ];
-  expect(echoTimes([10, 50], frames, box)).toEqual([15, 15]);
-  expect(() => echoTimes([10, 20], frames, box)).toThrow(
+  const windows = [frames.slice(0, 3), frames.slice(2)];
+  expect(echoTimes([10, 50], windows, box)).toEqual([15, 15]);
+  expect(() => echoTimes([10, 50], [frames], box)).toThrow('Missing capture');
+  expect(() => echoTimes([10, 20], windows, box)).toThrow(
     'No distinct composer echo for key 1',
   );
-  expect(() => echoTimes([10], frames.slice(1), box)).toThrow('Missing frame');
-  expect(() => echoTimes([10], frames, { ...box, x: 15 })).toThrow(
+  expect(() => echoTimes([10], [frames.slice(1)], box)).toThrow(
+    'Missing frame',
+  );
+  expect(() => echoTimes([10], [frames], { ...box, x: 15 })).toThrow(
     'outside frame',
   );
-  expect(() => echoTimes([10], frames.reverse(), box)).toThrow('frame order');
+  expect(() => echoTimes([10], [frames.reverse()], box)).toThrow('frame order');
 });

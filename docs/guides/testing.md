@@ -268,8 +268,10 @@ conversation to verify every numbered delta in order.
 
 `composerEchoMs` records the time from each trusted keydown to the first
 captured frame with a change in at least three composer pixel columns.
-That excludes an ordinary caret blink. A missing baseline, a moved composer
-or an echo missing before the next key invalidates the sample. The summary
+That excludes an ordinary caret blink. Each probe retains the most recent
+frame before dispatch and the next six frames. A missing baseline, a moved
+composer or an echo missing within that window and before the next key
+invalidates the sample. The summary
 reports the median across runs of each run's nearest-rank p50 and p95, plus
 the slowest observed echo. Only the timings persist. Chromium screencasting
 and CPU profiling add overhead, and a captured frame can lag the actual
