@@ -35,10 +35,13 @@ export function chatFocusSource({
 }: ChatFocusTarget) {
   if (sourceInstanceId === undefined && sourceInstanceName === undefined)
     return undefined;
-  if (!sourceInstanceId?.trim()) return null;
+  if (typeof sourceInstanceId !== 'string' || !sourceInstanceId.trim())
+    return null;
   return {
     sourceInstanceId,
-    sourceInstanceName: sourceInstanceName?.trim() || sourceInstanceId,
+    sourceInstanceName:
+      (typeof sourceInstanceName === 'string' && sourceInstanceName.trim()) ||
+      sourceInstanceId,
   };
 }
 

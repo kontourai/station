@@ -1011,6 +1011,13 @@ describe('CommandPalette', () => {
       matches: [
         { ...hit, sourceInstanceId: 'peer' },
         { ...hit, excerpt: 'cobalt invalid', sourceInstanceName: 'remote' },
+        { ...hit, excerpt: 'cobalt invalid id', sourceInstanceId: 42 },
+        {
+          ...hit,
+          excerpt: 'cobalt malformed label',
+          sourceInstanceId: 'other-peer',
+          sourceInstanceName: {},
+        },
       ],
       instances: [],
       deferredInstanceCount: 0,
@@ -1030,6 +1037,10 @@ describe('CommandPalette', () => {
       expect(
         screen.queryByRole('option', { name: /cobalt invalid/ }),
       ).toBeNull();
+      expect(
+        screen.getByRole('option', { name: /cobalt malformed label/ })
+          .textContent,
+      ).toContain('On other-peer');
       fireEvent.click(screen.getByRole('option', { name: /cobalt unnamed/ }));
       expect(focus).not.toHaveBeenCalled();
       expect(focusRemote).toHaveBeenCalledWith(
