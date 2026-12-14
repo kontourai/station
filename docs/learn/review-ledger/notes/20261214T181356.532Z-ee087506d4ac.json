@@ -1,0 +1,9 @@
+{
+  "revision": "619116b79571f9abc9278c2f551a79cc288705da",
+
+  "notes": [
+    {"path":"examples/meeting-notes/README.md","note":"Traced watch, separate browser permission, SDK toast actions, foreground suppression, expiry and manual recording in MeetingAssistant and detection. The guide now distinguishes device-local prompts from a shared feed and calls out the open Capture requirement.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/MeetingAssistant.tsx","examples/meeting-notes/src/__tests__/CaptureModal.test.tsx","examples/meeting-notes/src/__tests__/MeetingAssistant.test.tsx","examples/meeting-notes/src/detection.ts","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Reviewed the added installed Capture toast assertions. Recorder focus and media permission checks leave the Library recall caller, selected root authority and derived graph unchanged.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]}
+  ]
+}
