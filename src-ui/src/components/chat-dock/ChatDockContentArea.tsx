@@ -3,12 +3,12 @@ import { type ComponentProps, type ContextType, memo } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
-import { useAutomationChatHeld } from '../automationNewItems';
 import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
+import { useAutomationChatHeld } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import { Empty, SkeletonList } from '../state';

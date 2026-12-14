@@ -10,12 +10,27 @@ import {
   chatEngineIdentity,
   type EngineDescriptor,
 } from '../../utils/engine';
-import { AutomationChatChip } from '../AutomationChatMarker';
 import { engineChipLabel } from '../badges/EngineChip';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
+import { LazyBoundary } from '../LazyBoundary';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
+
+const loadAutomationChatChip = () =>
+  import('../AutomationChatMarker').then(({ AutomationChatChip }) => ({
+    default: AutomationChatChip,
+  }));
+
+export function AutomationChatChip() {
+  return (
+    <LazyBoundary
+      load={loadAutomationChatChip}
+      componentProps={{}}
+      pending={null}
+    />
+  );
+}
 
 interface ChatDockActiveIdentityProps {
   session: Pick<ChatSession, 'id' | 'title'> &

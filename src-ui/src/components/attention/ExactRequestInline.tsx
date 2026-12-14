@@ -5,12 +5,14 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AutomationRequestMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
-import { useExactRequestDecision } from './RequestInspectionDialog';
+import {
+  AutomationRequestMarker,
+  useExactRequestDecision,
+} from './RequestInspectionDialog';
 import './ExactRequestInline.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 

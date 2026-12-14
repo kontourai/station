@@ -8,10 +8,10 @@ import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AutomationRequestMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
@@ -24,6 +24,25 @@ import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+
+const loadAutomationRequestMarker = () =>
+  import('../AutomationChatMarker').then(({ AutomationRequestMarker }) => ({
+    default: AutomationRequestMarker,
+  }));
+
+export function AutomationRequestMarker(
+  props: Parameters<
+    typeof import('../AutomationChatMarker').AutomationRequestMarker
+  >[0],
+) {
+  return (
+    <LazyBoundary
+      load={loadAutomationRequestMarker}
+      componentProps={props}
+      pending={null}
+    />
+  );
+}
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>

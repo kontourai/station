@@ -11,6 +11,7 @@
  * overflow, and "Answer details" opens the SAME card in a dialog.
  */
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -53,7 +54,7 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 
 const { MessageBubble } = await import('../components/chat/MessageBubble');
 const { AutomationChatHeldContext } = await import(
-  '../components/automationNewItems'
+  '../components/conversation/ConversationConnectionContext'
 );
 
 /**
@@ -244,7 +245,7 @@ describe('MessageBubble turn provenance (station#1410, #2211)', () => {
   it('in a held chat, the answer lists neither Add to Task nor a share link', async () => {
     render(
       withQueryClient(
-        <AutomationChatHeldContext.Provider value={true}>
+        <AutomationChatHeldContext.Provider value={AUTOMATION_CHAT_HELD_REASON}>
           <MessageBubble
             msg={{
               role: 'assistant',

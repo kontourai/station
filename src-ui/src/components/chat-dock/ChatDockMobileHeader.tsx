@@ -1,4 +1,3 @@
-import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -159,7 +158,7 @@ interface ChatDockMobileHeaderProps {
   /** #5463: the app this chat was sent from (`apps-06` change 4). */
   sentFromApp?: string;
   /** #5869: an automation chat, named in the eyebrow with its reason. */
-  automationHeld?: boolean;
+  automationHeldReason?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -191,7 +190,7 @@ export function ChatDockMobileHeader({
   routeLabel,
   stationName,
   sentFromApp,
-  automationHeld = false,
+  automationHeldReason,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -361,12 +360,10 @@ export function ChatDockMobileHeader({
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
                 {sentFromApp && ` · Sent from ${sentFromApp}`}
-                {automationHeld && (
-                  <span title={AUTOMATION_CHAT_HELD_REASON}>
+                {automationHeldReason && (
+                  <span title={automationHeldReason}>
                     {' · Automation chat'}
-                    <span className="sr-only">
-                      {AUTOMATION_CHAT_HELD_REASON}
-                    </span>
+                    <span className="sr-only">{automationHeldReason}</span>
                   </span>
                 )}
               </span>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
@@ -33,7 +34,7 @@ import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCa
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
 import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
-import { AutomationChatHeldContext } from '../../automationNewItems';
+import { AutomationChatHeldContext } from '../../conversation/ConversationConnectionContext';
 import { NotificationHistoryItem } from '../../notifications/NotificationHistoryItem';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
@@ -1145,7 +1146,9 @@ describe('the conversation approval sheet', () => {
 describe('the approval sheet in a held chat', () => {
   const renderSheet = (held: boolean, ids: string[]) =>
     render(
-      <AutomationChatHeldContext.Provider value={held}>
+      <AutomationChatHeldContext.Provider
+        value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+      >
         <ApprovalSheetProvider
           requests={ids.map(request)}
           onApprove={vi.fn(async () => 'answered' as const)}
@@ -1161,6 +1164,7 @@ describe('the approval sheet in a held chat', () => {
   ])('with %s, the sheet shows the marker once', async (_label, ids) => {
     renderSheet(true, ids);
     const sheet = await screen.findByRole('dialog');
+    await within(sheet).findByTestId('automation-chat-marker');
     const markers = within(sheet).getAllByTestId('automation-chat-marker');
     expect(markers).toHaveLength(1);
     expect(markers[0]?.textContent).toBe(

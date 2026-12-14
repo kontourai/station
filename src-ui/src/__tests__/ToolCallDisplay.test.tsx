@@ -2,13 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { toolRequestGrantLabel } from '@kontourai/station-shared/tool-request-preview';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { AutomationChatHeldContext } from '../components/automationNewItems';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
+import { AutomationChatHeldContext } from '../components/conversation/ConversationConnectionContext';
 import {
   DiscardGlyph,
   DocumentGlyph,
@@ -559,9 +560,11 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     [false, 0],
   ])(
     'in a chat whose held flag is %s, the approval shows %i automation chat note',
-    (held, count) => {
+    async (held, count) => {
       render(
-        <AutomationChatHeldContext.Provider value={held}>
+        <AutomationChatHeldContext.Provider
+          value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+        >
           <ToolCallDisplay
             toolCall={{
               type: 'tool-invocation',
@@ -578,7 +581,9 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
         </AutomationChatHeldContext.Provider>,
       );
       expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
-      const markers = screen.queryAllByTestId('automation-chat-marker');
+      const markers = held
+        ? await screen.findAllByTestId('automation-chat-marker')
+        : screen.queryAllByTestId('automation-chat-marker');
       expect(markers).toHaveLength(count);
       if (count)
         expect(markers[0]?.textContent).toBe(

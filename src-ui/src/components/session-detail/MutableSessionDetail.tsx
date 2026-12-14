@@ -1,5 +1,4 @@
 import { flowRunDisplayIdentity } from '@kontourai/station-contracts';
-import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import {
   type OrchestrationSessionSummary,
   useAgentsQuery,
@@ -40,11 +39,13 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
-import { useAutomationChatHold } from '../automationNewItems';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHold,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { WorkflowStatusLineList } from '../flow/WorkflowStatusLine';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
@@ -329,7 +330,7 @@ export function MutableSessionDetail({
   const automationChatHeld = useAutomationChatHold(
     session.threadId,
     connection,
-  ).held;
+  );
   const parentTaskId = session.delegation?.taskId ?? threadId;
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
@@ -340,7 +341,7 @@ export function MutableSessionDetail({
             key: 'turn-into-task',
             label: 'New Task from this',
             disabled: true,
-            disabledReason: AUTOMATION_CHAT_HELD_REASON,
+            disabledReason: automationChatHeld,
             onSelect: () => {},
           },
         ]

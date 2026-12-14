@@ -1,6 +1,7 @@
 import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
+import { isTaskSessionIdShape } from '@kontourai/station-contracts/task-graph';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useAutomationChatHold } from './automationNewItems';
+import { useAutomationChatHold } from './conversation/ConversationConnectionContext';
 import { StatusChip } from './StatusChip';
 import './AutomationChatMarker.css';
 
@@ -54,15 +55,14 @@ export function AutomationRequestMarker({
     | null
     | undefined;
 }) {
-  const { held } = useAutomationChatHold(
-    authority?.isCurrent() ? threadId : undefined,
-    authority
-      ? {
-          apiBase: authority.apiBase,
-          requestScope: authority,
-          taskChatsOnly: true,
-        }
-      : { taskChatsOnly: true },
+  // Avoid a read for each unrelated approval row. Continuations retain
+  // the dispatched Task Session ID before their :session: segment.
+  const taskSession = isTaskSessionIdShape(
+    threadId.split(':session:')[0] ?? threadId,
   );
-  return <AutomationChatMarker held={held} />;
+  const heldReason = useAutomationChatHold(
+    taskSession && authority?.isCurrent() ? threadId : undefined,
+    authority ? { apiBase: authority.apiBase, requestScope: authority } : {},
+  );
+  return <AutomationChatMarker held={Boolean(heldReason)} />;
 }

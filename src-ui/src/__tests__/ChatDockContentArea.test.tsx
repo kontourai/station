@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
-import { AutomationChatHeldContext } from '../components/automationNewItems';
 import { ChatDockContentArea } from '../components/chat-dock/ChatDockContentArea';
+import { AutomationChatHeldContext } from '../components/conversation/ConversationConnectionContext';
 import type { ChatSession } from '../types';
 // The migration suite owns recovery interactions; this route test uses its real cached module.
 import '../components/conversation/LegacyConversationRecovery';
@@ -70,7 +71,9 @@ describe('ChatDockContentArea', () => {
     (held, type) => {
       const onNewChat = vi.fn();
       render(
-        <AutomationChatHeldContext.Provider value={held}>
+        <AutomationChatHeldContext.Provider
+          value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+        >
           <ContentArea
             activeSession={openChat}
             onNewChat={onNewChat}

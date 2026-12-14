@@ -56,7 +56,7 @@ const hold = vi.hoisted(() => ({
 
 vi.mock('../components/chat-dock/ChatDockContentArea', async () => {
   const { useAutomationChatHeld } = await import(
-    '../components/automationNewItems'
+    '../components/conversation/ConversationConnectionContext'
   );
   return {
     ChatDockContentArea: (props: AreaProps) => {
@@ -380,7 +380,9 @@ describe('a chat of a Task an automation started', () => {
       expect(labels).toContain(`Save to Project…${REASON}`);
       // The chip beside the title says why.
       expect(
-        screen.getByTestId('automation-chat-chip').getAttribute('title'),
+        (await screen.findByTestId('automation-chat-chip')).getAttribute(
+          'title',
+        ),
       ).toBe(REASON);
     },
   );
@@ -421,7 +423,7 @@ describe('a chat of a Task an automation started', () => {
     expect(contentArea.props?.secondaryActions?.handoffDisabledReason).toBe(
       REASON,
     );
-    expect(screen.getByTestId('automation-chat-chip')).toBeTruthy();
+    expect(await screen.findByTestId('automation-chat-chip')).toBeTruthy();
     expect(await moreMenuLabels()).toContain(`New Task from this${REASON}`);
   });
 });

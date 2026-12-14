@@ -11,7 +11,6 @@ import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
-import { AutomationChatChip } from '../AutomationChatMarker';
 import {
   AgentGlyph,
   ArrowDownGlyph,
@@ -36,6 +35,7 @@ import {
   TargetGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
 import { inboxToggleLabel } from './inbox-toggle-label';

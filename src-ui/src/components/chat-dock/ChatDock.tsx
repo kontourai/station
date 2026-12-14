@@ -1,4 +1,3 @@
-import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
@@ -254,10 +253,6 @@ import {
   uniqueChatKey,
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
-import {
-  AutomationChatHeldContext,
-  useAutomationChatHold,
-} from '../automationNewItems';
 import { Button } from '../Button';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
@@ -271,6 +266,10 @@ import { pendingMessageCount } from '../chat/pendingMessages';
 import { ShareIntakeController } from '../chat/ShareIntakeController';
 import { requestProjectShell } from '../coding-layout/terminalShellRequest';
 import type { ConversationTranscriptSnapshot } from '../conversation/ConversationBody';
+import {
+  AutomationChatHeldContext,
+  useAutomationChatHold,
+} from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
@@ -322,7 +321,6 @@ import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { submitCommandLauncherIntent } from './command-launcher-model';
 import { claimComposerDraftRequest } from './composerDraftRequest';
 import type { ConversationOpenRecovery } from './conversationOpenController';
-import { conversationRefusalMessage } from './conversationRefusalCopy';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
@@ -1680,7 +1678,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // and nothing copies it elsewhere. Read from this chat's own Station for
   // the Session on screen, whatever its id (a continuation's is not a
   // Task's).
-  const automationHold = useAutomationChatHold(
+  const automationHeldReason = useAutomationChatHold(
     hostConversation && activeSession && !activeSession.replay
       ? (activeOrchestrationSession?.threadId ??
           activeSession.currentSessionId ??
@@ -1691,10 +1689,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ...(requestAuthority ? { requestScope: requestAuthority } : {}),
     },
   );
-  const automationChatHeld = automationHold.held;
-  const automationHeldReason = automationChatHeld
-    ? AUTOMATION_CHAT_HELD_REASON
-    : undefined;
+  const automationChatHeld = Boolean(automationHeldReason);
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
     ...(automationHeldReason
       ? { successorBlockedReason: automationHeldReason }
@@ -5575,6 +5570,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } catch (error) {
       if (generation !== forkGenerationRef.current || controller.signal.aborted)
         return;
+      const refusalCopy = await import('./conversationRefusalCopy').catch(
+        () => undefined,
+      );
+      if (generation !== forkGenerationRef.current || controller.signal.aborted)
+        return;
       // A quiet fork (Regenerate / Edit and resend) that failed now shows its
       // dialog, and keeps showing it through a retry from there.
       if (source.quiet) setForkSource({ ...source, quiet: false });
@@ -5582,7 +5582,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         pending: false,
         error:
           error instanceof Error
-            ? conversationRefusalMessage(error)
+            ? (refusalCopy?.conversationRefusalMessage(error) ??
+              userFacingErrorMessage(error))
             : 'Could not create the fork. Try again.',
       });
     } finally {
@@ -6435,10 +6436,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : activeSession?.sentFromApp
                     }
-                    automationHeld={
-                      automationChatHeld &&
-                      !showNewChatModal &&
-                      !showOpeningIdentity
+                    automationHeldReason={
+                      !showNewChatModal && !showOpeningIdentity
+                        ? automationHeldReason
+                        : undefined
                     }
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
@@ -7288,7 +7289,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 inert={showNewChatModal || coveringStaleChat}
                               >
                                 <AutomationChatHeldContext.Provider
-                                  value={automationChatHeld}
+                                  value={automationHeldReason}
                                 >
                                   <ChatDockContentArea
                                     noAgentReady={

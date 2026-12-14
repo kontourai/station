@@ -40,13 +40,11 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
-import {
-  useAutomationChatHold,
-  useAutomationNewItemsEnabled,
-} from '../components/automationNewItems';
+import { useAutomationNewItemsEnabled } from '../components/automationNewItems';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { useAutomationChatHold } from '../components/conversation/ConversationConnectionContext';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -1485,7 +1483,7 @@ function AutomationMandateSection({
   // #5869: whether the chat is held, read from its own Station.
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
-  const { held } = useAutomationChatHold(sessionId, {
+  const heldReason = useAutomationChatHold(sessionId, {
     apiBase,
     ...(requestScope ? { requestScope } : {}),
   });
@@ -1516,7 +1514,7 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
-      <AutomationChatMarker held={held} />
+      <AutomationChatMarker held={Boolean(heldReason)} />
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}

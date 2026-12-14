@@ -38,10 +38,11 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
-import { AutomationChatMarker } from '../AutomationChatMarker';
-import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHeld,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import {
   DiscardGlyph,
   DocumentGlyph,
@@ -110,6 +111,21 @@ const loadAppearanceProposalCard = () =>
 
 import './ToolCallDetails.css';
 import './StationToolGlyph.css';
+
+const loadAutomationChatMarker = () =>
+  import('../AutomationChatMarker').then(({ AutomationChatMarker }) => ({
+    default: AutomationChatMarker,
+  }));
+
+function AutomationChatMarker(props: { held: boolean }) {
+  return props.held ? (
+    <LazyBoundary
+      load={loadAutomationChatMarker}
+      componentProps={props}
+      pending={null}
+    />
+  ) : null;
+}
 
 /**
  * Flat `tool-invocation` shape — the single chat tool-part vocabulary shared by

@@ -52,8 +52,10 @@ import {
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import { useAutomationChatHeld } from '../automationNewItems';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHeld,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';

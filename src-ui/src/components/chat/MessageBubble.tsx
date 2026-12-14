@@ -1,4 +1,3 @@
-import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
@@ -10,6 +9,7 @@ import {
   memo,
   type ReactNode,
   useCallback,
+  useContext,
   useRef,
   useState,
 } from 'react';
@@ -26,10 +26,12 @@ import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
-import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  AutomationChatHeldContext,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { ConversationDeliveryNotice } from '../conversation/ConversationDeliveryNotice';
 import { FlowGateVerdictCard } from '../flow/FlowGateVerdictCard';
 import { FlowRunAttachedMarker } from '../flow/FlowRunAttachedMarker';
@@ -312,7 +314,7 @@ function MessageBubbleComponent({
   // #5869: a held chat's content stays in it, so its messages offer no
   // Add to Task and no share link; the menus list what is withheld,
   // disabled, with the reason.
-  const automationChatHeld = useAutomationChatHeld();
+  const automationChatHeld = useContext(AutomationChatHeldContext);
   const hostTaskSurface =
     !connection?.record &&
     (!connection?.station || connection.station.routeKind === 'host');
@@ -722,7 +724,7 @@ function MessageBubbleComponent({
   const userWithheld: WithheldTurnActions | undefined =
     automationChatHeld && msg.role === 'user'
       ? {
-          reason: AUTOMATION_CHAT_HELD_REASON,
+          reason: automationChatHeld,
           addToTask: Boolean(
             hostTaskSurface &&
               !replaying &&
@@ -967,7 +969,7 @@ function MessageBubbleComponent({
   const turnWithheld: WithheldTurnActions | undefined =
     automationChatHeld && isAssistant
       ? {
-          reason: AUTOMATION_CHAT_HELD_REASON,
+          reason: automationChatHeld,
           addToTask: Boolean(
             hostTaskSurface &&
               msg.turnId &&

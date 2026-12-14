@@ -25,10 +25,11 @@ import { relativeTimeFromIso } from '../../utils/relativeTime';
 import { attentionWord } from '../../views/home/work-status';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
-import { AutomationChatMarker } from '../AutomationChatMarker';
-import { useAutomationChatHeld } from '../automationNewItems';
 import { Button } from '../Button';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHeld,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -43,6 +44,21 @@ import {
 import { RequestSheet } from './RequestSheet';
 import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
 import './ApprovalReviewActions.css';
+
+const loadAutomationChatMarker = () =>
+  import('../AutomationChatMarker').then(({ AutomationChatMarker }) => ({
+    default: AutomationChatMarker,
+  }));
+
+function AutomationChatMarker(props: { held: boolean }) {
+  return props.held ? (
+    <LazyBoundary
+      load={loadAutomationChatMarker}
+      componentProps={props}
+      pending={null}
+    />
+  ) : null;
+}
 
 type SheetAction =
   | 'once'
