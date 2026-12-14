@@ -546,7 +546,10 @@ test.each([false, true])(
     fireEvent.change(field(), { target: { value: 'Keep this' } });
     fireEvent.click(await button('Send to agent'));
     if (loseAck) fireEvent.click(await button('Retry'));
+    // The in-flight refinement has a disabled Detach button of its own.
+    await screen.findByText('This answer can no longer be refined.');
     const detach = await button('Detach answer');
+    expect(detach).toHaveProperty('disabled', false);
     expect(field()).toHaveProperty('value', 'Keep this');
     expect(await button('Send to agent')).toHaveProperty('disabled', true);
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
