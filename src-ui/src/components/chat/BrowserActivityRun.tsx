@@ -2,14 +2,14 @@ import { type ReactNode, useContext } from 'react';
 import { LazyBoundary } from '../LazyBoundary';
 import { useBrowserActivityScope } from './BrowserActivityContext';
 import {
-  browserCallIdentity,
-  browserTurnKey,
-  useBrowserTurnActivities,
-} from './BrowserTurnActivity';
-import {
   browserCallSessionId,
   stationBrowserTool,
 } from './browser-activity-calls';
+import {
+  browserCallIdentity,
+  browserTurnKey,
+  useBrowserTurnActivities,
+} from './browser-turn-context';
 import type { ToolCallLike, ToolCallRun } from './tool-call-runs';
 import { TranscriptTurnContext } from './transcript-child-work';
 

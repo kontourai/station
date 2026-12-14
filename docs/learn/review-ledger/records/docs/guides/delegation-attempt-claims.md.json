@@ -106,7 +106,11 @@
 
     "src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.test.tsx",
 
-    "src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.browser.test.tsx"
+    "src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.browser.test.tsx",
+
+    "src-server/services/orchestration/__tests__/peer-delegation-recovery.test.ts",
+
+    "src-server/services/orchestration/delegation-result-delivery.ts"
   ],
 
   "checks": [

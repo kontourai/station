@@ -1179,13 +1179,20 @@ The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
 The merge group runs the full smoke before it can pass.
 
-On merge groups alone, a failed shard stops its matrix siblings. Before
-running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
-checks the public jobs API once. A completed failure of first paint, the
+On merge groups alone, a failed shard stops its matrix siblings.
+The shards and statics check the public jobs API with
+`scripts/check-queue-failure.mjs` before setup and again before their main
+work. Statics also checks before browser smoke. A completed failure of first paint, the
 diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
-Independent workflows keep their own verdicts.
+Only shards that started upload receipts. Any missing required receipt
+still fails verification. Independent workflows keep their own verdicts.
+
+On a merge group, `Merge-queue regression` checks the diff, integration plan
+and aggregate, then uses the trusted queue base to publish source status on
+the same runner. The separate workflow-run reconciler can recover a missed
+publication. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -2009,7 +2016,8 @@ composed capture fails, the job captures the failing screens again on the bare
 base, from a worktree of it, and judges both with the base's
 `scripts/gallery-main-attribution.mjs` and findings judge. The job passes with a
 warning naming that `main` commit only when the composed capture is complete
-(a full selection that recorded every expected screen), every failure also fails
+(every expected screen for a full run, or exactly the workflow's requested
+screens in both the selection and the records for a targeted run), every failure also fails
 on `main` the same way, and the screens that rendered still pass the
 report-only comparison's integrity checks. "The same way" is the screen and
 finding identity and, for a screen that did not render or whose audit threw,
@@ -3820,9 +3828,9 @@ starts inside the test runner, beginning after checkout, provisioning and
 install. On those assumptions sixteen legs reach receipt upload in about
 2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
 gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 5-minute final regression and source policy
-jobs in parallel. Charging those fences gives about 105 minutes with measured
-setup and 118 with five minutes of setup, assuming the other prerequisites
+`fast-checks` aggregate, then the 6-minute job that checks final regression
+and publishes source status. Charging those fences gives about 106 minutes
+with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
 the longer prerequisite. The twenty-minute shard budget, not the 70-minute job

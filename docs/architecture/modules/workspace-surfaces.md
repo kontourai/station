@@ -511,6 +511,21 @@ and reclaim only blobs a complete scan proves are unbound. Persisted records
 are validated against their row identities before use. History reads use a deferred transaction;
 discovery is lookup-only. Explicit opening requires current discussion authority.
 
+Schema version 3 adds a [writer record](../../../src-server/services/projects/project-room-writer.ts)
+per channel. The Station process takes ownership on its first mutation. All
+connections in that process share it. Each commit updates the private revision
+inside the same SQLite transaction as the room change. Another process can read
+history and resolve committed message retries. It can take over only when the
+previous process is gone or its PID has provably been reused. An uncertain
+identity keeps the room closed to new writes. A takeover advances the writer
+epoch and preserves message sequence, receipts and read markers. See the
+[two-process test](../../../src-server/services/projects/__tests__/project-room-writer.process.test.ts).
+
+Run one Station per home on local storage. Stop the old version before upgrading.
+An older server refuses a version 3 database. All writers must see the same
+file and host process identities. Copies on other machines have independent
+locks. Moving a room between hosts needs [separate transfer authority](../../design/channel-home-authority.md).
+
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at
 mutation commit and delivery. Reading, discussion, note editing and Agent execution
@@ -520,8 +535,8 @@ history and guarded live delivery. [One live stream](../../../src-server/routes/
 per client and Project carries up to 50 channels, each admitted as its own history
 read and re-checked before each frame (#4798). It sends the next message and the
 messages a reaction, edit or delete changed, from the store's commit hints, with the
-sequence and activity range each covers; a change it cannot describe exactly (an
-other-process writer, a burst) is a `resync`. Typing and stream-bound presence live
+sequence and activity range each covers. A writer change, an incomplete range
+of edit IDs or a burst too large for one page triggers a `resync`. Typing and stream-bound presence live
 in the service's memory and clear when their stream closes. Structured person
 mentions (#4799) are validated against the access adapter's member directory and
 told once per newly named person through the notification service's principal

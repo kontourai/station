@@ -177,23 +177,34 @@ describe('useChatInput engine capability model gate', () => {
     vi.clearAllMocks();
   });
 
-  test('stages the ACP mode without changing the confirmed session mode', () => {
+  test('stages ACP mode without confirming it or carrying effort across a model reset', () => {
     mockAgent = opencodeAgent;
     activeChatsStore.initChat(SESSION_ID, {
       agentSlug: 'opencode',
       agentName: 'OpenCode',
       title: 'Mode',
     });
-    activeChatsStore.updateChat(SESSION_ID, { currentModeId: 'build' });
+    activeChatsStore.updateChat(SESSION_ID, {
+      currentModeId: 'build',
+      providerOptions: { effort: 'high' },
+    });
     const { result } = renderChatInput({
       runtimeConnection: opencodeConnection,
     });
 
+    const chat = () => activeChatsStore.getSnapshot()[SESSION_ID];
     act(() => result.current.handleAcpSessionModeChange('plan'));
-    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
-      currentModeId: 'build',
-      requestedProviderOptions: { mode: 'plan' },
+    expect(chat()?.currentModeId).toBe('build');
+    expect(chat()?.requestedProviderOptions).toEqual({
+      effort: 'high',
+      mode: 'plan',
     });
+
+    // Until the default model is confirmed, its predecessor's effort is stale.
+    act(() => result.current.handleModelReset());
+    act(() => result.current.handleAcpSessionModeChange('plan'));
+    expect(chat()?.currentModeId).toBe('build');
+    expect(chat()?.requestedProviderOptions).toEqual({ mode: 'plan' });
   });
 
   test('changes and clears a speed tier without retaining the legacy Fast override', () => {

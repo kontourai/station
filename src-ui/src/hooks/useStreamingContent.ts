@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
 import type { ChatContentPart } from '../contexts/active-chats-state';
 import {
@@ -13,7 +13,10 @@ type StreamingState = {
   contentRevision: number;
 };
 
-const THROTTLE_MS = 80;
+// Reserve time for rendering within the 100 ms delta-to-paint budget.
+// Sustained streams keep their slower Markdown cadence.
+const FIRST_FLUSH_MS = 50;
+const BURST_FLUSH_MS = 80;
 
 function sameContentParts(
   left: ChatContentPart[],
@@ -36,16 +39,13 @@ function readStreamingContent(sessionId: string) {
   }
   const tail = contentParts.at(-1);
   const hasContentSuffix = content.length > textInPartsLength;
-  const hasActiveTailText =
-    !hasContentSuffix && tail?.type === 'text' && Boolean(tail.content);
+  const activeTail = !hasContentSuffix && tail?.type === 'text' && tail.content;
   return {
     hasContent: content.length > 0 || contentParts.length > 0,
-    contentParts: hasActiveTailText ? contentParts.slice(0, -1) : contentParts,
+    contentParts: activeTail ? contentParts.slice(0, -1) : contentParts,
     streamingText: hasContentSuffix
       ? content.slice(textInPartsLength)
-      : hasActiveTailText
-        ? tail.content || ''
-        : '',
+      : activeTail || '',
   };
 }
 
@@ -60,109 +60,71 @@ export function useStreamingContent(sessionId: string) {
     contentRevision: 0,
   }));
 
-  // Throttle: track latest value and flush on interval
-  const latestStreamingTextRef = useRef(state.streamingText);
-  const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastFlushedRef = useRef(state.streamingText);
-  // The chat `state` and the refs above were last read for.
-  const syncedSessionIdRef = useRef(sessionId);
-
-  const flushStreamingText = useCallback(() => {
-    throttleTimerRef.current = null;
-    const text = latestStreamingTextRef.current;
-    if (text !== lastFlushedRef.current) {
-      lastFlushedRef.current = text;
-      setState((prev) =>
-        prev.streamingText === text
-          ? prev
-          : {
-              ...prev,
-              streamingText: text,
-              contentRevision: prev.contentRevision + 1,
-            },
-      );
-    }
-  }, []);
-
   useEffect(() => {
-    if (syncedSessionIdRef.current !== sessionId) {
-      // The same row was handed another chat (the streaming row is not keyed
-      // by session). What was flushed belongs to the previous chat: `sync`
-      // below would keep that text for as long as this chat has any.
-      syncedSessionIdRef.current = sessionId;
-      const current = readStreamingContent(sessionId);
-      latestStreamingTextRef.current = current.streamingText;
-      lastFlushedRef.current = current.streamingText;
-      setState((prev) => ({
-        ...current,
-        contentRevision: prev.contentRevision + 1,
-      }));
-    }
-    const sync = () => {
-      const {
-        hasContent,
-        contentParts,
-        streamingText: currentStreamingText,
-      } = readStreamingContent(sessionId);
-      latestStreamingTextRef.current = currentStreamingText;
+    let latest = readStreamingContent(sessionId);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let burstUntil = 0;
 
-      // Schedule throttled flush for streaming text
-      if (!currentStreamingText) {
-        if (throttleTimerRef.current) {
-          clearTimeout(throttleTimerRef.current);
-          throttleTimerRef.current = null;
-        }
-        lastFlushedRef.current = '';
-      } else if (!throttleTimerRef.current && isDocumentVisible()) {
-        // A hidden page renders no Markdown nobody can see: the latest text
-        // waits in the ref and is flushed once when the page is shown.
-        throttleTimerRef.current = setTimeout(flushStreamingText, THROTTLE_MS);
-      }
-
-      // Update contentParts and hasContent immediately (these change infrequently)
+    // A reused row starts with this chat's buffered text. During a batch,
+    // publish completed parts immediately and keep the last painted text.
+    const publish = (deferText = false) => {
+      const { hasContent, contentParts, streamingText } = latest;
       setState((prev) => {
-        const nextContentParts = sameContentParts(
-          prev.contentParts,
-          contentParts,
-        )
+        const text = deferText ? prev.streamingText : streamingText;
+        const parts = sameContentParts(prev.contentParts, contentParts)
           ? prev.contentParts
           : contentParts;
-        const nextStreamingText = currentStreamingText
-          ? prev.streamingText
-          : '';
         if (
-          prev.hasContent !== hasContent ||
-          prev.contentParts !== nextContentParts ||
-          prev.streamingText !== nextStreamingText
-        ) {
-          return {
-            hasContent,
-            contentParts: nextContentParts,
-            streamingText: nextStreamingText,
-            contentRevision: prev.contentRevision + 1,
-          };
-        }
-        return prev;
+          prev.hasContent === hasContent &&
+          prev.contentParts === parts &&
+          prev.streamingText === text
+        )
+          return prev;
+        return {
+          hasContent,
+          contentParts: parts,
+          streamingText: text,
+          contentRevision: prev.contentRevision + 1,
+        };
       });
     };
-    const unsubscribe = activeChatsStore.subscribe(sync);
-    const stopWatchingVisibility = subscribeDocumentVisibility(() => {
-      if (isDocumentVisible() && !throttleTimerRef.current)
-        flushStreamingText();
+    const cancel = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      burstUntil = 0;
+    };
+    const unsubscribe = activeChatsStore.subscribe(() => {
+      const previous = latest.streamingText;
+      latest = readStreamingContent(sessionId);
+      const text = latest.streamingText;
+      if (!text) cancel();
+      else if (text !== previous && !timer && isDocumentVisible()) {
+        const delay =
+          performance.now() < burstUntil ? BURST_FLUSH_MS : FIRST_FLUSH_MS;
+        timer = setTimeout(() => {
+          timer = undefined;
+          // Multiple deltas in one window signal a sustained stream.
+          burstUntil =
+            text === latest.streamingText
+              ? 0
+              : performance.now() + FIRST_FLUSH_MS;
+          publish();
+        }, delay);
+      }
+      publish(Boolean(text));
     });
-    sync();
+    const stopWatchingVisibility = subscribeDocumentVisibility(() => {
+      cancel();
+      if (isDocumentVisible()) publish();
+    });
+    publish();
 
     return () => {
       unsubscribe();
       stopWatchingVisibility();
-      if (throttleTimerRef.current) {
-        clearTimeout(throttleTimerRef.current);
-        // A cleared id left here reads as "a flush is pending" to the next
-        // subscription, which then never schedules one.
-        throttleTimerRef.current = null;
-      }
+      clearTimeout(timer);
     };
-  }, [sessionId, flushStreamingText]);
+  }, [sessionId]);
 
   return state;
 }

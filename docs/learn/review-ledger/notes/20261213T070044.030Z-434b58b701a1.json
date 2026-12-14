@@ -1,0 +1,33 @@
+{
+  "revision": "a90b9520d68ac301ddcfe9357510c3c892d29036",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced delegateTask through the Agent export to the existing optional turnId and turn.completed projection. Checked the legacy absence case and the CLI consumer. The handle reports acceptance and does not guarantee a completed review.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Verified all 18 paired portable cases at a90b9520d6. The local bundle excludes the subsequent private commit. Matched the receiver's admitted revision and fresh pre-start receipt to the SDK turn and echo reply, checked duplicate and replacement refusals and loss of the original claim after revocation. One test operator, no funded reviewer or source Task acceptance.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the optional initial provider turn ID against delegation dispatch, SDK forwarding and CLI use. It adds no request fields or authority and leaves durable conversation identity, retry keys, lookup and package boundaries intact.","inputs":["packages/sdk/src/client/delegations.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The Agent entry distinguishes the provider turn from the caller request key. Integration and SDK contributor links still reach that reference, with no new transport, export path or enrollment requirement.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The Agent entry distinguishes the provider turn from the caller request key. Integration and SDK contributor links still reach that reference, with no new transport, export path or enrollment requirement.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

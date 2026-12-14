@@ -1,0 +1,305 @@
+{
+  "revision": "b0698ce30f6bc7da9fc45023d2ae49f2a739f12c",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the default-off direct search path, ranking limits and file-store scope against both file adapters and the mounted Knowledge routes. Indexed rebuild remains separate.","inputs":["docs/guides/knowledge.md","packages/contracts/src/knowledge-store.ts","packages/sdk/src/client/knowledge.ts","src-server/knowledge-store/adapters/default-store.ts","src-server/knowledge-store/adapters/obsidian-store.ts","src-server/knowledge-store/knowledge-store-provider.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/tools/station-control-operations-tools.ts","src-server/tools/station-knowledge-tools.ts","src-ui/src/__tests__/KnowledgeStoreSection.test.tsx","src-ui/src/views/page-layout.css","src-ui/src/views/project-page/ProjectKnowledgeStores.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeStores.test.tsx","src-ui/src/views/project-settings/ProjectDocumentImport.tsx","src-ui/src/views/project-settings/ToolsSection.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx","src-server/services/knowledge/local-recall.ts","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/components/PersonalRecordEditor.tsx","tests/knowledge-onboarding-smoke.spec.ts","src-server/services/projects/task-learning.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced direct search, registration conflicts and reviewed Task promotion through the mounted routes. Local lookup is separate from index rebuild. Terminal and integration transports retain their existing contracts.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preview entry and default, note disclosure and personal store behavior. Reviewed the Standing Agent inspector and routine prompt separation. No new automatic learning or private erasure is implied.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/ProjectSettingsView.css","src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/knowledge.ts","src-server/knowledge-store/knowledge-store-provider.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked section header, inline row and button wrapping rules against PageSection, PageRow and the Chromium narrow-pane fixture. Covers browser layout only.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the default-off direct search path, ranking limits and file-store scope against both file adapters and the mounted Knowledge routes. Indexed rebuild remains separate.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The provider forwards an optional bounded read under the existing registration lease. The registry, extension contribution boundary and canonical store ownership are unchanged.","inputs":["src-server/knowledge-store/knowledge-store-provider.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked scoped lookup against the canonical file records, root permissions and search report. The existing embedding route and explicit rebuild remain available.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the runtime diff against the cited route responsibilities. Changes bind the Knowledge preview and narrow Knowledge and S3 access by caller Project. Browser hosting, sign-in, device consent, transport, Task dispatch and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The first eligible personal store still excludes conversations and author-private roots. The path is now disclosed on expansion. The onboarding smoke covers creation, validation and a reviewed file copy.","inputs":["src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The first eligible personal store still excludes conversations and author-private roots. The path is now disclosed on expansion. The onboarding smoke covers creation, validation and a reviewed file copy.","inputs":["src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The first eligible personal store still excludes conversations and author-private roots. The path is now disclosed on expansion. The onboarding smoke covers creation, validation and a reviewed file copy.","inputs":["src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The first eligible personal store still excludes conversations and author-private roots. The path is now disclosed on expansion. The onboarding smoke covers creation, validation and a reviewed file copy.","inputs":["src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The first eligible personal store still excludes conversations and author-private roots. The path is now disclosed on expansion. The onboarding smoke covers creation, validation and a reviewed file copy.","inputs":["src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The default adapter reads a bounded batch of canonical records. Existing filenames, graph generation, record format and list behavior are unchanged.","inputs":["src-server/knowledge-store/adapters/default-store.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The default adapter reads a bounded batch of canonical records. Existing filenames, graph generation, record format and list behavior are unchanged.","inputs":["src-server/knowledge-store/adapters/default-store.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The default adapter reads a bounded batch of canonical records. Existing filenames, graph generation, record format and list behavior are unchanged.","inputs":["src-server/knowledge-store/adapters/default-store.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The default adapter reads a bounded batch of canonical records. Existing filenames, graph generation, record format and list behavior are unchanged.","inputs":["src-server/knowledge-store/adapters/default-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the bounded read against the vault path index and exclusion of archived entries. Connecting a vault does not make arbitrary Markdown a Kit record.","inputs":["src-server/knowledge-store/adapters/obsidian-store.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the bounded read against the vault path index and exclusion of archived entries. Connecting a vault does not make arbitrary Markdown a Kit record.","inputs":["src-server/knowledge-store/adapters/obsidian-store.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the bounded read against the vault path index and exclusion of archived entries. Connecting a vault does not make arbitrary Markdown a Kit record.","inputs":["src-server/knowledge-store/adapters/obsidian-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Confirmed that the Project import selector compares the registration identity before enabling import and preserves the file preview for reselection.","inputs":["src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Confirmed that the Project import selector compares the registration identity before enabling import and preserves the file preview for reselection.","inputs":["src-ui/src/views/project-settings/ProjectDocumentImport.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed mounted caller and native MCP tests for the personal and Project boundary, stale bindings, capture and direct lookup of a published lesson. These tests do not establish provider or device behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed mounted caller and native MCP tests for the personal and Project boundary, stale bindings, capture and direct lookup of a published lesson. These tests do not establish provider or device behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed mounted caller and native MCP tests for the personal and Project boundary, stale bindings, capture and direct lookup of a published lesson. These tests do not establish provider or device behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed mounted caller and native MCP tests for the personal and Project boundary, stale bindings, capture and direct lookup of a published lesson. These tests do not establish provider or device behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed mounted caller and native MCP tests for the personal and Project boundary, stale bindings, capture and direct lookup of a published lesson. These tests do not establish provider or device behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked stderr reporting for local, skipped and truncated searches. JSON results preserve the previous output shape.","inputs":["packages/cli/src/commands/knowledge.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The additional record batch method is optional. Existing plugin adapter and record contracts still work without that method.","inputs":["packages/contracts/src/knowledge-store.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The additional record batch method is optional. Existing plugin adapter and record contracts still work without that method.","inputs":["packages/contracts/src/knowledge-store.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The additional record batch method is optional. Existing plugin adapter and record contracts still work without that method.","inputs":["packages/contracts/src/knowledge-store.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The additional record batch method is optional. Existing plugin adapter and record contracts still work without that method.","inputs":["packages/contracts/src/knowledge-store.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Verified destination pinning on a replaced root and checked the existing shape of successful record creation. Task provenance remains reserved.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Verified destination pinning on a replaced root and checked the existing shape of successful record creation. Task provenance remains reserved.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Verified destination pinning on a replaced root and checked the existing shape of successful record creation. Task provenance remains reserved.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced direct search, registration conflicts and reviewed Task promotion through the mounted routes. Local lookup is separate from index rebuild. Terminal and integration transports retain their existing contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced direct search, registration conflicts and reviewed Task promotion through the mounted routes. Local lookup is separate from index rebuild. Terminal and integration transports retain their existing contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the updated search help against direct lookup and partial reports. Existing tool names, argument schemas and control operations are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the preview entry and default, note disclosure and personal store behavior. Reviewed the Standing Agent inspector and routine prompt separation. No new automatic learning or private erasure is implied.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview entry and default, note disclosure and personal store behavior. Reviewed the Standing Agent inspector and routine prompt separation. No new automatic learning or private erasure is implied.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed common section wrapping, search layout and compact control sizing against the affected screens. Existing walkthrough and example captures still illustrate the same controls and tasks. Browser evidence covers selected layouts only. No media was recaptured.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked optional registration IDs on search and create, the local result report, and the compatibility warning for older hosts. Existing unpinned calls keep their shape.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the Knowledge search description against the local report fields. The five standard tools and optional S3 registrations retain their names and schemas.","inputs":["src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Knowledge search description against the local report fields. The five standard tools and optional S3 registrations retain their names and schemas.","inputs":["src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the Knowledge search description against the local report fields. The five standard tools and optional S3 registrations retain their names and schemas.","inputs":["src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The existing Knowledge switch uses the common inline row. Its delivery and activation semantics are unchanged.","inputs":["src-ui/src/views/project-settings/ToolsSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked direct search at the expanded Project store alongside the existing graph browser. Selection remains scoped to the current registration.","inputs":["src-ui/src/views/project-page/ProjectKnowledgeStores.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the preview-off Project store fixture and graph reader. The separate search tests exercise preview-on behavior.","inputs":["src-ui/src/views/project-page/__tests__/ProjectKnowledgeStores.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked personal store selection, visible vault labeling and validation assertions. The live onboarding test also exercises the real path input.","inputs":["src-ui/src/__tests__/KnowledgeStoreSection.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Project memory list now uses the shared inline controls. Workspace headings use the common wrapping behavior. Reviewed phone and desktop browser coverage.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"The Project memory list now uses the shared inline controls. Workspace headings use the common wrapping behavior. Reviewed phone and desktop browser coverage.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"Routine input quotes memory as background separately from instructions. This is prompt formatting only and provides no guarantee of model obedience.","inputs":["src-server/services/orchestration/standing-agents-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The inspector explains how agent notes are used. It does not expose a checkpoint or change schedule delivery.","inputs":["src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the scheduled input assertion for quoted memory alongside role instructions. This covers local submission only.","inputs":["src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts"]}
+  ]
+}

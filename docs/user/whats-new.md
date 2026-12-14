@@ -2,6 +2,28 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-14
+
+Nightly desktop `0.2.0-nightly.20261214` · Nightly for Android `0.2.0-nightly.20261214` · Nightly npm package `0.13.0-nightly.20261214.49242641970`
+
+[`b0c5401`](https://github.com/kontourai/station/commit/b0c5401ca91252b6f93580a72f6ab02303dd6dc8)
+
+### Features
+
+- [#6367](https://github.com/kontourai/station/pull/6367) feat(chat): resume and review a conversation in Work
+- [#6350](https://github.com/kontourai/station/pull/6350) feat(server): coordinate room writers, idle restarts and remote Station checks
+- [#6420](https://github.com/kontourai/station/pull/6420) feat(devices): guide local setup, reserve fresh devices and clarify session controls
+- [#6390](https://github.com/kontourai/station/pull/6390) feat(tasks): show what each remote runner verified and when
+
+### Fixes
+
+- [#6345](https://github.com/kontourai/station/pull/6345) fix(ui): complete Settings overview and permissions (UI refresh closeout)
+- [#6336](https://github.com/kontourai/station/pull/6336) fix(chat): preserve Fast mode and effort on replies (UI refresh closeout)
+- [#6374](https://github.com/kontourai/station/pull/6374) fix(connect): clear the approval number when Stop waiting overlaps a poll
+- [#6365](https://github.com/kontourai/station/pull/6365) fix(home): show when a provider can already start the first chat
+- [#4548](https://github.com/kontourai/station/pull/4548) fix: isolate personal Home draft returns and verify palette navigation
+- [#6407](https://github.com/kontourai/station/pull/6407) fix(worktrees): scope kept worktree lists and reuse Git scans
+
 ## 2026-12-13
 
 Nightly desktop `0.2.0-nightly.20261213.1` · Nightly for Android `0.2.0-nightly.20261213.1` · Nightly npm package `0.13.0-nightly.20261213.49147044846`
@@ -248,42 +270,3 @@ Nightly desktop `0.2.0-nightly.20261210` · Nightly for Android `0.2.0-nightly.2
 - [#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port
 - [#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it
 - [#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes
-
-## 2026-12-09
-
-Nightly desktop `0.2.0-nightly.20261209.1` · Nightly for Android `0.2.0-nightly.20261209.1` · Nightly npm package `0.13.0-nightly.20261209.48412490727`
-
-[`827cd2f`](https://github.com/kontourai/station/commit/827cd2f253261803493687ef29986d06b8362ccb)
-
-### Features
-
-- [#6040](https://github.com/kontourai/station/pull/6040) feat(chat): start one request on several models, behind a preview (#5866)
-- [#6053](https://github.com/kontourai/station/pull/6053) feat(orchestration): add the Standing Agents preview
-- [#6065](https://github.com/kontourai/station/pull/6065) feat(connect): make the host reachable on the tailnet from Connect a device
-- [#6092](https://github.com/kontourai/station/pull/6092) feat(plugins): engine choice for registry installs and Agents added by updates
-- [#6066](https://github.com/kontourai/station/pull/6066) feat(chat): add project chat lists and a shared palette
-- [#6056](https://github.com/kontourai/station/pull/6056) feat(worktrees): list kept chat worktrees in Project settings (#5990)
-- [#6054](https://github.com/kontourai/station/pull/6054) feat(chat): add trusted choices and actions to HTML replies
-- [#6028](https://github.com/kontourai/station/pull/6028) feat(inference): add a local model gateway and managed LSP code intelligence, behind previews
-- [#6073](https://github.com/kontourai/station/pull/6073) feat(chat): add Station tools to a chat's Agent from the chat menu, behind a preview
-- [#6018](https://github.com/kontourai/station/pull/6018) feat(ui): one-row Updates dialog with a single release notes entry
-- [#6050](https://github.com/kontourai/station/pull/6050) feat(plugins): recover the Station shell in safe mode
-- [#6062](https://github.com/kontourai/station/pull/6062) feat(ui): move autopilot into a composer chip; fix dock maximize and chevron
-- [#6070](https://github.com/kontourai/station/pull/6070) feat(desktop): find nearby Stations from the macOS desktop app, shown only once admitted
-- [#6007](https://github.com/kontourai/station/pull/6007) feat(plugins): choose an engine for a plugin's Agents at install
-- [#6026](https://github.com/kontourai/station/pull/6026) feat(worktrees): a person can discard the worktree Station kept for a chat (#5990)
-- [#5989](https://github.com/kontourai/station/pull/5989) feat(chat): add the Chats workspace preview
-- [#6052](https://github.com/kontourai/station/pull/6052) feat(plugins): add operational extensibility seams and audit the Station SDK
-- [#6012](https://github.com/kontourai/station/pull/6012) feat(coordinator): record UI snapshots and inspect Personal Boards
-- [#6014](https://github.com/kontourai/station/pull/6014) feat(setup): add portable Setup Bundles
-
-### Fixes
-
-- [#6091](https://github.com/kontourai/station/pull/6091) fix(tools): exempt the listed built-in station-browser from Project policy and reserve its id
-- [#6089](https://github.com/kontourai/station/pull/6089) fix(automation): let a rule edit name its standing Task
-- [#6036](https://github.com/kontourai/station/pull/6036) fix(ui): keep linked chats in the phone reader after fragment changes
-- [#6084](https://github.com/kontourai/station/pull/6084) fix(chat): fit Chat workspace composer controls on phones
-- [#6041](https://github.com/kontourai/station/pull/6041) fix(chat): explain when a worktree needs a first commit
-- [#6057](https://github.com/kontourai/station/pull/6057) fix(pairing): accept the host's QR in the in-app scanner and let older Stations pass the address check
-- [#6034](https://github.com/kontourai/station/pull/6034) fix(ci): requeue iOS builds after hosted runner acquisition fails
-- [#6015](https://github.com/kontourai/station/pull/6015) fix(ui): open in-dialog popovers above their host; simplify the New automation form
