@@ -38,7 +38,6 @@ import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
-import { AccountAvatar } from './AccountIdentity';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
@@ -71,6 +70,10 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
+const loadAccountAvatar = () =>
+  import('./AccountIdentity').then(({ AccountAvatar }) => ({
+    default: AccountAvatar,
+  }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 
@@ -683,7 +686,16 @@ export function HeaderActions({
           aria-label={preview ? 'Account and settings' : 'More actions'}
           aria-expanded={showOverflow}
         >
-          {preview ? <AccountAvatar /> : '⋯'}
+          {preview ? (
+            <LazyBoundary
+              load={loadAccountAvatar}
+              pending="⋯"
+              unavailable={() => '⋯'}
+              componentProps={{}}
+            />
+          ) : (
+            '⋯'
+          )}
         </button>
         {showOverflow && (
           <LazyBoundary
