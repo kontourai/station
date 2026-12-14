@@ -210,6 +210,18 @@ test.each([390, 1440])(
       ).toBe(false);
       await button('Remove missing members (1)').click();
       await page.getByText('2 of 2 selected agents available.').waitFor();
+      await button('Save team').click();
+      await page.getByText(/Team saved/).waitFor();
+      await page.keyboard.press('Escape');
+      agents.splice(0, 3);
+      await button('Second Task').click();
+      await page
+        .getByText('There are no visible agents in this Project.')
+        .waitFor();
+      expect(await review.isDisabled()).toBe(true);
+      await button('Remove missing members (2)').click();
+      await button('Remove saved team').click();
+      await page.getByText('Saved team removed.').waitFor();
       expect(posts).toHaveLength(1);
       expect(unexpected).toEqual([]);
       expect(errors).toEqual([]);

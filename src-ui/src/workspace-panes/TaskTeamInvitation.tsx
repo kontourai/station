@@ -385,7 +385,10 @@ export default function TaskTeamInvitation({
                   </Field>
                 </>
               ) : (
-                <Empty variant="compact" label="No Project agents available" />
+                <Empty
+                  variant="compact"
+                  label="There are no visible agents in this Project."
+                />
               )}
             </>
           )}
