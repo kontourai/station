@@ -1149,11 +1149,14 @@ describe('intent-first preparation', () => {
 
 describe('visual skill selection through the New Chat picker', () => {
   function installedExperience(
-    source = '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+    source = new NodeURL(
+      '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+      import.meta.url,
+    ),
     pluginId = 'example',
   ): InstalledSkillExperienceV1 {
     const definition: SkillExperienceDefinitionV1 = JSON.parse(
-      readFileSync(new NodeURL(source, import.meta.url), 'utf8'),
+      readFileSync(source, 'utf8'),
     );
     return {
       definition,
@@ -1175,7 +1178,10 @@ describe('visual skill selection through the New Chat picker', () => {
   };
   test('the installed workshop supplies the focus picker and keeps the original idea for explicit Start', async () => {
     const { definition, identity } = installedExperience(
-      '../../../examples/product-workshop/io.kontourai.station/experiences/product-workshop.json',
+      new NodeURL(
+        '../../../examples/product-workshop/io.kontourai.station/experiences/product-workshop.json',
+        import.meta.url,
+      ),
       'product-workshop',
     );
     experienceInventory.current = {
