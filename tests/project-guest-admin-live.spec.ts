@@ -5,7 +5,7 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
@@ -18,6 +18,21 @@ import {
   stopStation,
 } from './helpers/live-station-task';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
+
+async function registerInvitee(page: Page, username: string) {
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password').fill('Guest-admin-Aa1!234567');
+  await page
+    .getByRole('button', { name: 'Create account and sign in' })
+    .click();
+  await expect(page.getByText('Signed in as')).toHaveText(
+    `Signed in as ${username}`,
+  );
+  await expect(
+    page.getByRole('button', { name: 'Accept invitation' }),
+  ).toBeEnabled();
+}
 
 test.describe
   .serial('invited-admin People and access journey (#488)', () => {
@@ -134,16 +149,52 @@ test.describe
         if (value) guestAuthorization.push(value);
       });
       try {
-        await guest.goto(
-          `${live.ui}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
-        );
-        await guest.getByRole('button', { name: 'Create an account' }).click();
-        await guest.getByLabel('Username').fill('guest.admin');
-        await guest.getByLabel('Password').fill('Guest-admin-Aa1!234567');
-        await guest
-          .getByRole('button', { name: 'Create account and sign in' })
-          .click();
-        await guest.getByRole('button', { name: 'Accept invitation' }).click();
+        const joinUrl = `${live.ui}/account/join#invitation=${encodeURIComponent(invitation.token)}`;
+        await guest.goto(joinUrl);
+        await registerInvitee(guest, 'guest.original');
+        const accept = guest.getByRole('button', { name: 'Accept invitation' });
+        await test.step('A different account in another tab needs fresh consent', async () => {
+          const other = await guestContext.newPage();
+          await other.goto(joinUrl);
+          await expect(other.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.original',
+          );
+          await other.getByRole('button', { name: 'Sign out' }).click();
+          await registerInvitee(other, 'guest.admin');
+
+          // The original tab still shows the identity that reviewed the link.
+          await expect(guest.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.original',
+          );
+          const [denied] = await Promise.all([
+            guest.waitForResponse(
+              (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                  '/api/account-auth/accept-invitation',
+            ),
+            accept.click(),
+          ]);
+          expect(denied.status()).toBe(403);
+          expect(await denied.json()).toEqual({
+            error: { code: 'project_access_forbidden' },
+          });
+          const access = await getProjectAccess(
+            live.api,
+            shared.slug,
+            operatorOptions,
+          );
+          expect(access.members).toEqual(enabled.view.members);
+          expect(access.invitations.map((entry) => entry.status)).toEqual([
+            'pending',
+          ]);
+          await expect(guest.getByText(/Your account changed/)).toBeVisible();
+          await expect(guest.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.admin',
+          );
+          await other.close();
+        });
+        await accept.click();
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
         const deadline = Date.now() + 15_000;
