@@ -28,6 +28,15 @@ import { pairBrowser } from './live/helpers/station-instance.mjs';
 type Theme = 'light' | 'dark';
 type Capture = (name: string, page: Page) => Promise<void>;
 
+async function settleSharingDialog(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate(async (panel) => {
+    await Promise.all(
+      panel.getAnimations().map((animation) => animation.finished),
+    );
+  });
+}
+
 async function expectGuestChoice(button: Locator) {
   await expect(button).toBeVisible();
   const row = button.page().getByRole('listitem').filter({ has: button });
@@ -402,6 +411,7 @@ test.describe
         ).toHaveCount(0);
         for (const width of [390, 1440]) {
           await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(setup);
           await expect(enable).toBeInViewport();
           await enable.focus();
           await expect(enable).toBeFocused();
@@ -461,7 +471,12 @@ test.describe
         ).toHaveCount(0);
         for (const width of [390, 1440]) {
           await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(setup);
           await expect(review).toBeInViewport();
+          if (width === 390)
+            expect((await review.boundingBox())?.height).toBeGreaterThanOrEqual(
+              44,
+            );
           expect(
             await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
           ).toBeLessThanOrEqual(1);
@@ -482,6 +497,7 @@ test.describe
         await expect(publish).toBeEnabled();
         for (const width of [390, 1440]) {
           await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(audience);
           await expect(publish).toBeInViewport();
           expect(
             await audience.evaluate(
