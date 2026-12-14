@@ -48,7 +48,7 @@ afterEach(() => {
 
 function openRoom(
   empty: boolean,
-  ...responses: (RoomStandbySetupView | number)[]
+  ...responses: (RoomStandbySetupView | number | Response)[]
 ) {
   const requests: unknown[] = [];
   const client = new QueryClient();
@@ -66,6 +66,7 @@ function openRoom(
       );
     requests.push([url, init?.body ? JSON.parse(String(init.body)) : 'read']);
     const next = responses.shift();
+    if (next instanceof Response) return next;
     if (typeof next === 'number')
       return Response.json({ success: false }, { status: next });
     return Response.json({ success: true, data: next });
@@ -233,3 +234,32 @@ test('an interrupted standby rediscovers the room after takeover and allows anot
     [endpoint, 'read'],
   ]);
 });
+
+test.each([
+  ['room_standby_files', /linked files/],
+  ['room_standby_capacity', /1 MiB/],
+  ['room_standby_conflict', /pending Agent requests/],
+] as const)(
+  'explains %s without sending the operator back to pairing',
+  async (code, message) => {
+    openRoom(
+      false,
+      choose,
+      Response.json(
+        { success: false, code, error: 'This room is not ready to mirror.' },
+        { status: 409 },
+      ),
+    );
+    fireEvent.click(await button('Set up room standby'));
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'outbound' },
+    });
+    fireEvent.click(await button('Check standby'));
+    const failure = await screen.findByRole('alert');
+    expect(failure.textContent).toMatch(message);
+    expect(failure.textContent).not.toMatch(/Allow this Station/);
+    expect(
+      screen.queryByRole('button', { name: 'Start mirroring' }),
+    ).toBeNull();
+  },
+);

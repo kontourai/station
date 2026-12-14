@@ -1,3 +1,4 @@
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ApiRequestScope,
   changeRoomStandbySetup,
@@ -34,6 +35,21 @@ interface Props {
   projectId: string;
   empty: boolean;
   onReservedChange?: (reserved: boolean) => void;
+}
+
+function setupGuidance(error: unknown, action?: RoomStandbySetupAction) {
+  if (error instanceof StationHttpError) {
+    switch (error.code) {
+      case 'room_standby_files':
+        return 'Mirroring is unavailable for rooms with linked files.';
+      case 'room_standby_capacity':
+        return 'This room exceeds the 1 MiB limit for mirroring.';
+      case 'room_standby_conflict':
+        return 'Check for pending Agent requests before trying again.';
+    }
+  }
+  if (action?.kind === 'check')
+    return 'Allow this Station in the other Project room and check again.';
 }
 
 export function RoomStandbySetup(props: Props) {
@@ -163,11 +179,7 @@ function Setup({
             ? 'Couldn’t confirm room setup'
             : "Couldn't load room standby"
         }
-        description={
-          change.variables?.kind === 'check'
-            ? 'Allow this Station in the other Project room and check again.'
-            : undefined
-        }
+        description={setupGuidance(change.error, change.variables)}
         action={
           <Button size="sm" pending={setup.isFetching} onClick={refresh}>
             Check status
