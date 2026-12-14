@@ -54,11 +54,9 @@ beforeEach(() => {
     pending: 3,
   });
   host.invoke.mockReset().mockResolvedValue(null);
-  host.query
-    .mockReset()
-    .mockImplementation(() => ({
-      data: { pendingCount: host.pending, items: [] },
-    }));
+  host.query.mockReset().mockImplementation(() => ({
+    data: { pendingCount: host.pending, items: [] },
+  }));
 });
 afterEach(cleanup);
 
