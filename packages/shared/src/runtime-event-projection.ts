@@ -257,19 +257,12 @@ function retireApprovalCard(part: MessagePart): void {
 
 export interface ProjectRuntimeEventsOptions {
   stableIds?: boolean;
-  /**
-   * The turn the caller knows is still executing, by the authority that owns
-   * liveness (the server's activity record), not by this event window. When
-   * the window ends inside THIS turn, a call it started with no outcome yet
-   * projects as `state: 'running'` — the same state the live stream writes
-   * (`streamHandlers.ts`'s `handleToolStartedEvent`) — instead of `'call'`.
-   *
-   * Without it (or when the window's open turn is a different one, or its
-   * Session already exited) such a call stays `'call'`: the window alone
-   * cannot tell an in-flight call from one an interrupted turn abandoned, and
-   * the renderer reads `'call'` as "No result recorded".
-   */
-  liveOpenTurn?: { threadId: string; turnId?: string };
+  /** An exact open turn and the calls Station reports running in it. */
+  liveOpenTurn?: {
+    threadId: string;
+    turnId: string;
+    runningCallIds: ReadonlySet<string>;
+  };
   /**
    * Each ended turn's last assistant row carries `turnEnded`, and a turn that
    * ended with nothing to show keeps a row with no parts, so a chat can say
@@ -1099,7 +1092,71 @@ function createRuntimeMessageProjection(
     }
   };
 
+  let waitingClaudeTurn: string | undefined;
+  const displacedClaudeTurns = new Set<string>();
   const append = (ev: CanonicalRuntimeEvent) => {
+    if (ev.provider === 'claude') {
+      const key = turnKey(ev.threadId, ev.turnId);
+      if (
+        ev.method === 'turn.started' &&
+        ev.inputKind !== 'steer' &&
+        key !== turnKey(turnSessionId, turnIdentity)
+      ) {
+        // #6120 could start another turn while the previous notice's turn
+        // was still empty. Only infer displacement within this replay range.
+        if (waitingClaudeTurn && turnSessionId === ev.threadId)
+          displacedClaudeTurns.add(waitingClaudeTurn);
+        waitingClaudeTurn =
+          ev.eventId?.startsWith('attached:claude:') &&
+          isProviderTriggeredTurn(ev) &&
+          ev.prompt === undefined &&
+          !options.partialTurnStartEventIds?.has(ev.eventId)
+            ? key
+            : undefined;
+      } else if (ev.method === 'turn.completed' && key) {
+        if (
+          displacedClaudeTurns.has(key) ||
+          (ev.eventId?.startsWith('attached:claude:') &&
+            ev.metadata?.claudeProviderDisplaced === true)
+        ) {
+          displacedClaudeTurns.add(key);
+          if (key === turnKey(turnSessionId, turnIdentity)) {
+            waitingClaudeTurn = undefined;
+            emitAssistantTurn();
+          }
+          return;
+        }
+        if (key === waitingClaudeTurn) waitingClaudeTurn = undefined;
+        if (ev.eventId?.startsWith('attached:claude:')) {
+          const currentKey = turnKey(turnSessionId, turnIdentity);
+          const rowIndex = assistantMessageIndexByTurn.get(key);
+          if (
+            !turnOpen ||
+            (currentKey ? currentKey !== key : rowIndex !== undefined)
+          ) {
+            // A duration can follow the next prompt. Settle its emitted reply
+            // in place, or omit it if the reply is outside this window.
+            const row =
+              !standingUnresolved && rowIndex !== undefined
+                ? messages[rowIndex]
+                : undefined;
+            if (row?.parts.length) {
+              row.metadata = {
+                ...row.metadata,
+                answerEligible: true,
+                ...(options.markEndedTurns ? { turnEnded: 'completed' } : {}),
+              };
+            }
+            return;
+          }
+        }
+      } else if (
+        key === waitingClaudeTurn &&
+        ev.method !== 'extension.notification'
+      ) {
+        waitingClaudeTurn = undefined;
+      }
+    }
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
@@ -2105,15 +2162,21 @@ function createRuntimeMessageProjection(
       if (
         live &&
         !openTurnSessionExited &&
-        (turnSessionId ?? live.threadId) === live.threadId &&
-        // Exact identity: a turn the window cannot name is not claimed live.
-        (live.turnId === undefined || turnIdentity === live.turnId)
+        turnSessionId === live.threadId &&
+        turnIdentity === live.turnId
       ) {
-        // `toolsByCallId` holds only this turn's calls with no terminal yet
-        // (the terminal branch retires the slot), so these are exactly the
-        // calls still executing. An approval-bound call keeps its own state.
         for (const part of toolsByCallId.values()) {
-          if (part.state === 'call') part.state = 'running';
+          if (
+            part.state === 'call' &&
+            part.toolCallId &&
+            !part.cancelled &&
+            part.approvalStatus !== 'user-denied' &&
+            part.approvalStatus !== 'policy-denied'
+          ) {
+            part.state = live.runningCallIds.has(part.toolCallId)
+              ? 'running'
+              : 'outcome-unknown';
+          }
         }
       }
       emitAssistantTurn(openTurnSessionExited);

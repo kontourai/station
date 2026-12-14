@@ -87,6 +87,7 @@ interface SessionEntry {
   unregister: () => Promise<void>;
   open: boolean;
   watched: boolean;
+  agentActivityAt?: number;
   /** Pending end because nobody is watching (see `idleEndMs`). */
   idleTimer: ReturnType<typeof setTimeout> | null;
 }
@@ -482,7 +483,20 @@ export class DeviceSessionService {
    */
   noteAgentActivity(sessionId: string): void {
     const entry = this.sessions.get(sessionId);
-    if (entry && !entry.watched) this.watching(sessionId, false);
+    if (entry && !entry.watched) {
+      entry.agentActivityAt = this.now();
+      this.watching(sessionId, false);
+    }
+  }
+  /** Ignore an abandoned stream's ordinary ten-minute grace in a disposable pool. */
+  inUse(sessionId: string): boolean {
+    const entry = this.sessions.get(sessionId);
+    return (
+      !!entry &&
+      (entry.watched ||
+        (entry.agentActivityAt !== undefined &&
+          this.now() - entry.agentActivityAt < 15_000))
+    );
   }
 
   private watching(sessionId: string, watching: boolean): void {

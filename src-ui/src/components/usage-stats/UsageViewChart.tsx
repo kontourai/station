@@ -8,7 +8,7 @@ export interface UsageChartMark {
   value?: number;
   measurement: string;
   detail?: string;
-  segments?: readonly { key: string; value: number; color: number }[];
+  segments?: readonly { key: string; value: number }[];
   muted?: boolean;
 }
 
@@ -67,14 +67,12 @@ export function UsageViewChart({
               <span className="usage-chart__label">{mark.label}</span>
               <span className="usage-chart__track" aria-hidden="true">
                 {(
-                  mark.segments ?? [
-                    { key: mark.key, value: mark.value ?? 0, color: 0 },
-                  ]
+                  mark.segments ?? [{ key: mark.key, value: mark.value ?? 0 }]
                 ).map((segment) => (
                   <span
                     className="usage-chart__bar"
                     key={segment.key}
-                    data-color={segment.color % 4}
+                    data-series={mark.segments && segment.key}
                     style={
                       {
                         '--usage-bar-size': `${(segment.value / peak) * 100}%`,

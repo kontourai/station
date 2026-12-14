@@ -27,7 +27,7 @@ Limits, refusal codes, network rules and evidence live in the
    pane, such as a phone, opens at that pane's size; otherwise it opens at
    1280 × 800.
 3. Use back, forward and reload beside the address bar. **New tab** opens
-   another session; closing a tab closes its session, and **Reopen tab**
+   another session; closing a tab asks before ending its session, and **Reopen tab**
    starts a new session at the last address.
 
 Links that open a new window appear as new tabs. A phone-sized viewport
@@ -111,18 +111,23 @@ and limits. This preview does not automatically retain a per-turn screen
 replay. See the [implementation plan](../plans/browser-activity-inline.md)
 for the shared owners and promotion evidence.
 
+## Capture and inspect a page
+
+Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
+**Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
+If annotation or recording is not enabled, its setup action opens Feature
+previews; enable **Browser artifacts**, then return to the same session.
+
 ## The ⋯ menu
 
-Everything except tabs, navigation, the address bar and the driver chip is in
-**⋯**:
+The **⋯** menu holds the less frequent controls:
 
 | Group | Items |
 | --- | --- |
-| Capture | **Screenshot** (Mod+Shift+S), **Annotate**, **Record** |
 | View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
-| Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…** |
-| (last, on its own) | **Close session** |
+| Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…**, **Close view** |
+| (last, on its own) | **End for everyone** |
 
 Some items need a Feature Preview in **Settings → Advanced → Feature
 previews**: **Annotate**, **Record** and **Network** need **Browser
@@ -144,6 +149,10 @@ view without zooming the page. See
 - **Annotate** lets you select an element or draw boxes and marks, then
   attach an image and a JSON description to the chat. Attaching shares what
   is on the page.
+- Chats that accept images but not files receive the same capture context as
+  labeled data in the draft, alongside the images. Your existing draft stays;
+  review the data before sending. If the combined draft exceeds the saved-draft
+  limit, nothing is attached; save the image or use a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and
@@ -161,7 +170,7 @@ cover storage and limits.
 
 ## Record a Task walkthrough
 
-Choose **⋯ → Record**, then **Stop recording**. If the chat is a Task's lead
+Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
 `browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
@@ -184,10 +193,14 @@ automatically. Agents cannot answer a dialog that is waiting for you.
 
 ## Close or reopen a session
 
-Hiding or closing the pane does not stop the page; an Agent may keep working.
-Choose **⋯ → Close session** to stop it. If the browser or Station
-restarts, the session shows **needs reopen**; reopening starts a fresh browser
-for it.
+Choose **⋯ → Close view** to go back to the session list. The page keeps
+running, so other viewers and Agents can continue. In the chat floater,
+**×** dismisses the view.
+
+To stop the page, choose **⋯ → End for everyone** or **End** on the floater.
+Closing a Browser tab also asks you to confirm. Unsaved changes can be lost.
+If the browser or Station restarts, **needs reopen** means opening the page
+will start a fresh browser.
 
 A session can also be closed elsewhere, for example by an Agent closing the page
 it opened. The pane then keeps its tab, dimmed with its address bar, and says

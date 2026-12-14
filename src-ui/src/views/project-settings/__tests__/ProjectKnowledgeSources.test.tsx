@@ -52,7 +52,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useKnowledgeRootsQuery: () => ({ data: state.roots, refetch: vi.fn() }),
   useKnowledgeAdaptersQuery: () => ({
-    data: [{ id: 'kit-default-store', displayName: 'Default store' }],
+    data: [
+      { id: 'kit-default-store', displayName: 'Default store' },
+      { id: 'markdown-folder', displayName: 'Markdown folder · read only' },
+    ],
   }),
   useCreateKnowledgeRootMutation: () => ({
     mutateAsync: state.create,
@@ -104,6 +107,56 @@ test('editing an existing source invalidates validation before connection', asyn
       storeRoot: '/host/second',
     }),
   );
+});
+
+test('sharing a folder names the audience and requires a new check after switching formats', async () => {
+  state.create.mockResolvedValue({ ...root, adapterId: 'markdown-folder' });
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Path on the Station host'), {
+    target: { value: '/host/notes' },
+  });
+  const check = screen.getByRole('button', { name: 'Check source' });
+  fireEvent.click(check);
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('button', { name: 'Connect store' })
+        .hasAttribute('disabled'),
+    ).toBe(false),
+  );
+  fireEvent.change(screen.getByLabelText('Store format'), {
+    target: { value: 'markdown-folder' },
+  });
+  expect(
+    screen.getByText(/Project members and agents with access/),
+  ).toBeTruthy();
+  const share = screen.getByRole('button', { name: 'Share folder' });
+  expect(share.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(check);
+  await screen.findByText('Update Station to verify this folder.');
+  expect(share.hasAttribute('disabled')).toBe(true);
+  state.validate.mockResolvedValueOnce({
+    ok: true,
+    folderIdentity: 'checked-folder',
+  });
+  fireEvent.click(check);
+  await waitFor(() => expect(share.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(share);
+  expect(state.create).toHaveBeenCalledWith({
+    scope: { kind: 'project', projectSlug: 'acme' },
+    expectedProjectId: 'project-acme',
+    adapterId: 'markdown-folder',
+    expectedFolderIdentity: 'checked-folder',
+    storeRoot: '/host/notes',
+  });
+  await screen.findByText('Connected Notes for read-only search.');
+  expect(screen.queryByText(/You can add documents/)).toBeNull();
 });
 
 test('disconnect confirmation submits the observed root and explains retained files', async () => {
@@ -164,6 +217,10 @@ test('a removed store restores managed creation despite a retained creation resu
     screen.getByRole('button', { name: 'Create document library' }),
   ).toBeTruthy();
   expect(screen.queryByText(/A document library is connected/)).toBeNull();
+  expect(screen.queryByLabelText('Documents')).toBeNull();
+  expect(
+    screen.getByText('Create a document library to import files.'),
+  ).toBeTruthy();
 });
 
 test('legacy attachment confirms member visibility and pins the exact registration and current Project', async () => {

@@ -819,10 +819,11 @@ describe('source qualification evidence', () => {
       [ledgerMarkdown]: `# Deploy ledger\n\n${n} entries\n`,
     });
 
-    it('names exactly the two files the release bot commits', () => {
+    it('names exactly the files the release bot commits', () => {
       expect(DEPLOY_LEDGER_PATHS).toEqual([
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ]);
       expect(ledgerOnlyChange(`M\t${ledgerJson}\nM\t${ledgerMarkdown}\n`)).toBe(
         true,

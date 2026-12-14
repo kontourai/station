@@ -18,7 +18,17 @@
 
     "src-ui/src/App.tsx",
 
-    "src-ui/src/app-shell/routing.ts"
+    "src-ui/src/app-shell/routing.ts",
+
+    "src-server/services/projects/project-room-writer.ts",
+
+    "src-server/routes/projects/project-room-live.ts",
+
+    "src-server/services/projects/project-room-service.ts",
+
+    "src-server/services/projects/project-room-store.ts",
+
+    "src-server/services/projects/__tests__/project-room-writer.process.test.ts"
   ],
 
   "checks": []

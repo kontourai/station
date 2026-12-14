@@ -140,7 +140,13 @@
 
     "src-ui/src/__tests__/project-settings.browser.test.tsx",
 
-    "src-ui/src/views/station/__tests__/StationDevices.test.tsx"
+    "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
+
+    "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
+
+    "patches/better-auth-1.7.15.patch",
+
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts"
   ],
 
   "checks": [

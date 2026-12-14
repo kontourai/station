@@ -124,7 +124,20 @@ function usageRow(
 async function routeApi(page: Page) {
   await page.route('http://station.test/api/**', (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/api/projects/export/memory')
+    if (
+      url.pathname === '/api/projects/export/memory/note1' &&
+      route.request().method() === 'GET'
+    )
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { ...NOTES[1], body: 'The PDF work will resume in v2.' },
+        },
+      });
+    if (
+      url.pathname === '/api/projects/export/memory' &&
+      route.request().method() === 'GET'
+    )
       return route.fulfill({
         json: { success: true, data: { projectSlug: 'export', notes: NOTES } },
       });
@@ -268,6 +281,71 @@ test('the Project brief, memory, models and usage render at 390 and 1440 in both
             path: `${out}/${section}-${theme}-${width}.png`,
             fullPage: true,
           });
+          if (section === 'memory') {
+            const title = (await page
+              .getByRole('heading', { name: 'Memory' })
+              .boundingBox())!;
+            const add = (await page
+              .getByRole('button', { name: 'Add note' })
+              .boundingBox())!;
+            expect(add.x).toBeGreaterThan(title.x + title.width);
+            expect(title.y + title.height / 2).toBeGreaterThanOrEqual(add.y);
+            expect(title.y + title.height / 2).toBeLessThanOrEqual(
+              add.y + add.height,
+            );
+            const row = page.getByRole('listitem').first();
+            const label = (await row.getByText(NOTES[0].title).boundingBox())!;
+            const edit = (await row
+              .getByRole('button', { name: /Edit note:/ })
+              .boundingBox())!;
+            expect(edit.x).toBeGreaterThan(label.x + label.width);
+            expect(edit.width).toBeGreaterThanOrEqual(44);
+            expect(edit.y).toBeLessThan(label.y + label.height);
+            const filter = page.getByRole('searchbox', {
+              name: 'Filter notes by title or author',
+            });
+            await filter.fill('owner');
+            expect(await page.getByRole('listitem').count()).toBe(1);
+            await filter.fill('unknown');
+            await page.getByRole('button', { name: 'Clear filter' }).click();
+            await filter.fill('PDF');
+            await page
+              .getByRole('button', {
+                name: 'Edit note: PDF export was dropped from v1',
+              })
+              .click();
+            const body = page.getByRole('textbox', {
+              name: 'Note',
+              exact: true,
+            });
+            await body.waitFor();
+            expect(await body.inputValue()).toBe(
+              'The PDF work will resume in v2.',
+            );
+            await expect
+              .poll(() => page.evaluate(() => document.activeElement?.id))
+              .toBe(
+                await page
+                  .getByLabel('Title', { exact: true })
+                  .getAttribute('id'),
+              );
+            await body.fill('Still deciding');
+            expect(
+              await page.getByRole('button', { name: /Edit note/ }).count(),
+            ).toBe(0);
+            await page
+              .getByRole('button', { name: 'Cancel', exact: true })
+              .click();
+            const modal = page.getByRole('dialog');
+            await modal.getByRole('button', { name: 'Cancel' }).click();
+            expect(await body.inputValue()).toBe('Still deciding');
+            await page
+              .getByRole('button', { name: 'Cancel', exact: true })
+              .click();
+            await modal.getByRole('button', { name: 'Discard' }).click();
+            await filter.waitFor();
+            expect(await filter.inputValue()).toBe('PDF');
+          }
         }
       }
     }

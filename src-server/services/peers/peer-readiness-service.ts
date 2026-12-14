@@ -48,8 +48,7 @@ export interface PeerReadinessServiceOptions {
  * Reads that list peers never wait on the network: `snapshot` answers from
  * the last observation and refreshes stale ones in the background, so the
  * store stays current on the cadence the peer list is read (pickers re-read
- * it while open). Only dispatch (`probe` with `revalidateFailures`) waits,
- * because refusing work must rest on a fresh observation.
+ * it while open). Dispatch and explicit Fleet checks can wait for a probe.
  */
 export class PeerReadinessService {
   readonly #fetch: typeof fetch;
@@ -60,6 +59,8 @@ export class PeerReadinessService {
   readonly #concurrency: number;
   readonly #cache = new Map<string, PeerStationReadiness>();
   readonly #inFlight = new Map<string, Promise<PeerStationReadiness>>();
+  readonly #waiting = new Map<string, () => void>();
+  #active = 0;
 
   constructor(options: PeerReadinessServiceOptions = {}) {
     this.#fetch = options.fetch ?? fetch;
@@ -90,9 +91,25 @@ export class PeerReadinessService {
       if (age < this.#ttl(cached) && (online || !options.revalidateFailures))
         return Promise.resolve(cached);
     }
+    return this.#refresh(peer);
+  }
+
+  /** Ignore cached answers. A button press joins a running handshake, but
+   * never queues behind another host or invents an offline result when busy. */
+  checkNow(
+    peer: PeerReadinessTarget,
+  ): Promise<PeerStationReadiness> | undefined {
+    const key = keyOf(peer);
+    if (this.#waiting.has(key)) return;
+    if (this.#active >= this.#concurrency) return this.#inFlight.get(key);
+    return this.#refresh(peer);
+  }
+
+  #refresh(peer: PeerReadinessTarget): Promise<PeerStationReadiness> {
+    const key = keyOf(peer);
     const pending = this.#inFlight.get(key);
     if (pending) return pending;
-    const probe = this.#probeOnce(peer)
+    const probe = this.#runProbe(key, peer)
       .then((readiness) => {
         this.#cache.set(key, readiness);
         return readiness;
@@ -148,6 +165,24 @@ export class PeerReadinessService {
       Array.from({ length: Math.min(this.#concurrency, peers.length) }, worker),
     );
     return results;
+  }
+
+  // Share one limit across list refreshes, concurrent dispatches and operator
+  // checks. A second list can contain a completely different set of peers.
+  async #runProbe(key: string, peer: PeerReadinessTarget) {
+    if (this.#active < this.#concurrency) this.#active += 1;
+    else await new Promise<void>((resume) => this.#waiting.set(key, resume));
+    try {
+      return await this.#probeOnce(peer);
+    } finally {
+      const next = this.#waiting.entries().next();
+      if (next.done) this.#active -= 1;
+      else {
+        const [id, resume] = next.value;
+        this.#waiting.delete(id);
+        resume();
+      }
+    }
   }
 
   async #probeOnce(peer: PeerReadinessTarget): Promise<PeerStationReadiness> {

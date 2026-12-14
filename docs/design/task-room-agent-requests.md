@@ -203,6 +203,10 @@ in authorized history. A recorded answer refreshes connected readers on the
 same pass. Without confirmation the published Agent stays blocked with
 **Open full run**. The room uses the Agent’s blocked state for that action.
 A subscriber refresh failure does not change the publication outcome.
+If a later reconciliation cannot read a completed turn from the work chat,
+the same receipt check keeps a delivered answer from showing as blocked.
+Station can still publish subsequent replies in that thread. Without a receipt,
+the unreadable turn stays blocked until reconciliation can confirm it.
 
 Conversation hides brief revision links and presence events; Details retains the raw
 history. Owner history rebuilds display names and run identities from durable

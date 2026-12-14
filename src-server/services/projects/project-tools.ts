@@ -2,6 +2,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   isProjectKnowledgeRoot,
   type KnowledgeStoreProvider,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { hasProjectS3Sources } from './project-s3-sources.js';
@@ -25,15 +26,40 @@ export function projectMcpServers(
   ];
 }
 
+type ProjectSources = Pick<KnowledgeStoreProvider, 'listRoots'> &
+  Partial<Pick<KnowledgeStoreProvider, 'listAdapters'>>;
+
+/** A disabled folder stays registered for reconnection. Only its live
+ * descriptor can tell us whether it should activate Project tools now. */
+export async function hasProjectKnowledgeStore(
+  projectId: string,
+  knowledge: ProjectSources,
+): Promise<boolean> {
+  const roots = await knowledge.listRoots();
+  const folder = knowledge
+    .listAdapters?.()
+    .find((adapter) => adapter.id === MARKDOWN_FOLDER_ADAPTER_ID);
+  return roots.some((root) => {
+    if (!isProjectKnowledgeRoot(root, projectId)) return false;
+    if (root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID) return true;
+    if (!folder?.validateRegistration) return false;
+    try {
+      folder.validateRegistration(root);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 export async function resolveProjectMcpServers(
   project: ProjectConfig,
-  knowledge: Pick<KnowledgeStoreProvider, 'listRoots'>,
+  knowledge: ProjectSources,
   home: string,
 ): Promise<string[]> {
-  const roots = await knowledge.listRoots();
   return projectMcpServers(
     project,
-    roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
+    (await hasProjectKnowledgeStore(project.id, knowledge)) ||
       hasProjectS3Sources(home, project.id),
   );
 }

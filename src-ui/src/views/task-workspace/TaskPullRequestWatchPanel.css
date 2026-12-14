@@ -1,3 +1,11 @@
+.task-pr-watch {
+  max-width: 48rem;
+  margin-block-start: var(--k-space-5);
+  padding-block-start: var(--k-space-1);
+  font-size: var(--k-text-md);
+  line-height: var(--k-leading-normal);
+}
+
 .task-pr-watch__title {
   display: flex;
   align-items: center;
@@ -5,8 +13,12 @@
   flex-wrap: wrap;
 }
 
-.task-pr-watch__title h2 {
+.task-pr-watch .task-pr-watch__title h2 {
   margin: 0;
+  font-size: var(--k-text-md);
+}
+.task-pr-watch .status-pill {
+  margin-inline-start: auto;
 }
 
 .task-pr-watch__meta {
@@ -20,23 +32,34 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-2);
+  border-block: 1px solid var(--k-line);
+}
+
+.task-pr-watch__list li + li {
+  border-block-start: 1px solid var(--k-line);
 }
 
 .task-pr-watch__list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-1) var(--k-space-2);
+  gap: 0 var(--k-space-2);
+  padding-block: var(--k-space-2);
+}
+
+.task-pr-watch > .task-pr-watch__list li {
+  padding-block-start: var(--k-space-1);
 }
 
 .task-pr-watch__name {
+  min-width: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .task-pr-watch__line {
   flex-basis: 100%;
+  font-size: var(--k-text-sm);
   color: var(--k-text-muted);
   overflow-wrap: anywhere;
 }
@@ -45,11 +68,15 @@
    on phones and coarse pointers); desktop keeps the compact row. */
 .task-pr-watch__name a {
   display: inline-flex;
+  max-width: 100%;
+  color: var(--st-accent);
+  text-underline-offset: var(--k-space-1);
   align-items: center;
   min-width: var(--touch-target-min, auto);
-  min-height: var(--touch-target-min, auto);
+  min-height: var(--touch-target-min, var(--k-space-6));
 }
 
 .task-pr-watch .disclosure-toggle {
-  min-height: var(--touch-target-min, auto);
+  font-weight: 600;
+  min-height: var(--touch-target-min, var(--k-space-6));
 }
