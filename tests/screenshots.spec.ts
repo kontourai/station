@@ -1353,6 +1353,14 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
     .click();
 }
 
+function desktopChatsRecovery(page: Page) {
+  const inbox = page.getByRole('complementary', { name: 'Chats' });
+  const refreshError = inbox.getByText("Couldn't refresh your chats", {
+    exact: true,
+  });
+  return { inbox, refreshError };
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1361,6 +1369,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     name: 'Status unavailable — resync this conversation',
     exact: true,
   });
+  const recovery = page.locator('.conversation-open-recovery');
+  await expect(recovery).toBeVisible();
+  await expect(
+    recovery.getByRole('button', { name: 'Retry', exact: true }),
+  ).toHaveCount(0);
   const box = await resync.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -1505,12 +1518,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         path: testInfo.outputPath(`resync-pending-${width}.png`),
       });
       releaseOpen();
-      await expect(
-        page.getByText(
-          "Station couldn't confirm Mismatch demo chat can continue.",
-          { exact: true },
-        ),
-      ).toBeHidden();
+      await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
       const historyNotice = page.getByRole('alert').filter({
@@ -1619,10 +1627,8 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         },
       );
       try {
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeVisible();
-        const inbox = page.getByRole('complementary', { name: 'Chats' });
+        const { inbox, refreshError } = desktopChatsRecovery(page);
+        await expect(refreshError).toBeVisible();
         // The failed read's Retry is the inbox's refresh (#5029).
         await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
         const refreshing = inbox.getByRole('button', {
@@ -1632,18 +1638,17 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         await expect(refreshing).toBeVisible();
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
-        // Each attempt reaches the real disabled Retry and must fail
-        // actionability for that reason, without issuing another read.
+        // A locator click waits for enablement. Send pointer presses to the
+        // disabled control while the response is held, then count real reads.
         for (let i = 0; i < 5; i++) {
-          await expect(refreshing.click({ timeout: 200 })).rejects.toThrow(
-            /not enabled/,
-          );
+          await expect(refreshing).toBeDisabled();
+          await refreshing.hover();
+          await page.mouse.down();
+          await page.mouse.up();
         }
         expect(inventoryReads).toBe(1);
         releaseInventory();
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeHidden();
+        await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
         await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
           0,
@@ -1841,21 +1846,16 @@ function overlayDockProjectMismatchHooks(
           }),
         ).toBeVisible();
         if ((page.viewportSize()?.width ?? 0) > 600) {
+          const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', {
-                name: 'Browse all conversations',
-                exact: true,
-              }),
+            inbox.getByRole('button', {
+              name: 'Browse all conversations',
+              exact: true,
+            }),
           ).toBeVisible();
+          await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            page.getByText('Couldn’t refresh the chats.', { exact: true }),
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Retry', exact: true }),
           ).toBeVisible();
         }
         return;
@@ -3886,7 +3886,7 @@ function appsLibraryScreens(details = false): Screen[] {
               .getByRole('button', { name: 'Toggle menu', exact: true })
               .click();
           await page
-            .getByRole('button', { name: 'Browse apps', exact: true })
+            .getByRole('button', { name: 'Your apps', exact: true })
             .click();
           const library = page.getByRole('dialog', {
             name: 'Apps',
@@ -5623,6 +5623,21 @@ function channelNavigationScreens(): Screen[] {
             });
             if (scene === 'conversation' || scene === 'thread') {
               await expect(room).toBeVisible();
+              if (phone) {
+                const field = room.getByRole('textbox', {
+                  name:
+                    scene === 'thread'
+                      ? 'Reply in thread'
+                      : 'Message the project',
+                  exact: true,
+                });
+                await expect(field).toBeVisible();
+                expect(
+                  await field.evaluate((el) =>
+                    parseFloat(getComputedStyle(el).fontSize),
+                  ),
+                ).toBeGreaterThanOrEqual(16);
+              }
               if (scene === 'conversation') {
                 await expect(
                   room.getByText('New checkout screens are up for review.'),
@@ -10178,6 +10193,7 @@ const SCREENS: Screen[] = [
         hasText: 'Toast with an action',
       });
       await expect(toast).toBeVisible({ timeout: 10_000 });
+      await expect(toast).not.toHaveAttribute('role', 'button');
       await expect(toast.getByRole('button', { name: 'View' })).toBeVisible();
     },
   },

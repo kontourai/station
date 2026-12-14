@@ -1,0 +1,13 @@
+{
+  "revision": "dfbf19696483a22b7fca4104e5f37d19f099b6d6",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the GitHub intake, operator proof, wait ledger and native action runtime against the module map. A recorded operator choice is still required to proceed. Exhausted amended budgets can now end a wait before a new choice is recorded. No scheduler or repair authority changed. Controlled automation tests cover duplicate intake, restart and the answer route.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the waiting budget check through advanceWaiting and answerStep. A spent budget blocks the existing Session before the next turn. The sameSessionOnly resolver, expected inbox Session and no-successor rule still govern each allowed step. No new engine or live-provider evidence.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Rechecked the steps and budget sections against the action runtime, supervisor and ledger. Tests exercised repeated GitHub workflow intake, one Task and question across restart, refusal of a stale answer, saved Stop and Continue choices and reopening SQLite with the adjusted deadline. Updated the working-time and question retirement behavior. Earlier design qualification limits remain. No live GitHub delivery, billing or device checks.","inputs":["docs/design/automations.md","src-server/runtime/automation-actions-runtime.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/automation-ledger.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked automation action previews, grants, Task dispatch, budget and inbox reuse against the runtime change. A spent budget now closes a pending question without requesting another model turn. Observation, isolated publishing authority and cost evidence limits remain unchanged. No live billing or cost savings claim.","inputs":["docs/guides/agent-efficiency.md","src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

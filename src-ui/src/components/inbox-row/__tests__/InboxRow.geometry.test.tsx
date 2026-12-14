@@ -264,7 +264,7 @@ function sheetMarkup(
 /**
  * The panel plays a short entrance (a translate), and a transform in flight
  * moves every descendant's measured box. Wait for the finite animations to
- * finish; the waiting-on-you pulse repeats forever and only changes opacity.
+ * finish. The status marks must stay still in either motion setting.
  */
 async function settle(pg: import('@playwright/test').Page): Promise<void> {
   await pg.evaluate(() =>
@@ -338,7 +338,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         name: 'Codex',
       }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Chats' }));
     expect(
       screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: false }),
     ).toBeTruthy();
@@ -346,7 +346,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     deviceSettingsStore.reset('chatRowDetails');
   });
 
-  test('Chats uses all four corners and reserves one title line on phones', async () => {
+  test('Chats uses all four corners and wraps titles to two lines', async () => {
     const branch = 'feature/refined-status';
     const finished = item({
       id: 'reference',
@@ -396,6 +396,12 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         [
           finished.id,
           {
+            chatBinding: {
+              version: 1,
+              environmentId: 'studio',
+              stationName: 'Mac Studio',
+              affinity: { kind: 'host' },
+            },
             pullRequests: [reference],
             observedWorkspace: { branch, diffStat },
           },
@@ -453,6 +459,12 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             right.x,
           );
           expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
+          expect(
+            await row
+              .locator('.chat-row__differences')
+              .getByText('Mac Studio')
+              .isVisible(),
+          ).toBe(true);
           expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
           const remoteDifferences = pg
             .getByTestId('inbox-row')
@@ -476,19 +488,14 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
               .locator('.linked-pr-mark__glyph:visible')
               .evaluate((glyph) => getComputedStyle(glyph).color),
           ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
-          if (phone) {
-            const measured = await row
-              .locator('.inbox-row__title-text')
-              .evaluate((element) => ({
-                height: element.clientHeight,
-                line: Number.parseFloat(getComputedStyle(element).lineHeight),
-                clipped: element.scrollWidth > element.clientWidth,
-              }));
-            expect(measured.height).toBeLessThanOrEqual(
-              Math.ceil(measured.line),
+          const titleLines = await row
+            .locator('.inbox-row__title-text')
+            .evaluate(
+              (element) =>
+                element.clientHeight /
+                Number.parseFloat(getComputedStyle(element).lineHeight),
             );
-            expect(measured.clipped).toBe(true);
-          }
+          expect(titleLines).toBeCloseTo(2, 1);
           const evidence = process.env.STATION_UI_EVIDENCE_DIR;
           if (evidence)
             await pg.screenshot({
@@ -1335,7 +1342,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('only a waiting-on-you icon moves, and reduced motion stills it', async () => {
+  test('Inbox status icons stay still in both motion settings', async () => {
     const markup = panelMarkup();
     const animations = async (reducedMotion: 'reduce' | 'no-preference') => {
       const pg = await browser.newPage({
@@ -1365,23 +1372,16 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         await pg.close();
       }
     };
-    expect(await animations('no-preference')).toEqual({
-      approval: ['inbox-row-attention-pulse'],
-      running: [],
-      idle: [],
-      failed: [],
-      snoozed: [],
-      earlier: [],
-    });
-    // The global reset caps every animation at one near-instant iteration.
-    expect(await animations('reduce')).toEqual({
+    const still = {
       approval: [],
       running: [],
       idle: [],
       failed: [],
       snoozed: [],
       earlier: [],
-    });
+    };
+    expect(await animations('no-preference')).toEqual(still);
+    expect(await animations('reduce')).toEqual(still);
   });
 
   /** Every touch-chrome action is 44x44, inside its row's box (the picker

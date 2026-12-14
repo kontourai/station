@@ -367,10 +367,11 @@ export function ChatStatusPill({
             {expanded ? <ArrowDownGlyph /> : <ArrowUpGlyph />}
           </span>
         )}
-      {current.action === 'resync' && onResync && (
-        <span className="chat-status-pill__action" aria-hidden="true">
-          {current.pending ? 'Resyncing…' : 'Resync'}
-        </span>
+      {current.action === 'resync' && onResync && !current.pending && (
+        <>
+          {' '}
+          <span className="chat-status-pill__action">Resync</span>
+        </>
       )}
     </span>
   );

@@ -2161,7 +2161,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     }) => {
       const expectContainedAndTouchFriendly = async (picker: Locator) => {
         await expect(
-          picker.getByRole('button', { name: 'Close model picker' }),
+          picker.getByRole('button', { name: 'Done', exact: true }),
         ).toBeFocused();
         for (const name of ['Favorites', 'All models', 'Bedrock · Prod']) {
           const bounds = await picker
@@ -2194,7 +2194,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const draftPicker = await openComposerModelPicker(page, opened.draft);
       await expectContainedAndTouchFriendly(draftPicker);
       await draftPicker
-        .getByRole('button', { name: 'Close model picker' })
+        .getByRole('button', { name: 'Done', exact: true })
         .click();
       await expect(draftPicker).toHaveCount(0);
 
@@ -2227,7 +2227,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const picker = modelPicker(page);
       await expect(picker).toBeVisible();
       await expectContainedAndTouchFriendly(picker);
-      await picker.getByRole('button', { name: 'Close model picker' }).click();
+      await picker.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(modelButton).toBeFocused();
     });
 

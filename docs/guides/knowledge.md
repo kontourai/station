@@ -328,6 +328,11 @@ root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
 root and refuses memory operations; saved records and proposals remain on disk.
 Project membership and delegation do not grant access to this root.
 
+On Windows, Corpus can recover interrupted private memory writes when Station
+restarts while Windows keeps running. Corpus flushes files, but Node.js cannot
+flush directories on Windows. Recovery after a power loss or an operating
+system crash is not guaranteed.
+
 `POST /api/knowledge/memory/proposals` stages a candidate with an opaque
 `requestKey`, and `GET /api/knowledge/memory/proposals` is the explicit proposal
 query. Reusing a key for different input is refused. Pending proposals are not

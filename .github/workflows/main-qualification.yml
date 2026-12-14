@@ -12,6 +12,7 @@ on:
     paths-ignore:
       - docs/reference/deploy-ledger.json
       - docs/reference/deploy-ledger.md
+      - docs/user/whats-new.md
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:

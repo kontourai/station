@@ -16,10 +16,11 @@ export const BOOT_DENIED_STATIC_IMPORTS = Object.freeze([
   '@kontourai/veritas',
 ]);
 
-// Each entry denies one exact specifier. The `@kontourai/flow-agents` root
-// re-exports the whole package, while the narrow subpaths synchronous Station
-// callers need cost a small fraction of it and stay static.
+// The Flow gate reader loads the run engine too. The gate contract and
+// narrow Flow Agents subpaths used by synchronous callers can stay static.
 export const BOOT_DENIED_EXACT_STATIC_IMPORTS = Object.freeze([
+  '@kontourai/flow',
+  '@kontourai/flow/gate-evaluation-reader',
   '@kontourai/flow-agents',
 ]);
 
