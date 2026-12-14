@@ -1,0 +1,7 @@
+{
+  "revision": "41adc1d5d8e83a0bdadd981437a8929f15b0f3fb",
+
+  "notes": [
+    {"path":"examples/meeting-notes/README.md","note":"The Qwen trace gave the right date but rearranged the quotation. Verified that the question request now sends numbered entries, requires a valid line, and displays the original text. The test rejects missing or invalid references and ignores proposed quote text. Reviewed the separate note and question instructions.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/agents/compile/agent.json","examples/meeting-notes/src/MeetingQuestions.tsx","examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx"]}
+  ]
+}
