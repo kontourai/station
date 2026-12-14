@@ -260,6 +260,21 @@ test.each([
   expect(writeText).not.toHaveBeenCalled();
 });
 
+test('a LAN address without HTTPS needs a secure address, not a different network', async () => {
+  const origin = 'http://192.168.0.22:8080';
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      success: true,
+      data: { ...view, invitationOrigin: origin },
+    }),
+  );
+  renderAccess();
+  await screen.findByText('HTTPS required');
+  expect(screen.queryByText('This computer only')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Sign-in address' })).toBeTruthy();
+});
+
 test.each([
   'https://192.168.0.22:8443',
   'https://[fd00::7]',

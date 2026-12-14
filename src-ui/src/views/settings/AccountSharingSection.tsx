@@ -3,10 +3,7 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
-import {
-  isLoopbackOrUnspecifiedUrl,
-  isSharingOrigin,
-} from '@kontourai/station-contracts/station-routes';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
@@ -24,6 +21,10 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  isLoopbackOrigin,
+  sharingAddressIssue,
+} from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
@@ -257,7 +258,7 @@ function SharingControls({
   const busy =
     !!confirmation || !!restarting || committing || mutation.isPending;
   const options = view.origins.filter(
-    ({ origin }) => !isLoopbackOrUnspecifiedUrl(origin),
+    ({ origin }) => !isLoopbackOrigin(origin),
   );
   const selectable = options.filter(
     (option) => !option.unavailable && isSharingOrigin(option.origin),
@@ -307,7 +308,7 @@ function SharingControls({
             <span className="account-sharing__origin-value">
               {isSharingOrigin(view.active.publicOrigin)
                 ? view.active.publicOrigin
-                : 'This computer only'}
+                : sharingAddressIssue(view.active.publicOrigin)}
             </span>
           )}
           <details>
@@ -343,7 +344,8 @@ function SharingControls({
               <legend>Sign-in address</legend>
               {active.enabled && !isSharingOrigin(active.publicOrigin) && (
                 <p className="settings__field-hint">
-                  This computer only. Guests need an HTTPS address.
+                  {sharingAddressIssue(active.publicOrigin)}. Choose a new
+                  sign-in address.
                 </p>
               )}
               {options.map((option) => (

@@ -402,7 +402,8 @@ function MemberLink({
     scope.portableProjectId !== project.portableProjectId
   )
     return invite;
-  if (!isSharingOrigin(invitationOrigin)) return <SharingAddressAction />;
+  if (!isSharingOrigin(invitationOrigin))
+    return <SharingAddressAction origin={invitationOrigin} />;
   const url = new URL('/account', invitationOrigin);
   url.hash = new URLSearchParams({
     project: project.localProjectId,

@@ -26,6 +26,7 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { sharingAddressIssue } from '../../lib/accountSharingOrigin';
 import { AccessPanelView } from './AccessPanelView';
 import {
   ENABLE_SHARING_FORBIDDEN,
@@ -85,12 +86,12 @@ function SharingSetupButton({ address = false }: { address?: boolean }) {
   );
 }
 
-export function SharingAddressAction({ local = true }: { local?: boolean }) {
+export function SharingAddressAction({ origin }: { origin?: string }) {
   return (
     <PageRow
       className="project-access__local"
       icon={<MonitorGlyph />}
-      label={local ? 'This computer only' : 'Set up sharing'}
+      label={sharingAddressIssue(origin)}
       description="Choose an HTTPS address guests can reach."
       control={<SharingSetupButton address />}
     />
@@ -430,7 +431,7 @@ function AccessPanel({
         />
       }
       addressAction={
-        <SharingAddressAction local={!!query.data.invitationOrigin} />
+        <SharingAddressAction origin={query.data.invitationOrigin} />
       }
     />
   );
