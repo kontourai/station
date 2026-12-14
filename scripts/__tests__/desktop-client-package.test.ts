@@ -27,7 +27,15 @@ test.each(['macos', 'linux', 'windows', 'linux-appimage'])(
           : channelConfig;
       expect(local.bundle.externalBin).toContain('binaries/station-node');
       expect(JSON.stringify(local.bundle)).toContain('dist-server');
-      const client = mergeJsonPatch(local, config('.client'));
+      const release = mergeJsonPatch(local, {
+        bundle: { createUpdaterArtifacts: true },
+        plugins: {
+          updater: { pubkey: 'fixture', endpoints: ['https://example.test'] },
+        },
+      });
+      const client = mergeJsonPatch(release, config('.client'));
+      expect(client.plugins.updater).toBeUndefined();
+      expect(client.bundle.createUpdaterArtifacts).toBe(false);
       expect(client.build.beforeBuildCommand).toBe(
         'npm run build:native-client',
       );

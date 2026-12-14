@@ -28,6 +28,8 @@ native-devtools = ["tauri/devtools"]
 appimage-runtime = []
 
 [build-dependencies]
+json-patch = "4"
+tauri-utils = "=2.10.1"
 tauri-build = { version = "=2.7.1", features = [] }
 tauri-plugin = { version = "=2.7.1", features = ["build"] }
 serde_json = "1"

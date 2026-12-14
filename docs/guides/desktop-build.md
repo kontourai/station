@@ -119,8 +119,9 @@ npm run tauri -- build --debug --bundles app --config tauri.client.conf.json
 ```
 
 The overlay selects `build:native-client` and the Rust `remote-client`
-feature together. Passing only the Cargo feature leaves host resources in
-the package. The overlay removes the Node executable, server files, server
+feature together. The build rejects the Cargo feature alone and checks the
+merged platform configuration for host resources. The preview disables
+updates until a separate client update feed is available. The overlay removes the Node executable, server files, server
 dependencies, examples and schemas. It also removes the AppImage host file
 map and the Windows NSIS host cleanup hook. The normal desktop build below
 still includes its local runtime.

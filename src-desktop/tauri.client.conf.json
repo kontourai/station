@@ -4,7 +4,9 @@
     "beforeBuildCommand": "npm run build:native-client",
     "features": ["remote-client"]
   },
+  "plugins": { "updater": null },
   "bundle": {
+    "createUpdaterArtifacts": false,
     "externalBin": [],
     "resources": null,
     "linux": {
