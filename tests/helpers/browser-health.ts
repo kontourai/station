@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
-export async function monitorBrowserHealth(page: Page) {
+export async function monitorBrowserHealth(
+  page: Pick<Page, 'on' | 'context' | 'addInitScript'>,
+) {
   const failures: string[] = [];
+  const webkit = page.context().browser()?.browserType().name() === 'webkit';
 
   page.on('console', (message) => {
     if (message.type() === 'error') {
@@ -41,7 +44,7 @@ export async function monitorBrowserHealth(page: Page) {
         failure === 'cancelled' &&
         resourceType === 'fetch' &&
         request.method() === 'GET' &&
-        page.context().browser()?.browserType().name() === 'webkit'
+        webkit
       ) &&
       !new URL(request.url()).pathname.endsWith('/events')
     ) {

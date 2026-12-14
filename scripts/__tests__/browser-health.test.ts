@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events';
-import type { Page } from '@playwright/test';
 import { expect, test, vi } from 'vitest';
 import { monitorBrowserHealth } from '../../tests/helpers/browser-health';
 
@@ -14,14 +13,13 @@ async function failedRequest(
   errorText: string,
 ) {
   const events = new EventEmitter();
-  const page = {
-    on: events.on.bind(events),
-    context: () => ({
+  const health = await monitorBrowserHealth({
+    on: vi.fn().mockImplementation(events.on.bind(events)),
+    context: vi.fn().mockReturnValue({
       browser: () => ({ browserType: () => ({ name: () => browser }) }),
     }),
     addInitScript: vi.fn(),
-  } as Page;
-  const health = await monitorBrowserHealth(page);
+  });
   events.emit('requestfailed', {
     resourceType: () => type,
     method: () => method,

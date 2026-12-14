@@ -20,13 +20,11 @@ const cases = {
   product: {
     'tests/settings.spec.ts': [
       'phone text size choices stay separate and persist after reload',
-      'combined previews survive reload and keep phone settings usable',
     ],
     'tests/mobile-surface-sweep.spec.ts': [
       'the swept route list is exactly what the surface registry declares',
-      'every registered route fits the phone',
       'phone search accepts text without zooming on focus',
-      'combined previews keep phone search and Skills usable',
+      'combined previews keep routes, Skills, search and text size usable',
       'the Station page pushes to a section and Back returns to its overview',
       'the Project views stack in the drawer and keep the 44px floor',
       'Agents and tool servers open a detail page and return to the same list',

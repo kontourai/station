@@ -47,9 +47,12 @@ describe('weekly UI journeys', () => {
   });
 
   test('requires both settings configurations and each browser outcome exactly once', () => {
-    expect(
-      passed.filter((test) => test.file === 'tests/settings.spec.ts'),
-    ).toHaveLength(2);
+    expect(passed.map((test) => test.title)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('phone text size choices'),
+        expect.stringContaining('combined previews'),
+      ]),
+    );
     expect(evaluate(passed)).toBe('PASS');
     expect(evaluate(passed.slice(1))).toBe('NOT_VERIFIED');
     expect(evaluate([...passed, passed[0]])).toBe('NOT_VERIFIED');

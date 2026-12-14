@@ -2153,15 +2153,14 @@ expected-failing cases cannot qualify. Add a new critical outcome to the
 journey list with its spec path and exact title. Use the full command to
 verify selection and execution.
 
-For the two Settings cases alone, run
-`npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'`.
+To repeat the default text size check and the combined preview journey, run
+`npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
 
-The product runner gives this spec exclusive use of a temporary Station.
+The product runner gives these specs exclusive use of a temporary Station.
 The first case checks phone settings with defaults. The second reads the
 current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. It reloads
-before following Settings search to Text size, changing it, reloading and
-resetting it. The test restores Station switches in cleanup. Device settings
+and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
+keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
 stay in the temporary browser context.
 
 For a new feature, exercise its own entry, failure, retry, save and return

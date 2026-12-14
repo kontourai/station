@@ -8,6 +8,7 @@ import {
 } from './helpers/authenticated-request';
 import { auditPageLayout } from './helpers/gallery-ui-audit';
 import { withOfferedPreviews } from './helpers/offered-previews';
+import { checkPhoneTextSize } from './helpers/phone-settings';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -169,46 +170,10 @@ test.describe('Mobile surface sweep', () => {
     ).toEqual(Object.keys(DESTINATIONS).sort());
   });
 
-  test('every registered route fits the phone', async ({
-    page,
-    authenticatedRequest,
-  }) => {
-    test.setTimeout(180_000);
-    await withOfferedPreviews(authenticatedRequest, page, async () => {
-      const visits = {
-        ...DESTINATIONS,
-        '/registry/agents': DESTINATIONS['/agents'],
-      };
-      for (const [route, [role, name]] of Object.entries(visits)) {
-        await page.goto(route);
-        const destination = route === '/registry/agents' ? '/agents' : route;
-        const target = page
-          .getByRole('main')
-          .getByRole(role, { name, exact: true });
-        await expect(target, route).toBeVisible({ timeout: 30_000 });
-        await expect(page, route).toHaveURL(
-          (url) => url.pathname === destination,
-        );
-        await assertPhoneLayout(page, route);
-      }
-    });
-  });
-
   test('phone search accepts text without zooming on focus', async ({
     page,
   }) => {
     await checkSearch(page);
-  });
-
-  test('combined previews keep phone search and Skills usable', async ({
-    page,
-    authenticatedRequest,
-  }) => {
-    test.setTimeout(180_000);
-    await withOfferedPreviews(authenticatedRequest, page, async () => {
-      await checkSkill(page);
-      await checkSearch(page);
-    });
   });
 
   test('the Station page pushes to a section and Back returns to its overview', async ({
@@ -364,6 +329,39 @@ test.describe('Mobile surface sweep', () => {
     page,
   }) => {
     await checkSkill(page);
+  });
+
+  test('combined previews keep routes, Skills, search and text size usable', async ({
+    page,
+    authenticatedRequest,
+  }) => {
+    test.setTimeout(180_000);
+    // One enable/restore cycle keeps the real write budget available to later tests.
+    await withOfferedPreviews(authenticatedRequest, page, async () => {
+      await test.step('every registered route fits the phone', async () => {
+        const visits = {
+          ...DESTINATIONS,
+          '/registry/agents': DESTINATIONS['/agents'],
+        };
+        for (const [route, [role, name]] of Object.entries(visits)) {
+          await page.goto(route);
+          const destination = route === '/registry/agents' ? '/agents' : route;
+          const target = page
+            .getByRole('main')
+            .getByRole(role, { name, exact: true });
+          await expect(target, route).toBeVisible({ timeout: 30_000 });
+          await expect(page, route).toHaveURL(
+            (url) => url.pathname === destination,
+          );
+          await assertPhoneLayout(page, route);
+        }
+      });
+      await test.step('open a skill by touch and keyboard', () =>
+        checkSkill(page));
+      await test.step('search without zooming', () => checkSearch(page));
+      await test.step('persist and reset text size', () =>
+        checkPhoneTextSize(page));
+    });
   });
 });
 
