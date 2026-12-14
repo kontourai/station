@@ -489,7 +489,6 @@ describe('ProjectTaskSharingControl', () => {
       invitationOrigin: 'https://guest.example',
     },
     { scope: project, invitationOrigin: undefined },
-    { scope: project, invitationOrigin: 'https://user@guest.example/path' },
   ])(
     'omits the member link when the current Project or configured origin is unavailable (%#)',
     async (data) => {
@@ -521,6 +520,7 @@ describe('ProjectTaskSharingControl', () => {
   );
 
   test.each([
+    'https://user@guest.example/path',
     'https://localhost.',
     'https://[::1]',
     'https://127.2.3.4',

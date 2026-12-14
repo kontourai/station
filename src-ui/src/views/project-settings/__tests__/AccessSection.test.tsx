@@ -344,18 +344,13 @@ describe('Project access administration UI through SDK queries and mutations', (
     delete current.invitationOrigin;
     vi.mocked(fetch).mockResolvedValue(reply(current));
     mount();
+    await screen.findByRole('button', { name: 'Sign-in address' });
+    expect(screen.getByText('Set up sharing')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
     expect(
-      (
-        (await screen.findByRole('button', {
-          name: 'Create link',
-        })) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    expect(
-      screen.getByText(
-        'Configure account sign-in on this Station before creating a link.',
-      ),
-    ).toBeTruthy();
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+    ).toBe(false);
   });
 });
 
