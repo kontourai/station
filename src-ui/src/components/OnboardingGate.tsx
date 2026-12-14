@@ -70,7 +70,6 @@ import {
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
-import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 
 type ConnectionModalMode =
   | 'list'
@@ -80,6 +79,11 @@ type ConnectionModalMode =
   | 'request-access'
   | 'devices'
   | 'pair-host';
+
+const loadStationExtensionsAccess = () =>
+  import('./registry/StationExtensionsAccess').then((module) => ({
+    default: module.StationExtensionsAccess,
+  }));
 
 const loadNativeRelayRouteProfiles = () =>
   import('../views/connections-hub/RelayRouteProfiles').then((module) => ({
@@ -904,7 +908,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         }
         renderConnectionDetails={(connection) =>
           connection.id === activeConnection?.id ? (
-            <StationExtensionsAccess />
+            <LazyBoundary
+              load={loadStationExtensionsAccess}
+              componentProps={{}}
+              pending={null}
+              surface={{ id: 'station-extensions', label: 'extension access' }}
+            />
           ) : null
         }
         listFooterContent={

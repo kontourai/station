@@ -138,6 +138,11 @@ previews** on a personal Station.
    copy and frees the slot after cleanup. Local copies also return after five
    idle minutes. A blocked slot needs **Retry cleanup**.
 
+Open **Usage** to check today's remaining minutes for each account or pool.
+Choose **This Station** as the operator to see which Projects requested them.
+A Project sees its own requests and the shared balance. The allowance resets
+at midnight UTC. Failed starts and early returns still use the minutes requested.
+
 See [provider requirements and limits](../reference/browser-and-devices.md#device-lab-preview)
 for account setup, cleanup and the differences between interactive and test runs.
 
