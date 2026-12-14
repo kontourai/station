@@ -67,12 +67,12 @@ import {
   ProjectSourcesSection,
 } from './project-settings/ProjectSourcesSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
 // Epic #2323 S2: the plugin-start offer (its eligibility query included)
 // loads after first paint, off the entry bundle.
-const loadWorkMap = () => import('./work-follow-up/WorkFollowUpEntry');
 const loadProjectPluginStartGate = () =>
   import('./project-page/ProjectPluginStartGate').then((module) => ({
     default: module.ProjectPluginStartGate,
@@ -474,11 +474,7 @@ function ProjectOperatorPage({
                 </>
               )}
               {workMap && destination === 'overview' && (
-                <LazyBoundary
-                  load={loadWorkMap}
-                  componentProps={{ slug }}
-                  pending={null}
-                />
+                <LazyWorkMap slug={slug} />
               )}
               <ProjectOverviewSection
                 slug={slug}

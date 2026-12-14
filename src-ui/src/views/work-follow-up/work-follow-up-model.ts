@@ -31,6 +31,12 @@ export const labels = {
   watching: 'Watching',
   done: 'Done',
 };
+export function subtaskProgress(children: readonly WorkItem[]) {
+  const done = children.filter((child) => child.task?.status === 'done').length;
+  const noun = children.length === 1 ? 'subtask' : 'subtasks';
+  return `${done} of ${children.length} ${noun} done`;
+}
+
 export type WorkRow = {
   key: string;
   item: WorkItem;

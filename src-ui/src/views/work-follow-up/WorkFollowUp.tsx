@@ -25,6 +25,7 @@ import {
   groupings,
   labels,
   pullLabel,
+  subtaskProgress,
   type WorkRow,
   type WorkView,
 } from './work-follow-up-model';
@@ -337,24 +338,18 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
             const slice = g.rows.slice(0, remaining);
             remaining -= Math.max(1, g.rows.length);
             const ref = g.issue?.workItemRef;
-            const hasChildren =
-              group === 'task' && g.rows.some((r) => r.item.task?.parent);
+            const children =
+              group === 'task'
+                ? g.rows.flatMap(({ item }) =>
+                    item.task?.parent && item.key !== g.key ? [item] : [],
+                  )
+                : [];
             return (
               <section key={g.key}>
                 <h4>
                   {g.issue?.title ?? g.label}{' '}
-                  {hasChildren && view === 'all' && !query && (
-                    <small>
-                      {
-                        g.rows.filter(
-                          (r) =>
-                            r.item.task?.parent &&
-                            r.item.task.status === 'done',
-                        ).length
-                      }{' '}
-                      of {g.rows.filter((r) => r.item.task?.parent).length}{' '}
-                      subtasks done
-                    </small>
+                  {children.length > 0 && view === 'all' && !query && (
+                    <small>{subtaskProgress(children)}</small>
                   )}
                 </h4>
                 {ref && (
@@ -376,7 +371,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
                     )}
                   </div>
                 )}
-                <ul className={hasChildren ? 'work-branch' : undefined}>
+                <ul className={children.length > 0 ? 'work-branch' : undefined}>
                   {slice.map(rows)}
                 </ul>
               </section>

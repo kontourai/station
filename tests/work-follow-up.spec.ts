@@ -18,12 +18,12 @@ test.beforeAll(async () => {
  import {_setApiBase} from '@kontourai/station-sdk';
  import {openChatsStore} from './src-ui/src/contexts/open-chats-store';
  openChatsStore.registerNavigation({focus:target=>document.body.dataset.chat=JSON.stringify(target)});
- import WorkFollowUpEntry from './src-ui/src/views/work-follow-up/WorkFollowUpEntry';
+ import {LazyWorkMap} from './src-ui/src/views/work-follow-up/LazyWorkMap';
  import './src-ui/src/index.css';
  window.scope={apiBase:'http://station.test',authorityKey:'owner',isCurrent:()=>true};
  _setApiBase(window.scope.apiBase);
  setClientCredentialResolver(()=>({origin:window.scope.apiBase,requestAuthority:window.scope}));
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><main><WorkFollowUpEntry slug="app"/></main></QueryClientProvider>);
+ createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><main><LazyWorkMap slug="app"/></main></QueryClientProvider>);
  `,
     },
     bundle: true,
@@ -259,7 +259,7 @@ for (const width of [390, 1440])
       await mount();
       const list = page.locator('.work-list');
       await expect(list.getByText('Checks failed')).toBeVisible();
-      await expect(list.getByText('0 of 1 subtasks done')).toBeVisible();
+      await expect(list.getByText('0 of 1 subtask done')).toBeVisible();
       expect(requests).toEqual(['GET']);
       await testInfo.attach('list', {
         body: await page.screenshot({ path: testInfo.outputPath('list.png') }),
@@ -268,6 +268,9 @@ for (const width of [390, 1440])
       await list
         .getByRole('button', { name: /Restore mobile sign-in/ })
         .click();
+      await expect(
+        page.locator('.work-detail').getByText('0 of 1 subtask done'),
+      ).toBeVisible();
       await page.getByRole('button', { name: 'Add follow-up' }).click();
       await page.getByLabel('Next action').fill('Test on a phone');
       await page.getByRole('button', { name: 'Save follow-up' }).click();

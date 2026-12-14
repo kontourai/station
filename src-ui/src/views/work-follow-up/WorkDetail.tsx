@@ -19,6 +19,7 @@ import { WorkEditor } from './WorkEditor';
 import { WorkTimeline } from './WorkTimeline';
 import {
   pullLabel,
+  subtaskProgress,
   trackerLabel,
   trackers,
   trackerUrl,
@@ -136,10 +137,7 @@ export function WorkDetail({
           )}
           {children.length > 0 && (
             <>
-              <small>
-                {children.filter((i) => i.task?.status === 'done').length} of{' '}
-                {children.length} subtasks done
-              </small>
+              <small>{subtaskProgress(children)}</small>
               <ul className="work-trail">
                 {children.map((i) => (
                   <li key={i.key}>

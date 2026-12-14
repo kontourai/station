@@ -12,7 +12,6 @@ import {
   attentionDoneKey,
   offerAttentionMarkedDone,
 } from '../components/attention/markAttentionDone';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { NotificationSection } from '../components/notifications/NotificationSection';
 import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
@@ -40,6 +39,7 @@ import {
 import { errorText } from '../utils/errorText';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import { StationUiError } from '../utils/StationUiError';
+import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
 import '../views/page-layout.css';
 import './NotificationsPage.css';
 import { Button } from '../components/Button';
@@ -78,7 +78,6 @@ const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
 
 const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
 
-const loadWorkMap = () => import('../views/work-follow-up/WorkFollowUpEntry');
 export function NotificationsPage() {
   const { navigate } = useNavigation();
   const { apiBase } = useApiBase();
@@ -385,9 +384,7 @@ export function NotificationsPage() {
             navigate('/settings', { view: 'notifications' })
           }
         />
-        {workMap && (
-          <LazyBoundary load={loadWorkMap} componentProps={{}} pending={null} />
-        )}
+        {workMap && <LazyWorkMap />}
         {inbox.pendingCount === 0 &&
         inbox.notifications.length === 0 &&
         // A snoozed item still has a row to lift its snooze from.

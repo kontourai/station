@@ -42,7 +42,6 @@ import {
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -106,7 +105,7 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
-
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -121,7 +120,6 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
-const loadWorkMap = () => import('./work-follow-up/WorkFollowUpEntry');
 const LazyTaskBasisWorkspacePane = lazy(() =>
   import('../workspace-panes/BasisWorkspacePane').then(
     ({ BasisWorkspacePane }) => ({ default: BasisWorkspacePane }),
@@ -902,14 +900,10 @@ function TaskWorkspaceContent({
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
           {flags.has('work-follow-up') && tab === 'Overview' && (
-            <LazyBoundary
-              load={loadWorkMap}
-              pending={null}
-              componentProps={{
-                task: {
-                  taskId: graph.task.id,
-                  taskCreatedAt: graph.task.createdAt,
-                },
+            <LazyWorkMap
+              task={{
+                taskId: graph.task.id,
+                taskCreatedAt: graph.task.createdAt,
               }}
             />
           )}
