@@ -26,6 +26,7 @@ const cases = {
       'the swept route list is exactly what the surface registry declares',
       'every registered route fits the phone',
       'phone search accepts text without zooming on focus',
+      'combined previews keep phone search and Skills usable',
       'the Station page pushes to a section and Back returns to its overview',
       'the Project views stack in the drawer and keep the 44px floor',
       'Agents and tool servers open a detail page and return to the same list',
@@ -134,7 +135,7 @@ function run(suite, browser, dir, before) {
   const verdict = evaluateJourney(suite, browser, report, identity);
   writeFileSync(
     path,
-    JSON.stringify(
+    `${JSON.stringify(
       {
         browser,
         suite,
@@ -144,7 +145,7 @@ function run(suite, browser, dir, before) {
       },
       null,
       2,
-    ) + '\n',
+    )}\n`,
   );
   console.log(
     `${browser} ${suite}: ${verdict.status} (${report.observations.length} cases) ${path}`,
@@ -165,7 +166,7 @@ if (invokedDirectly(import.meta.url)) {
   const root = '.kontourai/browser-evidence/ui-journeys';
   mkdirSync(root, { recursive: true });
   for (const engine of browser === undefined ? browsers : [browser]) {
-    const dir = mkdtempSync(join(root, engine + '-'));
+    const dir = mkdtempSync(join(root, `${engine}-`));
     for (const suite of Object.keys(cases)) {
       run(suite, engine, dir, before);
     }

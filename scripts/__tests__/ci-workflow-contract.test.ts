@@ -3589,7 +3589,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
       matrix: { browser: ['chromium', 'webkit'] },
     });
     expect(job.steps).toContainEqual({
-      run: 'npm run test:ui:journeys -- --browser=${{ matrix.browser }}',
+      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
     });
     expect(
       job.steps.find((step) =>

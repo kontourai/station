@@ -1524,42 +1524,7 @@ test('combined previews survive reload and keep phone settings usable', async ({
   request,
 }) => {
   test.setTimeout(180_000);
-  await withOfferedPreviews(
-    createAuthenticatedE2ERequest(request),
-    async (previewCount) => {
-      await page.goto('/settings?view=feature-previews');
-      await expect(
-        page.locator(
-          '#section-feature-previews [role=switch][aria-checked=true]',
-        ),
-      ).toHaveCount(previewCount);
-      await page.goto('/settings?view=developer-tools');
-      const switches = page
-        .locator('#section-developer-tools')
-        .getByRole('switch');
-      const master = page.getByRole('switch', {
-        name: 'Enable developer tools',
-        exact: true,
-      });
-      await expect(master).toBeVisible();
-      if (!(await master.isChecked())) await master.click();
-      const device = page
-        .locator('.settings__experimental-features')
-        .getByRole('switch');
-      await expect(device.first()).toBeVisible();
-      const count = await device.count();
-      for (const control of await device.all()) {
-        if (!(await control.isChecked())) await control.click();
-        await expect(control).toBeChecked();
-      }
-      await page.reload();
-      await expect(switches).toHaveCount(count + 1);
-      for (const control of await switches.all())
-        await expect(control).toBeChecked();
-      console.log(
-        `Verified ${previewCount} Station previews and ${count} device previews`,
-      );
-      await checkPhoneTextSize(page);
-    },
+  await withOfferedPreviews(createAuthenticatedE2ERequest(request), page, () =>
+    checkPhoneTextSize(page),
   );
 });

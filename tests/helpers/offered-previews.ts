@@ -1,10 +1,11 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './authenticated-request';
 import { resolveE2EApiBase } from './e2e-target';
 
 export async function withOfferedPreviews(
   operator: AuthenticatedE2ERequest,
-  check: (count: number) => Promise<void>,
+  page: Page,
+  check: () => Promise<void>,
 ) {
   expect(process.env.STATION_E2E_RUNNER).toBe('1');
   expect(process.env.STATION_E2E_HOME).toBeTruthy();
@@ -35,7 +36,8 @@ export async function withOfferedPreviews(
     expect(enabled.map((item) => item.id).sort()).toEqual(
       offered.map((item) => item.id).sort(),
     );
-    await check(enabled.length);
+    await enableDevicePreviews(page, enabled.length);
+    await check();
   } finally {
     const failures: unknown[] = [];
     for (const id of changed.reverse()) {
@@ -48,4 +50,35 @@ export async function withOfferedPreviews(
     expect.soft(failures, 'Could not restore Station previews').toEqual([]);
     expect(await read()).toEqual(offered);
   }
+}
+
+async function enableDevicePreviews(page: Page, previewCount: number) {
+  await page.goto('/settings?view=feature-previews');
+  await expect(
+    page.locator('#section-feature-previews [role=switch][aria-checked=true]'),
+  ).toHaveCount(previewCount);
+  await page.goto('/settings?view=developer-tools');
+  const switches = page.locator('#section-developer-tools').getByRole('switch');
+  const master = page.getByRole('switch', {
+    name: 'Enable developer tools',
+    exact: true,
+  });
+  await expect(master).toBeVisible();
+  if (!(await master.isChecked())) await master.click();
+  const device = page
+    .locator('.settings__experimental-features')
+    .getByRole('switch');
+  await expect(device.first()).toBeVisible();
+  const count = await device.count();
+  for (const control of await device.all()) {
+    if (!(await control.isChecked())) await control.click();
+    await expect(control).toBeChecked();
+  }
+  await page.reload();
+  await expect(switches).toHaveCount(count + 1);
+  for (const control of await switches.all())
+    await expect(control).toBeChecked();
+  console.log(
+    `Verified ${previewCount} Station previews and ${count} device previews`,
+  );
 }
