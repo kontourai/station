@@ -247,7 +247,7 @@ test.describe
 
         const digits = guest.getByText(/^\d{3} \d{3}$/);
         await expect(digits).toBeVisible();
-        const shown = (await digits.innerText()).replaceAll(' ', '');
+        const shown = (await digits.textContent())!.replaceAll(' ', '');
         expect(shown).toBe(pairingRequest.matchNumber);
 
         // Stay with the invitation. Station surfaces only requests the
