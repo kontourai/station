@@ -210,7 +210,13 @@
 
     "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
 
-    "src-ui/src/components/room/RoomAgentProfileDetails.tsx"
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
+    "src-ui/src/components/chat/ChatMessageList.tsx",
+
+    "src-ui/src/components/chat/MessageBubble.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.test.tsx"
   ],
 
   "checks": [
