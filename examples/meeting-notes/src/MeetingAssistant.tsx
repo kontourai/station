@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCallDetection } from './detection';
+import { Icon, InputMeters, Soundmark } from './MeetingVisuals';
 import { ReviewAudio } from './ReviewAudio';
 import {
   type Clip,
@@ -154,9 +155,12 @@ export function MeetingAssistant({
       aria-label="Meeting assistant"
       data-station-meetings={watch ? 'watch' : undefined}
     >
-      <div className="mn-actions">
-        <strong>Meeting assistant</strong>
-        <label>
+      <header className="mn-heading">
+        <h2>
+          <Icon name="wave" />
+          Meeting assistant
+        </h2>
+        <label className="mn-switch">
           <input
             type="checkbox"
             checked={watch}
@@ -173,72 +177,40 @@ export function MeetingAssistant({
           />{' '}
           Watch for meetings
         </label>
-      </div>
+      </header>
       {watch && (
-        <small>
+        <div className="mn-connection" data-connected={connected}>
           {connected
             ? `Watching browser calls${native ? ' and desktop apps' : ''} while Capture stays open.`
             : 'Click the Meeting Notes companion extension on this tab to connect.'}
-        </small>
+        </div>
       )}
       {phase === 'ready' && (
         <>
-          <small>
-            Get everyone’s permission first. English audio goes to this Station
-            ({apiBase}) for transcription. Keep Capture open through review.
-            Mute in the call does not mute this mic.
-          </small>
-          {available && (
-            <>
+          <div className="mn-hero">
+            <div>
+              <h3 aria-live="polite">
+                {prompt
+                  ? `${prompt.service} call detected`
+                  : 'Capture a meeting'}
+              </h3>
+              <p>
+                {prompt
+                  ? 'Start with everyone’s permission. Recording stops when you leave.'
+                  : 'Record with everyone’s permission or import audio to create a transcript.'}
+              </p>
               <div className="mn-actions">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={canShare && shared}
-                    disabled={!canShare}
-                    onChange={(e) => setShared(e.target.checked)}
-                  />{' '}
-                  Include tab or system audio
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={rolling}
-                    onChange={(e) => setRolling(e.target.checked)}
-                  />{' '}
-                  Rolling transcript every 30 seconds
-                </label>
-              </div>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!!prepareAutomaticSave && automatic}
-                  disabled={!prepareAutomaticSave}
-                  onChange={(event) => setAutomatic(event.target.checked)}
-                />{' '}
-                Save and compile automatically after this recording
-              </label>
-              <small>
-                {prepareAutomaticSave
-                  ? 'Uses the selected root and template at start. The model may be remote.'
-                  : 'Select a writable root with an empty draft for automatic notes.'}
-              </small>
-              {shared && canShare && (
-                <small>
-                  Choose the meeting and enable audio sharing. Only audio is
-                  recorded. Use headphones to avoid echo.
-                </small>
-              )}
-              {prompt ? (
-                <div className="mn-actions" role="status">
-                  <strong>{prompt.service} call detected</strong>
+                {available && (
                   <button
                     type="button"
                     className="button button--primary"
-                    onClick={() => void start(prompt.id)}
+                    onClick={() => void start(prompt?.id)}
                   >
-                    Record until I leave
+                    <Icon name="record" />
+                    {prompt ? 'Record until I leave' : 'Record meeting'}
                   </button>
+                )}
+                {prompt && (
                   <button
                     type="button"
                     className="button button--secondary"
@@ -246,56 +218,122 @@ export function MeetingAssistant({
                   >
                     Dismiss
                   </button>
+                )}
+                <label className="mn-file">
+                  <Icon name="upload" />
+                  Import audio
+                  <input
+                    type="file"
+                    aria-label="Import audio · Transcribe a recording"
+                    accept=".webm,.mp4,.m4a,.mov,.mkv,.wav,.ogg"
+                    onChange={(e) => {
+                      const audio = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!audio) return;
+                      if (!audio.size || audio.size > 32 * 1024 * 1024) {
+                        setNotice('Select a nonempty recording up to 32 MiB.');
+                        return;
+                      }
+                      setNotice('');
+                      const clip = { source: 'Recording', audio, offset: 0 };
+                      operation.current = new AbortController();
+                      setClips([clip]);
+                      setPhase('finished');
+                      enqueue(clip, operation.current.signal);
+                    }}
+                  />
+                </label>
+              </div>
+              <small>English audio · Files up to 32 MiB and 60 minutes</small>
+            </div>
+            <Soundmark detected={!!prompt} />
+          </div>
+          {available ? (
+            <div className="mn-options">
+              <div className="mn-option">
+                <Icon name="call" />
+                <div>
+                  <label className="mn-switch">
+                    <input
+                      type="checkbox"
+                      checked={canShare && shared}
+                      disabled={!canShare}
+                      onChange={(e) => setShared(e.target.checked)}
+                    />
+                    Include tab or system audio
+                  </label>
+                  <small>
+                    {shared && canShare
+                      ? 'Share the call tab with audio on. Use headphones to avoid echo.'
+                      : 'Microphone only. Use this for in-person meetings.'}
+                  </small>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="button button--primary"
-                  onClick={() => void start()}
-                >
-                  Record meeting
-                </button>
-              )}
-            </>
-          )}
-          {!available && (
+              </div>
+              <div className="mn-option">
+                <Icon name="transcript" />
+                <div>
+                  <label className="mn-switch">
+                    <input
+                      type="checkbox"
+                      checked={rolling}
+                      onChange={(e) => setRolling(e.target.checked)}
+                    />
+                    Rolling transcript
+                  </label>
+                  <small>
+                    {rolling
+                      ? 'Transcribe every 30 seconds while you record.'
+                      : 'Transcribe at pause, stop or every 15 minutes.'}
+                  </small>
+                </div>
+              </div>
+              <div className="mn-option">
+                <Icon name="spark" />
+                <div>
+                  <label className="mn-switch">
+                    <input
+                      type="checkbox"
+                      checked={!!prepareAutomaticSave && automatic}
+                      disabled={!prepareAutomaticSave}
+                      onChange={(e) => setAutomatic(e.target.checked)}
+                    />
+                    Save and compile automatically
+                  </label>
+                  <small>
+                    {prepareAutomaticSave
+                      ? 'For this recording only. Uses the selected template and model, which may be remote.'
+                      : 'Select a writable root with an empty draft to enable.'}
+                  </small>
+                </div>
+              </div>
+            </div>
+          ) : (
             <small>
               Recording requires a secure browser with microphone access.
             </small>
           )}
-          <label className="mn-field">
-            Transcribe a recording · up to 32 MiB and 60 minutes
-            <input
-              type="file"
-              accept=".webm,.mp4,.m4a,.mov,.mkv,.wav,.ogg"
-              onChange={(e) => {
-                const audio = e.target.files?.[0];
-                e.target.value = '';
-                if (!audio) return;
-                if (!audio.size || audio.size > 32 * 1024 * 1024) {
-                  setNotice('Select a nonempty recording up to 32 MiB.');
-                  return;
-                }
-                setNotice('');
-                const clip = { source: 'Recording', audio, offset: 0 };
-                operation.current = new AbortController();
-                setClips([clip]);
-                setPhase('finished');
-                enqueue(clip, operation.current.signal);
-              }}
-            />
-          </label>
+          <div className="mn-privacy">
+            <Icon name="lock" />
+            <small>
+              Only audio goes to this Station ({apiBase}) for transcription.
+              Keep Capture open. Muting the call does not mute this microphone.
+            </small>
+          </div>
         </>
       )}
       {phase === 'requesting' && (
-        <button type="button" onClick={reset}>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={reset}
+        >
           Cancel recording request
         </button>
       )}
       {active && (
         <>
-          <div className="mn-actions">
-            <strong role="status">
+          <div className="mn-transport">
+            <strong role="status" data-paused={phase === 'paused'}>
               {phase === 'paused' ? 'Paused' : 'Recording'} · {clock(elapsed)}
             </strong>
             <button
@@ -306,6 +344,7 @@ export function MeetingAssistant({
                 setPhase(phase === 'recording' ? 'paused' : 'recording');
               }}
             >
+              <Icon name={phase === 'paused' ? 'play' : 'pause'} />
               {phase === 'paused' ? 'Resume' : 'Pause'}
             </button>
             <button
@@ -313,9 +352,19 @@ export function MeetingAssistant({
               className="button button--primary"
               onClick={() => recording.current?.stop()}
             >
+              <Icon name="stop" />
               Stop recording
             </button>
           </div>
+          {recording.current && (
+            <InputMeters
+              inputs={recording.current.inputs}
+              paused={phase === 'paused'}
+            />
+          )}
+          <small>
+            Keep Capture open. Pause here to exclude audio from both sources.
+          </small>
           {tracked && call?.id !== tracked && (
             <div role="status">
               Call ended or detection lost. Stopping shortly.{' '}
@@ -339,7 +388,8 @@ export function MeetingAssistant({
       )}
       {notice && <div role="alert">{notice}</div>}
       {pending > 0 && (
-        <div role="status">
+        <div role="status" className="mn-processing">
+          <Icon name="wave" />
           Transcribing {pending} audio {pending === 1 ? 'clip' : 'clips'}…
         </div>
       )}

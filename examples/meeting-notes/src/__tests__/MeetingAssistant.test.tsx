@@ -119,6 +119,12 @@ test('watch requires opt-in, deduplicates dismissed calls and stops after a sust
   expect(local.track.stop).toHaveBeenCalledOnce();
   expect(upload).toHaveBeenCalledTimes(2);
   expect(appended).not.toHaveBeenCalled();
+  const search = screen.getByLabelText('Find in conversation');
+  fireEvent.change(search, { target: { value: 'missing' } });
+  expect(screen.getByText(/No matching lines/)).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'Mic' } });
+  expect(screen.getAllByText('Test phrase')).toHaveLength(1);
+  expect(screen.getByText('0:04')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Mic label'), {
     target: { value: 'Alex' },
   });
@@ -215,4 +221,43 @@ test('failed import remains recoverable, and cancellation discards late recognit
   await act(async () => resolve(recognized));
   expect(screen.queryByText('Append all to transcript')).toBeNull();
   expect(appended).not.toHaveBeenCalled();
+});
+
+test('silent and audible tracks are distinguished, then both meters release on pause', async () => {
+  const close = vi.fn().mockResolvedValue(undefined);
+  let next = 0;
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      state = 'running';
+      close = close;
+      resume = async () => {};
+      createMediaStreamSource = () => ({ connect: vi.fn() });
+      createAnalyser() {
+        const level = next++ === 0 ? 0 : 0.5;
+        return {
+          fftSize: 16,
+          getFloatTimeDomainData: (data: Float32Array) => data.fill(level),
+        };
+      }
+    },
+  );
+  share.mockResolvedValue(stream());
+  mic.mockResolvedValue(stream());
+  mount();
+  await act(async () => {
+    fireEvent.click(screen.getByText('Record meeting'));
+  });
+  await act(() => vi.advanceTimersByTimeAsync(5100));
+  expect(
+    screen.getByText('Audio detected').parentElement?.textContent,
+  ).toContain('Mic');
+  expect(
+    screen.getByText('No sound detected').parentElement?.textContent,
+  ).toContain('Call');
+  await act(async () => {
+    fireEvent.click(screen.getByText('Pause'));
+  });
+  expect(close).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Audio detected')).toBeNull();
 });

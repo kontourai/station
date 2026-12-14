@@ -18,6 +18,7 @@ import {
 } from './compile';
 import { MeetingActions } from './MeetingActions';
 import { MeetingAssistant } from './MeetingAssistant';
+import { Icon } from './MeetingVisuals';
 import { useMeetingPreferences } from './preferences';
 import { RootPicker } from './RootPicker';
 import { supportsSpeech } from './recording';
@@ -210,11 +211,7 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
   };
 
   return (
-    <div className="mn-shell" data-testid="mn-capture-pane">
-      <div className="mn-toolbar">
-        <RootPicker value={rootId} onChange={handleRootChange} />
-      </div>
-
+    <div className="mn-shell mn-capture" data-testid="mn-capture-pane">
       {assistant &&
         (!supportsSpeech ? (
           <p>Update Station for audio recording and transcription.</p>
@@ -257,136 +254,161 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
           </p>
         ))}
 
-      <label className="mn-field" htmlFor="mn-transcript">
-        <span className="mn-field__label">Transcript</span>
-        <textarea
-          id="mn-transcript"
-          data-testid="mn-transcript"
-          className="mn-textarea"
-          rows={12}
-          placeholder="Paste a meeting transcript, or upload one below…"
-          value={transcript}
-          onChange={(event) => replaceTranscript(event.target.value)}
-        />
-      </label>
-      <input
-        type="file"
-        accept=".txt,text/plain"
-        aria-label="Upload transcript"
-        data-testid="mn-transcript-upload"
-        className="mn-file-input"
-        onChange={uploadTranscript}
-      />
-
-      {assistant && (
-        <>
-          <label className="mn-field">
-            Summary template
-            <select
-              className="mn-select"
-              value={template}
-              onChange={(e) => setTemplate(e.target.value)}
-            >
-              <option value="">General meeting</option>
-              <option value="Summarize customer needs, objections, commitments and next steps.">
-                Sales call
-              </option>
-              <option value="Summarize technical decisions, blockers, trade-offs and owners.">
-                Engineering sync
-              </option>
-              {teamTemplate && <option value="team">Team template</option>}
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          {template === 'team' && (
-            <small>
-              {teamTemplate ||
-                'The team template was removed. Select another template.'}
-            </small>
-          )}
-          {template === 'custom' && (
-            <label className="mn-field">
-              Summary instructions
+      <div className="mn-workspace">
+        <section className="mn-editor">
+          <div className="mn-heading">
+            <h2>
+              <Icon name="transcript" />
+              <label htmlFor="mn-transcript">Transcript</label>
+            </h2>
+            <label className="mn-file">
+              <Icon name="upload" />
+              Upload transcript
               <input
-                className="mn-select"
-                maxLength={1200}
-                value={custom}
-                onChange={(e) => setCustom(e.target.value)}
+                type="file"
+                accept=".txt,text/plain"
+                aria-label="Upload transcript"
+                data-testid="mn-transcript-upload"
+                onChange={uploadTranscript}
               />
             </label>
-          )}
+          </div>
+          <textarea
+            id="mn-transcript"
+            data-testid="mn-transcript"
+            className="mn-textarea"
+            rows={7}
+            placeholder="Paste a transcript or write your meeting notes here…"
+            value={transcript}
+            onChange={(event) => replaceTranscript(event.target.value)}
+          />
           <small>
-            Compile sends the transcript to the configured model. Each run saves
-            a new linked note.
+            {transcript.trim()
+              ? `${transcript.trim().split(/\s+/).length.toLocaleString()} words`
+              : 'Text files (.txt) are supported.'}
           </small>
-        </>
-      )}
-      <div className="mn-actions">
-        {assistant && !rawRecordId && (
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={
-              !rootId ||
-              !transcript.trim() ||
-              saveMutation.isPending ||
-              compileMutation.isPending ||
-              needsInstructions
-            }
-            onClick={() => {
-              if (rootId)
-                saveMutation.mutate({
-                  registrationId,
-                  rootId,
-                  transcript: transcript.trim(),
-                  revision: draftRevision.current,
-                  compile: true,
-                  template: instructions,
-                });
-            }}
-          >
-            Save and compile
-          </button>
-        )}
+        </section>
+        <section className="mn-settings">
+          <h2>
+            <Icon name="notes" />
+            Note settings
+          </h2>
+          <RootPicker value={rootId} onChange={handleRootChange} />
+          {assistant && (
+            <>
+              <label className="mn-field">
+                Summary template
+                <select
+                  className="mn-select"
+                  value={template}
+                  onChange={(e) => setTemplate(e.target.value)}
+                >
+                  <option value="">General meeting</option>
+                  <option value="Summarize customer needs, objections, commitments and next steps.">
+                    Sales call
+                  </option>
+                  <option value="Summarize technical decisions, blockers, trade-offs and owners.">
+                    Engineering sync
+                  </option>
+                  {teamTemplate && <option value="team">Team template</option>}
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              {template === 'team' && (
+                <small>
+                  {teamTemplate ||
+                    'The team template was removed. Select another template.'}
+                </small>
+              )}
+              {template === 'custom' && (
+                <label className="mn-field">
+                  Summary instructions
+                  <input
+                    className="mn-select"
+                    maxLength={1200}
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value)}
+                  />
+                </label>
+              )}
+              <small>
+                Compile sends text to your configured model and saves a new
+                linked note.
+              </small>
+            </>
+          )}
+          <div className="mn-actions mn-save">
+            {assistant && !rawRecordId && (
+              <button
+                type="button"
+                className="button button--primary"
+                disabled={
+                  !rootId ||
+                  !transcript.trim() ||
+                  saveMutation.isPending ||
+                  compileMutation.isPending ||
+                  needsInstructions
+                }
+                onClick={() => {
+                  if (rootId)
+                    saveMutation.mutate({
+                      registrationId,
+                      rootId,
+                      transcript: transcript.trim(),
+                      revision: draftRevision.current,
+                      compile: true,
+                      template: instructions,
+                    });
+                }}
+              >
+                <Icon name="spark" />
+                Save and compile
+              </button>
+            )}
 
-        <button
-          type="button"
-          className="button button--secondary"
-          data-testid="mn-save-transcript"
-          disabled={!rootId || !transcript.trim() || saveMutation.isPending}
-          onClick={() => {
-            if (rootId)
-              saveMutation.mutate({
-                registrationId,
-                rootId,
-                transcript: transcript.trim(),
-                revision: draftRevision.current,
-              });
-          }}
-        >
-          {saveMutation.isPending ? 'Saving…' : 'Save transcript'}
-        </button>
-        <button
-          type="button"
-          className="button button--primary"
-          data-testid="mn-compile"
-          disabled={
-            !rawRecordId || compileMutation.isPending || needsInstructions
-          }
-          onClick={() => {
-            if (rootId && rawRecordId)
-              compileMutation.mutate({
-                registrationId,
-                rootId,
-                rawRecordId,
-                template: instructions,
-                transcript: transcript.trim(),
-                revision: draftRevision.current,
-              });
-          }}
-        >
-          {compileMutation.isPending ? 'Compiling…' : 'Compile'}
-        </button>
+            <button
+              type="button"
+              className="button button--secondary"
+              data-testid="mn-save-transcript"
+              disabled={!rootId || !transcript.trim() || saveMutation.isPending}
+              onClick={() => {
+                if (rootId)
+                  saveMutation.mutate({
+                    registrationId,
+                    rootId,
+                    transcript: transcript.trim(),
+                    revision: draftRevision.current,
+                  });
+              }}
+            >
+              {saveMutation.isPending ? 'Saving…' : 'Save transcript'}
+            </button>
+            {(!assistant || rawRecordId) && (
+              <button
+                type="button"
+                className="button button--primary"
+                data-testid="mn-compile"
+                disabled={
+                  !rawRecordId || compileMutation.isPending || needsInstructions
+                }
+                onClick={() => {
+                  if (rootId && rawRecordId)
+                    compileMutation.mutate({
+                      registrationId,
+                      rootId,
+                      rawRecordId,
+                      template: instructions,
+                      transcript: transcript.trim(),
+                      revision: draftRevision.current,
+                    });
+                }}
+              >
+                <Icon name="spark" />
+                {compileMutation.isPending ? 'Compiling…' : 'Compile'}
+              </button>
+            )}
+          </div>
+        </section>
       </div>
 
       {notice && (
@@ -401,12 +423,15 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
 
       {rawRecordId && (
         <p className="mn-record-link" data-testid="mn-raw-record">
-          Raw transcript record: <code>{rawRecordId}</code>
+          Transcript saved · <code>{rawRecordId}</code>
         </p>
       )}
       {assistant && compiledRecord && (
-        <article className="mn-review">
-          <strong>{compiledRecord.result.title}</strong>
+        <article className="mn-review mn-note">
+          <h2>
+            <Icon name="check" />
+            {compiledRecord.result.title}
+          </h2>
           <p>{compiledRecord.result.summary}</p>
           <small>
             Generated note. Check decisions, owners and dates against the

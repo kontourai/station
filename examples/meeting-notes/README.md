@@ -97,14 +97,18 @@ stops capture and cancels queued uploads. A running server operation may finish.
 2. Wear headphones to keep remote speech out of the mic. Muting the meeting
    app leaves Station's microphone live. Use **Pause** in Station to exclude
    both sources. End with **Stop recording**. Ending the browser share or
-   losing a track also ends capture.
+   losing a track also ends capture. Check the [audio meters](src/MeetingVisuals.tsx)
+   while people speak. Mic shows your microphone and Call shows the shared audio.
+   If Call stays silent during remote speech, check the shared tab and its audio.
+   The meters use local Web Audio samples. Recording can continue when meters
+   are unavailable.
 3. Audio goes to the selected Station, which can be a different machine.
    [The recorder](src/recording.ts) sends separate files for Mic and Call
    every 15 minutes, on pause and at stop. **Rolling transcript** shortens
    the interval to 30 seconds, increasing requests and recognition overhead.
    Four hours is the recording limit. Browser timers can run late. File
    boundaries can cut a word. Existing recordings can go through the same
-   recognizer via **Transcribe a recording**. Selecting a file sends it
+   recognizer via **Import audio**. Selecting a file sends it
    immediately, with a 32 MiB and 60 minute limit. Use WAV, WebM, Ogg or
    MP4/MOV with a [supported audio codec](../../docs/guides/local-speech.md).
 4. Keep Capture open. The [review player](src/ReviewAudio.tsx) holds the audio

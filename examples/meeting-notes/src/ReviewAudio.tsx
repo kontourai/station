@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './MeetingVisuals';
 import { type Clip, clock, type Line } from './recording';
 
 function Player({ clip, seek }: { clip: Clip; seek?: Line }) {
@@ -19,7 +20,7 @@ function Player({ clip, seek }: { clip: Clip; seek?: Line }) {
   }, [seek, url, clip]);
   return (
     url && (
-      <div className="mn-actions">
+      <div className="mn-player">
         {/* biome-ignore lint/a11y/useMediaCaption: the adjacent timestamped transcript is the accessible text alternative to this audio-only player. */}
         <audio ref={audio} controls src={url} aria-label={clip.source} />
         <a
@@ -30,6 +31,7 @@ function Player({ clip, seek }: { clip: Clip; seek?: Line }) {
               : `meeting-${clip.source}-${Math.round(clip.offset)}.${clip.audio.type.includes('webm') ? 'webm' : clip.audio.type.includes('wav') ? 'wav' : 'mp4'}`
           }
         >
+          <Icon name="download" />
           Download audio
         </a>
       </div>
@@ -65,38 +67,58 @@ export function ReviewAudio({
     return `[${clock(line.clip.offset + line.start)}] ${name}: ${line.text}`;
   }
   const text = ordered.map(format).join('\n');
+  const matches = ordered.filter((line) =>
+    format(line).toLowerCase().includes(query.trim().toLowerCase()),
+  );
   useEffect(() => {
     if (finish(text)) setAdded(true);
   }, [finish, text]);
   return (
-    <div className="mn-review">
-      <label className="mn-field">
-        Audio
-        <select
-          className="mn-select"
-          value={selected}
-          onChange={(e) => {
-            setSelected(Number(e.target.value));
-            setSeek(undefined);
-          }}
-        >
-          {clips.map((clip, i) => (
-            <option key={i} value={i}>
-              {clock(clip.offset)} · {clip.source}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Player key={selected} clip={clips[selected]} seek={seek} />
+    <div className="mn-review mn-conversation">
+      <h3>Review recording</h3>
+      <div className="mn-playback">
+        <label className="mn-field">
+          <select
+            aria-label="Audio"
+            className="mn-select"
+            value={selected}
+            onChange={(e) => {
+              setSelected(Number(e.target.value));
+              setSeek(undefined);
+            }}
+          >
+            {clips.map((clip, i) => (
+              <option key={i} value={i}>
+                {clock(clip.offset)} · {clip.source}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Player key={selected} clip={clips[selected]} seek={seek} />
+      </div>
       {ordered.length > 0 && (
         <>
-          <div className="mn-actions">
+          <div className="mn-review-tools">
+            <label className="mn-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder="Find in conversation"
+                aria-label="Find in conversation"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
             {Array.from(new Set(clips.map((clip) => clip.source))).map(
               (source) => (
-                <label key={source} className="mn-field">
-                  {source} label
+                <label
+                  key={source}
+                  className="mn-channel"
+                  data-channel={source}
+                >
+                  <Icon name={source === 'Mic' ? 'mic' : 'call'} />
                   <input
-                    className="mn-select"
+                    aria-label={`${source} label`}
                     disabled={added}
                     value={names[source] ?? source}
                     maxLength={60}
@@ -104,34 +126,41 @@ export function ReviewAudio({
                       setNames({ ...names, [source]: e.target.value })
                     }
                   />
+                  {!added && <Icon name="edit" />}
                 </label>
               ),
             )}
-            <label className="mn-field">
-              Find in conversation
-              <input
-                type="search"
-                className="mn-select"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
           </div>
+          <small>
+            Select a line to play it.
+            {!added && ' Edit channel names before appending.'}
+          </small>
           <div className="mn-lines">
-            {ordered.map(
-              (line) =>
-                format(line).toLowerCase().includes(query.toLowerCase()) && (
-                  <button
-                    type="button"
-                    key={`${clips.indexOf(line.clip)}-${line.start}`}
-                    onClick={() => {
-                      setSelected(clips.indexOf(line.clip));
-                      setSeek({ ...line });
-                    }}
-                  >
-                    {format(line)}
-                  </button>
-                ),
+            {matches.map((line) => (
+              <button
+                type="button"
+                key={`${clips.indexOf(line.clip)}-${line.start}`}
+                data-channel={line.clip.source}
+                aria-current={
+                  seek?.clip === line.clip && seek.start === line.start
+                }
+                onClick={() => {
+                  setSelected(clips.indexOf(line.clip));
+                  setSeek({ ...line });
+                }}
+              >
+                <span className="mn-stamp">
+                  <Icon name="play" />
+                  {clock(line.clip.offset + line.start)}
+                </span>
+                <strong>
+                  {names[line.clip.source]?.trim() || line.clip.source}
+                </strong>
+                <span>{line.text}</span>
+              </button>
+            ))}
+            {!matches.length && (
+              <p role="status">No matching lines. Try another word.</p>
             )}
           </div>
           <button
@@ -143,6 +172,7 @@ export function ReviewAudio({
               setAdded(true);
             }}
           >
+            <Icon name={added ? 'check' : 'arrow'} />
             {added ? 'Added to transcript' : 'Append all to transcript'}
           </button>
         </>

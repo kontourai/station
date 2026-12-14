@@ -48,6 +48,7 @@ export async function recognize(
 }
 
 export interface Recording {
+  inputs: ReadonlyMap<string, MediaStreamTrack>;
   stop: () => void;
   pause: (paused: boolean) => void;
 }
@@ -192,6 +193,7 @@ export async function recordMeeting(options: {
       4 * 60 * 60_000,
     );
     return {
+      inputs,
       stop: () => stop(),
       pause(value) {
         if (stopped || paused === value) return;
