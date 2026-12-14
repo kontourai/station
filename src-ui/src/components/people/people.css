@@ -190,9 +190,13 @@
   border-radius: var(--k-radius-control);
   background: var(--k-panel);
   color: var(--k-text);
-  padding: var(--k-space-2);
+  padding-block: var(--k-space-2);
   font: inherit;
   font-size: var(--st-field-size, var(--st-body));
+}
+
+.invite-flow input:not([type="checkbox"], [type="radio"]) {
+  padding-inline: var(--k-space-2);
 }
 
 .invite-flow__heading {

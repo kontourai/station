@@ -156,7 +156,27 @@ test.describe
       expect(preview.ok).toBe(true);
       await operator.goto(`${live.ui}/settings?view=devices`);
       await operator.getByRole('button', { name: 'Add route' }).click();
-      await operator.getByLabel('Route address').fill(https.alternate);
+      const desktop = operator.viewportSize()!;
+      await operator.setViewportSize({ width: 390, height: 844 });
+      const routeInput = operator.getByLabel('Route address');
+      await routeInput.fill(https.alternate);
+      const routeLayout = await routeInput.evaluate((field) => {
+        const form = field.closest('form')!;
+        const add = form.querySelector('button[type="submit"]')!;
+        return {
+          fieldSize: Number.parseFloat(getComputedStyle(field).fontSize),
+          height: add.getBoundingClientRect().height,
+          endGap:
+            form.getBoundingClientRect().right -
+            add.getBoundingClientRect().right,
+          fits: form.scrollWidth <= form.clientWidth,
+        };
+      });
+      expect(routeLayout.fieldSize).toBeGreaterThanOrEqual(16);
+      expect(routeLayout.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(routeLayout.endGap)).toBeLessThanOrEqual(1);
+      expect(routeLayout.fits).toBe(true);
+      await operator.setViewportSize(desktop);
       await operator.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(
         operator.getByRole('listitem').filter({ hasText: https.alternate }),
@@ -372,6 +392,18 @@ test.describe
               insets: [...headings, panel.querySelector('.invite-flow')!].map(
                 (node) => Math.abs(node.getBoundingClientRect().left - left),
               ),
+              // The kit draws its own chevron. A padding shorthand can put
+              // it on top of the last letters even when the field still fits.
+              chevronGaps: fields.map((field) => {
+                const icon =
+                  field.parentElement!.querySelector('.select__chevron')!;
+                const style = getComputedStyle(field);
+                const textEnd =
+                  field.getBoundingClientRect().right -
+                  Number.parseFloat(style.paddingRight) -
+                  Number.parseFloat(style.borderRightWidth);
+                return icon.getBoundingClientRect().left - textEnd;
+              }),
               fieldSizes: fields.map((node) =>
                 Number.parseFloat(getComputedStyle(node).fontSize),
               ),
@@ -522,6 +554,7 @@ test.describe
           expect(layout.insets.length).toBeGreaterThanOrEqual(4);
           expect(Math.max(...layout.insets)).toBeLessThanOrEqual(1);
           expect(layout.fieldSizes.length).toBeGreaterThanOrEqual(2);
+          expect(Math.min(...layout.chevronGaps)).toBeGreaterThanOrEqual(2);
         }
         expect(Math.min(...lightLayout.fieldSizes)).toBeGreaterThanOrEqual(16);
         const lightCardWidth = await guest.evaluate(
