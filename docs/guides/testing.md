@@ -650,6 +650,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
+| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch. |
 | [`dated-todo-sweep.yml`](../../.github/workflows/dated-todo-sweep.yml) | Dated TODO sweep | **Repo: Dated TODO sweep** | UTC schedule: `41 4 * * 1`; manual dispatch. |
 | [`dependency-advisory.yml`](../../.github/workflows/dependency-advisory.yml) | Scheduled dependency advisory floor | **Repo: Dependency advisory** | UTC schedule: `23 2,8,14,20 * * *`; manual dispatch. |
 | [`delivery-validation.yml`](../../.github/workflows/delivery-validation.yml) | — | **Delivery validation** | selected after PR core checks; all families after scheduled full qualification. |
@@ -668,7 +669,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -2132,9 +2133,29 @@ Two consequences worth stating plainly:
   config against their content digests. That registry check is separate from
   an actual container/browser run and Gallery pixel review.
 
+#### Combined-preview journey
+
+To repeat the Settings check from the [weekly workflow](../../.github/workflows/daily-driver.yml), run the following after browser setup.
+
+```bash
+npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+```
+
+The product runner gives this spec exclusive use of a temporary Station.
+The first case checks phone settings with defaults. The second reads the
+current preview catalog, enables every offered switch, checks the server
+and UI, and turns on the device previews under Developer tools. It reloads
+before following Settings search to Text size, changing it, reloading and
+resetting it. The test restores Station switches in cleanup. Device settings
+stay in the temporary browser context.
+
+For a new feature, exercise its own entry, failure, retry, save and return
+in both configurations. A green Settings check only covers that journey.
+Keep an explicit assertion on what persisted and whether the action ran once.
+
 #### Gallery product assertions
 
-Every captured screen also runs three product checks against the state it
+Every captured screen also runs product checks against the state it
 photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
@@ -2165,10 +2186,10 @@ width. Fixed and sticky controls still count as covered if the dock blocks
 them. The browser tests check both a row that scrolls clear and a last row
 whose centre still hits the dock.
 
-At widths up to 600px, Gallery also records editable fields below 16px
-in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
-with the screen, control and computed size. These measurements are advisory.
-They cover text inputs, time inputs, textareas and single selects, including
+At widths up to 600px, Gallery reports editable fields below 16px as
+`field-text:small` findings. New findings fail the product check. The capture
+keeps each computed size in `uiAudit.measured.smallFieldText`.
+This covers text inputs, time inputs, textareas and single selects, including
 controls below the fold. Disabled, read-only and unrendered fields are skipped.
 Open disclosures in a focused test and check the longest selected value fits
 beside the caret. A tall enough control can still clip its text or cause

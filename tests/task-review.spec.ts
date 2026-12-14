@@ -360,7 +360,22 @@ async function timelineShots(page: Page, testInfo: TestInfo, empty = false) {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(timeline).toBeVisible();
-      if (!empty) await expect(timeline.locator('img')).toHaveCount(4);
+      if (!empty) {
+        // Screens load near the viewport and unload again as they scroll away.
+        const captures = timeline.locator('.task-timeline__capture');
+        for (const capture of await captures.all()) {
+          await capture.scrollIntoViewIfNeeded();
+          const image = capture.locator('img');
+          await expect(image).toBeVisible();
+          await expect
+            .poll(() =>
+              image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+            )
+            .toBeGreaterThan(0);
+        }
+        await captures.first().scrollIntoViewIfNeeded();
+        await expect(captures.first().locator('img')).toBeVisible();
+      }
       const name = empty
         ? `timeline-empty-${theme}-${width}.png`
         : `timeline-${theme}-${width}.png`;
