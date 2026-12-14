@@ -135,12 +135,12 @@ function writeTemporaryFile(temp: string, text: string): void {
   }
 }
 
-/** Cleanup that never replaces the error being reported. */
+/** Cleanup that never changes the outcome of the write. */
 function removeQuietly(path: string): void {
   try {
     rmSync(path, { force: true });
   } catch {
-    // The caller rethrows the original failure.
+    // A leftover temporary file cannot be claimed by the launcher.
   }
 }
 
@@ -200,7 +200,9 @@ export function writeServiceUpdateRequest(
       throw new ServiceUpdateAlreadyRequestedError();
     throw error;
   } finally {
-    rmSync(temp, { force: true });
+    // Once linked, the launcher can claim the request. Reporting a failure
+    // here would let the server admit turns while a restart is queued.
+    removeQuietly(temp);
   }
   return request;
 }

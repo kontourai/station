@@ -702,7 +702,11 @@
 
     "src-server/routes/pull-requests/__tests__/pull-request-routes.test.ts",
 
-    "src-server/services/pull-requests/github-check-details.ts"
+    "src-server/services/pull-requests/github-check-details.ts",
+
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
+    "src-server/services/server-update/server-update-coordinator.ts"
   ],
 
   "checks": [

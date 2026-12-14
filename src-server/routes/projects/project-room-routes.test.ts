@@ -342,6 +342,30 @@ test('two independent human authorities keep attribution, ordering, replay and n
     ).status,
   ).toBe(400);
 });
+test('a missing writer record refuses a new HTTP write without a partial append or mention', async () => {
+  const h = await harness();
+  const a = await h.discover('alice');
+  const db = new DatabaseSync(join(h.home, 'security', 'project-rooms.sqlite'));
+  try {
+    db.prepare('DELETE FROM project_room_writers WHERE room_id=?').run(
+      a.roomId,
+    );
+    const response = await h.request('alice', '/messages', 'POST', {
+      ...guard(a),
+      intentId: randomUUID(),
+      text: 'withheld',
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: { code: 'project_room_writer_unavailable' },
+    });
+    expect(h.runtime.store.history(h.scope).messages).toEqual([]);
+    expect(h.mentions).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test('viewer discovery permits viewing presence but refuses writes and history never creates a Room', async () => {
   const h = await harness('viewer', false);
   expect((await h.request('bob', '/messages')).status).toBe(404);
@@ -2453,6 +2477,62 @@ test('live (#4798): appends carry the next sequence; a reaction, edit and delete
   ).messages[0];
   expect(deleted?.deletedAt).toBeDefined();
   await stream.cancel();
+});
+
+test('live reconciles an unseen edit from another connection before reporting a later reaction', async () => {
+  const h = await harness();
+  const a = await h.discover('alice');
+  const post = (text: string) =>
+    h.runtime.store.append(
+      h.scope,
+      a.actor,
+      { intentId: randomUUID(), text },
+      () => {},
+    );
+  const first = post('one');
+  const second = post('two');
+  const stream = liveReader(await live(h, 'bob', [a.roomId]));
+  const other = createProjectRoomRuntime(h.home);
+  try {
+    await stream.until('agents');
+    other.store.edit(
+      h.scope,
+      a.actor,
+      first.messageId,
+      {
+        intentId: randomUUID(),
+        text: 'one edited',
+      },
+      () => {},
+    );
+    h.runtime.store.react(
+      h.scope,
+      a.actor,
+      second.messageId,
+      {
+        emoji: '👍',
+        reacted: true,
+      },
+      () => {},
+    );
+    expect(await stream.next()).toMatchObject({
+      kind: 'resync',
+      lastSeq: 2,
+      activity: 2,
+    });
+    const replay = parseProjectRoomHistory(
+      await data(await h.request('bob', '/messages')),
+    );
+    expect(replay.messages).toMatchObject([
+      { text: 'one edited', seq: 1 },
+      { text: 'two', seq: 2, reactions: [{ emoji: '👍' }] },
+    ]);
+    expect(post('three').seq).toBe(3);
+    expect((await stream.until('append')).message.seq).toBe(3);
+  } finally {
+    other.close();
+    await stream.cancel();
+  }
 });
 
 test('live (#4798): more appends than one pass may describe is a resync, never a silent skip', async () => {
