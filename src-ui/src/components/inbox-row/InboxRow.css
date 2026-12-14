@@ -1083,3 +1083,38 @@
   color: var(--st-text-muted);
   vertical-align: -2px;
 }
+
+.inbox-row.inbox-row--task-preview
+  .inbox-row__open:has(.inbox-row__status-column)
+  > .inbox-row__title {
+  grid-row: 2;
+}
+
+.inbox-row--task-preview .inbox-row__project-line {
+  grid-row: 1;
+}
+
+.inbox-row--task-preview .inbox-row__status-column {
+  grid-row: 2;
+}
+
+.inbox-row__task-kind {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.inbox-row.inbox-row--task-attention {
+  display: block;
+}
+
+.inbox-row__task-attention-details {
+  font-size: var(--k-text-sm);
+  padding: 0 var(--k-space-3) var(--k-space-3);
+  color: var(--k-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.inbox-row__task-attention-details p {
+  margin: 0 0 var(--k-space-2);
+}

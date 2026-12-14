@@ -341,6 +341,60 @@ describe('Task memory panel', () => {
     expect(requests.some((r) => r.method === 'PUT')).toBe(false);
   });
 
+  test.each([
+    [TASK.taskCreatedAt, 1, true],
+    [TASK.taskCreatedAt, 2, false],
+    ['2026-10-01T00:00:00.000Z', 1, false],
+  ] as const)(
+    'Inbox link for Task created %s and question v%i focuses only its exact open request',
+    async (createdAt, version, current) => {
+      for (const key of ['scope', 'budget'])
+        store.writeRecord({
+          ...write(LEAD),
+          write: {
+            kind: 'question',
+            key,
+            text: key === 'scope' ? 'Ship the CLI?' : 'Raise the budget?',
+          },
+        });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TaskMemoryPanel
+            taskId={TASK.taskId}
+            target={{
+              createdAt: TASK.taskCreatedAt,
+              question: JSON.stringify([createdAt, 'scope', version]),
+            }}
+          />
+        </QueryClientProvider>,
+      );
+      const request = (await screen.findByText('Ship the CLI?')).closest('li');
+      if (current) {
+        await waitFor(() => expect(document.activeElement).toBe(request));
+        if (!request) throw new Error('Missing open question');
+        fireEvent.click(
+          within(request).getByRole('button', { name: 'Answer' }),
+        );
+        fireEvent.change(within(request).getByRole('textbox'), {
+          target: { value: 'Yes' },
+        });
+        fireEvent.click(
+          within(request).getByRole('button', { name: 'Send answer' }),
+        );
+        await screen.findByText('Answer: Yes');
+        expect(
+          store.listOpenQuestions(TASK).map(({ record }) => record.key),
+        ).toEqual(['budget']);
+      } else {
+        await screen.findByText(/That question changed or closed/);
+        expect(document.activeElement?.closest('li')).toBeNull();
+        expect(requests.some((request) => request.method !== 'GET')).toBe(
+          false,
+        );
+      }
+    },
+  );
+
   test('Answer writes the answer, and the question leaves the open list', async () => {
     store.writeRecord({
       ...write(LEAD),

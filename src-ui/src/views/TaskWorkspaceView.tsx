@@ -256,6 +256,9 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const requestedView = useNavigation(() =>
     new URLSearchParams(window.location.search).get('taskView'),
   );
+  const question = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('taskQuestion'),
+  );
   const threadId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('thread'),
   );
@@ -328,6 +331,11 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           graph={graph}
           projectSlug={taskProject.slug}
           projectId={taskProject.id}
+          question={
+            tab === 'Plan' && previews.has('task-inbox-actions')
+              ? question
+              : null
+          }
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
           chatAppsEnabled={chatAppsEnabled}
@@ -557,6 +565,7 @@ function TaskWorkspaceContent({
   projectId,
   reviewEnabled,
   collaborationEnabled,
+  question,
   chatAppsEnabled,
   tab,
   setTab,
@@ -568,6 +577,7 @@ function TaskWorkspaceContent({
   projectId: string;
   reviewEnabled: boolean;
   collaborationEnabled: boolean;
+  question: string | null;
   chatAppsEnabled: boolean;
   tab: string;
   setTab: (tab: string) => void;
@@ -799,6 +809,9 @@ function TaskWorkspaceContent({
         <TaskRoomEditorPane taskId={taskId} startInPreview />
         <TaskMemoryPanel
           taskId={graph.task.id}
+          target={
+            question ? { createdAt: graph.task.createdAt, question } : undefined
+          }
           automationSteps={graph.task.automation?.steps}
         />
         {graph.task.status === 'done' ? (

@@ -1,0 +1,34 @@
+.task-inbox {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.task-inbox:has(.inbox-row__swipe-actions) > .inbox-row {
+  transform: translateX(var(--swipe-action-offset));
+  background: var(--k-panel);
+}
+
+.task-inbox .inbox-row__task-attention-actions .inbox-row__action {
+  font-size: var(--k-text-sm);
+  width: auto;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-2);
+}
+
+.task-inbox .inbox-row__task-attention-actions button {
+  min-height: 44px;
+}
+
+.task-inbox .inbox-row__swipe-actions > button {
+  white-space: normal;
+}
+
+.task-inbox__requests {
+  display: grid;
+  gap: var(--k-space-3);
+  list-style: none;
+  margin: var(--k-space-2) 0 0;
+  padding: 0;
+  color: var(--k-text);
+}
