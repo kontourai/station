@@ -444,12 +444,15 @@ export class ActiveChatsStore {
       chatBelongsToStation(this.chats[sessionId], station)
     )
       return sessionId;
-    return Object.entries(this.chats).find(
-      ([, chat]) =>
-        chatBelongsToStation(chat, station) &&
+    // Live ownership can read storage. Check it only for matching IDs.
+    return Object.keys(this.chats).find((key) => {
+      const chat = this.chats[key];
+      return (
         (chat.currentSessionId === sessionId ||
-          chat.conversationId === sessionId),
-    )?.[0];
+          chat.conversationId === sessionId) &&
+        chatBelongsToStation(chat, station)
+      );
+    });
   }
 
   /** A stream carries its owner through delayed handlers and callbacks. */
@@ -541,8 +544,8 @@ export class ActiveChatsStore {
     let changed = false;
     for (const [key, chat] of Object.entries(this.chats)) {
       if (
-        !chatBelongsToStation(chat, station) ||
-        chat.conversationId !== activity.conversationId
+        chat.conversationId !== activity.conversationId ||
+        !chatBelongsToStation(chat, station)
       )
         continue;
       const { chat: next } = mergeChatUpdates(chat, {
