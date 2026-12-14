@@ -2045,6 +2045,13 @@ export class DelegationResultDelivery {
     string,
     { owner: DelegationResultOwner; timer: ReturnType<typeof setTimeout> }
   >();
+  // Each child has one outstanding timer or queue entry. A slow remote
+  // Station can hold one slot while other Stations and local deadlines run.
+  private readonly dueChildPolls = new Map<
+    string | undefined,
+    Map<string, DelegationResultOwner>
+  >();
+  private readonly pollingRunners = new Set<string>();
   private readonly activeChildPolls = new Map<string, Promise<void>>();
 
   constructor(private readonly ports: DelegationResultDeliveryPorts) {}
@@ -2444,8 +2451,14 @@ export class DelegationResultDelivery {
   }
 
   private stopChildPoll(id: string): void {
-    clearTimeout(this.childPolls.get(id)?.timer);
+    const poll = this.childPolls.get(id);
+    if (!poll) return;
+    clearTimeout(poll.timer);
     this.childPolls.delete(id);
+    const runner = poll.owner.remoteEnvironmentId;
+    const due = this.dueChildPolls.get(runner);
+    due?.delete(id);
+    if (due?.size === 0) this.dueChildPolls.delete(runner);
   }
 
   private needsChildPoll(owner: DelegationResultOwner): boolean {
@@ -2480,48 +2493,80 @@ export class DelegationResultDelivery {
       !this.needsChildPoll(owner)
     )
       return;
-    const deadline =
-      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS);
-    const poll = {
-      owner,
-      timer: setTimeout(
-        () => {
-          this.childPolls.delete(id);
-          if (!this.needsChildPoll(owner)) return;
-          if (this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS) {
-            this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            return;
-          }
-          let retry = owner.remoteEnvironmentId !== undefined;
-          const pending = this.pollChild(owner, deadline)
-            .catch((error) => {
-              retry = true;
-              this.ports.logger.warn('delegated child observation failed', {
-                taskId: owner.taskId,
-                error: errorMessage(error),
-              });
-            })
-            .finally(() => {
-              this.activeChildPolls.delete(id);
-              if (retry && !this.stopped && this.ports.store.owner(id))
-                this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            });
-          this.activeChildPolls.set(id, pending);
-        },
-        delay ??
-          (owner.remoteEnvironmentId ? 0 : Math.max(0, deadline - Date.now())),
-      ),
-    };
-    poll.timer.unref();
-    this.childPolls.set(id, poll);
+    const runner = owner.remoteEnvironmentId;
+    const timer = setTimeout(
+      () => {
+        const due =
+          this.dueChildPolls.get(runner) ??
+          new Map<string, DelegationResultOwner>();
+        due.set(id, owner);
+        this.dueChildPolls.set(runner, due);
+        this.startDueChildPoll();
+      },
+      delay ??
+        (runner ? 0 : Math.max(0, this.startDeadline(owner) - Date.now())),
+    );
+    timer.unref();
+    this.childPolls.set(id, { owner, timer });
   }
 
-  private async pollChild(
-    owner: DelegationResultOwner,
-    deadline: number,
-  ): Promise<void> {
+  private startDeadline(owner: DelegationResultOwner): number {
+    return (
+      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS)
+    );
+  }
+
+  private nextChildRunner(): string | undefined {
+    if (this.dueChildPolls.has(undefined)) return;
+    for (const runner of this.dueChildPolls.keys()) {
+      if (runner !== undefined && !this.pollingRunners.has(runner))
+        return runner;
+    }
+  }
+
+  // One timer firing or one completion opens at most one slot. Drain local
+  // deadlines first, then rotate runners with more than one child waiting.
+  private startDueChildPoll(): void {
+    if (
+      this.stopped ||
+      this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS
+    )
+      return;
+    const runner = this.nextChildRunner();
+    const due = this.dueChildPolls.get(runner);
+    const owner = due?.values().next().value;
+    if (!owner || !due) return;
+    const id = owner.childConversationId;
+    this.stopChildPoll(id);
+    if (runner !== undefined) {
+      this.pollingRunners.add(runner);
+      if (due.size) {
+        this.dueChildPolls.delete(runner);
+        this.dueChildPolls.set(runner, due);
+      }
+    }
+    let retry = runner !== undefined;
+    const pending = this.pollChild(owner)
+      .catch((error) => {
+        retry = true;
+        this.ports.logger.warn('delegated child observation failed', {
+          taskId: owner.taskId,
+          error: errorMessage(error),
+        });
+      })
+      .finally(() => {
+        this.activeChildPolls.delete(id);
+        if (runner !== undefined) this.pollingRunners.delete(runner);
+        this.startDueChildPoll();
+        if (retry && !this.stopped && this.ports.store.owner(id))
+          this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
+      });
+    this.activeChildPolls.set(id, pending);
+  }
+
+  private async pollChild(owner: DelegationResultOwner): Promise<void> {
     const currentOwner = this.ports.store.owner(owner.childConversationId);
-    if (!currentOwner) return;
+    if (!currentOwner || !this.needsChildPoll(owner)) return;
     const child = await this.ports.readChild?.(currentOwner);
     if (!child || !this.needsChildPoll(owner)) return;
     const failure = this.ports.store.owner(
@@ -2534,7 +2579,7 @@ export class DelegationResultDelivery {
       this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
     } else if (
       (child.status === 'queued' || failure !== undefined) &&
-      Date.now() >= deadline
+      Date.now() >= this.startDeadline(owner)
     ) {
       this.recordObservation(
         owner,

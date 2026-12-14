@@ -34,6 +34,25 @@ export async function readGrantPayload<T>(
   return result;
 }
 
+export function grantListQuery<T>(
+  kind: GrantKind,
+  authority: GrantAuthority | null | undefined,
+) {
+  return {
+    queryKey: [
+      `${kind}-grants`,
+      authority?.apiBase,
+      authority?.authorityKey,
+    ] as const,
+    enabled: Boolean(authority),
+    queryFn: ({ signal }: { signal: AbortSignal }) => {
+      if (!authority) throw new Error('Reconnect to read grants.');
+      return readGrantPayload<T[]>(kind, authority, signal);
+    },
+    retry: false,
+  };
+}
+
 export function useGrantPreviewEnabled(previewId: string) {
   const previews = useFeaturePreviewsQuery();
   return Boolean(

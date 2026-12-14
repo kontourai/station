@@ -152,7 +152,11 @@
 
     "src-ui/src/components/session-detail/PeerTaskResult.tsx",
 
-    "src-ui/src/__tests__/SessionDetail.connection.test.tsx"
+    "src-ui/src/__tests__/SessionDetail.connection.test.tsx",
+
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
+    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts"
   ],
 
   "checks": [

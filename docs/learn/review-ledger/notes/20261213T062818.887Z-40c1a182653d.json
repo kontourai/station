@@ -1,0 +1,15 @@
+{
+  "revision": "dacde1bd133743f1d1839cc756285da867ac5669",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed shortcut and tray entry, SDK plugin effects and destination ownership against the palette and its deferred plugin handler. The click still captures the host request scope and exact chat draft before importing the coordinator. Region destinations use showSurfacePage and guarded routes still abort synchronously. Search, the Ask draft, labels and shortcuts did not change. Focused palette and coordinator tests passed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed shortcut and tray entry, SDK plugin effects and destination ownership against the palette and its deferred plugin handler. The click still captures the host request scope and exact chat draft before importing the coordinator. Region destinations use showSurfacePage and guarded routes still abort synchronously. Search, the Ask draft, labels and shortcuts did not change. Focused palette and coordinator tests passed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed shortcut and tray entry, SDK plugin effects and destination ownership against the palette and its deferred plugin handler. The click still captures the host request scope and exact chat draft before importing the coordinator. Region destinations use showSurfacePage and guarded routes still abort synchronously. Search, the Ask draft, labels and shortcuts did not change. Focused palette and coordinator tests passed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed shortcut and tray entry, SDK plugin effects and destination ownership against the palette and its deferred plugin handler. The click still captures the host request scope and exact chat draft before importing the coordinator. Region destinations use showSurfacePage and guarded routes still abort synchronously. Search, the Ask draft, labels and shortcuts did not change. Focused palette and coordinator tests passed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the palette tests and destination registry guidance. Plugin rows still resolve through the built-in registry and coordinator. The composer test now covers editing after selection but before dispatch, as well as seeding an untouched draft. Delaying draft capture failed only the edited case, and restoration passed both.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

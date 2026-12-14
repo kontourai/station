@@ -1373,6 +1373,120 @@ describe('delegated task result delivery (#3158)', () => {
     }
   });
 
+  test('restart checks other runners while a backlog on one runner is stalled', async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const path = join(
+        makeTempDir('delegation-restart-'),
+        'orchestration.sqlite',
+      );
+      const first = setup(path);
+      // Newest owners are read first on restart. Four jobs on the same
+      // stalled runner must not hold all four child-read slots.
+      for (const runner of ['ready', 'slow', 'slow', 'slow', 'slow']) {
+        vi.setSystemTime(Date.now() + 1);
+        const taskId = `task:${Date.now()}`;
+        expect(
+          first.delivery.arm({
+            childConversationId: JSON.stringify(['remote', runner, taskId]),
+            taskId,
+            remoteEnvironmentId: runner,
+            remoteAttempt: {
+              attemptId: taskId,
+              grantBinding: 'bound',
+              turnId: 'initial',
+            },
+            parentConversationId: PARENT,
+            actor: { userId: OWNER, attribution: 'verified-bound' },
+          }),
+        ).toBe('armed');
+      }
+      first.delivery.stop();
+      await first.delivery.idle();
+      open.splice(open.indexOf(first), 1);
+      first.store.close();
+
+      const reads: string[] = [];
+      const restarted = setup(path, {
+        readChild: async ({ taskId, remoteEnvironmentId }) => {
+          reads.push(remoteEnvironmentId ?? 'local');
+          if (remoteEnvironmentId === 'slow') {
+            await blocked;
+            return;
+          }
+          return {
+            sessionId: taskId,
+            status: 'completed',
+            settlement: {
+              turnId: 'initial',
+              outcome: 'completed',
+              eventId: 'settled',
+              output: 'ready elsewhere',
+              outputIncomplete: false,
+            },
+          };
+        },
+      });
+      await restarted.delivery.reconcile();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reads).toEqual(['slow', 'ready']);
+      expect(restarted.starts).toHaveLength(1);
+      expect(restarted.starts[0]?.text).toContain('ready elsewhere');
+      emit(restarted, PARENT, 'session.exited');
+      release();
+      await restarted.delivery.idle();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(reads).toEqual(['slow', 'ready']);
+      expect(restarted.warn).not.toHaveBeenCalled();
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+  });
+
+  test('four busy runners leave the next slot to a due local deadline, then drain other remote work', async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const reads: string[] = [];
+      const h = setup(undefined, {
+        startDeadlineMs: 10_000,
+        readChild: async ({ taskId, remoteEnvironmentId }) => {
+          reads.push(taskId);
+          if (remoteEnvironmentId) await blocked;
+          return { sessionId: taskId, status: 'running' };
+        },
+      });
+      for (const taskId of ['a', 'b', 'c', 'd', 'e', 'local']) {
+        expect(
+          h.delivery.arm({
+            childConversationId: taskId,
+            taskId,
+            ...(taskId === 'local' ? {} : { remoteEnvironmentId: taskId }),
+            parentConversationId: PARENT,
+            actor: { userId: OWNER, attribution: 'verified-bound' },
+          }),
+        ).toBe('armed');
+      }
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reads).toEqual(['a', 'b', 'c', 'd']);
+      release();
+      await h.delivery.idle();
+      expect(reads).toEqual(['a', 'b', 'c', 'd', 'local', 'e']);
+      expect(h.warn).not.toHaveBeenCalled();
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+  });
+
   test('a parent exit stops later SSH polls', async () => {
     vi.useFakeTimers();
     try {

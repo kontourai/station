@@ -26,6 +26,12 @@ import { consumePendingConnectionsModal } from '../../../lib/connectionModalEven
 import { StationNav } from '../StationNav';
 import { StationPage } from '../StationPage';
 
+const remoteVps = {
+  environmentId: 'off',
+  apiBase: 'http://127.0.0.1:17661',
+  updatedAt: 12,
+};
+
 const state = vi.hoisted(() => ({
   enabled: false,
   catalogPending: false,
@@ -44,6 +50,7 @@ const state = vi.hoisted(() => ({
   posture: vi.fn(),
   status: vi.fn(),
   mobile: vi.fn(),
+  checkPeer: vi.fn(),
   openDevice: vi.fn(),
   openBrowser: vi.fn(),
   scope: {
@@ -144,26 +151,6 @@ vi.mock('@kontourai/station-sdk', async (original) => {
           },
         ],
       }),
-    authenticatedFetch: vi.fn(async () =>
-      Response.json({
-        success: true,
-        data: [
-          {
-            browserSessionId: 'live',
-            projectId: 'p1',
-            projectSlug: 'demo',
-            title: 'Project preview',
-            state: 'live',
-            surfaceId: 'live-surface',
-          },
-          {
-            browserSessionId: 'closed',
-            title: 'Previous preview',
-            state: 'ended',
-          },
-        ],
-      }),
-    ),
   };
 });
 vi.mock('@kontourai/station-sdk/resource-posture', () => ({
@@ -297,6 +284,7 @@ beforeEach(() => {
       data: [
         {
           environmentId: 'peer',
+          updatedAt: 7,
           label: 'Linux Studio',
           apiBase: 'https://studio.example.ts.net',
           scope: 'orchestration:read orchestration:operate inference:invoke',
@@ -311,11 +299,13 @@ beforeEach(() => {
           },
         },
         {
-          environmentId: 'off',
+          ...remoteVps,
           label: 'Remote VPS',
-          apiBase: 'http://127.0.0.1:17661',
           scope: 'orchestration:read',
-          readiness: { status: state.offlinePeer },
+          readiness: {
+            status: state.offlinePeer,
+            checkedAt: state.offlinePeer === 'online' ? 5678 : 1234,
+          },
         },
         {
           environmentId: 'tunnel',
@@ -362,6 +352,29 @@ beforeEach(() => {
     if (url === `${state.scope.apiBase}/api/environments/peers`) {
       return state.peerFetch();
     }
+    if (
+      url.startsWith(`${state.scope.apiBase}/api/environments/peers/readiness?`)
+    )
+      return state.checkPeer(url);
+    if (url === `${state.scope.apiBase}/api/browser/sessions`)
+      return Response.json({
+        success: true,
+        data: [
+          {
+            browserSessionId: 'live',
+            projectId: 'p1',
+            projectSlug: 'demo',
+            title: 'Project preview',
+            state: 'live',
+            surfaceId: 'live-surface',
+          },
+          {
+            browserSessionId: 'closed',
+            title: 'Previous preview',
+            state: 'ended',
+          },
+        ],
+      });
     throw new Error(`Unexpected request: ${url}`);
   });
   state.posture.mockReturnValue(
@@ -613,6 +626,82 @@ test('Other Stations explains a changed identity and never assumes an older host
   expect(card.getByText(/Check the address with its owner/)).toBeTruthy();
   expect(card.queryByText(/Choose this Station when you delegate/)).toBeNull();
 });
+
+test('a fresh direct check updates the shared inventory while task access stays independent', async () => {
+  state.enabled = true;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  state.checkPeer.mockImplementationOnce(async () => {
+    await hold;
+    state.offlinePeer = 'online';
+    return Response.json({
+      success: true,
+      data: {
+        ...remoteVps,
+        readiness: { status: 'online', checkedAt: 5678 },
+      },
+    });
+  });
+  renderRoute('/station/fleet');
+  const card = within(
+    await screen.findByRole('article', { name: 'Remote VPS' }),
+  );
+  expect(card.getByText('Offline')).toBeTruthy();
+  fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
+  expect(state.checkPeer).not.toHaveBeenCalled();
+  fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
+  expect(
+    (await card.findByRole('button', { name: 'Checking…' })).hasAttribute(
+      'disabled',
+    ),
+  ).toBe(true);
+  release();
+  await card.findByText('Reachable');
+  await card.findByText('Connection checked');
+  expect(
+    screen.getByRole('button', {
+      name: /Remote VPS.*Local address.*Read-only.*Reachable/,
+    }),
+  ).toBeTruthy();
+  expect(card.getByText('Read-only')).toBeTruthy();
+  expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
+    `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
+  );
+  const ssh = within(screen.getByRole('article', { name: 'SSH runner' }));
+  fireEvent.click(ssh.getByRole('button', { name: 'Connection details' }));
+  expect(ssh.queryByRole('button', { name: 'Check connection' })).toBeNull();
+});
+
+test.each([
+  [404, /Update this Station to check connections/, undefined],
+  [404, /Turn on the fleet preview in settings/, 'feature_preview_disabled'],
+  [429, /Try again when the other checks finish/, undefined],
+] as const)(
+  'Fleet keeps the saved status on a %s check refusal with %s',
+  async (status, message, code) => {
+    state.enabled = true;
+    state.checkPeer.mockResolvedValueOnce(
+      code
+        ? Response.json({ success: false, code, error: 'disabled' }, { status })
+        : new Response('Unavailable', { status }),
+    );
+    renderRoute('/station/fleet');
+    const card = within(
+      await screen.findByRole('article', { name: 'Remote VPS' }),
+    );
+    fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
+    fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
+    await card.findByText(message);
+    expect(card.getByText('Offline')).toBeTruthy();
+    expect(
+      card
+        .getByRole('button', { name: 'Check connection' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  },
+);
 
 test('Other Stations retries an unverified identity without showing task setup or reading peers', async () => {
   state.unverified = true;
@@ -1163,6 +1252,19 @@ test.skipIf(!browserAvailable)(
                 () => document.documentElement.scrollWidth <= window.innerWidth,
               ),
             ).toBe(true);
+            if (name === 'station-fleet') {
+              const check = page.getByRole('button', {
+                name: 'Check connection',
+              });
+              await check.focus();
+              expect(
+                await check.evaluate((node) => node === document.activeElement),
+              ).toBe(true);
+              if (width === 390)
+                expect(
+                  (await check.boundingBox())?.height,
+                ).toBeGreaterThanOrEqual(44);
+            }
             if (evidence)
               await page.screenshot({
                 path: resolve(evidence, `${name}-${theme}-${width}.png`),

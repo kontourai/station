@@ -1,23 +1,38 @@
+import { PROJECT_MEMBER_ROLES } from '@kontourai/station-contracts/project-membership';
 import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
+import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import {
   appendProjectTaskRoomHumanMessage,
   discoverProjectTaskRoom,
   type ProjectTaskRoomDiscovery,
 } from '@kontourai/station-sdk/project-task-rooms';
+import { readToolLibrary } from '@kontourai/station-sdk/tool-library';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
+import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { requireGuestAccount } from './guest-account-authority';
 
-function replyAccess(room: ProjectTaskRoomDiscovery) {
+function replyAccess(
+  room: ProjectTaskRoomDiscovery,
+  project: ProjectSharedTaskSummary['project'],
+) {
   switch (room.kind) {
     case 'opened':
     case 'existing':
+      // TaskGraph keeps the original Project key. The Task UI stores the
+      // slug, while API callers can supply the local id.
+      if (
+        room.scope.projectId !== project.localProjectId &&
+        room.scope.projectId !== project.localProjectSlug
+      )
+        return 'unavailable';
       return room.capabilities.messageWrite ? 'allowed' : 'read-only';
     case 'denied':
       return 'read-only';
@@ -50,8 +65,10 @@ export function GuestTaskReply({
       'guest-task-discussion',
       apiBase,
       principalId,
+      shared.project,
       shared.shareId,
       shared.task.id,
+      shared.task.createdAt,
     ],
     queryFn: async ({ signal }) => {
       await requireGuestAccount(apiBase, principalId, signal);
@@ -64,6 +81,7 @@ export function GuestTaskReply({
     },
     retry: false,
     gcTime: 0,
+    refetchOnWindowFocus: 'always',
   });
   const send = useMutation({
     retry: false,
@@ -111,8 +129,30 @@ export function GuestTaskReply({
       sending.current = false;
     }
   }
+  const access = room.isSuccess
+    ? replyAccess(room.data, shared.project)
+    : 'unavailable';
+  const role = useGuestRole(
+    apiBase,
+    principalId,
+    shared.project,
+    access === 'unavailable' ? 0 : room.dataUpdatedAt,
+  );
+  // While a teammate waits for the operator, check the actual room grant.
+  // Never poll a Viewer, a hidden tab or a writable composer.
+  const waiting = access === 'read-only' && !!role && role !== 'viewer';
+  const refresh = room.refetch;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh({ cancelRefetch: false });
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [waiting, refresh]);
+  const { DiscardModal } = useUnsavedGuard(
+    access === 'allowed' && !!draft.trim(),
+  );
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
-  const access = room.isError ? 'unavailable' : replyAccess(room.data);
   if (access === 'unavailable')
     return (
       <ErrorState
@@ -128,46 +168,114 @@ export function GuestTaskReply({
   if (access === 'read-only')
     return (
       <ReadOnlyReply
+        role={role}
         checking={room.isFetching}
         recheck={async () => (await room.refetch()).isSuccess}
       />
     );
   return (
-    <RoomComposer
-      id={id}
-      label="Reply to this Task"
-      placeholder="Write a reply…"
-      value={draft}
-      onValueChange={setDraft}
-      onSend={() => void reply()}
-      canSend={!!draft.trim() && !room.isFetching}
-      pending={send.isPending}
-      readOnly={!!pendingIntent.current}
-      sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
-      inputProps={{ maxLength: 16384 }}
-      below={notice && <p role="status">{notice}</p>}
-    />
+    <>
+      <RoomComposer
+        id={id}
+        label="Reply to this Task"
+        placeholder="Write a reply…"
+        above={
+          <StatusChip tone="positive">
+            {role && role !== 'viewer'
+              ? ROLE_NAMES[role] + ' · Can reply'
+              : 'Can reply'}
+          </StatusChip>
+        }
+        value={draft}
+        onValueChange={setDraft}
+        onSend={() => void reply()}
+        canSend={!!draft.trim() && !room.isFetching}
+        pending={send.isPending}
+        readOnly={!!pendingIntent.current}
+        sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
+        inputProps={{ maxLength: 16384 }}
+        below={notice && <p role="status">{notice}</p>}
+      />
+      <DiscardModal />
+    </>
   );
 }
 
+function useGuestRole(
+  apiBase: string,
+  principalId: string,
+  project: ProjectSharedTaskSummary['project'],
+  checkedAt: number,
+) {
+  // The guest catalogue projects every role to "view". My access can
+  // explain a refusal, but only the room can enable the composer.
+  const membership = useQuery({
+    queryKey: ['guest-reply-role', apiBase, principalId, project, checkedAt],
+    queryFn: async ({ signal }) => {
+      const access = await readToolLibrary<OwnAccessView>(
+        {
+          apiBase,
+          principalId,
+          options: { authentication: 'omit', timeoutMs: 15000 },
+        },
+        '/access',
+        signal,
+      );
+      await requireGuestAccount(apiBase, principalId, signal);
+      if (access.principalId !== principalId || access.station.operator)
+        return null;
+      const role = access.projects.find(
+        (item) =>
+          item.id === project.localProjectId &&
+          item.slug === project.localProjectSlug,
+      )?.role;
+      return role &&
+        role !== 'operator' &&
+        Object.hasOwn(PROJECT_MEMBER_ROLES, role)
+        ? role
+        : null;
+    },
+    enabled: checkedAt > 0,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  return membership.isSuccess ? membership.data : null;
+}
+
 function ReadOnlyReply({
+  role,
   checking,
   recheck,
 }: {
+  role: ReturnType<typeof useGuestRole>;
   checking: boolean;
   recheck(): Promise<boolean>;
 }) {
   const [checked, setChecked] = useState(false);
+  const hintId = useId();
+  const hint = !role
+    ? 'Replies need Commenter or higher and “Participate in shared Projects” on this browser.'
+    : role === 'viewer'
+      ? 'Ask a Project admin for the Commenter role.'
+      : 'Ask the operator to check “Participate in shared Projects” for this browser.';
   return (
     <PageRow
-      label={
-        <StatusChip role="status" tone="neutral">
+      label={role ? ROLE_NAMES[role] : 'Replies'}
+      statusPlacement="label"
+      status={
+        <StatusChip
+          role="status"
+          tone={checking ? 'active' : 'neutral'}
+          running={checking}
+        >
           {checking ? 'Checking…' : checked ? 'Still read-only' : 'Read-only'}
         </StatusChip>
       }
-      description="Replies need Commenter or higher and “Participate in shared Projects” on this browser."
+      description={<span id={hintId}>{hint}</span>}
       control={
         <Button
+          aria-describedby={hintId}
           pending={checking}
           onClick={async () => {
             setChecked(await recheck());

@@ -20,30 +20,20 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   type GrantAuthority,
   grantEndpoint,
-  readGrantPayload,
+  grantListQuery,
   useGrantPreviewEnabled,
 } from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
-function autopilotList(authority: GrantAuthority | null | undefined) {
-  return {
-    queryKey: [
-      'autopilot-grants',
-      authority?.apiBase,
-      authority?.authorityKey,
-    ] as const,
-    enabled: Boolean(authority),
-    queryFn: ({ signal }: { signal: AbortSignal }) => {
-      if (!authority) throw new Error('Reconnect to read Autopilot grants.');
-      return readGrantPayload<AutopilotGrant[]>('autopilot', authority, signal);
-    },
-    retry: false,
-  };
-}
-
-export function useAutopilotStatus() {
+export function useAutopilotStatus(canRead: boolean) {
   const authority = useHostRequestAuthorityScope();
-  const grants = useQuery(autopilotList(authority));
+  const grants = useQuery(
+    grantListQuery<AutopilotGrant>(
+      'autopilot',
+      canRead ? authority : undefined,
+    ),
+  );
+  if (!canRead) return 'Owner only';
   if (!authority || grants.isError) return 'Unavailable';
   if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
   if (grants.data.managedBlocked) return 'Managed';
@@ -84,7 +74,7 @@ function AutopilotControls({
   const durationId = useId();
   const client = useQueryClient();
   const endpoint = grantEndpoint(authority, 'autopilot');
-  const list = autopilotList(authority);
+  const list = grantListQuery<AutopilotGrant>('autopilot', authority);
   const grants = useQuery({ ...list, refetchInterval: 10_000 });
 
   const mutate = useMutation({

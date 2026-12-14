@@ -20,7 +20,9 @@
 
     "src-server/runtime/routes/api-docs-launch.ts",
 
-    "src-server/runtime/__tests__/api-docs-launch.test.ts"
+    "src-server/runtime/__tests__/api-docs-launch.test.ts",
+
+    "src-server/openapi/__tests__/spec.test.ts"
   ],
 
   "checks": [

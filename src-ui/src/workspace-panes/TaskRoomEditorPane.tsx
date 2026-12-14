@@ -555,7 +555,7 @@ export function TaskRoomEditorPane({
       observedDocument.revision !== displayedDocument.revision ||
       observedDocument.text !== displayedDocument.text
     ) {
-      setRejection('The shared document changed. Review it before retrying.');
+      setRejection('The brief changed. Review it before retrying.');
       return;
     }
     const submittedText = text;
@@ -697,9 +697,7 @@ export function TaskRoomEditorPane({
           applyAuthoritativeDocumentRef.current(refreshed);
         setRejection(undefined);
       } catch {
-        setRejection(
-          'Autosave could not refresh the shared brief. Your draft is retained.',
-        );
+        setRejection('Autosave couldn’t refresh the brief.');
       }
     }, 450);
     return () => window.clearTimeout(timer);
@@ -736,17 +734,17 @@ export function TaskRoomEditorPane({
   ]);
   const status =
     document.isLoading || room.isLoading
-      ? 'Loading the shared document.'
+      ? 'Loading brief…'
       : !authorizationCurrent
         ? 'You no longer have access to this Task. The document is read-only.'
         : possibleEffect
           ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
           : document.isError
-            ? "Couldn't load the shared document. Resync to edit again."
+            ? 'This brief is read-only until it refreshes.'
             : document.data?.kind === 'gap'
-              ? 'The shared document is stale. Resync before editing.'
+              ? 'The brief is out of date. Reload it before editing.'
               : document.data?.kind === 'unavailable'
-                ? 'The shared document is unavailable. Editing is disabled.'
+                ? 'The brief is unavailable. Editing is disabled.'
                 : !roomAvailable
                   ? 'The Task room is unavailable. This document is read-only.'
                   : !readable
@@ -754,7 +752,7 @@ export function TaskRoomEditorPane({
                     : !writable
                       ? 'This document is read-only.'
                       : settlement === 'unchanged'
-                        ? 'No changes were needed; your draft already matches the shared document.'
+                        ? 'Your draft matches the saved brief.'
                         : settlement === 'committed'
                           ? 'Saved'
                           : settlement === 'duplicate'
@@ -781,10 +779,8 @@ export function TaskRoomEditorPane({
           </Button>
         )}
       </div>
-      {startInPreview && (
-        <p className="task-room-hint">
-          The shared plan for this Task. Changes save automatically.
-        </p>
+      {startInPreview && editing && writable && (
+        <p className="task-room-hint">Changes save automatically.</p>
       )}
       <p
         className="task-room-inline-status"
@@ -795,13 +791,11 @@ export function TaskRoomEditorPane({
       </p>
       {rejection ? (
         <p className="task-room-inline-status" role="alert">
-          {capacityRefusal
-            ? rejection
-            : `${rejection} Draft retained; the shared document was not changed.`}
+          {rejection}
         </p>
       ) : null}
       {document.isError ? (
-        <p role="alert">The latest shared document read failed.</p>
+        <p role="alert">Couldn't load the latest brief</p>
       ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">

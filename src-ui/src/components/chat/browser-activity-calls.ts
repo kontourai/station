@@ -1,4 +1,5 @@
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
+import { toolPartSettleableBy } from '../../hooks/orchestration/messageParts';
 import type { ToolCallLike } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
 
@@ -73,6 +74,29 @@ export function browserCallSessionId(part: ToolCallLike): string | undefined {
     session.browserSessionId
     ? session.browserSessionId
     : undefined;
+}
+
+// Group open calls and their results in either arrival order using the
+// same settlement rule as the streaming transcript.
+export function browserCallSettledBy(call: ToolCallLike, result: ToolCallLike) {
+  return Boolean(
+    result.toolCallId &&
+      call.toolCallId === result.toolCallId &&
+      typeof result.sourceEventId === 'string' &&
+      toolPartSettleableBy(
+        {
+          type: 'tool-invocation',
+          toolCallId: call.toolCallId,
+          sourceEventId:
+            typeof call.sourceEventId === 'string'
+              ? call.sourceEventId
+              : undefined,
+          state: call.state,
+        },
+        result.toolCallId,
+        result.sourceEventId,
+      ),
+  );
 }
 
 /** Split mixed tool runs without moving unrelated calls or reasoning into a browser card. */

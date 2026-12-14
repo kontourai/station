@@ -40,9 +40,16 @@ import {
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { EngineAccountSignInSheet } from '../engine-sign-in/EngineAccountSignInSheet';
-import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
+import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import type { useFoundEngines } from './FoundEngines';
 import type { FoundEngine } from './found-engines';
+
+// Keep the dialog and Cancel available while the engine's sign-in methods load.
+const loadEngineSignInPanel = () =>
+  import('../engine-sign-in/EngineSignInPanel').then((module) => ({
+    default: module.EngineSignInPanel,
+  }));
 
 /**
  * What the person asked for when they pressed "Sign in and start", fixed at that
@@ -362,7 +369,12 @@ export function FirstRunStartProvider({
             </>
           }
         >
-          <EngineSignInPanel connectionId={row.id} onSignedIn={signedIn} />
+          <LazyBoundary
+            load={loadEngineSignInPanel}
+            surface={{ id: 'home-engine-sign-in', label: 'sign-in options' }}
+            pending={<SkeletonBlock count={2} label="Loading sign-in" />}
+            componentProps={{ connectionId: row.id, onSignedIn: signedIn }}
+          />
         </Dialog>
       )}
     </FirstRunStartContext.Provider>

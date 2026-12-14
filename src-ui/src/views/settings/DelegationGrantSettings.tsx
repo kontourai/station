@@ -11,7 +11,7 @@ import {
   type GrantAccess,
   type GrantAuthority,
   grantEndpoint,
-  readGrantPayload,
+  grantListQuery,
   useGrantAuthority,
 } from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -33,6 +33,18 @@ interface GrantRow {
   highRiskGitWrites?: boolean;
 }
 
+export function useDelegationStatus(canRead: boolean) {
+  const authority = useGrantAuthority();
+  const grants = useQuery(
+    grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
+  );
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
+  const count = grants.data.data.length;
+  return count === 1 ? '1 active grant' : `${count} active grants`;
+}
+
 export function DelegationGrantSettings() {
   const authority = useGrantAuthority();
   return authority ? (
@@ -48,13 +60,10 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
   const [expiry, setExpiry] = useState('parent-session');
   const [network, setNetwork] = useState('default');
   const client = useQueryClient();
-  const key = ['delegation-grants', authority.apiBase, authority.authorityKey];
+  const list = grantListQuery<GrantRow>('delegation', authority);
   const endpoint = grantEndpoint(authority, 'delegation');
   const grants = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) =>
-      readGrantPayload<GrantRow[]>('delegation', authority, signal),
-    retry: false,
+    ...list,
     refetchInterval: 10_000,
   });
   const save = useMutation({
@@ -78,7 +87,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         throw new Error(failure?.error ?? 'Unable to save delegation grant.');
       }
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    onSuccess: () => client.invalidateQueries({ queryKey: list.queryKey }),
   });
 
   return (

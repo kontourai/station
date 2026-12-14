@@ -77,7 +77,11 @@ On the receiver, **Task access granted** means that incoming grant is active.
 Station checks reachability separately. A reachable Station can still be read-only, and the destination
 checks the Project folder and Agent when you delegate. In Fleet, expand
 **Connection details** on a paired Station to see its saved address and what
-to check if it is offline or a different Station answers.
+to check if it is offline or a different Station answers. For a direct
+connection, choose **Check connection** after you bring the destination back
+online. The sending Station checks the saved address without sending a
+credential. If the identity changed, verify the destination with its owner
+before sending work. The check leaves task permissions as they were.
 
 A saved permission can outlive its grant. The public reachability check
 cannot tell you whether the receiver has revoked access. To stop new use,
