@@ -1,29 +1,39 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import clientOverlay from '../../src-desktop/tauri.client.conf.json' with {
+  type: 'json',
+};
+import baseConfig from '../../src-desktop/tauri.conf.json' with {
+  type: 'json',
+};
+import linux from '../../src-desktop/tauri.linux.conf.json' with {
+  type: 'json',
+};
+import appImage from '../../src-desktop/tauri.linux-appimage.conf.json' with {
+  type: 'json',
+};
+import macos from '../../src-desktop/tauri.macos.conf.json' with {
+  type: 'json',
+};
+import nightly from '../../src-desktop/tauri.nightly.conf.json' with {
+  type: 'json',
+};
+import windows from '../../src-desktop/tauri.windows.conf.json' with {
+  type: 'json',
+};
 import { mergeJsonPatch } from '../tauri-context.mjs';
 
-function config(name: string) {
-  return JSON.parse(
-    readFileSync(
-      new URL(`../../src-desktop/tauri${name}.conf.json`, import.meta.url),
-      'utf8',
-    ),
-  );
-}
+const platforms = { macos, linux, windows, 'linux-appimage': linux };
 
-test.each(['macos', 'linux', 'windows', 'linux-appimage'])(
+test.each(Object.entries(platforms))(
   'the %s client overlay removes the host from stable and Nightly packages',
-  (platform) => {
-    const base = mergeJsonPatch(
-      config(''),
-      config(`.${platform.split('-')[0]}`),
-    );
+  (platform, platformConfig) => {
+    const base = mergeJsonPatch(baseConfig, platformConfig);
     for (const channel of ['stable', 'nightly']) {
       const channelConfig =
-        channel === 'nightly' ? mergeJsonPatch(base, config('.nightly')) : base;
+        channel === 'nightly' ? mergeJsonPatch(base, nightly) : base;
       const local =
         platform === 'linux-appimage'
-          ? mergeJsonPatch(channelConfig, config('.linux-appimage'))
+          ? mergeJsonPatch(channelConfig, appImage)
           : channelConfig;
       expect(local.bundle.externalBin).toContain('binaries/station-node');
       expect(JSON.stringify(local.bundle)).toContain('dist-server');
@@ -33,7 +43,7 @@ test.each(['macos', 'linux', 'windows', 'linux-appimage'])(
           updater: { pubkey: 'fixture', endpoints: ['https://example.test'] },
         },
       });
-      const client = mergeJsonPatch(release, config('.client'));
+      const client = mergeJsonPatch(release, clientOverlay);
       expect(client.plugins.updater).toBeUndefined();
       expect(client.bundle.createUpdaterArtifacts).toBe(false);
       expect(client.build.beforeBuildCommand).toBe(
