@@ -184,6 +184,7 @@ export class PullRequestFeedbackPoller {
   async close(): Promise<void> {
     this.closing.abort(new Error('Pull request feedback is stopping'));
     await this.settled();
+    await Promise.allSettled(this.observations.values());
   }
 
   private readonly statusDue = new Map<string, number>();
@@ -376,7 +377,53 @@ export class PullRequestFeedbackPoller {
     }
   }
 
-  private async readObservation(
+  /** All consumers share the bounded provider read. Only the feedback path owns fixes. */
+  private readonly observations = new Map<
+    string,
+    Promise<PullRequestFeedbackObservationResult>
+  >();
+  private readObservation(
+    identity: PullRequestLinkIdentity,
+    signal: AbortSignal,
+  ) {
+    const key = pullRequestFeedbackKey(identity);
+    const existing = this.observations.get(key);
+    if (existing) return existing;
+    const read = this.fetchObservation(identity, signal).finally(() =>
+      this.observations.delete(key),
+    );
+    this.observations.set(key, read);
+    return read;
+  }
+
+  async baseline(identity: PullRequestLinkIdentity) {
+    const now = this.now();
+    const host = identity.host.toLowerCase();
+    if (
+      !this.ports.enabled() ||
+      this.closing.signal.aborted ||
+      now < this.backoffUntil ||
+      now < (this.hostBackoff.get(host) ?? 0)
+    )
+      return;
+    const signal = AbortSignal.any([
+      this.closing.signal,
+      AbortSignal.timeout(this.ports.deadlineMs ?? TICK_DEADLINE_MS),
+    ]);
+    const result = await this.readObservation(identity, signal);
+    if (signal.aborted || !this.ports.enabled()) return;
+    if (result.state === 'unavailable') {
+      if (result.cause === 'credentials')
+        this.hostBackoff.set(host, now + BACKOFF_MS);
+      if (result.cause === 'rate-limited') this.backoffUntil = now + BACKOFF_MS;
+      return;
+    }
+    const key = pullRequestFeedbackKey(identity);
+    this.statusDue.set(key, now + ACTIVE_INTERVAL_MS);
+    return result.observation;
+  }
+
+  private async fetchObservation(
     identity: PullRequestLinkIdentity,
     signal: AbortSignal,
   ): Promise<PullRequestFeedbackObservationResult> {

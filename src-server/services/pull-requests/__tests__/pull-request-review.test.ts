@@ -46,6 +46,47 @@ const raw = (forge: 'github' | 'gitlab', revision = head) =>
 const json = (value: unknown) => ({ stdout: JSON.stringify(value) });
 for (const forge of ['github', 'gitlab'] as const)
   describe(forge, () => {
+    test.each(['checks', 'conversation', 'files'] as const)(
+      'requests only the %s section',
+      async (part) => {
+        const run = vi.fn(async (args: string[]) => {
+          if (args.includes('--jq')) return json({ head, base });
+          if (args[1] === 'view')
+            return json({ ...raw(forge), statusCheckRollup: [] });
+          if (
+            args.includes('application/vnd.github.diff') ||
+            args[1].endsWith('/raw_diffs')
+          )
+            return { stdout: 'patch' };
+          return json([]);
+        });
+        const result = await readPullRequestReview(
+          forge,
+          'forge.test',
+          context,
+          '17',
+          run,
+          () => ({ ...normalized, provider: forge }),
+          part,
+        );
+        expect(result.part).toBe(part);
+        const calls = run.mock.calls.map(([args]) => args.join(' ')).join(' ');
+        expect(/github.diff|raw_diffs/.test(calls)).toBe(part === 'files');
+        expect(/reviews,comments|notes\?/.test(calls)).toBe(
+          part === 'conversation',
+        );
+        expect(result.diff.state).toBe(
+          part === 'files' ? 'available' : 'unavailable',
+        );
+        if (part === 'checks')
+          expect(result.checks).toEqual({
+            state: 'available',
+            checks: [],
+            partial: false,
+          });
+      },
+    );
+
     test('reads only the named forge and refuses a diff whose head changed mid-read', async () => {
       let reads = 0;
       const run = vi.fn(async (args: string[]) => {

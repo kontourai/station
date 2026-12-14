@@ -200,6 +200,8 @@
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
 
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
     "src-ui/src/views/settings/AccountSharingSection.tsx",
