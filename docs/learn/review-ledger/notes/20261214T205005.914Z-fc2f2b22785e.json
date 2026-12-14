@@ -1,0 +1,9 @@
+{
+  "revision": "eeba16996721b35f8bde3da5d5262f530418aca3",
+
+  "notes": [
+    {"path":"docs/user/html-replies.md","note":"Reviewed the merged chat integration test, the Station Control resolver, the editable host chat guard and the published page menu. The action appends the page and Session IDs and keeps the frame mounted. Traced requirement selection to the draft and the separate Task memory save that needs a kept output. Checked both test fixtures and their callers by source inspection. No live engine, paired Station or device evidence.","inputs":["docs/user/html-replies.md","src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx","src-server/services/orchestration/session-agent-resolution.ts","src-ui/src/components/chat/HtmlReplyActions.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/task-references/TaskReferenceMenu.tsx","src-ui/src/components/task-references/TaskReferences.tsx","src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Draft references row, its link to the unchanged heading and the separate Visual reply actions switch against the preview registry and chat and Task controls. The corrected page preserves the Settings path and the warning about saving selections to Task memory.","inputs":["docs/user/settings.md","docs/user/html-replies.md"]}
+  ]
+}
