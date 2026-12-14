@@ -45,8 +45,11 @@ must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
 operator's response. The Viewer must see both messages.
-The [reading check](../../tests/helpers/guest-task-reading.ts) puts both
-readers at the start of a long Chat. The operator posts another message.
+The [reading check](../../tests/helpers/guest-task-reading.ts) presses
+**End** in each reader's long Chat, checks the bottom after the checklist
+renders, then presses **Home**. A [Chromium reflow test](../../src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx)
+holds back a height change to verify the last loaded message stays in view
+until a reader scrolls up or a new reply arrives. The operator posts another message.
 Both readers keep their place, the Commenter keeps a selected draft and
 the Viewer keeps selected message text. **New messages** takes each reader
 to the end independently by keyboard or touch. Returning from the Brief

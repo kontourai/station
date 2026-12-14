@@ -2080,8 +2080,10 @@ The session reader and coding tabs use the same reply controls as the dock.
 Chats search, snooze, Mark done and Undo work across desktop and mobile layouts.
 
 When you open a shared Task as a guest, a dot on **Chat** signals a new
-message while you read the Brief. Choose **New messages** to jump to the
-end of the loaded Chat. In a long Chat, use **Load more messages** at
+message while you read the Brief. Choose **New messages** or press **End**
+with the message list focused to reach the last loaded message. It stays
+in view as formatting finishes. Scroll up to keep reading earlier messages.
+In a long Chat, use **Load more messages** at
 the bottom. Messages on later pages can only signal activity once loaded.
 If a page fails to load, choose **Retry**. The messages you already loaded
 stay visible.
