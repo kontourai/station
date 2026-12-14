@@ -19,10 +19,33 @@ import {
 } from './helpers/live-station-task';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
-async function registerInvitee(page: Page, username: string) {
-  await page.getByRole('button', { name: 'Create an account' }).click();
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill('Guest-admin-Aa1!234567');
+async function registerInvitee(
+  page: Page,
+  username: string,
+  width: 390 | 1440,
+) {
+  await page.setViewportSize({ width, height: 844 });
+  const create = page.getByRole('button', { name: 'Create an account' });
+  await create.click();
+  const bodySize = await create.evaluate(
+    (button) => getComputedStyle(button).fontSize,
+  );
+  const name = page.getByLabel('Username');
+  const password = page.getByLabel('Password');
+  for (const field of [name, password]) {
+    const label = await field.evaluate(
+      (input) => getComputedStyle(input.closest('label')!).fontSize,
+    );
+    expect(label).toBe(bodySize);
+    if (width === 390) {
+      const size = await field.evaluate((input) =>
+        Number.parseFloat(getComputedStyle(input).fontSize),
+      );
+      expect(size).toBeGreaterThanOrEqual(16);
+    } else await expect(field).toHaveCSS('font-size', bodySize);
+  }
+  await name.fill(username);
+  await password.fill('Guest-admin-Aa1!234567');
   await page
     .getByRole('button', { name: 'Create account and sign in' })
     .click();
@@ -151,7 +174,7 @@ test.describe
       try {
         const joinUrl = `${live.ui}/account/join#invitation=${encodeURIComponent(invitation.token)}`;
         await guest.goto(joinUrl);
-        await registerInvitee(guest, 'guest.original');
+        await registerInvitee(guest, 'guest.original', 1440);
         const accept = guest.getByRole('button', { name: 'Accept invitation' });
         await test.step('A different account in another tab needs fresh consent', async () => {
           const other = await guestContext.newPage();
@@ -160,7 +183,7 @@ test.describe
             'Signed in as guest.original',
           );
           await other.getByRole('button', { name: 'Sign out' }).click();
-          await registerInvitee(other, 'guest.admin');
+          await registerInvitee(other, 'guest.admin', 390);
 
           // The original tab still shows the identity that reviewed the link.
           await expect(guest.getByText('Signed in as')).toHaveText(

@@ -19,6 +19,10 @@
   border-radius: var(--st-radius-card);
   background: var(--st-surface);
 }
+.account-entry__card:not(.account-entry__card--wide) {
+  font-size: var(--st-body);
+  line-height: var(--st-leading);
+}
 /* Joined shared-Project state (project detail plus People and access)
    needs desktop room the compact sign-in form does not: widen the card
    only there. Narrow viewports are unaffected (min with 100%), and the
@@ -62,12 +66,14 @@
 }
 /* The shared Checkbox owns its own internals: the visually hidden input
    must stay 1px, and its label stays inline-flex, even inside account
-   forms. Without the guards the rules below restyle both. */
+   forms. Keep the inherited font below the phone field floor in specificity. */
+:where(.account-entry) input:not(.cb__input) {
+  font: inherit;
+}
 .account-entry input:not(.cb__input) {
   width: 100%;
   min-height: 44px;
   padding: 0.65rem 0.75rem;
-  font: inherit;
   border: 1px solid var(--border-primary);
   border-radius: var(--st-radius-control);
   color: var(--k-text);
@@ -124,6 +130,9 @@
 }
 .account-entry__help {
   margin-inline-end: auto;
+}
+.account-entry__help + .account-entry__credentials {
+  margin-block-start: var(--k-space-3);
 }
 .account-entry__help[open] {
   flex-basis: 100%;
