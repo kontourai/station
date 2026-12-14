@@ -744,7 +744,11 @@ the map with that Task selected.
 
 - Choose **All work** and group by **Tracker item** to see references alongside
   ready GitHub issues from the Project's configured board. **Start Task**
-  explicitly requests a Task for an offered issue. Browsing leaves it alone.
+  opens the active Task for that issue in this Project or creates one. If another
+  Project has the open Task, Station tells you and leaves you on the map.
+  If Station can’t copy the description and comments, it warns you and opens
+  the new Task. Follow the issue link there to read the original. Browsing
+  creates no Tasks.
   A Jira or Linear URL is a reference only. Station does not sync those boards.
 - Choose **Pull requests** and group by repository or PR stack. The map uses
   local observations. Refresh reads Station again. Open the PR for a current

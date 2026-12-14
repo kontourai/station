@@ -15,6 +15,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { toastStore } from '../../contexts/ToastContext';
 import { errorText } from '../../utils/errorText';
 import { useWorkMap } from './useWorkFollowUp';
 import { Tracker, WorkDetail } from './WorkDetail';
@@ -151,6 +152,14 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
       if ('elsewhere' in result && result.elsewhere) {
         setNotice('Another project already has an open Task for this item.');
         return;
+      }
+      if (!result.existing && !result.briefSaved) {
+        toastStore.upsert({
+          tone: 'warning',
+          duration: 12_000,
+          message:
+            'Task created. Open the linked issue to read the description and comments that couldn’t be copied.',
+        });
       }
       void map.refetch();
       navigate(`/tasks/${encodeURIComponent(result.task.id)}`, {

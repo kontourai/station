@@ -18,12 +18,14 @@ test.beforeAll(async () => {
  import {_setApiBase} from '@kontourai/station-sdk';
  import {openChatsStore} from './src-ui/src/contexts/open-chats-store';
  openChatsStore.registerNavigation({focus:target=>document.body.dataset.chat=JSON.stringify(target)});
+ import {ToastProvider} from './src-ui/src/contexts/ToastContext';
+ import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
  import {LazyWorkMap} from './src-ui/src/views/work-follow-up/LazyWorkMap';
  import './src-ui/src/index.css';
  window.scope={apiBase:'http://station.test',authorityKey:'owner',isCurrent:()=>true};
  _setApiBase(window.scope.apiBase);
  setClientCredentialResolver(()=>({origin:window.scope.apiBase,requestAuthority:window.scope}));
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><main><LazyWorkMap slug="app"/></main></QueryClientProvider>);
+ createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><ToastProvider><main><LazyWorkMap slug="app"/></main><NotificationContainer/></ToastProvider></QueryClientProvider>);
  `,
     },
     bundle: true,
@@ -242,7 +244,7 @@ for (const width of [390, 1440])
               data: {
                 task: { id: 'biometric' },
                 existing: false,
-                briefSaved: true,
+                briefSaved: false,
               },
             },
           });
@@ -350,6 +352,11 @@ for (const width of [390, 1440])
         'data-route',
         JSON.stringify(['/tasks/biometric', { taskView: 'conversation' }]),
       );
+      await expect(
+        page.getByText(
+          'Task created. Open the linked issue to read the description and comments that couldn’t be copied.',
+        ),
+      ).toBeVisible();
       expect(starts).toEqual([
         { projectId: 'app', workItemRef: 'github:team/app#53' },
       ]);
