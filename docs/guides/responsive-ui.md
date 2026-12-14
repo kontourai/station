@@ -352,7 +352,11 @@ shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe; approval and pairing cards keep their explicit dismiss.
 
-The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
+With **Chat workspace** on, editable chats on this Station in Chats offer **More →
+Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
+and the same full-height sheet as Usage on phones. A jump closes the sheet.
+
+The classic chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described

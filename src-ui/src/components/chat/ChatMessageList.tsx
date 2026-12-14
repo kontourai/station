@@ -53,9 +53,11 @@ import {
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import { WorkOutletContext } from '../conversation/SessionReaderBinding';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonList } from '../state';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalEventDetail,
@@ -145,6 +147,16 @@ import { TranscriptToolRecordSource } from './useObservedRunningToolCalls';
 import { useTurnBrowserNavigation } from './useTurnBrowserNavigation';
 import { useTurnVisit } from './useTurnVisit';
 
+// Both surfaces belong to this reader. Place them in the dock's existing
+// controls and inspector slots so they keep its approval and event context.
+function placeReaderContent(
+  content: React.ReactNode,
+  target?: HTMLElement | null,
+) {
+  return target ? createPortal(content, target) : content;
+}
+
+const loadWork = () => import('./ChatWork');
 const loadTurnBrowser = () =>
   import('./TranscriptTurnBrowser').then((module) => ({
     default: module.TranscriptTurnBrowser,
@@ -3164,6 +3176,25 @@ function ChatMessageListComponent({
     scheduleSettledCatchUp(chatId);
   };
 
+  const outlet = React.useContext(WorkOutletContext);
+  const work =
+    workEnabled && (turnBrowserOpen || outlet)
+      ? {
+          previousVisit,
+          rows: transcriptRows,
+          events: approvalEvents ?? [],
+          ready: workReady && readerPositionIsCurrent(),
+          requests: sheetRequests,
+          partial: !!hasOlderMessages,
+          loading: !!historyLoading,
+          loadEarlier:
+            hasOlderMessages && onLoadOlder
+              ? () => loadOlder({ throwOnError: true })
+              : undefined,
+          revision: activeSession.orchestrationHistoryRevision ?? 0,
+        }
+      : undefined;
+
   return (
     <ApprovalsHeldContext.Provider value={approvalsHeld}>
       <ApprovalSheetProvider
@@ -3472,6 +3503,27 @@ function ChatMessageListComponent({
                   aria-hidden="true"
                 />
               </div>
+              {outlet &&
+                outlet.conversationId === activeSession.conversationId &&
+                placeReaderContent(
+                  <LazyBoundary
+                    key={JSON.stringify([
+                      outlet.requestScope.apiBase,
+                      outlet.requestScope.authorityKey,
+                      outlet.conversationId,
+                      outlet.sessionId,
+                    ])}
+                    load={loadWork}
+                    pending={<SkeletonList count={2} label="Loading work" />}
+                    componentProps={{
+                      target: outlet,
+                      work,
+                      landmarks: turnLandmarks,
+                      jump: jumpToTurn,
+                    }}
+                  />,
+                  outlet.node,
+                )}
               {turnBrowserOpen && (
                 <LazyBoundary
                   load={loadTurnBrowser}
@@ -3480,23 +3532,7 @@ function ChatMessageListComponent({
                     conversationId: activeSession.conversationId,
                     landmarks: turnLandmarks,
                     onJumpLoaded: jumpToTurn,
-                    work: workEnabled
-                      ? {
-                          previousVisit,
-                          rows: transcriptRows,
-                          events: approvalEvents ?? [],
-                          ready: workReady && readerPositionIsCurrent(),
-                          requests: sheetRequests,
-                          partial: !!hasOlderMessages,
-                          loading: !!historyLoading,
-                          loadEarlier:
-                            hasOlderMessages && onLoadOlder
-                              ? () => loadOlder({ throwOnError: true })
-                              : undefined,
-                          revision:
-                            activeSession.orchestrationHistoryRevision ?? 0,
-                        }
-                      : undefined,
+                    work,
                     onLoadTurn: onLoadTurn ? loadTurnAndReveal : undefined,
                     onClose: () => setTurnBrowserOpen(false),
                   }}
@@ -3540,9 +3576,7 @@ function ChatMessageListComponent({
                 </span>
               )}
               {scrollControls &&
-                (scrollControlsTarget
-                  ? createPortal(scrollControls, scrollControlsTarget)
-                  : scrollControls)}
+                placeReaderContent(scrollControls, scrollControlsTarget)}
             </BrowserTurnActivityProvider>
           </TranscriptToolRecordSource.Provider>
         </UIBlockActionsContext.Provider>
