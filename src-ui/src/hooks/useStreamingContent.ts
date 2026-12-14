@@ -8,6 +8,7 @@ import {
   isDocumentVisible,
   subscribeDocumentVisibility,
 } from '../lib/documentVisibility';
+import { streamingTextTail } from './orchestration/messageParts';
 
 type StreamingState = {
   hasContent: boolean;
@@ -25,28 +26,44 @@ function sameContentParts(
   left: ChatContentPart[],
   right: ChatContentPart[],
 ): boolean {
+  if (left === right) return true;
   return (
     left.length === right.length &&
     left.every((part, index) => part === right[index])
   );
 }
 
-function readStreamingContent(streamingMessage: StreamingMessage | undefined) {
-  const content = streamingMessage?.content || '';
-  const contentParts = streamingMessage?.contentParts || [];
-  let textInPartsLength = 0;
-  for (const part of contentParts) {
-    if (part.type === 'text') textInPartsLength += part.content?.length ?? 0;
+const textLengths = new WeakMap<ChatContentPart[], number>();
+
+function textLength(parts: ChatContentPart[]) {
+  const cached = textLengths.get(parts);
+  if (cached !== undefined) return cached;
+  let length = 0;
+  for (const part of parts) {
+    if (part.type === 'text') length += part.content?.length ?? 0;
   }
-  const tail = contentParts.at(-1);
-  const hasContentSuffix = content.length > textInPartsLength;
-  const activeTail = !hasContentSuffix && tail?.type === 'text' && tail.content;
+  if (parts.length > 1) textLengths.set(parts, length);
+  return length;
+}
+
+function readStreamingContent(message: StreamingMessage | undefined) {
+  const content = message?.content || '';
+  const split = message && streamingTextTail(message);
+  const parts = split?.completed ?? message?.contentParts ?? [];
+  const length = textLength(parts) + (split?.tail.content?.length ?? 0);
+  // A snapshot with a separate suffix keeps even its last text part complete.
+  if (content.length > length)
+    return {
+      hasContent: true,
+      contentParts: message?.contentParts ?? [],
+      streamingText: content.slice(length),
+    };
+  const tail = split?.tail ?? parts.at(-1);
+  const text = tail?.type === 'text' && tail.content;
   return {
-    hasContent: content.length > 0 || contentParts.length > 0,
-    contentParts: activeTail ? contentParts.slice(0, -1) : contentParts,
-    streamingText: hasContentSuffix
-      ? content.slice(textInPartsLength)
-      : activeTail || '',
+    hasContent: Boolean(text || parts.length),
+    contentParts: text && !split ? parts.slice(0, -1) : parts,
+    streamingText: text || '',
   };
 }
 
@@ -103,11 +120,15 @@ export function useStreamingContent(sessionId: string) {
         activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
       if (message === observed) return;
       observed = message;
-      const previous = latest.streamingText;
+      const previous = latest;
       latest = readStreamingContent(message);
       const text = latest.streamingText;
       if (!text) cancel();
-      else if (text !== previous && !timer && isDocumentVisible()) {
+      else if (
+        text !== previous.streamingText &&
+        !timer &&
+        isDocumentVisible()
+      ) {
         const delay =
           performance.now() < burstUntil ? BURST_FLUSH_MS : FIRST_FLUSH_MS;
         timer = setTimeout(() => {
@@ -120,6 +141,12 @@ export function useStreamingContent(sessionId: string) {
           publish();
         }, delay);
       }
+      if (
+        text &&
+        previous.hasContent &&
+        latest.contentParts === previous.contentParts
+      )
+        return;
       publish(Boolean(text));
     });
     const stopWatchingVisibility = subscribeDocumentVisibility(() => {
