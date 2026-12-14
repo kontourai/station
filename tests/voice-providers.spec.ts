@@ -567,6 +567,8 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
       );
       await call.getByRole('button', { name: 'Minimize' }).click();
       const strip = page.getByRole('region', { name: /Voice with/ });
+      await expect(strip).toHaveCSS('display', 'grid');
+      await expect(strip).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(
         strip.getByRole('button', { name: 'End call' }),
       ).toBeInViewport({ ratio: 1 });

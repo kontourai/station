@@ -213,11 +213,14 @@ function CallPanel({
         words.includes('@[')
       )
         return pause('Use the composer for commands and mentions.');
+      if (auto) {
+        void submit(words);
+        return;
+      }
       position.reset();
       setCompact(false);
       setText(words);
-      if (auto) void submit(words);
-      else setPhase('review');
+      setPhase('review');
     },
   );
   useEffect(() => {
@@ -326,23 +329,27 @@ function CallPanel({
   const canMute = ['listening', 'speaking', 'waiting'].includes(phase);
   if (compact)
     return (
-      <section
-        aria-label={title}
-        className="chat-voice-call chat-voice-call--compact"
-        data-phone={mobile || undefined}
-        onKeyDown={(event) => dismissOnEscape(event, close)}
-      >
-        <div className="chat-voice-call__row">
-          <strong>{agent}</strong>
-          <span role="status">{label}</span>
-          <Button onClick={() => setCompact(false)}>Expand</Button>
-        </div>
-        <ActionRow
-          overflowLabel="More call controls"
-          primary={hangup}
-          secondary={canMute ? mute : phase === 'paused' ? resume : null}
-        />
-      </section>
+      // Keep composer button styles on the wrapper, away from the floating call.
+      <div>
+        <section
+          aria-label={title}
+          className="chat-voice-call chat-voice-call--compact"
+          data-phone={mobile || undefined}
+          onKeyDown={(event) => dismissOnEscape(event, close)}
+        >
+          <div className="chat-voice-call__row">
+            <strong>{agent}</strong>
+            <span role="status">{label}</span>
+            <Button onClick={() => setCompact(false)}>Expand</Button>
+          </div>
+          {notice && <p role="status">{notice}</p>}
+          <ActionRow
+            overflowLabel="More call controls"
+            primary={hangup}
+            secondary={canMute ? mute : phase === 'paused' ? resume : null}
+          />
+        </section>
+      </div>
     );
   return (
     <ResponsiveDialogSurface

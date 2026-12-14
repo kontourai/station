@@ -180,8 +180,11 @@ test('automatic delivery requires a fresh opt-in, pauses on composer changes and
   finish('/clear');
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(button('Resume'));
+  fireEvent.click(button('Minimize'));
+  const expand = button('Expand');
   finish('hello');
   await screen.findByText('Waiting for reply');
+  expect(button('Expand')).toBe(expand);
   expect(send).toHaveBeenCalledTimes(1);
   view.rerender(
     page([
@@ -189,8 +192,10 @@ test('automatic delivery requires a fresh opt-in, pauses on composer changes and
     ]),
   );
   await screen.findByText('Speaking');
+  expect(button('Expand')).toBe(expand);
   act(() => speech.output.cancel());
   await waitFor(() => expect(speech.input.state).toBe('listening'));
+  expect(button('Expand')).toBe(expand);
   view.unmount();
   expect(speech.input.state).toBe('idle');
   expect(active).toHaveBeenLastCalledWith(false);
