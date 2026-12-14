@@ -50,11 +50,11 @@ first-time user evidence.**
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
 | Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
-| See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
+| See who is here | [Separate Linux and Windows browsers](#three-computer-recheck-on-december-14-2026) checked per-tab consent, hiding, expiry after simulated network loss, fresh consent on return and disabling the preview. | Ask first-time guests who can see them. Repeat on a suspended phone and with two tabs for the same person. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
+| Hand off to an agent | [Two automated guest accounts](#two-account-model-check-on-december-12-2026) refined the same answer with a real local model. The [December 14 recheck](#three-computer-recheck-on-december-14-2026) also exposed a cold-start failure. | Have two people set up the Agent and refine the same answer unaided. Check how they handle a request with no confirmed answer. |
 | Review and approve | [Review and comment work](https://github.com/kontourai/station/issues/4137) and [shared approval plan](https://github.com/kontourai/station/issues/4139) | Bind a review to one version. Two eligible people answer a pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
@@ -262,6 +262,29 @@ The operator created the Agent in Settings. The test still used the API
 for roles, provider and preview, and the CLI for approval. Window widths
 do not qualify a physical phone. This run predates the audience review
 step added in [#6413](https://github.com/kontourai/station/pull/6413).
+
+At `664a8890a9`, both guests completed the [presence check](../reference/project-task-room-collaboration-acceptance.md#guest-presence)
+after the operator reviewed the Task audience. The Linux Commenter went
+offline through Playwright with the tab open. The Windows Viewer received
+the same guest label and then an empty roster from the same publication.
+The list closed while the Brief stayed available. Reconnecting left the
+Commenter hidden until they gave fresh consent. The host used its normal
+clock. A sleeping device and loss of the physical network remain untested.
+
+The first model request in that run was accepted and marked dispatched.
+The second browser still had no published answer after 315 seconds. The
+host retained the uncertain request. A separate load of the Windows model
+without a prompt exceeded two minutes. This makes startup time worth
+measuring separately but does not establish why the answer was missing.
+
+In a fresh home at the same revision, the isolated Windows Ollama server
+loaded `qwen3.6:27b` with an 8,192-token context in 181 seconds before the
+test. The guest journey then passed in 6.5 minutes without retries. Both
+guests read the original and revised answers, checked attribution and saw
+the effect of demotion and Task withdrawal. The operator used the CLI for
+browser approval and the API for roles, preview and provider setup. These
+are automated accounts. Cold loading within the normal request deadline
+and independent human onboarding remain open.
 
 ## Run the local checks
 
