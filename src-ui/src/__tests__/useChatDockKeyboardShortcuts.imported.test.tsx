@@ -10,8 +10,8 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { findShortcutConflicts } from '../components/shortcuts-cheatsheet-utils';
 import {
-  findShortcutConflicts,
   formatShortcutChord,
   KeyboardShortcutsProvider,
   setShortcutContext,
