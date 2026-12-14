@@ -354,13 +354,15 @@ export function failedSourceObservation(
 }
 
 /**
- * The deploy-ledger files the release bot commits to main after each ship.
+ * The generated files the release bot commits to main after each ship: the
+ * deploy ledger and the What's new page projected from it.
  * main-qualification.yml's push trigger ignores them (paths-ignore), so a
  * push that changes only these files starts no qualification run.
  */
 export const DEPLOY_LEDGER_PATHS = Object.freeze([
   'docs/reference/deploy-ledger.json',
   'docs/reference/deploy-ledger.md',
+  'docs/user/whats-new.md',
 ]);
 /** First-parent commits walked when looking for a ledger-equivalent source. */
 export const LEDGER_WALK_LIMIT = 30;
