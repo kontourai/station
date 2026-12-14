@@ -108,6 +108,38 @@ An HTTP-successful release feed or a fixture-driven test does not prove
 download, installation and restart of a packaged app; retain that runtime
 verification separately.
 
+## Client-only build preview
+
+For an installation that connects to another Station, apply the
+[client overlay](../../src-desktop/tauri.client.conf.json) last. On macOS
+you can build an unsigned development app with this command.
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.client.conf.json
+```
+
+The overlay selects `build:native-client` and the Rust `remote-client`
+feature together. Passing only the Cargo feature leaves host resources in
+the package. The overlay removes the Node executable, server files, server
+dependencies, examples and schemas. It also removes the AppImage host file
+map and the Windows NSIS host cleanup hook. The normal desktop build below
+still includes its local runtime.
+
+The client initializes saved profiles and uses the usual connection and
+pairing flow. It skips local home preparation, registry claims, sidecar
+launch and tray service controls. Profile locking still shares the CLI's
+PID and process start fingerprint format. The
+[native lookup](../../src-desktop/src/profile_process_identity.rs) works
+without a host installation. If a live owner's identity is uncertain the
+lock remains protected.
+
+This developer preview uses the selected channel's app identity. Test it
+with an isolated Station root and instance. Keep existing installations
+that start a local Station on the normal build. This preview has no local
+host installer or background service setup. Packaging configuration tests
+cover macOS, Windows and Linux. Exercise the built app on each platform
+before making a release claim.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app

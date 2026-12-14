@@ -4432,6 +4432,7 @@ dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",
  "block2",
+ "chrono",
  "dirs",
  "dispatch2",
  "dunce",
