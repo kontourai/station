@@ -697,8 +697,14 @@ export function useAgentsViewModel({
         // form: the create response carries the persisted identity, and the
         // mutation has already invalidated the agents query — so the list
         // gains the row and this selects it, with no reload.
-        const { data } = await createAgent(payload as any);
-        const createdSlug = (data as { slug?: string })?.slug ?? form.slug;
+        const { data } = await createAgent(payload);
+        const createdSlug =
+          data &&
+          typeof data === 'object' &&
+          'slug' in data &&
+          typeof data.slug === 'string'
+            ? data.slug
+            : form.slug;
         // The write landed and the list gains the row either way; only a
         // reader still on the create form is taken to the new Agent.
         if (!stillOnSavedRecord()) return;

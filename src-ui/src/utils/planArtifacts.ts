@@ -167,8 +167,12 @@ export function derivePlanArtifactFromText(
   };
 }
 
+type PlanMessage = Pick<ChatMessage, 'role' | 'content'> & {
+  contentParts?: readonly { type: string; content?: string }[];
+};
+
 function derivePlanArtifactFromMessage(
-  message: Pick<ChatMessage, 'role' | 'content' | 'contentParts'>,
+  message: PlanMessage,
 ): PlanArtifact | null {
   if (message.role !== 'assistant') {
     return null;
@@ -197,7 +201,7 @@ function derivePlanArtifactFromMessage(
 }
 
 export function deriveLatestPlanArtifactFromMessages(
-  messages: Array<Pick<ChatMessage, 'role' | 'content' | 'contentParts'>>,
+  messages: readonly PlanMessage[],
 ): PlanArtifact | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const artifact = derivePlanArtifactFromMessage(messages[index]!);

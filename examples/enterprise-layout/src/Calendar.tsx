@@ -34,6 +34,7 @@ import {
   useDeleteEvent,
   useUpdateEvent,
 } from './data';
+import type { CalendarEventVM } from './data/viewmodels';
 import { useSales } from './EnterpriseContext';
 import { useProjectSlug } from './hooks/useProjectSlug';
 import { log } from './log';
@@ -65,6 +66,26 @@ function sanitizeMeetingBody(body: string): string {
   } finally {
     DOMPurify.removeHook('afterSanitizeAttributes', dropAttachmentImages);
   }
+}
+
+function calendarTime(value: Date | string) {
+  return typeof value === 'string' ? value : value.toISOString();
+}
+
+function calendarEvent(event: CalendarEventVM): CalendarEvent {
+  return {
+    meetingId: event.id,
+    meetingChangeKey: event.changeKey || '',
+    subject: event.subject,
+    start: calendarTime(event.start),
+    end: calendarTime(event.end),
+    location: event.location || '',
+    organizer: event.organizer || '',
+    status: event.status,
+    isCanceled: event.isCancelled,
+    categories: event.categories,
+    isAllDay: event.isAllDay,
+  };
 }
 
 export function Calendar(_props: CalendarProps) {
@@ -102,20 +123,7 @@ export function Calendar(_props: CalendarProps) {
     isLoading: loading,
     error: eventsError,
   } = useCalendarEvents(selectedDate);
-  const events: CalendarEvent[] = (rawEvents as any[]).map((e) => ({
-    meetingId: e.id || e.meetingId,
-    meetingChangeKey: e.changeKey || e.meetingChangeKey || '',
-    subject: e.subject,
-    start:
-      typeof e.start === 'string' ? e.start : (e.start as Date).toISOString(),
-    end: typeof e.end === 'string' ? e.end : (e.end as Date).toISOString(),
-    location: e.location || '',
-    organizer: e.organizer || '',
-    status: e.status,
-    isCanceled: e.isCancelled || e.isCanceled || false,
-    categories: e.categories || [],
-    isAllDay: e.isAllDay || false,
-  }));
+  const events = useMemo(() => rawEvents.map(calendarEvent), [rawEvents]);
 
   const [todayEvents, setTodayEvents] = useState<CalendarEvent[]>([]);
   const [meetingDetails, setMeetingDetails] = useState<MeetingDetails | null>(
@@ -307,23 +315,7 @@ export function Calendar(_props: CalendarProps) {
       }
       try {
         const evts = await provider('calendar').getEvents(today);
-        const mapped = (evts as any[]).map((e) => ({
-          meetingId: e.id,
-          meetingChangeKey: e.changeKey || '',
-          subject: e.subject,
-          start:
-            typeof e.start === 'string'
-              ? e.start
-              : (e.start as Date).toISOString(),
-          end:
-            typeof e.end === 'string' ? e.end : (e.end as Date).toISOString(),
-          location: e.location || '',
-          organizer: e.organizer || '',
-          status: e.status,
-          isCanceled: e.isCancelled || false,
-          categories: e.categories || [],
-          isAllDay: e.isAllDay || false,
-        }));
+        const mapped = evts.map(calendarEvent);
         setTodayEvents(mapped);
         setCache(cacheKey, mapped);
       } catch (err) {
@@ -337,6 +329,47 @@ export function Calendar(_props: CalendarProps) {
       clearInterval(interval);
     };
   }, [formatLocalDate]);
+
+  async function editEvent(event: CalendarEvent) {
+    const s = new Date(event.start);
+    const en = new Date(event.end);
+    const ck = getCacheKey('sfdc', `details-${event.meetingId}`);
+    let cached = getFromCache<MeetingDetails>(ck);
+    if (!cached && event.meetingChangeKey) {
+      try {
+        const vm = await provider('calendar').getMeetingDetails(
+          event.meetingId,
+          event.meetingChangeKey,
+        );
+        cached = {
+          ...calendarEvent(vm),
+          body: vm.body || '',
+          attendees: vm.attendees.map(({ email, name, status }) => ({
+            email,
+            name,
+            status,
+          })),
+        };
+        setCache(ck, cached);
+      } catch (error) {
+        log('Could not prefill event details:', error);
+      }
+    }
+    setEventModalData({
+      meetingId: event.meetingId,
+      meetingChangeKey: event.meetingChangeKey,
+      subject: event.subject,
+      start: `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`,
+      end: `${String(en.getHours()).padStart(2, '0')}:${String(en.getMinutes()).padStart(2, '0')}`,
+      attendees: cached?.attendees?.map((a) => ({
+        email: a.email,
+        name: a.name,
+      })),
+      location: event.location,
+      body: cached?.body,
+    });
+    setShowCreateEventModal(true);
+  }
 
   const fetchMeetingDetails = async (meetingId: string) => {
     const event = events.find((e) => e.meetingId === meetingId);
@@ -354,11 +387,9 @@ export function Calendar(_props: CalendarProps) {
         event.meetingChangeKey,
       );
       const details: MeetingDetails = {
-        meetingId: (vm as any).id,
-        meetingChangeKey: (vm as any).changeKey || '',
-        subject: vm.subject,
+        ...calendarEvent(vm),
         body: vm.body || '',
-        attendees: ((vm as any).attendees || []).map((a: any) => ({
+        attendees: vm.attendees.map((a) => ({
           email: a.email,
           name: a.name,
           status:
@@ -370,14 +401,7 @@ export function Calendar(_props: CalendarProps) {
                   ? 'Declined'
                   : a.status,
         })),
-        start:
-          vm.start instanceof Date
-            ? vm.start.toISOString()
-            : (vm.start as string),
-        end: vm.end instanceof Date ? vm.end.toISOString() : (vm.end as string),
-        location: vm.location || '',
-        organizer: vm.organizer || '',
-        responseStatus: (vm as any).responseStatus || 'No Response',
+        responseStatus: vm.responseStatus || 'No Response',
       };
       details.attendees?.forEach((a) => {
         if (a.email && a.name) addEmailName(a.email, a.name);
@@ -457,7 +481,10 @@ export function Calendar(_props: CalendarProps) {
               return `${acc.name} (${acc.id})`;
             })
             .join('\n') || '';
-        const analysisResult = await invoke({
+        const analysisResult: {
+          matchedAccounts: { id: string; name: string }[];
+          keyword: string;
+        } = await invoke({
           prompt: `Analyze this meeting and match it to customer accounts:\n\n${meetingContext}\n\nMy assigned accounts:\n${myAccountsList}\n\nTasks:\n1. Match meeting to accounts ONLY if there is clear evidence in the meeting subject, attendee emails, or categories. Return ONLY accounts with strong evidence of relevance.\n2. Extract ONE keyword from meeting subject for opportunity search. Return exactly ONE word or compound word. If none, return empty string.\n\nReturn matched accounts and single keyword.`,
           schema: {
             type: 'object',
@@ -480,13 +507,13 @@ export function Calendar(_props: CalendarProps) {
           maxSteps: 1,
           model: 'us.amazon.nova-lite-v1:0',
         });
-        const matchedFromLLM = (analysisResult as any).matchedAccounts || [];
-        suggestedKeyword = (analysisResult as any).keyword || '';
+        const matchedFromLLM = analysisResult.matchedAccounts || [];
+        suggestedKeyword = analysisResult.keyword || '';
         matchedAccounts =
           salesContext?.myAccounts
             ?.filter((atm: any) => {
               const acc = atm.account || atm;
-              return matchedFromLLM.some((ma: any) => ma.id === acc.id);
+              return matchedFromLLM.some((ma) => ma.id === acc.id);
             })
             .map((atm: any) => atm.account || atm) || [];
       }
@@ -634,56 +661,56 @@ export function Calendar(_props: CalendarProps) {
       const meetingBody = meetingDetails.body
         ? `\nMeeting Notes:\n${meetingDetails.body.replace(/<[^>]*>/g, '').trim()}`
         : '';
-      const response = await invoke({
-        prompt: `Generate a tech activity log for ${item.type}: ${item.data.name}\n\nCRITICAL RULES:\n1. For the description field, use this format:\n\nAttendees:\n[List ONLY the attendees provided below]\n\nOverview:\n[Summarize based ONLY on the meeting body content provided. If no meeting body, write "No meeting notes available."]\n\n2. EXCLUDE ALL meeting logistics (video links, dial-in numbers, room details).\n3. ONLY use information explicitly provided below.\n\n---\nMEETING INFORMATION PROVIDED:\n${meetingInfo}${meetingBody}`,
-        schema: {
-          type: 'object',
-          properties: {
-            activityType: {
-              type: 'string',
-              enum: [
-                'Architecture Review',
-                'Cloud Adoption Framework',
-                'Demo',
-                'Foundational Technical Review',
-                'Migration Readiness Assessment',
-                'Migration/Modernization Acceleration',
-                'Other Architecture Advice',
-                'Prototype/PoC/Pilot',
-                'Security, Resilience and Compliance',
-                'Well Architected',
-                'Account Planning',
-                'Cost Optimization',
-                'Meeting / Office Hours',
-                'RFI and RFP response',
-                'Support/Escalation',
-                'Activation Day',
-                'GameDay',
-                'Hackathon',
-                'Immersion Day',
-                'Other Workshops',
-                'CCoE',
-                'EBA',
-                'EBC',
-                'MAP',
-                'Other Program Execution',
-              ],
+      const response: { activityType: string; description: string } =
+        await invoke({
+          prompt: `Generate a tech activity log for ${item.type}: ${item.data.name}\n\nCRITICAL RULES:\n1. For the description field, use this format:\n\nAttendees:\n[List ONLY the attendees provided below]\n\nOverview:\n[Summarize based ONLY on the meeting body content provided. If no meeting body, write "No meeting notes available."]\n\n2. EXCLUDE ALL meeting logistics (video links, dial-in numbers, room details).\n3. ONLY use information explicitly provided below.\n\n---\nMEETING INFORMATION PROVIDED:\n${meetingInfo}${meetingBody}`,
+          schema: {
+            type: 'object',
+            properties: {
+              activityType: {
+                type: 'string',
+                enum: [
+                  'Architecture Review',
+                  'Cloud Adoption Framework',
+                  'Demo',
+                  'Foundational Technical Review',
+                  'Migration Readiness Assessment',
+                  'Migration/Modernization Acceleration',
+                  'Other Architecture Advice',
+                  'Prototype/PoC/Pilot',
+                  'Security, Resilience and Compliance',
+                  'Well Architected',
+                  'Account Planning',
+                  'Cost Optimization',
+                  'Meeting / Office Hours',
+                  'RFI and RFP response',
+                  'Support/Escalation',
+                  'Activation Day',
+                  'GameDay',
+                  'Hackathon',
+                  'Immersion Day',
+                  'Other Workshops',
+                  'CCoE',
+                  'EBA',
+                  'EBC',
+                  'MAP',
+                  'Other Program Execution',
+                ],
+              },
+              description: { type: 'string' },
             },
-            description: { type: 'string' },
+            required: ['activityType', 'description'],
           },
-          required: ['activityType', 'description'],
-        },
-        maxSteps: 1,
-        model: 'us.amazon.nova-lite-v1:0',
-      });
+          maxSteps: 1,
+          model: 'us.amazon.nova-lite-v1:0',
+        });
       const meetingDate = new Date(selectedEvent.start);
       const activityDate = `${meetingDate.getFullYear()}-${String(meetingDate.getMonth() + 1).padStart(2, '0')}-${String(meetingDate.getDate()).padStart(2, '0')}`;
       setActivityFormData({
         subject: selectedEvent.subject,
-        activityType:
-          (response as any).activityType || 'Meeting / Office Hours',
+        activityType: response.activityType || 'Meeting / Office Hours',
         activityDate,
-        description: (response as any).description || '',
+        description: response.description || '',
       });
     } catch (err) {
       log('Failed to prefill activity data:', err);
@@ -1116,64 +1143,7 @@ export function Calendar(_props: CalendarProps) {
                               aria-label="Edit event"
                               onClick={async (e) => {
                                 e.stopPropagation();
-                                const s = new Date(event.start);
-                                const en = new Date(event.end);
-                                const ck = getCacheKey(
-                                  'sfdc',
-                                  `details-${event.meetingId}`,
-                                );
-                                let cached = getFromCache<MeetingDetails>(ck);
-                                if (!cached && event.meetingChangeKey) {
-                                  try {
-                                    const vm = await provider(
-                                      'calendar',
-                                    ).getMeetingDetails(
-                                      event.meetingId,
-                                      event.meetingChangeKey,
-                                    );
-                                    cached = {
-                                      meetingId: (vm as any).id,
-                                      meetingChangeKey:
-                                        (vm as any).changeKey || '',
-                                      subject: vm.subject,
-                                      body: vm.body || '',
-                                      attendees: (
-                                        (vm as any).attendees || []
-                                      ).map((a: any) => ({
-                                        email: a.email,
-                                        name: a.name,
-                                        status: a.status,
-                                      })),
-                                      start:
-                                        vm.start instanceof Date
-                                          ? vm.start.toISOString()
-                                          : (vm.start as string),
-                                      end:
-                                        vm.end instanceof Date
-                                          ? vm.end.toISOString()
-                                          : (vm.end as string),
-                                      location: vm.location || '',
-                                      organizer: vm.organizer || '',
-                                    };
-                                    setCache(ck, cached);
-                                  } catch {
-                                    /* ignore */
-                                  }
-                                }
-                                setEventModalData({
-                                  meetingId: event.meetingId,
-                                  meetingChangeKey: event.meetingChangeKey,
-                                  subject: event.subject,
-                                  start: `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`,
-                                  end: `${String(en.getHours()).padStart(2, '0')}:${String(en.getMinutes()).padStart(2, '0')}`,
-                                  attendees: cached?.attendees?.map((a) => ({
-                                    email: a.email,
-                                    name: a.name,
-                                  })),
-                                  location: event.location,
-                                  body: cached?.body,
-                                });
-                                setShowCreateEventModal(true);
+                                await editEvent(event);
                               }}
                             >
                               <svg
@@ -1411,64 +1381,7 @@ export function Calendar(_props: CalendarProps) {
                             aria-label="Edit event"
                             onClick={async (e) => {
                               e.stopPropagation();
-                              const s = new Date(event.start);
-                              const en = new Date(event.end);
-                              const ck = getCacheKey(
-                                'sfdc',
-                                `details-${event.meetingId}`,
-                              );
-                              let cached = getFromCache<MeetingDetails>(ck);
-                              if (!cached && event.meetingChangeKey) {
-                                try {
-                                  const vm = await provider(
-                                    'calendar',
-                                  ).getMeetingDetails(
-                                    event.meetingId,
-                                    event.meetingChangeKey,
-                                  );
-                                  cached = {
-                                    meetingId: (vm as any).id,
-                                    meetingChangeKey:
-                                      (vm as any).changeKey || '',
-                                    subject: vm.subject,
-                                    body: vm.body || '',
-                                    attendees: (
-                                      (vm as any).attendees || []
-                                    ).map((a: any) => ({
-                                      email: a.email,
-                                      name: a.name,
-                                      status: a.status,
-                                    })),
-                                    start:
-                                      vm.start instanceof Date
-                                        ? vm.start.toISOString()
-                                        : (vm.start as string),
-                                    end:
-                                      vm.end instanceof Date
-                                        ? vm.end.toISOString()
-                                        : (vm.end as string),
-                                    location: vm.location || '',
-                                    organizer: vm.organizer || '',
-                                  };
-                                  setCache(ck, cached);
-                                } catch {
-                                  /* ignore */
-                                }
-                              }
-                              setEventModalData({
-                                meetingId: event.meetingId,
-                                meetingChangeKey: event.meetingChangeKey,
-                                subject: event.subject,
-                                start: `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}`,
-                                end: `${String(en.getHours()).padStart(2, '0')}:${String(en.getMinutes()).padStart(2, '0')}`,
-                                attendees: cached?.attendees?.map((a) => ({
-                                  email: a.email,
-                                  name: a.name,
-                                })),
-                                location: event.location,
-                                body: cached?.body,
-                              });
-                              setShowCreateEventModal(true);
+                              await editEvent(event);
                             }}
                           >
                             <svg
@@ -1919,14 +1832,17 @@ export function Calendar(_props: CalendarProps) {
                                 setAiLoading(true);
                                 try {
                                   const context = `Meeting: ${meetingDetails.subject}\nDate: ${new Date(meetingDetails.start).toLocaleString()}\nAttendees: ${meetingDetails.attendees?.map((a) => a.name || a.email).join(', ') || 'None'}\n\nRaw notes:\n${meetingNotes}`;
-                                  const r = await invoke({
-                                    prompt: `Clean up and enhance these meeting notes. Keep the original meaning but improve structure, fix typos, and add any useful formatting. Return ONLY the improved notes, no preamble:\n\n${context}`,
-                                  });
+                                  const r:
+                                    | string
+                                    | { text?: string; content?: string } =
+                                    await invoke({
+                                      prompt: `Clean up and enhance these meeting notes. Keep the original meaning but improve structure, fix typos, and add any useful formatting. Return ONLY the improved notes, no preamble:\n\n${context}`,
+                                    });
                                   const text =
                                     typeof r === 'string'
                                       ? r
-                                      : (r as any)?.text ||
-                                        (r as any)?.content ||
+                                      : r?.text ||
+                                        r?.content ||
                                         JSON.stringify(r);
                                   setAiDraft(text);
                                 } catch (e: any) {
@@ -1993,7 +1909,10 @@ export function Calendar(_props: CalendarProps) {
                                       status: 'raw',
                                     },
                                   });
-                                  const diskPath = (result as any)?.storagePath;
+                                  const diskPath =
+                                    typeof result?.storagePath === 'string'
+                                      ? result.storagePath
+                                      : undefined;
                                   const actions: ToastAction[] = [
                                     {
                                       label: 'View',
@@ -2298,7 +2217,7 @@ export function Calendar(_props: CalendarProps) {
                             id: item.id,
                             name: item.name,
                           },
-                        } as any);
+                        });
                         showToast(
                           `Activity assigned to ${item.type.toLowerCase()}`,
                           'success',
@@ -2857,8 +2776,8 @@ export function Calendar(_props: CalendarProps) {
                                 name: selectedSfdcItem.data.name,
                               },
                               status: 'open',
-                            } as any);
-                            const taskId = (task as any)?.id;
+                            });
+                            const taskId = task?.id;
                             if (taskId && selectedEvent) {
                               setSalesState({
                                 ...salesState,
@@ -2974,24 +2893,22 @@ export function Calendar(_props: CalendarProps) {
                                           subject: taskVM.subject,
                                           status: taskVM.status,
                                           activityDate:
-                                            (taskVM as any).dueDate instanceof
-                                            Date
-                                              ? (taskVM as any).dueDate
+                                            taskVM.dueDate instanceof Date
+                                              ? taskVM.dueDate
                                                   .toISOString()
                                                   .split('T')[0]
-                                              : (taskVM as any).dueDate,
+                                              : taskVM.dueDate,
                                           description: taskVM.description,
                                           priority: taskVM.priority,
                                           activityType: taskVM.activityType,
-                                          what: (taskVM as any).relatedTo
+                                          what: taskVM.relatedTo
                                             ? {
-                                                __typename: (taskVM as any)
-                                                  .relatedTo.type,
-                                                name: (taskVM as any).relatedTo
-                                                  .name,
+                                                __typename:
+                                                  taskVM.relatedTo.type,
+                                                name: taskVM.relatedTo.name,
                                               }
                                             : undefined,
-                                          whatId: (taskVM as any).relatedTo?.id,
+                                          whatId: taskVM.relatedTo?.id,
                                         });
                                       } catch (err) {
                                         log(

@@ -1,10 +1,41 @@
-import type { UsageCoverage } from '@kontourai/station-contracts/usage-rollup';
+import type {
+  UsageCoverage,
+  UsageReceipt,
+} from '@kontourai/station-contracts/usage-rollup';
 import type { UsageAggregator } from './usage-aggregator.js';
 import type {
   UsageReceiptSource,
   UsageRollupReadAuthority,
   UsageRollupRequest,
 } from './usage-rollup-service.js';
+
+function fallbackCoverage(
+  stationId: string,
+  { from, to }: UsageRollupRequest,
+  receipts: readonly UsageReceipt[] | undefined,
+): UsageCoverage {
+  const source = { stationId, window: { from, to } };
+  if (!receipts)
+    return {
+      ...source,
+      state: 'unknown',
+      reason: 'canonical session usage unavailable',
+    };
+  if (!receipts.length)
+    return {
+      ...source,
+      state: 'unknown',
+      reason: 'no indexed usage observations for this window',
+      freshness: 'unknown',
+    };
+  if (receipts.some((receipt) => !receipt.observedAt))
+    return {
+      ...source,
+      state: 'partial',
+      reason: 'legacy receipts have no Station-observed ingestion time',
+    };
+  return { ...source, state: 'complete' };
+}
 
 /** Adapter over existing canonical EventStore folds; no second event model. */
 export class LocalUsageReceiptSource implements UsageReceiptSource {
@@ -52,43 +83,14 @@ export class LocalUsageReceiptSource implements UsageReceiptSource {
         filter,
       },
     );
-    const receipts = page?.receipts ?? aggregate?.receipts;
-    const fallbackCoverage: UsageCoverage =
-      receipts === undefined
-        ? {
-            stationId: this.stationId,
-            state: 'unknown',
-            reason: 'canonical session usage unavailable',
-            window: { from: request.from, to: request.to },
-          }
-        : receipts.length === 0
-          ? {
-              // An empty response proves neither that the indexed window was
-              // scanned nor that every configured provider can report usage.
-              stationId: this.stationId,
-              state: 'unknown',
-              reason: 'no indexed usage observations for this window',
-              freshness: 'unknown',
-              window: { from: request.from, to: request.to },
-            }
-          : {
-              stationId: this.stationId,
-              state: receipts.some((receipt) => !receipt.observedAt)
-                ? 'partial'
-                : 'complete',
-              ...(receipts.some((receipt) => !receipt.observedAt)
-                ? {
-                    reason:
-                      'legacy receipts have no Station-observed ingestion time',
-                  }
-                : {}),
-              window: { from: request.from, to: request.to },
-            };
-    // Source coverage is authoritative whenever the EventStore projection
-    // supplies it. Never let a truthy coverage object enter a boolean
-    // ternary and erase complete/partial state or provider details.
-    const baseCoverage: UsageCoverage =
-      aggregate?.coverage ?? page?.coverage ?? fallbackCoverage;
+    const baseCoverage =
+      aggregate?.coverage ??
+      page?.coverage ??
+      fallbackCoverage(
+        this.stationId,
+        request,
+        page?.receipts ?? aggregate?.receipts,
+      );
     const coverage: UsageCoverage =
       (!aggregate || aggregate.nextCursor) && baseCoverage.state === 'complete'
         ? {

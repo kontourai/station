@@ -3015,6 +3015,19 @@ export class EventStore {
     return statement;
   }
 
+  private writeStatement(
+    slot:
+      | 'appendEventInsert'
+      | 'appendEventInsertOrIgnore'
+      | 'appendEventHighWaterUpdate'
+      | 'eventContentInsert',
+    sql: string,
+  ) {
+    if (this.cachesDisabled) return this.db.prepare(sql);
+    this[slot] ??= this.db.prepare(sql);
+    return this[slot];
+  }
+
   private appendEventInsert?: ReturnType<EventStore['db']['prepare']>;
   private appendEventInsertOrIgnore?: ReturnType<EventStore['db']['prepare']>;
   private appendEventHighWaterUpdate?: ReturnType<EventStore['db']['prepare']>;
@@ -3900,10 +3913,9 @@ export class EventStore {
     this.inventoryTranscriptRead = { threadId, highWater };
     let rows: SessionInventoryEventDescriptor[];
     try {
-      rows = (
-        this.db
-          .prepare(
-            `SELECT id, provider, turn_id, method, sequence,
+      rows = this.db
+        .prepare(
+          `SELECT id, provider, turn_id, method, sequence,
              json_extract(payload, '$.turnId') AS event_turn_id,
              json_extract(payload, '$.inputKind') AS input_kind,
              json_extract(payload, '$.metadata.trigger') AS turn_trigger,
@@ -3956,18 +3968,18 @@ export class EventStore {
              )
            ORDER BY sequence ASC, id ASC
            LIMIT ?`,
-          )
-          .all(
-            threadId,
-            highWater,
-            ...methods,
-            input.continuation?.sequence ?? null,
-            input.continuation?.sequence ?? 0,
-            input.continuation?.sequence ?? 0,
-            input.continuation?.eventId ?? '',
-            limit + 1,
-          ) as any[]
-      ).map((row: any) => this.projectSessionInventoryEventRow(row));
+        )
+        .all(
+          threadId,
+          highWater,
+          ...methods,
+          input.continuation?.sequence ?? null,
+          input.continuation?.sequence ?? 0,
+          input.continuation?.sequence ?? 0,
+          input.continuation?.eventId ?? '',
+          limit + 1,
+        )
+        .map((row) => this.projectSessionInventoryEventRow(row));
     } finally {
       this.inventoryTranscriptRead = undefined;
     }
@@ -5222,9 +5234,7 @@ export class EventStore {
     if (spills.length === 0) return;
     const sql = `INSERT OR IGNORE INTO orchestration_event_content
          (thread_id, digest, kind, body, bytes) VALUES (?, ?, ?, ?, ?)`;
-    const insert = this.cachesDisabled
-      ? this.db.prepare(sql)
-      : (this.eventContentInsert ??= this.db.prepare(sql));
+    const insert = this.writeStatement('eventContentInsert', sql);
     for (const spill of spills)
       insert.run(threadId, spill.digest, spill.kind, spill.body, spill.bytes);
   }
@@ -5599,9 +5609,7 @@ export class EventStore {
       const insertSql = `${declaredOutputs.length || event.method === 'tool.completed' ? 'INSERT OR IGNORE' : 'INSERT'} INTO orchestration_events
           (id, provider, thread_id, turn_id, method, request_id, session_state, payload, created_at, observed_at, sequence, global_sequence)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-      const insertStatement = this.cachesDisabled
-        ? this.db.prepare(insertSql)
-        : (this[insertSlot] ??= this.db.prepare(insertSql));
+      const insertStatement = this.writeStatement(insertSlot, insertSql);
       const insert = insertStatement.run(
         event.eventId,
         event.provider,
@@ -5703,9 +5711,10 @@ export class EventStore {
       } else {
         const highWaterSql =
           'UPDATE orchestration_stream_identity SET high_water = ? WHERE singleton = 1';
-        const highWaterUpdate = this.cachesDisabled
-          ? this.db.prepare(highWaterSql)
-          : (this.appendEventHighWaterUpdate ??= this.db.prepare(highWaterSql));
+        const highWaterUpdate = this.writeStatement(
+          'appendEventHighWaterUpdate',
+          highWaterSql,
+        );
         highWaterUpdate.run(globalSequence);
         this.recordAttachmentRefs(event.threadId, persisted.blobRefs);
         recordSessionOwnership(this.db, event, globalSequence);
@@ -8719,7 +8728,7 @@ export class EventStore {
         ).all();
 
     return this.projectClaudeTranscriptNotices(
-      rows.map((row: any) => this.mapEventRow(row)),
+      rows.map((row) => this.mapEventRow(row)),
     );
   }
 
@@ -9394,14 +9403,14 @@ export class EventStore {
         ...connectionFilterValues(filter),
         ...connectionFilterValues(filter),
         options.limit + 1,
-      ) as any[];
+      ) as Array<{ provider: string; thread_id: string }>;
     const costSegments = this.cumulativeCostSegmentsFor(
       rows
         .filter(
           (row) =>
             providerCostScope(row.provider) === 'engine-process-cumulative',
         )
-        .map((row) => row.thread_id as string),
+        .map((row) => row.thread_id),
     );
     return rows.map((row) => this.mapUsageReceiptEventRow(row, costSegments));
   }
@@ -9864,7 +9873,7 @@ export class EventStore {
         ...options.ownerUserIds,
         options.tenantId ?? null,
         options.tenantId ?? null,
-      ) as any[];
+      );
     return rows.map((row) => this.mapEventRow(row));
   }
 
@@ -9916,7 +9925,7 @@ export class EventStore {
           ORDER BY sequence ASC
           LIMIT ?`,
       )
-      .all(threadId, turnId, MAX_BASIS_DESCRIPTOR_ROWS + 1) as any[];
+      .all(threadId, turnId, MAX_BASIS_DESCRIPTOR_ROWS + 1);
     if (preflight.length > MAX_BASIS_DESCRIPTOR_ROWS)
       return { status: 'over-budget' };
     const rows = this.db
@@ -10005,7 +10014,7 @@ export class EventStore {
         MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
         MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
         CHAT_ATTACHMENT_MAX_COUNT,
-      ) as any[];
+      );
     if (measuredBasisDescriptorBytes(rows) > MAX_BASIS_DESCRIPTOR_BYTES)
       return { status: 'over-budget' };
     if (rows.some((row) => row.valid_json !== 1)) return { status: 'corrupt' };
@@ -10020,6 +10029,8 @@ export class EventStore {
         row.thread_id !== threadId ||
         row.turn_id !== turnId ||
         typeof row.method !== 'string' ||
+        typeof row.created_at !== 'string' ||
+        typeof row.sequence !== 'number' ||
         !Number.isSafeInteger(row.sequence)
       )
         return { status: 'corrupt' };
@@ -10091,7 +10102,9 @@ export class EventStore {
               typeof row.tool_output !== 'string') ||
             (row.error_type !== null && row.error_type !== 'text') ||
             (row.error_type === 'text' && typeof row.tool_error !== 'string') ||
-            ![null, 'true', 'false'].includes(row.denied_type)
+            (row.denied_type !== null &&
+              row.denied_type !== 'true' &&
+              row.denied_type !== 'false')
           )
             return { status: 'corrupt' };
           event.tool = {
@@ -10115,6 +10128,7 @@ export class EventStore {
       }
       if (event.input && row.attachment_key !== null) {
         if (
+          typeof row.attachment_key !== 'number' ||
           !Number.isSafeInteger(row.attachment_key) ||
           row.attachment_key < 0 ||
           row.attachment_key >= CHAT_ATTACHMENT_MAX_COUNT ||
@@ -10123,6 +10137,7 @@ export class EventStore {
           typeof row.attachment_kind !== 'string' ||
           typeof row.attachment_name !== 'string' ||
           typeof row.attachment_mime !== 'string' ||
+          typeof row.attachment_size !== 'number' ||
           !Number.isSafeInteger(row.attachment_size) ||
           row.attachment_size < 0
         )
@@ -10247,7 +10262,7 @@ export class EventStore {
            ORDER BY sequence DESC
            LIMIT 1`,
         )
-        .get(threadId, method) as any;
+        .get(threadId, method);
       const event = row ? this.mapEventRow(row, hydrate) : undefined;
       if (event && (!latest || event.sequence > latest.sequence)) {
         latest = event;
@@ -10697,7 +10712,7 @@ export class EventStore {
            ORDER BY sequence DESC
            LIMIT 1`,
         )
-        .get(threadId, method, sessionState) as any;
+        .get(threadId, method, sessionState);
       return row ? this.mapEventRow(row) : undefined;
     });
     return facts.reduce<PersistedRuntimeEvent | undefined>(
@@ -10720,7 +10735,7 @@ export class EventStore {
          ORDER BY sequence DESC
          LIMIT 1`,
       )
-      .get(threadId) as any;
+      .get(threadId);
     return row ? this.mapEventRow(row) : undefined;
   }
 
@@ -10734,17 +10749,16 @@ export class EventStore {
     threadId: string,
     requestId: string,
   ): PersistedRuntimeEvent[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ?
              AND request_id = ?
            ORDER BY sequence ASC`,
-        )
-        .all(threadId, requestId) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, requestId)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -10776,23 +10790,22 @@ export class EventStore {
       | undefined;
     if (!row) return { state: 'missing' };
     if (typeof row.payload !== 'string') return { state: 'oversized' };
-    return { state: 'found', event: this.mapEventRow(row as any) };
+    return { state: 'found', event: this.mapEventRow(row) };
   }
 
   listUnresolvedRequestEvents(threadId: string): PersistedRuntimeEvent[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+    return this.db
+      .prepare(
+        `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
            FROM orchestration_request_state AS current
            INNER JOIN orchestration_events AS event
              ON event.id = current.event_id
            WHERE current.thread_id = ?
              AND current.method = 'request.opened'
            ORDER BY current.sequence ASC`,
-        )
-        .all(threadId) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId)
+      .map((row) => this.mapEventRow(row));
   }
 
   /** Current open request ids for one authorized snapshot's session set. */
@@ -10822,19 +10835,17 @@ export class EventStore {
     threadIds: readonly string[],
   ): Map<string, PersistedRuntimeEvent[]> {
     return this.groupMappedEventRowsByThread(
-      this.fetchInChunks(
-        [...new Set(threadIds)],
-        (chunk, placeholders) =>
-          this.db
-            .prepare(
-              `SELECT id, provider, thread_id, turn_id, method, payload,
+      this.fetchInChunks([...new Set(threadIds)], (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT id, provider, thread_id, turn_id, method, payload,
                     created_at, sequence, global_sequence
              FROM orchestration_events
              WHERE thread_id IN (${placeholders})
                AND method IN ('child-work.updated', 'extension.notification', 'session.exited', 'session.started')
              ORDER BY global_sequence ASC`,
-            )
-            .all(...chunk) as any[],
+          )
+          .all(...chunk),
       ),
     );
   }
@@ -11324,7 +11335,7 @@ export class EventStore {
         threadId,
         turnId,
         ...(invocationId === undefined ? [] : [invocationId]),
-      ) as any;
+      );
     return row ? this.mapEventRow(row) : undefined;
   }
 
@@ -11775,33 +11786,29 @@ export class EventStore {
     const firstPromptedTurnByThread =
       this.fetchFirstTurnStartedWithPrompt(uniqueThreadIds);
     const projectionFactsByThread = this.groupMappedEventRowsByThread(
-      this.fetchInChunks(
-        uniqueThreadIds,
-        (chunk, placeholders) =>
-          this.db
-            .prepare(
-              `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+      this.fetchInChunks(uniqueThreadIds, (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
              FROM orchestration_session_projection_facts AS fact
              INNER JOIN orchestration_events AS event ON event.id = fact.event_id
              WHERE fact.thread_id IN (${placeholders})
              ORDER BY fact.thread_id ASC, event.sequence ASC`,
-            )
-            .all(...chunk) as any[],
+          )
+          .all(...chunk),
       ),
     );
     const unresolvedRequestsByThread = this.groupMappedEventRowsByThread(
-      this.fetchInChunks(
-        uniqueThreadIds,
-        (chunk, placeholders) =>
-          this.db
-            .prepare(
-              `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+      this.fetchInChunks(uniqueThreadIds, (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
              FROM orchestration_request_state AS current
              INNER JOIN orchestration_events AS event ON event.id = current.event_id
              WHERE current.thread_id IN (${placeholders}) AND current.method = 'request.opened'
              ORDER BY current.thread_id ASC, current.sequence ASC`,
-            )
-            .all(...chunk) as any[],
+          )
+          .all(...chunk),
       ),
     );
 
@@ -12029,7 +12036,7 @@ export class EventStore {
            SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.observed_at, event.sequence, event.global_sequence, 0 AS rn_desc, 1 AS rn_asc
            FROM bounds JOIN orchestration_events AS event ON event.rowid = bounds.first_id`,
         )
-        .all(...chunk, ...PROJECTION_FOLD_METHODS) as any[];
+        .all(...chunk, ...PROJECTION_FOLD_METHODS);
       for (const row of rows) {
         const event = this.mapEventRow(row);
         let byMethod = result.get(event.threadId);
@@ -12074,9 +12081,10 @@ export class EventStore {
              ORDER BY sequence DESC LIMIT 1
            )`,
         )
-        .all(...chunk) as any[];
+        .all(...chunk);
       for (const row of rows) {
-        result.set(row.thread_id, this.mapEventRow(row));
+        const event = this.mapEventRow(row);
+        result.set(event.threadId, event);
       }
     }
     return result;
@@ -12107,9 +12115,10 @@ export class EventStore {
              AND ${PROMPTED_TURN_SQL}
            GROUP BY thread_id`,
         )
-        .all(...chunk) as any[];
+        .all(...chunk);
       for (const row of rows) {
-        result.set(row.thread_id, this.mapEventRow(row));
+        const event = this.mapEventRow(row);
+        result.set(event.threadId, event);
       }
     }
     return result;
@@ -12181,7 +12190,11 @@ export class EventStore {
            FROM winners
            INNER JOIN orchestration_events AS event ON event.rowid = winners.rid`,
         )
-        .all(...values) as any[];
+        .all(...values) as Array<{
+        selected_thread: string;
+        selected_native: string;
+        selected_invocation: string | null;
+      }>;
       for (const row of rows) {
         result.set(
           pairKey(
@@ -12226,7 +12239,7 @@ export class EventStore {
 
   /** Row-mapped batch results, grouped by each mapped row's own thread id. */
   private groupMappedEventRowsByThread(
-    rows: any[],
+    rows: readonly Record<string, SQLOutputValue>[],
   ): Map<string, PersistedRuntimeEvent[]> {
     const grouped = new Map<string, PersistedRuntimeEvent[]>();
     for (const row of rows) {
@@ -12254,16 +12267,15 @@ export class EventStore {
       throw new Error('An event-method query requires at least one method');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders})
            ORDER BY sequence ASC`,
-        )
-        .all(threadId, ...methods) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, ...methods)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -12328,17 +12340,16 @@ export class EventStore {
       throw new Error('An event-method page limit must be between 1 and 1000');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders}) AND sequence > ?
            ORDER BY sequence ASC
            LIMIT ?`,
-        )
-        .all(threadId, ...methods, afterSequence, limit) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, ...methods, afterSequence, limit)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -14091,8 +14102,8 @@ export class EventStore {
          ORDER BY created_at DESC, sequence DESC
          LIMIT ?`,
       )
-      .all(threadId, limit) as any[];
-    return rows.map((row: any) => this.mapEventRow(row));
+      .all(threadId, limit);
+    return rows.map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -14290,7 +14301,7 @@ export class EventStore {
           rangeStart,
           before,
           SESSION_EVENT_WINDOW_MAX_EVENTS,
-        ) as any[];
+        ) as Array<{ global_sequence: number }>;
       const events: PersistedRuntimeEvent[] = [];
       let bytes = 0;
       for (const row of this.mapTranscriptRows(
@@ -14345,7 +14356,7 @@ export class EventStore {
             oldestTurned.turnId,
             rangeStart,
             oldestTurned.globalSequence,
-          ) as any;
+          ) as { global_sequence: number } | undefined;
         if (anchor) {
           const [event] = this.mapTranscriptRows([anchor]);
           events.push(snapshotEvent(event!));
@@ -14504,7 +14515,13 @@ export class EventStore {
                   ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
                   : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
-              ) as any[]);
+              ) as Array<{
+              id: string;
+              turn_id: string | null;
+              sequence: number;
+              method: string;
+              provider: string;
+            }>);
       const rawHasMore = rows.length > SESSION_EVENT_WINDOW_MAX_EVENTS;
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const latestContext = new Map<string, string>();
@@ -14538,20 +14555,16 @@ export class EventStore {
             : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
         ),
       );
+      const toolKey = ({ turnId, payload }: PersistedRuntimeEvent) => {
+        const callId = 'toolCallId' in payload ? payload.toolCallId : undefined;
+        return `${turnId ?? ''}:${callId ?? ''}`;
+      };
       const completed = new Set(
-        raw
-          .filter((item) => item.method === 'tool.completed')
-          .map(
-            (item) =>
-              `${item.turnId ?? ''}:${(item.payload as any).toolCallId ?? ''}`,
-          ),
+        raw.filter((item) => item.method === 'tool.completed').map(toolKey),
       );
       const retained = raw.filter(
         (item) =>
-          item.method !== 'tool.progress' ||
-          !completed.has(
-            `${item.turnId ?? ''}:${(item.payload as any).toolCallId ?? ''}`,
-          ),
+          item.method !== 'tool.progress' || !completed.has(toolKey(item)),
       );
       const events: PersistedRuntimeEvent[] = [];
       let serializedBytes = 0;
@@ -14719,7 +14732,7 @@ export class EventStore {
       const rows =
         oldest === undefined
           ? []
-          : (this.db
+          : this.db
               .prepare(
                 `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
                  FROM orchestration_events
@@ -14734,7 +14747,7 @@ export class EventStore {
                 upperBound,
                 rangeCursor?.afterGlobalSequence ?? 0,
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
-              ) as any[]);
+              );
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const events: PersistedRuntimeEvent[] = [];
       let serializedBytes = 0;
@@ -15103,7 +15116,14 @@ export class EventStore {
            ORDER BY e.global_sequence ASC LIMIT ?`,
           )
           .all(afterGlobalSequence, options.limit);
-    return (rows as any[]).map((row) => ({
+    return (
+      rows as Array<{
+        thread_id: string;
+        global_sequence: number;
+        payload_bytes: number;
+        provenance_bytes: number | null;
+      }>
+    ).map((row) => ({
       threadId: row.thread_id,
       globalSequence: row.global_sequence,
       // This is exactly JSON.stringify({ event, ...(provenance && { provenance }) })
@@ -15364,7 +15384,7 @@ export class EventStore {
          FROM provider_session_state WHERE thread_id = ?`,
       )
       .get(threadId);
-    return row ? mapPersistedSessionRow(row as any) : undefined;
+    return row ? mapPersistedSessionRow(row) : undefined;
   }
 
   /**
@@ -16167,16 +16187,15 @@ export class EventStore {
       createdAt: row.created_at,
     });
     const readAllLineage = (): ConversationSessionLineage[] =>
-      (
-        this.db
-          .prepare(
-            `SELECT conversation_id, session_id, ordinal,
+      this.db
+        .prepare(
+          `SELECT conversation_id, session_id, ordinal,
                     predecessor_session_id, created_at
              FROM orchestration_conversation_sessions
              ORDER BY conversation_id ASC, ordinal ASC, session_id ASC`,
-          )
-          .all() as any[]
-      ).map(read);
+        )
+        .all()
+        .map(read);
     const validateLineageStructure = (
       lineages: readonly ConversationSessionLineage[],
     ): void => {
@@ -16435,15 +16454,14 @@ export class EventStore {
           }
         },
         list: (conversationId) =>
-          (
-            this.db
-              .prepare(
-                `SELECT conversation_id, session_id, ordinal, predecessor_session_id, created_at
+          this.db
+            .prepare(
+              `SELECT conversation_id, session_id, ordinal, predecessor_session_id, created_at
                  FROM orchestration_conversation_sessions
                  WHERE conversation_id = ? ORDER BY ordinal ASC`,
-              )
-              .all(conversationId) as any[]
-          ).map(read),
+            )
+            .all(conversationId)
+            .map(read),
         findBySession: (sessionId) => {
           const row = selectBySession.get(sessionId);
           return row ? read(row) : undefined;
@@ -16627,7 +16645,7 @@ export class EventStore {
     return createConversationHandoffModule({
       persistence: {
         listByConversation: (conversationId) =>
-          (byConversation.all(conversationId) as any[]).map(read),
+          byConversation.all(conversationId).map(read),
         reserve: (input, staged) => {
           const inbox =
             staged &&
@@ -16930,7 +16948,7 @@ export class EventStore {
           return row ? read(row) : undefined;
         },
         listForConversation: (conversationId) =>
-          (byConversation.all(conversationId) as any[]).map(read),
+          byConversation.all(conversationId).map(read),
         update: (id, from, status, at, startCommandId) => {
           const allowed = from.map(() => '?').join(',');
           const result = this.db

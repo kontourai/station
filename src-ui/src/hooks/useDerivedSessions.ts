@@ -268,7 +268,7 @@ function deriveSession(
   const latestPlanArtifact =
     chatState.planArtifact ||
     deriveLatestPlanArtifactFromMessages(
-      allMessages.filter((message) => !message.ephemeral) as any,
+      allMessages.filter((message) => !message.ephemeral),
     );
 
   // Compute isThinking: sending but not actively processing a step

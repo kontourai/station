@@ -375,9 +375,9 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
       if (items.length === 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const current = items.indexOf(
-        document.activeElement as unknown as HTMLElement,
-      );
+      const active = document.activeElement;
+      const current =
+        active instanceof HTMLElement ? items.indexOf(active) : -1;
       const next =
         event.key === 'Home'
           ? 0

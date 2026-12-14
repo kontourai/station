@@ -71,8 +71,8 @@ export function usageReceiptsInWindow(
   receipts: Iterable<UsageReceiptObservation>,
   window: { from: string; to: string },
 ) {
-  const start = Date.parse(window.from + 'T00:00:00.000Z');
-  const end = Date.parse(window.to + 'T23:59:59.999Z');
+  const start = Date.parse(`${window.from}T00:00:00.000Z`);
+  const end = Date.parse(`${window.to}T23:59:59.999Z`);
   const rows = [];
   for (const receipt of receipts) {
     const time = observedTime(receipt);
@@ -83,43 +83,38 @@ export function usageReceiptsInWindow(
     .map((row) => row.receipt);
 }
 
+const groupingFields = {
+  model: 'model',
+  station: 'stationId',
+  conversation: 'conversationId',
+  task: 'taskId',
+  project: 'projectSlug',
+  connection: 'connectionId',
+  modelConnection: 'modelConnectionId',
+  provider: 'provider',
+} as const satisfies Record<
+  Exclude<UsageRollupGroupBy, 'agent' | 'day'>,
+  keyof UsageReceipt
+>;
+
 function keyFor(
   receipt: UsageReceipt,
-  groupBy: UsageRollupFoldInput['groupBy'],
+  groupBy: UsageRollupGroupBy = 'provider',
 ) {
   if (groupBy === 'agent')
     return receipt.agentId
       ? `agent:${JSON.stringify(receipt.agentId)}`
       : 'agent:unattributed';
-  // Rollup windows use Station observation time. Provider-created clocks can
-  // be late, early, or skewed and cannot move a Station-observed receipt into
-  // a different local reporting day.
   const part =
-    groupBy === 'model'
-      ? receipt.model
-      : groupBy === 'station'
-        ? receipt.stationId
-        : groupBy === 'conversation'
-          ? receipt.conversationId
-          : groupBy === 'task'
-            ? receipt.taskId
-            : groupBy === 'project'
-              ? receipt.projectSlug
-              : groupBy === 'day'
-                ? observedDay(receipt)
-                : groupBy === 'connection'
-                  ? receipt.connectionId
-                  : groupBy === 'modelConnection'
-                    ? receipt.modelConnectionId
-                    : receipt.provider;
+    groupBy === 'day' ? observedDay(receipt) : receipt[groupingFields[groupBy]];
   // A connection id is configuration text and may be any word, including
   // `unattributed`; its keys quote the id so a real id never shares the
   // bucket for usage that recorded none.
   if (groupBy === 'connection' || groupBy === 'modelConnection')
     return `${groupBy}:${JSON.stringify(part ?? null)}`;
   if (part === 'unattributed' || part?.startsWith('"'))
-    return (groupBy ?? 'provider') + ':' + JSON.stringify(part);
-  return `${groupBy ?? 'provider'}:${part ?? 'unattributed'}`;
+    return `${groupBy}:${JSON.stringify(part)}`;
+  return `${groupBy}:${part ?? 'unattributed'}`;
 }
 
 function publicReceipt({

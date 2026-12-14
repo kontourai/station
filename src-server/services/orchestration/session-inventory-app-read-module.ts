@@ -124,6 +124,44 @@ function asV1(
     groups: projection.groups.map(asV1Group).filter((group) => group !== null),
   };
 }
+
+function openEnvelope(
+  version: State['version'],
+  projection: AnySessionInventoryProjection,
+) {
+  if (version === STATION_SESSION_INVENTORY_MCP_VERSION) {
+    const projected = asV1(projection);
+    const envelope = buildStationSessionInventoryMcpEnvelope(projected);
+    return envelope && parseStationSessionInventoryMcpEnvelope(envelope)
+      ? { projected, envelope }
+      : null;
+  }
+  if (projection.version !== SESSION_INVENTORY_V2) return null;
+  const envelope = buildStationSessionInventoryMcpV2Envelope(projection);
+  return envelope && parseStationSessionInventoryMcpV2Envelope(envelope)
+    ? { projected: projection, envelope }
+    : null;
+}
+
+function pageEnvelope(
+  version: State['version'],
+  page: AnySessionInventoryGroupPage,
+) {
+  if (version === STATION_SESSION_INVENTORY_MCP_VERSION) {
+    const projected = asV1Page(page);
+    const envelope =
+      projected && buildStationSessionInventoryMcpGroupPageEnvelope(projected);
+    return envelope && parseStationSessionInventoryMcpEnvelope(envelope)
+      ? envelope
+      : null;
+  }
+  if (page.version !== SESSION_INVENTORY_V2) return null;
+  const envelope = buildStationSessionInventoryMcpV2GroupPageEnvelope(page);
+  return envelope && parseStationSessionInventoryMcpV2Envelope(envelope)
+    ? envelope
+    : null;
+}
+
 function asV1Page(
   page: AnySessionInventoryGroupPage,
 ): SessionInventoryGroupPage | null {
@@ -243,6 +281,21 @@ export function createSessionInventoryAppReadModule(input: {
         });
       }
   };
+  function publish(
+    state: State,
+    envelope:
+      | StationSessionInventoryMcpEnvelope
+      | StationSessionInventoryMcpV2Envelope,
+  ): SessionInventoryAppReadOutcome {
+    state.pages += 1;
+    state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
+    return {
+      status: 'available',
+      occurrenceId: state.occurrenceId,
+      data: envelope,
+      continuations: continuations(state),
+    };
+  }
   const renderOpen = async (
     state: State,
     authority: SessionReadAuthority,
@@ -292,30 +345,13 @@ export function createSessionInventoryAppReadModule(input: {
         terminate(state);
         return unavailable();
       }
-      const v1 = state.version === STATION_SESSION_INVENTORY_MCP_VERSION;
-      const projected = v1 ? asV1(second.projection) : second.projection;
-      const envelope =
-        projected.version === SESSION_INVENTORY_V2
-          ? buildStationSessionInventoryMcpV2Envelope(projected)
-          : v1 && buildStationSessionInventoryMcpEnvelope(projected);
-      if (
-        !envelope ||
-        !(v1
-          ? parseStationSessionInventoryMcpEnvelope(envelope)
-          : parseStationSessionInventoryMcpV2Envelope(envelope))
-      ) {
+      const result = openEnvelope(state.version, second.projection);
+      if (!result) {
         terminate(state);
         return unavailable();
       }
-      captureContinuations(state, projected.groups);
-      state.pages += 1;
-      state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
-      return {
-        status: 'available',
-        occurrenceId: state.occurrenceId,
-        data: envelope,
-        continuations: continuations(state),
-      };
+      captureContinuations(state, result.projected.groups);
+      return publish(state, result.envelope);
     } catch {
       terminate(state);
       return unavailable();
@@ -382,17 +418,9 @@ export function createSessionInventoryAppReadModule(input: {
         return unavailable();
       }
       const page = second.page;
-      const v1 = state.version === STATION_SESSION_INVENTORY_MCP_VERSION;
-      const v1Page = v1 ? asV1Page(page) : null;
-      const envelope = v1
-        ? v1Page && buildStationSessionInventoryMcpGroupPageEnvelope(v1Page)
-        : page.version === SESSION_INVENTORY_V2 &&
-          buildStationSessionInventoryMcpV2GroupPageEnvelope(page);
+      const envelope = pageEnvelope(state.version, page);
       if (
         !envelope ||
-        !(v1
-          ? parseStationSessionInventoryMcpEnvelope(envelope)
-          : parseStationSessionInventoryMcpV2Envelope(envelope)) ||
         JSON.stringify(page.scope) !== state.scopeKey ||
         page.group.id !== groupId
       ) {
@@ -406,14 +434,7 @@ export function createSessionInventoryAppReadModule(input: {
           cursor: page.group.continuation,
         });
       }
-      state.pages += 1;
-      state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
-      return {
-        status: 'available',
-        occurrenceId: state.occurrenceId,
-        data: envelope,
-        continuations: continuations(state),
-      };
+      return publish(state, envelope);
     } catch {
       terminate(state);
       return unavailable();

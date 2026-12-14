@@ -41,6 +41,25 @@ interface EnrichedConversation extends Conversation {
   agentIcon?: string;
 }
 
+// Older inventories sometimes stored the first message as the title.
+function conversationTitle(title: unknown): string | undefined {
+  if (typeof title === 'string') return title;
+  if (!Array.isArray(title)) return title ? String(title) : undefined;
+  const message: unknown = title[0];
+  if (!message || typeof message !== 'object' || !('content' in message))
+    return 'Untitled';
+  const content = message.content;
+  if (typeof content === 'string') return content || 'Untitled';
+  const first: unknown = Array.isArray(content) ? content[0] : undefined;
+  return first &&
+    typeof first === 'object' &&
+    'text' in first &&
+    typeof first.text === 'string' &&
+    first.text
+    ? first.text
+    : 'Untitled';
+}
+
 function compareConversationRecency(
   left: Pick<Conversation, 'id' | 'updatedAt'>,
   right: Pick<Conversation, 'id' | 'updatedAt'>,
@@ -118,17 +137,7 @@ export function useSessionManagementViewModel(
         agentContext,
         agentEngine,
         agentIcon: resolvedAgent.icon,
-        // Normalize title — some conversations store message objects instead of strings
-        title:
-          typeof conv.title === 'string'
-            ? conv.title
-            : Array.isArray(conv.title)
-              ? (conv.title as any[])[0]?.content?.[0]?.text ||
-                (conv.title as any[])[0]?.content ||
-                'Untitled'
-              : conv.title
-                ? String(conv.title)
-                : undefined,
+        title: conversationTitle(conv.title),
       });
     }
 

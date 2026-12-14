@@ -1584,7 +1584,6 @@ describe('persistent runner policy', () => {
           const classify = (job.steps as Step[]).find(
             (candidate) => candidate.id === 'classify',
           );
-          // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
           if (classify)
             classify.env = { ...classify.env, GH_TOKEN: '${{ github.token }}' };
         },
