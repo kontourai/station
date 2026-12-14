@@ -150,6 +150,8 @@ describe('workload guidance text', () => {
     });
     expect(text).toContain('4915 MiB plus 256 MiB of swap');
     expect(text).toContain('every command it starts');
+    expect(text).toContain('512 processes and threads');
+    expect(text).toContain('can kill a command or the engine');
     expect(text).toContain('one step at a time');
     expect(text).toContain('workload_status');
   });

@@ -1,0 +1,13 @@
+{
+  "revision": "07e53a248653c769c7217de96baf1f597174f6c9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the keyboard guide and palette entry, tray and SDK references. The first ranked match determines the first visible group and stays selected for Enter. Keyboard and pointer activation of Ask open a draft. Plugin dispatch and shortcut registration are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Verified the keyboard guide and palette entry, tray and SDK references. The first ranked match determines the first visible group and stays selected for Enter. Keyboard and pointer activation of Ask open a draft. Plugin dispatch and shortcut registration are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the keyboard guide and palette entry, tray and SDK references. The first ranked match determines the first visible group and stays selected for Enter. Keyboard and pointer activation of Ask open a draft. Plugin dispatch and shortcut registration are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the keyboard guide and palette entry, tray and SDK references. The first ranked match determines the first visible group and stays selected for Enter. Keyboard and pointer activation of Ask open a draft. Plugin dispatch and shortcut registration are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

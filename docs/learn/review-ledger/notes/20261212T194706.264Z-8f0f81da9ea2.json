@@ -1,0 +1,7 @@
+{
+  "revision": "065c1ea72fc50a1b7033d7cff8c81eb66bfd9848",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the preview-specific command search guidance against the input, result groups and draft command. It does not change the reviewed shortcut registry, device settings persistence or native dispatch contract.","inputs":["docs/guides/keyboard-shortcuts.md"]}
+  ]
+}
