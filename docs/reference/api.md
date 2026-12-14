@@ -4098,6 +4098,14 @@ Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
 
+For legacy provider clients, `POST /api/providers` requires an explicit
+`capabilities` array when creating an Ollama connection. Send `["llm"]` for
+a language model connection. An omitted array returns HTTP 400 with
+`persisted: false`. An explicit empty array saves a provider without model
+capability. For an existing record, an Agent bound to that provider reports
+whether the provider is turned off, has no saved capabilities, or has no
+language model capability.
+
 ### List All Connections
 
 `GET /api/connections` returns `{success: true, data: connections}` with connection

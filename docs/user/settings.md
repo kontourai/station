@@ -73,8 +73,12 @@ and safety settings and the order Station uses for a new chat. Turn on **Preview
 modes** in Feature previews to try an example. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
-rules. Members can use Preview and read the explanations. Only the Station
-Owner can change Station permission or safety settings. With the Autopilot
+rules. With the **Codex browser and device tools** preview on, **Partial**
+means a rule can apply to eligible Station browser or Station Control calls,
+including device calls. The session must offer the tool on the bound channel,
+and the usual Project and tool policy still applies. Members can use Preview
+and read the explanations. Only the Station Owner can change Station permission
+or safety settings. With the Autopilot
 preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
