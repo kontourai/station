@@ -592,7 +592,7 @@ describe('Scroll to bottom', () => {
         onApprove={onApprove}
       />,
     );
-    let result: Promise<boolean>;
+    let result: ReturnType<typeof revealApprovalCard>;
     try {
       const card = container.querySelector<HTMLElement>(
         '[data-approval-id="lazy-request"]',

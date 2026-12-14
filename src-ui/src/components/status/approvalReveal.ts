@@ -18,6 +18,8 @@ export interface RevealApprovalDetail {
 
 export interface RevealApprovalEventDetail extends RevealApprovalDetail {
   mountedCard?: HTMLElement;
+  /** Set by the provider when it opens the sheet for this request. */
+  presentedInSheet?: boolean;
   /** Set by the owning transcript so it can position the control without scrolling its ancestors. */
   positionTarget?: (target: HTMLElement) => void;
 }
@@ -65,39 +67,103 @@ function focusCard(
       'button.button--primary:not(:disabled)',
     ) ?? decisions?.querySelector<HTMLButtonElement>('button:not(:disabled)');
   const target = sheetTrigger ?? decisionButton;
-  if (!target) return false;
+  if (
+    !target &&
+    !reveal.presentedInSheet &&
+    !card.querySelector('[data-approval-controls="omitted"]')
+  )
+    return false;
 
-  if (reveal.positionTarget) reveal.positionTarget(target);
+  if (reveal.positionTarget) reveal.positionTarget(target ?? card);
   else card.scrollIntoView?.({ block: 'nearest' });
 
-  if (sheetTrigger) sheetTrigger.click();
-  else target.focus({ preventScroll: true });
+  if (!reveal.presentedInSheet) {
+    if (sheetTrigger) sheetTrigger.click();
+    else target?.focus({ preventScroll: true });
+  }
   return true;
 }
 
+let activeReveal: AbortController | undefined;
+
 async function waitForApprovalControls(
   root: ParentNode,
-  reveal: RevealApprovalEventDetail,
-): Promise<boolean> {
-  // Allow for Suspense to commit before the transcript releases its pinned row.
+  detail: RevealApprovalDetail,
+  mountedCard: HTMLElement | undefined,
+  ownerSignal?: AbortSignal,
+): Promise<boolean | undefined> {
+  if (ownerSignal?.aborted) return;
+  activeReveal?.abort();
+  const controller = new AbortController();
+  activeReveal = controller;
+  const cancel = () => controller.abort();
+  ownerSignal?.addEventListener('abort', cancel, { once: true });
   const deadline = performance.now() + 450;
-  do {
-    const card = cardFor(root, reveal);
-    if (card && isRendered(card) && focusCard(card, reveal)) return true;
-    await new Promise((resolve) => setTimeout(resolve, 16));
-  } while (performance.now() < deadline);
-  return false;
+  try {
+    const reveal = requestReveal(detail, mountedCard);
+    return await new Promise<boolean | undefined>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = () => {
+        clearTimeout(timer);
+        document.removeEventListener('focusin', cancel);
+        controller.signal.removeEventListener('abort', abort);
+      };
+      const abort = () => {
+        stop();
+        resolve(undefined);
+      };
+      const check = () => {
+        // Focusing a decision or opening a sheet can itself move focus.
+        document.removeEventListener('focusin', cancel);
+        try {
+          if (mountedCard && !mountedCard.isConnected) return abort();
+          const card = cardFor(root, reveal);
+          if (
+            (card && isRendered(card) && focusCard(card, reveal)) ||
+            reveal.presentedInSheet
+          ) {
+            stop();
+            resolve(true);
+            return;
+          }
+          const remaining = deadline - performance.now();
+          if (remaining <= 0) {
+            stop();
+            resolve(false);
+            return;
+          }
+          document.addEventListener('focusin', cancel);
+          timer = setTimeout(check, Math.min(16, remaining));
+        } catch (error) {
+          stop();
+          reject(error);
+        }
+      };
+      if (controller.signal.aborted) return abort();
+      controller.signal.addEventListener('abort', abort, { once: true });
+      check();
+    });
+  } finally {
+    ownerSignal?.removeEventListener('abort', cancel);
+    if (activeReveal === controller) activeReveal = undefined;
+  }
 }
 
-/** Bring the request's row into view and activate its decision controls. */
+/**
+ * Bring the request into view. False permits queue fallback; undefined means
+ * the reveal was interrupted.
+ */
 export function revealApprovalCard(
   detail: RevealApprovalDetail,
   root: ParentNode = document,
-): Promise<boolean> {
+  signal?: AbortSignal,
+): Promise<boolean | undefined> {
   const present = cardFor(root, detail);
   return waitForApprovalControls(
     root,
-    requestReveal(detail, present && isRendered(present) ? present : undefined),
+    detail,
+    present && isRendered(present) ? present : undefined,
+    signal,
   );
 }
 
@@ -140,10 +206,14 @@ export function getApprovalClaims(): ReadonlySet<string> {
 export function focusRenderedApprovalCard(
   detail: RevealApprovalDetail,
   root: ParentNode = document,
-): Promise<boolean> | undefined {
+  signal?: AbortSignal,
+): Promise<boolean | undefined> | undefined {
   const card = cardFor(root, detail);
-  if (!card || !isRendered(card)) return;
-  return waitForApprovalControls(root, requestReveal(detail, card));
+  if (!card || !isRendered(card)) {
+    activeReveal?.abort();
+    return;
+  }
+  return waitForApprovalControls(root, detail, card, signal);
 }
 
 /** Ask the app-wide approval queue to open, listing every request. */

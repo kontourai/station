@@ -37,6 +37,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalDetail,
+  type RevealApprovalEventDetail,
 } from '../status/approvalReveal';
 import {
   ApprovalSheetContext,
@@ -243,8 +244,9 @@ export function ApprovalSheetProvider({
   );
   useEffect(() => {
     const reveal = (event: Event) => {
-      const detail = (event as CustomEvent<RevealApprovalDetail>).detail;
-      if (detail?.requestId) show(detail);
+      const detail = (event as CustomEvent<RevealApprovalEventDetail>).detail;
+      if (detail?.requestId && !detail.presentedInSheet && show(detail))
+        detail.presentedInSheet = true;
     };
     window.addEventListener(REVEAL_APPROVAL_EVENT, reveal);
     return () => window.removeEventListener(REVEAL_APPROVAL_EVENT, reveal);

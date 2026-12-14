@@ -398,7 +398,7 @@ export default function ToolApprovalControls({
       first.threadId !== request.threadId ||
       first.requestEventId !== request.requestEventId
     )
-      return null;
+      return <span hidden data-approval-controls="omitted" />;
     return (
       <div className="approval-review-card">
         {marker}
