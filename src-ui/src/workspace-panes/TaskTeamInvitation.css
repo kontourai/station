@@ -30,5 +30,5 @@
   white-space: pre-wrap;
   padding: var(--k-space-3);
   border-radius: var(--k-radius-sm);
-  background: var(--k-surface);
+  background: var(--k-bg);
 }
