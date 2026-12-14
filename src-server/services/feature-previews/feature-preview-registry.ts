@@ -131,7 +131,7 @@ export class FeaturePreviewRegistry {
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:
-        'Review Project members before sharing a Task and see member names and presence in shared Task rooms.',
+        'Review a Task’s audience before sharing, see who’s in the room and open Agent profiles from answers.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',

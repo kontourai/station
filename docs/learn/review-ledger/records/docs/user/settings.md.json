@@ -204,7 +204,13 @@
 
     "src-ui/src/views/settings/AccountSharingSection.tsx",
 
-    "src-ui/src/views/settings/AccountSignInMethods.tsx"
+    "src-ui/src/views/settings/AccountSignInMethods.tsx",
+
+    "src-ui/src/components/room/RoomAgentProfile.tsx",
+
+    "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
+
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx"
   ],
 
   "checks": [
