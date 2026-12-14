@@ -20,6 +20,7 @@ import { MeetingActions } from './MeetingActions';
 import { MeetingAssistant } from './MeetingAssistant';
 import { useMeetingPreferences } from './preferences';
 import { RootPicker } from './RootPicker';
+import { supportsSpeech } from './recording';
 import { ErrorState } from './state';
 
 interface Notice {
@@ -94,10 +95,15 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
   const saveMutation = useMutation({
     retry: false,
     mutationFn: async (request: CaptureRequest) => {
-      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+      const input = {
         ...buildRawRecordInput(request.transcript),
         expectedRegistrationId: request.registrationId,
-      });
+      };
+      const record = await createKnowledgeRecord(
+        apiBase,
+        request.rootId,
+        input,
+      );
       return record.id;
     },
     onSuccess: (id, request) => {
@@ -127,10 +133,15 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
         request.transcript,
         request.template,
       );
-      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+      const input = {
         ...buildCompiledRecordInput(request.rawRecordId, result),
         expectedRegistrationId: request.registrationId,
-      });
+      };
+      const record = await createKnowledgeRecord(
+        apiBase,
+        request.rootId,
+        input,
+      );
       return { id: record.id, result };
     },
     onSuccess: ({ id, result }, request) => {
@@ -152,7 +163,11 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
 
   const handleRootChange = useCallback(
     (newRootId: string, root: KnowledgeStoreRoot) => {
-      setRegistrationId(root.registrationId);
+      setRegistrationId(
+        'registrationId' in root && typeof root.registrationId === 'string'
+          ? root.registrationId
+          : undefined,
+      );
       draftRevision.current += 1;
       setRootId(newRootId);
       setRawRecordId(null);
@@ -201,7 +216,9 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
       </div>
 
       {assistant &&
-        (enabled('local-speech') ? (
+        (!supportsSpeech ? (
+          <p>Update Station for audio recording and transcription.</p>
+        ) : enabled('local-speech') ? (
           <MeetingAssistant
             apiBase={apiBase}
             prepareAutomaticSave={

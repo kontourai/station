@@ -1,4 +1,12 @@
-import { transcribeAudio } from '@kontourai/station-sdk/client';
+import * as client from '@kontourai/station-sdk/client';
+
+// The SDK comes from the running Station. A standalone build can resolve
+// older declarations, so check the host export before requesting devices.
+const transcribeAudio =
+  'transcribeAudio' in client && typeof client.transcribeAudio === 'function'
+    ? client.transcribeAudio
+    : undefined;
+export const supportsSpeech = !!transcribeAudio;
 
 export interface Clip {
   source: string;
@@ -21,6 +29,7 @@ export async function recognize(
   clip: Clip,
   signal: AbortSignal,
 ): Promise<Line[]> {
+  if (!transcribeAudio) throw new Error('Update Station to use Local speech.');
   const result = await transcribeAudio(apiBase, clip.audio, { signal });
   if (result.status === 'failed') throw new Error(result.message);
   if (result.status === 'unavailable') {
@@ -30,13 +39,12 @@ export async function recognize(
         : `Local speech is unavailable on ${result.platform}.`,
     );
   }
-  return result.segments
-    .filter((s) => s.text.trim())
-    .map((s) => ({
-      clip,
-      start: s.startMs,
-      text: s.text.trim(),
-    }));
+  const lines: Line[] = [];
+  for (const segment of result.segments) {
+    const text = segment.text.trim();
+    if (text) lines.push({ clip, start: segment.startMs, text });
+  }
+  return lines;
 }
 
 export interface Recording {

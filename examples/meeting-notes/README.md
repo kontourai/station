@@ -44,7 +44,9 @@ copy with those IDs can collide with an existing install. The host supplies
 the SDK at runtime. Audio needs a host exposing
 `@kontourai/station-sdk/client`’s `transcribeAudio` and automatic saving needs
 registered Knowledge root IDs. The npm SDK 0.8.0 declarations lack these
-APIs. Installing an npm library alone cannot upgrade the host. The optional
+APIs. Capture checks the host at runtime, hides audio controls without the
+speech client, and requires a registration ID for automatic saving. Installing
+an npm library alone cannot upgrade the host. The optional
 [build script](build.ts) uses the public Station shared builder. The repository
 commands and relative links to Station documentation below are for contributors.
 
