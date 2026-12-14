@@ -116,6 +116,7 @@ import {
 import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
+import { RoomStandbySetup } from './RoomStandbySetup';
 
 export interface ProjectRoomProps {
   slug: string;
@@ -621,6 +622,7 @@ function ProjectRoomSession({
   const section = useRef<HTMLElement>(null);
   const compact = useIsMobile();
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
+  const [standbyReserved, setStandbyReserved] = useState(false);
   const channels = useProjectRoomChannels(requestScope, slug, projectId);
   // #5063: `#general` (the default channel) has the Project's coordinator.
   const coordinatorOn = useRoomCoordinatorEnabled(channelId === undefined);
@@ -1286,28 +1288,43 @@ function ProjectRoomSession({
         <Button onClick={room.recover}>Check access</Button>
       </section>
     );
-  if (room.unprovisioned)
+  // A refresh after takeover clears the original 404 while the room loads.
+  const unopened =
+    room.unprovisioned || (standbyReserved && room.discovery.isPending);
+  const standbySetup = variant === 'full' && (
+    <RoomStandbySetup
+      requestScope={requestScope}
+      slug={slug}
+      projectId={projectId}
+      empty={unopened}
+      onReservedChange={setStandbyReserved}
+    />
+  );
+  if (unopened)
     return (
       <section className={roomClass} aria-label="Project room">
         {channelHeader()}
-        {room.initialize.isError && (
+        {standbySetup}
+        {!standbyReserved && room.initialize.isError && (
           <p role="alert">
             Opening was not confirmed. Check access, then try again.
           </p>
         )}
-        <Empty
-          variant="compact"
-          label="The room has not been opened yet."
-          action={
-            <Button
-              pending={room.initialize.isPending}
-              pendingLabel="Open room"
-              onClick={() => room.initialize.mutate()}
-            >
-              Open room
-            </Button>
-          }
-        />
+        {!standbyReserved && (
+          <Empty
+            variant="compact"
+            label="The room has not been opened yet."
+            action={
+              <Button
+                pending={room.initialize.isPending}
+                pendingLabel="Open room"
+                onClick={() => room.initialize.mutate()}
+              >
+                Open room
+              </Button>
+            }
+          />
+        )}
       </section>
     );
   // The Project is not on this Station (#4855): not an outage, so no retry.
@@ -1985,6 +2002,7 @@ function ProjectRoomSession({
           )}
         </header>
       )}
+      {standbySetup}
       {followControl}
       {room.streamError && (
         <p role="status" className="project-room__notice">

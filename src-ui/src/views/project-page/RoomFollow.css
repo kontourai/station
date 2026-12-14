@@ -1,0 +1,60 @@
+.room-follow {
+  flex: none;
+  container-type: inline-size;
+  padding: var(--k-space-2) var(--k-space-4);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  background: var(--k-panel);
+}
+
+.room-follow__route,
+.room-follow__actions,
+.room-follow__switch {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.room-follow__route bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.room-follow__route > [aria-hidden] {
+  color: var(--k-action);
+}
+
+.room-follow .status-summary__action {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.room-follow__actions {
+  flex-wrap: wrap;
+  font-size: var(--k-text-sm);
+}
+
+.room-follow__switch {
+  cursor: pointer;
+  min-height: var(--k-space-5);
+}
+
+@container (max-width: 32rem) {
+  .room-follow .status-summary__identity {
+    flex-basis: 8rem;
+  }
+
+  .room-follow .status-summary__action {
+    flex-basis: 100%;
+  }
+
+  .room-follow__actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 40rem), (pointer: coarse) {
+  .room-follow__switch {
+    min-height: 44px;
+  }
+}
