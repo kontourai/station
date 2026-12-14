@@ -686,16 +686,17 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, choose **Agent** in
-**Run settings** and select that Station; the dialog becomes **Continue
-elsewhere**. Pick its engine and
-one of its Projects, then **Continue on <Station>**. A new chat opens there,
-and its Agent gets this chat's messages as context. The new chat shows messages
-from the handoff on; this chat keeps the earlier ones. Its first message is your
-draft or a short catch-up request. Files are not copied: the picker lists uncommitted changes and unpushed
-commits that stay on this machine, so commit and push first if you need them.
-The original chat stays here. If Station can't confirm the move, **Retry
-safely** reuses the same request and never creates a second chat. A Station
+To continue an existing chat on a paired Station, wait for its reply and
+any queued messages to finish. Choose **Agent** in **Run settings** and select
+the other Station. In **Continue elsewhere**, pick an engine and Project,
+then choose **Continue on <Station>**. If the chat changes during the check,
+review the latest reply and try again.
+
+The new chat starts with a text copy of recent messages. Its first request
+is your draft or a short catch-up request. The original chat, files and
+provider credentials stay here. The picker lists uncommitted changes and
+unpushed commits. Commit and push first if you need them on the other machine.
+If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
 you added with a device sign-in can't take a chat: pair it as a Station from
 the Station menu first.
 
@@ -1129,9 +1130,14 @@ is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
 
-Escape, Back, or opening another chat closes the draft; collapsing the dock
-keeps it. On a phone the draft opens full screen; closing it, or starting the
-chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
+On a computer, an empty chat pane opens straight to **New chat**. In a
+full-screen layout such as Coding, Escape keeps that starting draft in place.
+In the dock, Escape folds the empty dock back to its toolbar.
+
+If you opened a draft yourself, Escape or Back closes it. Opening another
+chat leaves the draft, and collapsing the dock keeps it. On a phone the
+draft opens full screen. Closing it restores the previous dock size.
+Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
@@ -1337,12 +1343,22 @@ ordinary composer, assign files to the named roles when shown, and send
 explicitly to start. Stations that expose inventory without execution support
 show previews and refuse starts.
 
-Guided mode keeps the preparation or recorded stage above the conversation.
+Guided mode keeps preparation above the conversation. After starting, select
+the skill title to see its inputs, expected outputs, history and stage actions.
 Alongside chat places it beside the conversation on wide screens and above it
 on phones. Chat mode keeps the same conversation with a compact skill header.
 Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
+
+With **Adaptive skill questions** enabled in Settings → Advanced → Feature
+previews, Guided and Alongside chat show eligible questions one at a time.
+On a phone, choose **Answer** to open the question. For a group, **Next**
+checks the current answer. **Back** lets you change it. **Review** shows
+the whole editable group. Only **Send** sends the answers. A single question
+needs no review step. Switch to Chat for the full form without losing your
+draft. Private questions and tool requests keep their usual controls.
+If the Agent asks in plain text, reply in chat.
 
 The prepared selection, scalar inputs and inert composer file-role choices
 persist with the selected Station's scoped chat draft. Reload restores a bounded
@@ -2259,11 +2275,15 @@ request version, once. A review request with recorded evidence offers
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

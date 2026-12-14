@@ -37,8 +37,9 @@ replace those checks.
 Open a Browser pane for the Project and choose a session or open a URL. The
 [pane](../../src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx) provides
 tabs, back/forward/reload, the address bar and the driver chip; viewport
-presets, the session list and Browser settings are in **⋯**. Shared local
-servers and the Agent JavaScript permission are in **Settings → Advanced →
+presets, the session list and Browser settings are in **⋯**. Screenshots,
+annotation and recording are in **Capture** beside the address bar. Shared
+local servers and the Agent JavaScript permission are in **Settings → Advanced →
 Browser & devices**. A phone viewport preset
 emulates a browser viewport; it is not an iOS/Android device or app test.
 The viewport, page zoom and appearance belong to the session, so a change
@@ -458,25 +459,34 @@ pointer. Changing zoom during capture refuses the annotation. Opening annotation
 can be made. Select is refused if the page scrolls away from the captured viewport. Attach sends an image and a JSON description to the active chat's
 composer. A selected element supplies its target PNG crop; marks also include
 the viewport screenshot captured on opening. Marks are described in JSON, not
-burned into the image. The files must be supported by the conversation's engine. The
-description and image can expose page content; attaching is an explicit share.
+burned into the image. The conversation must accept images. File-capable engines
+receive the JSON attachment. For image-only engines, the same parsed JSON is
+indented as labeled, untrusted data in the current draft, with reserved event
+markers escaped as JSON data. The combined draft must fit its 20,000-character
+saved-draft limit; refusal adds neither images nor text. Intake commits against
+current chat, authority and capabilities, preserving intervening typing. It never
+sends the draft. Cancelling before commit adds nothing; after commit, uploads
+belong to the draft under the original Station authority. A failed upload retains
+the draft and attachment for explicit retry. The description and image can
+expose page content; attaching is an explicit share.
 The picker redacts URL credentials, queries and fragments in URL-bearing attributes and known secret patterns in `data-*` values. This is a
 bounded heuristic, not a guarantee that an image or excerpt contains no secrets.
 
-**Screenshot** (in **⋯**) captures the page's viewport as PNG (JPEG over
+**Capture → Screenshot** captures the page's viewport as PNG (JPEG over
 16 MiB, refused beyond that) with view standing, one capture at a time per
 session (a second request joins the one in flight), and offers **Save image**
 and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
-artifacts enabled, **Attach to chat** adds it to the active composer.
+artifacts enabled, **Attach to chat** adds it and its provenance through the same
+intake path.
 
-With **Browser artifacts** enabled, **⋯ → Capture → Record** starts a
+With **Browser artifacts** enabled, **Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
 clip is limited to 16 MiB. Human and Task Browser recording share a limit of four active recordings, with at most two for one owner; completed clips do not occupy those slots. FFmpeg must already be available through Station's
 media-tools resolver. A missing tool refuses the recording; downloading one
 requires the operator's separate consent. The clip may contain sensitive page
-content. **Attach frames to chat** stages four time-sampled JPEGs and a provenance JSON file in the active conversation. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
+content. **Attach frames to chat** stages four time-sampled JPEGs with provenance through the same intake path. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
 
 The server rechecks Browser view authority, preview state and session generation
 periodically while capturing, on stop and before returning a clip. Navigation can continue while the Browser generation remains the same. Closing the Browser surface or
@@ -600,6 +610,18 @@ behavior and platform receipts exist.
 
 ### Browser experience preview
 
+The preview also enables Device commands and visible agent action feedback.
+Accepted taps and swipes use the same shown-pixel viewport as device input,
+including rotation. Keyboard and app actions use brief status messages with no
+typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
+status message proves the target app applied it. Geometry expires after 700 ms;
+status messages expire after 2.5 seconds and do not replay after reconnection.
+The frame query `agentActions=2` requests both bounded streams (twelve events
+each). Version 1 remains geometry-only for older viewers. New viewers fall back
+to version 1 on a typed refusal of the newer action query; other failures keep
+their normal denied, unavailable or reconnecting behavior. Turning the preview
+off suppresses both streams. Reduced motion disables the tap animation.
+
 Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
 A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
@@ -642,7 +664,14 @@ and narrow provider permissions. No automatic key renewal is provided.
 
 The daily allowance is a per-connection limit on requested minutes, reset at
 UTC midnight. It includes early returns and attempted starts. It cannot cap
-a provider invoice. A reservation lasts 5–60 minutes. The queue expires
+a provider invoice. **Usage** shows the balance and requests for each saved
+connection. Station records today's minutes by Project ID with the reservation
+and displays current slugs. Only the operator in **This Station** can see
+other Projects by name. **Other usage** includes minutes from outside the
+selected Project, removed Projects and requests made before tracking began.
+Removing the connection also removes its counters.
+
+A reservation lasts 5–60 minutes. The queue expires
 after an hour. Local devices are created with empty storage. Cleanup
 targets only the generated device, never the source or a physical phone.
 
@@ -1004,7 +1033,7 @@ The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
 With **Device developer loop** and **Walkthroughs** enabled, use **Record to
-Task** (**⋯ → Record**) in the Device pane to select a Task and start a clip.
+Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
 frame currently refuses the recording. If no fresh image arrives, the clip uses

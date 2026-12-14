@@ -23,7 +23,7 @@ import {
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
-import { useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -150,6 +150,16 @@ function accessLabel(device: PairedDevice, scope: string): string {
     : describeDeviceScope(scope);
 }
 
+const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
+  'read-only': 'View shared work without replying.',
+  [COLLABORATOR_MANAGEMENT_CHOICE]:
+    'Allow replies and other actions in every shared Project where the role permits them.',
+  delegation:
+    'Allow Project actions and keep extra permissions, without terminal access.',
+  standard:
+    'Adds terminal permission. Guest accounts still can’t open a terminal.',
+};
+
 function AccessEditor({
   device,
   capNote,
@@ -157,8 +167,10 @@ function AccessEditor({
   error,
   onSave,
   onRemove,
+  onCancel,
 }: {
   device: PairedDevice;
+  onCancel: () => void;
   /** The person's role capping this device, when it does. */
   capNote: string | null;
   busy: boolean;
@@ -166,6 +178,14 @@ function AccessEditor({
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRemove: () => void;
 }) {
+  const optionsRef = useRef<HTMLFieldSetElement>(null);
+  useLayoutEffect(() => {
+    const options = optionsRef.current;
+    const selected = options?.querySelector<HTMLInputElement>('input:checked');
+    (
+      selected ?? options?.querySelector<HTMLInputElement>('input:enabled')
+    )?.focus();
+  }, []);
   const accountBound = describeDeviceAccountBinding(device) !== null;
   const [openedScope] = useState(device.scope);
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
@@ -194,6 +214,7 @@ function AccessEditor({
         </p>
       ) : null}
       <fieldset
+        ref={optionsRef}
         className="station-access-editor__options"
         disabled={busy}
         aria-label={`Access for ${device.name}`}
@@ -218,8 +239,8 @@ function AccessEditor({
                 <span className="station-access-option__detail">
                   {needsAccount
                     ? 'Only for a browser signed in to an account.'
-                    : accountBound && option.choice === 'standard'
-                      ? 'Adds a terminal permission. Guest access still depends on separate checks.'
+                    : accountBound
+                      ? (GUEST_ACCESS_DETAILS[option.choice] ?? option.detail)
                       : option.detail}
                 </span>
               </span>
@@ -234,7 +255,6 @@ function AccessEditor({
       ) : null}
       <div className="station-access-editor__actions">
         <Button
-          size="sm"
           variant="danger"
           disabled={busy}
           onClick={onRemove}
@@ -242,14 +262,23 @@ function AccessEditor({
         >
           {PAIRING_LABELS.removeDevice}
         </Button>
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={busy || unchanged}
-          onClick={() => onSave(tokens, openedScope)}
-        >
-          Save access
-        </Button>
+        <div className="station-access-editor__decision">
+          <Button
+            disabled={busy}
+            aria-label="Cancel access change"
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            aria-label="Save access"
+            disabled={busy || unchanged}
+            onClick={() => onSave(tokens, openedScope)}
+          >
+            Save
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -360,10 +389,19 @@ function DeviceEntry({
     />
   );
   const accessText = accessLabel(device, effective ?? device.scope);
-  const changeAccess = (
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!editing && returnFocus.current) {
+      trigger.current?.focus();
+      returnFocus.current = false;
+    }
+  }, [editing]);
+  const changeAccess = !editing && (
     <Button
-      size="sm"
+      ref={trigger}
       variant="ghost"
+      tone="link"
       aria-expanded={editing}
       aria-label={`Change access for ${device.name}`}
       disabled={busy}
@@ -379,6 +417,10 @@ function DeviceEntry({
       busy={busy}
       error={editorProblem}
       onSave={onSave}
+      onCancel={() => {
+        returnFocus.current = true;
+        onToggleEdit();
+      }}
       onRemove={onRemove}
     />
   ) : null;
@@ -422,7 +464,9 @@ function DeviceEntry({
           <p className="station-devices__note">{capNote}</p>
         ) : null}
         {problemNote}
-        <div className="station-device-card__action">{changeAccess}</div>
+        {changeAccess && (
+          <div className="station-device-card__action">{changeAccess}</div>
+        )}
         {editor}
       </li>
     );

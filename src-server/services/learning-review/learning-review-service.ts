@@ -42,13 +42,12 @@ export interface LearningProposalSource {
 }
 
 function requirePreparedSource(
-  selection: LearningReviewSourceSelection,
   expected: LearningReviewRevisionRef | undefined,
   source: LearningProposalSource,
 ) {
-  if (!expected && selection.kind !== 'rated-feedback') return;
   if (
     !expected ||
+    source.supporting.length !== 1 ||
     !source.supporting.some(
       (reference) =>
         reference.authority === expected.authority &&
@@ -464,8 +463,10 @@ export class LearningReviewService {
       source.scope.kind !== scope.kind ||
       source.scope.id !== scope.id
     )
-      throw new Error('Learning source unavailable');
-    requirePreparedSource(input.source, input.expectedSourceRef, source);
+      throw Object.assign(new Error('Learning source unavailable'), {
+        code: 'restricted',
+      });
+    requirePreparedSource(input.expectedSourceRef, source);
     const receipt = await this.owner.apply({
       intentId: input.intentId,
       learningId: input.learningId,
@@ -508,7 +509,8 @@ export class LearningReviewService {
         source.supporting.length !== 1
       )
         throw new Error('Effect source unavailable');
-      requirePreparedSource(input.source, input.expectedSourceRef, source);
+      if (input.source.kind === 'rated-feedback' || input.expectedSourceRef)
+        requirePreparedSource(input.expectedSourceRef, source);
       receipt = await this.owner.apply({
         intentId: input.intentId,
         expectedRevision: input.expectedRevision,

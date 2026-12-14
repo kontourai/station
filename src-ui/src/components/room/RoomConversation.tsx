@@ -44,6 +44,7 @@ export interface RoomConversationRow {
     readonly id: string;
     readonly label: string;
     readonly agent: boolean;
+    readonly avatar?: ReactNode;
   };
   /** ISO timestamp. */
   readonly at?: string;
@@ -311,10 +312,12 @@ function Row({
           {stacked ? (
             <RowTime at={row.at} gutter />
           ) : (
-            <RoomAvatar
-              name={row.author?.label ?? '?'}
-              agent={row.author?.agent}
-            />
+            (row.author?.avatar ?? (
+              <RoomAvatar
+                name={row.author?.label ?? '?'}
+                agent={row.author?.agent}
+              />
+            ))
           )}
         </div>
         <div className="room-row__main">

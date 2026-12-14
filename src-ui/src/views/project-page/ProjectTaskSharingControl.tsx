@@ -3,6 +3,8 @@ import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
   ProjectSharedTaskSummary,
+  ProjectTaskShareExpectation,
+  ProjectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
 import {
   StationHttpError,
@@ -21,9 +23,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
+import {
+  CopyGlyph,
+  LockGlyph,
+  PeopleGlyph,
+} from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -32,18 +41,17 @@ import {
   AccessSection,
   SharingAddressAction,
 } from '../project-settings/AccessSection';
+import type { TaskAudienceProps } from './TaskAudienceDialog';
 
-export function ProjectTaskSharingControl({
-  slug,
-  projectId,
-  task,
-  compact = false,
-}: {
+interface SharingProps {
   slug: string;
   compact?: boolean;
   projectId?: string;
-  task: { id: string; createdAt: string };
-}) {
+  task: { id: string; createdAt: string; title: string };
+}
+
+export function ProjectTaskSharingControl(props: SharingProps) {
+  const { slug, projectId, task } = props;
   const authority = useHostRequestAuthorityScope();
   const identity = [
     authority?.apiBase ?? 'unavailable',
@@ -55,12 +63,9 @@ export function ProjectTaskSharingControl({
   ].join('\u0000');
   return (
     <ProjectTaskSharingControlInner
+      {...props}
       key={identity}
       authority={authority}
-      slug={slug}
-      projectId={projectId}
-      task={task}
-      compact={compact}
     />
   );
 }
@@ -70,16 +75,13 @@ function ProjectTaskSharingControlInner({
   slug,
   projectId,
   task,
-  compact,
-}: {
+  compact = false,
+}: SharingProps & {
   authority: ReturnType<typeof useHostRequestAuthorityScope>;
-  compact: boolean;
-  slug: string;
-  projectId?: string;
-  task: { id: string; createdAt: string };
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
+  const reviewAudience = useSurfaceVisibilityFlags().has('task-collaboration');
   const sharingTrigger = useRef<HTMLButtonElement>(null);
   const [reviewing, setReviewing] = useState(false);
   const [invitingShare, setInvitingShare] = useState<string>();
@@ -107,11 +109,14 @@ function ProjectTaskSharingControlInner({
     },
   });
   const mutation = useMutation({
+    // A confirmation must not turn into a queued share after reconnect.
+    networkMode: 'always',
+    retry: false,
     mutationFn: async (input: {
       authority: NonNullable<typeof authority>;
       slug: string;
       queryKey: typeof key;
-      expected: ProjectSharedTaskPublicationExpectation;
+      expected: ProjectTaskShareExpectation;
       shareId?: string;
     }) =>
       input.shareId
@@ -154,15 +159,18 @@ function ProjectTaskSharingControlInner({
       query.error.status === 404,
   );
   const setup = useProjectSharingEnablement(slug, authority, checkSetup);
-  function surface(trigger: string, body: ReactNode) {
+  function surface(trigger: string, body: ReactNode, description?: string) {
     if (!compact) return body;
     return (
       <>
         <Button
           ref={sharingTrigger}
           aria-haspopup="dialog"
+          aria-description={description}
           onClick={() => setReviewing(true)}
         >
+          {publication?.kind === 'unshared' && <LockGlyph />}
+          {publication?.kind === 'shared' && <PeopleGlyph />}
           {trigger}
         </Button>
         {reviewing && (
@@ -251,14 +259,14 @@ function ProjectTaskSharingControlInner({
   const capturedAuthority = authority;
   const capturedPublication = publication;
 
-  async function change() {
+  async function change(review?: ProjectTaskShareReview) {
     setNotice(undefined);
     try {
       await mutation.mutateAsync({
         authority: { ...capturedAuthority },
         slug,
         queryKey: key,
-        expected: structuredClone(expected),
+        expected: structuredClone(review ? { ...expected, review } : expected),
         ...(capturedPublication.kind === 'shared'
           ? { shareId: capturedPublication.publication.shareId }
           : {}),
@@ -268,11 +276,24 @@ function ProjectTaskSharingControlInner({
       );
     } catch (cause) {
       setNotice(
-        `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
+        review
+          ? 'Couldn’t confirm sharing. Check the Task and review the audience again before retrying.'
+          : `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
       );
     }
   }
 
+  const invite = publication.kind === 'shared' && (
+    <Button
+      variant="primary"
+      onClick={() => {
+        setReviewing(false);
+        setInvitingShare(publication.publication.shareId);
+      }}
+    >
+      <PeopleGlyph /> Invite
+    </Button>
+  );
   const content = (
     <div className="task-sharing" aria-live="polite">
       <div className="task-sharing__scope">
@@ -293,43 +314,49 @@ function ProjectTaskSharingControlInner({
           </p>
         </details>
       </div>
-      {publication.kind === 'shared' && (
-        <>
-          {compact && (
-            <MemberLink
-              key={publication.publication.shareId}
-              publication={publication.publication}
-            />
-          )}
-          <Button
-            variant="primary"
-            onClick={() => {
-              setReviewing(false);
-              setInvitingShare(publication.publication.shareId);
-            }}
-          >
-            <PeopleGlyph /> Invite a teammate
-          </Button>
-        </>
-      )}
+      {publication.kind === 'shared' &&
+        (compact ? (
+          <MemberLink
+            key={publication.publication.shareId}
+            publication={publication.publication}
+            invite={invite}
+          />
+        ) : (
+          invite
+        ))}
       {shared && (
         <p className="task-sharing__removal">
-          Revoking stops access to this Task. Project membership stays the same.
+          Revoking hides this Task. Project membership stays the same.
         </p>
       )}
-      <Button
-        variant={shared ? 'secondary' : 'primary'}
-        pending={mutation.isPending}
-        onClick={() => void change()}
-      >
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
+      {!shared && reviewAudience ? (
+        <ReviewTaskAudience
+          key={JSON.stringify([expected.project, task.title])}
+          authority={authority}
+          expected={expected}
+          title={task.title}
+          pending={mutation.isPending}
+          publish={change}
+        />
+      ) : (
+        <Button
+          variant={shared ? 'danger' : 'primary'}
+          pending={mutation.isPending}
+          onClick={() => void change()}
+        >
+          {shared ? 'Revoke sharing' : 'Share Task'}
+        </Button>
+      )}
       {notice ? <p>{notice}</p> : null}
     </div>
   );
   return (
     <>
-      {surface(shared ? 'Shared with Project' : 'Share · Private', content)}
+      {surface(
+        shared ? 'Shared' : 'Share',
+        content,
+        shared ? 'Shared with Project viewers' : 'Private Task',
+      )}
       {publication.kind === 'shared' &&
         invitingShare === publication.publication.shareId && (
           <Dialog
@@ -355,14 +382,16 @@ function ProjectTaskSharingControlInner({
 // never request an administration view just to construct a link.
 function MemberLink({
   publication,
+  invite,
 }: {
   publication: ProjectSharedTaskSummary;
+  invite: ReactNode;
 }) {
   const authority = useHostRequestAuthorityScope();
   const { project, shareId } = publication;
   const { query } = useProjectAccess(project.localProjectSlug, authority);
   const [copied, setCopied] = useState<{ href: string; ok: boolean }>();
-  if (!authority?.isCurrent() || !query.isSuccess) return null;
+  if (!authority?.isCurrent() || !query.isSuccess) return invite;
   const { scope, invitationOrigin } = query.data;
   if (
     !invitationOrigin ||
@@ -372,13 +401,13 @@ function MemberLink({
     scope.localProjectSlug !== project.localProjectSlug ||
     scope.portableProjectId !== project.portableProjectId
   )
-    return null;
+    return invite;
   const url = new URL('/account', invitationOrigin);
   if (
     url.origin !== invitationOrigin ||
     !['http:', 'https:'].includes(url.protocol)
   )
-    return null;
+    return invite;
   url.hash = new URLSearchParams({
     project: project.localProjectId,
     share: shareId,
@@ -387,23 +416,20 @@ function MemberLink({
   const local = isLoopbackOrigin(url.origin);
   return (
     <div className="task-sharing__member-link">
-      <Button
-        onClick={async () => {
-          if (!authority.isCurrent()) return;
-          const ok = await copyToClipboard(href);
-          if (authority.isCurrent()) setCopied({ href, ok });
-        }}
-      >
-        <CopyGlyph />{' '}
-        {local ? 'Copy link for this computer' : 'Copy member link'}
-      </Button>
-      <p>
-        For existing members only.{' '}
-        {local
-          ? 'This address works only on this computer.'
-          : 'Grants no new access.'}
-      </p>
+      <p>Copy a link for existing members or invite someone to the Project.</p>
       {local && <SharingAddressAction />}
+      <ResponsiveSurfaceActions className="task-sharing__actions">
+        <Button
+          onClick={async () => {
+            if (!authority.isCurrent()) return;
+            const ok = await copyToClipboard(href);
+            if (authority.isCurrent()) setCopied({ href, ok });
+          }}
+        >
+          <CopyGlyph /> Copy link
+        </Button>
+        {invite}
+      </ResponsiveSurfaceActions>
       {copied?.href === href &&
         (copied.ok ? (
           <p role="status">Member link copied.</p>
@@ -456,4 +482,28 @@ function expectation(
         },
       }
     : { project: publication.project, task: publication.task };
+}
+
+const loadTaskAudienceDialog = () => import('./TaskAudienceDialog');
+
+function ReviewTaskAudience(props: TaskAudienceProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="primary"
+        pending={props.pending}
+        onClick={() => setOpen(true)}
+      >
+        Review audience
+      </Button>
+      {open && (
+        <LazyBoundary
+          load={loadTaskAudienceDialog}
+          componentProps={{ ...props, close: () => setOpen(false) }}
+          pending={<SkeletonBlock label="Loading audience review" />}
+        />
+      )}
+    </>
+  );
 }

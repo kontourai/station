@@ -420,8 +420,7 @@ function tokenize(value: string): string[] {
 /** MCP tool calls are often named `server/tool` or `mcp__server__tool` —
  * classify on the tool half. */
 function baseToolName(toolName: string): string {
-  const slashIndex = toolName.lastIndexOf('/');
-  const tail = slashIndex >= 0 ? toolName.slice(slashIndex + 1) : toolName;
+  const tail = toolName.slice(toolName.lastIndexOf('/') + 1);
   if (!tail.startsWith('mcp__')) return tail;
   const scopeIndex = tail.lastIndexOf('__');
   return scopeIndex > 3 ? tail.slice(scopeIndex + 2) : tail;
@@ -1116,6 +1115,5 @@ export function callLabel(
         : withHiddenLines(truncate(firstLine(toolName)), toolName)
     }`;
   }
-  const fallbackName = formatToolName(toolName);
-  return fallbackName ? `${verb} ${fallbackName}` : verb;
+  return `${verb} ${formatToolName(toolName)}`;
 }

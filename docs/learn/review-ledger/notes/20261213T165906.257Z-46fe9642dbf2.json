@@ -1,0 +1,25 @@
+{
+  "revision": "db03f7db884f9b5c4fe0f6232bf4c5cbdfa83e3a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The shared pane menu now supports a labeled trigger and clamps its measured position and minimum width to the viewport. It stays part of workspace surfaces. The map still links to that module and no module boundary or anchor changed.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useComposerAttachments.ts","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/views/settings/BrowserLocalTargetsPanel.tsx","src-ui/src/workspace-panes/PaneOverflowMenu.css","src-ui/src/workspace-panes/PaneOverflowMenu.tsx","src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The runtime route changes describe Browser experience and pass its preview callback to Device automation. Automation and isolated repair composition, operator checks and hosted restrictions cited here are unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified Browser intake against the current receiving draft, capability and authority checks and image provenance. Device feedback uses current control and surface checks, rotated shown pixels and bounded kind-only activity. The viewer drops to geometry on HTTP 400 invalid-request naming agentActions or omitting the field, as clarified here. Geometry and activity expire at 700 ms and 2.5 seconds. This review does not establish physical device effects.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The runtime changes affect Browser experience copy and the Device automation feedback callback only. Visual reply choices still use the recorded completion and catalog with Session, operator and Board checks. The transcript preview decision and its provider evidence limits still apply.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The linked Settings table now includes Device commands and visible feedback in Browser experience. It leaves the independent efficiency previews and their authority boundaries unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The labeled Capture trigger uses the shared menu with viewport clamping. Browser screenshot and recording actions still open there beside the address bar. Reviewed the narrow layout in controlled Chromium and confirmed the guide still describes those actions.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts","src-ui/src/hooks/useComposerAttachments.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/BrowserDevicesSection.tsx","src-ui/src/views/settings/BrowserLocalTargetsPanel.tsx","src-ui/src/views/settings/settings-pages.ts","src-ui/src/workspace-panes/PaneOverflowMenu.tsx","src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The corrected Settings row retains the browser-experience ID, display name, personal default and permission limits while listing Device commands and both panes’ feedback. The guide’s inventory requirements still match the table.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Device Capture still offers Save screenshot and Record to Task, switching to Stop recording during recording. The shared trigger and viewport positioning preserve those actions. Controlled menu checks do not establish native recording on a physical device.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/workspace-panes/PaneOverflowMenu.css","src-ui/src/workspace-panes/PaneOverflowMenu.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The regenerated static workspace topic now explains the unnamed legacy invalid-request response alongside the named agentActions refusal. The topic catalog and build process described here are unchanged. The generated output matches the source.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Browser experience row against the registered preview description, Device command scope and the Device automation feedback callback. The corrected entry lists both panes and preserves the default-off personal setting and ordinary control checks.","inputs":["docs/user/settings.md","src-server/services/devices/hosts/device-host-store.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

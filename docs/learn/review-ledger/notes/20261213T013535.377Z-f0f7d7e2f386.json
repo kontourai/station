@@ -1,0 +1,13 @@
+{
+  "revision": "36fd42b433ddb643944756b903944f7636a88cae",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the sign-in review handoff and host authority scope. A short-lived saving state and a read-only recheck do not change agent behavior, supervision or context custody.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Project sharing still requires the Station preview and separate operator confirmation. The matching pending choice is read again while the server commits it, without a second apply.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The review link uses the existing settings action row. Verified its 44px target and right alignment in touch Chromium. The campaign ownership and evidence limits still apply.","inputs":["docs/plans/whole-app-ux-campaign.md"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the staged record through commitAccountSharingAtBoot and the Settings query. An isolated supervised Chromium walk initially showed an extra restart prompt. After the fix the same setup and review activated local passwords and settled on On without a second write. Checked at 390px and 1440px in both themes, with the actual restart at 390px. The test file covers the saving interval and stalled-save recovery.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx"]}
+  ]
+}

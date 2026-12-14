@@ -1,0 +1,7 @@
+{
+  "revision": "dfe278f8bc92f85bd29d25220d814d577dd0e008",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed the waiting, cancellation and recovery paragraphs against the direct and code paths in DevicePairingPanel, the saved Station row, OnboardingGate, the toolbar observer and pendingPairingCompletion. Stop waiting dismisses the matching notice while preserving unknown results. Confirmed Connect again is the review action. Both regression cases, the cross-tab browser suite and 48 local Gallery flows passed. No live device or provider testing.","inputs":["docs/reference/connect.md"]}
+  ]
+}

@@ -4,14 +4,11 @@ import {
   useRunIndependentReviewMutation,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
-import {
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../ResponsiveDialogSurface';
+import { Dialog } from '../Dialog';
 import './review-detail.css';
 
 /**
@@ -44,7 +41,6 @@ export function IndependentReviewRunModal({
    */
   lockedProjectSlug?: string;
 }) {
-  const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { data: projectData = [] } = useScopedProjectsQuery();
   const { data: agentData = [] } = useAgentsQuery();
@@ -138,22 +134,28 @@ export function IndependentReviewRunModal({
   }
 
   return createPortal(
-    <ResponsiveDialogSurface
-      layer="dialog"
+    <Dialog
+      title="Run independent review"
       onClose={onClose}
-      ariaLabelledBy={titleId}
       overlayClassName="modal-overlay"
       panelClassName="modal-dialog review-run-modal"
       initialFocusRef={cancelRef}
       initialFocusPolicy="always"
       historyMode="none"
+      footer={
+        <>
+          <Button ref={cancelRef} variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={mutation.isPending} onClick={submit}>
+            {mutation.isPending ? 'Reviewing…' : 'Run review'}
+          </Button>
+        </>
+      }
     >
-      <div className="modal-header">
-        <h3 id={titleId}>Run independent review</h3>
-      </div>
-      <div className="modal-body review-run-modal__fields">
+      <div className="review-request-fields">
         {lockedProjectSlug ? (
-          <p>Project {lockedProjectSlug}</p>
+          <p className="station-dialog__message">Project {lockedProjectSlug}</p>
         ) : (
           <label>
             Project
@@ -256,7 +258,7 @@ export function IndependentReviewRunModal({
             </label>
           </>
         ) : null}
-        <p className="review-run-modal__truth">
+        <p className="station-dialog__message">
           Findings are advisory. They don't approve or block a gate.
         </p>
         {validationError ? <p role="alert">{validationError}</p> : null}
@@ -267,15 +269,7 @@ export function IndependentReviewRunModal({
           </p>
         ) : null}
       </div>
-      <ResponsiveSurfaceActions className="modal-footer">
-        <Button ref={cancelRef} variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button disabled={mutation.isPending} onClick={submit}>
-          {mutation.isPending ? 'Reviewing…' : 'Run review'}
-        </Button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>,
+    </Dialog>,
     document.body,
   );
 }

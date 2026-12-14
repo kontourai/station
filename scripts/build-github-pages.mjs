@@ -11,8 +11,10 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WHATS_NEW_MD_PATH } from './deploy-ledger.mjs';
 import { headingId } from './lib/documentation-model.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { renderWhatsNewPage } from './whats-new-page.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -232,7 +234,14 @@ export async function loadPublicDocs({
       ) {
         throw new Error(`Public docs source escapes docs root: ${source}`);
       }
-      await readFile(realSource, 'utf8');
+      const bytes = await readFile(realSource);
+      if (
+        `docs/${source}` === WHATS_NEW_MD_PATH &&
+        !bytes.equals(Buffer.from(renderWhatsNewPage(path.dirname(root))))
+      )
+        throw new Error(
+          "What's new page is stale. Run node scripts/whats-new-page.mjs --write",
+        );
       return { section, source };
     }),
   );

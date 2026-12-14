@@ -83,6 +83,8 @@
 
 .station-request__actions {
   display: flex;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: var(--k-space-2);
 }
 
@@ -119,7 +121,7 @@
   background: var(--k-panel-raised);
 }
 
-.station-devices__actions {
+.station-devices__table .station-devices__actions {
   text-align: end;
   white-space: nowrap;
 }
@@ -130,10 +132,12 @@
 
 .station-device-card__action {
   display: flex;
+  justify-content: flex-end;
 }
 
-.station-device-card__action > * {
-  flex: 1;
+.station-device-card .button,
+.station-access-editor__actions .button {
+  min-height: 44px;
 }
 
 .station-details__bad {
@@ -179,6 +183,8 @@
 }
 
 .station-device-card__facts dd {
+  text-align: end;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 
@@ -231,6 +237,7 @@
 
 .station-device-name__field {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
@@ -254,8 +261,16 @@
 }
 
 .station-device-name__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.station-device-name__meta .button {
+  margin-inline-start: auto;
 }
 
 .station-mcp__copy {
@@ -304,6 +319,7 @@
 .station-access-option {
   display: flex;
   align-items: flex-start;
+  cursor: pointer;
   gap: var(--k-space-3);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
@@ -321,6 +337,15 @@
   outline-offset: var(--k-space-1);
 }
 
+.station-access-option input {
+  margin: var(--k-space-1) 0 0;
+  accent-color: var(--st-accent);
+}
+
+.station-access-option:has(input:disabled) {
+  cursor: default;
+}
+
 .station-access-option--disabled {
   opacity: 0.6;
 }
@@ -331,11 +356,19 @@
   font-size: var(--k-text-sm);
 }
 
-.station-access-editor__actions {
+.station-access-editor__actions,
+.station-access-editor__decision {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--k-space-2);
+}
+
+.station-access-editor__actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.station-access-editor__decision {
+  margin-inline-start: auto;
 }
 
 .station-section__setup {

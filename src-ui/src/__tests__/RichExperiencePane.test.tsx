@@ -17,7 +17,13 @@ import {
   toWorkspacePaneStateKey,
 } from '@kontourai/station-contracts/workspace-pane';
 import type { PaneSkillExperienceHost } from '@kontourai/station-contracts/workspace-pane-host-contract';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ChatUIState } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -28,6 +34,7 @@ const probe = vi.hoisted(() => ({
   host: undefined as PaneSkillExperienceHost | undefined,
   entries: [] as ResolvedWorkspacePaneCatalogEntry[],
   current: true,
+  adaptive: true,
   sessionView: undefined as SkillExperienceSessionViewV1 | undefined,
 }));
 const transport = vi.hoisted(() => ({
@@ -42,6 +49,10 @@ const scope = {
   authorityKey: 'authority-1',
   isCurrent: () => probe.current,
 };
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(probe.adaptive ? ['adaptive-skill-questions'] : []),
+}));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
@@ -104,8 +115,10 @@ vi.mock('../core/PluginRegistry', () => ({
   },
 }));
 
+import { InputRequestRequest } from '../components/chat/InputRequestRequest';
 import { RichExperiencePane } from '../components/skill-experiences/RichExperiencePane';
-import { SkillExperiencePanel } from '../components/skill-experiences/SkillExperiencePanel';
+import { SkillExperienceWorkspace } from '../components/skill-experiences/SkillExperienceWorkspace';
+import { unansweredApprovalRequests } from '../hooks/orchestration/pendingRequestRows';
 
 const definition: SkillExperienceDefinitionV1 = JSON.parse(
   readFileSync(
@@ -268,6 +281,7 @@ function host() {
 beforeEach(() => {
   vi.clearAllMocks();
   probe.current = true;
+  probe.adaptive = true;
   probe.host = undefined;
   probe.entries = [catalogEntry()];
   probe.sessionView = view;
@@ -496,7 +510,7 @@ describe('rich view bound to the canonical conversation', () => {
 });
 
 describe('recorded visual skill availability', () => {
-  test('makes an unavailable historical snapshot explicit', () => {
+  test('makes an unavailable historical snapshot explicit', async () => {
     probe.sessionView = {
       ...view,
       current: {
@@ -509,11 +523,11 @@ describe('recorded visual skill availability', () => {
       },
     };
     render(
-      <SkillExperiencePanel
+      <SkillExperienceWorkspace
         session={{ ...session, skillExperienceActive: true }}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toBe(
+    expect((await screen.findByRole('alert')).textContent).toBe(
       'The immutable snapshot cannot be read.',
     );
     expect(
@@ -522,7 +536,7 @@ describe('recorded visual skill availability', () => {
       }),
     ).toBeNull();
   });
-  test('keeps source-withdrawal visible in compact chat presentation', () => {
+  test('keeps source-withdrawal visible in compact chat presentation', async () => {
     probe.sessionView = {
       ...view,
       current: {
@@ -534,7 +548,7 @@ describe('recorded visual skill availability', () => {
       },
     };
     render(
-      <SkillExperiencePanel
+      <SkillExperienceWorkspace
         session={{
           ...session,
           skillExperienceActive: true,
@@ -542,8 +556,187 @@ describe('recorded visual skill availability', () => {
         }}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toBe(
+    expect((await screen.findByRole('alert')).textContent).toBe(
       'The installed source was withdrawn.',
     );
+  });
+});
+
+describe('native visual skill rounds', () => {
+  const first = questionnaire.questions[0];
+  const followUp = {
+    ...first,
+    id: 'name',
+    header: 'Name',
+    prompt: 'What should we call it?',
+    options: [],
+    allowCustom: true,
+  };
+  const opened: RequestOpenedEvent = {
+    ...question,
+    payload: {
+      turnId: 'turn-1',
+      questionnaire: { questions: [first, followUp] },
+    },
+  };
+  const stage = { ...invocation, turnId: 'turn-1' };
+  function workspace(
+    event: RequestOpenedEvent,
+    mode: ChatSession['skillExperienceMode'] = 'guided',
+  ) {
+    const [request] = unansweredApprovalRequests([], [event]);
+    return (
+      <SkillExperienceWorkspace
+        session={{ ...session, skillExperienceMode: mode }}
+      >
+        <InputRequestRequest request={request} />
+      </SkillExperienceWorkspace>
+    );
+  }
+
+  test('one live form follows the mode, retains answers, and resets for a new opened event with the same request ID', async () => {
+    probe.sessionView = { ...view, current: stage };
+    const ui = render(workspace(opened));
+    const title = await screen.findByRole('button', { name: definition.title });
+    expect(title.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(title);
+    expect(
+      screen.getByRole('button', { name: /Prepare another stage/ }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Team/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Orchard' },
+    });
+    fireEvent.change(screen.getByLabelText('Presentation'), {
+      target: { value: 'chat' },
+    });
+    expect(activeChatsStore.getSnapshot()[session.id].skillExperienceMode).toBe(
+      'chat',
+    );
+    ui.rerender(workspace(opened, 'chat'));
+    expect(
+      screen.getByRole<HTMLInputElement>('radio', { name: /Team/ }).checked,
+    ).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('Orchard');
+    expect(screen.queryByText('Question 2 of 2')).toBeNull();
+    ui.rerender(workspace(opened, 'alongside'));
+    expect(screen.getAllByRole('form')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    expect(transport.answer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByText('Sent to Codex');
+    expect(transport.answer).toHaveBeenCalledExactlyOnceWith(
+      scope.apiBase,
+      {
+        threadId: question.threadId,
+        requestId: question.requestId,
+        expectedRequestEventId: opened.eventId,
+        decision: 'accept',
+        content: { audience: 'team', name: 'Orchard' },
+      },
+      { requestScope: scope },
+    );
+
+    ui.rerender(
+      workspace({
+        ...opened,
+        eventId: 'new-question',
+        turnId: 'turn-1',
+        payload: {
+          questionnaire: {
+            questions: [{ ...followUp, prompt: 'What changed?' }],
+          },
+        },
+      }),
+    );
+    expect(
+      screen.getByRole<HTMLInputElement>('textbox', { name: /What changed/ })
+        .value,
+    ).toBe('');
+    expect(screen.getByRole('form').dataset.guided).toBe('true');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+    expect(transport.answer).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps the ordinary form for unrelated turns, private or unsupported questions and disabled previews', () => {
+    probe.sessionView = { ...view, current: stage };
+    const ui = render(workspace(opened));
+    expect(screen.getByRole('form').dataset.guided).toBe('true');
+    const ordinary = (event: RequestOpenedEvent) => {
+      ui.rerender(workspace(event));
+      expect(screen.getByRole('form').dataset.guided).toBeUndefined();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+    };
+    ordinary({
+      ...opened,
+      payload: {
+        turnId: 'turn-1',
+        inputRequest: {
+          schema: 'station.input-request/v1',
+          source: 'mcp:calendar',
+          requester: 'Calendar',
+          message: 'Choose a date',
+          body: {
+            kind: 'form',
+            fields: [
+              { kind: 'string', name: 'date', title: 'Date', required: true },
+            ],
+          },
+        },
+      },
+    });
+    ordinary({
+      ...opened,
+      payload: {
+        ...opened.payload,
+        questionnaire: {
+          questions: Array.from({ length: 4 }, (_, index) => ({
+            ...first,
+            id: String(index),
+            prompt: `Choice ${index}`,
+          })),
+        },
+      },
+    });
+    ordinary({ ...opened, threadId: 'other' });
+    ordinary({ ...opened, turnId: 'other' });
+    ordinary(question);
+    ordinary({ ...opened, payload: { ...opened.payload, agentId: 'child' } });
+    ordinary({
+      ...opened,
+      payload: { ...opened.payload, toolName: 'cursor/create_plan' },
+    });
+    ordinary({
+      ...opened,
+      payload: {
+        ...opened.payload,
+        questionnaire: { questions: [{ ...followUp, secret: true }] },
+      },
+    });
+    ordinary({
+      ...opened,
+      payload: {
+        ...opened.payload,
+        questionnaire: { questions: [{ ...first, multiple: true }] },
+      },
+    });
+    probe.sessionView = {
+      ...view,
+      current: { ...stage, availability: { status: 'source-unavailable' } },
+    };
+    ordinary(opened);
+    probe.sessionView = {
+      ...view,
+      current: {
+        ...stage,
+        snapshot: { ...stage.snapshot, questionnaireDelivery: 'chat-fallback' },
+      },
+    };
+    ordinary(opened);
+    probe.sessionView = { ...view, current: stage };
+    probe.adaptive = false;
+    ordinary(opened);
+    expect(transport.answer).not.toHaveBeenCalled();
   });
 });
