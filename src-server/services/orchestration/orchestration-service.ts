@@ -6325,18 +6325,27 @@ export class OrchestrationService {
     const startedAt = performance.now();
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const buildStartedAt = performance.now();
+    let buildMs = 0;
     const sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return await this.withListedSessions(
-        (sessions) =>
-          this.buildSessionReadModel(authority, options, sample, sessions),
-        options.signal,
-      );
+      return await this.withListedSessions((sessions) => {
+        // Keep worker wait time out of the synchronous fold measurement.
+        const buildStartedAt = performance.now();
+        try {
+          return this.buildSessionReadModel(
+            authority,
+            options,
+            sample,
+            sessions,
+          );
+        } finally {
+          buildMs = performance.now() - buildStartedAt;
+        }
+      }, options.signal);
     } finally {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
@@ -6348,7 +6357,7 @@ export class OrchestrationService {
             ? 'threads'
             : 'all',
         totalMs: endedAt - startedAt,
-        buildMs: endedAt - buildStartedAt,
+        buildMs,
         ...sample,
       });
     }
