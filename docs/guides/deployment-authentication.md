@@ -433,7 +433,7 @@ and operation-specific abuse controls.
 
 Each account request reserves one of 120 attempts per peer per minute.
 A successful session read moves its charge to a separate allowance of
-120 reads per minute for the verified person on that peer. Within that
+240 reads per minute for the verified person on that peer. Within that
 allowance, a teammate's successful Brief and Chat checks leave attempts
 available for others. Failed, excess and pending checks stay charged to
 the peer. Enough of those can temporarily block everyone using the same
@@ -874,7 +874,9 @@ the publication stream and connected guests lose the open view. Publishing
 the same Task again requires choosing its new entry or following a new link.
 Revoking a Task leaves other Project access intact.
 
-Station rechecks the exact signed-in principal around each read, removes stale query
+Simultaneous checks for the same Station and account can share one request
+only before it starts. Each later check reads the session again. Station
+rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree
 or treats a personal Device receipt as guest access. Selecting a Project also
