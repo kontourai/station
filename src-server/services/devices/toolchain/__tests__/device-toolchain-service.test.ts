@@ -39,7 +39,10 @@ function setup(
   options: Partial<
     Pick<
       DeviceToolchainServiceOptions,
-      'configuredHubUrl' | 'resolveFfmpeg' | 'ffmpegDownloads'
+      | 'configuredHubUrl'
+      | 'resolveFfmpeg'
+      | 'ffmpegDownloads'
+      | 'probePlatforms'
     >
   > = {},
 ) {
@@ -117,6 +120,24 @@ function setup(
 }
 
 describe('device toolchain service', () => {
+  test('an explicit platform check replaces cached results without making every status poll probe the host', async () => {
+    let installed = false;
+    const { service } = setup({
+      probePlatforms: async () => [
+        installed
+          ? { platform: 'ios', ready: true, reason: 'ready' }
+          : { platform: 'ios', ready: false, reason: 'xcode-missing' },
+      ],
+    });
+    expect((await service.status()).platforms[0]?.reason).toBe('xcode-missing');
+    installed = true;
+    expect((await service.status()).platforms[0]?.reason).toBe('xcode-missing');
+    expect((await service.status({ recheck: true })).platforms[0]?.ready).toBe(
+      true,
+    );
+    expect((await service.status()).platforms[0]?.ready).toBe(true);
+  });
+
   test('nothing installs or starts until the operator enables the hub with consent', async () => {
     const s = setup();
     expect(await s.service.ensureHub()).toBeUndefined();

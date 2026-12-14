@@ -15,6 +15,7 @@ import {
   type LiveSurfaceControlLease,
 } from '@kontourai/station-contracts/live-surface';
 import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-device';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -334,6 +335,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setClientCredentialResolver(undefined);
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -841,4 +843,40 @@ test('a floated foldable is drawn bent at its hinge, from the fold its stream re
   expect(
     [...view.querySelectorAll('canvas')].map((half) => half.dataset.turn),
   ).toEqual(['45', '45']);
+});
+
+test('only a manager can end a floated device session and must confirm', async () => {
+  setClientCredentialResolver(() => ({
+    origin: SCOPE.apiBase,
+    requestAuthority: { ...SCOPE, isCurrent: () => true },
+  }));
+  sessionsAnswer = () =>
+    Response.json({
+      success: true,
+      data: { sessions: listed, canManageDevices: true },
+    });
+  const send = vi.fn(async () =>
+    Response.json({ success: true, data: { closed: true } }),
+  );
+  vi.stubGlobal('fetch', send);
+  renderChat();
+  await floatDevice();
+  await screen.findByTestId('live-surface-canvas');
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Floating device controls/ }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'End device session for everyone',
+    }),
+  );
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
+  await waitFor(() => expect(getFloatingSource('conversation-1')).toBeNull());
+  expect(send).toHaveBeenCalledWith(
+    expect.stringContaining(
+      `${SESSIONS}/${SESSION.sessionId}?projectSlug=alpha`,
+    ),
+    expect.objectContaining({ method: 'DELETE' }),
+  );
 });

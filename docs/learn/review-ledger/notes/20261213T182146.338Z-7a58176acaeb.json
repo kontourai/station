@@ -1,0 +1,7 @@
+{
+  "revision": "d64643d93bf87a17ef89aa9c9e460386a5707165",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the DestinationRegistry projection and CommandPalette caller at d64643d93. Home remains hidden from sidebar navigation and listed under Go to. The registry comment now names showSurfacePage correctly. The Home search test confirms Enter requests the Home page once and closes the dialog without contextual reveal or direct navigation. The registry and palette tests passed in the focused run. No change to the documented projection contract or claim of browser delivery.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/destination-registry.ts","src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

@@ -44,10 +44,14 @@ the four common actions at the top. Among close matches, items you use often
 rank higher. **Reset command history** clears that preference on this device.
 
 With the **Chat workspace** Feature Preview enabled, you can search Settings
-pages and controls by title or terms such as `sandbox`. When a chat is open,
+pages and controls by title or terms such as `sandbox`. In the command palette,
+Settings and Actions appear in labeled groups. If nothing matches, select
+**Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
+When a chat is open,
 **Change this chat’s permission mode** opens its permission picker if the
 engine supports it. **Review pending approvals** opens Notifications when
-approvals are waiting. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
+approvals are waiting. It counts distinct chats when every waiting approval
+can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
 
 Enable the **Global find** Feature Preview in Settings → Advanced to include
@@ -170,9 +174,15 @@ or native shell.
 
 ## Browser shortcuts
 
-With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod+T, Mod+W and Mod+Shift+T open, close and reopen Browser tabs in the desktop shell; web browsers reserve these keys. Mod means Command on macOS and Control elsewhere.
+With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
 
-Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is a separate menu and palette action. The command palette also offers take control and hand back without default bindings. While the live page has focus, Station shortcuts, including kernel shortcuts such as Mod+K, are suppressed except the screenshot shortcut; Tab moves focus out of the page. Find in page is not available on the streamed host yet.
+With this preview on in the desktop app, **Mod+T** opens a Browser tab and
+**Mod+Shift+T** reopens one. **Mod+W** asks before ending the selected Browser session for everyone.
+Choose **Cancel** to keep the tab open or **End session** to close it. To stop
+watching while others continue, choose **⋯ → Close view**. Web browsers
+reserve these shortcuts.
+
+Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is a separate menu and palette action. The command palette also offers take control and hand back without default bindings. While the live page has focus, the screenshot and Browser close-tab shortcuts still work. Most other Station shortcuts, including Mod+K, are suppressed. Tab moves focus out of the page. Find in page is not available on the streamed host yet.
 
 ## Plugin shortcuts
 

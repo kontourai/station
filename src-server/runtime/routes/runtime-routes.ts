@@ -207,6 +207,8 @@ import {
   deviceHubEndpointFromToolchain,
   explicitDeviceHubEndpoint,
 } from '../../services/devices/device-hub-endpoint.js';
+import { DeviceLab } from '../../services/devices/device-lab.js';
+import { labDriver } from '../../services/devices/device-lab-local.js';
 import { DeviceSessionService } from '../../services/devices/device-session-service.js';
 import {
   type DeviceAccessDeps,
@@ -2252,6 +2254,7 @@ export function configureRuntimeRoutes(
   let taskRecordings: TaskBrowserRecording | undefined;
   let browserService: BrowserService | undefined;
   let deviceToolchainService: DeviceToolchainService | undefined;
+  let deviceLab: DeviceLab | undefined;
   let deviceShareStore: DeviceShareStore | undefined;
   let deviceShareAccess: DeviceAccessDeps | undefined;
   let deviceSessions: DeviceSessionService | undefined;
@@ -5714,6 +5717,12 @@ export function configureRuntimeRoutes(
   // Mobile devices (#1969 snapshots, #1970 live sessions, toolchain and
   // shares): personal operator hosts only, never a shared tenant.
   if (isPersonalHost) {
+    const labPreview = context.featurePreviews.bind({
+      id: 'device-lab',
+      label: 'Device lab',
+      description:
+        'Reserve disposable devices and use approved provider accounts from the Device pane. Remote runs can incur charges.',
+    });
     const deviceLoopPreview = context.featurePreviews.bind({
       id: 'device-developer-loop',
       label: 'Device developer loop',
@@ -5825,7 +5834,13 @@ export function configureRuntimeRoutes(
           .find((candidate) => candidate.slug === slug);
         return project ? { id: project.id } : undefined;
       },
-      shares: deviceShareStore,
+      shares: {
+        list: (projectId) => [
+          ...shareStore.list(projectId),
+          ...(deviceLab?.grants(projectId) ?? []),
+        ],
+        reserved: (id) => deviceLab?.owns(id) === true,
+      },
       // Android shares are keyed by AVD name; a serial is resolved per use,
       // on the host that runs it.
       resolveAndroidAvd: (serial, hostId) =>
@@ -5896,6 +5911,7 @@ export function configureRuntimeRoutes(
     const deviceHost = new LocalMobileDeviceHost({
       hub: deviceHubEndpoint,
       listAvds: createAndroidAvdLister(),
+      reserved: () => deviceLab?.inventory() ?? [],
     });
     const ownDeviceTools = new DeviceToolsService({
       hostId: LOCAL_DEVICE_HOST_ID,
@@ -5960,6 +5976,12 @@ export function configureRuntimeRoutes(
     // device session is open, so nobody's open device is closed under them.
     if (deviceSessions) {
       const sessions = deviceSessions;
+      deviceLab = new DeviceLab(
+        context.configLoader.getProjectHomeDir(),
+        () => labPreview.select({ enabled: () => true, disabled: () => false }),
+        labDriver(deviceHost, sessions, !configuredDeviceHubUrl),
+        (id) => context.projectService.listProjects().some((p) => p.id === id),
+      );
       devices.setHubIdleCheck(() => sessions.list().length === 0);
     }
     const agentDeviceSessions = deviceSessions;
@@ -11020,6 +11042,7 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/mobile-devices',
       createDeviceToolchainRoutes({
+        ...(deviceLab ? { lab: deviceLab } : {}),
         service: deviceToolchainService!,
         ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
         access: deviceShareAccess!,
@@ -13372,6 +13395,13 @@ export function configureRuntimeRoutes(
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
+          taskCheckoutDirectories: () =>
+            context.taskGraphService.listTasks().flatMap((task) => {
+              const path = task.workspaceBinding?.workingDirectory;
+              return !task.sessionId && path
+                ? [resolve(expandTilde(path))]
+                : [];
+            }),
           otherProjectDirectories: (projectId) =>
             context.storageAdapter
               .listProjects()
@@ -16271,6 +16301,7 @@ export function configureRuntimeRoutes(
       ? {
           deviceHosts: {
             dispose: async () => {
+              await deviceLab?.dispose();
               await deviceArtifactRoutes?.dispose();
               // Sessions first: their producers read the hubs that stop next.
               await remoteDeviceHosts?.dispose();

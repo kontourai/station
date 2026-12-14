@@ -11,6 +11,7 @@ import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
+import { ChatRowDetailsMenu } from '../inbox-row/ChatRowDetails';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
@@ -206,6 +207,7 @@ function ChatDockInboxPanelImpl({
             onClick={(event) => onNewChat(event.currentTarget)}
           />
         )}
+        <ChatRowDetailsMenu />
         {sync && (
           <ListRefreshStatus
             compact

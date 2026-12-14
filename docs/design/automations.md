@@ -847,6 +847,14 @@ Waiting and the budget:
   wait ceiling bound it instead.
 - When a step ends with the budget spent (turns, tokens or wall time),
   nobody is asked and the run fails with `step_budget_exhausted`.
+- While a question is open, the runtime checks the current budget on each
+  tick and before recording an answer. It counts turns and reported tokens
+  from the first turn and evaluates the deadline at the start of the wait.
+  The ledger saves a budget amendment and its adjusted deadline together.
+  If the budget is spent, the runtime retires the question, fails the run
+  with `step_budget_exhausted` and refuses a new answer with 409
+  `not-waiting`. A recorded Continue stays in history without starting a
+  step. A recorded Stop still ends the run as requested.
 
 What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 (steps are authority, so editing a rule's steps is `rule-changed`, and
@@ -857,8 +865,8 @@ conversation's current one (`step_session_ended`); an engine that no longer
 declares a ground or is no longer the one the run started on
 (`step_engine_unsupported`); and stored steps that are
 not the rule's (`step_mandate_damaged`). A later answer is refused with
-409. An instructions or budget edit is still an amendment: the wait stands,
-and no notice turn is sent for an amendment adopted while a run waits.
+409. An instructions or budget edit keeps the wait open if budget remains.
+Station sends no notice turn for an amendment adopted while a run waits.
 
 **The steps a run acts on are the steps the rule states.** The prompts, the
 question and what each choice means are read from the mandate captured at
@@ -888,7 +896,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent cannot run steps (it is not on Station's own engine with a model from a provider a text-only adapter answers from), the engine could not be resolved here, the engine is no longer the one the run started on (its provider was edited, turned off or removed, or the Agent was given another), or a tool list reached a text-only model call. | Give the Agent a model from an Ollama or Amazon Bedrock provider and retry the episode, or remove the rule's steps. |
 | `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
-| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |
+| `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 

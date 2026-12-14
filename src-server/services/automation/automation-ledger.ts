@@ -1978,9 +1978,18 @@ class SqliteAutomationLedger implements AutomationLedger {
           changed: amendment.changed,
         },
       ].slice(-64);
+      // Commit the deadline with the budget. After a restart the new
+      // fingerprint will already match, so no second adjustment will run.
+      const deadlineAt =
+        current.deadlineAt !== undefined && !current.personTakeoverAt
+          ? current.deadlineAt -
+            current.action.budget.maxWallRuntimeMs +
+            amendment.action.budget.maxWallRuntimeMs
+          : undefined;
       const next: AutomationActionIntent = decodeAutomationActionIntent(
         JSON.stringify({
           ...current,
+          ...(deadlineAt !== undefined ? { deadlineAt } : {}),
           action: amendment.action,
           policyFingerprint: amendment.policyFingerprint,
           amendments,

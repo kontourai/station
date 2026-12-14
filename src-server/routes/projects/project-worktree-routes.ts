@@ -55,6 +55,7 @@ export function createProjectWorktreeRoutes(deps: {
       .readWorktrees({
         project,
         authority: deps.authority(request),
+        purpose: 'list',
         includeUnrecorded,
         mayDiscard:
           deps.canReachDiscard(request) &&
@@ -90,7 +91,13 @@ export function createProjectWorktreeRoutes(deps: {
       const authority = deps.authority(request);
       const result = await deps
         .readWorktrees(
-          { project, authority, includeUnrecorded: false, mayDiscard: false },
+          {
+            project,
+            authority,
+            purpose: 'sizes',
+            includeUnrecorded: false,
+            mayDiscard: false,
+          },
           SIZE_REQUEST_MS,
         )
         .catch(() => null);

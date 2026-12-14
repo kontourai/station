@@ -8959,11 +8959,15 @@ export class EventStore {
     const rows = this.db
       .prepare(
         `WITH starts AS (
-          SELECT e.thread_id,
-            COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
-            MIN(e.created_at) AS first_activity
+          SELECT e.thread_id, e.sequence, e.created_at AS first_activity
           FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope_v1
           WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_events first INDEXED BY idx_events_worktree_start_thread_v1
+              WHERE first.thread_id = e.thread_id AND ${WORKTREE_START_PREDICATE}
+                AND ((first.method = e.method AND first.sequence < e.sequence)
+                  OR (first.method = 'session.started' AND e.method = 'session.configured'))
+            )
             AND NOT EXISTS (
               SELECT 1 FROM orchestration_conversation_sessions lineage
               WHERE lineage.session_id = e.thread_id AND lineage.ordinal > 0
@@ -8972,7 +8976,6 @@ export class EventStore {
               SELECT 1 FROM worktree_output_settlements settlement
               WHERE settlement.session_id = e.thread_id AND settlement.state = 'settled'
             )
-          GROUP BY e.thread_id
         ), recent AS (
           SELECT starts.*,
             COALESCE(history.updated_at, session.updated_at, starts.first_activity) AS activity
