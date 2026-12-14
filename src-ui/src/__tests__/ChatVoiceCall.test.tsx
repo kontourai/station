@@ -248,7 +248,7 @@ test('hardware and keyboard controls belong only to the active call', () => {
 
 test('another composer cannot play or cancel audio during an automatic call', async () => {
   const other = renderHook(() => useTTS());
-  render(page());
+  const view = render(page());
   const stale = other.result.current;
   fireEvent.click(button('Talk'));
   fireEvent.click(screen.getByRole('checkbox'));
@@ -258,8 +258,22 @@ test('another composer cannot play or cancel audio during an automatic call', as
   expect(speech.output.speak).not.toHaveBeenCalled();
   finish('hello');
   await screen.findByText('Waiting for reply');
+  view.rerender(
+    page([
+      {
+        role: 'assistant',
+        ...receipt,
+        answerEligible: true,
+        content: 'answer',
+      },
+    ]),
+  );
+  await screen.findByText('Speaking');
+  act(() => stale.cancel());
+  expect(speech.output.speaking).toBe(true);
+  expect(speech.input.state).toBe('idle');
   fireEvent.click(button('End call'));
   expect(other.result.current.supported).toBe(true);
   act(() => other.result.current.speak('available again'));
-  expect(speech.output.speak).toHaveBeenCalledOnce();
+  expect(speech.output.speak).toHaveBeenCalledTimes(2);
 });

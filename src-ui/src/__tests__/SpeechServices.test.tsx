@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { voiceRegistry } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -14,11 +15,21 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+const connected = vi.hoisted(() => ({
+  availableSTT: [],
+  availableTTS: [],
+  connectSpeech: vi.fn(),
+  disconnectSpeech: vi.fn(),
+  setSTTProvider: vi.fn(),
+  setTTSProvider: vi.fn(),
+}));
 vi.mock('../contexts/VoiceProviderContext', () => ({
-  useOptionalVoiceProviderContext: () => null,
+  useOptionalVoiceProviderContext: () => connected,
 }));
 afterEach(() => {
   cleanup();
+  connected.connectSpeech.mock.calls[0]?.[0]();
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
 
@@ -78,4 +89,47 @@ test('a failed status read offers recovery without a speculative download', asyn
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await screen.findByText('Parakeet · English');
   expect(download).not.toHaveBeenCalled();
+});
+
+test('browsing a Speaches catalog neither installs nor connects until each separate choice', async () => {
+  const model = { id: 'org/voice', task: 'text-to-speech' };
+  const server = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: [] }))
+    .mockResolvedValueOnce(Response.json({ data: [model] }))
+    .mockResolvedValueOnce(new Response())
+    .mockResolvedValueOnce(Response.json({ data: [model] }));
+  vi.stubGlobal('fetch', server);
+  render(<SpeechServices local={false} scope={scope} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
+  expect(server).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Browse downloads' }));
+  const management = await screen.findByLabelText('Manage server models');
+  fireEvent.change(management, { target: { value: model.id } });
+  expect(server).toHaveBeenCalledTimes(2);
+  expect(
+    server.mock.calls.every(
+      ([, init]) => !init.method || init.method === 'GET',
+    ),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /Download org/ }));
+  const playback = await screen.findByLabelText('Playback model');
+  expect(server.mock.calls[2][1].method).toBe('POST');
+  expect(connected.connectSpeech).not.toHaveBeenCalled();
+  fireEvent.change(playback, { target: { value: model.id } });
+  fireEvent.change(screen.getByLabelText('Voice name on the server'), {
+    target: { value: 'af_heart' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Use selected models' }));
+  expect(connected.setTTSProvider).toHaveBeenCalledWith(
+    'speaches-session-output',
+  );
+  expect(connected.setSTTProvider).not.toHaveBeenCalled();
+  expect(voiceRegistry.getTTS('speaches-session-output')?.name).toContain(
+    model.id,
+  );
+  expect(server).toHaveBeenCalledTimes(4);
+  connected.connectSpeech.mock.calls[0][0]();
+  expect(voiceRegistry.getTTS('speaches-session-output')).toBeUndefined();
+  connected.connectSpeech.mockClear();
 });

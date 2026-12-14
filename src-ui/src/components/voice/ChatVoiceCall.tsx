@@ -139,6 +139,7 @@ function CallPanel({
   }, [started]);
 
   function pause(reason = '') {
+    position.reset();
     seenListening.current = false;
     startedPlayback.current = false;
     cancelInput();
