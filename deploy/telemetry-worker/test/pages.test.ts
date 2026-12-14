@@ -138,6 +138,28 @@ test('insights renders the operator JSON as headline numbers and charts', async 
   // These seeded pings carry no token field, so there is no token panel.
   expect(titles(document)).not.toContain('Token throughput by engine');
   expect(document.getElementById('report-explorer')).toBeNull();
+  const overview = document.querySelector<HTMLElement>('#view-overview')!;
+  const reports = document.querySelector<HTMLElement>('#view-reports')!;
+  expect(overview.hidden).toBe(false);
+  expect(overview.textContent).toContain(
+    'Use outside your own testing is unknown',
+  );
+  expect(reports.hidden).toBe(true);
+  expect(
+    document.querySelector('#population-label')?.hasAttribute('hidden'),
+  ).toBe(true);
+  document.querySelector<HTMLButtonElement>('[data-view="reports"]')!.click();
+  expect(overview.hidden).toBe(true);
+  expect(reports.hidden).toBe(false);
+  document.querySelector<HTMLButtonElement>('[data-view="overview"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-days="7"]')!.click();
+  expect(document.querySelector('#period-label')?.textContent).toContain(
+    '7 closed UTC arrival days',
+  );
+  // All three reports arrived on the open day. They belong in today's
+  // delivery card but do not belong in a comparison of closed periods.
+  expect(document.querySelector('#cohort-stats .value')?.textContent).toBe('0');
+  expect(requests).toEqual(['/insights/data']);
 });
 
 test('the opted-in explorer groups actual received marginals without inventing cross-dimension filters', async () => {
@@ -167,7 +189,11 @@ test('the opted-in explorer groups actual received marginals without inventing c
   );
   const root = document.getElementById('report-explorer') as HTMLDetailsElement;
   expect(root.open).toBe(false);
-  root.open = true;
+  document.querySelector<HTMLButtonElement>('[data-view="explorer"]')!.click();
+  expect(root.open).toBe(true);
+  expect(document.querySelector<HTMLElement>('#view-explorer')!.hidden).toBe(
+    false,
+  );
   root.dispatchEvent(new window.Event('toggle'));
   const input = (id: string) => document.getElementById(id) as HTMLInputElement;
   input('explorer-from').value = '2026-11-02';
@@ -235,8 +261,10 @@ test('the opted-in explorer groups actual received marginals without inventing c
   const linkedRoot = linked.document.getElementById(
     'report-explorer',
   ) as HTMLDetailsElement;
-  linkedRoot.open = true;
-  linkedRoot.dispatchEvent(new linked.window.Event('toggle'));
+  expect(linkedRoot.open).toBe(true);
+  expect(
+    linked.document.querySelector<HTMLElement>('#view-explorer')!.hidden,
+  ).toBe(false);
   expect(linked.document.getElementById('explorer-from')).toHaveProperty(
     'value',
     '2026-11-02',
@@ -371,6 +399,16 @@ test('the public page explains an uncertain release without filling the page wit
   expect(requests[0]).toBe('/v1/public/aggregates');
   expect(requests.length).toBeGreaterThanOrEqual(1);
   expect(titles(document)).toEqual(['No reliable public estimates yet']);
+  expect(document.querySelectorAll('.week-entry')).toHaveLength(1);
+  expect(document.querySelector('.week-entry')?.textContent).toContain(
+    'Activity within noise',
+  );
+  expect(document.querySelector('#view-overview svg.chart')).toBeNull();
+  document.querySelector<HTMLButtonElement>('[data-view="downloads"]')!.click();
+  expect(requests.at(-1)).toBe('/v1/public/downloads');
+  expect(
+    document.querySelector('#view-downloads')?.hasAttribute('hidden'),
+  ).toBe(false);
   expect(document.body.textContent).toContain(
     'does not mean there was no activity',
   );
@@ -516,6 +554,17 @@ test("the headline's previous-week note appears only when that week clears the n
   );
   expect(above.document.querySelector('.tile.hero .note')?.textContent).toBe(
     'Previous week ≈ 3,000',
+  );
+  const picker =
+    below.document.querySelector<HTMLSelectElement>('#public-week')!;
+  picker.value = '2026-10-19';
+  picker.dispatchEvent(new below.window.Event('change'));
+  expect(below.document.querySelector('.tile.hero .value')?.textContent).toBe(
+    'Too few to show',
+  );
+  expect(below.document.querySelector('.tile.hero .note')).toBeNull();
+  expect(below.document.getElementById('publication')?.textContent).toContain(
+    '2026-10-25',
   );
 });
 
@@ -690,15 +739,15 @@ test('signed-in participation excludes internal traffic until selected and never
     OPERATOR_KEY,
   );
   const tiles = document.querySelector('#cohort-stats')!;
-  expect(tiles.querySelectorAll('.value')[1]?.textContent).toBe('0');
+  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('0');
   const choose = (id: string, v: string) => {
     const el = document.querySelector<HTMLSelectElement>(`#${id}`)!;
     el.value = v;
     el.dispatchEvent(new window.Event('change'));
   };
   choose('population', 'internal');
-  expect(tiles.querySelectorAll('.value')[1]?.textContent).toBe('1');
-  expect(tiles.textContent).toContain('1 / 1');
+  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('1');
+  expect(document.querySelector('#returning')?.textContent).toContain('1 / 1');
   choose('display', 'Table');
   choose('measure', 'failed');
   expect(

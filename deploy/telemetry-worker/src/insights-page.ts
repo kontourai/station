@@ -3,30 +3,39 @@ import {
   DASHBOARD_KIT_JS,
   DASHBOARD_STYLE,
 } from '../../../packages/telemetry-broker/src/dashboard-kit.ts';
+import {
+  dashboardHeader,
+  LAYOUT_JS,
+  LAYOUT_STYLE,
+} from '../../../packages/telemetry-broker/src/dashboard-layout.ts';
 import { EXPLORER_HTML, EXPLORER_JS } from './insights-explorer.ts';
 import { INSTALLATION_HTML, INSTALLATION_JS } from './installation-page.ts';
 
 export function insightsHtml(explorerEnabled: boolean): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Station insights</title><style>${DASHBOARD_STYLE}</style>
-<script src="/insights/insights.js" defer></script></head><body><main>
-<header class="top"><div><h1>Station insights</h1>
-<p class="sub">Activity and delivery in UTC. Participation is voluntary. Counts cannot establish how many people use Station.</p></div>
-<div><span class="muted" id="updated"></span> <a href="/cdn-cgi/access/logout">Sign out</a></div></header>
-<p class="muted" id="status" role="status"></p>
+<meta name="robots" content="noindex"><title>Station insights</title><style>${DASHBOARD_STYLE}${LAYOUT_STYLE}</style>
+<script src="/insights/insights.js" defer></script></head><body>${dashboardHeader(true, explorerEnabled)}<main>
+<p id="status" role="status">Loading…</p>
 ${INSTALLATION_HTML}
-<h2>Anonymous reports · unclassified</h2>
-<p class="muted" id="coverage"></p>
-<details><summary>What these numbers mean and where to find downloads</summary>
+<section id="view-reports" data-panel hidden>
+<div class="intro"><div><h1>Anonymous reports</h1><p class="sub" id="coverage"></p></div>
+<div class="controls"><label>Show <select id="report-filter"><option value="all">All charts</option><option value="activity">Activity</option><option value="breakdowns">Breakdowns</option></select></label></div></div>
+<div id="tiles" class="tiles"></div>
+<div id="charts" class="grid"></div>
+</section>
+${explorerEnabled ? `<section id="view-explorer" data-panel hidden><div class="intro"><div><h1>Report explorer</h1><p class="sub">Filter and export anonymous reports by arrival date.</p></div></div>${EXPLORER_HTML}</section>` : ''}
+<section id="view-guide" class="sheet prose" data-panel hidden>
+<h1>How to read Insights</h1>
+<h2>Participating installations</h2>
+<p>A Station home can opt in to link activity across days. Regular use, Kontour internal and Testing are separate, self-selected groups. Copies and resets can affect the counts. Participation is voluntary and delivery coverage is unknown.</p>
+<p>One completed turn makes a day active. Activation counts enrolled homes with at least one success. Returns require activity exactly 1, 7 or 30 days after enrollment. The denominator excludes days still open for late delivery. A missing report can lower the rate.</p>
+<h2>Anonymous reports</h2>
 <p>Current anonymous reports describe one Station's previous UTC day. Older builds could report while idle. Charts group reports by their receiver arrival day (UTC), not their activity day. Reports arrive later, and failed daily sends are not retried that day. Missing reports are not proof of no activity.</p>
 <p>A new telemetry history can also come from a reset or an existing installation. Version adoption counts received reports, not unique people or completed upgrades. Anonymous reports have no installation ID. They cannot measure individual retention or separate regular use from internal activity.</p>
 <nav aria-label="Analytics sources"><a href="/public/">Public usage estimates</a> · <a href="/insights/data">Exact report JSON</a> · <a href="https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop" rel="noreferrer">Nightly desktop release counts (JSON)</a> · <a href="https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli" rel="noreferrer">CLI downloads, last month (JSON)</a></nav>
 <p>GitHub counts downloads per asset, including updater packages, bots and CI. Replaced rolling assets lose their old counters. npm counts downloads of the CLI package. Neither source measures successful installations or people.</p>
-</details>
-${explorerEnabled ? EXPLORER_HTML : ''}
-<div id="tiles" class="tiles"></div>
-<div id="charts" class="grid"></div>
+<p><a href="/cdn-cgi/access/logout">Sign out</a></p></section>
 </main></body></html>`;
 }
 
@@ -72,7 +81,7 @@ const PAGE_JS = String.raw`
 
   ${INSTALLATION_JS}
   function render(data) {
-    drawParticipation(data.installations);
+    drawParticipation(data);
     var closed=data.days.slice(-8,-1), all=sumLast(data.totals.slice(0,-1),7);
     var empty=sumLast(series(data,'engines_used_today','none').slice(0,-1),7);
     document.getElementById('coverage').textContent=closed[0]+' – '+closed.at(-1)+' UTC · '+all+' reports · '+(all-empty)+' with a recorded engine turn (any outcome) · '+data.provisionalDays.length+' unfinalized days in the full window. Delivery coverage unknown.';
@@ -175,7 +184,13 @@ const PAGE_JS = String.raw`
       var card = C.card(charts, pair[1], 'Share of received reports · last 7 days', 'third');
       C.barList(card.body, withShare(topWithOther(rows, 8), whole), { share: true, unit: 'reports' });
     });
-    updated.textContent = 'Updated ' + new Date().toISOString().slice(11, 16) + ' UTC';
+    var filter=document.getElementById('report-filter');
+    filter.onchange=function(){
+      Array.from(charts.children).forEach(function(card,i){
+        card.hidden=filter.value!=='all'&&filter.value!==(i<5?'activity':'breakdowns');
+      });
+    };
+    filter.onchange();
   }
 
   function open() {
@@ -192,9 +207,13 @@ const PAGE_JS = String.raw`
       .then(function (data) {
         if (!data) return;
         var received = data.totals.reduce(function (sum, value) { return sum + value; }, 0);
-        status.textContent = received || data.installations?.daily.length ? 'Overall delivery coverage has not been verified.' : 'No usage reports have been received in this window. Check source provisioning and the endpoint embedded in the running build.';
+        status.textContent = received || data.installations?.daily.length ? '' : 'No usage reports have been received in this window. Check source provisioning and the endpoint embedded in the running build.';
+        updated.textContent = 'Loaded ' + new Date().toISOString().slice(11, 16) + ' UTC';
         render(data);
         window.StationReportExplorer(data);
+        window.addEventListener('dashboard-view',function(event){
+          if(event.detail==='reports'||event.detail==='overview')render(data);
+        });
         C.onResize(function () { render(data); });
       })
       .catch(function () { status.textContent = 'Insights are unavailable. Try again later.'; });
@@ -203,4 +222,4 @@ const PAGE_JS = String.raw`
 })();
 `;
 
-export const INSIGHTS_JS = DASHBOARD_KIT_JS + EXPLORER_JS + PAGE_JS;
+export const INSIGHTS_JS = DASHBOARD_KIT_JS + LAYOUT_JS + EXPLORER_JS + PAGE_JS;

@@ -1,6 +1,6 @@
 // The public /public/ page: Kontour's noisy weekly aggregates as a few
-// headline charts. It reads only GET /v1/public/aggregates (every page) and
-// changes nothing about what is published.
+// headline charts. Usage reads every page of GET /v1/public/aggregates.
+// Distribution reads public download snapshots separately when opened.
 //
 // Every cell is a separately noised count clipped at zero, so the page never
 // adds cells together: clipping turns zero-mean noise into a positive bias
@@ -30,26 +30,66 @@
 //   1,151 network-days. The page solves for u numerically.
 import { DASHBOARD_KIT_JS, DASHBOARD_STYLE } from './dashboard-kit.js';
 
+import {
+  dashboardHeader,
+  LAYOUT_JS,
+  LAYOUT_STYLE,
+} from './dashboard-layout.js';
+
+const contours = Array.from(
+  { length: 20 },
+  (_, i) =>
+    `<path d="M${i * 10 - 100} 260C${i * 12 - 85} 132 ${i * 9 + 190} 220 ${i * 10 + 120} 94S${i * 12 + 190} -2 ${i * 10 + 240} -42"/>`,
+).join('');
 export const DASHBOARD_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Station usage</title><style>${DASHBOARD_STYLE}</style>
-<script src="/public/dashboard.js" defer></script></head><body><main>
-<header class="top"><div><h1>Station usage</h1>
-<p class="sub">Weekly estimates from Station's anonymous daily count · last four closed weeks (UTC)</p></div>
-<div><a href="/insights">Private insights</a> · <a href="/v1/public/aggregates">Aggregate JSON</a></div></header>
-<p class="muted" id="publication"></p>
-<details><summary>How to read this page</summary>
-<p>One network can cover many installations. The weekly measure counts network-days with first activity reported for that week. Privacy noise also applies to empty categories. The cutoff stays fixed when you change the view.</p>
-<p>Only anonymous counts contribute here. Opt-in linked reports stay private. Downloads include updates, repeat requests and automation.</p>
-<nav><a href="https://github.com/kontourai/station/releases" rel="noreferrer">Release history and platforms</a> · <a href="https://api.npmjs.org/downloads/range/last-month/@kontourai/station-cli" rel="noreferrer">Daily CLI downloads</a></nav></details>
-<label id="chart-filter" hidden>Show <select id="public-view"><option value="all">All charts</option><option value="weekly">Weekly activity</option><option value="breakdown">Latest breakdowns</option></select></label>
-<p class="muted" id="status" role="status">Loading…</p>
+<title>Station usage</title><style>${DASHBOARD_STYLE}${LAYOUT_STYLE}
+.publication-banner{position:relative;overflow:hidden;background:var(--wash);padding:clamp(1.4rem,4vw,3rem);border-radius:18px}
+.publication-banner h2,.publication-banner .caption,.publication-banner .body{position:relative;max-width:35rem}
+.publication-banner h2{font-size:clamp(1.55rem,3.5vw,2.35rem);letter-spacing:-.045em;line-height:1.15}
+.publication-banner .caption{color:var(--accent);margin-top:.95rem;font-size:.98rem}
+.publication-banner p{color:var(--ink2)}
+.terrain{position:absolute;height:100%;width:46%;right:-3%;top:0;color:var(--s1);opacity:.32}
+.publish-log{grid-column:span 12;display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.85rem}
+.week-entry{padding:1.15rem;background:var(--surface);border:1px solid var(--ring);border-radius:12px}
+.week-entry b{font-size:1rem;display:block;margin:.55rem 0 .25rem}
+.week-entry .tag{background:var(--soft);color:var(--ink2)}
+#downloads .sheet{margin-bottom:1rem}
+.resource-links{display:flex;flex-wrap:wrap;gap:1.3rem}
+#tiles .hero{background:var(--wash)}
+#tiles .label{font-weight:580}
+#download-history .empty{text-align:left;padding:1.5rem 0}
+#publication{margin:.3rem 0 0}
+@media(max-width:950px){.terrain{opacity:.13}.publication-banner .body{max-width:80%}}
+@media(max-width:640px){.terrain{display:none}.publication-banner .body{max-width:100%}.publish-log{grid-template-columns:repeat(2,minmax(0,1fr))}.week-entry{padding:.85rem}}
+</style>
+<script src="/public/dashboard.js" defer></script></head><body>${dashboardHeader(false)}<main>
+<template id="terrain"><svg class="terrain" aria-hidden="true" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width="1.25">${contours}</svg></template>
+<section data-panel id="view-overview">
+<div class="intro"><div><h1>Weekly usage</h1><p id="publication"></p></div>
+<div class="controls">
+<label id="week-label" hidden>Week <select id="public-week"></select></label>
+<label id="chart-filter" hidden>Show <select id="public-view"><option value="all">All charts</option><option value="weekly">Weekly activity</option><option value="breakdown">Breakdowns</option></select></label></div></div>
+<p id="status" role="status">Loading…</p>
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
-<details id="downloads"><summary>Distribution history</summary><div id="download-history"></div></details>
+<p class="foot">Estimates include privacy noise. One network can cover many installations. <button class="text-button" data-view="guide">How we count ↗</button></p>
+</section>
+<section data-panel id="view-downloads" hidden><div class="intro"><div><h1>Distribution</h1>
+<p class="sub">Public download requests can include automation, updates and repeat downloads.</p></div></div>
+<div id="downloads"><section class="sheet"><h2>Command line downloads</h2><p class="sub">Daily npm requests for the Station CLI · UTC</p>
+<div id="download-history" role="status"></div></section>
+<div class="sheet"><h2>Nightly desktop installers</h2><p class="sub">Lifetime GitHub counters by asset ID. A replacement starts a new series.</p>
+<div id="asset-history"></div></div>
+<nav class="resource-links" aria-label="Distribution sources"><a href="https://github.com/kontourai/station/releases" rel="noreferrer">GitHub releases ↗</a><a href="https://api.npmjs.org/downloads/range/last-month/@kontourai/station-cli" rel="noreferrer">npm download data ↗</a></nav></div></section>
+<section id="view-guide" class="sheet prose" data-panel hidden>
+<h1>How we count</h1><h2>One estimate per closed week</h2>
+<p>Only anonymous reports contribute here. Opt-in linked reports stay private. The weekly measure counts network-days marked as first activity that week. One network can cover many installations. Station publishes the current week after it closes on Monday UTC.</p>
+<h2>Why some estimates are hidden</h2>
+<p>Privacy noise applies even to empty categories. Each chart uses a fixed cutoff for the published data. A hidden result cannot distinguish between low activity and no activity. Estimates are never added across categories.</p>
 <p class="muted">Estimates with privacy noise added, not counts of people. Small estimates cannot be reliably separated from the added noise.</p>
 <p class="muted">Even a displayed estimate or leading platform can be a noise false positive. The 5% false-bar bound applies to each card separately, not the entire dashboard. Use private insights for exact received reports; these estimates do not measure downloads, completed upgrades or unique people.</p>
-</main></body></html>`;
+<nav><a href="/v1/public/aggregates">Aggregate JSON ↗</a><a href="/insights">Private insights ↗</a></nav></section></main></body></html>`;
 
 const PAGE_JS = `
 (function () {
@@ -82,9 +122,14 @@ const PAGE_JS = `
     var weeks = Array.from(new Set(cells.map(function (c) { return c.week; }))).sort();
     if (!weeks.length) { status.textContent = 'No week has been published yet.'; return; }
     status.textContent = '';
-    var latest = weeks[weeks.length - 1];
+    var picker=document.getElementById('public-week');
+    if(!picker.options.length)weeks.slice().reverse().forEach(function(w){picker.add(new Option('Starting '+C.shortDay(w),w))});
+    picker.onchange=function(){render(data)};
+    var latest=picker.value;
+    document.getElementById('week-label').hidden=weeks.length<2;
+    document.getElementById('chart-filter').hidden=true;
     var through = new Date(Date.parse(latest + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10);
-    document.getElementById('publication').textContent = 'Published weeks through ' + through + ' (UTC). The current week is published after it closes on Monday.' + (data.deliveryCoverage === 'unknown' ? ' Collection coverage has not been verified.' : '');
+    document.getElementById('publication').textContent = 'Week ending ' + through + ' · UTC · Anonymous network estimates'+(data.deliveryCoverage==='unknown'?' · Coverage unknown':'');
     function values(week, dimension) {
       return cells.filter(function (c) { return c.week === week && c.dimension === dimension; });
     }
@@ -93,23 +138,34 @@ const PAGE_JS = `
       return found ? found.estimate : 0;
     }
     // One cell per week, never a sum: networks whose ping that day was their
-    // first of the ISO week. The headline is the chart's latest week, so it
+    // first of the ISO week. The headline is the chart's selected week, so it
     // uses the chart's threshold.
     var active = weeks.map(function (w) { return cell(w, 'first_active_this_week', 'true'); });
     var weekBound = threshold(weeks.length);
     function aboveNoise(estimate) { return estimate > weekBound; }
     function shown(estimate) { return aboveNoise(estimate) ? '≈ ' + C.compact(estimate) : 'Too few to show'; }
-    var current = active[active.length - 1], prior = active.length > 1 ? active[active.length - 2] : null;
+    var index=weeks.indexOf(latest),current=active[index];
+    var prior = index>0 && Date.parse(latest)-Date.parse(weeks[index-1])===7*86400000 ?active[index-1]:null;
     var dimensions = ['engines_used_today', 'platform', 'surfaces_today', 'version', 'arch', 'channel'];
     var hasSignal = active.some(aboveNoise) || dimensions.some(function (dimension) {
       var rows = values(latest, dimension).filter(function (c) { return c.value !== 'none'; });
       return rows.some(function (c) { return c.estimate > threshold(rows.length); });
     });
     if (!hasSignal) {
-      var empty = C.card(charts, 'No reliable public estimates yet', 'The published estimates are too uncertain to interpret.', 'wide');
+      var empty = C.card(charts, 'No reliable public estimates yet', 'The published estimates are too uncertain to interpret.', 'wide publication-banner');
       C.h('p', '', 'This does not mean there was no activity. Privacy noise can overwhelm small counts, and the current week is not included yet.', empty.body);
-      C.h('a', '', 'View exact recent activity in private insights', empty.body).href = '/insights';
-      status.textContent = 'Showing the available weekly publication.';
+      var art=document.getElementById('terrain').content.cloneNode(true);
+      empty.node.prepend(art);
+      var link=C.h('button','primary','See distribution history',empty.body);
+      link.dataset.view='downloads';
+      var log=C.h('div','publish-log',null,charts);
+      weeks.slice().reverse().forEach(function(w){
+        var entry=C.h('div','week-entry',null,log);
+        C.h('span','tag','Published',entry);
+        C.h('b','','Week of '+C.shortDay(w),entry);
+        C.h('span','muted','Activity within noise',entry);
+        if(w===latest)entry.style.borderColor='var(--s1)';
+      });
       return;
     }
     var filter=document.getElementById('public-view');
@@ -137,7 +193,7 @@ const PAGE_JS = `
     C.columnChart(trend.body, { labels: weeks, values: active, masked: masked, labelCount: 4, titleFormat: function (w) { return 'Week of ' + C.shortDay(w); }, unit: 'network-days', ariaLabel: 'Weekly active networks' });
     C.table(trend.body, ['Week of', 'Estimate'], weeks.map(function (w, i) { return [w, aboveNoise(active[i]) ? C.full(active[i]) : 'within noise']; }));
 
-    ['engines_used_today', 'platform', 'surfaces_today', 'version', 'arch', 'channel'].forEach(function (dimension) {
+    dimensions.forEach(function (dimension) {
       // A dimension with no published cells (an empty version catalog) gets no card.
       if (!values(latest, dimension).length) return;
       var listed = values(latest, dimension).filter(function (c) { return c.value !== 'none'; })
@@ -151,6 +207,7 @@ const PAGE_JS = `
       C.table(card.body, ['Value', 'Estimate'], rows.map(function (r) { return [r.label, C.full(r.value)]; })
         .concat(quiet.map(function (c) { return [c.value, 'within noise']; })));
     });
+    if(charts.children.length===1){filter.value='all';document.getElementById('chart-filter').hidden=true}
     filter.onchange();
   }
   // u with (1 + u/2) exp(-u) = 0.05: the 95% tail of the difference of two
@@ -163,24 +220,51 @@ const PAGE_JS = `
     }
     return hi;
   }
-  var downloads=document.getElementById('downloads');
-  downloads.ontoggle=function(){
-    var body=document.getElementById('download-history');
-    if(!downloads.open||body.childElementCount)return;
-    body.textContent='Loading…';
-    fetch('/v1/public/downloads',{credentials:'omit'}).then(function(r){if(!r.ok)throw new Error();return r.json()}).then(function(data){
-      if(!data.snapshots.length)throw new Error();
-      body.textContent='';
-      C.h('p','muted','Public request counts include bots and upgrades. Each rolling Nightly asset starts a new counter when replaced. Missing snapshots are unknown.',body);
-      C.table(body,['CLI day','npm requests','Asset snapshot','OS','GitHub asset ID','Lifetime downloads'],data.snapshots.slice().reverse().flatMap(function(row){
-        return row.assets.map(function(a,i){return [i?'':row.cliDay,i?'':row.cli,row.day,a.platform,a.id,a.downloads]});
-      }));
-      body.querySelector('details').open=true;
-    }).catch(function(){body.textContent='No distribution history available. See the release and npm links above.'});
-  };
-  load().then(function (data) { render(data); C.onResize(function () { render(data); }); })
+  var snapshots, loading=false;
+  function distribution(){
+    var body=document.getElementById('download-history'),assets=document.getElementById('asset-history');
+    if(loading)return;
+    if(!snapshots){
+      loading=true;
+      body.textContent='Loading…';
+      fetch('/v1/public/downloads',{credentials:'omit',redirect:'error'}).then(function(r){
+        if(r.status===404)return {snapshots:[]};
+        if(!r.ok)throw new Error();
+        return r.json();
+      }).then(function(data){snapshots=data.snapshots;loading=false;distribution()}).catch(function(){
+        loading=false;
+        body.textContent='Distribution history is unavailable. ';
+        C.h('button','text-button','Try again',body).onclick=distribution;
+        assets.textContent='See the latest public sources below.';
+      });
+      return;
+    }
+    body.replaceChildren();assets.replaceChildren();
+    if(!snapshots.length){
+      C.h('p','empty','No complete snapshots are available yet. Check npm for daily downloads.',body);
+      C.h('p','empty','Check GitHub releases for current installer counts.',assets);return;
+    }
+    var latest=snapshots.slice(-28);
+    C.h('p','muted','Last '+latest.length+' complete snapshots. Missing days are omitted.',body);
+    C.columnChart(body,{labels:latest.map(function(s){return s.cliDay}),values:latest.map(function(s){return s.cli}),labelCount:7,unit:'requests',ariaLabel:'CLI downloads on observed days'});
+    C.table(body,['CLI day','npm requests'],snapshots.slice().reverse().map(function(row){return [row.cliDay,C.full(row.cli)]}));
+    var last=snapshots[snapshots.length-1];
+    C.barList(assets,last.assets.map(function(a){return {label:a.platform,value:a.downloads}}),{unit:'requests'});
+    C.h('p','muted','Snapshot on '+last.day+' UTC',assets);
+    C.table(assets,['Snapshot','OS','GitHub asset ID','Lifetime downloads'],snapshots.slice().reverse().flatMap(function(row){
+      return row.assets.map(function(a){return [row.day,a.platform,a.id,C.full(a.downloads)]});
+    }));
+  }
+  window.addEventListener('dashboard-view',function(e){if(e.detail==='downloads')distribution()});
+  C.onResize(function(){if(snapshots&&!document.getElementById('view-downloads').hidden)distribution()});
+  load().then(function (data) {
+    document.getElementById('updated').textContent='Loaded '+new Date().toISOString().slice(11,16)+' UTC';
+    render(data);
+    window.addEventListener('dashboard-view',function(e){if(e.detail==='overview')render(data)});
+    C.onResize(function () { render(data); });
+  })
     .catch(function () { status.textContent = 'Weekly estimates are unavailable. Try again later.'; });
 })();
 `;
 
-export const DASHBOARD_JS = DASHBOARD_KIT_JS + PAGE_JS;
+export const DASHBOARD_JS = DASHBOARD_KIT_JS + LAYOUT_JS + PAGE_JS;

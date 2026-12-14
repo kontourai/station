@@ -261,33 +261,43 @@ stored dashboard key from local storage. Sign out uses Access's logout route.
 
 ## View the dashboards
 
-- `https://telemetry.kontourai.io/insights` uses Cloudflare Access sign-in,
-  without asking for the administrative operator key. The page shows:
-  - received daily reports, with today's partial day dashed;
-  - weekly and monthly first-activity reports, from the `first_active_this_week` and
-    `first_active_this_month` flags;
-  - new telemetry histories per day (`install_age_bucket` `0d`) and their cumulative count;
-  - favorite harness, platform, architecture, channel, version adoption and
-    surfaces used;
-  - a panel for every per-engine bucket dimension. A token-throughput panel
-    appears once pings carry that field.
+[Private Insights](https://telemetry.kontourai.io/insights) uses Cloudflare
+Access sign-in. It never asks for the operator key.
 
-  Counts are pings, about one per active installation per day. They are not
-  unique people.
-- `https://telemetry.kontourai.io/public/` charts the last four published weeks.
-  It states the publication window, that the current week is excluded until
-  Monday, and when collection coverage is unverified. If no displayed dimension
-  or week clears its noise threshold, it shows one explanation and a link to
-  private insights instead of empty charts. This means the estimates cannot be
-  interpreted, not that no pings were received. With usable signal, it shows:
-  weekly active networks and per-dimension bars, each bar its own noisy
-  estimate. It never adds cells together. Each card shows a cell only above a
-  Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
-  with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
-  Everything else reads "within noise". It names a top harness or platform
-  only when the leader also beats its runner-up by the 95% bound for the
-  difference of two noisy cells (about 1,151). Values are network-days with
-  privacy noise, not people.
+- **Overview** compares the last 7, 28 or 42 closed UTC days to the preceding
+  period of equal length. Choose a measure and switch between a comparison
+  line, bars for the selected period and a table with both periods.
+- With anonymous reporting alone, Overview counts reports by arrival day.
+  It cannot identify use outside the operator's own testing. With the
+  installation preview enabled, Overview uses opt-in activity days instead.
+  Choose Regular use, Kontour internal or Testing. These groups are
+  self-selected. Weekly active and returning installations always cover the
+  last seven closed days. Summing the daily active series counts
+  installation-days. Return rates show eligible enrollment counts and wait
+  for the retry window to close.
+- **Anonymous reports** remains separate in either mode. Filter the archive
+  to activity or breakdowns. It includes today's partial arrivals, first
+  activity flags, new telemetry histories, reported harnesses, versions,
+  platforms, surfaces and per-engine buckets.
+- **Methodology** explains coverage, units and timing, with links to the
+  aggregate JSON and download sources.
+
+[Public usage](https://telemetry.kontourai.io/public/) shows up to four
+published weeks. The current week closes Monday UTC. Choose a week for
+the headline and breakdowns, or limit the view to weekly activity. If no
+displayed estimates clear their thresholds, the publication dates remain
+visible. Low signal cannot establish zero activity. **Distribution** loads
+public download snapshots separately when opened and links to npm and GitHub.
+**Methodology** explains privacy noise and the limits of the estimates.
+
+Weekly activity and breakdowns use separate noisy estimates. The dashboard
+never adds them together. Each card shows a cell only above a
+Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
+with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
+Everything else reads "within noise". It names a top harness or platform
+only when the leader also beats its runner-up by the 95% bound for the
+difference of two noisy cells (about 1,151). Values are network-days with
+privacy noise, not people.
 
 Both pages load only same-origin script under a `script-src 'self'` policy and
 write data through `textContent`.
@@ -302,7 +312,7 @@ no Station runtime Feature Preview registry: the Worker variable is its preview
 gate. It does not grant access; Cloudflare Access still protects Insights and
 its data. The existing dashboard remains available when the preview is off.
 
-Open **Try the report explorer** in Private Insights. Choose UTC arrival dates,
+Open **Explorer** in Private Insights. Choose UTC arrival dates,
 date grouping, and one dimension/value, then Apply. Calendar weeks start Monday;
 the first/last groups may cover only the selected dates. Report shares use all
 received reports in each selected date group; multi-value dimensions can sum

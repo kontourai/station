@@ -435,8 +435,14 @@ recovery history can persist up to 30 more days.
 ### Viewing hosted analytics
 
 [Private Insights](https://telemetry.kontourai.io/insights) requires the owner's
-Cloudflare Access sign-in and shows exact received daily reports. Its source
-links include [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
+Cloudflare Access sign-in. **Overview** compares 7, 28 or 42 closed UTC days
+with the preceding period. Switch between a line, bars and a daily table.
+By default this counts anonymous reports by arrival day. With the separate
+installation preview enabled, Overview shows opt-in activity by activity day
+and self-selected group. Weekly active and returning counts always cover
+seven days. **Anonymous reports** keeps the original arrival totals separate.
+
+**Methodology** links to [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
 and [npm CLI downloads](https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli).
 Downloads include automation, reinstalls and upgrades. They do not establish a
 successful installation. Rolling GitHub asset replacements reset asset counters.
@@ -451,7 +457,9 @@ The existing daily marginals cannot answer cross-dimension questions such as
 This explorer changes no sender, consent, collection or retention behavior.
 
 [Public estimates](https://telemetry.kontourai.io/public/) add privacy noise to
-closed weeks. Even a displayed platform can be a noise false positive. Use
+closed weeks. Pick a published week for the breakdowns. Even a displayed
+platform can be a noise false positive. **Distribution** opens download
+history where snapshots are available. Use
 private reports for collection diagnosis; neither view counts unique people.
 The hosted Lite receiver gets no installation ID, so version adoption cannot
 be joined across days into individual retention or completed upgrades.
