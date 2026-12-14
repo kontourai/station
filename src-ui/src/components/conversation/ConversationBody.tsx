@@ -3759,7 +3759,9 @@ function LiveConversationBody({
                         station?.isCurrent() === false
                       )
                         return;
-                      let accepted: string | undefined;
+                      let accepted:
+                        | { sessionId: string; turnId: string }
+                        | undefined;
                       await chatInput.handleSend(words, [], {
                         startSignal: signal,
                         ambientContext: ambientContextForSend(
@@ -3769,9 +3771,14 @@ function LiveConversationBody({
                         onAccepted: (receipt) => {
                           if (
                             receipt.conversationId ===
-                            activeSession.conversationId
+                              activeSession.conversationId &&
+                            receipt.sessionId &&
+                            receipt.providerTurnId
                           )
-                            accepted = receipt.providerTurnId;
+                            accepted = {
+                              sessionId: receipt.sessionId,
+                              turnId: receipt.providerTurnId,
+                            };
                         },
                       });
                       return accepted;

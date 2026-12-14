@@ -2,6 +2,11 @@ import { fetchVoicePort } from '@kontourai/station-sdk';
 import { useEffect, useId, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useVoiceSession } from '../../hooks/useVoiceSession';
+import {
+  claimAudio,
+  releaseAudio,
+  useAudioAvailable,
+} from '../../providers/voice/voicePlayback';
 import { CloseGlyph } from '../icons/Glyph';
 import './VoicePill.css';
 
@@ -136,6 +141,13 @@ export function VoicePill() {
     audioLevel,
   } = useVoiceSession();
   const isActive = state !== 'idle';
+  const [token] = useState(() => Symbol('realtime-session'));
+  const available = useAudioAvailable(token);
+  useEffect(() => {
+    if (!isActive) return;
+    if (!claimAudio(token)) disconnect();
+    return () => releaseAudio(token);
+  }, [isActive, token, disconnect]);
 
   if (closedReason)
     return (
@@ -187,6 +199,7 @@ export function VoicePill() {
               } as React.CSSProperties)
             : undefined
         }
+        disabled={!isActive && !available}
         onClick={isActive ? disconnect : connect}
         title={
           error ?? (isActive ? 'End voice session' : 'Start voice session')

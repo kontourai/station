@@ -9,12 +9,16 @@ import { createPortal } from 'react-dom';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useSTT } from '../../hooks/useSTT';
 import { useTTS } from '../../hooks/useTTS';
+import { claimAudio, releaseAudio } from '../../providers/voice/voicePlayback';
 import type { ChatMessage } from '../../types';
+import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import { Button } from '../Button';
 import { InlineLink } from '../InlineLink';
 import { useCallKeys } from './useCallKeys';
 import { useCallPosition } from './useCallPosition';
 import './ChatVoiceCall.css';
+
+type AcceptedTurn = { sessionId: string; turnId: string };
 
 interface CallProps {
   agent: string;
@@ -22,7 +26,10 @@ interface CallProps {
   busy: boolean;
   blocked: boolean;
   messages: readonly ChatMessage[];
-  send: (text: string, signal: AbortSignal) => Promise<string | undefined>;
+  send: (
+    text: string,
+    signal: AbortSignal,
+  ) => Promise<AcceptedTurn | undefined>;
   onActive: (active: boolean) => void;
 }
 
@@ -66,13 +73,14 @@ function CallPanel({
   onActive,
 }: CallProps & { close: () => void }) {
   const { activeSTT, activeTTS } = useVoiceProviderContext();
-  const stt = useSTT();
-  const tts = useTTS(agentSlug);
+  const token = useRef(Symbol('voice-call')).current;
+  const stt = useSTT(token);
+  const tts = useTTS(agentSlug, token);
   const [phase, setPhase] = useState<Phase>('setup');
   const [auto, setAuto] = useState(false);
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
-  const [turn, setTurn] = useState<string>();
+  const [turn, setTurn] = useState<AcceptedTurn>();
   const [compact, setCompact] = useState(false);
   const [started, setStarted] = useState<number>();
   const [elapsed, setElapsed] = useState(0);
@@ -98,6 +106,7 @@ function CallPanel({
   const cancelInput = stt.cancelListening;
   const release = useEffectEvent(() => {
     pending.current?.abort();
+    releaseAudio(token);
     if (started !== undefined) {
       cancelInput();
       tts.cancel();
@@ -142,6 +151,7 @@ function CallPanel({
     if (!allowed || document.hidden)
       return pause('Finish the current chat action before speaking.');
     if (started === undefined) {
+      if (!claimAudio(token)) return;
       setStarted(Date.now());
       onActive(true);
     }
@@ -162,7 +172,7 @@ function CallPanel({
     const controller = new AbortController();
     pending.current = controller;
     setPhase('sending');
-    let id: string | undefined;
+    let id: AcceptedTurn | undefined;
     try {
       id = await send(words, controller.signal);
     } catch {
@@ -193,8 +203,13 @@ function CallPanel({
       seenListening.current = false;
       const words = transcript.trim();
       if (!words) return pause('No speech detected.');
-      if (words.startsWith('/') || words.includes('@['))
+      if (
+        sanitizeChatInput(words) !== words ||
+        words.startsWith('/') ||
+        words.includes('@[')
+      )
         return pause('Use the composer for commands and mentions.');
+      position.reset();
       setCompact(false);
       setText(words);
       if (auto) void submit(words);
@@ -207,12 +222,14 @@ function CallPanel({
   }, [phase, stt.state, stt.transcript, blocked, busy]);
 
   const readReply = useEffectEvent(
-    (items: readonly ChatMessage[], id: string) => {
+    (items: readonly ChatMessage[], id: AcceptedTurn) => {
       const reply = [...items]
         .reverse()
         .find(
           (message) =>
-            message.turnId === id &&
+            message.turnId === id.turnId &&
+            message.sessionId === id.sessionId &&
+            message.answerEligible === true &&
             message.role === 'assistant' &&
             !message.ephemeral,
         );

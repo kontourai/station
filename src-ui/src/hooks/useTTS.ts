@@ -9,6 +9,7 @@ import type { TTSOptions } from '@kontourai/station-sdk';
 import { noopSubscribe } from '@kontourai/station-sdk';
 import { useSyncExternalStore } from 'react';
 import { useVoiceProviderContext } from '../contexts/VoiceProviderContext';
+import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
 import { useFeatureSettings } from './useFeatureSettings';
 
 export interface UseTTSResult {
@@ -25,10 +26,11 @@ export function agentVoiceKey(connectionId?: string, agent?: string) {
     : undefined;
 }
 
-export function useTTS(agent?: string): UseTTSResult {
+export function useTTS(agent?: string, token?: symbol): UseTTSResult {
   const { activeTTS, stationVoice, connectionId } = useVoiceProviderContext();
   const { settings } = useFeatureSettings();
 
+  const available = useAudioAvailable(token);
   const key = agentVoiceKey(connectionId, agent);
   const speaking = useSyncExternalStore(
     activeTTS?.subscribe ?? noopSubscribe,
@@ -49,10 +51,10 @@ export function useTTS(agent?: string): UseTTSResult {
   );
   return {
     errorMessage,
-    supported: activeTTS?.isSupported ?? false,
+    supported: available && Boolean(activeTTS?.isSupported),
     speaking,
     speak: (text, opts) => {
-      if (!activeTTS?.isSupported) return;
+      if (!ownsAudio(token) || !activeTTS?.isSupported) return;
       const playback =
         stationVoice && activeTTS.id === 'webspeech'
           ? {
@@ -64,6 +66,8 @@ export function useTTS(agent?: string): UseTTSResult {
           : opts;
       activeTTS.speak(text, playback);
     },
-    cancel: () => activeTTS?.cancel(),
+    cancel: () => {
+      if (ownsAudio(token)) activeTTS?.cancel();
+    },
   };
 }

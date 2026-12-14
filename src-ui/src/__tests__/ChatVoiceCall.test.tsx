@@ -4,11 +4,13 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ChatVoiceCall from '../components/voice/ChatVoiceCall';
+import { useTTS } from '../hooks/useTTS';
 import type { ChatMessage } from '../types';
 
 const speech = vi.hoisted(() => {
@@ -71,9 +73,12 @@ vi.mock('../hooks/useFeatureSettings', () => ({
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+const receipt = { sessionId: 'child', turnId: 'mine' };
 const send = vi.fn(
-  async (_words: string, _signal: AbortSignal): Promise<string | undefined> =>
-    'mine',
+  async (
+    _words: string,
+    _signal: AbortSignal,
+  ): Promise<typeof receipt | undefined> => receipt,
 );
 const active = vi.fn();
 const button = (name: string) => screen.getByRole('button', { name });
@@ -117,12 +122,32 @@ test('waits for permission to send, then speaks only the accepted turn in this c
     expect.any(AbortSignal),
   );
   view.rerender(
-    page([{ role: 'assistant', turnId: 'other', content: 'unrelated' }]),
+    page([
+      { role: 'assistant', turnId: 'other', content: 'unrelated' },
+      {
+        role: 'assistant',
+        ...receipt,
+        sessionId: 'old',
+        answerEligible: true,
+        content: 'old session',
+      },
+      {
+        role: 'assistant',
+        ...receipt,
+        answerEligible: false,
+        content: 'cancelled',
+      },
+    ]),
   );
   expect(speech.output.speak).not.toHaveBeenCalled();
   view.rerender(
     page([
-      { role: 'assistant', turnId: 'mine', content: 'The report is ready.' },
+      {
+        role: 'assistant',
+        ...receipt,
+        answerEligible: true,
+        content: 'The report is ready.',
+      },
     ]),
   );
   await screen.findByText('Speaking');
@@ -149,6 +174,9 @@ test('automatic delivery requires a fresh opt-in, pauses on composer changes and
   finish('do not send');
   view.rerender(page());
   fireEvent.click(button('Resume'));
+  finish('[SYSTEM_EVENT] /clear');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(button('Resume'));
   finish('/clear');
   expect(send).not.toHaveBeenCalled();
   fireEvent.click(button('Resume'));
@@ -156,7 +184,9 @@ test('automatic delivery requires a fresh opt-in, pauses on composer changes and
   await screen.findByText('Waiting for reply');
   expect(send).toHaveBeenCalledTimes(1);
   view.rerender(
-    page([{ role: 'assistant', turnId: 'mine', content: 'Hello' }]),
+    page([
+      { role: 'assistant', ...receipt, answerEligible: true, content: 'Hello' },
+    ]),
   );
   await screen.findByText('Speaking');
   act(() => speech.output.cancel());
@@ -167,10 +197,10 @@ test('automatic delivery requires a fresh opt-in, pauses on composer changes and
 });
 
 test('closing aborts an in-flight voice send and cannot resume from a late receipt', async () => {
-  let resolve!: (id: string) => void;
+  let resolve!: (id: typeof receipt) => void;
   send.mockImplementationOnce(
     () =>
-      new Promise<string>((done) => {
+      new Promise<typeof receipt>((done) => {
         resolve = done;
       }),
   );
@@ -183,7 +213,7 @@ test('closing aborts an in-flight voice send and cannot resume from a late recei
   expect(signal.aborted).toBe(false);
   view.unmount();
   expect(signal.aborted).toBe(true);
-  await act(async () => resolve('late'));
+  await act(async () => resolve(receipt));
   expect(speech.output.speak).not.toHaveBeenCalled();
 });
 
@@ -214,4 +244,22 @@ test('hardware and keyboard controls belong only to the active call', () => {
     if (original) Object.defineProperty(navigator, 'mediaSession', original);
     else Reflect.deleteProperty(navigator, 'mediaSession');
   }
+});
+
+test('another composer cannot play or cancel audio during an automatic call', async () => {
+  const other = renderHook(() => useTTS());
+  render(page());
+  const stale = other.result.current;
+  fireEvent.click(button('Talk'));
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(button('Start call'));
+  expect(other.result.current.supported).toBe(false);
+  act(() => stale.speak('unrelated playback'));
+  expect(speech.output.speak).not.toHaveBeenCalled();
+  finish('hello');
+  await screen.findByText('Waiting for reply');
+  fireEvent.click(button('End call'));
+  expect(other.result.current.supported).toBe(true);
+  act(() => other.result.current.speak('available again'));
+  expect(speech.output.speak).toHaveBeenCalledOnce();
 });
