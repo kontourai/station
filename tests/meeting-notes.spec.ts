@@ -443,20 +443,28 @@ test.describe('Meeting Notes plugin', () => {
         let call = '';
         if (real) {
           const file = join(workspaceDir, 'meeting.wav');
-          execFileSync('/usr/bin/say', [
-            '-o',
-            file,
-            '--data-format=LEI16@16000',
-            'Welcome to the Station meeting. We will ship the update on Friday. Thank you for joining this meeting.',
-          ]);
+          execFileSync(
+            '/usr/bin/say',
+            [
+              '-o',
+              file,
+              '--data-format=LEI16@16000',
+              'Welcome to the Station meeting. We will ship the update on Friday. Thank you for joining this meeting.',
+            ],
+            { windowsHide: true },
+          );
           wave = readFileSync(file).toString('base64');
           const other = join(workspaceDir, 'remote.wav');
-          execFileSync('/usr/bin/say', [
-            '-o',
-            other,
-            '--data-format=LEI16@16000',
-            'I will write the release notes and send them to the team today.',
-          ]);
+          execFileSync(
+            '/usr/bin/say',
+            [
+              '-o',
+              other,
+              '--data-format=LEI16@16000',
+              'I will write the release notes and send them to the team today.',
+            ],
+            { windowsHide: true },
+          );
           call = readFileSync(other).toString('base64');
           await write('media-tools/download', { consent: true });
           await expect
