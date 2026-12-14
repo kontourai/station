@@ -208,24 +208,50 @@ function redactContextValue(value: string): string {
   return isQuoted ? `${quote}${redacted}${quote}` : redacted;
 }
 
+// Log fragments can end inside a container. With no matching close, the
+// remainder is still part of the secret. Avoid recursion on deeply nested data.
+function jsonContainerEnd(text: string, start: number): number {
+  const closes: string[] = [];
+  let quoted = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (quoted && char === '\\') {
+      i++;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (!quoted) {
+      if (char === '{' || char === '[') closes.push(char === '{' ? '}' : ']');
+      else if (char === '}' || char === ']') {
+        if (closes.pop() !== char) return text.length;
+        if (closes.length === 0) return i + 1;
+      }
+    }
+  }
+  return text.length;
+}
+
 /** Mask JSON fragments embedded in text, including captures ending mid-string. */
 export function redactJsonSecretFields(text: string): string {
   // Consume a value only after recognizing a secret key. Matching a benign
   // container's value first would skip the first property of a nested object.
   const jsonKeys = /"([^"\\]+)"\s*:\s*/g;
-  const jsonValues =
-    /\[REDACTED\]|"(?:\\.|[^"\\\r\n])*(?:"|\\?(?=\r|\n|$))|[^,\r\n}\]]+/y;
+  const jsonValues = /"(?:\\.|[^"\\\r\n])*(?:"|\\?(?=\r|\n|$))|[^,\r\n}\]]+/y;
   let jsonRedacted = '';
   let offset = 0;
   for (let match = jsonKeys.exec(text); match; match = jsonKeys.exec(text)) {
     if (!isSecretField(match[1])) continue;
-    jsonValues.lastIndex = jsonKeys.lastIndex;
-    const value = jsonValues.exec(text);
-    if (!value) continue;
-    jsonRedacted +=
-      text.slice(offset, jsonKeys.lastIndex) +
-      redactContextValue(value[0].trim());
-    offset = jsonValues.lastIndex;
+    const start = jsonKeys.lastIndex;
+    if (text[start] === '{' || text[start] === '[') {
+      jsonRedacted += text.slice(offset, start) + REDACTED;
+      offset = jsonContainerEnd(text, start);
+    } else {
+      jsonValues.lastIndex = start;
+      const value = jsonValues.exec(text);
+      if (!value) continue;
+      jsonRedacted +=
+        text.slice(offset, start) + redactContextValue(value[0].trim());
+      offset = jsonValues.lastIndex;
+    }
     jsonKeys.lastIndex = offset;
   }
   return jsonRedacted + text.slice(offset);
@@ -238,6 +264,8 @@ function redactContextualFields(text: string): string {
     /((?:^|[?&;:\s])--?|^|[?&;:\s])(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([A-Za-z][A-Za-z0-9_-]*))(\s*(?:=|:)\s*)/gim;
   const values =
     /\[REDACTED\](?=$|[\s&;])|"(?:\\.|[^"\\])*"(?=$|[\s&;])|'[^']*'(?=$|[\s&;])|(?:(?!\s-|\s[A-Za-z][A-Za-z0-9_-]*[ \t]*[=:])[^&;\r\n])*/y;
+  const maskedJson =
+    /(?:\[REDACTED\]|"(?:(?:Bearer|Basic) )?\[REDACTED\]")\s*(?=[,}\]])/iy;
   const secretKeys = new Map<string, boolean>();
   let output = '';
   let copied = 0;
@@ -247,6 +275,12 @@ function redactContextualFields(text: string): string {
     match = keys.exec(jsonRedacted)
   ) {
     const [, boundary, double, single, plain, separator] = match;
+    // JSON fields already masked above can be followed by a comma and
+    // another property, which the unquoted command-line grammar would eat.
+    if (double && separator.includes(':')) {
+      maskedJson.lastIndex = keys.lastIndex;
+      if (maskedJson.test(jsonRedacted)) continue;
+    }
     const key = double ?? single ?? plain ?? '';
     let secret = secretKeys.get(key);
     if (secret === undefined) {

@@ -97,6 +97,8 @@ describe('verification output redaction', () => {
     'password="first last',
     'password="first last\\',
     "password='first last\\",
+    'password=first\\ last',
+    'password=first\\\tlast',
     'token=first/last',
     'PGPASSWORD=first-last',
     'MYSQL_PWD=first-last',
@@ -113,6 +115,22 @@ describe('verification output redaction', () => {
     if (!field.endsWith('\\') && field !== 'password="first last')
       expect(output).toContain('safe=keep');
     expect(redactVerificationOutput(output)).toBe(output);
+  });
+
+  test('masks an entire credential container in a log fragment', () => {
+    const value = JSON.stringify({ user: 'first', nested: ['"}]', 'last'] });
+    const text = 'note { "credentials": ' + value + ', "safe":"keep" }';
+    const output = redactVerificationOutput(text);
+    expect(output).toBe('note { "credentials": [REDACTED], "safe":"keep" }');
+    expect(redactVerificationOutput(output)).toBe(output);
+  });
+
+  test('keeps truncated credential arrays private through the end of a capture', () => {
+    expect(
+      redactVerificationOutput(
+        'note {"credentials":["first",\n{"value":"last"}',
+      ),
+    ).toBe('note {"credentials":[REDACTED]');
   });
 
   test('keeps non-secret metadata and adjacent URL parameters', () => {
