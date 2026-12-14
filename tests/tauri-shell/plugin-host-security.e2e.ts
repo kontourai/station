@@ -526,49 +526,52 @@ async function runProof() {
   const panePath =
     '/projects/hostile/layouts/proof/panes/hostile-pane/hostile-instance';
   await browser.navigate(new URL(panePath, stationOrigin).href);
+  // The bridge can appear before WebKit finishes committing the route.
+  // Install the listeners once in the right document, even when a busy
+  // WebView acknowledges a completed script after the driver times out.
   await browser.waitUntil(
-    async () =>
-      (await browser.execute(
-        () =>
-          typeof (window as unknown as { __TAURI_INTERNALS__?: unknown })
-            .__TAURI_INTERNALS__,
-      )) === 'object',
+    () =>
+      browser.execute(
+        (frameOrigin: string, path: string) => {
+          const proofWindow = window as unknown as {
+            __TAURI_INTERNALS__?: unknown;
+            __pluginProof?: unknown[];
+            __tauriShellErrors?: string[];
+          };
+          if (location.pathname !== path || !proofWindow.__TAURI_INTERNALS__)
+            return false;
+          if (proofWindow.__tauriShellErrors) return true;
+          const errors: string[] = [];
+          addEventListener('message', (event) => {
+            const pluginFrame = document.querySelector<HTMLIFrameElement>(
+              'iframe[title="Plugin: hostile-panel"]',
+            );
+            if (
+              event.data?.method === 'fill' &&
+              event.origin === frameOrigin &&
+              event.source === pluginFrame?.contentWindow
+            ) {
+              proofWindow.__pluginProof ??= [];
+              proofWindow.__pluginProof.push(event.data.params);
+            }
+          });
+          window.addEventListener('error', (event) => {
+            errors.push(String(event.error ?? event.message));
+          });
+          window.addEventListener('unhandledrejection', (event) => {
+            errors.push(String(event.reason));
+          });
+          proofWindow.__tauriShellErrors = errors;
+          return true;
+        },
+        frame.origin,
+        panePath,
+      ),
     {
       timeout: 20_000,
-      timeoutMsg: 'Tauri core bridge did not return after fixture reload.',
+      timeoutMsg: 'The pane did not install its plugin observers after reload.',
     },
   );
-  await browser.execute((frameOrigin: string) => {
-    addEventListener('message', (event) => {
-      const pluginFrame = document.querySelector<HTMLIFrameElement>(
-        'iframe[title="Plugin: hostile-panel"]',
-      );
-      if (
-        event.data?.method === 'fill' &&
-        event.origin === frameOrigin &&
-        event.source === pluginFrame?.contentWindow
-      ) {
-        const proofWindow = window as unknown as { __pluginProof?: unknown[] };
-        proofWindow.__pluginProof ??= [];
-        proofWindow.__pluginProof.push(event.data.params);
-      }
-    });
-  }, frame.origin);
-  await browser.execute(() => {
-    (
-      window as unknown as { __tauriShellErrors?: string[] }
-    ).__tauriShellErrors = [];
-    window.addEventListener('error', (event) => {
-      (
-        window as unknown as { __tauriShellErrors: string[] }
-      ).__tauriShellErrors.push(String(event.error ?? event.message));
-    });
-    window.addEventListener('unhandledrejection', (event) => {
-      (
-        window as unknown as { __tauriShellErrors: string[] }
-      ).__tauriShellErrors.push(String(event.reason));
-    });
-  });
   releaseHostileBundle();
   // The embedded macOS driver executes element lookup on the WebView's main
   // loop. Give the lazy isolation chunk one command-free turn to resolve;
