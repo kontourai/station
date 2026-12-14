@@ -8,7 +8,7 @@ import type { MemoryRootManager } from './memory-root.js';
 
 export interface MemoryBriefProviderDeps {
   manager: Pick<MemoryRootManager, 'findRoot'>;
-  review: Pick<MemoryReviewService, 'brief'>;
+  review: Pick<MemoryReviewService, 'brief' | 'withBriefSnapshot'>;
   enabled: () => boolean;
   /** The person asking, derived from the request, or none. */
   authority: (request: Request) => SessionReadAuthority | undefined;
@@ -36,6 +36,9 @@ export interface MemoryBriefProviderDeps {
 export interface MemoryBriefDelivery {
   delivered(): void;
   abandoned(): void;
+  invokeIfCurrent<T>(
+    invoke: () => Promise<T>,
+  ): Promise<{ current: true; result: T } | { current: false }>;
 }
 
 export interface MemoryBrief extends MemoryBriefDelivery {
@@ -189,12 +192,25 @@ export function createMemoryBriefProvider(
     }
     let handedOff = false;
     try {
-      const brief = await access.read((owner, root, assertCurrent) =>
-        deps.review.brief(owner, root, assertCurrent, {
+      const snapshot = await access.read(async (scope, root, assertCurrent) => {
+        const readDigest = () =>
+          deps.review.withBriefSnapshot(
+            scope,
+            root,
+            assertCurrent,
+            async (digest) => digest,
+          );
+        const before = await readDigest();
+        const brief = await deps.review.brief(scope, root, assertCurrent, {
           workspace: session.workspace,
-        }),
-      );
-      if (!brief || !isCurrent()) return null;
+        });
+        const after = await readDigest();
+        return before === after
+          ? { brief, scope, root, assertCurrent, after }
+          : null;
+      });
+      if (!snapshot || !isCurrent()) return null;
+      const { brief, scope, root, assertCurrent, after } = snapshot;
       if (!brief.text) {
         if (key) finish(key, owner);
         if (onAbort) request.signal.removeEventListener('abort', onAbort);
@@ -204,6 +220,10 @@ export function createMemoryBriefProvider(
           isCurrent,
           delivered: () => {},
           abandoned: () => {},
+          invokeIfCurrent: async (invoke) => ({
+            current: true,
+            result: await invoke(),
+          }),
         };
       }
       handedOff = true;
@@ -211,6 +231,16 @@ export function createMemoryBriefProvider(
         text: brief.text,
         entries: brief.entries.length,
         isCurrent,
+        invokeIfCurrent: (invoke) =>
+          deps.review.withBriefSnapshot(
+            scope,
+            root,
+            assertCurrent,
+            async (digest) =>
+              digest === after && isCurrent()
+                ? { current: true as const, result: await invoke() }
+                : { current: false as const },
+          ),
         delivered: () => {
           if (key) finish(key, owner);
           if (onAbort) request.signal.removeEventListener('abort', onAbort);

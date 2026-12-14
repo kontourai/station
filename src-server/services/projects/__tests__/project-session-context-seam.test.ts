@@ -293,6 +293,10 @@ describe('a new Session in a Project starts with its brief and memory on every e
         delivered,
         abandoned: () => {},
         isCurrent: () => true,
+        invokeIfCurrent: async <T>(invoke: () => Promise<T>) => ({
+          current: true as const,
+          result: await invoke(),
+        }),
       }));
       const send = (input: string) =>
         withMemoryBriefRequest(read, () =>
