@@ -18,7 +18,7 @@ import {
 import type { MCPService } from './mcp-service.js';
 import { sharedUntrustedContentLedger } from './untrusted-content-policy.js';
 
-export const PLUGIN_GATEWAY_PATH = '/mcp/plugin-tools';
+const PLUGIN_GATEWAY_PATH = '/mcp/plugin-tools';
 export type PluginGatewayAuth = ReadonlyMap<
   string,
   { url: string; token: string }

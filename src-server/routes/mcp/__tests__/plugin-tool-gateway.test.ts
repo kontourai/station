@@ -36,7 +36,7 @@ const spec: AgentSpec = {
   tools: {
     mcpServers: [id],
     autoApprove: [id + '_remove'],
-    unattendedAutoApprove: [id + '_check', id + '_*'],
+    unattendedAutoApprove: [id + '_check'],
   },
 };
 const source = {

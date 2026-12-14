@@ -2,10 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { classifyOperatorCredentialPosition } from '../../security/host-operator-credential.js';
-import {
-  PLUGIN_GATEWAY_PATH,
-  pluginGatewayBinding,
-} from '../../services/plugins/plugin-tool-gateway.js';
+import { pluginGatewayBinding } from '../../services/plugins/plugin-tool-gateway.js';
 
 const rpc = z.object({
   jsonrpc: z.literal('2.0'),
@@ -22,7 +19,7 @@ const call = z.object({
 export function createPluginToolGatewayRoutes() {
   const app = new Hono();
   app.post(
-    PLUGIN_GATEWAY_PATH + '/:server',
+    '/mcp/plugin-tools/:server',
     bodyLimit({ maxSize: 1024 * 1024 }),
     async (c) => {
       c.header('Cache-Control', 'no-store');
