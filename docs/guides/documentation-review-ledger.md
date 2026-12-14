@@ -31,6 +31,13 @@ working tree, so removing a source link
 does not silently erase the old review lead. An unreadable base or malformed
 input fails the report rather than returning an empty impact list.
 
+Catch-up also lists Markdown documents without a record
+(`catchUp.unrecordedDocuments`) and those with a partial review
+(`catchUp.partialReviews`). This inventory includes unchanged files, staged
+additions and unignored new files even when you supply `--base`. Review
+coverage and freshness are separate. A partial review can be current for
+the inputs it covers.
+
 Catch-up derives outstanding reviews from Git history since the ledger's
 `coverageBaseline`. Each first-parent landing commit that changes a document
 or a cited source needs an added note covering that document and input. Squash
@@ -54,6 +61,9 @@ coverage baseline. Main-history reader state uses one first-parent
 `git log --name-status` stream and one batched read of relevant notes, record
 changes and JSON values. Catch-up reads the historical dependency projections
 once per invocation and uses them for both removed citations and impact leads.
+During that walk it validates a note or archive once while its path and Git
+object ID stay the same. It checks for duplicate storage at every revision.
+The working tree and freshness checks still read the full notes.
 Generated release output also batches its Git object
 reads and resolves each Changeset note's adding commit with Git's rename-aware
 history search, up to three searches at a time. Replay uses HEAD's source lists
@@ -369,16 +379,20 @@ writing anything, so you resolve that field and rerun. It judges bindings to
 `media.json` against the bytes it writes, not the conflicted working copy.
 
 Nightly's [freshness sweep](../../.github/workflows/docs-freshness-sweep.yml)
-tracks outstanding reviews on main in one issue. It never fails a required
-check. Land broad semantic audits in subsystem slices to keep review scope
+tracks stale reviews and captures, removed citations, unrecorded documents
+and partial reviews on main in one issue. It keeps the issue open while any
+of these remain. When history is unavailable the report fails before updating
+the issue. The sweep is advisory. Land broad semantic audits in subsystem slices to keep review scope
 manageable; passing a note-coverage gate does not certify prose accuracy.
 
 ## Generated release records and removed notes
 
 Automatic release bookkeeping must not masquerade as a new human review. The
-review compiler recognizes one named generated-output contract: the deploy
-ledger. It validates the current JSON entries, rejects duplicate release
-identities, and requires the exact Markdown projection for this repository.
+review compiler checks two Markdown outputs of the deploy ledger. It
+validates the current JSON entries, rejects duplicate release identities
+and runs the corresponding renderer for the [full ledger](../reference/deploy-ledger.md)
+and [What’s new](../user/whats-new.md). Each page must match its own renderer
+exactly.
 The generator and validator owners must have no outstanding input review gaps. Current
 output receives a separate generated-validation status; the human review decisions remain intact. This validates data shape and rendering,
 not publication outcomes, history completeness, artifact availability or platform

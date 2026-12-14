@@ -67,6 +67,8 @@ function resolveLearningLink(
       const file = decodeURIComponent(pathname.split('?')[0]);
       if (!isLearningSourcePath(file))
         return { kind: 'invalid', reason: 'unsafe repository path' };
+      if (!files.has(file) && !sourceFiles.has(file))
+        return { kind: 'invalid', reason: 'untracked repository target' };
       if (files.has(file) || (sourceFiles.has(file) && isTextSource(file)))
         return {
           kind: 'local',
@@ -201,12 +203,23 @@ export function renderLearningDocument(
   media = new Map(),
 ) {
   const headings = [];
+  const jsonExamples = [];
   const links = [];
   const anchors = new Set();
   const duplicateAnchors = [];
   const used = new Set();
   const observeIds = () => (tree) => {
     function visit(node) {
+      if (
+        node.tagName === 'code' &&
+        node.properties?.className?.some(
+          (name) => name.toLowerCase() === 'language-json',
+        )
+      )
+        jsonExamples.push({
+          line: node.position?.start.line,
+          text: textOf(node),
+        });
       const id = node.properties?.id;
       if (typeof id === 'string') {
         if (anchors.has(id)) duplicateAnchors.push(id);
@@ -356,5 +369,12 @@ export function renderLearningDocument(
       markdownBody(source),
     ),
   );
-  return { html, headings, anchors: [...anchors], duplicateAnchors, links };
+  return {
+    html,
+    headings,
+    anchors: [...anchors],
+    duplicateAnchors,
+    links,
+    jsonExamples,
+  };
 }
