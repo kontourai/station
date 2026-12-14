@@ -785,6 +785,12 @@ and fresh public proof. Nearby hints alone never authorize credential use.
 Installed-shell failover remains NOT_VERIFIED; see
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
 
+When a saved or advertised route also supports guest sign-in, pick it under
+**Guest sign-in address** on a Project invitation. For a Task, open **Link
+settings** first. **Password only** means the guest needs a username and
+password. Choose **Use default** for verified email. See
+[invitation routes](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#choose-an-address-for-one-invitation).
+
 ## GitHub automations
 
 With **GitHub automation observations** on, this section lists the Automation

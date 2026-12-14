@@ -245,6 +245,34 @@
   justify-content: space-between;
 }
 
+.invite-flow__issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--k-negative);
+}
+
+.invite-flow__issue > .button {
+  margin-inline-start: auto;
+  min-block-size: 44px;
+}
+
+.invite-flow__issue > span,
+.invite-flow__method {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.invite-flow__issue > span {
+  flex: 1 1 9rem;
+}
+
+.invite-flow__issue svg {
+  flex: none;
+}
+
 .invite-flow__method {
   white-space: nowrap;
   color: var(--k-text-muted);

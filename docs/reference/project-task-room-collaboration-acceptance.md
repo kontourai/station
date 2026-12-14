@@ -31,8 +31,9 @@ The test saves each theme through Appearance and reopens Devices at 390 and
 Select **Read-only** and choose **Cancel**. Focus must return to **Change
 access** and reopening must show the saved participation grant.
 At both widths, keep **Copy link** and **Invite** together on the right.
-Both links must use the configured guest HTTPS origin even when the operator
-uses loopback. The [test ingress](../../tests/helpers/guest-https.ts) supplies
+By default, both links use the configured guest HTTPS origin even when the
+operator uses loopback. Choosing an alternate for an invitation leaves member
+links on the configured origin. The [test ingress](../../tests/helpers/guest-https.ts) supplies
 a private test certificate and forwards only to the isolated UI. This tests
 the browser flow without establishing public DNS or certificate trust.
 
@@ -40,7 +41,17 @@ With a loopback or wildcard sign-in address, verify **This computer only**
 and **Sign-in address** replace link creation and copying. The raw address
 must stay hidden. In the [browser fixture](../../src-ui/src/__tests__/project-settings.browser.test.tsx),
 switch to an HTTPS LAN address and verify the invitation uses it. Check the
-right inset and 44-pixel touch target in both states.
+right inset and 44-pixel touch target in both states. Enable Routes, choose an
+alternate and verify the URL uses that hostname. With a verified-email
+restriction, **Use default** must retain the email and create nothing.
+
+The [admin journey](../../tests/project-guest-admin-live.spec.ts) uses a
+second test origin. It checks the production HTTPS probe with pinned test
+DNS and the fixture certificate, then opens an SDK-created invitation on
+that origin. Account creation and approval must work, and the admitted guest
+must have no access to the operator’s route list. Check production DNS and
+the complete operator-to-guest flow separately on a deployed Station.
+
 The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.
 

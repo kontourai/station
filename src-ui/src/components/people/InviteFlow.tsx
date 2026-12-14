@@ -21,6 +21,7 @@ import {
   InfoGlyph,
   LinkGlyph,
   LockGlyph,
+  WarningGlyph,
 } from '../icons/Glyph';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
@@ -74,6 +75,7 @@ export function InviteFlow({
   create: (request: InviteRequest) => Promise<boolean>;
 }) {
   const addressId = useId();
+  const settings = useRef<HTMLDetailsElement>(null);
   const [route, setRoute] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [routeFailed, setRouteFailed] = useState(false);
@@ -85,6 +87,18 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const invitationOrigin = guestOrigin(configuredOrigin);
+  const removed = !!route && !routes?.origins.includes(route);
+  const needsDefault = !!route && restrictEmail;
+  const routeIssue = removed
+    ? 'Choose another route.'
+    : needsDefault
+      ? 'Verified email needs the default address.'
+      : routeFailed
+        ? 'Couldn’t verify this route.'
+        : undefined;
+  useLayoutEffect(() => {
+    if (routeIssue && settings.current) settings.current.open = true;
+  }, [routeIssue]);
   if (!invitationOrigin)
     return (
       addressAction ?? (
@@ -94,9 +108,7 @@ export function InviteFlow({
       )
     );
   const unavailable = busy || readOnly || checking;
-  const removed = !!route && !routes?.origins.includes(route);
   const assignable = canGrant(role);
-  const needsDefault = !!route && restrictEmail;
   const canInvite = !unavailable && assignable && !removed && !needsDefault;
 
   const linkSettings = (
@@ -105,15 +117,27 @@ export function InviteFlow({
         <label className="invite-flow__route" htmlFor={addressId}>
           <span className="invite-flow__caption">
             <span id={`${addressId}-label`}>Guest sign-in address</span>
-            {route && !removed && (
-              <span className="invite-flow__method" role="status">
-                Password only
+            {route && !routeIssue && (
+              <span
+                className="invite-flow__method"
+                id={`${addressId}-method`}
+                role="status"
+              >
+                <LockGlyph /> Password only
               </span>
             )}
           </span>
           <Select
             id={addressId}
             aria-labelledby={`${addressId}-label`}
+            aria-describedby={
+              routeIssue
+                ? `${addressId}-issue`
+                : route
+                  ? `${addressId}-method`
+                  : undefined
+            }
+            invalid={!!routeIssue}
             value={route ?? invitationOrigin}
             disabled={unavailable}
             onChange={(event) => {
@@ -123,7 +147,7 @@ export function InviteFlow({
             }}
           >
             <option value={invitationOrigin}>
-              {invitationOrigin} · Default
+              {new URL(invitationOrigin).host} · Default
             </option>
             {removed && (
               <option disabled value={route}>
@@ -132,7 +156,7 @@ export function InviteFlow({
             )}
             {routes?.origins.map((origin) => (
               <option key={origin} value={origin}>
-                {origin}
+                {new URL(origin).host}
               </option>
             ))}
           </Select>
@@ -144,6 +168,24 @@ export function InviteFlow({
             <span>Guest sign-in address</span>
             <code>{invitationOrigin}</code>
           </div>
+        </div>
+      )}
+      {routeIssue && (
+        <div className="invite-flow__issue">
+          <span role="status" id={`${addressId}-issue`}>
+            <WarningGlyph /> {routeIssue}
+          </span>
+          <Button
+            type="button"
+            disabled={unavailable}
+            onClick={() => {
+              setRoute(undefined);
+              setRouteFailed(false);
+              document.getElementById(addressId)?.focus();
+            }}
+          >
+            Use default
+          </Button>
         </div>
       )}
       <Checkbox
@@ -243,7 +285,7 @@ export function InviteFlow({
           </p>
         )}
         {fromTask ? (
-          <details className="invite-flow__settings">
+          <details ref={settings} className="invite-flow__settings">
             <summary>
               <LockGlyph />
               {route ? (
@@ -259,17 +301,6 @@ export function InviteFlow({
           </details>
         ) : (
           linkSettings
-        )}
-        {removed ? (
-          <p role="status">Choose another route.</p>
-        ) : needsDefault ? (
-          <p role="status">Use the default address for verified email.</p>
-        ) : (
-          routeFailed && (
-            <p role="status">
-              Couldn’t verify this route. Try again or choose the default.
-            </p>
-          )
         )}
         <Button
           type="submit"

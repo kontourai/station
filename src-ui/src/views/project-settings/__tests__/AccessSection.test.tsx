@@ -991,12 +991,15 @@ test('switching to a password route preserves an email restriction and requires 
   fireEvent.change(email, { target: { value: 'guest@example.test' } });
   fireEvent.change(picker, { target: { value: 'https://lan.example' } });
   expect(
-    screen.getByText('Use the default address for verified email.'),
+    screen.getByText('Verified email needs the default address.'),
   ).toBeTruthy();
   const create = screen.getByRole('button', { name: 'Create link' });
   expect(create).toHaveProperty('disabled', true);
   expect(state.invites).toEqual([]);
-  fireEvent.change(picker, { target: { value: host.apiBase } });
+  fireEvent.click(screen.getByRole('button', { name: 'Use default' }));
+  expect(picker).toHaveProperty('value', host.apiBase);
+  expect(document.activeElement).toBe(picker);
   expect(email).toHaveProperty('value', 'guest@example.test');
+  expect(state.invites).toEqual([]);
   expect(create).toHaveProperty('disabled', false);
 });
