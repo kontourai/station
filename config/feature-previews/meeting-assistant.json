@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-14",
-  "reviewBy": "2027-01-28",
-  "promotionCriteria": "Verify Meeting Notes Capture off/on, explicit consent, join and leave detection, microphone and shared audio, recognition cost, cancellation and recovery on real macOS and Windows calls.",
-  "extensions": []
-}

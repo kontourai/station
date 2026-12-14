@@ -52,7 +52,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   invokeAgent: (...args: unknown[]) => invokeAgentMock(...args),
   useFeaturePreviewsQuery: () => ({
     isError: previewError,
-    data: ['local-speech', 'meeting-assistant'].map((id) => ({ id, enabled })),
+    data: [{ id: 'local-speech', enabled: true }],
+  }),
+  usePluginSettingsQuery: (name: string) => ({
+    isError: previewError,
+    data: {
+      values: {
+        meetingAssistant: name === 'meeting-notes' && enabled,
+        summaryTemplate: 'Record risks and owners.',
+      },
+    },
   }),
 }));
 
@@ -143,8 +152,14 @@ describe('CaptureModal', () => {
     fireEvent.change(screen.getByLabelText('Transcript'), {
       target: { value: 'Private meeting content' },
     });
+    fireEvent.change(screen.getByLabelText('Summary template'), {
+      target: { value: 'team' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save and compile' }));
     fireEvent.click(await screen.findByText('Call Alex'));
+    expect(invokeAgentMock.mock.calls[0][1]).toContain(
+      'Record risks and owners.',
+    );
     const edit = screen.getByLabelText('Follow-up title');
     const confirm = screen.getByRole('button', { name: 'Create Task in demo' });
     fireEvent.change(edit, { target: { value: '   ' } });

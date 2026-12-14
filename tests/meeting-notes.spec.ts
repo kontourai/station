@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -233,17 +233,25 @@ test.describe('Meeting Notes plugin', () => {
     // 120-second ceiling. Keep Playwright from killing the hook at its 30s
     // default while the bounded build is still healthy.
     testInfo.setTimeout(150_000);
-    buildExamplePlugin(PLUGIN_DIR, 120_000);
+    // Build only the plugin sources outside Station, as an external author would.
+    workspaceDir = mkdtempSync(join(tmpdir(), 'meeting-notes-e2e-workspace-'));
+    const standalone = join(workspaceDir, PLUGIN_NAME);
+    cpSync(PLUGIN_DIR, standalone, {
+      recursive: true,
+      filter: (path) =>
+        path !== join(PLUGIN_DIR, 'dist') &&
+        path !== join(PLUGIN_DIR, 'node_modules'),
+    });
+    buildExamplePlugin(standalone, 120_000);
 
     await deletePlugin();
     await deleteProject();
 
-    const install = await installPluginWithConsent(API, PLUGIN_DIR);
+    const install = await installPluginWithConsent(API, standalone);
     expect(install.success).toBe(true);
     expect(install.plugin.name).toBe(PLUGIN_NAME);
     expect(install.plugin.hasBundle).toBe(true);
 
-    workspaceDir = mkdtempSync(join(tmpdir(), 'meeting-notes-e2e-workspace-'));
     const project = await (
       await authenticatedE2EFetch(`${API}/api/projects`, {
         method: 'POST',
@@ -359,8 +367,21 @@ test.describe('Meeting Notes plugin', () => {
       expect(result.success, JSON.stringify(result)).toBe(true);
       return result.data;
     }
-    const setPreview = (id: string, enabled: boolean) =>
-      write(`feature-previews/${id}`, { enabled }, 'PUT');
+    const speech = (enabled: boolean) =>
+      write('feature-previews/local-speech', { enabled }, 'PUT');
+    const assistant = (enabled: boolean) =>
+      write(
+        `plugins/${PLUGIN_NAME}/settings`,
+        {
+          settings: {
+            meetingAssistant: enabled,
+            summaryTemplate: enabled
+              ? 'Highlight technical decisions from the team.'
+              : '',
+          },
+        },
+        'PUT',
+      );
     const url = `/projects/${PROJECT_SLUG}/layouts/meeting-notes`;
     async function openCapture() {
       await page.goto(url);
@@ -412,12 +433,12 @@ test.describe('Meeting Notes plugin', () => {
           status: 'ready',
           prerequisites: [],
         });
-        await setPreview('meeting-assistant', true);
+        await assistant(true);
         await openCapture();
         await expect(
           page.getByText(/Enable Local speech in Settings/),
         ).toBeVisible();
-        await setPreview('local-speech', true);
+        await speech(true);
         let wave = '';
         let call = '';
         if (real) {
@@ -508,7 +529,7 @@ test.describe('Meeting Notes plugin', () => {
         await page.getByTestId('mn-root-select').selectOption(root.id);
         await page
           .getByLabel('Summary template')
-          .selectOption({ label: 'Engineering sync' });
+          .selectOption({ label: 'Team template' });
         await page.getByLabel('Save and compile automatically').check();
         // Exercise the same untrusted presence hint delivered by the extension.
         await page.getByLabel('Watch for meetings').check();
@@ -562,7 +583,7 @@ test.describe('Meeting Notes plugin', () => {
         }
         expect(response.ok(), await response.text()).toBe(true);
         expect(response.request().postDataJSON().input).toContain(
-          'technical decisions',
+          'Highlight technical decisions from the team.',
         );
         if (!port) {
           expect(JSON.stringify(requests)).toContain('technical decisions');
@@ -660,8 +681,8 @@ test.describe('Meeting Notes plugin', () => {
           { method: 'DELETE' },
         );
         expect(removed.ok || removed.status === 404).toBe(true);
-        await setPreview('local-speech', false);
-        await setPreview('meeting-assistant', false);
+        await speech(false);
+        await assistant(false);
         expect(
           (
             await authenticatedE2EFetch(

@@ -83,7 +83,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'meeting-assistant', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({
@@ -119,7 +118,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'meeting-assistant', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({
@@ -206,7 +204,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'meeting-assistant', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({

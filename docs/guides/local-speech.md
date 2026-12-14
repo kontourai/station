@@ -108,7 +108,8 @@ refresh; the route still rechecks persisted preview state on every request.
 
 The optional [Meeting Notes plugin](../../examples/meeting-notes/README.md#record-and-review-a-meeting)
 uses the same authenticated transcription endpoint for recording and import
-when both Meeting assistant and Local speech are enabled. Its separate
+when the plugin’s Meeting assistant setting and Station’s Local speech preview
+are enabled. Its separate
 microphone and shared audio clips count toward the same recognition queue.
 
 ## Transcription

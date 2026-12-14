@@ -15,5 +15,21 @@
   "layout": {
     "slug": "meeting-notes",
     "source": "./layout.json"
-  }
+  },
+  "settings": [
+    {
+      "key": "meetingAssistant",
+      "type": "boolean",
+      "label": "Meeting assistant (Feature Preview)",
+      "default": false,
+      "description": "Enable recording controls, summary templates, reviewed follow-ups and transcript questions. Audio requires Local speech on this Station. Text goes to your chosen model when you compile or ask."
+    },
+    {
+      "key": "summaryTemplate",
+      "type": "string",
+      "label": "Team summary template",
+      "default": "",
+      "description": "Optional instructions offered in Capture. Visible to plugin users. Do not include secrets."
+    }
+  ]
 }

@@ -990,7 +990,8 @@ The **Capture** tab has a root picker (your personal knowledge store, plus the a
 any — manual choice only, nothing is auto-selected), a transcript textarea
 for pasted text or an uploaded `.txt` file, and manual save and compile controls.
 
-Enable **Meeting assistant** for summary templates, optional automatic save
+In **Apps → Library**, enable **Meeting assistant** in the plugin settings
+for summary templates, optional automatic save
 and compilation, and quoted answers from a selected Library transcript.
 Enable **Local speech** as well for English microphone and shared audio capture,
 recording import and the optional browser companion's call reminders. Audio

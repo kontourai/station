@@ -18,6 +18,7 @@ import {
 } from './compile';
 import { MeetingActions } from './MeetingActions';
 import { MeetingAssistant } from './MeetingAssistant';
+import { useMeetingPreferences } from './preferences';
 import { RootPicker } from './RootPicker';
 import { ErrorState } from './state';
 
@@ -60,15 +61,17 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
   const enabled = (id: string) =>
     !previews.isError &&
     previews.data?.some((item) => item.id === id && item.enabled);
-  const assistant = enabled('meeting-assistant');
+  const { assistant, teamTemplate } = useMeetingPreferences();
   const [template, setTemplate] = useState('');
   const [custom, setCustom] = useState('');
   const instructions = assistant
     ? template === 'custom'
       ? custom.trim()
-      : template
+      : template === 'team'
+        ? teamTemplate
+        : template
     : '';
-  const needsInstructions = assistant && template === 'custom' && !instructions;
+  const needsInstructions = assistant && !!template && !instructions;
 
   const [rootId, setRootId] = useState<string | null>(null);
   const [registrationId, setRegistrationId] = useState<string>();
@@ -274,9 +277,16 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
               <option value="Summarize technical decisions, blockers, trade-offs and owners.">
                 Engineering sync
               </option>
+              {teamTemplate && <option value="team">Team template</option>}
               <option value="custom">Custom</option>
             </select>
           </label>
+          {template === 'team' && (
+            <small>
+              {teamTemplate ||
+                'The team template was removed. Select another template.'}
+            </small>
+          )}
           {template === 'custom' && (
             <label className="mn-field">
               Summary instructions

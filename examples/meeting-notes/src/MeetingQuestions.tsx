@@ -1,11 +1,8 @@
-import {
-  invokeAgent,
-  useFeaturePreviewsQuery,
-  useKnowledgeRecordQuery,
-} from '@kontourai/station-sdk';
+import { invokeAgent, useKnowledgeRecordQuery } from '@kontourai/station-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { responseFields } from './compile';
+import { useMeetingPreferences } from './preferences';
 
 async function ask(transcript: string, question: string) {
   const result = await invokeAgent(
@@ -93,15 +90,12 @@ export function MeetingQuestions({
   rootId: string;
   recordId: string;
 }) {
-  const previews = useFeaturePreviewsQuery();
+  const { assistant } = useMeetingPreferences();
   // The Library has already fetched and checked this record. Subscribe to its
   // cache entry without starting a second read or using a graph excerpt.
   const record = useKnowledgeRecordQuery(rootId, recordId, { enabled: false });
   if (
-    previews.isError ||
-    !previews.data?.some(
-      (item) => item.id === 'meeting-assistant' && item.enabled,
-    ) ||
+    !assistant ||
     record.isError ||
     record.data?.id !== recordId ||
     record.data.category !== 'meeting-transcript' ||

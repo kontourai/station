@@ -8,8 +8,8 @@ const invoke = vi.fn();
 let enabled = false;
 vi.mock('@kontourai/station-sdk', () => ({
   invokeAgent: (...args: unknown[]) => invoke(...args),
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'meeting-assistant', enabled }],
+  usePluginSettingsQuery: () => ({
+    data: { values: { meetingAssistant: enabled } },
   }),
   useKnowledgeRecordQuery: () => ({
     data: {

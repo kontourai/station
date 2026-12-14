@@ -12,6 +12,42 @@ indexing, and provider setup. The K5 section in the
 original delivery plan and deviations; it is historical context, not a live
 qualification receipt.
 
+## Customize without changing Station
+
+Start with the **Team summary template** in Apps → Library → Meeting Notes
+settings. For example, enter “List risks, decisions and the owner of each
+follow-up.” Choose **Team template** in Capture. The preview shows the
+instructions before you compile. Settings are shared plaintext on the Station.
+Keep secrets out. Up to 1,200 characters are used.
+
+| Owner | Responsibility | Where to customize |
+| --- | --- | --- |
+| Station core | Install consent, permissions, settings persistence, local speech tools and queues, Agent runtime, Knowledge roots and Tasks | Configure the existing services on your Station. No meeting-specific route or registry entry is required. |
+| Public SDK | Authenticated clients, hooks and shared UI | [preferences](src/preferences.ts) reads manifest settings. [recording](src/recording.ts) calls `transcribeAudio`. [Capture](src/CaptureModal.tsx) writes records. [follow-ups](src/MeetingActions.tsx) uses `useCreateTaskMutation`. |
+| Plugin | Capture and review, templates, model instructions, Library actions, record layout and reminder export | Edit [plugin.json](plugin.json), [layout.json](layout.json), [the compiler](agents/compile/agent.json) and [src](src/). Keep the compiler’s response keys in sync with [validation](src/compile.ts). |
+| Optional companion | Call detection in the user's browser and native microphone activity | Extend [site detection](companion/meeting.js) or [desktop mappings](companion/native.py) and [the service allowlist](src/detection.ts). The bridge carries presence hints only. |
+
+For a standalone copy, extract the plugin directory outside any Station
+checkout. Use Node 24 and a Station CLI with the matching host SDK. From the
+extracted directory run the following commands.
+
+```sh
+station target
+station plugin build
+station plugin preview .
+station plugin install .
+```
+
+Use a development Station for a customized copy. This example retains the
+`meeting-notes` plugin and layout IDs and the `compile` Agent slug. A second
+copy with those IDs can collide with an existing install. The host supplies
+the SDK at runtime. Audio needs a host exposing
+`@kontourai/station-sdk/client`’s `transcribeAudio` and automatic saving needs
+registered Knowledge root IDs. The npm SDK 0.8.0 declarations lack these
+APIs. Installing an npm library alone cannot upgrade the host. The optional
+[build script](build.ts) uses the public Station shared builder. The repository
+commands and relative links to Station documentation below are for contributors.
+
 ## Prerequisites and local build
 
 Use a configured Station and explicitly select a writable personal or active-
@@ -40,13 +76,14 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
 
 ## Record and review a meeting
 
-Install the plugin with its `agents.invoke` grant. Enable **Meeting assistant**
-in **Settings → Advanced → Feature previews**. Enable **Local speech** there
+Install the plugin with its `agents.invoke` grant. In **Apps → Library**, open
+Meeting Notes settings and enable **Meeting assistant (Feature Preview)**.
+Enable **Local speech** under **Settings → Advanced → Feature previews**
 for recording or import and follow the [speech setup](../../docs/guides/local-speech.md)
 to install the tools and English model on the selected Station. Both switches
 start off. Paste, text upload and manual compilation remain available without
-them. The assistant follows the preview catalog while Capture is mounted.
-Closing Capture, changing Station or observing a disabled or failed preview
+them. Capture refreshes both the plugin settings and the preview catalog.
+Closing Capture, changing Station or observing a disabled or failed setting or preview
 stops capture and cancels queued uploads. A running server operation may finish.
 
 1. Open **Capture** over HTTPS or loopback in a browser with MediaRecorder.
