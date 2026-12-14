@@ -1,0 +1,7 @@
+{
+  "revision": "da37f25e5ba0c86b8b1590bb3521bec42ec2a37e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer’s tool rows and summaries against classification, callLabel, formatToolName, and the Station phrase table. A bare HTML name changes the display label only. Qualified Station calls still use the phase-specific verb, display text keeps its punctuation, and the expanded row keeps the original name. Focused grouping, outcome, display and progress tests passed. No new live provider evidence.","inputs":["src-ui/src/components/chat/tool-call-labels.ts"]}
+  ]
+}
