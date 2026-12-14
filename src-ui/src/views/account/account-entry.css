@@ -1,4 +1,5 @@
 @import "../../components/people/InvitationAccess.css";
+@import "../../components/Segmented.css";
 
 .account-entry {
   min-height: 100dvh;
@@ -11,6 +12,8 @@
 }
 .account-entry__card {
   width: min(100%, 30rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   padding: 0;
   border: 1px solid var(--border-primary);
   border-radius: 12px;
@@ -21,6 +24,7 @@
    only there. Narrow viewports are unaffected (min with 100%), and the
    sign-in / invitation / recovery flows keep the compact card. */
 .account-entry__card--wide {
+  --icon-button-size: 44px;
   width: min(100%, 56rem);
 }
 .account-entry form,
@@ -44,6 +48,35 @@
   border-radius: 6px;
   color: var(--text-primary);
   background: var(--bg-primary);
+}
+.account-entry__invitation {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  background: var(--st-sunken);
+  border-radius: var(--st-radius-card);
+}
+.account-entry__invitation p {
+  margin: 0;
+}
+.account-entry__expiry,
+.account-entry__links details {
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-entry__modes {
+  display: flex;
+  min-inline-size: 0;
+}
+.account-entry__modes .segmented__option {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  padding: var(--k-space-1) var(--k-space-2);
+}
+.account-entry__links summary {
+  cursor: pointer;
+  line-height: 44px;
 }
 .account-entry__links {
   display: flex;
@@ -75,29 +108,54 @@
 .account-entry__project-detail > * {
   margin-block: 0;
 }
-.account-entry__guest-heading,
-.account-entry__project-list > li {
+.account-entry__address {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-entry__address bdi {
+  color: var(--st-text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.account-entry__guest-heading > .button,
+.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
+  min-block-size: 44px;
+}
+.account-entry .account-entry__sign-out {
+  align-self: flex-start;
+  min-block-size: 44px;
+}
+.account-entry__guest-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
-.account-entry__guest-heading h2,
+.account-entry__project-detail--open {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.account-entry__project-detail--open > .account-entry__shared-tasks {
+  padding: 0;
+  border: 0;
+}
+.account-entry__project-detail--open > details > summary {
+  min-height: 44px;
+  line-height: 44px;
+  cursor: pointer;
+}
+.account-entry__guest-home > h2,
 .account-entry__project-detail h3 {
   margin-block: 0 0.35rem;
 }
-.account-entry__project-list {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.account-entry__project-list > li,
-.account-entry__shared-task-list > li,
 .account-entry__shared-task-heading,
-.account-entry__project-detail {
+.account-entry__project-detail:not(.account-entry__project-detail--open) {
   padding: 0.85rem;
   border: 1px solid var(--border-primary);
   border-radius: 8px;
@@ -112,15 +170,19 @@
 .account-entry__shared-task-detail h6 {
   margin: 0;
 }
+.account-entry__project-list,
 .account-entry__shared-task-list,
 .account-entry__shared-history ol {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--k-space-3);
   padding: 0;
   margin: 0;
   list-style: none;
 }
-.account-entry__shared-task-list > li,
+.account-entry__project-list,
+.account-entry__shared-task-list {
+  margin-block-start: var(--k-space-3);
+}
 .account-entry__shared-tasks-heading,
 .account-entry__shared-task-heading {
   display: flex;
@@ -129,17 +191,10 @@
   justify-content: space-between;
   gap: 1rem;
 }
-.account-entry__shared-task-list > li > div {
-  display: grid;
-  flex: 1 1 14rem;
-  min-width: 0;
-  gap: 0.25rem;
-}
 .account-entry__shared-tasks-heading > h4,
 .account-entry__shared-task-heading > h5 {
   flex: 1 1 14rem;
 }
-.account-entry__shared-task-list strong,
 .account-entry__shared-task-detail p {
   overflow-wrap: anywhere;
 }
@@ -164,15 +219,43 @@
   border-radius: 6px;
   background: var(--bg-secondary);
 }
-.account-entry__project-list > li > div {
-  display: grid;
-  flex: 1 1 14rem;
-  min-width: 0;
-  align-content: start;
-  gap: 0.25rem;
-}
-.account-entry__project-list strong {
+/* A guest picks a destination here. Keep the arrow on phones and let the
+   PageRow link and its keyboard ring cover the whole choice. */
+.account-entry .page-row.account-entry__choice {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--st-sunken);
   overflow-wrap: anywhere;
+}
+.account-entry__choice .page-row__aside {
+  width: auto;
+  gap: var(--k-space-2);
+}
+.account-entry__choice .page-row__chevron {
+  display: inline-flex;
+  color: var(--st-link);
+}
+.account-entry__choice .page-row__link {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  overflow-wrap: anywhere;
+}
+.account-entry__choice .page-row__description {
+  margin-block: 0 var(--k-space-2);
+}
+.account-entry .page-row.account-entry__choice:is(:hover, :focus-within) {
+  border-color: var(--st-accent);
+}
+.account-entry .page-row.account-entry__choice--return {
+  background: var(--st-accent);
+  border-color: transparent;
+}
+.account-entry__choice--return :is(.page-row__label, .page-row__chevron) {
+  color: var(--st-on-accent);
 }
 .account-entry__guest-home + .button,
 .account-entry__guest-access + .button,
@@ -323,7 +406,7 @@
   margin-block: -0.5rem 1rem;
 }
 
-.account-entry__guest-home--task > .button {
+.account-entry__guest-home--task .account-entry__shared-task-detail > .button {
   justify-self: start;
 }
 .account-entry__task-account {

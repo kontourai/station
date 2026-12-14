@@ -1661,46 +1661,6 @@
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
-.task-room-share {
-  position: relative;
-  font-size: var(--k-text-sm);
-}
-.task-room-share > summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-}
-.task-room-share > div {
-  display: grid;
-  gap: var(--k-space-2);
-  position: absolute;
-  right: 0;
-  top: 100%;
-  z-index: var(--k-z-popover);
-  width: 300px;
-  max-width: calc(100vw - var(--k-space-5));
-  padding: var(--k-space-4);
-  background: var(--k-panel-raised);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
-}
-.task-room-share > div p {
-  margin: 0;
-  color: var(--k-text-muted);
-}
-.task-room-share > div summary {
-  cursor: pointer;
-  padding-block: var(--k-space-2);
-}
-.task-room-share > div .button {
-  min-height: 44px;
-}
 .task-room-count {
   margin-left: var(--k-space-2);
   color: var(--k-text-faint);

@@ -1,0 +1,7 @@
+{
+  "revision": "0e74671c27b0448256cf0867356e16c40d843532",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Settings Overview destinations and the saved guardian, Owner-only grant status, and separate failed-read state against the rendered Settings pages. Members retain Preview and cannot change Station safety settings.","inputs":["docs/user/settings.md"]}
+  ]
+}

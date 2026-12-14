@@ -293,6 +293,7 @@ describe('dispatchForeground target', () => {
         projectSlug: 'alpha',
         requestedModel: undefined,
         model: undefined,
+        providerOptions: { effort: 'high', fastMode: true },
       }),
     );
 
@@ -302,12 +303,24 @@ describe('dispatchForeground target', () => {
     expect(dispatchedTarget()).not.toHaveProperty('model');
   });
 
+  test('a reset suppresses the last reported model and its options', async () => {
+    await dispatchForeground(
+      baseInput({
+        requestedModel: null,
+        model: 'previous-model',
+        providerOptions: { effort: 'high', fastMode: true },
+        requestedProviderOptions: undefined,
+      }),
+    );
+    expect(dispatchedTarget()).not.toHaveProperty('model');
+  });
+
   test('carries a requested ACP mode without overriding the selected model', async () => {
     await dispatchForeground(
       baseInput({
         agentSlug: 'opencode',
         requestedModel: null,
-        requestedProviderOptions: { mode: 'plan', effort: 'high' },
+        requestedProviderOptions: { mode: 'plan' },
       }),
     );
     expect(dispatchedTarget().model).toEqual({ options: { mode: 'plan' } });

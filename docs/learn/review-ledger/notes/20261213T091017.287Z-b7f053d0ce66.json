@@ -1,0 +1,25 @@
+{
+  "revision": "5cf2b7712e4e9e24ef9b87bc5db4c738b99403cc",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared the integrated entry point, SharedAnswerBoundary, SharedAnswerView and share-token handling at 5cf2b7712e. The reader loads on demand, keeps answers in memory, replaces the previous fragment and checks each new link. Reload restores the captured fragment for a fresh read. Display failures are distinct from a refused read after expiry or revocation. The operator application is still statically imported.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the comment-only change at 5cf2b7712e. Account entry and the reader still mount outside operator recovery and persisted queries. The comment now describes in-memory answer state and same-tab access checks. Imports, route selection, styling, shell authority and query ownership are unchanged for all citing guides.","inputs":["src-ui/src/main.tsx"]}
+  ]
+}

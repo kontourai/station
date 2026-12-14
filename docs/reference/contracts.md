@@ -2602,6 +2602,10 @@ SDK boundaries. `@kontourai/station-contracts/device-tools` also defines the
 fixed `DeviceAppAction` and `DeviceAppActionResult` shapes, the 128 MiB upload
 ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
+The mobile-device entry also defines `DeviceLabAccount` for setup,
+`DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
+for display. Only account setup takes a secret. Listing a slot does not
+grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 
 ## Native push registration
@@ -3108,6 +3112,14 @@ authority. The implementation remains default-off pending AWS acceptance.
 root whose metadata is invalid for that adapter before an adapter is returned,
 including when an instance is cached. It is an internal validation hook, not a
 grant or a public plugin admission policy.
+
+For a read-only Markdown folder, `KnowledgeRootValidation.folderIdentity`
+identifies the directory that passed validation. The caller echoes this
+value as `expectedFolderIdentity` on registration. The stored
+`KnowledgeStoreRoot.folderIdentity` participates in the root identity key.
+`KnowledgeStoreAdapter.supportsIndexing: false` excludes the adapter from
+the derived vector index and graph sync. `readRecordBatch` can report an
+incomplete scan even when it returns matches.
 
 `KnowledgeStoreRoot.projectId` is an optional durable Project binding. Older
 registrations omit it; member access never infers it from `scope.projectSlug`.

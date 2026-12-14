@@ -20,6 +20,11 @@ import {
 } from '../UsageTelemetryDisclosure';
 import { HomeCard } from './HomeCard';
 
+const loadCodexImport = () =>
+  import('../setup/CodexPromptImportDialog').then((module) => ({
+    default: module.CodexPromptImportDialog,
+  }));
+
 /**
  * Home's one card under the composer, and never more than one. In order:
  * the usage-sharing choice, the offer to import Codex prompts (only when
@@ -155,60 +160,48 @@ function UsageSharingCard({
   );
 }
 
-const loadCodexPromptImportDialog = () =>
-  import('../setup/CodexPromptImportDialog').then(
-    ({ CodexPromptImportDialog }) => ({
-      default: CodexPromptImportDialog,
-    }),
-  );
-
 function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   const [importing, setImporting] = useState(false);
   const hostName = hostLabel(useDevicePresentation());
   // Read ahead of the dialog, which plans names against what already exists.
   const skills = useSkillsQuery();
-  const existing = (skills.data ?? []).map(
-    (skill: { name?: string; id: string }) => skill.name || skill.id,
-  );
   return (
-    <HomeCard
-      testId="codex-import-offer"
-      title="Import your Codex prompts as skills"
-      icon={<DocumentGlyph />}
-      dismissLabel="Dismiss the Codex prompts offer"
-      onDismiss={onSettled}
-      action={
-        <Button
-          onClick={() => setImporting(true)}
-          disabled={skills.isLoading}
-          aria-disabled={importing}
-        >
-          Import…
-        </Button>
-      }
-      below={
-        importing && (
-          <LazyBoundary
-            load={loadCodexPromptImportDialog}
-            surface={{ id: 'codex-import', label: 'Codex prompt import' }}
-            pending={<SkeletonBlock label="Loading Codex prompts" />}
-            componentProps={{
-              open: true,
-              existingSkillNames: existing,
-              onClose: () => {
-                setImporting(false);
-                onSettled();
-              },
-            }}
-          />
-        )
-      }
-    >
-      <p>
-        Station found a Codex prompts folder on {hostName}. Nothing is imported
-        until you choose.
-      </p>
-    </HomeCard>
+    <>
+      <HomeCard
+        testId="codex-import-offer"
+        title="Import your Codex prompts as skills"
+        icon={<DocumentGlyph />}
+        dismissLabel="Dismiss the Codex prompts offer"
+        onDismiss={onSettled}
+        action={
+          <Button
+            onClick={() => setImporting(true)}
+            disabled={skills.isLoading || importing}
+          >
+            Import…
+          </Button>
+        }
+      >
+        <p>
+          Station found a Codex prompts folder on {hostName}. Nothing is
+          imported until you choose.
+        </p>
+      </HomeCard>
+      {importing && (
+        <LazyBoundary
+          load={loadCodexImport}
+          surface={{ id: 'codex-prompt-import', label: 'Codex import' }}
+          pending={<SkeletonBlock count={1} label="Opening Codex import" />}
+          componentProps={{
+            open: true,
+            onClose: onSettled,
+            existingSkillNames: (skills.data ?? []).map(
+              (skill: { name?: string; id: string }) => skill.name || skill.id,
+            ),
+          }}
+        />
+      )}
+    </>
   );
 }
 

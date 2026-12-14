@@ -8,10 +8,31 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 // The wizard and its styles load only when someone opens it.
 const loadWizard = () => import('./DeviceSetupWizard');
 
-/**
- * "Set up devices" (#1970): opens the setup wizard. Closing it re-reads the
- * device list, so a hub the wizard just started is picked up at once.
- */
+// The picker replaces the first-run card as soon as the helper answers.
+// Keep the dialog mounted above both so setup can finish.
+export function useDeviceSetupDialog(requestScope: ApiRequestScope) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  return {
+    openSetup: () => setOpen(true),
+    dialog: open ? (
+      <LazyBoundary
+        load={loadWizard}
+        pending={null}
+        componentProps={{
+          requestScope,
+          onClose: () => {
+            setOpen(false);
+            void queryClient.invalidateQueries({
+              queryKey: mobileDeviceInventoryQueryKey(requestScope),
+            });
+          },
+        }}
+      />
+    ) : null,
+  };
+}
+
 export function DeviceSetupEntry({
   requestScope,
   label = 'Set up devices',
@@ -21,28 +42,13 @@ export function DeviceSetupEntry({
   label?: string;
   variant?: 'primary' | 'secondary';
 }) {
-  const [open, setOpen] = useState(false);
-  const queryClient = useQueryClient();
+  const { openSetup, dialog } = useDeviceSetupDialog(requestScope);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
+      <Button variant={variant} onClick={openSetup}>
         {label}
       </Button>
-      {open ? (
-        <LazyBoundary
-          load={loadWizard}
-          pending={null}
-          componentProps={{
-            requestScope,
-            onClose: () => {
-              setOpen(false);
-              void queryClient.invalidateQueries({
-                queryKey: mobileDeviceInventoryQueryKey(requestScope),
-              });
-            },
-          }}
-        />
-      ) : null}
+      {dialog}
     </>
   );
 }

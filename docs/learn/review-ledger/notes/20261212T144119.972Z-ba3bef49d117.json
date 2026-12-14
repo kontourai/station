@@ -1,0 +1,7 @@
+{
+  "revision": "c78834eddb0b347386d3331751292035654a74d2",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Checked the explicit refusal of unmapped room actions and thrown account-standing reads in Task membership. The private check cannot confer execution and the existing member routes retain their permissions.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/task-member-admission.ts","src-server/services/projects/__tests__/task-room-shared-agent.test.ts"]}
+  ]
+}

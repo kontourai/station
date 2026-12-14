@@ -1,0 +1,130 @@
+import { createHash } from 'node:crypto';
+import { AGENT_SHARED_TURNS_VERSION } from '@kontourai/station-contracts/agent';
+import {
+  agentId,
+  isStationAgentIdentity,
+} from '@kontourai/station-contracts/agent-identity';
+import type {
+  ProjectMembershipScope,
+  ProjectMemberView,
+} from '@kontourai/station-contracts/project-membership';
+import { z } from 'zod/v3';
+import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { agentAudienceAdmits } from '../agents/agent-audience.js';
+import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
+import type { AgentService } from '../agents/agent-service.js';
+import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
+
+export interface SharedAgentSelection {
+  readonly expectedActorId: string;
+  readonly scope: ProjectMembershipScope;
+  readonly taskId: string;
+  readonly taskCreatedAt: string;
+  readonly shareId: string;
+  readonly agentId: string;
+  readonly modelId: string;
+}
+
+// FileStorageAdapter validates the list, not the provider-specific configuration.
+const localOllama = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    type: z.literal('ollama'),
+    enabled: z.literal(true),
+    capabilities: z
+      .array(z.enum(['llm', 'embedding', 'vectordb']))
+      .refine((entries) => entries.includes('llm')),
+    config: z
+      .object({ baseUrl: z.literal(DEFAULT_OLLAMA_BASE_URL).optional() })
+      .strict(),
+  })
+  .strict();
+
+/**
+ * A private comparison of saved configuration only. No Device/session witness,
+ * mutation generation, model inventory or provider effect is established here.
+ */
+export async function inspectSharedAgentConfiguration(
+  sources: {
+    agents: Pick<AgentService, 'findAgent' | 'isPluginOwnedAgent'>;
+    providers: Pick<IStorageAdapter, 'listProviderConnections'>;
+  },
+  selection: SharedAgentSelection,
+  currentMember: () => ProjectMemberView | undefined,
+) {
+  try {
+    const initial = currentMember();
+    if (!initial || !isDeploymentAccountPrincipalId(initial.principal.id))
+      return;
+    const slug = agentId(selection.agentId);
+    if (isStationAgentIdentity(slug) || sources.agents.isPluginOwnedAgent(slug))
+      return;
+    const spec = await sources.agents.findAgent(slug);
+    const member = currentMember();
+    if (
+      !spec ||
+      !member ||
+      member.revision !== initial.revision ||
+      sources.agents.isPluginOwnedAgent(slug) ||
+      spec.project !== selection.scope.localProjectSlug ||
+      !agentAudienceAdmits(spec, {
+        kind: 'member',
+        admissions: () => [
+          { ...member, projectSlug: selection.scope.localProjectSlug },
+        ],
+      })
+    )
+      return;
+
+    const execution = spec.execution;
+    const policy = execution?.sharedTurns;
+    const connectionId = execution?.modelConnectionId;
+    const model = selection.modelId;
+    if (
+      !connectionId ||
+      connectionId.trim() !== connectionId ||
+      execution?.agentConnectionId !== undefined ||
+      execution?.credentialProfileRef != null ||
+      execution?.modelOptions ||
+      execution?.runtimeOptions ||
+      policy?.version !== AGENT_SHARED_TURNS_VERSION ||
+      policy.mode !== 'model-only' ||
+      !policy.allowedModelIds.includes(model) ||
+      /[:-]cloud$/i.test(model)
+    )
+      return;
+
+    const matches = sources.providers
+      .listProviderConnections()
+      .filter((provider) => provider.id === connectionId);
+    if (matches.length !== 1) return;
+    const provider = localOllama.safeParse(matches[0]);
+    if (!provider.success) return;
+
+    // The authored definition intentionally excludes execution. Bind the
+    // approved selection independently, without retaining provider secrets.
+    const computeDigest = createHash('sha256')
+      .update(
+        JSON.stringify([
+          policy.version,
+          policy.mode,
+          policy.allowedModelIds,
+          model,
+          connectionId,
+          execution?.modelId,
+          provider.data,
+        ]),
+      )
+      .digest('hex');
+    return {
+      memberRevision: member.revision,
+      definitionFingerprint: agentDefinitionFingerprint(spec, slug),
+      computeDigest,
+    };
+  } catch {
+    // No fallback to personal settings when authoritative reads fail.
+    return undefined;
+  }
+}
