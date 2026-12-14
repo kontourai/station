@@ -38,21 +38,23 @@ const ROUTE_KINDS: ReadonlySet<string> = new Set<StationRouteKind>([
 /** Upper bound on routes a client accepts from one answer. */
 export const MAX_STATION_ROUTES = 16;
 
-function routeOrigin(value: unknown): string | null {
+/** Exact origin equality excludes credentials, paths, query and fragment. */
+function routeOrigin(value: unknown): URL | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    if (url.username || url.password) return null;
-    return url.origin === value ? value : null;
+    return (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.origin === value
+      ? url
+      : null;
   } catch {
     return null;
   }
 }
 
 export function isTrustedConsentOrigin(value: string): boolean {
-  if (routeOrigin(value) !== value) return false;
-  const url = new URL(value);
+  const url = routeOrigin(value);
+  if (!url) return false;
   const labels = url.hostname.split('.');
   return (
     url.protocol === 'https:' &&
@@ -103,9 +105,9 @@ function parsePublication(value: unknown): StationRoutePublication | null {
   }
   const origins = new Set<string>();
   for (const candidate of appOrigins) {
-    const origin = routeOrigin(candidate);
-    if (origin === null) return null;
-    origins.add(origin);
+    const url = routeOrigin(candidate);
+    if (!url) return null;
+    origins.add(url.origin);
   }
   return {
     consentOrigin,
@@ -136,7 +138,7 @@ export function parseStationRoutesResponse(
   for (const entry of routes) {
     if (!entry || typeof entry !== 'object') continue;
     const { kind, url } = entry as Record<string, unknown>;
-    const origin = routeOrigin(url);
+    const origin = routeOrigin(url)?.origin;
     if (typeof kind !== 'string' || !ROUTE_KINDS.has(kind) || !origin) {
       continue;
     }
@@ -396,11 +398,9 @@ export const STATION_ENDPOINT_CHECK_PATH =
 /** A canonical HTTPS origin for a link another device can open.
  * This checks the address syntax only. LAN and VPN routes are eligible. */
 export function isSharingOrigin(value: string | undefined): value is string {
-  const origin = routeOrigin(value);
-  if (!origin) return false;
-  const url = new URL(origin);
+  const url = routeOrigin(value);
   return (
-    url.protocol === 'https:' &&
+    url?.protocol === 'https:' &&
     url.port !== '0' &&
     !isLoopbackOrUnspecifiedHost(url.hostname)
   );
@@ -408,11 +408,13 @@ export function isSharingOrigin(value: string | undefined): value is string {
 
 /** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
 function isSelfIPv4(value: string): boolean {
-  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
-  if (!match) return false;
-  const octets = match.slice(1).map(Number);
-  if (octets.some((octet) => octet > 255)) return false;
-  return octets[0] === 127 || octets.every((octet) => octet === 0);
+  const octets = value.split('.');
+  if (
+    octets.length !== 4 ||
+    !octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255)
+  )
+    return false;
+  return Number(octets[0]) === 127 || octets.every((o) => Number(o) === 0);
 }
 
 /**
@@ -426,21 +428,19 @@ function isSelfIPv4(value: string): boolean {
  * forms such as `127.1`, `2130706433` and `[0:0::1]`.
  */
 export function isLoopbackOrUnspecifiedHost(hostname: string): boolean {
-  let host = hostname.toLowerCase();
-  if (host.endsWith('.')) host = host.slice(0, -1);
-  if (host === 'localhost' || host.endsWith('.localhost')) return true;
-  if (isSelfIPv4(host)) return true;
-  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
-  if (host === '::' || host === '::1') return true;
-  const mapped = /^::ffff:(.+)$/.exec(host)?.[1];
-  if (!mapped) return false;
-  if (isSelfIPv4(mapped)) return true;
-  // The URL parser writes a mapped address as two hex groups.
-  const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
-  if (!groups) return false;
-  const high = Number.parseInt(groups[1], 16);
-  const low = Number.parseInt(groups[2], 16);
-  return high >> 8 === 127 || (high === 0 && low === 0);
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || isSelfIPv4(host))
+    return true;
+  const ipv6 =
+    host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  if (ipv6 === '::' || ipv6 === '::1') return true;
+  if (!ipv6.startsWith('::ffff:')) return false;
+  const mapped = ipv6.slice(7);
+  // WHATWG writes the two mapped IPv4 words in hex. 7f00–7fff covers 127/8.
+  return (
+    isSelfIPv4(mapped) ||
+    /^(?:7f[0-9a-f]{2}:[0-9a-f]{1,4}|0{1,4}:0{1,4})$/.test(mapped)
+  );
 }
 
 /** {@link isLoopbackOrUnspecifiedHost} for a whole address; `false` for a non-URL. */
@@ -484,13 +484,7 @@ export function parseStationEndpointCheck(
   const { endpoint, result } = value as Record<string, unknown>;
   if (typeof result !== 'string' || !ENDPOINT_CHECK_RESULTS.has(result))
     return null;
-  if (typeof endpoint !== 'string') return null;
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' || url.origin !== endpoint) return null;
-  return { endpoint, result: result as StationEndpointCheckResult };
+  const url = routeOrigin(endpoint);
+  if (url?.protocol !== 'https:') return null;
+  return { endpoint: url.origin, result: result as StationEndpointCheckResult };
 }

@@ -218,20 +218,33 @@
 }
 
 .invite-flow__address {
-  display: grid;
+  display: flex;
+  align-items: center;
   min-inline-size: 0;
-  gap: var(--k-space-1);
+  gap: var(--k-space-3);
   padding: var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-control);
 }
 
+.invite-flow__address > svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+.invite-flow__address > div {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .invite-flow__address code {
   overflow-wrap: anywhere;
   color: var(--k-text);
+  font: inherit;
+  font-weight: var(--st-w-medium);
 }
 
-.invite-flow__address p,
 .invitation-link p {
   margin: 0;
   color: var(--k-text-muted);
@@ -250,12 +263,6 @@
 
 .invitation-link h3 {
   margin: 0;
-}
-
-.invitation-link summary {
-  min-height: 44px;
-  line-height: 44px;
-  cursor: pointer;
 }
 
 .invitation-link strong {
@@ -332,6 +339,7 @@
 }
 
 .invitation-scope summary,
+.invitation-link summary,
 .invite-flow__settings summary {
   min-height: 44px;
   display: flex;
@@ -342,11 +350,13 @@
 }
 
 .invitation-scope summary svg:last-child,
+.invitation-link summary svg:last-child,
 .invite-flow__settings summary svg:last-child {
   margin-inline-start: auto;
 }
 
 .invitation-scope details[open] summary svg:last-child,
+.invitation-link details[open] summary svg:last-child,
 .invite-flow__settings[open] summary svg:last-child {
   transform: rotate(180deg);
 }

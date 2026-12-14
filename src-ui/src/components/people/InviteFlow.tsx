@@ -16,7 +16,9 @@ import { Checkbox } from '../Checkbox';
 import {
   ArrowDownGlyph,
   CopyGlyph,
+  GlobeGlyph,
   InfoGlyph,
+  LinkGlyph,
   LockGlyph,
 } from '../icons/Glyph';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
@@ -87,9 +89,11 @@ export function InviteFlow({
   const linkSettings = (
     <>
       <div className="invite-flow__address">
-        <span>Recipients sign in at</span>
-        <code>{invitationOrigin}</code>
-        <p>Check that guests can reach this address.</p>
+        <GlobeGlyph />
+        <div>
+          <span>Guest sign-in address</span>
+          <code>{invitationOrigin}</code>
+        </div>
       </div>
       <Checkbox
         checked={restrictEmail}
@@ -198,7 +202,7 @@ export function InviteFlow({
           title={readOnly ? writeDisabledReason : undefined}
           pendingLabel="Creating link…"
         >
-          Create link
+          <LinkGlyph /> Create link
         </Button>
       </form>
       <DiscardModal />
@@ -235,7 +239,9 @@ export function InvitationLinkReveal({
           : 'Send privately. Your guest signs in, accepts and requests browser access.'}
       </p>
       <details>
-        <summary>Invitation link</summary>
+        <summary>
+          <LinkGlyph /> Invitation link <ArrowDownGlyph />
+        </summary>
         <input
           aria-label="Invitation link"
           readOnly

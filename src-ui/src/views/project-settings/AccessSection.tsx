@@ -19,6 +19,8 @@ import {
   isAccountIdentityConflict,
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
+import { MonitorGlyph } from '../../components/icons/Glyph';
+import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -85,13 +87,13 @@ function SharingSetupButton({ address = false }: { address?: boolean }) {
 
 export function SharingAddressAction({ local = true }: { local?: boolean }) {
   return (
-    <div className="project-access__local">
-      <div>
-        <strong>{local ? 'This computer only' : 'Set up sharing'}</strong>
-        <p>Choose an HTTPS address guests can reach.</p>
-      </div>
-      <SharingSetupButton address />
-    </div>
+    <PageRow
+      className="project-access__local"
+      icon={<MonitorGlyph />}
+      label={local ? 'This computer only' : 'Set up sharing'}
+      description="Choose an HTTPS address guests can reach."
+      control={<SharingSetupButton address />}
+    />
   );
 }
 

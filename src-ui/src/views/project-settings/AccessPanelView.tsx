@@ -310,19 +310,18 @@ function AccessPanelContent({
         <ol className="project-access__journey" aria-label="Invitation steps">
           <li>
             <LinkGlyph />
-            <span>Send a private link.</span>
+            <span>Send a private link</span>
           </li>
           <li>
             <PeopleGlyph />
-            <span>Guest signs in and accepts.</span>
+            <span>Guest signs in and accepts</span>
           </li>
           <li>
             <ShieldGlyph />
-            <span>Operator approves the browser.</span>
+            <span>Operator approves the browser</span>
           </li>
         </ol>
       )}
-      {stationActions}
       {invitationForm()}
       <h3>Project members</h3>
       <PersonList
@@ -331,9 +330,12 @@ function AccessPanelContent({
         renderItem={memberRow}
         busy={busy}
       />
-      <p className="project-access__hint">
-        Project roles cover shared work. Each browser needs separate approval.
-      </p>
+      <div className="project-access__approval">
+        <p className="project-access__hint">
+          Each browser needs separate approval.
+        </p>
+        {stationActions}
+      </div>
       <h3>Invitations</h3>
       {view.invitations.length === 0 ? (
         <p>No invitations yet.</p>

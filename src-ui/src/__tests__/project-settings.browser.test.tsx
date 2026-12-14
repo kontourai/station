@@ -621,7 +621,12 @@ test('invitation setup and its created link remain usable at both widths and the
         items.map((item) => Math.round(item.getBoundingClientRect().top)),
       );
       expect(rows).toHaveLength(3);
-      expect(new Set(rows).size).toBe(width === 390 ? 3 : 1);
+      expect(new Set(rows).size).toBe(width < 800 ? 3 : 1);
+      const title = await page
+        .getByRole('heading', { name: 'People and access' })
+        .boundingBox();
+      const first = await steps.first().boundingBox();
+      expect(Math.abs(title!.x - first!.x)).toBeLessThanOrEqual(1);
     };
     try {
       const setup = page.getByRole('button', { name: 'Sign-in address' });
@@ -704,6 +709,9 @@ test('invitation setup and its created link remain usable at both widths and the
           });
         }
       }
+      // A medium-width pane must not strand the third step on its own.
+      await page.setViewportSize({ width: 640, height: 900 });
+      await checkSteps(640);
       await create.press('Enter');
       await page
         .getByRole('region', { name: 'Share this invitation' })
