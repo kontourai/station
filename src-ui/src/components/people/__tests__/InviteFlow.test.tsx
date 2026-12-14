@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import {
+  GRANTABLE_PROJECT_ROLES,
   PROJECT_MEMBER_ROLES,
   PROJECT_MEMBERSHIP_VERSION,
   type ProjectAccessAdministrationView,
@@ -82,6 +83,10 @@ beforeEach(() => {
       const url = new URL(String(input));
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
+        const role = GRANTABLE_PROJECT_ROLES.find(
+          (candidate) => candidate === body.role,
+        );
+        if (!role) throw new Error('Unexpected invitation role');
         posts.push({ path: url.pathname, body });
         return Response.json({
           success: true,
@@ -89,8 +94,8 @@ beforeEach(() => {
             invitation: {
               id: 'inv-1',
               recipientEmail: body.email,
-              role: body.role,
-              actions: [...PROJECT_MEMBER_ROLES.contributor],
+              role,
+              actions: [...PROJECT_MEMBER_ROLES[role]],
               invitedBy: owner,
               status: 'pending',
               expiresAt: body.expiresAt,
@@ -127,10 +132,10 @@ function renderAccess() {
 test('creates an email-restricted invitation and reveals its link to copy', async () => {
   renderAccess();
   const create = (await screen.findByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   })) as HTMLButtonElement;
   await waitFor(() => expect(create.disabled).toBe(false));
-  expect(screen.queryByRole('button', { name: 'Copy invitation' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 
   fireEvent.click(screen.getByLabelText('Require a verified email address'));
   // A required email that is still empty holds the form back.
@@ -148,9 +153,9 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     name: 'Invitation link',
   })) as HTMLInputElement;
   expect(link.value).toBe(`${host.apiBase}/account/join#invitation=${TOKEN}`);
-  expect(
-    screen.getByText('Invitation created. Copy the link to share it.'),
-  ).toBeTruthy();
+  expect(screen.getByText(/Single-use · Expires/).textContent).toContain(
+    'Contributor',
+  );
   expect(posts).toHaveLength(1);
   expect(posts[0]?.path).toMatch(/\/invitations$/);
   expect(posts[0]?.body).toMatchObject({
@@ -158,14 +163,52 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
     email: 'mei@example.test',
     role: 'contributor',
   });
-  // Created: the draft clears.
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.queryByLabelText('Email address')).toBeNull();
+  const copy = screen.getByRole('button', { name: 'Copy link' });
+  expect(document.activeElement).toBe(copy);
+  fireEvent.click(copy);
+  await screen.findByText('Invitation copied.');
+  expect(writeText).toHaveBeenCalledWith(link.value);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Invite another' }));
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Invite a person' }),
+  );
+  expect(screen.queryByText('Invitation copied.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  expect(screen.queryByLabelText('Invitation link')).toBeNull();
+  expect(
+    (screen.getByLabelText('Project role') as HTMLSelectElement).value,
+  ).toBe('viewer');
+  expect(screen.queryByLabelText('Email address')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Require a verified email address'));
   expect(
     (screen.getByLabelText('Email address') as HTMLInputElement).value,
   ).toBe('');
+  expect(posts).toHaveLength(1);
+});
 
-  fireEvent.click(screen.getByRole('button', { name: 'Copy invitation' }));
-  await screen.findByText('Invitation copied.');
-  expect(writeText).toHaveBeenCalledWith(link.value);
+test('clipboard refusal keeps the private link available without revealing it or creating another', async () => {
+  writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
+  renderAccess();
+  const create = await screen.findByRole('button', { name: 'Create link' });
+  await waitFor(() =>
+    expect((create as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(create);
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }));
+  await screen.findByText('Open the invitation link to copy it manually.');
+  expect(screen.queryByText('Invitation copied.')).toBeNull();
+  const link = screen.getByLabelText('Invitation link') as HTMLInputElement;
+  expect(link.closest('details')?.open).toBe(false);
+  fireEvent.click(screen.getByText('Invitation link'));
+  expect(link.closest('details')?.open).toBe(true);
+  link.focus();
+  expect(link.selectionStart).toBe(0);
+  expect(link.selectionEnd).toBe(link.value.length);
+  expect(link.value).toBe(`${host.apiBase}/account/join#invitation=${TOKEN}`);
+  expect(posts).toHaveLength(1);
 });
 
 test.each([
@@ -201,14 +244,25 @@ test('missing account sign-in keeps invitation creation disabled and offers Stat
   const { invitationOrigin: _origin, ...withoutSignIn } = view;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ success: true, data: withoutSignIn })),
+    vi.fn(async (url) =>
+      Response.json({
+        success: true,
+        data: String(url).endsWith('/api/feature-previews')
+          ? [{ id: 'project-sharing-setting', enabled: true }]
+          : withoutSignIn,
+      }),
+    ),
   );
   renderAccess();
   const create = await screen.findByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   });
   expect((create as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Sharing setup' }));
+  const setup = screen.getByRole('button', { name: 'Sharing setup' });
+  await waitFor(() =>
+    expect((setup as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
   });
@@ -221,7 +275,7 @@ test('a selected role that becomes unavailable cannot be submitted', () => {
   const { rerender } = render(<InviteFlow {...props} canGrant={() => true} />);
   const role = screen.getByLabelText('Project role');
   fireEvent.change(role, { target: { value: 'admin' } });
-  const submit = screen.getByRole('button', { name: 'Create invitation' });
+  const submit = screen.getByRole('button', { name: 'Create link' });
   expect(submit).toHaveProperty('disabled', false);
   rerender(
     <InviteFlow {...props} canGrant={(candidate) => candidate === 'viewer'} />,
