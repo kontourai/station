@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Button } from './Button';
 import { BranchGlyph } from './icons/Glyph';
+import { Empty } from './state';
 import './ConnectionGraph.css';
 
 export interface ConnectionNode {
@@ -85,7 +86,7 @@ export function ConnectionGraph({
             ))}
           </ul>
         ) : (
-          <small>No other links to show</small>
+          <Empty variant="compact" label="Nothing else to show." />
         )}
         {links.length > limit && (
           <Button onClick={() => setLimit(limit + pageSize)}>

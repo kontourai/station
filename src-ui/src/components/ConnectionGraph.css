@@ -60,15 +60,11 @@
 .connection-node[data-tone="neutral"] .connection-node__mark {
   color: var(--k-text-muted);
 }
-.connection-node small,
-.connection-tree > small {
+.connection-node small {
   display: block;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: normal;
-}
-.connection-tree > small {
-  padding: var(--k-space-2);
 }
 .connection-tree > .connection-node,
 .connection-tree__source {
