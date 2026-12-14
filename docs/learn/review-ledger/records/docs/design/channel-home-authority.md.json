@@ -68,7 +68,11 @@
 
     "src-server/services/orchestration/task-memory-store.ts",
 
-    "src-server/services/orchestration/__tests__/project-task-room-history.test.ts"
+    "src-server/services/orchestration/__tests__/project-task-room-history.test.ts",
+
+    "src-server/services/orchestration/project-task-room-replica.ts",
+
+    "src-server/services/projects/project-room-continuity.ts"
   ],
 
   "checks": [

@@ -1,0 +1,39 @@
+{
+  "revision": "56f10fd9213dd46f9b479868af10b931fff45f06",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the workspace and catalog owners. ProjectRoom passes the published request identity to a read-only avatar. Room storage, observer and catalog ownership stay in place.","inputs":["docs/architecture/module-map.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the Task conversation and its mounted test. The avatar matches a dispatched request by Session and uses agentId even when executionAgentId differs. The existing authorizations, submission, recovery and shared negotiation are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the shared Project guidance with the Agent catalog, member projection, tool-library roles and both room callers. The dialog separates request attribution from Project contacts and saved defaults. The catalog supplies no individual maintainer or private activity.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings change against the efficiency preview references. Inspecting an answer reads the catalog on demand, with no prompt, model turn or memory change.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the updated Task collaboration description and settings table against the registry and both UI consumers. This remains a default-off presentation choice. Access and execution checks are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The existing Task request and dispatch path is unchanged. The optional profile becomes reachable on an answer with a matching dispatched request and opens no work.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the Task walkthrough with the avatar trigger. The historical Plan and inspection captures are unaffected by an optional action in Conversation.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Compared the exact Agent ID inventory with the configuration addition. The profile follows the requested identity across engine choices and never parses an engine alias or actor label.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The registry description now names room profiles under Task collaboration. This keeps the campaign distinction between member presentation and room admission.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the Project Room API and Agent read boundaries with the new avatar. It uses existing published message IDs and a scoped catalog GET. No mutation, transport or route change.","inputs":["docs/reference/api.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Project Room actor and published request attribution. ProjectRoom requires both the same published message ID and Agent ID, without adding fields or exposing execution details.","inputs":["docs/reference/contracts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Task conversation delta against the membership, header and conversation acceptance evidence. Opening an optional Agent profile leaves the existing real-account and member-avatar evidence limits intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the scoped room live records and useAgentsQuery read target. The profile refetches with the supplied API base and request scope. The SDK surface and room subscription behavior remain unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The profile preserves the distinction between an Agent and its default engine. Opening an avatar changes no Project, Task or Session lifecycle.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared row and Task answer changes against the first Task, chat and attachment instructions. The optional avatar leaves the existing Ask, reply and file steps unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/room/RoomConversation.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the default-off registry entry, both room callers, scoped catalog read and fixture tests. Inspected the profile in Chromium at 390 and 1440 in both themes. Unmatched requests remain inert and unavailable or refused catalog reads disclose no profile. Physical devices and live multi-account use remain unverified.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/components/room/RoomAgentProfile.tsx","src-ui/src/__tests__/room-agent-profile.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the saved Plan screenshot. This change adds an optional avatar in Conversation only and leaves the brief editor and captured Plan unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

@@ -28,6 +28,31 @@ const parentId = (
   return value ? id(value) : undefined;
 };
 
+// A pane's last topology is reusable when only titles or CI changed.
+// Callers resolve each layer against the current list for display.
+export function createStackSelector() {
+  let rows: PullRequest[] = [];
+  let stacks: PullRequestDependencyStack[] = [];
+  return (next: PullRequest[], observedAt: string) => {
+    if (
+      rows.length !== next.length ||
+      next.some((pr, i) => {
+        const previous = rows[i]!;
+        return (
+          previous !== pr &&
+          (id(previous) !== id(pr) ||
+            previous.sourceBranch !== pr.sourceBranch ||
+            previous.targetBranch !== pr.targetBranch)
+        );
+      })
+    ) {
+      rows = next;
+      stacks = derivePullRequestDependencyStacks(next, observedAt);
+    }
+    return stacks;
+  };
+}
+
 /** Branch edges are provider-reported; titles and display URLs never participate. */
 export function derivePullRequestDependencyStacks(
   pullRequests: PullRequest[],
@@ -54,20 +79,27 @@ export function derivePullRequestDependencyStacks(
     if (candidates?.length === 1) parent.set(id(pullRequest), candidates[0]);
     else if ((candidates?.length ?? 0) > 1) ambiguous.add(id(pullRequest));
   }
+  const children = new Map<string, PullRequest[]>();
+  for (const candidate of pullRequests) {
+    const key = parentId(parent, candidate);
+    if (!key) continue;
+    const group = children.get(key) ?? [];
+    group.push(candidate);
+    children.set(key, group);
+  }
   const visited = new Set<string>();
   const stacks: PullRequestDependencyStack[] = [];
   for (const start of pullRequests) {
     if (visited.has(id(start))) continue;
     const component = new Map<string, PullRequest>();
     const queue = [start];
-    while (queue.length) {
-      const current = queue.shift()!;
+    for (let index = 0; index < queue.length; index++) {
+      const current = queue[index]!;
       if (component.has(id(current))) continue;
       component.set(id(current), current);
       const directParent = parent.get(id(current));
       if (directParent) queue.push(directParent);
-      for (const candidate of pullRequests)
-        if (parentId(parent, candidate) === id(current)) queue.push(candidate);
+      queue.push(...(children.get(id(current)) ?? []));
     }
     for (const key of component.keys()) visited.add(key);
     const roots = [...component.values()].filter((candidate) => {
@@ -87,14 +119,14 @@ export function derivePullRequestDependencyStacks(
     const ordered: PullRequest[] = [];
     const remaining = new Set(component.keys());
     const frontier = roots.sort((a, b) => a.ref.localeCompare(b.ref));
-    while (frontier.length) {
-      const current = frontier.shift()!;
+    for (let index = 0; index < frontier.length; index++) {
+      const current = frontier[index]!;
       if (!remaining.delete(id(current))) continue;
       ordered.push(current);
       frontier.push(
-        ...[...component.values()]
-          .filter((candidate) => parentId(parent, candidate) === id(current))
-          .sort((a, b) => a.ref.localeCompare(b.ref)),
+        ...[...(children.get(id(current)) ?? [])].sort((a, b) =>
+          a.ref.localeCompare(b.ref),
+        ),
       );
     }
     ordered.push(

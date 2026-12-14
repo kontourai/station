@@ -102,7 +102,11 @@
 
     "src-server/services/connections/route-publications.ts",
 
-    "src-server/services/lsp/lsp-pool-service.ts"
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/runtime/routes/project-room-mirror-transport.ts",
+
+    "src-server/runtime/routes/project-room-continuity.ts"
   ],
 
   "checks": [

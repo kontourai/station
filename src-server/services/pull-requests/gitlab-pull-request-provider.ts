@@ -11,6 +11,7 @@ import type {
   PullRequestRepositoryIdentityContext,
   PullRequestResult,
   PullRequestReviewInput,
+  PullRequestReviewPart,
   PullRequestWriteAdmission,
 } from '@kontourai/station-contracts/pull-request-provider';
 import { execGitContextCommand } from '../../utils/git-exec.js';
@@ -444,7 +445,11 @@ export class GitLabPullRequestProvider implements IPullRequestProvider {
     }
   }
 
-  async getReviewSnapshot(c: PullRequestRepositoryContext, ref: string) {
+  async getReviewSnapshot(
+    c: PullRequestRepositoryContext,
+    ref: string,
+    part?: PullRequestReviewPart,
+  ) {
     const availability = await this.getAvailability(c);
     if (!availability.available) return { ...availability, available: false };
     try {
@@ -455,6 +460,7 @@ export class GitLabPullRequestProvider implements IPullRequestProvider {
         ref,
         (args) => this.glab(args, c),
         normalizeGitLabMergeRequest,
+        part,
       );
       return { ...availability, data };
     } catch (error) {

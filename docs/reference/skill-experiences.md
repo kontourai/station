@@ -123,6 +123,16 @@ that bridge ask in chat and receive ordinary composer replies. The renderer uses
 their exact request/thread/event identities and answers; model prose alone
 cannot create an authorized input request.
 
+The optional **Adaptive skill questions** preview uses the recorded
+`interaction.questionRounds` in Guided and Alongside chat. For an available
+local stage with canonical delivery, the open request must match the stage's
+thread and turn. Every field must fit the declared answer kinds and the
+group must fit `maxQuestionsPerRound`. Unsupported forms stay intact in the
+ordinary request card, including private fields, plan reviews and tool
+server forms. A new request supplies its own prompts and choices. Navigation
+within a group is local and the final response uses the existing request
+and event IDs. The preview adds no plugin callback or permission.
+
 ## Read installed experiences
 
 `GET /api/skills/experiences` uses the existing Skill routes and returns

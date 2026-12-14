@@ -4,6 +4,7 @@ import type {
 } from '@kontourai/station-contracts/input-request';
 import { INPUT_REQUEST_SCHEMA } from '@kontourai/station-contracts/input-request';
 import {
+  HARNESS_QUESTION_MESSAGE,
   harnessQuestionField,
   inputRequestAnswerTexts,
   ownArray,
@@ -48,8 +49,6 @@ interface HarnessQuestionInput {
   minItems?: number;
   maxItems?: number;
 }
-
-const HARNESS_QUESTION_MESSAGE = 'The agent has questions for you';
 
 function harnessForm(
   engine: 'claude' | 'codex' | 'cursor' | 'muse' | 'grok',

@@ -20,7 +20,9 @@ topic before creating another one. Update that owner with the behavior change.
 Use lowercase, hyphen-separated names for new prose files. Keep established
 entry-point names such as `README.md`, `AGENTS.md`, and `CONTEXT.md`, and the
 existing numbered ADR filenames. Prefer topic names over `new`, `final`, or bare issue
-numbers. Link new guides from the documentation map or their owning guide.
+numbers. Link each new guide or user page directly from the documentation
+map and add its [review record](documentation-review-ledger.md#keep-reviews-fresh).
+Record the scope and limits, including anything still to verify.
 
 ## Record a decision
 
@@ -38,10 +40,11 @@ Run `npm run gen:decisions-index` to regenerate `docs/decisions/index.md`, and
 that check in the `fast-checks` lane (reconciled by the required `Source
 verification policy` context; the ruleset lists required contexts) against the pull request's or
 merge group's base, so a file added under `docs/adr/` fails there. Locally the
-base is `origin/main`, and only committed files are compared. Corpus is not on
-npm: both commands fetch it with `npm exec` from the commit that
-`scripts/corpus-decisions.mjs` pins. The Docs kit gate and Pages bundle use the
-reviewed Corpus source selected in their owning workflows.
+base is `origin/main`, and the ADR freeze compares committed files. Both
+decision commands use `npm exec` with the GitHub commit pinned in
+[`scripts/corpus-decisions.mjs`](../../scripts/corpus-decisions.mjs). The Docs
+kit gate and Pages bundle use the same commit. Station separately installs
+`@kontourai/corpus` from npm for content matching and search.
 
 ## Make authority explicit
 
@@ -232,6 +235,13 @@ Keep generated blocks under their existing generator. For example,
 `npm run docs:index` generates the design and plan indexes. Edit generator
 inputs, regenerate, and review the output.
 
+If `docs:whats-new:check` reports a stale [What’s new](../user/whats-new.md)
+page, compare it with the [deploy ledger](../reference/deploy-ledger.md).
+Run `node scripts/whats-new-page.mjs --write` to regenerate the page from
+the ledger JSON, inspect the changed releases, then run
+`npm run docs:whats-new:check`. This checks the page against the recorded
+releases. Verify publication separately with the provider receipts.
+
 All tracked repository content is public, including documents omitted from
 Pages. Use generic hostnames and paths. Keep private research, credentials,
 customer data, and machine-specific operational logs outside the repository.
@@ -276,7 +286,8 @@ npm run docs:mcp:check
 `npm run docs:links:check` checks tracked Markdown links using the learning
 reader's parser and rendered heading IDs. It checks relative and self links,
 including section anchors, and GitHub `main` or exact-current-revision links
-that the reader opens locally. Historical revision links remain external;
+that the reader opens locally. A link to a file missing from the tracked
+tree at either of those refs fails. Historical revision links remain external;
 this check does not crawl external sites. Fenced and inline code examples are
 not links. A valid leading YAML metadata block supplies no
 rendered anchors. Link diagnostics still use original source line numbers.
@@ -297,7 +308,14 @@ After changing the promise, compare it by hand and update it with
 gh repo view kontourai/station --json description --jq .description
 ```
 
-These check links, indexes, public content policy, examples, source paths,
+In guides, user pages and references, put one complete JSON value in each
+`json` fence. Use `text` for a fragment or `jsonc` for commented examples.
+The foundation tests parse these values and check the managed policy,
+stepped automation action and Agent audience examples against their
+respective validators. A valid action still needs a complete rule, a suitable
+Agent and an enabled preview to run.
+
+These checks cover links, indexes, public content policy, examples, source paths,
 documentation tests, and generated Pages output. They do not prove every prose
 claim or deployment. Inspect changed instructions against source and report
 runtime steps not exercised. New Pages content must be explicitly admitted in
