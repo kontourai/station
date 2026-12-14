@@ -124,7 +124,13 @@
 
     "packages/connect/package.json#/name",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.20.1"
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.20.1",
+
+    "src-ui/src/views/page-layout.css",
+
+    "src-ui/src/__tests__/scroll-browser-fixture.ts",
+
+    "src-ui/src/__tests__/page-section.browser.test.tsx"
   ],
 
   "checks": [

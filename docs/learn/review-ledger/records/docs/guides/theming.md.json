@@ -126,7 +126,11 @@
 
     "package.json#/dependencies/shiki",
 
-    "package.json#/dependencies/@pierre~1diffs"
+    "package.json#/dependencies/@pierre~1diffs",
+
+    "src-ui/src/lib/font-preferences.ts",
+
+    "src-ui/src/__tests__/text-size-fonts.browser.test.tsx"
   ],
 
   "checks": [

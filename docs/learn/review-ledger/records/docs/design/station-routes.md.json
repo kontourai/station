@@ -26,7 +26,9 @@
 
     "src-ui/src/platform/native/stationProfileStorage.ts",
 
-    "src-ui/src/views/settings/StationRoutesSection.tsx"
+    "src-ui/src/views/settings/StationRoutesSection.tsx",
+
+    "packages/contracts/src/station-route-discovery.ts"
   ],
 
   "checks": []
