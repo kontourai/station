@@ -280,6 +280,21 @@ test('terminal ticket mint requires at least terminal observe and refuses person
 });
 
 describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () => {
+  test('separates replica approval from paired participation', () => {
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/home-authority/rooms/task/replica-approval',
+      ),
+    ).toBe('access:manage');
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/home-authority/rooms/task/replica-import',
+      ),
+    ).toBe('home:transfer');
+  });
+
   test('reserves the entire home-authority family for explicit home-transfer grants', () => {
     const transferScope = pairingScopePresetString('home-transfer');
 

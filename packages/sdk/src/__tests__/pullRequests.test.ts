@@ -11,6 +11,10 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ getQueryState: () => undefined }),
 }));
 
+vi.mock('../api', () => ({ _getApiBase: async () => 'https://station.test' }));
+vi.mock('../client/http', () => ({ authenticatedFetch: vi.fn() }));
+
+import { authenticatedFetch } from '../client/http';
 import { useApiMutation } from '../query-core';
 import {
   useApprovePullRequestMutation,
@@ -77,6 +81,31 @@ describe('usePullRequestQuery', () => {
       '/repos/b',
     ]);
   });
+});
+
+test('opens a subgroup PR in its chat and refreshes linked rows', async () => {
+  vi.mocked(useApiMutation).mockClear();
+  vi.mocked(authenticatedFetch).mockResolvedValueOnce(
+    Response.json({
+      success: true,
+      data: { available: true, linkStatus: 'linked' },
+    }),
+  );
+  useOpenPullRequestMutation('gitlab', 'forge.test', 'team/subgroup', 'app', {
+    project: 'p',
+    thread: 's',
+  });
+  const [mutate, options] = vi.mocked(useApiMutation).mock.calls[0]!;
+  await expect(mutate({ title: 'New PR' })).resolves.toMatchObject({
+    linkStatus: 'linked',
+  });
+  expect(authenticatedFetch).toHaveBeenCalledWith(
+    'https://station.test/api/pull-requests/gitlab/forge.test/team%2Fsubgroup/app/open?project=p&thread=s',
+    expect.objectContaining({ method: 'POST' }),
+  );
+  expect(options?.invalidateKeys).toContainEqual([
+    'conversation-pull-request-links',
+  ]);
 });
 
 test('a merge invalidates every Task board’s pull request facts', () => {

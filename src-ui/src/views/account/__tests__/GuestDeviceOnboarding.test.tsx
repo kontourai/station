@@ -270,7 +270,7 @@ test('Device loss during detail read hides the whole catalogue and offers approv
   );
   expect(
     await screen.findByRole('button', {
-      name: 'Request access for this browser',
+      name: 'Set up browser',
     }),
   ).toBeTruthy();
   expect(screen.queryByText('Example Project')).toBeNull();

@@ -1,18 +1,18 @@
-.import-modal__dialog {
+.skill-import {
   max-width: 600px;
 }
 
-.import-modal__body {
+.skill-import > .station-dialog__body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--k-space-3);
 }
 
-.import-modal__file-btn {
+.skill-import__file-btn {
   width: 100%;
 }
 
-.import-modal__preview-header {
+.skill-import__preview-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -20,33 +20,33 @@
   flex-wrap: wrap;
 }
 
-.import-modal__preview-title {
+.skill-import__preview-title {
   font-size: var(--st-prose);
 }
 
-.import-modal__preview-list {
+.skill-import__preview-list {
   max-height: 300px;
   overflow-y: auto;
   border: 1px solid var(--border-primary);
   border-radius: 6px;
 }
 
-.import-modal__preview-item {
+.skill-import__preview-item {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
   padding: var(--k-space-3);
 }
 
-.import-modal__preview-item:not(:last-child) {
+.skill-import__preview-item:not(:last-child) {
   border-bottom: 1px solid var(--border-primary);
 }
 
-.import-modal__preview-item:nth-child(even) {
+.skill-import__preview-item:nth-child(even) {
   background: var(--bg-secondary);
 }
 
-.import-modal__file-label {
+.skill-import__file-label {
   font-size: var(--st-body);
   color: var(--text-muted);
   overflow-wrap: anywhere;

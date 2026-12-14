@@ -1,0 +1,7 @@
+{
+  "revision": "cc9ffdead6aaf0a022ae3d8120195aa286e65270",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the merged delivery scheduler and the PR wait changes. Runner reads still use a four-slot limit, one active read per remote runner and priority for due local deadlines. The accepted turn still determines settlement. The delivery integration suite passed alongside PR watch and route tests.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/services/orchestration/delegation-result-delivery.ts"]}
+  ]
+}

@@ -832,6 +832,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   ...[
+    '/api/home-authority/rooms/:taskId/replica-approval',
     '/api/home-authority/channels/:channelId/bindings',
     '/api/home-authority/channels/:channelId/bindings/:controllerDeviceId/inspect',
   ].map(
@@ -872,6 +873,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
+  },
+  {
+    id: '/api/home-authority/project-rooms/status:administration',
+    method: 'GET',
+    prefix: '/api/home-authority/project-rooms/status',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
   },
   // Home-authority preparation and transfer participation is a separate,
   // explicitly granted capability. Every present and future method beneath

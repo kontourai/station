@@ -14,7 +14,11 @@
 
     "src-server/services/orchestration/conversation-same-session.ts",
 
-    "src-server/runtime/automation-actions-runtime.ts"
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/services/orchestration/conversation-station-handoff.ts",
+
+    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"
   ],
 
   "checks": []
