@@ -598,7 +598,8 @@ test('distinguishes same-agent requests and withdraws only the selected follow-u
     name: `Withdraw ${name}`,
   });
   const held = screen.getByRole('group', { name: 'New question · #12345678' });
-  expect(held.textContent).toContain('On hold');
+  expect(held.textContent).toContain('Answer unconfirmed');
+  expect(held.textContent).toContain('Station won’t resend this request.');
   expect(within(held).queryByRole('button')).toBeNull();
   const other = screen.getByRole('group', { name: 'Follow-up · #1' });
   expect(within(other).getByRole('button', { name: /Withdraw/ })).toBeTruthy();
@@ -658,13 +659,19 @@ test('never offers replay after a lost reply resolves to a held dispatch, even w
     state: 'unconfirmed',
   });
   fireEvent.click(await button('Check status'));
-  await screen.findByText('On hold');
+  await screen.findByText('Answer unconfirmed');
+  expect(screen.getByText('Station won’t resend this request.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
   result.setAccepted();
   await act(async () => {
     await result.client.refetchQueries({ queryKey: ['guest-agent-status'] });
   });
-  expect(screen.getByText('On hold')).toBeTruthy();
+  const observed = result.client.getQueriesData({
+    queryKey: ['guest-agent-status'],
+    type: 'active',
+  });
+  expect(observed.map(([, state]) => state)).toEqual(['unconfirmed']);
+  expect(screen.getByText('Answer unconfirmed')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
   expect(result.commands).toHaveLength(1);
 });
@@ -691,6 +698,7 @@ test('checks an unknown request before reusing exactly the same intent', async (
   fireEvent.change(field(), { target: { value: 'Summarize' } });
   fireEvent.click(await button('Send to agent'));
   await screen.findByText('Request unconfirmed');
+  expect(screen.queryByText('Station won’t resend this request.')).toBeNull();
   fireEvent.click(await button('Retry'));
   await screen.findByText('Waiting to start');
   expect(result.commands).toHaveLength(2);

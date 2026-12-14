@@ -22,7 +22,7 @@ const labels = {
   placed: 'Request processed',
   refused: 'Request declined',
   withdrawn: 'Request withdrawn',
-  unconfirmed: 'On hold',
+  unconfirmed: 'Answer unconfirmed',
 };
 
 // Station creates v4 operation IDs. Other SDK clients may use private text.
@@ -81,6 +81,11 @@ export function GuestRequestRow({
             <span className="guest-agent__model">
               {agentId} · {modelId}
             </span>
+            {state === 'unconfirmed' && (
+              <span className="guest-agent__model">
+                Station won’t resend this request.
+              </span>
+            )}
           </>
         }
         badge={{
