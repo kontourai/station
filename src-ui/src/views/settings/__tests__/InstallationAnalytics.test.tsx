@@ -56,6 +56,17 @@ test('linked reports require a deliberate choice and deletion requires confirmat
   });
   fireEvent.click(screen.getByText('Delete linked reports'));
   expect(active).toBe(true);
+  expect(
+    screen.queryByRole('button', { name: 'Stop linked reports' }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(active).toBe(true);
+  expect(
+    screen.getByRole('button', { name: 'Stop linked reports' }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Delete linked reports' }),
+  );
   fireEvent.click(screen.getByText('Confirm deletion'));
   await waitFor(() => expect(active).toBe(false));
   expect(

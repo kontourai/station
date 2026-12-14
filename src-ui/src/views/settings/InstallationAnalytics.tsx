@@ -6,8 +6,9 @@ import { mutateJson } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 export function InstallationAnalytics() {
@@ -118,7 +119,10 @@ function Controls({
               Recent acknowledged reports ({data.history.length})
             </summary>
             {data.history.length === 0 ? (
-              <p>No acknowledged reports yet.</p>
+              <Empty
+                variant="compact"
+                label="Reports appear here after Kontour confirms receipt"
+              />
             ) : (
               <ul>
                 {data.history.map((r) => (
@@ -130,41 +134,40 @@ function Controls({
               </ul>
             )}
           </details>
-          {data.active && (
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => change.mutate('stop')}
-            >
-              Stop linked reports
-            </Button>
-          )}
-          {erase ? (
-            <>
+          <ActionRow
+            overflowLabel="Linked report actions"
+            secondary={
               <Button
                 type="button"
                 disabled={busy}
-                onClick={() => change.mutate('erase')}
+                onClick={() => setErase(!erase)}
               >
-                Confirm deletion
+                {erase ? 'Cancel' : 'Delete linked reports'}
               </Button>
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => setErase(false)}
-              >
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() => setErase(true)}
-            >
-              Delete linked reports
-            </Button>
-          )}
+            }
+            primary={
+              erase ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => change.mutate('erase')}
+                >
+                  Confirm deletion
+                </Button>
+              ) : (
+                data.active && (
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => change.mutate('stop')}
+                  >
+                    Stop linked reports
+                  </Button>
+                )
+              )
+            }
+          />
         </>
       ) : data.available ? (
         <>
