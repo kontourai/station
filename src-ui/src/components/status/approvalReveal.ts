@@ -52,7 +52,10 @@ function isRendered(element: HTMLElement): boolean {
   return box.width > 0 && box.height > 0;
 }
 
-function focusCard(card: HTMLElement, reveal: RevealApprovalEventDetail) {
+function focusCard(
+  card: HTMLElement,
+  reveal: RevealApprovalEventDetail,
+): boolean {
   const sheetTrigger = card.querySelector<HTMLButtonElement>(
     '.request-sheet-trigger:not(:disabled)',
   );
@@ -61,39 +64,41 @@ function focusCard(card: HTMLElement, reveal: RevealApprovalEventDetail) {
     decisions?.querySelector<HTMLButtonElement>(
       'button.button--primary:not(:disabled)',
     ) ?? decisions?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-  if (reveal.positionTarget)
-    reveal.positionTarget(sheetTrigger ?? decisionButton ?? card);
+  const target = sheetTrigger ?? decisionButton;
+  if (!target) return false;
+
+  if (reveal.positionTarget) reveal.positionTarget(target);
   else card.scrollIntoView?.({ block: 'nearest' });
 
   if (sheetTrigger) sheetTrigger.click();
-  else decisionButton?.focus({ preventScroll: true });
+  else target.focus({ preventScroll: true });
+  return true;
 }
 
-/**
- * Bring one request's card into view and focus it. Resolves true when a
- * rendered card took focus. A card that is not mounted yet is requested from
- * its transcript and awaited for a few frames.
- */
-export async function revealApprovalCard(
+async function waitForApprovalControls(
+  root: ParentNode,
+  reveal: RevealApprovalEventDetail,
+): Promise<boolean> {
+  // Allow for Suspense to commit before the transcript releases its pinned row.
+  const deadline = performance.now() + 450;
+  do {
+    const card = cardFor(root, reveal);
+    if (card && isRendered(card) && focusCard(card, reveal)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 16));
+  } while (performance.now() < deadline);
+  return false;
+}
+
+/** Bring the request's row into view and activate its decision controls. */
+export function revealApprovalCard(
   detail: RevealApprovalDetail,
   root: ParentNode = document,
 ): Promise<boolean> {
   const present = cardFor(root, detail);
-  const rendered = present && isRendered(present);
-  const reveal = requestReveal(detail, rendered ? present : undefined);
-  if (rendered) {
-    focusCard(present, reveal);
-    return true;
-  }
-  for (let frame = 0; frame < 12; frame += 1) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    const card = cardFor(root, detail);
-    if (card && isRendered(card)) {
-      focusCard(card, reveal);
-      return true;
-    }
-  }
-  return false;
+  return waitForApprovalControls(
+    root,
+    requestReveal(detail, present && isRendered(present) ? present : undefined),
+  );
 }
 
 // ── Which threads' approvals a visible chat pane is presenting ─────────────
@@ -131,15 +136,14 @@ export function getApprovalClaims(): ReadonlySet<string> {
   return snapshot;
 }
 
-/** Focus a card that is already mounted and laid out; false when none is. */
+/** Wait for the controls of an already rendered card, if there is one. */
 export function focusRenderedApprovalCard(
   detail: RevealApprovalDetail,
   root: ParentNode = document,
-): boolean {
+): Promise<boolean> | undefined {
   const card = cardFor(root, detail);
-  if (!card || !isRendered(card)) return false;
-  focusCard(card, requestReveal(detail, card));
-  return true;
+  if (!card || !isRendered(card)) return;
+  return waitForApprovalControls(root, requestReveal(detail, card));
 }
 
 /** Ask the app-wide approval queue to open, listing every request. */

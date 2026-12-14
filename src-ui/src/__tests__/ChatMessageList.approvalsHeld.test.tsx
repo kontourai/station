@@ -209,6 +209,9 @@ describe('approvals on a cached paint', () => {
     windowEvents.current = boundRowRequest();
     const view = renderList(chatSession(), true);
     await screen.findAllByText(/ls plugins/);
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.queryByRole('button', ALLOW)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     view.release();
@@ -248,6 +251,9 @@ describe('approvals on a cached paint', () => {
       true,
     );
     await screen.findAllByText(/rm -r build/);
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.queryByRole('button', ALLOW)).toBeNull();
     view.release();
     expect(await screen.findByRole('button', ALLOW)).toBeTruthy();

@@ -1190,7 +1190,10 @@ describe('the approval sheet in a held chat', () => {
   ])('with %s, the sheet shows the marker once', async (_label, ids) => {
     renderSheet(true, ids);
     const sheet = await screen.findByRole('dialog');
-    await within(sheet).findByTestId('automation-chat-marker');
+    await within(sheet).findAllByTestId('automation-chat-marker');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     const markers = within(sheet).getAllByTestId('automation-chat-marker');
     expect(markers).toHaveLength(1);
     expect(markers[0]?.textContent).toBe(

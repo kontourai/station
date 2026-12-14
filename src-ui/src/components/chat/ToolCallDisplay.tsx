@@ -475,7 +475,12 @@ function ToolCallRow({
         <div className="tool-call__actions">
           <LazyBoundary
             load={loadToolApprovalControls}
-            pending={null}
+            shareAcrossMounts
+            surface={{
+              id: 'tool-approval-controls',
+              label: 'approval controls',
+            }}
+            pending={<span role="status">Loading approval controls…</span>}
             componentProps={{
               request: {
                 requestId: toolCall.approvalId ?? '',

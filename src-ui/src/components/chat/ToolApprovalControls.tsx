@@ -16,12 +16,12 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
+import { AutomationChatMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
 import {
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
-import { LazyAutomationChatMarker } from '../LazyAutomationChatMarker';
 import { ErrorState, SkeletonBlock } from '../state';
 import { useApprovalSheet } from './ApprovalSheetContext';
 import { DecisionActionRow, DecisionButtons } from './InputRequestDecision';
@@ -367,7 +367,7 @@ export default function ToolApprovalControls({
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
-  const marker = <LazyAutomationChatMarker held={automationChatHeld} />;
+  const marker = <AutomationChatMarker held={automationChatHeld} />;
   if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
     return request.threadId ? (
       <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>

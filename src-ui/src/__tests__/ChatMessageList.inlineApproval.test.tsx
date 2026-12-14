@@ -1394,6 +1394,9 @@ describe('#2316 inline approval card', () => {
     expect(
       await within(strip).findByRole('button', { name: 'Allow once' }),
     ).toBeTruthy();
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     // Exactly one card offers buttons: the strip's.
     expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(
       1,

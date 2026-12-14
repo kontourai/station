@@ -523,6 +523,7 @@ export function NotificationContainer() {
   const approvalQueueRef = useRef<HTMLDivElement>(null);
   const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
   const [approvalQueueOpen, setApprovalQueueOpen] = useState(false);
+  const revealingApproval = useRef(false);
   /**
    * archive#1259. This popover is the one surface in the app whose own action
    * removes the control it has to hand focus back to: approving or denying the
@@ -727,23 +728,26 @@ export function NotificationContainer() {
             aria-label={approvalCountLabel}
             aria-expanded={approvalQueueOpen}
             aria-controls="notification-approval-panel"
-            onClick={() => {
+            onClick={async (event) => {
               if (approvalQueueOpen) {
                 closeApprovalQueue();
                 return;
               }
-              // One request whose own card is on screen: go there rather than
-              // open a second copy of the same decision. More than one, or a
-              // card that is not actually rendered: the queue lists them all.
+              if (revealingApproval.current) return;
+              const trigger = event.currentTarget;
               const only = approvals.length === 1 ? approvals[0] : undefined;
-              if (
-                only?.approvalRequestId &&
-                focusRenderedApprovalCard({
-                  requestId: only.approvalRequestId,
-                  threadId: only.sessionId,
-                })
-              )
-                return;
+              const reveal = only?.approvalRequestId
+                ? focusRenderedApprovalCard({
+                    requestId: only.approvalRequestId,
+                    threadId: only.sessionId,
+                  })
+                : undefined;
+              if (reveal) {
+                revealingApproval.current = true;
+                const shown = await reveal;
+                revealingApproval.current = false;
+                if (shown || !trigger.isConnected) return;
+              }
               returnFocusRef.current = captureReturnFocus(
                 approvalQueueTriggerRef.current,
               );
