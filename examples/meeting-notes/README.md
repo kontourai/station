@@ -174,9 +174,18 @@ adjacent `station-meetings.py`. On Windows also remove `station-meetings.cmd`
 and the current user's `Software\Google\Chrome\NativeMessagingHosts\ai.kontour.station_meetings`
 registry key. Remove the unpacked extension in Chrome.
 
-A detected call offers **Record until I leave** or **Dismiss**. Allow desktop
-notifications for a reminder while the tab is hidden. Click through to
-Station and choose the audio sources yourself. The detector follows one
+A detected call shows an **Open recorder** toast through the public SDK's
+`useToast` hook. For a reminder while another tab or app has focus, turn on
+**System notifications** under **Watch for meetings** and allow browser
+notifications. Browser and operating system settings control delivery. The
+system prompt omits the service name. Both prompts stay on this device and
+[the plugin](src/detection.ts) never publishes call presence to the shared
+Station notification feed. If permission is blocked, Station's toast and
+the in-pane prompt still work.
+
+Opening an alert takes you to the recording controls. Choose your audio
+sources and **Record until I leave** or **Dismiss**. No alert starts
+recording. The detector follows one
 call at a time. After the signal disappears, choose **Keep recording** within
 12 seconds to override auto-stop. Lost contact with the extension expires
 after 45 seconds. A manual recording ignores call hints. Check the indicator

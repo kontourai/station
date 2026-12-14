@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useCallDetection } from './detection';
+import { useCallAlerts, useCallDetection } from './detection';
 import { Icon, InputMeters, Soundmark } from './MeetingVisuals';
 import { ReviewAudio } from './ReviewAudio';
 import {
@@ -29,6 +29,9 @@ export function MeetingAssistant({
   const [automatic, setAutomatic] = useState(false);
   const autoSave = useRef<((text: string) => boolean) | undefined>(undefined);
   const [watch, setWatch] = useState(false);
+  const [system, setSystem] = useState(false);
+  const [alertError, setAlertError] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
   const [dismissed, setDismissed] = useState<string>();
   const { call, connected, native } = useCallDetection(watch);
   const [shared, setShared] = useState(true);
@@ -149,6 +152,33 @@ export function MeetingAssistant({
   }
 
   const prompt = call && call.id !== dismissed ? call : undefined;
+  useCallAlerts(
+    phase === 'ready' && available ? prompt : undefined,
+    system,
+    heading,
+  );
+
+  async function changeAlerts(enabled: boolean) {
+    setSystem(enabled);
+    setAlertError('');
+    if (!enabled) return;
+    try {
+      const permission =
+        Notification.permission === 'default'
+          ? await Notification.requestPermission()
+          : Notification.permission;
+      if (permission === 'granted') return;
+      setAlertError(
+        'Allow notifications in site settings for system alerts. Station prompts still work.',
+      );
+    } catch {
+      setAlertError(
+        'System alerts are unavailable here. Station prompts still work.',
+      );
+    }
+    setSystem(false);
+  }
+
   return (
     <section
       className="mn-live-capture"
@@ -168,28 +198,41 @@ export function MeetingAssistant({
             onChange={(e) => {
               setWatch(e.target.checked);
               setDismissed(undefined);
-              if (
-                e.target.checked &&
-                window.Notification?.permission === 'default'
-              )
-                void Notification.requestPermission().catch(() => {});
+              setSystem(false);
+              setAlertError('');
             }}
           />{' '}
           Watch for meetings
         </label>
       </header>
       {watch && (
-        <div className="mn-connection" data-connected={connected}>
-          {connected
-            ? `Watching browser calls${native ? ' and desktop apps' : ''} while Capture stays open.`
-            : 'Click the Meeting Notes companion extension on this tab to connect.'}
+        <div className="mn-heading">
+          <div className="mn-connection" data-connected={connected}>
+            {connected
+              ? `Watching browser calls${native ? ' and desktop apps' : ''} while Capture stays open.`
+              : 'Click the Meeting Notes companion extension on this tab to connect.'}
+          </div>
+          {window.Notification && available && (
+            <label
+              className="mn-switch"
+              title="Show a private reminder when Station is in the background"
+            >
+              <input
+                type="checkbox"
+                checked={system}
+                onChange={(e) => void changeAlerts(e.target.checked)}
+              />
+              System notifications
+            </label>
+          )}
+          {alertError && <small role="status">{alertError}</small>}
         </div>
       )}
       {phase === 'ready' && (
         <>
           <div className="mn-hero">
             <div>
-              <h3 aria-live="polite">
+              <h3 ref={heading} tabIndex={-1} aria-live="polite">
                 {prompt
                   ? `${prompt.service} call detected`
                   : 'Capture a meeting'}

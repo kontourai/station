@@ -9,6 +9,12 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { MeetingAssistant } from '../MeetingAssistant';
 
+const showToast = vi.fn();
+const dismissToast = vi.fn();
+vi.mock('@kontourai/station-sdk', () => ({
+  useToast: () => ({ showToast, dismissToast }),
+}));
+
 const upload = vi.fn();
 vi.mock('@kontourai/station-sdk/client', () => ({
   transcribeAudio: (...args: unknown[]) => upload(...args),
@@ -86,6 +92,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
@@ -260,4 +267,101 @@ test('silent and audible tracks are distinguished, then both meters release on p
   });
   expect(close).toHaveBeenCalledTimes(2);
   expect(screen.queryByText('Audio detected')).toBeNull();
+});
+
+function alerts(permission: NotificationPermission) {
+  const created = vi.fn();
+  const request = vi.fn().mockResolvedValue('denied');
+  const close = vi.fn();
+  vi.stubGlobal(
+    'Notification',
+    class {
+      static permission = permission;
+      static requestPermission = request;
+      close = close;
+      constructor(title: string, options: NotificationOptions) {
+        created(title, options, this);
+      }
+    },
+  );
+  const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  showToast.mockReturnValue('local-toast');
+  mount();
+  fireEvent.click(screen.getByLabelText('Watch for meetings'));
+  return { created, request, close, focus };
+}
+
+test('background prompts open the recorder without capturing, and expire with the call', () => {
+  const { created, close, focus } = alerts('granted');
+  presence('station-only');
+  expect(created).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledOnce();
+  presence();
+  fireEvent.click(screen.getByLabelText('System notifications'));
+  presence('private-call');
+  presence('private-call');
+  expect(created).toHaveBeenCalledOnce();
+  const [title, options, alert] = created.mock.calls[0];
+  expect(title).toBe('Record this meeting?');
+  expect(JSON.stringify(options)).not.toMatch(/Zoom|private-call/);
+  alert.onclick();
+  expect(focus).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(screen.getByText('Zoom call detected'));
+  expect(close).toHaveBeenCalledOnce();
+  expect(share).not.toHaveBeenCalled();
+  expect(mic).not.toHaveBeenCalled();
+  presence();
+  expect(dismissToast).toHaveBeenCalledWith('local-toast');
+  alert.onclick();
+  expect(focus).toHaveBeenCalledOnce();
+  presence('private-call');
+  expect(created).toHaveBeenCalledOnce();
+  expect(showToast).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText('Dismiss'));
+  presence('private-call');
+  expect(screen.queryByText('Dismiss')).toBeNull();
+  presence('next');
+  expect(created).toHaveBeenCalledTimes(2);
+  act(() => vi.advanceTimersByTime(45000));
+  expect(screen.queryByText('Dismiss')).toBeNull();
+  expect(close).toHaveBeenCalledTimes(3);
+});
+
+test('denying system notifications keeps the actionable Station prompt and skips media permissions', async () => {
+  const { created, request } = alerts('default');
+  expect(request).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent.click(screen.getByLabelText('System notifications'));
+  });
+  expect(request).toHaveBeenCalledOnce();
+  expect(screen.getByText(/Allow notifications in site settings/)).toBeTruthy();
+  presence('one');
+  const { action } = showToast.mock.calls[0][0];
+  expect(action.label).toBe('Open recorder');
+  action.onClick();
+  expect(document.activeElement).toBe(screen.getByText('Zoom call detected'));
+  expect(created).not.toHaveBeenCalled();
+  expect(share).not.toHaveBeenCalled();
+  expect(mic).not.toHaveBeenCalled();
+});
+
+test('foreground calls use only Station and a manual recording suppresses new alerts', async () => {
+  const { created } = alerts('granted');
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  fireEvent.click(screen.getByLabelText('System notifications'));
+  presence('one');
+  expect(created).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText('Dismiss'));
+  expect(dismissToast).toHaveBeenCalledWith('local-toast');
+  share.mockResolvedValue(stream());
+  mic.mockResolvedValue(stream());
+  await act(async () => {
+    fireEvent.click(screen.getByText('Record meeting'));
+  });
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  presence('two');
+  expect(created).not.toHaveBeenCalled();
+  expect(showToast).toHaveBeenCalledOnce();
 });

@@ -23,6 +23,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     root: { scope: { kind: string; projectSlug?: string } },
     project: string | null,
   ) => root.scope.kind === 'personal' || root.scope.projectSlug === project,
+  useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
   useNavigation: () => ({ selectedProject: 'demo' }),
   useCreateTaskMutation: () => ({ mutate: createTask }),

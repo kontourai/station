@@ -518,6 +518,7 @@ test.describe('Meeting Notes plugin', () => {
             ]) {
               Object.defineProperty(navigator.mediaDevices, method, {
                 value: async () => {
+                  document.documentElement.dataset[method] = 'requested';
                   const ctx = new AudioContext();
                   await ctx.resume();
                   const sink = ctx.createMediaStreamDestination();
@@ -559,7 +560,18 @@ test.describe('Meeting Notes plugin', () => {
             );
           }, joined);
         await presence(true);
-        await expect(page.getByText('Zoom call detected')).toBeVisible();
+        const prompt = page.getByRole('heading', {
+          name: 'Zoom call detected',
+        });
+        await expect(prompt).toBeVisible();
+        await page.getByRole('button', { name: 'Open recorder' }).click();
+        await expect(prompt).toBeFocused();
+        for (const attribute of [
+          'data-get-user-media',
+          'data-get-display-media',
+        ]) {
+          expect(await page.locator('html').getAttribute(attribute)).toBeNull();
+        }
         await page
           .getByRole('button', { name: 'Record until I leave' })
           .click();

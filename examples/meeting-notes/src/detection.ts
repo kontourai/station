@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useToast } from '@kontourai/station-sdk';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 
 const services = [
   'Google Meet',
@@ -24,9 +25,7 @@ export function useCallDetection(watch: boolean) {
     if (!watch) return;
     let lastId: string | undefined;
     let expiry: ReturnType<typeof setTimeout>;
-    let notification: Notification | undefined;
     function clear() {
-      notification?.close();
       setCall(undefined);
       lastId = undefined;
       setConnected(false);
@@ -41,13 +40,13 @@ export function useCallDetection(watch: boolean) {
       setNative(message.native === true);
       const next = message.call;
       if (!next) {
-        notification?.close();
         lastId = undefined;
         setCall(undefined);
         return;
       }
       if (
         !services.includes(next.service) ||
+        !next.id ||
         typeof next.id !== 'string' ||
         next.id.length > 100 ||
         lastId === next.id
@@ -55,18 +54,6 @@ export function useCallDetection(watch: boolean) {
         return;
       lastId = next.id;
       setCall({ id: next.id, service: next.service });
-      notification?.close();
-      if (document.hidden && window.Notification?.permission === 'granted') {
-        try {
-          notification = new Notification(`${next.service} call detected`, {
-            body: 'Open Meeting Notes to choose what to record.',
-            tag: 'station-call',
-          });
-          notification.onclick = () => window.focus();
-        } catch {
-          /* The in-pane prompt remains available. */
-        }
-      }
     }
     window.addEventListener('station:meeting', receive);
     return () => {
@@ -77,4 +64,57 @@ export function useCallDetection(watch: boolean) {
     };
   }, [watch]);
   return { call, connected, native };
+}
+
+// Keep these prompts on the watching device. Scheduling a Station feed item
+// would publish the presence signal to other clients of a shared Station.
+export function useCallAlerts(
+  prompt: Call | undefined,
+  system: boolean,
+  heading: RefObject<HTMLElement | null>,
+) {
+  const { showToast, dismissToast } = useToast();
+  const announced = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    // The companion keeps the same ID across brief gaps in call controls.
+    if (!prompt || prompt.id === announced.current) return;
+    announced.current = prompt.id;
+    let current = true;
+    let notification: Notification | undefined;
+    function open() {
+      if (!current) return;
+      heading.current?.scrollIntoView?.({ block: 'center' });
+      heading.current?.focus();
+      notification?.close();
+    }
+    const id = showToast({
+      message: `Joined a ${prompt.service} call? Record with everyone’s permission.`,
+      duration: 15000,
+      action: { label: 'Open recorder', onClick: open },
+    });
+    if (
+      system &&
+      (document.hidden || !document.hasFocus()) &&
+      window.Notification?.permission === 'granted'
+    ) {
+      try {
+        notification = new Notification('Record this meeting?', {
+          body: 'Open Meeting Notes in Station to choose your audio sources.',
+          tag: 'station-meeting-notes',
+        });
+        notification.onclick = () => {
+          if (!current) return;
+          window.focus();
+          open();
+        };
+      } catch {
+        // Some browsers expose permission but require a service worker.
+      }
+    }
+    return () => {
+      current = false;
+      dismissToast(id);
+      notification?.close();
+    };
+  }, [prompt, system, heading, showToast, dismissToast]);
 }
