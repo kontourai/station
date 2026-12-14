@@ -3,8 +3,9 @@ import {
   type InstallationStatus,
 } from '@kontourai/station-contracts/product-telemetry';
 import { mutateJson } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -19,6 +20,7 @@ function Controls({
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const client = useQueryClient();
+  const groupId = useId();
   const [population, setPopulation] = useState('external');
   const [erase, setErase] = useState(false);
   const queryKey = [
@@ -166,10 +168,10 @@ function Controls({
         </>
       ) : data.available ? (
         <>
-          <label>
+          <label htmlFor={groupId}>
             Usage group{' '}
-            <select
-              className="editor-input"
+            <Select
+              id={groupId}
               value={population}
               disabled={busy}
               onChange={(e) => setPopulation(e.target.value)}
@@ -177,7 +179,7 @@ function Controls({
               <option value="external">Regular use</option>
               <option value="internal">Kontour internal</option>
               <option value="test">Testing</option>
-            </select>
+            </Select>
           </label>
           <Button
             type="button"

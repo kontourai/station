@@ -399,7 +399,16 @@ test('the public page explains an uncertain release without filling the page wit
   expect(requests[0]).toBe('/v1/public/aggregates');
   expect(requests.length).toBeGreaterThanOrEqual(1);
   expect(titles(document)).toEqual(['No reliable public estimates yet']);
-  expect(document.querySelectorAll('.week-entry')).toHaveLength(1);
+  // Finalization publishes all four closed weeks, even the three without
+  // reports. The publication log must never expose which weeks had traffic.
+  expect(
+    [...document.querySelectorAll('.week-entry b')].map((el) => el.textContent),
+  ).toEqual([
+    'Week of Oct 26',
+    'Week of Oct 19',
+    'Week of Oct 12',
+    'Week of Oct 5',
+  ]);
   expect(document.querySelector('.week-entry')?.textContent).toContain(
     'Activity within noise',
   );
