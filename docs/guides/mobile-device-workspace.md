@@ -2,8 +2,9 @@
 
 The Device pane shows an iOS simulator or Android emulator running on one of
 your Station's device hosts. You and authorized Agents can watch and use the
-same screen. This guide covers simulators and emulators, not physical
-phones.
+same screen. To reserve a USB test phone or a cloud device, use the
+[Device lab preview](#reserve-a-fresh-device). Its viewer is for people
+with Project administration access.
 
 Limits, refusal codes, the single-frame API and evidence live in the
 [Device reference](../reference/browser-and-devices.md#devices).
