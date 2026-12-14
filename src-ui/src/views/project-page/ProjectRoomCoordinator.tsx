@@ -110,7 +110,9 @@ function CoordinatorTaskRow({
         )}
       </div>
       <div className="room-coordinator-card__side">
-        <StatusChip tone={state.tone}>{state.word}</StatusChip>
+        <StatusChip tone={state.tone} workStatus={state.word}>
+          {state.word}
+        </StatusChip>
         {task.state === 'proposed' && canStart && (
           <Button
             size="sm"

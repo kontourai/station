@@ -491,7 +491,7 @@ describe('BrowserPane honest states', () => {
     },
   );
 
-  test('tab shortcuts consume their chords without acting when the preview is off', async () => {
+  test('tab opening chords stay reserved and Close tab falls through when the preview is off', async () => {
     preview.enabled = false;
     const station = fakeStation({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -533,7 +533,7 @@ describe('BrowserPane honest states', () => {
         cancelable: true,
       });
       tab.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
+      expect(event.defaultPrevented).toBe(key !== 'w');
     }
     expect(station.calls.some((call) => call.method !== 'GET')).toBe(false);
   });
@@ -708,7 +708,9 @@ describe('BrowserPane honest states', () => {
     act(() => tab.focus());
     fireEvent.keyDown(tab, { key: 'w', ctrlKey: true, bubbles: true });
     fireEvent.keyDown(tab, { key: 'w', metaKey: true, bubbles: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await screen.findByText('This session was closed');
+    act(() => tab.focus());
     fireEvent.keyDown(tab, {
       key: 'T',
       ctrlKey: true,
@@ -997,6 +999,8 @@ describe('BrowserPane address bar', () => {
     await waitFor(() => expect(currentIds).toEqual([OTHER, SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Close Second page' }));
+    expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await waitFor(() => expect(currentIds).toEqual([SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([
       {

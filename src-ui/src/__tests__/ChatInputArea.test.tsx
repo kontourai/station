@@ -369,7 +369,9 @@ describe('ChatInputArea', () => {
       const models = within(picker.getByRole('group', { name: 'Models' }));
       expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
       expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(picker.getByText('1 favorite is on another engine')).toBeTruthy();
+      expect(
+        picker.getByText('1 favorite runs on another engine'),
+      ).toBeTruthy();
       fireEvent.click(picker.getByRole('button', { name: 'Recent' }));
       expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
       expect(models.queryByRole('button', { name: /^External/ })).toBeNull();

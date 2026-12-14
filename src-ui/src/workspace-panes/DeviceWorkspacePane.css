@@ -104,14 +104,8 @@
   padding: var(--space-2, 8px);
 }
 
-.device-pane__row-name {
-  font-weight: 600;
-}
-
-.device-pane__row-meta {
+.device-pane__row > .device-thumbnail {
   flex: 1 1 10rem;
-  font-size: var(--st-meta);
-  opacity: 0.75;
 }
 
 .device-pane__row-actions {

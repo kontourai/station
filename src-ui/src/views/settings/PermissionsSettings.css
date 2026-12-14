@@ -1,7 +1,5 @@
 .permissions-settings__summary[data-page-section] {
-  background: color-mix(in srgb, var(--k-text) 5%, var(--k-bg));
-  border-radius: var(--k-radius-md);
-  padding: var(--k-space-3);
+  background: var(--k-panel);
 }
 
 .permissions-settings__facts,
@@ -20,11 +18,23 @@
 }
 
 .permissions-settings__facts {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  overflow-wrap: normal;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: var(--k-space-5);
+  row-gap: 0;
 }
 
-.permissions-settings__fact-action {
+.permissions-settings__facts > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+}
+
+.permissions-settings__facts .permissions-settings__fact-action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
   padding-inline: 0;
   white-space: normal;
   text-align: start;
@@ -34,7 +44,6 @@
   list-style: none;
 }
 
-.permissions-settings__facts > div,
 .permissions-settings__modes > div,
 .permissions-settings__sources > li {
   padding: var(--k-space-2);

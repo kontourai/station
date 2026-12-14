@@ -167,8 +167,8 @@ export function workloadBudgetEngineContext(limits: {
       : ' with no swap';
   return [
     '## Station workload budget',
-    `This engine and every command it starts share one memory limit of ${toMiB(limits.memoryMaxBytes)} MiB${swap}, and at most ${limits.tasksMax} processes and threads. Exceeding the memory limit kills the engine and all of its commands at once.`,
-    'Run memory-heavy work (builds, full test suites, repository-wide linters, browsers, image generation) one step at a time, never several in parallel. If the workload_status tool is available, it reports current usage and peak against this limit.',
+    `This engine and every command it starts share ${toMiB(limits.memoryMaxBytes)} MiB${swap} and up to ${limits.tasksMax} processes and threads. Memory exhaustion can kill a command or the engine.`,
+    'Run memory-heavy work (builds, tests, linters, browsers, image generation) one step at a time. Check current and peak usage with workload_status if available.',
   ].join('\n');
 }
 

@@ -51,7 +51,8 @@ host shares one reader across subscribed panes and stops its reads and polling
 when the last subscriber unmounts. Pass a Project slug to narrow the selected
 Station's inventory. The host uses the
 same `workStatus` and lane partition as Home, including device-local snoozes
-and the caller's settlement records when **Open and Settled inbox** is on.
+and, with **Open and Settled inbox** on, the caller's synced chat snoozes and
+settlement records.
 The inventory includes local sessions, durable Tasks, and sessions reached
 through the selected Station's remote execution environments.
 `WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
@@ -2976,6 +2977,11 @@ Accepts `{ projectSlug, workingDir }`, not a bare path. Disabled unless both
 fields are nonempty. The request carries both to `/api/coding/git/status`;
 the server owns Project/path admission. A response with `success: false`
 currently becomes `null`, so that value is not proof of a clean repository.
+The status endpoint accepts `compareProjectBase=1` for an optional
+`projectBase` comparison to the Project repository's locally recorded
+`origin` default branch. The response identifies the exact ref and reports
+ahead and behind separately from the upstream counts. An unresolved comparison
+returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
 
@@ -4518,9 +4524,12 @@ an Agent turn without that host callback.
 
 ### `AuthStatusBadge`
 
-Reads `useAuth()` and displays that provider's status, with a confirmation UI
-for its `renew` callback. It renders nothing while loading or when the provider
-is missing/`none`. This is the configured provider's auth status, not a Device
+Reads `useAuth()` and displays that provider's status. Activating the badge
+loads the confirmation dialog. Cancel and Escape close the dialog and return
+focus to the badge. **Open terminal** invokes the provider's `renew` callback.
+If the dialog fails to load, the badge shows a reload instruction. It renders
+nothing while provider status is loading or when the provider is missing or
+`none`. This is the configured provider's auth status, not a Device
 grant, account session or Project-membership verdict.
 
 ### `FullScreenError`
@@ -8028,6 +8037,11 @@ a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
+When `ConversationWorkState.snoozes` is present, the third argument of
+`setConversationWorkState` can also be `{snoozeUntil, expectedRevision, snapshot}`.
+Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
+Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
+`expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
 because its pull requests merged (the `settle-when-done` preview); that
 settlement stands while the value equals the chat's `settled` time. It is

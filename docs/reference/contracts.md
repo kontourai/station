@@ -2292,6 +2292,13 @@ exact head branch name (`PullRequestByHead`, with where each head lives),
 answering `PullRequestsByHeadResult`. See
 [Pull request agent feedback](../decisions/pull-request-agent-feedback.md).
 
+For a Task with close-on-merge enabled, the optional
+`IPullRequestProvider.observeMergeByIdentity` checks a kept pull request by
+host, repository and ref. A `merged` result includes the observed identity
+and native ID. Only a matching merge counts. An `open`, `closed-without-merge`
+or `unavailable` result keeps the Task open. If the method is absent or returns
+`unsupported`, Station can use the provider's exact detail read.
+
 `pull-request-watch` defines Task-owned pull requests (#5066): the Project
 setting (`ProjectPullRequestWatchSettings`, parsed by
 `parseProjectPullRequestWatchSettings`), a Task's own choice
@@ -2581,6 +2588,10 @@ SDK boundaries. `@kontourai/station-contracts/device-tools` also defines the
 fixed `DeviceAppAction` and `DeviceAppActionResult` shapes, the 128 MiB upload
 ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
+The mobile-device entry also defines `DeviceLabAccount` for setup,
+`DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
+for display. Only account setup takes a secret. Listing a slot does not
+grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 
 ## Native push registration

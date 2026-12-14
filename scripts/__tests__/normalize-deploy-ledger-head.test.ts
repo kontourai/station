@@ -47,6 +47,26 @@ describe('deploy-ledger head normalization', () => {
     },
   );
 
+  it("peels a commit that also carries the generated What's new page", () => {
+    expect(
+      isGeneratedDeployLedgerCommit(
+        generatedLedgerCommit(C_SHA, {
+          changedPaths: [...LEDGER_PATHS, 'docs/user/whats-new.md'],
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      normalizeDeployLedgerHead(
+        L_SHA,
+        graph({
+          [L_SHA]: generatedLedgerCommit(C_SHA, {
+            changedPaths: [...LEDGER_PATHS, 'docs/user/whats-new.md'],
+          }),
+        }),
+      ),
+    ).toBe(C_SHA);
+  });
+
   it('peels consecutive generated ledger commits along their direct parent chain', () => {
     expect(
       normalizeDeployLedgerHead(

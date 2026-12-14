@@ -7,7 +7,7 @@ import { useCancelMessage } from './useActiveChatSessions';
 import { useKeyboardShortcut } from './useKeyboardShortcut';
 
 const DOCK_WHEN = { not: 'composerFocused' } as const;
-const NEW_CHAT_WHEN = { not: 'browserFocused' } as const;
+const BROWSER_UNFOCUSED = { not: 'browserFocused' } as const;
 
 function useDockShortcut(
   id: string,
@@ -35,8 +35,8 @@ interface DerivedSession {
 
 interface UseChatDockKeyboardShortcutsOptions {
   onCloseCurrent?: () => void;
+  closeTabVisible: boolean;
   sessions: DerivedSession[];
-  activeSessionId: string | null;
   activeSession: DerivedSession | null;
   onNewChat: () => void;
   setShowSessionPicker: (v: boolean) => void;
@@ -62,14 +62,14 @@ interface UseChatDockKeyboardShortcutsOptions {
 export function useChatDockKeyboardShortcuts({
   sessions,
   onCloseCurrent,
-  activeSessionId,
+  closeTabVisible,
   activeSession,
   onNewChat,
   setShowSessionPicker,
   onOpenChatPalette,
   focusSession,
 }: UseChatDockKeyboardShortcutsOptions) {
-  const { removeChat, addEphemeralMessage } = useActiveChatActions();
+  const { addEphemeralMessage } = useActiveChatActions();
   const cancelMessage = useCancelMessage();
 
   useKeyboardShortcut(
@@ -83,7 +83,7 @@ export function useChatDockKeyboardShortcuts({
     },
     true,
     0,
-    NEW_CHAT_WHEN,
+    BROWSER_UNFOCUSED,
   );
 
   useKeyboardShortcut(
@@ -100,26 +100,20 @@ export function useChatDockKeyboardShortcuts({
     onOpenChatPalette ? undefined : DOCK_WHEN,
   );
 
-  useDockShortcut(
+  useKeyboardShortcut(
     'dock.closeTab',
-    'x',
+    'w',
     ['cmd'],
     'Close tab',
-    useCallback(() => {
-      if (onCloseCurrent) {
-        onCloseCurrent();
-        return;
-      }
-      if (activeSessionId && sessions.length > 1) {
-        const currentIndex = sessions.findIndex(
-          (s) => s.id === activeSessionId,
-        );
-        const nextSession =
-          sessions[currentIndex + 1] || sessions[currentIndex - 1];
-        if (nextSession) focusSession(nextSession.id);
-        removeChat(activeSessionId);
-      }
-    }, [activeSessionId, sessions, focusSession, removeChat, onCloseCurrent]),
+    () => {
+      if (!closeTabVisible || !onCloseCurrent) return false;
+      onCloseCurrent();
+    },
+    true,
+    0,
+    BROWSER_UNFOCUSED,
+    false,
+    !closeTabVisible,
   );
 
   // Session switching shortcuts (⌘1-9)

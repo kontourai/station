@@ -131,7 +131,8 @@ export function createProjectRoomRoutes(
               ? 404
               : error.code === 'capacity'
                 ? 429
-                : error.code === 'files_unavailable'
+                : error.code === 'files_unavailable' ||
+                    error.code === 'writer_unavailable'
                   ? 503
                   : // `forbidden` too: a 403 here means access changed, and
                     // clients stop the whole room on it.
