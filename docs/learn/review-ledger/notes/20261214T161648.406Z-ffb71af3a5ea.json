@@ -1,0 +1,7 @@
+{
+  "revision": "c8b283c72e76e325b92d01ae75e2f1c72cf75f2c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked preview-driven lazy loading of Speech services against the connections guide. Existing engine and account sections retain their normal loading and grouping.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]}
+  ]
+}

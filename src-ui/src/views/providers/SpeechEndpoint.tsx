@@ -144,9 +144,8 @@ export function SpeechEndpointSetup({
             }}
           />
           <p className="form-help">
-            Use HTTPS or a loopback address. The server must allow this browser
-            origin without a key. Downloads and removals affect everyone using
-            that server.
+            Use HTTPS or loopback with keyless browser access. Model changes
+            affect everyone on this server.
           </p>
           <div className="settings__row-controls">
             <Button disabled={pending} onClick={() => void check('installed')}>

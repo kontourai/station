@@ -370,15 +370,21 @@ function CallPanel({
       )}
       <div className="chat-voice-call__row">
         {phase === 'setup' && (
-          <Button disabled={!allowed} onClick={listen}>
+          <Button variant="primary" disabled={!allowed} onClick={listen}>
             Start call
           </Button>
         )}
         {phase === 'listening' && stt.state === 'listening' && (
-          <Button onClick={() => stt.stopListening()}>Done speaking</Button>
+          <Button variant="primary" onClick={() => stt.stopListening()}>
+            Done speaking
+          </Button>
         )}
         {phase === 'review' && (
-          <Button disabled={!allowed} onClick={() => void submit(text)}>
+          <Button
+            variant="primary"
+            disabled={!allowed}
+            onClick={() => void submit(text)}
+          >
             Send message
           </Button>
         )}
