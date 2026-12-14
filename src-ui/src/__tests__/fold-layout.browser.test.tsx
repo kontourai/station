@@ -606,7 +606,7 @@ test.each([
           style.setProperty('--chat-visual-viewport-bottom', `${inset}px`);
           style.setProperty(
             '--chat-visual-viewport-height',
-            951 - `${inset}px`,
+            `${951 - inset}px`,
           );
         }, inset);
         await settle(page);
