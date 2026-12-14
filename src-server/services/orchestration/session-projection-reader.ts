@@ -97,7 +97,19 @@ export function readCanonicalEventPayload(
     : event;
 }
 
-export function mapPersistedEventRow(row: any): PersistedRuntimeEvent {
+export function mapPersistedEventRow(value: unknown): PersistedRuntimeEvent {
+  const row = value as {
+    id: string;
+    provider: string;
+    thread_id: string;
+    turn_id: string | null;
+    method: string;
+    payload: string;
+    created_at: string;
+    observed_at?: string | null;
+    sequence: number;
+    global_sequence: number;
+  };
   return {
     id: row.id,
     provider: row.provider,
@@ -403,33 +415,29 @@ export abstract class SessionProjectionReader {
     const firstPromptedTurnByThread =
       this.fetchFirstTurnStartedWithPrompt(uniqueThreadIds);
     const projectionFactsByThread = this.groupMappedEventRowsByThread(
-      this.fetchInChunks(
-        uniqueThreadIds,
-        (chunk, placeholders) =>
-          this.db
-            .prepare(
-              `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+      this.fetchInChunks(uniqueThreadIds, (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
              FROM orchestration_session_projection_facts AS fact
              INNER JOIN orchestration_events AS event ON event.id = fact.event_id
              WHERE fact.thread_id IN (${placeholders})
              ORDER BY fact.thread_id ASC, event.sequence ASC`,
-            )
-            .all(...chunk) as any[],
+          )
+          .all(...chunk),
       ),
     );
     const unresolvedRequestsByThread = this.groupMappedEventRowsByThread(
-      this.fetchInChunks(
-        uniqueThreadIds,
-        (chunk, placeholders) =>
-          this.db
-            .prepare(
-              `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+      this.fetchInChunks(uniqueThreadIds, (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
              FROM orchestration_request_state AS current
              INNER JOIN orchestration_events AS event ON event.id = current.event_id
              WHERE current.thread_id IN (${placeholders}) AND current.method = 'request.opened'
              ORDER BY current.thread_id ASC, current.sequence ASC`,
-            )
-            .all(...chunk) as any[],
+          )
+          .all(...chunk),
       ),
     );
 
@@ -657,7 +665,10 @@ export abstract class SessionProjectionReader {
            SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.observed_at, event.sequence, event.global_sequence, 0 AS rn_desc, 1 AS rn_asc
            FROM bounds JOIN orchestration_events AS event ON event.rowid = bounds.first_id`,
         )
-        .all(...chunk, ...PROJECTION_FOLD_METHODS) as any[];
+        .all(...chunk, ...PROJECTION_FOLD_METHODS) as Array<{
+        rn_desc: 0 | 1;
+        rn_asc: 0 | 1;
+      }>;
       for (const row of rows) {
         const event = this.mapEventRow(row);
         let byMethod = result.get(event.threadId);
@@ -702,9 +713,10 @@ export abstract class SessionProjectionReader {
              ORDER BY sequence DESC LIMIT 1
            )`,
         )
-        .all(...chunk) as any[];
+        .all(...chunk);
       for (const row of rows) {
-        result.set(row.thread_id, this.mapEventRow(row));
+        const event = this.mapEventRow(row);
+        result.set(event.threadId, event);
       }
     }
     return result;
@@ -735,9 +747,10 @@ export abstract class SessionProjectionReader {
              AND ${PROMPTED_TURN_SQL}
            GROUP BY thread_id`,
         )
-        .all(...chunk) as any[];
+        .all(...chunk);
       for (const row of rows) {
-        result.set(row.thread_id, this.mapEventRow(row));
+        const event = this.mapEventRow(row);
+        result.set(event.threadId, event);
       }
     }
     return result;
@@ -809,7 +822,11 @@ export abstract class SessionProjectionReader {
            FROM winners
            INNER JOIN orchestration_events AS event ON event.rowid = winners.rid`,
         )
-        .all(...values) as any[];
+        .all(...values) as Array<{
+        selected_thread: string;
+        selected_native: string;
+        selected_invocation: string | null;
+      }>;
       for (const row of rows) {
         result.set(
           pairKey(
@@ -840,9 +857,9 @@ export abstract class SessionProjectionReader {
    */
   protected fetchInChunks(
     threadIds: readonly string[],
-    query: (chunk: readonly string[], placeholders: string) => any[],
-  ): any[] {
-    const rows: any[] = [];
+    query: (chunk: readonly string[], placeholders: string) => unknown[],
+  ): unknown[] {
+    const rows: unknown[] = [];
     for (const chunk of this.chunkArray(
       threadIds,
       EVENT_STORE_BATCH_CHUNK_SIZE,
@@ -854,7 +871,7 @@ export abstract class SessionProjectionReader {
 
   /** Row-mapped batch results, grouped by each mapped row's own thread id. */
   protected groupMappedEventRowsByThread(
-    rows: any[],
+    rows: unknown[],
   ): Map<string, PersistedRuntimeEvent[]> {
     const grouped = new Map<string, PersistedRuntimeEvent[]>();
     for (const row of rows) {
