@@ -20,7 +20,11 @@
 
     "package.json#/dependencies/@kontourai~1flow-agents",
 
-    "package.json#/dependencies/@kontourai~1veritas"
+    "package.json#/dependencies/@kontourai~1veritas",
+
+    "src-server/services/pull-requests/github-pull-request-provider.ts",
+
+    "scripts/__tests__/flow-major-composition.test.ts"
   ],
 
   "checks": [

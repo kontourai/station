@@ -1,0 +1,7 @@
+{
+  "revision": "91e84e6f8d3775d6fdb71a7d91fa1535899dec40",
+
+  "notes": [
+    {"path":"docs/plans/README.md","note":"Regenerated with docs:index and checked the single tracker plan link against the new heading. Other plan titles and navigation are unchanged.","inputs":["docs/plans/README.md"]}
+  ]
+}
