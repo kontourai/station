@@ -146,13 +146,15 @@ view without zooming the page. See
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
   the active chat.
-- **Annotate** lets you select an element or draw boxes and marks, then
-  attach an image and a JSON description to the chat. Attaching shares what
-  is on the page.
-- Chats that accept images but not files receive the same capture context as
-  labeled data in the draft, alongside the images. Your existing draft stays;
-  review the data before sending. If the combined draft exceeds the saved-draft
-  limit, nothing is attached; save the image or use a chat that accepts files.
+- **Annotate** lets you select an element or draw on the page. With
+  [Draft references](../user/html-replies.md#draft-references) on, you can
+  add a note in **What should change?** once you select or mark part of the
+  page. Choose **Attach** to add the image and a JSON description, including
+  your note, to the chat. Review the images and page data before sending.
+- If the chat accepts images only, Station adds the capture description and
+  any note as labeled data after your existing draft. If the combined text
+  exceeds the saved-draft limit, nothing is attached. Save the image or use
+  a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and

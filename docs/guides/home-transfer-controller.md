@@ -1,8 +1,14 @@
 # Preparing a personal home-transfer controller
 
+For a personal Project's discussion channels, see [Mirror a Project room](#mirror-a-project-room).
+That two-Station preview can switch writers. Task rooms use the separate
+controller below.
+
 This integration preview binds explicitly paired Stations to real Task-room
-identities. It supports durable preparation and live binding checks. It does not
-move a home, activate a target, resume Agents, or enable hosted tenant sharing.
+identities. It supports durable preparation, live binding checks and an optional
+[sealed Task room replica](#copy-a-sealed-task-room). Both copies stay read-only.
+Whole-home moves, target activation, Agent resumption and hosted tenant sharing
+remain outside this protocol.
 The [authority design](../design/channel-home-authority.md) owns the protocol and
 remaining execution requirements. The mounted owner is
 [`home-authority-routes.ts`](../../src-server/routes/environments/home-authority-routes.ts),
@@ -56,8 +62,8 @@ participant and for each direction:
 | --- | --- | --- |
 | Source participant credential | Controller | Source preparation and its own binding reads |
 | Target participant credential | Controller | Target operation and binding reads |
-| Controller outbound source credential | Source Station | Source room identity probe |
-| Controller outbound target credential | Target Station | Target room identity probe |
+| Controller outbound source credential | Source Station | Source identity and seal probes, approved export |
+| Controller outbound target credential | Target Station | Target identity and seal probes, approved import |
 
 A controller-issued participant ID is different from the device ID the remote
 Station assigned to the controller. Record which issuer owns each ID. Ordinary
@@ -169,8 +175,9 @@ operation ID, not by assuming rollback. A committed replay uses the stored
 decision and current controller-side participant grants; it does not require
 the source or its outbound peer record to remain available.
 
-No raw closure/readiness submission, remote source-close command, target
-activation or Agent launch endpoint is enabled.
+Use the separate replica action below to close and copy a room. No endpoint
+accepts a caller's assertion of closure or readiness, activates a writer or
+launches an Agent.
 
 Revoked participants, removed/changed peer records, failed remote authentication,
 wrong identities and corrupt storage prevent a successful binding result. Missing
@@ -178,6 +185,60 @@ records use 404, denied caller authority 403, conflicting identity/mapping 409,
 and unavailable storage/transport 503. A failed remote credential can appear as
 unavailable transport to the controller; never interpret it as permission to use
 another endpoint or start execution.
+
+## Copy a sealed Task room
+
+> **Use disposable Tasks for this preview.** Source approval lets the specified
+> paired controller close this room permanently and read its contents. After
+> closure, writes, Task memory updates and new bound executions stay fenced,
+> even if delivery fails. Both Stations can read the copied room after import.
+> There is no unseal command.
+
+1. Enable **Station Fleet** on all three personal Stations. Register HTTPS peer
+   addresses. HTTP replication is restricted to loopback. Use a trusted controller
+   because it relays the room contents in memory.
+2. Prepare the transfer above. Both Stations need the same Project ID, Project
+   slug and Task ID. Open the source room first. Keep the target empty and idle.
+   Confirm the controller's stored operation, channel and both home references.
+3. As each Station's **local operator**, send
+   `POST /api/home-authority/rooms/:taskId/replica-approval` to that Station.
+   Replace the example values below. On the target, use role `target` and the
+   device ID the **target** issued to the controller.
+
+   ```json
+   {
+     "operationId": "<prepared operation ID>",
+     "channelId": "<prepared channel ID>",
+     "sourceHomeRef": "paired:<controller-issued source participant ID>",
+     "targetHomeRef": "paired:<controller-issued target participant ID>",
+     "deviceId": "<source-issued controller device ID>",
+     "role": "source"
+   }
+   ```
+
+   Each Task has one approval lasting five minutes in the current process.
+   A replacement supersedes it. Send the same fields with role `revoke` to
+   withdraw it. Restart requires fresh approval. Revocation cannot undo a seal.
+4. With the **source participant** credential, send `{}` to the controller's
+   `POST /api/home-authority/transfers/:operationId/replicate`. The controller
+   checks the target, requests closure and export, relays the archive to the
+   target and verifies the two durable seals. Ordinary `/advance` never starts a
+   copy, even while approvals exist.
+
+| Result | Action |
+| --- | --- |
+| HTTP 200 `decision-committed` | Read the sealed target. Both execution flags remain false. |
+| HTTP 202 `pending` | Resolve outstanding execution, publication, admission or connectivity and retry the same operation. |
+| HTTP 409 `conflict` | Check the enrolled identities, target contents and seal. The importer refuses to overwrite an existing room. |
+| Lost response or HTTP 503 | Inspect the stored operation, check preview settings, pairings, approval expiry and peer connectivity. Retry with the original ID. A lost response can follow a durable seal or import. |
+
+The [room archive](../../src-server/services/orchestration/project-task-room-replica.ts)
+holds up to 2 MiB of retained messages, proposal receipts, format markers and
+working-document snapshots. The exporter checks size before committing a new
+seal. A reference in a message stays a reference. The archive omits file
+contents, Task memory, live cursors, working-edit receipts, Agent sessions and
+credentials. Keep the original Station and its data. This preview does not
+replace a backup.
 
 ## Private admission journal
 
@@ -396,7 +457,120 @@ npm run test:focused -- \
 ```
 
 These tests use disposable pairing registries, external SQLite and authenticated
-HTTP fixtures. Runtime tests separately use real persisted TaskGraph scope and
+HTTP fixtures. The replica test copies a real message and document between
+separate databases, rejects a corrupt import and verifies both seals after
+reopen. Runtime identity tests separately use persisted TaskGraph scope and
 the production principal composition, asserting no room-history effects. They
 do not establish a real cloud deployment, hardware attestation, unique physical
 hosts, live Agent continuation, or target activation.
+
+## Mirror a Project room
+
+**Preview for a disposable personal Project.** Use this when two Stations
+should keep one discussion history and the standby should accept new messages
+if the source disappears. Enrollment is one-way. The source will need the
+standby for every write, even if you turn off the preview later. There is no
+automatic failback or switch to undo enrollment.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Source
+  participant T as Standby
+  C->>S: Send message
+  S->>T: Reserve next write
+  T-->>S: Durable grant
+  S->>S: Commit once
+  S->>T: Publish all channels with grant
+  T-->>S: Verified copy saved
+  S-->>C: Message confirmed
+  Note over T: After 90 seconds without contact
+  alt No outstanding grant
+    T->>T: Activate verified copy
+    C->>T: Continue on this Station
+  else Write unresolved
+    T->>T: Wait for original source to recover
+  end
+```
+
+### Set up the pair
+
+1. Use two personal POSIX Stations on the same build with distinct homes,
+   Station identities and local disks. Keep hosted tenancy, accounts and
+   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   This path uses no third controller or external authority database.
+2. Use the same portable Project on both Stations. Check the portable `id`
+   in each Project's `manifest.json` and record the local `id` from each
+   `project.json`. Open the source room. Leave the target room **unopened
+   and empty**. Check the source has no linked files or unsettled Agent
+   requests. All channels together must fit in a 1 MiB snapshot.
+3. On the target, issue a dedicated `home:transfer` pairing to the source.
+   Follow [Register outbound peers](#register-outbound-peers) on the source.
+   Use the target's environment ID and bare HTTPS origin. Plain HTTP is
+   limited to IP loopback for tests. The target's paired device ID identifies
+   this grant. Record both environment IDs from `/.well-known/station/v1`.
+   Use a test pair with no other outbound credential for that target, since
+   the peer store has one slot per Station.
+4. Generate a fresh UUID and a random 32-byte key for this pair. Store the
+   following JSON under a private, owner-only directory **outside both homes**
+   on each server. Use mode `0700` for the directory and `0600` for the file.
+   Replace each placeholder. Only `slug` can differ between copies. Never
+   use the pairing credential as the key or include either secret in a Project.
+
+```json
+{
+  "slug": "<local-project-slug>",
+  "deviceId": "<target-issued-device-id>",
+  "targetOrigin": "https://standby.example.test",
+  "secret": "<64 lowercase hex characters>",
+  "transfer": {
+    "operationId": "<fresh UUID>",
+    "sourceStationId": "<source environment ID>",
+    "targetStationId": "<target environment ID>",
+    "portableProjectId": "<shared portable ID>",
+    "sourceLocalProjectId": "<source local ID>",
+    "targetLocalProjectId": "<target local ID>"
+  }
+}
+```
+
+5. Set `STATION_PROJECT_ROOM_MIRROR` to the absolute path of that server's
+   file. Restart the standby first and then the source. Each supports one
+   configured Project. On each server, use its operator credential to read
+   `GET /api/home-authority/project-rooms/status`. Wait for `ready` with
+   the same `version` and a recent `updatedAt` on both sides. Send a message
+   on the source, then check that both versions advance together.
+
+### Check a takeover
+
+| Status | Action |
+| --- | --- |
+| `waiting` or `arming` | Confirm pairing, preview, matching identities and empty target. The standby cannot take over yet. |
+| `ready` | The source contacts the standby every 10 seconds. To exercise takeover, stop the source after both copies agree. |
+| `granted` or `settling` | The write may have committed. Restore the original source and link so Station can republish the actual stored history. Retry an uncertain send with the same intent on the original Station. |
+| `promoting` | The decision is durable. Restore the same standby if interrupted. |
+| `active` | Open the target Station and its Project. Check the last message and send the next one there. The source can still show stale history and cannot write. |
+
+After 90 seconds without contact the standby can promote on its next check
+only with a verified snapshot and no open grant. A network partition, sleep,
+preview change or clock jump can trigger a switch. Preview disablement or
+revocation on the standby stops automatic promotion. A failed check sets
+`lastAttemptFailed` on that server. Inspect both statuses before retrying.
+A version counts completed write attempts, including duplicate sends.
+
+Do not copy, restore, rename or replace a live database or enrollment file.
+The fence binds the database to the host, location and file identity.
+Keep the source intact if a grant remains outstanding. Loss of that source
+can leave the room read-only indefinitely. Loss of the standby blocks writes
+on the source. There is no force-promote endpoint.
+
+Channels, messages, edits, reactions, notes and send receipts travel together.
+The mirror refuses file links, new Agent requests and changes that would
+exceed its budget. Presence, local access, unread markers, workspaces, provider
+Sessions and credentials stay local. Clients reconnect to the new Station
+explicitly. Account and actor identities are not remapped across Stations.
+
+The [HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
+and [process test](../../src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts)
+exercise isolated homes on loopback. They do not certify a two-machine
+installation or provide a general backup procedure.

@@ -1,0 +1,343 @@
+{
+  "revision": "3263fc247788cc940c0fe22d3d3fc38ae848a10f",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Verified that both transfer links lead to the matching operator procedure. Only the personal Project mirror changes writers.","inputs":["docs/README.md"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the source read through ConversationLineage, session checkpoints and queue checks, then the receiver import and next turn. The paired chat journey used a deterministic model.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-station-handoff.ts","src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed version 4 migration, host binding and the local transaction check against the mirror journal. A real process died after publication, recovered the same intent, and lost write authority after takeover.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/project-room-store.ts","src-server/services/projects/project-room-writer.ts","src-server/services/projects/project-room-replica.ts","src-server/services/projects/project-room-schema.ts","src-server/services/projects/project-room-mirror-journal.ts","src-server/services/projects/project-room-continuity.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/services/projects/project-room-replica.test.ts","src-server/services/projects/project-room-message-activity.test.ts","src-server/services/projects/project-room-store.test.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Compared transfer decisions, preview approvals, source closure, verified Task import and separate Project mirror promotion. No Task or execution activation is inferred from a replica.","inputs":["docs/design/channel-home-authority.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/home-authority-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/__tests__/project-task-room-history.test.ts","src-server/services/orchestration/home-transfer-room-probe.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/project-task-room-history-worker.ts","src-server/services/orchestration/project-task-room-history.ts","src-server/services/orchestration/project-task-room-runtime.ts","src-server/services/orchestration/remote-home-transfer-coordinator.ts","src-server/services/orchestration/project-task-room-replica.ts","src-server/services/projects/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked enrollment, device scope, time-limited consent, empty target checks, packet budgets and replay against both HTTP paths. Loopback takeover used distinct processes and an advanced test clock.","inputs":["docs/guides/home-transfer-controller.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/home-authority-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/home-transfer-room-probe.ts","src-server/services/orchestration/project-task-room-history-worker.ts","src-server/services/orchestration/project-task-room-history.ts","src-server/services/orchestration/remote-home-transfer-coordinator.ts","src-server/services/orchestration/project-task-room-replica.ts","src-server/routes/environments/home-transfer-room-routes.ts","src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts","src-server/services/orchestration/__tests__/home-transfer-room-probe.test.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/services/projects/project-room-continuity.ts","src-server/runtime/routes/__tests__/project-room-continuity.test.ts","src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts","src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts","src-server/runtime/routes/__tests__/fixtures/project-room-host.ts","src-server/runtime/routes/__tests__/fixtures/project-room-source.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified busy source and identity refusal before chat import, writer_unavailable propagation, operator-only mirror status and unchanged client room routes. The private RPC has no public caller.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/peer-chat-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/project-room-store.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked private path validation, personal-only mounting, persistent fences and preview checks. The external Task controller database is separate.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the continue-elsewhere picker, streaming refusal, retained retry key and imported context with the two-Station browser journey. A new turn runs on the destination provider.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","src-ui/src/__tests__/ConversationStationHandoff.test.tsx","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The carried-history read now requires settled and unchanged sessions for paired Station import. Reviewed the delegation to the new helper against other orchestration readers, lifecycle and execution paths, which keep their existing contracts.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the additional Station Fleet selector on existing personal transfer mounts and optional per-Project mirror composition. Existing Project permissions, normal deployments, hosted routes and unrelated runtime consumers keep their admission and lifecycle.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The transfer permission comment now distinguishes additional operator approvals from pairing. Scope names, presets, handshake fields and authority defaults are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked personal Project write admission and typed refusals under the revision lock. Account membership and action checks remain separate and retain the same grants.","inputs":["src-server/runtime/routes/project-room-access.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked personal Project write admission and typed refusals under the revision lock. Account membership and action checks remain separate and retain the same grants.","inputs":["src-server/runtime/routes/project-room-access.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the migration and guarded writes against the local writer rule. Normal room reads and sends use the same client API. Mirrored writes require a grant with current identity at commit.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the migration and guarded writes against the local writer rule. Normal room reads and sends use the same client API. Mirrored writes require a grant with current identity at commit.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the migration and guarded writes against the local writer rule. Normal room reads and sends use the same client API. Mirrored writes require a grant with current identity at commit.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked that only the preview replication action requests an approved copy. Existing controller observation, metadata decisions, operator authority and unrelated routes retain their contracts.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the optional bounded archive and receipt validation inside the existing history worker transaction. Source closure still checks pending publication and execution and keeps memory fenced. The imported Task cannot write.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the uncredentialed public identity check and settled-history refusal. Chat routes retain the existing tunnel ceiling, owner checks and receiver-owned execution.","inputs":["src-server/routes/environments/__tests__/peer-chat-routes.test.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the explicit operator administration scope on Task approvals and Project status and the home transfer scope on peer RPCs against the route inventory. Existing defaults and grants are unchanged.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the paired chat and personal Project status additions. Existing integration and terminal contracts keep their paths and authorization requirements.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the paired chat and personal Project status additions. Existing integration and terminal contracts keep their paths and authorization requirements.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the new child-process mirror proof is in the process-heavy lane and uses the owned-process runner. Suite ownership and slot rules remain unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified the new child-process mirror proof is in the process-heavy lane and uses the owned-process runner. Suite ownership and slot rules remain unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped topics from the revised operator, chat and module guidance. The documentation tool interface and credential boundary are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

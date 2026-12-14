@@ -80,6 +80,13 @@ confirmed answer. A same-key retry returns the same conversation with
 leaf to the returned conversation. Both Stations advertise the
 `conversationStationHandoff` capability; hosted deployments withdraw it.
 
+The sender checks the public handshake without sending the peer credential.
+A **409** with `conversation_handoff_predecessor_busy` means the source has
+unsettled work or changed during the destination check. Wait for the turn to
+finish, then retry with the same key. This refusal cannot resolve a previous
+unconfirmed import. The destination starts a new Session on the next turn.
+No running provider process, files or credentials move.
+
 ## Session Goals
 
 While the default-off **Session goals** Feature Preview is enabled,
@@ -1707,6 +1714,18 @@ A process unable to take ownership refuses new room writes with HTTP 503
 and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
 and retry the same message intent. The next writer continues the existing
 sequence. Clients supply no writer identity.
+
+Version 4 adds durable Project-wide writer fences. The optional
+[personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+requires separate operator enrollment on both Stations and Station Fleet.
+`GET /api/home-authority/project-rooms/status` returns the operator's local
+`slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
+null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+protocol. Clients continue using the normal room routes. An unconfirmed send
+can have committed on the source. Check status before retrying it and never
+repost it as a new message on another Station without checking history.
+The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+has separate approvals and never grants a writer.
 
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current

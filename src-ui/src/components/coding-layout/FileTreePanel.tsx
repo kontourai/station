@@ -12,8 +12,8 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
-import { PromptModal } from '../modals/PromptModal';
 import { activeTerminalWriter } from './activeTerminal';
 import './FileTreePanel.css';
 import { parseWorkspaceOpenFilePreviewIntent } from '@kontourai/station-contracts/workspace-file-preview';
@@ -46,6 +46,8 @@ type MenuState = {
   at: ContextMenuPoint;
   origin: HTMLElement;
 };
+const loadPrompt = () => import('../modals/PromptModal');
+
 type PromptState = {
   mode: 'create-file' | 'create-folder' | 'rename';
   entry: FileEntry | null;
@@ -391,13 +393,6 @@ export function FileTreePanel({
     setPrompt(null);
   };
 
-  const promptTitle =
-    prompt?.mode === 'rename'
-      ? 'Rename'
-      : prompt?.mode === 'create-folder'
-        ? 'New folder'
-        : 'New file';
-
   // Inside a host that draws the pane's head itself (the Coding layout's
   // side panel), the title is the host's and the one control goes into its
   // row; the panel then draws no title row of its own (#3046 round).
@@ -416,6 +411,15 @@ export function FileTreePanel({
       +
     </button>
   );
+
+  const promptTitle =
+    prompt?.mode === 'rename'
+      ? 'Rename'
+      : prompt?.mode === 'create-folder'
+        ? 'New folder'
+        : 'New file';
+  const cancelPrompt = () =>
+    setPrompt((current) => (current === prompt ? null : current));
 
   return (
     <div className="file-tree-panel">
@@ -550,24 +554,38 @@ export function FileTreePanel({
         />
       )}
 
-      <PromptModal
-        isOpen={prompt !== null}
-        returnFocusTarget={prompt?.origin}
-        title={promptTitle}
-        label={prompt?.mode === 'rename' ? 'New name' : 'Name'}
-        initialValue={
-          prompt?.mode === 'rename' ? (prompt.entry?.name ?? '') : ''
-        }
-        placeholder={
-          prompt?.mode === 'create-folder' ? 'components' : 'file.ts'
-        }
-        confirmLabel={prompt?.mode === 'rename' ? 'Rename' : 'Create'}
-        validate={(v) =>
-          v.includes('/') ? 'Name cannot contain a slash' : null
-        }
-        onConfirm={confirmPrompt}
-        onCancel={() => setPrompt(null)}
-      />
+      {prompt && (
+        <LazyBoundary
+          load={loadPrompt}
+          pending={null}
+          shareAcrossMounts
+          componentProps={{
+            returnFocusTarget: prompt.origin,
+            title: promptTitle,
+            label: prompt.mode === 'rename' ? 'New name' : 'Name',
+            initialValue: prompt.mode === 'rename' ? prompt.entry?.name : '',
+            placeholder:
+              prompt.mode === 'create-folder' ? 'components' : 'file.ts',
+            confirmLabel: prompt.mode === 'rename' ? 'Rename' : 'Create',
+            validate: (value) =>
+              value.includes('/') ? 'Name cannot contain a slash' : null,
+            onConfirm: confirmPrompt,
+            onCancel: cancelPrompt,
+          }}
+          unavailable={(retry) => (
+            <ConfirmModal
+              isOpen
+              title={promptTitle}
+              message="Couldn't load the prompt."
+              overlayClassName="modal-overlay"
+              returnFocusTarget={prompt.origin}
+              confirmLabel="Retry"
+              onConfirm={retry}
+              onCancel={cancelPrompt}
+            />
+          )}
+        />
+      )}
 
       <ConfirmModal
         isOpen={deleteTarget !== null}

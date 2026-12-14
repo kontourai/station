@@ -43,11 +43,15 @@ import {
   useTranscriptChildBlocks,
   useTranscriptChildrenForCalls,
 } from '../transcript-child-work';
-import { UIBlockRenderer } from '../UIBlockRenderer';
 import { uiBlockIdentity } from '../ui-block-identity';
 import { blockHasVisibleContent } from './visibleContent';
 
 type MessageContentPart = NonNullable<ChatMessage['contentParts']>[number];
+
+const loadUIBlock = () =>
+  import('../UIBlockRenderer').then(({ UIBlockRenderer }) => ({
+    default: UIBlockRenderer,
+  }));
 
 const loadVisualReply = () =>
   import('../PublishedHtmlReply').then(({ PublishedHtmlReply }) => ({
@@ -457,10 +461,13 @@ export function TranscriptParts({
           if (part.type === 'ui-block' && part.uiBlock) {
             const identity = uiBlockIdentity(contentParts, index, messageKey);
             return (
-              <UIBlockRenderer
+              <LazyBoundary
                 key={identity}
-                instanceKey={identity}
-                block={part.uiBlock}
+                load={loadUIBlock}
+                componentProps={{ instanceKey: identity, block: part.uiBlock }}
+                surface={{ id: 'ui-block', label: 'interactive content' }}
+                pending={<SkeletonBlock label="Loading interactive content" />}
+                shareAcrossMounts
               />
             );
           }
