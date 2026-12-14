@@ -1,0 +1,7 @@
+{
+  "revision": "587179a9041fde47c413f3930435d6d78c4f89f7",
+
+  "notes": [
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the standalone build instructions and builder import. The plugin project now typechecks build.ts with the ES2022 library definitions used by the public shared builder. Node 24 remains the documented prerequisite and the browser output target stays unchanged.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/tsconfig.json"]}
+  ]
+}
