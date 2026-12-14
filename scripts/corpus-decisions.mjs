@@ -11,9 +11,9 @@
  *
  * `index` rewrites docs/decisions/index.md.
  *
- * Corpus is not published to npm. This fetches the public GitHub repository
- * (`github:kontourai/corpus#<sha>`), the same spec pages.yml runs, at the
- * commit docs-kit.yml's corpus-ref names; the Corpus pin test keeps them equal.
+ * The decisions CLI shares the GitHub source pin with pages.yml and
+ * docs-kit.yml. The Corpus pin test keeps all three in sync. Station's
+ * npm dependency on @kontourai/corpus can move independently.
  * It is a Node wrapper rather than an npm script so the base needs no shell
  * expansion, which cmd.exe does not do.
  */

@@ -702,7 +702,17 @@ this field existed need no rewrite.
 
 ```json
 { "version": "station.agent-audience/v1", "kind": "operator" }
+```
+
+To admit members with permission to discuss the Project, use the following value.
+
+```json
 { "version": "station.agent-audience/v1", "kind": "project-permission", "permission": "discuss" }
+```
+
+To admit members by Project role, use the following value.
+
+```json
 { "version": "station.agent-audience/v1", "kind": "project-roles", "roles": ["viewer", "contributor"] }
 ```
 
