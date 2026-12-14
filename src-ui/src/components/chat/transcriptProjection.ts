@@ -107,18 +107,19 @@ export function projectTranscriptMessages(
   messages: readonly ChatMessage[],
   previous: readonly TranscriptRow[] = [],
 ): readonly TranscriptRow[] {
-  const previousById = new Map(previous.map((row) => [row.id, row]));
   let changed = false;
   const projected: TranscriptRow[] = [];
   messages.forEach((message, index) => {
     const id = messageIdentity(sessionId, message);
     const kind = `message:${message.role}` as TranscriptRowKind;
-    const prior = previousById.get(id);
+    // A moved row needs a new index anyway. Look directly at the only
+    // reusable slot, still checking the session-scoped identity on switches.
+    const prior = previous[index];
     if (
-      prior &&
+      prior?.id === id &&
       prior.kind === kind &&
       prior.index === index &&
-      sameMessage(prior.message, message)
+      (prior.message === message || sameMessage(prior.message, message))
     ) {
       projected.push(prior);
       return;

@@ -173,6 +173,47 @@ describe('the #general coordinator in the room agent module', () => {
     ).toEqual([]);
   });
 
+  it('binds a proposal source to the requester and the exact published answer', async () => {
+    const f = fixture();
+    const { requestId } = await f.module.request(
+      f.authority,
+      ask('Which Node version?'),
+    );
+    expect(() =>
+      f.module.publishedAnswer(f.authority, requestId, randomUUID()),
+    ).toThrow();
+    f.answer('Node 24.');
+    const result = await f.module.reconcile(f.authority, requestId);
+    const id = result.publishedMessageId!;
+    expect(f.module.publishedAnswer(f.authority, requestId, id)).toMatchObject({
+      messageId: id,
+      actor: { kind: 'agent', id: 'builder' },
+    });
+    expect(() =>
+      f.module.publishedAnswer(f.authority, requestId, randomUUID()),
+    ).toThrow();
+    expect(() =>
+      f.module.publishedAnswer(
+        {
+          ...f.authority,
+          requester: { ...f.authority.requester, id: 'other' },
+        },
+        requestId,
+        id,
+      ),
+    ).toThrow();
+    expect(() =>
+      f.module.publishedAnswer(
+        {
+          ...f.authority,
+          channelId: randomUUID(),
+        },
+        requestId,
+        id,
+      ),
+    ).toThrow();
+  });
+
   it('leaves the room agent as it was with the preview off', async () => {
     const f = fixture();
     f.previewOff();

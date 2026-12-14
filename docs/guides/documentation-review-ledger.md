@@ -177,6 +177,44 @@ serves `docs:truth:gate`, Veritas readiness, `docs:learn:check`, captures and
   block. Shallow history, a missing or invalid baseline, or a baseline that is
   absent or unreachable fails with an explicit unavailable-history error.
 
+### Explain a freshness result
+
+For the current invocation's machine-readable decisions, use:
+
+```sh
+npm run docs:freshness:check -- --json --explain
+```
+
+`--explain` requires `--json`. It adds `explanation` (schema version 1), while
+keeping the normal mode, entry rules, paths, changed inputs, counts and exit
+status. Without it, ordinary JSON and human output stay unchanged. A refusal
+still exits 1; an explanation does not approve a review.
+
+The context reports the selected and effective mode, the base selector and
+the commit identities the resolver actually observed. HEAD stays
+`not-observed` with a null commit on early returns and supplied policies.
+Symbolic refs can move between reads: `atomicSnapshot` is false, and a resolved
+base observation does not identify the commit used by a later symbolic ledger
+read. Explanation adds no Git, history or comparator calls.
+
+For touched review and capture inputs, stored candidates name exclusions at
+the merge base or on the base branch. Visited candidates report missing input
+coverage, dirty bindings, context validity, later input changes or acceptance.
+Later candidates skipped after acceptance are `unevaluated-short-circuit`,
+not rejected. A later-change witness is the first commit whose comparison
+actually changed that input, not every commit that touched its file.
+
+Only safe repository coordinates, validated commit/note identities and fixed
+reason codes are projected. Redaction is labeled. Free-form problem and error
+details, arbitrary base spellings, note prose, source contents, private hosts
+and environment values are omitted or replaced with fixed safe text. An
+evaluation error remains a nonzero error, with unavailable decisions marked
+explicitly. This diagnoses the current invocation; it cannot recover an older
+worker's environment or intermediate ref reads. It neither rewrites notes nor
+advances the coverage baseline.
+
+### Record the review
+
 After inspecting the changed claims and their callers:
 
 ```sh

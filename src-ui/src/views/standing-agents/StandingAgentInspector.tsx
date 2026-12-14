@@ -7,9 +7,12 @@ import type {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { TrashGlyph } from '../../components/icons/Glyph';
+import { PageRow } from '../../components/PageRow';
+import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StandingAgentChannels } from './StandingAgentChannels';
@@ -36,6 +39,13 @@ export function StandingAgentInspector({
   const [edited, setEdited] =
     useState<Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>>();
   const fields = edited ?? agent;
+  const focusAfterEdit = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focusAfterEdit.current) {
+      document.getElementById(focusAfterEdit.current)?.focus();
+      focusAfterEdit.current = null;
+    }
+  });
   const mutation = useStandingAgentMutation(scope);
   const hostId = agent.host.kind === 'peer' ? agent.host.stationId : null;
   const hostName = hostId
@@ -80,6 +90,7 @@ export function StandingAgentInspector({
           <h2>Instructions</h2>
           <Field label="Name" htmlFor={`${id}-name`}>
             <input
+              className="editor-input"
               id={`${id}-name`}
               required
               maxLength={100}
@@ -92,6 +103,7 @@ export function StandingAgentInspector({
             htmlFor={`${id}-instructions`}
           >
             <textarea
+              className="editor-textarea"
               id={`${id}-instructions`}
               rows={5}
               maxLength={12000}
@@ -101,9 +113,15 @@ export function StandingAgentInspector({
           </Field>
         </section>
         <section className="content-stack">
-          <h2>Runs on</h2>
-          <p>{hostName}</p>
-          <p>{agent.agentSlug}</p>
+          <PageRow
+            label="Runs on"
+            status={
+              <>
+                <span>{hostName}</span> · <span>{agent.agentSlug}</span>
+              </>
+            }
+            statusPlacement="label"
+          />
           {hostId && placement.isPending ? <SkeletonList /> : null}
           {placement.data?.status === 'peer_authorized' ? (
             <p role="status">Connected to peer</p>
@@ -118,57 +136,75 @@ export function StandingAgentInspector({
             />
           ) : null}
         </section>
-        <section className="content-stack">
-          <h2>Memory</h2>
+        <PageSection
+          title="Memory"
+          className="page-section--embedded"
+          description="Background for each routine in the home chat."
+          actions={
+            <Button
+              id={`${id}-add`}
+              disabled={fields.memory.length >= 16 || mutation.isPending}
+              onClick={() => {
+                const noteId = randomCorrelationId();
+                focusAfterEdit.current = `${id}-note-${noteId}`;
+                edit({ memory: [...fields.memory, { id: noteId, text: '' }] });
+              }}
+            >
+              Add note
+            </Button>
+          }
+        >
           {fields.memory.map((note, index) => (
-            <div className="content-stack" key={note.id}>
-              <Field
-                label={`Memory note ${index + 1}`}
-                htmlFor={`${id}-note-${note.id}`}
-              >
-                <textarea
-                  id={`${id}-note-${note.id}`}
-                  required
-                  value={note.text}
-                  rows={3}
-                  maxLength={8000}
-                  onChange={(event) =>
+            <PageRow
+              key={note.id}
+              className="page-row--control-inline"
+              label={
+                <label htmlFor={`${id}-note-${note.id}`}>
+                  Memory note {index + 1}
+                </label>
+              }
+              control={
+                <Button
+                  variant="ghost"
+                  title="Remove note"
+                  aria-label={`Remove memory note ${index + 1}`}
+                  disabled={mutation.isPending}
+                  onClick={() => {
+                    const next =
+                      fields.memory[index + 1] ?? fields.memory[index - 1];
+                    focusAfterEdit.current = next
+                      ? `${id}-note-${next.id}`
+                      : `${id}-add`;
                     edit({
-                      memory: fields.memory.map((row) =>
-                        row.id === note.id
-                          ? { ...row, text: event.target.value }
-                          : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Button
-                aria-label={`Remove memory note ${index + 1}`}
-                onClick={() =>
+                      memory: fields.memory.filter((row) => row.id !== note.id),
+                    });
+                  }}
+                >
+                  <TrashGlyph />
+                </Button>
+              }
+            >
+              <textarea
+                className="editor-textarea"
+                id={`${id}-note-${note.id}`}
+                required
+                disabled={mutation.isPending}
+                value={note.text}
+                rows={2}
+                maxLength={8000}
+                onChange={(event) =>
                   edit({
-                    memory: fields.memory.filter((row) => row.id !== note.id),
+                    memory: fields.memory.map((row) =>
+                      row.id === note.id
+                        ? { ...row, text: event.target.value }
+                        : row,
+                    ),
                   })
                 }
-              >
-                Remove note
-              </Button>
-            </div>
+              />
+            </PageRow>
           ))}
-          <Button
-            disabled={fields.memory.length >= 16}
-            onClick={() =>
-              edit({
-                memory: [
-                  ...fields.memory,
-                  { id: randomCorrelationId(), text: '' },
-                ],
-              })
-            }
-          >
-            Add memory note
-          </Button>
-        </section>
+        </PageSection>
         {mutation.error ? (
           <ErrorState
             title="Could not save changes"
@@ -434,6 +470,7 @@ function StandingAgentRoutines({
                 htmlFor={`${id}-prompt`}
               >
                 <textarea
+                  className="editor-textarea"
                   id={`${id}-prompt`}
                   required
                   rows={3}

@@ -848,12 +848,22 @@ it('flags small editable phone text even inside a full-height target', async () 
     { anchor: 'textarea[Reply]', pixels: 14 },
     { anchor: 'select[Priority]', pixels: 14 },
   ]);
+  const fieldFindings = (audit: typeof phone) =>
+    audit.findings.filter(({ identity }) => identity.startsWith('field-text:'));
+  expect(fieldFindings(phone)).toEqual(
+    ['input[type=search][Search]', 'select[Priority]', 'textarea[Reply]'].map(
+      (anchor) => ({
+        identity: `field-text:small:${anchor}`,
+        detail: '14px text, under the 16px phone minimum',
+      }),
+    ),
+  );
   const viewport = page.viewportSize()!;
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    expect(
-      (await auditGalleryScreen(page, 'desktop')).measured.smallFieldText,
-    ).toEqual([]);
+    const desktop = await auditGalleryScreen(page, 'desktop');
+    expect(desktop.measured.smallFieldText).toEqual([]);
+    expect(fieldFindings(desktop)).toEqual([]);
   } finally {
     await page.setViewportSize(viewport);
   }

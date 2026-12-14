@@ -3,6 +3,7 @@ import {
   LIVE_SURFACE_RECORD_MAX_BODY_BYTES,
   LIVE_SURFACE_STREAM_PARAM_BOUNDS,
   type LiveSurfaceAgentAction,
+  type LiveSurfaceAgentActivity,
   type LiveSurfaceFrameHeader,
   type LiveSurfaceProducerStatus,
   type LiveSurfaceRecord,
@@ -10,6 +11,7 @@ import {
   type LiveSurfaceStreamState,
   type LiveSurfaceViewerIdentity,
   parseLiveSurfaceAgentActions,
+  parseLiveSurfaceAgentActivity,
   parseLiveSurfaceFrameHeader,
 } from '@kontourai/station-contracts/live-surface';
 import type { LiveSurfaceLeaseReader } from './control-lease.js';
@@ -156,6 +158,7 @@ class HubViewer implements LiveSurfaceViewer {
     readonly requested: LiveSurfaceStreamParams,
     readonly identity: LiveSurfaceViewerIdentity | undefined,
     readonly agentActions: (() => boolean) | undefined,
+    readonly agentActivity: boolean,
     /** `h264` until the viewer falls back to images; never the reverse. */
     public codec: LiveSurfaceViewerCodec,
     readonly freshOnly: boolean,
@@ -256,7 +259,12 @@ class HubViewer implements LiveSurfaceViewer {
       this.busy = true;
       return {
         kind: 'state',
-        state: this.hub.state(this.identity, this.agentActions, this.fold),
+        state: this.hub.state(
+          this.identity,
+          this.agentActions,
+          this.fold,
+          this.agentActivity,
+        ),
       };
     }
     const frame = this.codec === 'h264' ? this.videoQueue.shift() : this.slot;
@@ -301,6 +309,8 @@ export class LiveSurfaceHub {
   private readonly viewers = new Set<HubViewer>();
   private readonly agentActions: LiveSurfaceAgentAction[] = [];
   private agentActionSequence = 0;
+  private readonly agentActivity: LiveSurfaceAgentActivity[] = [];
+  private agentActivitySequence = 0;
   private readonly now: () => number;
   private readonly downgradeAfter: number;
   private readonly recoverAfterMs: number;
@@ -364,6 +374,7 @@ export class LiveSurfaceHub {
     identity?: LiveSurfaceViewerIdentity,
     options?: {
       agentActions?: () => boolean;
+      agentActivity?: boolean;
       /** `h264`: take access units in order (#4418). Default: images. */
       codec?: LiveSurfaceViewerCodec;
       /** Ignore cached and queued images captured before this viewer attached. */
@@ -382,6 +393,7 @@ export class LiveSurfaceHub {
       { ...requested },
       identity ? { ...identity } : undefined,
       options?.agentActions,
+      options?.agentActivity === true,
       codec,
       options?.freshOnly === true,
       this.now(),
@@ -462,6 +474,7 @@ export class LiveSurfaceHub {
     agentActions?: () => boolean,
     /** Include a foldable's `fold` (a viewer that asked for it). */
     fold = false,
+    agentActivity = false,
   ): LiveSurfaceStreamState {
     const health = this.inputHealth();
     let includeActions = false;
@@ -484,6 +497,14 @@ export class LiveSurfaceHub {
             },
           }
         : {}),
+      ...(includeActions && agentActivity
+        ? {
+            agentActivity: {
+              now: Math.floor(this.now()),
+              events: structuredClone(this.agentActivity),
+            },
+          }
+        : {}),
     };
   }
 
@@ -501,7 +522,36 @@ export class LiveSurfaceHub {
     this.agentActions.push(parsed.events[0]);
     if (this.agentActions.length > LIVE_SURFACE_AGENT_ACTION_LIMIT)
       this.agentActions.shift();
+    this.announceAgentActions();
+    return true;
+  }
+
+  publishAgentActivity(
+    activity: Omit<LiveSurfaceAgentActivity, 'seq' | 'at'>,
+  ): boolean {
+    const at = Math.floor(this.now());
+    const parsed = parseLiveSurfaceAgentActivity({
+      now: at,
+      events: [
+        {
+          ...activity,
+          seq: this.agentActivitySequence + 1,
+          at,
+        },
+      ],
+    });
+    if (!parsed?.events[0]) return false;
+    this.agentActivitySequence += 1;
+    this.agentActivity.push(parsed.events[0]);
+    if (this.agentActivity.length > LIVE_SURFACE_AGENT_ACTION_LIMIT)
+      this.agentActivity.shift();
+    this.announceAgentActions(true);
+    return true;
+  }
+
+  private announceAgentActions(activityOnly = false): void {
     for (const viewer of this.viewers) {
+      if (activityOnly && !viewer.agentActivity) continue;
       let interested = false;
       try {
         interested = viewer.agentActions?.() === true;
@@ -511,7 +561,6 @@ export class LiveSurfaceHub {
         viewer.notify();
       }
     }
-    return true;
   }
 
   /**

@@ -60,5 +60,5 @@ test('names the skills every agent also gets', () => {
   expect(screen.getByText(/Every agent also gets/)).toBeTruthy();
   expect(
     screen.getByRole('link', { name: 'summary' }).getAttribute('href'),
-  ).toBe('/customize/skills/summary');
+  ).toBe('/skills/summary');
 });

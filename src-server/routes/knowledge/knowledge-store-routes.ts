@@ -38,12 +38,13 @@
  * codebase.
  */
 
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type {
   KnowledgeRootScope,
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { MARKDOWN_FOLDER_ADAPTER_ID } from '@kontourai/station-contracts/knowledge-store';
 import { type Context, Hono } from 'hono';
 import { parseKnowledgeStoreRoots } from '../../domain/file-storage-schemas.js';
 import { FileStorageConflictError } from '../../domain/project-file-transactions.js';
@@ -58,6 +59,7 @@ import { expandTilde } from '../../utils/paths.js';
 import { errorMessage, param } from '../schemas/schemas.js';
 
 interface KnowledgeStoreRouteDeps {
+  scopedRecallEnabled?: () => boolean;
   store: KnowledgeStoreProvider;
   mayReadRoot?: (
     request: Request,
@@ -83,6 +85,7 @@ interface KnowledgeStoreRouteDeps {
 interface CreateRootBody {
   scope?: unknown;
   expectedProjectId?: unknown;
+  expectedFolderIdentity?: unknown;
   adapterId?: unknown;
   storeRoot?: unknown;
   displayName?: unknown;
@@ -157,7 +160,9 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
         .filter(
           (a) =>
             a.id !== CONVERSATION_STORE_ADAPTER_ID &&
-            a.id !== MEMORY_ADAPTER_ID,
+            a.id !== MEMORY_ADAPTER_ID &&
+            (a.id !== MARKDOWN_FOLDER_ADAPTER_ID ||
+              deps.scopedRecallEnabled?.()),
         )
         .map((a) => ({ id: a.id, displayName: a.displayName }));
       return c.json({ success: true, data: adapters });
@@ -187,6 +192,15 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
         return c.json({ success: false, error: 'Invalid adapterId' }, 400);
       }
       const adapterId = body.adapterId;
+      const folder = adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
+      if (folder && (!deps.scopedRecallEnabled?.() || !body.storeRoot))
+        return c.json(
+          {
+            success: false,
+            error: 'Choose a Markdown folder with Scoped recall enabled.',
+          },
+          400,
+        );
       // Only the runtime registers a conversation-store root. Another root
       // backed by it would be one more per-caller root to protect, created by
       // a caller who then drives its builds.
@@ -255,7 +269,9 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
       const displayName =
         typeof body.displayName === 'string' && body.displayName.length > 0
           ? body.displayName
-          : defaultDisplayName(scope);
+          : folder
+            ? basename(storeRoot)
+            : defaultDisplayName(scope);
 
       if (deps.mayRegisterRoot && !(await deps.mayRegisterRoot(c.req.raw)))
         return c.json(
@@ -281,8 +297,20 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
         return c.json({ success: false, error: validation.reason }, 400);
       }
 
+      const folderIdentity = folder ? validation.folderIdentity : undefined;
+      if (
+        folder &&
+        (!folderIdentity ||
+          !deps.scopedRecallEnabled?.() ||
+          body.expectedFolderIdentity !== folderIdentity)
+      )
+        return c.json(
+          { success: false, error: 'Folder changed. Check the folder again.' },
+          409,
+        );
       const root = await deps.store.createRoot({
         scope,
+        ...(folderIdentity && { folderIdentity }),
         ...(projectId ? { projectId } : {}),
         adapterId,
         storeRoot,

@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { AnchoredMenu } from '../components/AnchoredMenu';
+import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import './PaneOverflowMenu.css';
@@ -113,6 +114,7 @@ export function PaneOverflowMenu({
   label,
   items,
   children,
+  triggerLabel,
   triggerRef: givenTriggerRef,
   triggerProps,
 }: {
@@ -121,6 +123,8 @@ export function PaneOverflowMenu({
   items: PaneMenuItem[];
   /** The trigger's glyph. */
   children: ReactNode;
+  /** A visible action label, such as Capture, instead of an icon-only trigger. */
+  triggerLabel?: string;
   /** The trigger, for a host that returns focus to it. */
   triggerRef?: RefObject<HTMLButtonElement | null>;
   /** Extra trigger attributes, e.g. a toolbar's roving `tabIndex`. */
@@ -209,7 +213,10 @@ export function PaneOverflowMenu({
     const height = Math.max(chromeHeight, Math.min(menu.height, maxHeight));
     setStyle({
       position: 'fixed',
-      right: Math.max(EDGE_PX, window.innerWidth - trigger.right),
+      left: Math.max(
+        EDGE_PX,
+        Math.min(trigger.right, window.innerWidth - EDGE_PX) - menu.width,
+      ),
       top: Math.max(
         viewportTop,
         Math.min(
@@ -247,19 +254,32 @@ export function PaneOverflowMenu({
     run();
   };
 
+  const buttonProps = {
+    ref: triggerRef,
+    'aria-label': label,
+    title: label,
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': open,
+    tabIndex: triggerProps?.tabIndex,
+    'aria-controls': open ? menuId : undefined,
+    onClick: () => (open ? close() : setOpen(true)),
+  };
+
   return (
     <>
-      <IconButton
-        ref={triggerRef}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        tabIndex={triggerProps?.tabIndex}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {children}
-      </IconButton>
+      {triggerLabel ? (
+        <Button
+          {...buttonProps}
+          className="pane-menu__trigger"
+          size="sm"
+          variant="ghost"
+        >
+          {children}
+          {triggerLabel}
+        </Button>
+      ) : (
+        <IconButton {...buttonProps}>{children}</IconButton>
+      )}
       <AnchoredMenu
         open={open}
         anchorRef={triggerRef}

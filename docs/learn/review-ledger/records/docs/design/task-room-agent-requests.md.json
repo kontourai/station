@@ -86,7 +86,9 @@
 
     "src-server/routes/orchestration/__tests__/task-room-attachments.test.ts",
 
-    "src-ui/src/components/room/RoomComposer.tsx"
+    "src-ui/src/components/room/RoomComposer.tsx",
+
+    "src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx"
   ],
 
   "checks": [

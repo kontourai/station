@@ -575,6 +575,11 @@ brief and memory arrive through its Session start (`composeProjectSessionContext
 #5132), and each request rebuilds its picture from the
 [store](../../../src-server/services/projects/project-room-coordinator-store.ts)'s rows
 and the room, so a replacement coordinator Session loses nothing (#3513).
+For a manually reviewed proposal, the
+[Agent module](../../../src-server/services/projects/project-room-agent-module.ts)
+checks the requester and the published answer in the default room. The
+coordinator records the message link and proposed row in one transaction
+under the original request key. This path always waits for a separate Start.
 The private `security/project-room-coordinator.sqlite` store is Station home
 state. Home backups check and checkpoint the database before copying it.
 Rows move
@@ -977,7 +982,13 @@ which retains bounded, redacted request metadata in memory per generation.
 an optional target PNG crop after checking page identity. The Browser pane's
 annotation overlay maps pointer positions to the target viewport; its file
 intake passes the image and JSON description to the selected conversation's
-existing attachment staging owner. A person can capture a bounded WebM through
+existing attachment staging owner. For image-only engines, the receiver commits
+the same parsed provenance as labeled draft data with the images, preserving
+current text and refusing a stale target, authority, capability or oversized
+saved draft. `useChatInput.browserIntake.test.tsx` exercises that real receiver,
+file conversion and staging service, including cancellation and upload retry.
+Closing the artifact editor after commit does not invalidate draft-owned uploads.
+A person can capture a bounded WebM through
 `browser-human-recording.ts`, save it locally, or stage four sampled frames with untrusted provenance in chat. A Task-bound person recording pins the workspace at start and can publish through the Task clip store after rechecks. Human and Task Browser capture share a runtime recording limiter. The separate Task recorder described below accepts a bound Agent call.
 
 **Evidence and limits.** Synthetic tests include `chromium-acquisition.test.ts`,
@@ -1004,6 +1015,19 @@ dispatch adapter; `registry.ts` registers a producer with its authorizer, hub
 and read-only lease. A live surface is not a placement Surface or a second
 Project authorization system. Browser and Device callers supply their own
 view/input/control decisions; absent authority fails closed.
+
+**Agent feedback.** Device automation publishes accepted tap/swipe geometry in
+the producer's shown-pixel input space, including rotation, and publishes
+non-spatial keyboard/app activity without input text, URLs or app identifiers.
+Both require the Browser experience preview and the current surface/control
+fence. The hub retains at most twelve events per kind of feedback. The existing
+frames route negotiates `agentActions=2` for activity plus geometry; version 1
+keeps its old geometry-only payload. A viewer falls back to version 1 only when
+the host returns HTTP 400 with `invalid-request` and either names
+`agentActions` or omits the field name (older hosts). The UI expires
+geometry after 700 ms and activity after 2.5 seconds, using the server-relative
+age so reconnecting does not replay old feedback. The Device pane's menu and
+command palette share action records and retire their scope when focus leaves.
 
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
