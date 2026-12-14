@@ -177,6 +177,40 @@ test('a restarted host cleans up the recorded resource without granting or start
   expect(driver.create).toHaveBeenCalledOnce();
   expect(driver.release).toHaveBeenCalledOnce();
 });
+test('daily usage accumulates across returns and restart, then resets at UTC midnight', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-12-13T23:59:00Z'));
+    const { run, home, driver, reserve, lab, slot } = await setup();
+    await run(a, reserve);
+    await run(a, {
+      kind: 'return',
+      slot,
+      reservation: lab.view(a, []).slots[0]!.reservation!.id,
+    });
+    await run(a, { ...reserve, minutes: 10 });
+    await lab.dispose();
+    const restored = open(home, driver);
+    const read = () =>
+      restored.view(operator, [{ id: 'alpha', slug: 'renamed' }]).slots[0];
+    expect(read()).toMatchObject({
+      remainingMinutes: 5,
+      usage: { projects: [{ slug: 'renamed', minutes: 25 }] },
+    });
+    vi.setSystemTime(new Date('2026-12-14T00:00:00Z'));
+    expect(read()).toMatchObject({
+      remainingMinutes: 30,
+      usage: { projects: [] },
+    });
+    await restored.run(a, reserve, () => true);
+    expect(read()).toMatchObject({
+      remainingMinutes: 15,
+      usage: { projects: [{ slug: 'renamed', minutes: 15 }] },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
 test('unwatched local devices are returned after the idle grace', async () => {
   const { run, lab, driver, reserve } = await setup();
   await run(a, reserve);

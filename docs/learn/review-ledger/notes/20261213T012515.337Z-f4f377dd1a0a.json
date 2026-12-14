@@ -1,0 +1,7 @@
+{
+  "revision": "d46aed3d5cb23db821182a1f2cbb2f8e6f5d6cdd",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Traced ChatMessageList and transcript-child-work from loaded events to tool anchors, standalone rows and notice suppression. Both current and legacy child events retain the spawn fold and first assistant ownership considers offscreen rows. Skipping empty windows leaves the documented placement intact. Source inspection only.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/transcript-child-work.ts"]}
+  ]
+}

@@ -46,6 +46,11 @@ vi.mock('../../contexts/ProjectsContext', async (importOriginal) => ({
 }));
 
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import {
+  evaluateShortcutWhen,
+  KeyboardShortcutsProvider,
+  useShortcutRegistry,
+} from '../../contexts/KeyboardShortcutsContext';
 import { deviceFloatSourceKey } from '../../float-over-chat/floatSource';
 import {
   promoteClosedDevicePane,
@@ -102,13 +107,22 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+let deviceCommands: ReturnType<typeof useShortcutRegistry> | null = null;
+function DeviceCommandProbe() {
+  deviceCommands = useShortcutRegistry();
+  return null;
+}
+
 async function openFirst(name: string) {
   await click(await screen.findByRole('button', { name }));
 }
 
 /** Wait until the ⋯ menu offers `name` (e.g. once a preview loads), then shut it. */
 async function waitForMenuItem(name: string) {
-  const { trigger, menu } = await openDeviceMenu();
+  const { trigger, menu } = await openDeviceMenu(
+    undefined,
+    /screenshot|record/i.test(name),
+  );
   await within(menu).findByRole('menuitem', { name });
   await click(trigger);
   expect(screen.queryByRole('menu')).toBeNull();
@@ -175,6 +189,107 @@ async function startRecording() {
 }
 
 describe('opening a device', () => {
+  test('Device commands follow pane focus and stop offering input when the channel is down', async () => {
+    const log = stubDeviceFetch({
+      inventory: readyInventory([ANDROID_DEVICE]),
+      browserExperiencePreview: true,
+    });
+    renderInQueryClient(
+      <KeyboardShortcutsProvider>
+        <DeviceCommandProbe />
+        <DeviceWorkspacePane />
+      </KeyboardShortcutsProvider>,
+    );
+    await openFirst('Open Pixel 10 Pro XL');
+    await waitFor(() => expect(log.streams.length).toBeGreaterThan(0));
+    const stream = log.streams.at(-1)!;
+    const surfaceId = new URL(stream.url).pathname.split('/').at(-2)!;
+    await stream.push(
+      stateRecord(decodeURIComponent(surfaceId), { inputChannel: 'connected' }),
+    );
+    await stream.push(frameRecord(decodeURIComponent(surfaceId)));
+    act(() => screen.getByRole('button', { name: 'Home' }).focus());
+    await waitFor(() =>
+      expect(
+        deviceCommands
+          ?.getAllShortcuts()
+          .find((command) => command.id === 'device.home')?.disabled,
+      ).toBe(false),
+    );
+    const home = deviceCommands!
+      .getAllShortcuts()
+      .find((command) => command.id === 'device.home')!;
+    expect(evaluateShortcutWhen(home.when!)).toBe(true);
+    act(() => home.handler());
+    await waitFor(() => expect(log.inputs).toHaveLength(1));
+    expect(log.inputs[0]!.events).toEqual([
+      { kind: 'device-button', button: 'home' },
+    ]);
+    await stream.push(
+      stateRecord(decodeURIComponent(surfaceId), { inputChannel: 'down' }),
+    );
+    await waitFor(() =>
+      expect(
+        deviceCommands
+          ?.getAllShortcuts()
+          .find((command) => command.id === 'device.home')?.disabled,
+      ).toBe(true),
+    );
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    try {
+      act(() => outside.focus());
+      await waitFor(() =>
+        expect(
+          deviceCommands
+            ?.getAllShortcuts()
+            .some((command) => command.id.startsWith('device.')),
+        ).toBe(false),
+      );
+    } finally {
+      outside.remove();
+    }
+  });
+
+  test('a rotated Device displays agent tap coordinates in the shown frame space', async () => {
+    const log = stubDeviceFetch({
+      inventory: readyInventory([ANDROID_DEVICE]),
+      browserExperiencePreview: true,
+    });
+    renderInQueryClient(<DeviceWorkspacePane />);
+    await openFirst('Open Pixel 10 Pro XL');
+    await waitFor(() => expect(log.streams.length).toBeGreaterThan(0));
+    const stream = log.streams.at(-1)!;
+    const surfaceId = decodeURIComponent(
+      new URL(stream.url).pathname.split('/').at(-2)!,
+    );
+    const frame = frameRecord(surfaceId, 1, { width: 400, height: 800 });
+    if (frame.kind !== 'frame') throw new Error('Expected a frame');
+    frame.header.rotation = 90;
+    await stream.push(frame);
+    const state = stateRecord(surfaceId, { inputChannel: 'connected' });
+    if (state.kind !== 'state') throw new Error('Expected a state');
+    state.state.agentActions = {
+      now: 1000,
+      events: [
+        {
+          seq: 1,
+          at: 1000,
+          generation: 0,
+          kind: 'click',
+          point: { x: 200, y: 100 },
+          box: { x: 200, y: 100, width: 0, height: 0 },
+          viewport: { x: 0, y: 0, width: 800, height: 400 },
+        },
+      ],
+    };
+    await stream.push(state);
+    const cursor = await screen.findByTestId('agent-cursor');
+    expect(cursor.style.left).toBe('25%');
+    expect(cursor.style.top).toBe('25%');
+    expect(new URL(stream.url).searchParams.get('agentActions')).toBe('2');
+  });
+
   test('a closed Device pane requests its host-qualified source as a float when the preview is on', async () => {
     activeProject.slug = 'project-one';
     stubDeviceFetch({
@@ -233,7 +348,7 @@ describe('opening a device', () => {
       expect(
         log.streams.some(
           (stream) =>
-            new URL(stream.url).searchParams.get('agentActions') === '1',
+            new URL(stream.url).searchParams.get('agentActions') === '2',
         ),
       ).toBe(true),
     );
@@ -343,7 +458,7 @@ describe('opening a device', () => {
     expect(screen.queryByRole('button', { name: 'Stop recording' })).toBeNull();
   });
 
-  test('the ⋯ menu offers Stop recording instead of Record to Task while recording, and it stops the recording', async () => {
+  test('the Capture menu offers Stop recording instead of Record to Task while recording, and it stops the recording', async () => {
     activeProject.slug = 'project-one';
     stubDeviceFetch({
       inventory: readyInventory([ANDROID_DEVICE]),
@@ -353,7 +468,7 @@ describe('opening a device', () => {
     renderInQueryClient(<DeviceWorkspacePane />);
     await openFirst('Open Pixel 10 Pro XL');
     await startRecording();
-    const { menu } = await openDeviceMenu();
+    const { menu } = await openDeviceMenu(undefined, true);
     expect(
       within(menu).queryByRole('menuitem', { name: 'Record to Task' }),
     ).toBeNull();
@@ -518,7 +633,9 @@ describe('opening a device', () => {
 
   test('saves a screenshot from the selected device and Project', async () => {
     activeProject.slug = 'project-one';
-    stubDeviceFetch({ inventory: readyInventory([ANDROID_DEVICE]) });
+    const log = stubDeviceFetch({
+      inventory: readyInventory([ANDROID_DEVICE]),
+    });
     const originalFetch = globalThis.fetch;
     const capture = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -550,11 +667,36 @@ describe('opening a device', () => {
     const download = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
-    renderInQueryClient(<DeviceWorkspacePane />);
+    renderInQueryClient(
+      <KeyboardShortcutsProvider>
+        <DeviceWorkspacePane />
+      </KeyboardShortcutsProvider>,
+    );
     await openFirst('Open Pixel 10 Pro XL');
     await chooseDeviceMenuItem('Save screenshot');
     await waitFor(() => expect(download).toHaveBeenCalledOnce());
     expect(create).toHaveBeenCalledOnce();
+    await waitFor(() => expect(log.streams.length).toBeGreaterThan(0));
+    const stream = log.streams.at(-1)!;
+    const surfaceId = decodeURIComponent(
+      new URL(stream.url).pathname.split('/').at(-2)!,
+    );
+    await stream.push(stateRecord(surfaceId, { inputChannel: 'connected' }));
+    await stream.push(frameRecord(surfaceId));
+    const keyboard = screen.getByRole('textbox', {
+      name: /Keyboard input for/,
+    });
+    act(() => keyboard.focus());
+    const mac = /Mac/.test(navigator.platform);
+    fireEvent.keyDown(keyboard, {
+      key: 's',
+      code: 'KeyS',
+      shiftKey: true,
+      metaKey: mac,
+      ctrlKey: !mac,
+    });
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    expect(log.inputs).toEqual([]);
     expect(
       capture.mock.calls.some(([url]) =>
         String(url).includes(
@@ -564,27 +706,99 @@ describe('opening a device', () => {
     ).toBe(true);
   });
 
-  test('reports a screenshot refusal without downloading', async () => {
+  test('a screenshot refusal keeps Retry focused through a pending retry, a fresh refusal and recovery', async () => {
+    activeProject.slug = 'project-one';
     stubDeviceFetch({ inventory: readyInventory([ANDROID_DEVICE]) });
     const originalFetch = globalThis.fetch;
+    const pendingRetry = deferred<Response>();
+    const recoveredRetry = deferred<Response>();
+    const captures = vi
+      .fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json({ success: false }, { status: 403 }))
+      .mockReturnValueOnce(pendingRetry.promise)
+      .mockReturnValueOnce(recoveredRetry.promise);
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
         String(input).includes('/capture')
-          ? Promise.resolve(Response.json({ success: false }, { status: 403 }))
+          ? captures()
           : originalFetch(input, init),
       ),
     );
+    const create = vi.fn(() => 'blob:recovered-device-screenshot');
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
     const download = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {});
-    renderInQueryClient(<DeviceWorkspacePane />);
-    await openFirst('Open Pixel 10 Pro XL');
-    await chooseDeviceMenuItem('Save screenshot');
-    expect(
-      await screen.findByText('Screenshot could not be saved'),
-    ).toBeTruthy();
-    expect(download).not.toHaveBeenCalled();
+    try {
+      renderInQueryClient(<DeviceWorkspacePane />);
+      await openFirst('Open Pixel 10 Pro XL');
+      await chooseDeviceMenuItem('Save screenshot');
+      expect(
+        await screen.findByText('Screenshot could not be saved'),
+      ).toBeTruthy();
+      expect(download).not.toHaveBeenCalled();
+      const retry = screen.getByRole('button', { name: 'Try again' });
+      act(() => retry.focus());
+      await click(retry);
+      await waitFor(() => expect(captures).toHaveBeenCalledTimes(2));
+      expect(screen.getByRole('button', { name: 'Try again' })).toBe(retry);
+      expect(document.activeElement).toBe(retry);
+      expect(retry.getAttribute('aria-busy')).toBe('true');
+      expect(retry.getAttribute('aria-disabled')).toBe('true');
+      expect(retry).toHaveProperty('disabled', false);
+      expect(retry.textContent).toBe('Trying again…');
+      await click(retry);
+      expect(captures).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        pendingRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+      });
+      await waitFor(() =>
+        expect(retry.getAttribute('aria-busy')).toBe('false'),
+      );
+      expect(document.activeElement).toBe(retry);
+      expect(retry.textContent).toBe('Try again');
+      expect(download).not.toHaveBeenCalled();
+      await click(retry);
+      await waitFor(() => expect(captures).toHaveBeenCalledTimes(3));
+      expect(document.activeElement).toBe(retry);
+      await act(async () => {
+        recoveredRetry.resolve(
+          Response.json({
+            success: true,
+            data: {
+              captureId: 'capture-recovered',
+              target: {
+                hostId: 'local',
+                platform: 'android',
+                deviceId: ANDROID_DEVICE.deviceId,
+              },
+              capturedAt: '2026-09-12T00:00:00.000Z',
+              width: 1,
+              height: 1,
+              mimeType: 'image/png',
+              pngBase64:
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aDWQAAAAASUVORK5CYII=',
+            },
+          }),
+        );
+      });
+      await waitFor(() => expect(download).toHaveBeenCalledOnce());
+      expect(create).toHaveBeenCalledOnce();
+      expect(screen.queryByText('Screenshot could not be saved')).toBeNull();
+      expect(captures).toHaveBeenCalledTimes(3);
+    } finally {
+      await act(async () => {
+        pendingRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+        recoveredRetry.resolve(
+          Response.json({ success: false }, { status: 403 }),
+        );
+      });
+    }
   });
 
   test('Open shows step 1 (open device), then step 2 (connect video) until the first frame', async () => {
@@ -800,7 +1014,7 @@ describe('the device toolbar', () => {
     ).toHaveProperty('disabled', false);
   });
 
-  test('the toolbar holds exactly Home, Rotate and ⋯ on iOS, and Home, Back and ⋯ on Android', async () => {
+  test('the toolbar offers hardware controls, Capture and more actions on both platforms', async () => {
     const ios = await live(IOS_DEVICE);
     await ios.stream.push(
       stateRecord(ios.surfaceId, { inputChannel: 'connected' }),
@@ -809,7 +1023,12 @@ describe('the device toolbar', () => {
       within(screen.getByRole('toolbar', { name: 'iPhone 17 Pro controls' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Home', 'Rotate', 'More iPhone 17 Pro actions']);
+    ).toEqual([
+      'Home',
+      'Rotate',
+      'Capture device',
+      'More iPhone 17 Pro actions',
+    ]);
     cleanup();
     vi.unstubAllGlobals();
 
@@ -824,7 +1043,7 @@ describe('the device toolbar', () => {
       within(toolbar)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Home', 'Back', 'More station-test actions']);
+    ).toEqual(['Home', 'Back', 'Capture device', 'More station-test actions']);
   });
 
   test('the ⋯ menu groups its rows under Capture, Tools and Session, with Power off and End last on their own', async () => {
@@ -837,7 +1056,6 @@ describe('the device toolbar', () => {
         .getAllByRole('menuitem')
         .map((row) => row.getAttribute('aria-label'));
     // No Project and no preview: no Record to Task and no Logs.
-    expect(rows('Capture')).toEqual(['Save screenshot']);
     expect(rows('Tools')).toEqual(['Apps', 'Device settings']);
     expect(rows('Session')).toEqual([
       'Recents',
@@ -853,6 +1071,18 @@ describe('the device toolbar', () => {
         .getAllByRole('menuitem')
         .map((row) => row.getAttribute('aria-label')),
     ).toEqual(['Power off', 'End for everyone']);
+    await click(trigger);
+    const captureMenu = await openDeviceMenu(undefined, true);
+    expect(
+      within(captureMenu.menu).getByRole('menuitem', {
+        name: 'Save screenshot',
+      }),
+    ).toBeTruthy();
+    expect(
+      within(captureMenu.menu).getByRole('menuitem', {
+        name: /Set up recording/,
+      }),
+    ).toBeTruthy();
     // Escape shuts it without running anything.
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
@@ -1150,11 +1380,9 @@ describe('the device toolbar', () => {
     const stops = buttons.filter((button) => button.tabIndex === 0);
     expect(stops).toHaveLength(1);
     expect(stops[0]).toHaveProperty('disabled', false);
-    // Home and Rotate are disabled with input down; the ⋯ menu is the
+    // Home and Rotate are disabled with input down; Capture is the
     // first control that works without input.
-    expect(stops[0]!.getAttribute('aria-label')).toBe(
-      'More iPhone 17 Pro actions',
-    );
+    expect(stops[0]!.getAttribute('aria-label')).toBe('Capture device');
   });
 
   test('the toolbar is one tab stop; arrow keys move between its buttons', async () => {

@@ -1131,9 +1131,14 @@ is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
 
-Escape, Back, or opening another chat closes the draft; collapsing the dock
-keeps it. On a phone the draft opens full screen; closing it, or starting the
-chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
+On a computer, an empty chat pane opens straight to **New chat**. In a
+full-screen layout such as Coding, Escape keeps that starting draft in place.
+In the dock, Escape folds the empty dock back to its toolbar.
+
+If you opened a draft yourself, Escape or Back closes it. Opening another
+chat leaves the draft, and collapsing the dock keeps it. On a phone the
+draft opens full screen. Closing it restores the previous dock size.
+Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
@@ -2261,11 +2266,15 @@ request version, once. A review request with recorded evidence offers
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

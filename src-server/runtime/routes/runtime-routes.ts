@@ -5531,7 +5531,7 @@ export function configureRuntimeRoutes(
         id: 'browser-experience',
         label: 'Browser experience',
         description:
-          'Try Browser zoom, appearance and agent action visualization.',
+          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
       })
     : undefined;
   const browserExperienceEnabled = () =>
@@ -5920,6 +5920,7 @@ export function configureRuntimeRoutes(
       accessProposals = new DeviceAccessProposals(devices);
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
+        agentActionsEnabled: browserExperienceEnabled,
         projectRoot: (projectId) => {
           const project = context.projectService
             .listProjects()

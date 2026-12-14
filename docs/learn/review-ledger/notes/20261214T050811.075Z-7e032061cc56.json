@@ -1,0 +1,13 @@
+{
+  "revision": "16945efe8961a8c11355fb75585ed1119ce8decd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the workspace shortcut boundary. KeyboardShortcutsContext still owns registration, ordering, binding overrides and conditional dispatch, including the focused Browser and Device capture guard. The shortcut list now loads its conflict analysis with the dialog.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the Developer and dock commands in App against the shortcut registry. Cmd/Ctrl+Shift+D and Cmd/Ctrl+Shift+M remain customizable. Screenshot handling and moving conflict analysis into the shortcut list leave both defaults intact.","inputs":["docs/design/developer-surface.md","src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/views/developer/TelemetryTab.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the focused screenshot chord guard, the shortcut list and both updated test imports. The list still filters overridden entries and reports equal-priority ambiguities using the same complementary-condition rule. Editing chords, Browser close and inbox Undo keep their existing dispatch rules.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/inbox-dismissal.test.tsx","src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx","src-ui/src/contexts/KeyboardShortcutsContext.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the inbox dismissal test and its Undo assertions. Only the conflict helper import moved. The visible notice still offers Undo and the keyboard action still targets the most recent available dismissal outside an editor.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/inbox-dismissal.test.tsx"]}
+  ]
+}

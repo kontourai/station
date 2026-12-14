@@ -1,0 +1,7 @@
+{
+  "revision": "d8cad50f2136f4a21bf1ef1e6c3bb6de28e5aeaf",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"The shorter preview instruction stays within the source budget. Verified the testing guide anchor, temporary home, reload and tested paths requirements.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

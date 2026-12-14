@@ -888,6 +888,25 @@ export interface LiveSurfaceAgentAction {
 
 export const LIVE_SURFACE_AGENT_ACTION_LIMIT = 12;
 
+export const LIVE_SURFACE_AGENT_ACTIVITY_KINDS = [
+  'key',
+  'text',
+  'button',
+  'rotate',
+  'install-app',
+  'launch',
+  'terminate',
+  'open-url',
+] as const;
+
+/** Non-spatial activity contains no typed text, app identifiers or URLs. */
+export interface LiveSurfaceAgentActivity {
+  seq: number;
+  at: number;
+  generation: number;
+  kind: (typeof LIVE_SURFACE_AGENT_ACTIVITY_KINDS)[number];
+}
+
 export interface LiveSurfaceStreamState {
   surfaceId: string;
   lease: LiveSurfaceControlLease;
@@ -934,6 +953,8 @@ export interface LiveSurfaceStreamState {
   hostId?: string;
   /** Negotiated only: recent, bounded agent actions and the server's clock. */
   agentActions?: { now: number; events: LiveSurfaceAgentAction[] };
+  /** Only returned to a viewer requesting agentActions version 2. */
+  agentActivity?: { now: number; events: LiveSurfaceAgentActivity[] };
 }
 
 export type LiveSurfaceInputChannelState =
@@ -1159,6 +1180,40 @@ export function parseLiveSurfaceAgentActions(
   return { now: envelope.now as number, events };
 }
 
+export function parseLiveSurfaceAgentActivity(
+  value: unknown,
+): LiveSurfaceStreamState['agentActivity'] | null {
+  const envelope = plainRecord(value);
+  if (
+    !envelope ||
+    !onlyKeys(envelope, ['now', 'events']) ||
+    !intInRange(envelope.now, 0, Number.MAX_SAFE_INTEGER) ||
+    !Array.isArray(envelope.events) ||
+    envelope.events.length > LIVE_SURFACE_AGENT_ACTION_LIMIT
+  )
+    return null;
+  const events: LiveSurfaceAgentActivity[] = [];
+  for (const item of envelope.events) {
+    const event = plainRecord(item);
+    if (
+      !event ||
+      !onlyKeys(event, ['seq', 'at', 'generation', 'kind']) ||
+      !intInRange(event.seq, 1, Number.MAX_SAFE_INTEGER) ||
+      !intInRange(event.at, 0, Number.MAX_SAFE_INTEGER) ||
+      !intInRange(event.generation, 0, Number.MAX_SAFE_INTEGER) ||
+      !LIVE_SURFACE_AGENT_ACTIVITY_KINDS.some((kind) => kind === event.kind)
+    )
+      return null;
+    events.push({
+      seq: event.seq as number,
+      at: event.at as number,
+      generation: event.generation as number,
+      kind: event.kind as LiveSurfaceAgentActivity['kind'],
+    });
+  }
+  return { now: envelope.now as number, events };
+}
+
 export function parseLiveSurfaceStreamState(
   value: unknown,
 ): LiveSurfaceStreamState | null {
@@ -1179,6 +1234,7 @@ export function parseLiveSurfaceStreamState(
       'fold',
       'hostId',
       'agentActions',
+      'agentActivity',
     ]) ||
     (record.wedged !== undefined && typeof record.wedged !== 'boolean') ||
     (record.wedgedSince !== undefined &&
@@ -1197,6 +1253,11 @@ export function parseLiveSurfaceStreamState(
       ? undefined
       : parseLiveSurfaceAgentActions(record.agentActions);
   if (agentActions === null) return null;
+  const agentActivity =
+    record.agentActivity === undefined
+      ? undefined
+      : parseLiveSurfaceAgentActivity(record.agentActivity);
+  if (agentActivity === null) return null;
   let viewer: LiveSurfaceViewerIdentity | undefined;
   if (record.viewer !== undefined) {
     const identity = plainRecord(record.viewer);
@@ -1220,6 +1281,7 @@ export function parseLiveSurfaceStreamState(
       : { wedgedSince: record.wedgedSince as number | null }),
     ...producerStatus,
     ...(agentActions ? { agentActions } : {}),
+    ...(agentActivity ? { agentActivity } : {}),
   };
 }
 

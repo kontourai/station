@@ -151,7 +151,9 @@ None of these mechanisms proves the semantics
 of a prose claim or covers source dependencies absent from the ledger.
 
 Hosted `fast-checks` now aggregates an affected-test plan, zero to sixteen planned shards, and
-`fast-checks-statics`. The statics job runs `ci:fast` with the explicit statics
+`fast-checks-statics`. On same-repository pull requests it also rejects
+confirmed cold Home growth without owner approval, using the existing UI
+builds. The statics job runs `ci:fast` with the explicit statics
 scope and includes its Veritas readiness call. The required documentation
 evidence is unioned with default, routed or explicitly selected checks; it
 does not depend on a documentation file appearing in the changed paths.
