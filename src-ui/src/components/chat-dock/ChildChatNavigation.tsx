@@ -25,11 +25,9 @@ import {
   childWorkSummaryLabel,
 } from '../../utils/child-work-display';
 import { Button } from '../Button';
-import {
-  type ChildInstructionDrafts,
-  ChildWorkInstructionPanel,
-} from '../chat/ChildWorkInstructionPanel';
+import type { ChildInstructionDrafts } from '../chat/ChildWorkInstructionPanel';
 import type { ChildTranscriptInstructions } from '../chat/childInstructionTimeline';
+import { LazyChildWorkInstructionPanel } from '../chat/LazyChildWorkInstructionPanel';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { registerDialogHistory } from '../dialog-history';
 import { ArrowLeftGlyph } from '../icons/Glyph';
@@ -403,7 +401,7 @@ function LiveChildReader({
         />
       </div>
       {item ? (
-        <ChildWorkInstructionPanel
+        <LazyChildWorkInstructionPanel
           key={JSON.stringify([
             entry.connection.station?.runtimeKey,
             entry.connection.requestScope?.authorityKey,

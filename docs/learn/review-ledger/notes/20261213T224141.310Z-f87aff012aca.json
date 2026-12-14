@@ -1,0 +1,9 @@
+{
+  "revision": "f79a40068c0d17d17e786a1892c3713af68f053d",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the card imports and the moved helpers with the rejected queue tree. The paired Station still requires a matching request reference, reader access and an allowed action. Local approvals still use their own controls. Failure identity, the current Session cause, counts and the optional provider reset time use the same fields. This change only moves UI code and does not alter the session API or the historical rollout decision.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the card imports and the moved helpers with the rejected queue tree. The paired Station still requires a matching request reference, reader access and an allowed action. Local approvals still use their own controls. Failure identity, the current Session cause, counts and the optional provider reset time use the same fields. This change only moves UI code and does not alter the session API or the historical rollout decision.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "revision": "0e0ee7a97a30eb8c93e97cecb27ae943f596f7c0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the picker entry point and the optional controls. Opening the reply picker passes the selected Agent and the same eligible choices. The lazy model picker renders them and the next-message note.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the picker entry point and the optional controls. Opening the reply picker passes the selected Agent and the same eligible choices. The lazy model picker renders them and the next-message note.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the conversation host, staged Agent selection and picker navigation. The host passes its eligible choices and current selection to the reply composer, and the picker uses the existing selection callback.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the conversation host, staged Agent selection and picker navigation. The host passes its eligible choices and current selection to the reply composer, and the picker uses the existing selection callback.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the conversation host, staged Agent selection and picker navigation. The host passes its eligible choices and current selection to the reply composer, and the picker uses the existing selection callback.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the conversation host, staged Agent selection and picker navigation. The host passes its eligible choices and current selection to the reply composer, and the picker uses the existing selection callback.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the conversation host, staged Agent selection and picker navigation. The host passes its eligible choices and current selection to the reply composer, and the picker uses the existing selection callback.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed model and Agent choices in the lazy picker. The engine caption counts the eligible choices for the named engine and the selected model supplies its own effort.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed model and Agent choices in the lazy picker. The engine caption counts the eligible choices for the named engine and the selected model supplies its own effort.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed model and Agent choices in the lazy picker. The engine caption counts the eligible choices for the named engine and the selected model supplies its own effort.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed model and Agent choices in the lazy picker. The engine caption counts the eligible choices for the named engine and the selected model supplies its own effort.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed model and Agent choices in the lazy picker. The engine caption counts the eligible choices for the named engine and the selected model supplies its own effort.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the browser fixture passing a mixed engine Agent list through the reply composer. The phone picker reads the engine label, current model, effort and next-message copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the browser fixture passing a mixed engine Agent list through the reply composer. The phone picker reads the engine label, current model, effort and next-message copy.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

@@ -218,14 +218,31 @@ export function createPeerDelegationAttemptStore(
     ON CONFLICT(user_id, parent_id, client_turn_id) DO NOTHING
     RETURNING attempt_id
   `);
+  // Offer each runner one check before giving any runner a second. Its last
+  // check includes finished attempts, so clearing a backlog cannot jump the
+  // queue ahead of a runner whose one outstanding request is still unknown.
   const pending = db.prepare(`
-    SELECT * FROM peer_delegation_attempts
-    WHERE finished = 0 AND created_at >= ?
-    ORDER BY checked_at, created_at, attempt_id LIMIT ?
+    WITH ranked AS (
+      SELECT attempt_id, environment_id, finished, checked_at, created_at,
+             MAX(checked_at) OVER (PARTITION BY environment_id) AS runner_checked,
+             ROW_NUMBER() OVER (
+               PARTITION BY environment_id, finished
+               ORDER BY checked_at, created_at, attempt_id
+             ) AS position
+      FROM peer_delegation_attempts
+      WHERE created_at >= ?
+        AND environment_id NOT IN (SELECT value FROM json_each(?))
+    )
+    SELECT attempt_id, environment_id FROM ranked WHERE finished = 0
+    ORDER BY position, runner_checked, checked_at, created_at, attempt_id LIMIT ?
   `);
-  const checked = db.prepare(
-    'UPDATE peer_delegation_attempts SET checked_at = ? WHERE attempt_id = ?',
-  );
+  // A direct response may have confirmed this attempt, or its recovery
+  // window may have closed, while another check on this runner was in flight.
+  const checked = db.prepare(`
+    UPDATE peer_delegation_attempts SET checked_at = ?
+    WHERE attempt_id = ? AND finished = 0 AND created_at >= ?
+    RETURNING *
+  `);
   const finish = db.prepare(
     `UPDATE peer_delegation_attempts
      SET finished = @outcome, verified_revision_json = @revision
@@ -307,11 +324,27 @@ export function createPeerDelegationAttemptStore(
       }
       return { attempt, created: false };
     },
-    pending: () =>
-      (
-        pending.all(Date.now() - LOOKUP_WINDOW_MS, MAX_LOOKUPS) as AttemptRow[]
-      ).map(fromRow),
-    markChecked: (attemptId: string) => checked.run(Date.now(), attemptId),
+    pending(busy: string[]) {
+      const rows = pending.all(
+        Date.now() - LOOKUP_WINDOW_MS,
+        JSON.stringify(busy),
+        MAX_LOOKUPS - busy.length,
+      ) as Pick<AttemptRow, 'attempt_id' | 'environment_id'>[];
+      const batches = new Map<string, string[]>();
+      for (const row of rows) {
+        const batch = batches.get(row.environment_id) ?? [];
+        batch.push(row.attempt_id);
+        batches.set(row.environment_id, batch);
+      }
+      return batches;
+    },
+    beginLookup(attemptId: string) {
+      const now = Date.now();
+      const row = checked.get(now, attemptId, now - LOOKUP_WINDOW_MS) as
+        | AttemptRow
+        | undefined;
+      return row && fromRow(row);
+    },
     list(userId: string, parentConversationId: string): TaskRemoteDelegations {
       const rows = list.all(
         userId,
@@ -359,7 +392,7 @@ export type PeerAttemptObservation =
 
 export class PeerDelegationRecovery {
   private timer?: NodeJS.Timeout;
-  private pending?: Promise<void>;
+  private readonly active = new Map<string, Promise<void>>();
   private stopped = false;
 
   constructor(
@@ -390,7 +423,7 @@ export class PeerDelegationRecovery {
   }
 
   async idle(): Promise<void> {
-    await this.pending;
+    await Promise.all(this.active.values());
   }
 
   confirm(
@@ -440,35 +473,41 @@ export class PeerDelegationRecovery {
   }
 
   private reconcile(): void {
-    if (this.stopped || this.pending) return;
-    this.pending = this.readPending()
-      .catch((error: unknown) => this.ports.warn(error))
-      .finally(() => {
-        this.pending = undefined;
-      });
+    if (this.stopped || this.active.size >= MAX_LOOKUPS) return;
+    try {
+      for (const [runner, ids] of this.store.pending([...this.active.keys()])) {
+        const batch = this.readPending(ids).finally(() => {
+          this.active.delete(runner);
+        });
+        this.active.set(runner, batch);
+      }
+    } catch (error) {
+      this.ports.warn(error);
+    }
   }
 
-  private async readPending(): Promise<void> {
-    await Promise.all(
-      this.store.pending().map(async (attempt) => {
-        try {
-          this.store.markChecked(attempt.attemptId);
-          if (!this.ports.parentIsCurrent(attempt)) return;
-          const reply = await this.ports.lookup(attempt);
-          if (!reply || this.stopped || !this.ports.parentIsCurrent(attempt))
-            return;
-          if (reply.kind === 'accepted')
-            this.confirm(
-              attempt,
-              reply.taskId,
-              reply.turnId,
-              reply.workspaceRevision,
-            );
-          else this.store.finish(attempt.attemptId, 'refused');
-        } catch (error) {
-          this.ports.warn(error);
-        }
-      }),
-    );
+  // One in-flight read per runner. A slow runner keeps only its own slot
+  // across timer ticks. Spare slots still let a single runner drain a batch.
+  private async readPending(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      if (this.stopped) return;
+      try {
+        const attempt = this.store.beginLookup(id);
+        if (!attempt || !this.ports.parentIsCurrent(attempt)) continue;
+        const reply = await this.ports.lookup(attempt);
+        if (!reply || this.stopped || !this.ports.parentIsCurrent(attempt))
+          continue;
+        if (reply.kind === 'accepted')
+          this.confirm(
+            attempt,
+            reply.taskId,
+            reply.turnId,
+            reply.workspaceRevision,
+          );
+        else this.store.finish(attempt.attemptId, 'refused');
+      } catch (error) {
+        this.ports.warn(error);
+      }
+    }
   }
 }

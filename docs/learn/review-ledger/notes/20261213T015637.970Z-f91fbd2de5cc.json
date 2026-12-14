@@ -1,0 +1,9 @@
+{
+  "revision": "afee685841833f9f54df94036790ccefd9816ab0",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The new sign-in address guidance follows the loopback hint in the account setup panel. The Feature previews section, Station-wide preview scope and separate agent permissions remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new sign-in address guidance follows the loopback hint in the account setup panel. The Feature previews section, Station-wide preview scope and separate agent permissions remain unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -95,6 +95,10 @@ describe('KitCatalog', () => {
   test('uses labeled controls to materialize an enabled read-only Kit into the selected project', () => {
     render(<KitCatalog />);
 
+    const installed = screen.getAllByText('Installed');
+    expect(installed).toHaveLength(2);
+    for (const chip of installed)
+      expect(chip.classList.contains('status-pill--positive')).toBe(true);
     expect(
       screen.getByText(
         'MCP app view available through Station’s hardened frame.',
@@ -201,7 +205,10 @@ describe('KitCatalog', () => {
     ];
     render(<KitCatalog />);
 
-    expect(screen.getAllByText('Disabled')).toHaveLength(2);
+    const disabled = screen.getAllByText('Disabled');
+    expect(disabled).toHaveLength(2);
+    for (const chip of disabled)
+      expect(chip.classList.contains('status-pill--neutral')).toBe(true);
     expect(screen.getByText('Station disabled this Kit.')).toBeTruthy();
     expect(
       screen.getByText('This Kit is listed here, but it isn’t installed.'),

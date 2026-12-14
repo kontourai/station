@@ -1,0 +1,33 @@
+{
+  "revision": "66f8f291d12b0abd8ca48dd34f3282a921351e60",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced InboxRowStatus from Home and Chats through the existing lifecycle ladder. The shared presentation mark preserves the module ownership and existing reason and duration descriptions.","inputs":["docs/architecture/module-map.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced chatStatus and InboxRowStatus through the pill and row, including approval and question actions, labels, active tool and clock. Updated the displayed Working wording and kept the distinct sending and recovery states.","inputs":["docs/design/chat-composer.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/components/status/chatStatus.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the Inbox row and shared glyph CSS. Needs you rests while live Working uses the shared orbit, with page visibility and reduced-motion behavior retained.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked child work chips and transcript notices in the dock. A cut-off child has one warning mark and terminal notices retain their outcome text. The placement and actions use their existing owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/components/chat/BackgroundTaskNoticeCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed status markup and styles for Inbox and the chat pill. The marks are decorative and retain the accessible state, explanation, and action controls.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/components/status/live-status.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked InboxRowStatus against the ladder and owned-work projections. The shared display mark leaves reported state and custody fields intact.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked board cards and Task list badges against taskStatusPresentation. The displayed work word selects its glyph while the task derivation, shelf headings and PR facts remain as documented.","inputs":["docs/guides/starter-work.md","src-ui/src/components/ProjectTaskBoard.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the shared status mark mapping, static and animated callers, and the scoped retired-label checks. Added the visual vocabulary and retained distinct schedule, Task lane and engine health labels.","inputs":["docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/reference/api.md","note":"Checked JobDetail run history against the existing status switch and deep-link owner. The displayed lifecycle mark is additive presentation over the same Scheduler run statuses and output routes.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Inbox row status for exact-request attention and failure. Shared marks preserve the reason and existing contract values.","inputs":["docs/reference/contracts.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox row and kept worktree cleanup chip. Their displayed marks use the shared status words and preserve the existing actions and request basis.","inputs":["docs/user/getting-started.md","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked section creation through the attention template. It defaults to Needs you, leaves the saved kind as attention, and leaves existing user-editable titles in place.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/board-templates.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Project coordinator chip against its existing state projection and Settings guidance. The new mark follows the visible status word through the existing coordinator states and controls.","inputs":["docs/user/settings.md","src-ui/src/views/project-page/ProjectRoomCoordinator.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the UI copy ratchet path scope against work surfaces and their domain exceptions, and the copy guide against the shared status renderers.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md","scripts/ui-copy-style.mjs"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d46aed3d5cb23db821182a1f2cbb2f8e6f5d6cdd",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced ChatMessageList from UIBlockActionsContext through the scoped form draft store, submission admission and sender retry. Moving resend and turn props to mounted rows leaves form identity and the send path intact. Source review only. No live submission.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

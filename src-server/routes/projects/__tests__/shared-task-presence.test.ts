@@ -289,6 +289,49 @@ test('a signed viewer joins only by consent, with a publication alias and no pri
   expect((await h.read(h.bob)).people).toEqual([]);
 });
 
+test('another guest leaving before delivery still lets the publisher hide, without revealing the departed guest', async () => {
+  const h = fixture();
+  const bob = await h.show(h.bob);
+  const { generation, people } = await h.read(h.alice);
+  expect(people).toHaveLength(1);
+  const visitId = randomUUID();
+  const pending = await h.request(h.alice, {
+    command: 'show',
+    generation,
+    visitId,
+  });
+  expect(pending.status).toBe(200);
+  const after = await h.read(h.bob, { ...bob, command: 'hide' });
+  expect(after.people).toHaveLength(1);
+  const { data } = (await pending.json()) as {
+    data: ProjectSharedTaskPresence;
+  };
+  expect(data.people).toEqual([]);
+  expect(data.leaseId).toBeTruthy();
+  await h.read(h.alice, {
+    command: 'hide',
+    generation,
+    visitId,
+    leaseId: data.leaseId,
+  });
+  expect((await h.read(h.bob)).people).toEqual([]);
+});
+
+test('a publisher losing participation before delivery gets no lease and disappears for others', async () => {
+  const h = fixture();
+  const { generation } = await h.read(h.alice);
+  const pending = await h.request(h.alice, {
+    command: 'show',
+    generation,
+    visitId: randomUUID(),
+  });
+  expect(pending.status).toBe(200);
+  expect((await h.read(h.bob)).people).toHaveLength(1);
+  h.alice.write = false;
+  await expect(pending.json()).rejects.toThrow('Project authorization ended');
+  expect((await h.read(h.bob)).people).toEqual([]);
+});
+
 test('two tabs count once, a third is bounded and the last visit expires', async () => {
   vi.useFakeTimers();
   const h = fixture();

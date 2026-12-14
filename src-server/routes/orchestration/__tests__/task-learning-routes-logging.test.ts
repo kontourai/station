@@ -67,6 +67,7 @@ test('a failed knowledge write answers 502 saying the record was not written and
   const records = new Map<string, unknown>();
   const root = {
     id: 'root:project-project',
+    projectId: 'project-1',
     scope: { kind: 'project', projectSlug: 'project' },
     adapterId: 'kit-default-store',
     storeRoot: '/stores/project',

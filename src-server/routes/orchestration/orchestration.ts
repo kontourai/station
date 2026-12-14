@@ -132,6 +132,10 @@ import {
   ORCHESTRATION_STREAM_REPLAY_MAX_SERIALIZED_BYTES,
   ORCHESTRATION_STREAM_RESUME_GAP_THRESHOLD,
 } from '../../constants.js';
+import {
+  managedSettingRefusalBody,
+  withoutLockedNoOps,
+} from '../../domain/managed-settings.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
@@ -257,7 +261,6 @@ import type {
   PeerDelegationRecovery,
   PeerDispatchAttempt,
   PeerDispatchRequest,
-  PeerDispatchReservation,
 } from '../../services/orchestration/peer-delegation-recovery.js';
 import type { SessionInventoryAppReadModule } from '../../services/orchestration/session-inventory-app-read-module.js';
 import type { SessionInventoryModule } from '../../services/orchestration/session-inventory-module.js';
@@ -309,6 +312,7 @@ import {
 } from '../../telemetry/metrics.js';
 import {
   type DelegatedTaskInterruptResult,
+  type DelegateTaskInput,
   matchFollowUpTargetBinding,
   PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
@@ -1367,6 +1371,7 @@ function requireForegroundBody(
 export const foregroundMessageSchema = foregroundMessageObjectSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
+    startWorkspaceMode: z.enum(['shared', 'worktree']).optional(),
     clientObservation: z.unknown().optional(),
   })
   .superRefine(requireForegroundBody);
@@ -1665,7 +1670,7 @@ interface DelegateTaskRequest {
   clientTurnId?: string;
   createRequestIntent?: unknown;
   delegationAttemptId?: string;
-  peerAttemptRecovery?: PeerDispatchReservation;
+  peerAttemptRecovery?: DelegateTaskInput['peerAttemptRecovery'];
   /**
    * #485: the verified delegation-kind device grant behind the CURRENT
    * request, resolved by the runtime from the middleware-owned principal
@@ -2506,6 +2511,7 @@ export function createOrchestrationRoutes(
       binding: AttachmentTurnBinding,
     ) => void;
     stagedHandoffEnabled?: () => boolean;
+    startWorkspaceChoice?: FeaturePreviewSelector;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -3346,12 +3352,16 @@ export function createOrchestrationRoutes(
         delegation: claimedDelegation,
         delegationAttestation,
         clientObservation: rawObservation,
+        startWorkspaceMode,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        startWorkspaceMode?: z.infer<
+          typeof foregroundMessageSchema
+        >['startWorkspaceMode'];
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
@@ -3363,6 +3373,51 @@ export function createOrchestrationRoutes(
           },
           400,
         );
+      const workspace = body.target.workspace;
+      if (startWorkspaceMode) {
+        if (
+          !deps.startWorkspaceChoice?.select({
+            enabled: () => true,
+            disabled: () => false,
+          })
+        ) {
+          return c.json(
+            new FeaturePreviewDisabledError(
+              'start-workspace-choice',
+              'Chat workspace choice',
+            ).refusal,
+            404,
+          );
+        }
+        if (
+          !route.composer ||
+          claimedDelegation ||
+          body.whenBusy ||
+          body.target.environment?.kind !== 'current' ||
+          workspace?.kind !== 'project' ||
+          workspace.cwd !== undefined ||
+          !personCredentialRequest(
+            c.req.raw,
+            deps.resolveInboundDeviceKind?.(c),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Workspace choices require a personal foreground Project start on this Station, without a custom folder or queue.',
+            },
+            400,
+          );
+        }
+        const { refused } = withoutLockedNoOps({
+          defaultWorkspaceIsolation: startWorkspaceMode,
+        });
+        if (refused) return c.json(managedSettingRefusalBody(refused), 403);
+        Object.assign(workspace, {
+          workspaceIsolation: { mode: startWorkspaceMode },
+        });
+      }
       let verifiedMcpPromptOrigin:
         | import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin
         | undefined;
@@ -3688,30 +3743,57 @@ export function createOrchestrationRoutes(
           );
       };
       const markPatchCommentsSent = async (
-        threadId: string,
+        conversationId: string,
+        acceptingSessionId: string,
         clientTurnId: string,
       ) => {
+        const review = deps.turnPatchComments;
         if (
           !foregroundRequest.personAuthored ||
           resolvedTarget.environment.kind !== 'current' ||
-          !deps.turnPatchComments ||
+          !review ||
           !body.message.includes('Patch comment ')
         )
           return;
         try {
-          if (!mayReviewTurnPatch(c, threadId)) return;
-          deps.turnPatchComments.requirePreview();
+          if (!mayReviewTurnPatch(c, acceptingSessionId)) return;
+          review.requirePreview();
+          const members =
+            orchestrationService.conversationSessionIds(conversationId);
+          if (!members.includes(acceptingSessionId)) return;
           const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
-          await deps.turnPatchComments.store.markSent(
-            { tenantId, threadId },
-            userId,
-            body.message,
-            clientTurnId,
-          );
+          for (const threadId of members) {
+            if (!mayReviewTurnPatch(c, threadId)) continue;
+            const isAuthorized = () => {
+              const currentMembers =
+                orchestrationService.conversationSessionIds(conversationId);
+              return (
+                currentMembers.includes(acceptingSessionId) &&
+                currentMembers.includes(threadId) &&
+                mayReviewTurnPatch(c, acceptingSessionId) &&
+                (threadId === acceptingSessionId ||
+                  mayReviewTurnPatch(c, threadId))
+              );
+            };
+            await review.store
+              .markSent(
+                { tenantId, threadId },
+                userId,
+                body.message,
+                clientTurnId,
+                isAuthorized,
+              )
+              .catch((error: unknown) => {
+                deps.logger.warn?.('Could not update sent patch comments', {
+                  threadId,
+                  error: errorMessage(error),
+                });
+              });
+          }
         } catch (error) {
           if (error instanceof FeaturePreviewDisabledError) return;
           deps.logger.warn?.('Could not update sent patch comments', {
-            threadId,
+            threadId: acceptingSessionId,
             error: errorMessage(error),
           });
         }
@@ -3884,7 +3966,11 @@ export function createOrchestrationRoutes(
           }
           if (submitted.outcome === 'queued') {
             reopenForSender();
-            await markPatchCommentsSent(reviewSessionId, followUp.clientTurnId);
+            await markPatchCommentsSent(
+              followUp.conversationId,
+              reviewSessionId,
+              followUp.clientTurnId,
+            );
           }
           return queuedFollowUpResponse(c, submitted, followUp);
         };
@@ -3945,7 +4031,11 @@ export function createOrchestrationRoutes(
         body.clientTurnId &&
         data.conversationId === body.conversationId
       )
-        await markPatchCommentsSent(data.sessionId, body.clientTurnId);
+        await markPatchCommentsSent(
+          data.conversationId,
+          data.sessionId,
+          body.clientTurnId,
+        );
       // archive#1897 logging slice 3: bind conversationId/agentSlug/userId
       // on the handle THIS dispatch actually resolved (never the request
       // body's optional `conversationId`, which is absent for a brand-new
@@ -5418,8 +5508,15 @@ export function createOrchestrationRoutes(
         body.target.environment?.kind === 'saved'
           ? body.target.environment.id
           : undefined;
+      const managedPreparation =
+        body.target.workspace?.kind === 'project-portable-prepared' &&
+        body.attemptId === undefined;
       const canRecoverPeer =
         !!senderRequest &&
+        (!managedPreparation ||
+          (authority?.kind === 'caller' &&
+            authority.boundOperator &&
+            stationControlRequestCurrent(c.req.raw))) &&
         !roomRequest &&
         !body.attemptId &&
         portableIntent &&
@@ -5434,11 +5531,7 @@ export function createOrchestrationRoutes(
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
       // A prepared receiver must claim an attempt before checking the source.
       // A verified sender may reserve that id on behalf of its calling Task.
-      if (
-        body.target.workspace?.kind === 'project-portable-prepared' &&
-        body.attemptId === undefined &&
-        !shouldRecoverPeer
-      )
+      if (managedPreparation && !shouldRecoverPeer)
         return c.json(
           {
             success: false,
@@ -5452,6 +5545,7 @@ export function createOrchestrationRoutes(
       const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
         shouldRecoverPeer && senderRequest
           ? {
+              ...(existingAttempt ? { existingAttempt } : {}),
               reserve(binding) {
                 if (!peerRecovery)
                   throw new Error(
@@ -5598,7 +5692,11 @@ export function createOrchestrationRoutes(
                 authorizeReceiverExecution,
                 inboundDeviceKind: deps.resolveInboundDeviceKind?.(c),
                 isRequestAuthorityCurrent: () =>
-                  deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
+                  deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+                  (!managedPreparation ||
+                    (stationControlRequestCurrent(c.req.raw) &&
+                      (!!existingAttempt ||
+                        deps.peerDelegationRecoveryEnabled?.() === true))),
               }
             : {}),
         });
@@ -7319,7 +7417,8 @@ export function createOrchestrationRoutes(
         identity.userId,
         identity.tenant,
       ) &&
-      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c))
+      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)) &&
+      orchestrationService.hasPersistedSession(threadId)
     );
   };
   const missingTurnPatchSession = (c: Context) =>

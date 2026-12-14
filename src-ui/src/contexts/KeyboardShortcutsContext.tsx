@@ -40,6 +40,8 @@ export interface KeyboardShortcut {
   priority?: number;
   when?: ShortcutWhen;
   disabled?: boolean;
+  /** Prefer a visible dock when multiple placements register Close tab. */
+  hiddenDock?: boolean;
 }
 
 /** Add a registered shortcut's current chord without changing unbound labels. */
@@ -176,21 +178,6 @@ export function evaluateShortcutWhen(
   return when.or.some((item) => evaluateShortcutWhen(item, lookup, depth + 1));
 }
 
-function areDirectComplements(left?: ShortcutWhen, right?: ShortcutWhen) {
-  return (
-    (typeof left === 'string' &&
-      !!right &&
-      typeof right === 'object' &&
-      'not' in right &&
-      right.not === left) ||
-    (typeof right === 'string' &&
-      !!left &&
-      typeof left === 'object' &&
-      'not' in left &&
-      left.not === right)
-  );
-}
-
 /**
  * Publish registry changes to subscribed readers without re-rendering registering
  * components. Provider-state updates previously caused a registration/render
@@ -283,47 +270,6 @@ export function orderShortcuts(
   );
 }
 
-/**
- * Enabled shortcuts sharing a chord, including lower-priority entries whose
- * suppression should remain explainable (archive#2576).
- */
-export interface ShortcutConflict {
-  chord: string;
-  shortcuts: KeyboardShortcut[];
-  /** True when priorities tie, so which one fires is registration order. */
-  ambiguous: boolean;
-}
-
-export function findShortcutConflicts(
-  shortcuts: Iterable<KeyboardShortcut>,
-): ShortcutConflict[] {
-  const byChord = new Map<string, KeyboardShortcut[]>();
-  for (const shortcut of shortcuts) {
-    if (shortcut.disabled || !shortcut.key) continue;
-    const chord = [
-      ...[...shortcut.modifiers].sort(),
-      shortcut.key.toLowerCase(),
-    ].join('+');
-    const bucket = byChord.get(chord);
-    if (bucket) bucket.push(shortcut);
-    else byChord.set(chord, [shortcut]);
-  }
-  const conflicts: ShortcutConflict[] = [];
-  for (const [chord, bucket] of byChord) {
-    if (bucket.length < 2) continue;
-    const top = Math.max(...bucket.map((s) => s.priority ?? 0));
-    const topShortcuts = bucket.filter((s) => (s.priority ?? 0) === top);
-    const ambiguous =
-      topShortcuts.length > 1 &&
-      !(
-        topShortcuts.length === 2 &&
-        areDirectComplements(topShortcuts[0].when, topShortcuts[1].when)
-      );
-    conflicts.push({ chord, shortcuts: orderShortcuts(bucket), ambiguous });
-  }
-  return conflicts.sort((a, b) => a.chord.localeCompare(b.chord));
-}
-
 const DOCK_TEXT_ENTRY_SELECTOR =
   'input,textarea,select,[contenteditable=true],[contenteditable=""]';
 const TEXT_ENTRY_SELECTOR = `${DOCK_TEXT_ENTRY_SELECTOR},[role=textbox]`;
@@ -357,8 +303,8 @@ const EDITING_CHORD_SIGNATURES = new Map(
 );
 
 /**
- * #4383: a Station command bound to a text-editing chord (Ctrl+X close,
- * Ctrl+C cancel, a configured Ctrl+Z undo) must not take the chord from the
+ * #4383: a Station command bound to a text-editing chord (Ctrl+C cancel,
+ * a configured Ctrl+Z undo) must not take the chord from the
  * place the user is editing. Inside a text field every editing chord belongs
  * to the field; and Copy/Cut belong to any live text selection, so copying
  * transcript text never cancels a running turn.
@@ -380,6 +326,11 @@ function editingChordOwnsKey(
     effectiveChordSignature(shortcut),
   );
   if (!editingId) return false;
+  if (
+    editingId === 'editing.cut' &&
+    (shortcut.id === 'dock.closeTab' || shortcut.id === 'browser.closeTab')
+  )
+    return true;
   if (isTextEntryTarget(targetElement)) return true;
   if (editingId !== 'editing.copy' && editingId !== 'editing.cut') return false;
   const selection = ownerDocument.getSelection?.();
@@ -410,7 +361,9 @@ export function shouldIgnoreShortcut(
   if (
     !desktopQuit &&
     targetElement?.closest('[data-live-surface-keyboard]') &&
-    shortcut.id !== 'browser.screenshot'
+    shortcut.id !== 'browser.screenshot' &&
+    shortcut.id !== 'device.screenshot' &&
+    shortcut.id !== 'browser.closeTab'
   )
     return true;
   if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
@@ -446,6 +399,7 @@ export function shouldIgnoreShortcut(
   }
   return Boolean(
     shortcut.id.startsWith('dock.') &&
+      shortcut.id !== 'dock.closeTab' &&
       targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
       (shortcut.id !== 'dock.openConversation' ||
         !targetElement.closest(
@@ -481,8 +435,28 @@ export function KeyboardShortcutsProvider({
     for (const listener of listenersRef.current) listener();
   }, []);
 
+  // A hidden dock keeps Close tab discoverable while another Chat placement
+  // may own the visible tab. Restore the remaining registration on unmount.
+  const chatCloseRegistrations = useRef(new Set<KeyboardShortcut>());
   const register = useCallback(
     (shortcut: KeyboardShortcut) => {
+      if (shortcut.id === 'dock.closeTab') {
+        const registrations = chatCloseRegistrations.current;
+        const update = () => {
+          const remaining = Array.from(registrations).reverse();
+          const current =
+            remaining.find((entry) => !entry.hiddenDock) ?? remaining[0];
+          if (current) shortcutsRef.current.set(shortcut.id, current);
+          else shortcutsRef.current.delete(shortcut.id);
+          publish();
+        };
+        registrations.add(shortcut);
+        update();
+        return () => {
+          registrations.delete(shortcut);
+          update();
+        };
+      }
       shortcutsRef.current.set(shortcut.id, shortcut);
       publish();
       return () => {
@@ -621,11 +595,20 @@ export function KeyboardShortcutsProvider({
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const dispatchKey = (
+      e: KeyboardEvent,
+      scope?: 'closeTab' | 'browserCloseTab',
+    ) => {
       const shortcuts = orderShortcuts(shortcutsRef.current.values());
       let reserved: Map<string, string> | null = null;
       const eventKey = normalizeShortcutKey(e.key);
       for (const registered of shortcuts) {
+        if (
+          scope &&
+          registered.id !== 'browser.closeTab' &&
+          (scope !== 'closeTab' || registered.id !== 'dock.closeTab')
+        )
+          continue;
         const shortcut = resolveShortcut(registered);
         if (
           shortcut.disabled ||
@@ -664,7 +647,12 @@ export function KeyboardShortcutsProvider({
       }
     };
 
-    const handlePageScreenshot = (event: KeyboardEvent) => {
+    const handleKeyDown = (event: KeyboardEvent) => dispatchKey(event);
+    const handleNativeClose = (event: Event) => {
+      if (event instanceof KeyboardEvent) dispatchKey(event, 'closeTab');
+    };
+
+    const handleLiveSurfaceShortcut = (event: KeyboardEvent) => {
       if (
         !(event.target instanceof Element) ||
         !event.target.closest('[data-live-surface-keyboard]')
@@ -675,17 +663,48 @@ export function KeyboardShortcutsProvider({
         : event.ctrlKey && !event.metaKey;
       if (
         primary &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === 'w'
+      ) {
+        dispatchKey(event, 'browserCloseTab');
+      }
+      if (
+        primary &&
         event.shiftKey &&
         !event.altKey &&
         event.key.toLowerCase() === 's'
-      )
+      ) {
+        const screenshot = [...shortcutsRef.current.values()]
+          .map(resolveShortcut)
+          .find(
+            (shortcut) =>
+              (shortcut.id === 'browser.screenshot' ||
+                shortcut.id === 'device.screenshot') &&
+              effectiveChordSignature(shortcut) ===
+                effectiveChordSignature({
+                  key: 's',
+                  modifiers: ['cmd', 'shift'],
+                }) &&
+              (!shortcut.when || evaluateShortcutWhen(shortcut.when)) &&
+              !shouldIgnoreShortcut(shortcut, event),
+          );
+        if (!screenshot) return;
         handleKeyDown(event);
+        // A pending capture must not send the screenshot chord to the page.
+        event.preventDefault();
+      }
     };
-    window.addEventListener('keydown', handlePageScreenshot, true);
+    window.addEventListener('keydown', handleLiveSurfaceShortcut, true);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('station:desktop-close-tab', handleNativeClose);
     return () => {
-      window.removeEventListener('keydown', handlePageScreenshot, true);
+      window.removeEventListener('keydown', handleLiveSurfaceShortcut, true);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener(
+        'station:desktop-close-tab',
+        handleNativeClose,
+      );
     };
   }, [resolveShortcut, reservedChords]);
 

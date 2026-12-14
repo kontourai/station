@@ -63,9 +63,14 @@ async function reserve(
     standing: { revision: 1 },
     agent: { generation: 1 },
     compute: { generation: 1 },
-    definitionFingerprint: 'approved',
+    definitionFingerprint: `sha256:${'a'.repeat(64)}`,
     computeDigest: 'provider',
     ...overrides,
+  };
+  const task = {
+    projectId: target.projectId,
+    taskId: target.taskId,
+    taskCreatedAt: target.taskCreatedAt,
   };
   const brief = createTaskRoomContext(task, {
     title: 'Task',
@@ -80,6 +85,7 @@ async function reserve(
     operationId,
     agentId: 'editor',
     modelId: 'approved',
+    expectedDefinitionFingerprint: binding.definitionFingerprint,
     prompt: 'Refine the analysis',
     target: { kind: 'thread', thread: target },
     context: {
@@ -244,6 +250,41 @@ test('a follow-up holds through uncertain dispatch, freezes only the eventual pu
   ).toMatchObject({ ...placed, kind: 'dispatch' });
 });
 
+test('a full Project leaves room for another Project, then withdrawal releases only unused space', async () => {
+  const file = freshFile();
+  const first = await reserve(file, 'one');
+  for (const operation of ['two', 'three', 'four', 'five'])
+    await reserve(file, operation);
+  await expect(reserve(file, 'six', 'bob')).rejects.toMatchObject({
+    receipt: { kind: 'refused', reason: 'capacity' },
+  });
+  for (const operation of ['one', 'two', 'three', 'four', 'five'])
+    await reserve(file, operation, 'bob', {
+      ...thread,
+      projectId: 'other-project',
+      taskId: 'other-task',
+    });
+  await expect(
+    reserve(file, 'third', 'bob', {
+      ...thread,
+      projectId: 'third-project',
+      taskId: 'third-task',
+    }),
+  ).rejects.toMatchObject({ receipt: { kind: 'refused', reason: 'capacity' } });
+  expect(await first.advance({ kind: 'withdraw', actorId: 'alice' })).toEqual({
+    kind: 'withdrawn',
+  });
+  await reserve(file, 'six', 'bob');
+  expect(await first.replay()).toMatchObject({
+    replayed: true,
+    state: 'withdrawn',
+  });
+  const stored = JSON.parse(await readFile(file, 'utf8'));
+  stored.shared[1].inferenceSpace = null;
+  await writeFile(file, JSON.stringify(stored));
+  expect(await first.replay()).toEqual({ kind: 'unconfirmed' });
+});
+
 test('withdrawal requires the current author and exact key and can only win before placement', async () => {
   const file = freshFile();
   const first = await reserve(file, 'first');
@@ -374,13 +415,13 @@ test('the same thread may admit another author but cannot outlive its share, Age
     { shareId: 'replacement' },
     { agent: { generation: 2 } },
     { compute: { generation: 2 } },
-    { definitionFingerprint: 'revised' },
+    { definitionFingerprint: `sha256:${'b'.repeat(64)}` },
     { computeDigest: 'other' },
   ]) {
     await expect(
       reserve(file, 'next', 'bob', thread, override),
     ).rejects.toMatchObject({
-      receipt: { kind: 'refused', reason: 'conflict' },
+      receipt: { kind: 'refused', reason: 'thread' },
     });
   }
   const next = await reserve(file, 'next', 'bob');

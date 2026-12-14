@@ -1,4 +1,26 @@
-# Task tracker sync: published-contract gaps
+# Task tracker sync and published provider support
+
+## Flow Agents 11.3.0
+
+[Flow Agents #1665](https://github.com/kontourai/flow-agents/pull/1665)
+delivered exact GitHub issue observations, label status reads, Projects v2
+target resolution, read-only change observation and Linear and Jira Cloud
+adapters. Station uses the published change observer for GitHub.com in
+[Task close-out](../../src-server/services/projects/task-close-out.ts).
+The Task keeps its existing opt-in, read bounds and final check under the
+Task graph lock. Unsupported providers retain the exact detail path.
+Conversation refresh, checks and reviews continue through Station's PR provider.
+
+[Station #3703](https://github.com/kontourai/station/issues/3703) still needs
+a verified person and Project binding for Linear and Jira, explicit consent
+for tracker writes, and a record of outcomes including conflicts and lost
+replies. A rendered mutation is only a proposal. This integration makes no
+tracker changes.
+
+## Historical investigation, October 2026
+
+The sections below describe the earlier package versions and the original
+requests. The upstream blockers and evidence limits refer to those versions.
 
 Status: blocked on upstream contracts, inspected 2026-10-15 against Station
 `6b4e443ae26` and the installed `@kontourai/flow-agents@6.5.1`. This is a

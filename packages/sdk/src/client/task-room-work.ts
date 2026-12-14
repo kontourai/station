@@ -628,6 +628,7 @@ function isAvailableSharedCapability(
       'resultVersion',
       'mode',
       'nextTurn',
+      'definitionBinding',
       'agents',
       'context',
     ]) &&
@@ -637,6 +638,7 @@ function isAvailableSharedCapability(
     value.resultVersion === TASK_ROOM_SHARED_RESULT_VERSION &&
     value.mode === 'model-only' &&
     value.nextTurn === 'durable' &&
+    value.definitionBinding === 'required' &&
     Array.isArray(value.agents) &&
     value.agents.length <= 160 &&
     value.agents.every(isSharedCapabilityAgent) &&
@@ -663,6 +665,7 @@ function decodeSharedCapability(value: unknown): SharedWorkCapability {
       resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
       mode: 'model-only',
       nextTurn: 'durable',
+      definitionBinding: 'required',
       agents: value.agents,
       context: value.context,
     };
@@ -757,6 +760,7 @@ export async function submitSharedTaskRoomAgentRequest(
     !capability.agents.some(
       (agent) =>
         agent.agentId === intent.agentId &&
+        agent.definitionFingerprint === intent.expectedDefinitionFingerprint &&
         agent.modelIds.includes(intent.modelId),
     )
   )
@@ -927,6 +931,21 @@ export interface PendingSharedTaskRoomRequest extends SharedWithdrawalCommand {
   agentId: string;
   modelId: string;
   state: 'waiting' | 'placing' | 'unconfirmed';
+  /** A single verified source in the target thread, or just the destination kind. */
+  target: 'new-thread' | 'thread' | SharedResultRef;
+}
+
+function pendingTarget(
+  record: SharedWorkRecord,
+): PendingSharedTaskRoomRequest['target'] {
+  if (record.target.kind === 'new-thread') return 'new-thread';
+  const { results } = record.context;
+  const source = results.length === 1 ? results[0].reference : undefined;
+  return source &&
+    source.conversationId === record.thread.conversationId &&
+    source.originSessionId === record.thread.originSessionId
+    ? source
+    : 'thread';
 }
 
 async function pendingSharedRequests(
@@ -974,6 +993,7 @@ async function pendingSharedRequests(
         agentId,
         modelId,
         state,
+        target: pendingTarget(record),
       },
       record,
     });

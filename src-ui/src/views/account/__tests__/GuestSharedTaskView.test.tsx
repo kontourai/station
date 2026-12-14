@@ -771,6 +771,49 @@ test('a publication refresh closes selected leaf content when sharing disappears
   expect(screen.queryByText('Initially shared')).toBeNull();
 });
 
+test('opening a Task checks the account once before parallel Chat, Brief and reply reads and checks again before display', async () => {
+  const started = new Set<string>();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const onScopeLost = vi.fn();
+  let checks = 0;
+  let current = principalA;
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') {
+      checks++;
+      return account(current);
+    }
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    started.add(path.split('/').pop()!);
+    await pending;
+    if (path.endsWith('/history')) return success(history('Private message'));
+    if (path.endsWith('/room')) return discoveredRoom(true);
+    return success({ kind: 'unavailable' });
+  });
+  mount(project('project-a', 'alpha'), onScopeLost);
+  const task = await screen.findByRole('button', { name: 'Shared planning' });
+  checks = 0;
+  fireEvent.click(task);
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  try {
+    await waitFor(() =>
+      expect(started).toEqual(new Set(['history', 'document', 'room'])),
+    );
+    expect(checks).toBe(1);
+  } finally {
+    current = principalB;
+    release();
+  }
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(checks).toBeGreaterThan(1);
+  expect(screen.queryByText('Private message')).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+});
+
 test('an account replacement closes a delivered shared Task', async () => {
   let currentPrincipal = principalA;
   let sessionReads = 0;

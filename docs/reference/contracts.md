@@ -1215,6 +1215,14 @@ instructs clients to replay a failed or indeterminate action automatically.
 false until that condition changes. Generic failures stay `provider_error`
 unless structured engine evidence supports a narrower kind.
 
+`sessionFailureClassification` reads the known `kind` and optional ISO
+`retryAfter` with a time zone from a terminal `runtime.error`. It omits
+unrecognized kinds and ignores invalid or local retry times. When that event
+supplies the failure reason, `OrchestrationSessionSummary.terminalFailure`
+and `SessionFailedAttentionItem.failure` carry this
+`SessionFailureClassification`. A process exit or another source of
+`blockedReason` supplies no classification.
+
 Two startup diagnostics carry fixed, sanitized guidance rather than raw engine
 output. `sandbox_unavailable` maps an explicit Codex bubblewrap user-namespace
 permission denial to `permission_denied`. `provider_model_unavailable` maps
@@ -2292,6 +2300,13 @@ exact head branch name (`PullRequestByHead`, with where each head lives),
 answering `PullRequestsByHeadResult`. See
 [Pull request agent feedback](../decisions/pull-request-agent-feedback.md).
 
+For a Task with close-on-merge enabled, the optional
+`IPullRequestProvider.observeMergeByIdentity` checks a kept pull request by
+host, repository and ref. A `merged` result includes the observed identity
+and native ID. Only a matching merge counts. An `open`, `closed-without-merge`
+or `unavailable` result keeps the Task open. If the method is absent or returns
+`unsupported`, Station can use the provider's exact detail read.
+
 `pull-request-watch` defines Task-owned pull requests (#5066): the Project
 setting (`ProjectPullRequestWatchSettings`, parsed by
 `parseProjectPullRequestWatchSettings`), a Task's own choice
@@ -2316,7 +2331,9 @@ a missing or malformed block is an answer), the row states
 (`COORDINATOR_TASK_STATES`, with `coordinatorTaskHoldsSlot` and
 `coordinatorTaskIsOpen`), the card view, the status sweep result and
 `coordinatorTaskPath`. `StationCapabilityFlags.projectRoomCoordinator` names
-the routes.
+the routes. A view with `answerProposals: true` also accepts
+`ProjectRoomAnswerProposalInput`. It pairs a published request and answer
+with a reviewed title and first message. Older views omit the flag.
 
 `TaskRecord.closeOnMerge` is optional and absent means off. It is a person's
 opt-in to move a Task to `done` when every pull request kept on it is merged;
@@ -2394,7 +2411,15 @@ use `conversation-open-resolver` to establish current Conversation lineage and
 reader capability; a Session ID or inventory row alone is insufficient.
 Work-chat listings expose only currently readable canonical IDs and revisions.
 `ProjectSharedTaskService` remains the separate default-private publication
-owner. See the real-store relationship and mounted-route tests for the local
+owner. For an operator reviewing publication, `ProjectTaskShareExpectation`
+adds an optional `review` in `project-shared-task`. Build it with
+`projectTaskShareReview` from the displayed title and the Project access view.
+It binds the acting principal, active viewer identities and membership
+revisions, and pending invitation IDs. It grants no access and does not
+pin future membership or Task content. Revocation uses the original
+`ProjectSharedTaskPublicationExpectation` and share ID.
+
+See the real-store relationship and mounted-route tests for the local
 persistence/transport boundary; these do not qualify production composition.
 
 ### Scheduled check-backs
@@ -2579,6 +2604,12 @@ SDK boundaries. `@kontourai/station-contracts/device-tools` also defines the
 fixed `DeviceAppAction` and `DeviceAppActionResult` shapes, the 128 MiB upload
 ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
+The mobile-device entry also defines `DeviceLabAccount` for setup,
+`DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
+for display. A slot's optional `usage` contains the daily limit and requested
+minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+Only account setup takes a secret. Listing a slot does not
+grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 
 ## Native push registration
@@ -3157,6 +3188,14 @@ root whose metadata is invalid for that adapter before an adapter is returned,
 including when an instance is cached. It is an internal validation hook, not a
 grant or a public plugin admission policy.
 
+For a read-only Markdown folder, `KnowledgeRootValidation.folderIdentity`
+identifies the directory that passed validation. The caller echoes this
+value as `expectedFolderIdentity` on registration. The stored
+`KnowledgeStoreRoot.folderIdentity` participates in the root identity key.
+`KnowledgeStoreAdapter.supportsIndexing: false` excludes the adapter from
+the derived vector index and graph sync. `readRecordBatch` can report an
+incomplete scan even when it returns matches.
+
 `KnowledgeStoreRoot.projectId` is an optional durable Project binding. Older
 registrations omit it; member access never infers it from `scope.projectSlug`.
 The pure `isProjectKnowledgeRoot(root, projectId)` helper owns matching for
@@ -3396,9 +3435,12 @@ release availability.
 
 `task-room-work` also declares separately negotiated shared work, context, and
 result versions. Shared requests bind an expected actor, Task incarnation,
-operation, Agent, exact model, brief revision and digest, selected published
-results, prompt, and new or existing thread. The expected actor is an equality
-precondition; it is not authority. Result content digests cover the published
+operation, Agent, exact model, Brief revision and digest, selected published
+results, prompt, and new or existing thread. Available hosts advertise
+`definitionBinding: required`. A new request must include the selected Agent’s
+`expectedDefinitionFingerprint` (`sha256:` and 64 lowercase hex digits).
+Earlier v1 records without that field retain their original digest for
+recovery. The expected actor and fingerprint are equality preconditions. Result content digests cover the published
 UTF-8 Markdown, including any published truncation notice. A reference does not
 grant the private full answer. Unknown request fields are rejected. The closed
 `SharedWithdrawalCommand` carries the work version, expected actor, Project and

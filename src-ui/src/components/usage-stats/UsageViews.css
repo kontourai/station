@@ -103,14 +103,27 @@
   background: var(--st-accent);
 }
 
-.usage-chart__bar[data-color="1"] {
-  background: var(--k-active);
-}
-.usage-chart__bar[data-color="2"] {
+/* Codex and unsplit bars use the accent. Series stay stable as engines come and go. */
+.usage-chart__bar[data-series="muse"] {
   background: var(--k-positive);
 }
-.usage-chart__bar[data-color="3"] {
+.usage-chart__bar[data-series="claude"] {
   background: var(--k-caution);
+}
+.usage-chart__bar[data-series="bedrock"] {
+  background: color-mix(in oklab, var(--k-negative) 65%, var(--st-accent));
+}
+.usage-chart__bar[data-series="ollama"] {
+  background: color-mix(in oklab, var(--k-positive) 60%, var(--st-accent));
+}
+.usage-chart__bar[data-series="copilot-sdk"] {
+  background: color-mix(in oklab, var(--k-positive) 50%, var(--k-caution));
+}
+.usage-chart__bar[data-series="opencode"] {
+  background: color-mix(in oklab, var(--k-negative) 55%, var(--k-caution));
+}
+.usage-chart__bar[data-series="acp"] {
+  background: var(--k-text);
 }
 .usage-chart__mark[data-muted] .usage-chart__bar {
   background: var(--k-text-muted);
@@ -195,4 +208,33 @@
   margin: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.usage-views__summary .usage-views__summary-detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: normal;
+}
+
+.usage-views__outside-engines caption {
+  margin-block-end: var(--k-space-2);
+  color: var(--k-text);
+  font-weight: 600;
+  text-align: start;
+}
+
+.usage-views__outside-engines th,
+.usage-views__outside-engines td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(var(--k-space-1), 1vw, var(--k-space-2));
+}
+
+.usage-views__outside-engines :is(th, td):nth-child(3) {
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-views__cost-source {
+  color: var(--k-text-muted);
 }

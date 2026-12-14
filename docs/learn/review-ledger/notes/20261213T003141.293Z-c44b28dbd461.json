@@ -1,0 +1,41 @@
+{
+  "revision": "dfe278f8bc92f85bd29d25220d814d577dd0e008",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced approval observation, pending-slot cleanup and the separate journal through pendingPairingCompletion and the identity and access module. A scoped stop can clear the ordinary slot while its poll is held. The durable claim, explicit review path, other request IDs and other request kinds remain protected. The journal and cross-tab browser suites passed.","inputs":["packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced approval observation, pending-slot cleanup and the separate journal through pendingPairingCompletion and the identity and access module. A scoped stop can clear the ordinary slot while its poll is held. The durable claim, explicit review path, other request IDs and other request kinds remain protected. The journal and cross-tab browser suites passed.","inputs":["packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked Stop waiting and Connect again against the connection guide and reference. Stop notifies the owner before clearing its exact request. The direct recovery button starts another request and code recovery asks for a fresh code. Closing without stopping still leaves ordinary waiting to the owner.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked Stop waiting and Connect again against the connection guide and reference. Stop notifies the owner before clearing its exact request. The direct recovery button starts another request and code recovery asks for a fresh code. Closing without stopping still leaves ordinary waiting to the owner.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Stop waiting and Connect again against the connection guide and reference. Stop notifies the owner before clearing its exact request. The direct recovery button starts another request and code recovery asks for a fresh code. Closing without stopping still leaves ordinary waiting to the owner.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked Stop waiting and Connect again against the connection guide and reference. Stop notifies the owner before clearing its exact request. The direct recovery button starts another request and code recovery asks for a fresh code. Closing without stopping still leaves ordinary waiting to the owner.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the saved Station row through ConnectionListPanel and the manager callback. The row stops the selected request by ID, preserving a replacement. The connection guide, Connect README and historical focus observations still describe the same controls, focus path and recovery boundary.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the saved Station row through ConnectionListPanel and the manager callback. The row stops the selected request by ID, preserving a replacement. The connection guide, Connect README and historical focus observations still describe the same controls, focus path and recovery boundary.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Traced the saved Station row through ConnectionListPanel and the manager callback. The row stops the selected request by ID, preserving a replacement. The connection guide, Connect README and historical focus observations still describe the same controls, focus path and recovery boundary.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Traced the saved Station row through ConnectionListPanel and the manager callback. The row stops the selected request by ID, preserving a replacement. The connection guide, Connect README and historical focus observations still describe the same controls, focus path and recovery boundary.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Traced the saved Station row through ConnectionListPanel and the manager callback. The row stops the selected request by ID, preserving a replacement. The connection guide, Connect README and historical focus observations still describe the same controls, focus path and recovery boundary.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the banner and modal paths against PendingPairingReconciler and onboarding guidance. Cancel request uses the same endpoint, kind and ID as the notice. Connect again still opens review for a held attempt. No change to login, device approval, telemetry or connection selection. Ran the onboarding suite.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the banner and modal paths against PendingPairingReconciler and onboarding guidance. Cancel request uses the same endpoint, kind and ID as the notice. Connect again still opens review for a held attempt. No change to login, device approval, telemetry or connection selection. Ran the onboarding suite.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the banner and modal paths against PendingPairingReconciler and onboarding guidance. Cancel request uses the same endpoint, kind and ID as the notice. Connect again still opens review for a held attempt. No change to login, device approval, telemetry or connection selection. Ran the onboarding suite.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the banner and modal paths against PendingPairingReconciler and onboarding guidance. Cancel request uses the same endpoint, kind and ID as the notice. Connect again still opens review for a held attempt. No change to login, device approval, telemetry or connection selection. Ran the onboarding suite.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the banner and modal paths against PendingPairingReconciler and onboarding guidance. Cancel request uses the same endpoint, kind and ID as the notice. Connect again still opens review for a held attempt. No change to login, device approval, telemetry or connection selection. Ran the onboarding suite.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The two panel regressions reproduced a stale approval number and cancellation of a superseding request before the fix. The tests now verify the observer after Stop waiting, an intact IndexedDB claim, release after a late unconsumed result and protection of a newer request. These are local component and storage checks.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Updated the waiting and one-time recovery guidance after inspecting the panel, toolbar observer and journal. Connect again replaces the old label, with distinct direct and code paths. The reference retains the existing durable recovery, device scope and server-side approval rules.","inputs":["docs/reference/connect.md"]}
+  ]
+}

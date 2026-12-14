@@ -172,6 +172,8 @@ export async function syncRootToNeo4j(
 
   try {
     const adapter = await store.adapterFor(rootId);
+    if (adapter.supportsIndexing === false)
+      throw new Error('This source only supports live text search.');
     const records = [];
     for (const type of ALL_KIT_RECORD_TYPES) {
       records.push(...(await adapter.listByType(type)));

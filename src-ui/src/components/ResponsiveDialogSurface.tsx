@@ -304,6 +304,7 @@ function ResponsiveDialogFrame({
     return yieldingParent.hide();
   }, [open, yieldingParent]);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
+  const appliedFocusPolicy = useRef(initialFocusPolicy);
   const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
   const dialogHistoryHost = useDialogHistoryHost();
@@ -421,12 +422,17 @@ function ResponsiveDialogFrame({
       setPreservedTextarea(null);
       return;
     }
-    // Capture the trigger and set initial focus once per opening. Switching
-    // between a dialog and a sheet keeps the user's chosen control.
-    if (returnFocusRef.current) return;
+    // A new step can explicitly move focus (number entry → refusal panel).
+    // Resizing into a sheet keeps the chosen control and the original opener.
+    if (
+      returnFocusRef.current &&
+      appliedFocusPolicy.current === initialFocusPolicy
+    )
+      return;
+    appliedFocusPolicy.current = initialFocusPolicy;
     const textarea = preserveComposerFocus ? textareaRef?.current : null;
     const draft = textarea === document.activeElement ? textarea : null;
-    returnFocusRef.current = captureReturnFocus(draft ?? returnFocusTarget);
+    returnFocusRef.current ??= captureReturnFocus(draft ?? returnFocusTarget);
     if (draft) {
       setPreservedTextarea(draft);
       return;

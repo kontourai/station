@@ -216,20 +216,12 @@ function CodexPromptImportBody({
   return (
     <Dialog
       title={TITLE}
-      subtitle={
-        entries.length > 0
-          ? `Station found ${entries.length} saved prompt${entries.length === 1 ? '' : 's'} in Codex. Pick the ones you want.`
-          : undefined
-      }
       closeLabel={CLOSE_LABEL}
       onClose={onClose}
       size="lg"
       panelClassName="codex-import"
       footer={
         <>
-          <p className="codex-import__footnote">
-            Only Codex prompts can be imported today.
-          </p>
           <Button variant="secondary" onClick={onClose} disabled={importing}>
             {entries.length > 0 ? 'Cancel' : 'Close'}
           </Button>

@@ -70,6 +70,38 @@ function judge(args: string[], cwd = process.cwd()) {
 }
 
 describe('gallery-ui-findings check', () => {
+  it('blocks small phone text on selected screens', () => {
+    const root = scratch();
+    const measured = {
+      smallFieldText: [{ anchor: 'input[Search]', pixels: 14 }],
+    };
+    const dir = gallery(
+      root,
+      ['home', 'agents'].map((name) =>
+        screen(name, {
+          findings: [
+            {
+              identity: 'field-text:small:input[Search]',
+              detail: '14px text, under the 16px phone minimum',
+            },
+          ],
+          measured,
+        }),
+      ),
+    );
+    const run = judge([
+      'check',
+      `--gallery=${dir}`,
+      `--allowlist=${allowlist(root, {})}`,
+      '--screens=home',
+    ]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      'FAIL home: field-text:small:input[Search] — 14px text',
+    );
+    expect(run.out).not.toContain('FAIL agents');
+  });
+
   it.each([false, true])(
     'preserves judge exits with optional diagnostics=%s',
     (includeDiagnostics) => {

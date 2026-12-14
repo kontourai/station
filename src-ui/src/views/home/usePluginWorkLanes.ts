@@ -12,13 +12,9 @@ import {
   type WorkLaneProjection,
   type WorkLaneThread,
 } from '@kontourai/station-sdk';
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useLayoutEffect, useMemo } from 'react';
 import { useConversationWorkState } from '../../components/chat-dock/useConversationWorkState';
+import { useWorkSnoozes } from '../../components/chat-dock/useWorkSnoozes';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
@@ -28,11 +24,6 @@ import {
   isRemoteInventoryUnavailable,
   isStationReadAccessRefusal,
 } from '../../lib/queryDefaults';
-import {
-  readSnoozes,
-  snoozesVersion,
-  subscribeSnoozes,
-} from '../../utils/activity-snooze-store';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { partitionHomeWorkItems } from './home-lane-model';
 import { type HomeWorkItem, isTerminalLifecycle } from './home-view-model';
@@ -102,12 +93,7 @@ export function usePluginWorkLanes(): (
   const facts = useWorkFacts(workItems, actualSessions, factSources);
   const workState = useConversationWorkState();
   const now = useCoarseNow(undefined, { enabled: !!scope });
-  const snoozeVersion = useSyncExternalStore(
-    subscribeSnoozes,
-    snoozesVersion,
-    snoozesVersion,
-  );
-
+  const snoozes = useWorkSnoozes(workItems, now, facts);
   const sources = [sessions, inventory, tasks, remote, projects];
   const refused =
     [sessions, inventory, projects].some(({ error }) =>
@@ -163,11 +149,10 @@ export function usePluginWorkLanes(): (
     () => new Set(actualSessions.map((session) => session.threadId)),
     [actualSessions],
   );
-  const snoozedUntil = useMemo(() => {
-    void snoozeVersion;
-    return new Map(Object.entries(readSnoozes(now, namespace)));
-  }, [now, namespace, snoozeVersion]);
-
+  const snoozedUntil = useMemo(
+    () => new Map(Object.entries(snoozes)),
+    [snoozes],
+  );
   return useCallback(
     (projectSlug?: string) => {
       if (state === 'loading' || state === 'unavailable') return { state };
