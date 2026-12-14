@@ -161,7 +161,9 @@ settings and checks the saved audience, connection and model. The helper
 enables **Task review** after checking its disabled state. The admin role
 also grants broader Project administration. Use disposable local accounts.
 The Playwright attachment `handoff-metrics` reports elapsed milliseconds
-and the number of decisions. Keep account and invitation details private.
+and the number of decisions. Set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR`
+to an empty private directory to retain `handoff-metrics.json` and screenshots
+after the runner cleans up. Keep account and invitation details private.
 
 | Step | Required observation |
 | --- | --- |

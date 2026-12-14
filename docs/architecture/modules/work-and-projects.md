@@ -530,9 +530,14 @@ revision chips remain separate. Structured answer refs preserve Session and
 turn IDs independently, and summary revisions remain numeric at the boundary.
 
 [TaskReviewStore](../../../src-server/services/orchestration/task-review-store.ts),
-accessed through `EventStore.taskReviewStore()`, owns three append-only SQLite
+accessed through `EventStore.taskReviewStore()`, owns four append-only SQLite
 tables from [migration 023](../../../src-server/domain/migrations/023-task-review.ts):
-threads, ordered events and capture metadata. Each write is one `BEGIN IMMEDIATE`
+threads, ordered events, capture metadata and shared answer decisions.
+A decision identifies the exact published answer, approving person and time.
+The Project, Task incarnation, share and conversation together permit one
+decision. The shared Task service checks both execute and approve access
+and serializes acceptance with publication in the work journal.
+Each write is one `BEGIN IMMEDIATE`
 transaction with synchronous person-grant, Task and scope rechecks, shared
 event parsing and transition admission, idempotency and refusing bounds. Person-only thread/comment/reply
 checks exist in both store validation and SQLite. Task id

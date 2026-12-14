@@ -435,4 +435,5 @@ export async function exerciseGuestAgentHandoff(input: {
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
   }
+  return metrics;
 }
