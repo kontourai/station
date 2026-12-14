@@ -155,7 +155,7 @@ test.describe
       );
       expect(preview.ok).toBe(true);
       await operator.goto(`${live.ui}/settings?view=devices`);
-      await operator.getByRole('button', { name: '+ Add route' }).click();
+      await operator.getByRole('button', { name: 'Add route' }).click();
       await operator.getByLabel('Route address').fill(https.alternate);
       await operator.getByRole('button', { name: 'Add', exact: true }).click();
       await expect(

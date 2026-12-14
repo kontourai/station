@@ -31,6 +31,7 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { GlobeGlyph, PlusGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -197,7 +198,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
 
   return (
     <SettingsSection
-      icon="◉"
+      icon={<GlobeGlyph />}
       title="Routes"
       id="section-station-routes"
       action={
@@ -310,37 +311,44 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 inputMode="url"
                 aria-label="Route address"
                 className="station-routes__input"
-                placeholder="http://100.64.0.1:3141"
+                placeholder="https://station.example.com"
                 value={address}
                 // biome-ignore lint/a11y/noAutofocus: opened by an explicit Add route press
                 autoFocus
                 onChange={(event) => setAddress(event.target.value)}
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setAdding(false);
-                  setAddress('');
-                  setError(null);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                pending={checking}
-                pendingLabel={
-                  reported.isPaused || identity.isPaused
-                    ? 'Waiting for connection…'
-                    : 'Checking…'
+              <ActionRow
+                overflowLabel="More route actions"
+                secondary={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setAdding(false);
+                      setAddress('');
+                      setError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
                 }
-                disabled={!address.trim() || !!identityError || checking}
-              >
-                Add
-              </Button>
+                primary={
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    pending={checking}
+                    pendingLabel={
+                      reported.isPaused || identity.isPaused
+                        ? 'Waiting for connection…'
+                        : 'Checking…'
+                    }
+                    disabled={!address.trim() || !!identityError || checking}
+                  >
+                    Add
+                  </Button>
+                }
+              />
               {routeError && (
                 <ErrorState
                   className="station-routes__error"
@@ -363,7 +371,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               className="station-routes__add-route"
               onClick={() => setAdding(true)}
             >
-              + Add route
+              <PlusGlyph /> Add route
             </Button>
           ))}
       </div>

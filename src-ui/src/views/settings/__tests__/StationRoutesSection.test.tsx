@@ -206,14 +206,14 @@ describe('StationRoutesSection', () => {
 
   it('adds a typed route and reports an unusable address', () => {
     renderPanel(station());
-    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
     const input = screen.getByLabelText('Route address');
     fireEvent.change(input, { target: { value: 'http://10.0.0.4:3774' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(addRoute).toHaveBeenCalledWith('home', 'http://10.0.0.4:3774');
     expect(screen.queryByLabelText('Route address')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
     addRoute.mockImplementationOnce(() => {
       throw new Error('Enter an address that starts with http:// or https://.');
     });
@@ -261,7 +261,7 @@ describe('StationRoutesSection', () => {
         expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
       );
       expect(handshake).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add route' }));
       fireEvent.change(screen.getByLabelText('Route address'), {
         target: { value: 'https://office.example.com' },
       });
@@ -510,7 +510,7 @@ describe('StationRoutesSection', () => {
         'http://100.77.142.114:3774 · found automatically · not used by this app yet',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '+ Add route' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add route' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(state.fetch).toHaveBeenCalledWith(
       'http://192.168.50.16:3774/api/system/routes',

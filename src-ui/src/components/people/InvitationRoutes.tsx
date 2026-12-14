@@ -86,7 +86,7 @@ export function InvitationRouteOptions({
     };
   }, [routes.data, routes.isSuccess]);
 
-  async function confirm(origin: string) {
+  async function verifyRoute(origin: string) {
     // Never send a token or Station credential to the candidate. The host checks
     // the public handshake, guest page and password provider. An absent check cannot approve an alternate route.
     if (routes.isFetching || !routes.data?.includes(origin)) return false;
@@ -116,5 +116,8 @@ export function InvitationRouteOptions({
       checked.result === 'same-station'
     );
   }
-  return children({ origins: routes.isSuccess ? routes.data : [], confirm });
+  return children({
+    origins: routes.isSuccess ? routes.data : [],
+    confirm: verifyRoute,
+  });
 }
