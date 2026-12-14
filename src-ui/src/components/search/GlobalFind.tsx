@@ -356,7 +356,9 @@ export function GlobalFind({
     visible.push({
       id: ask.id,
       title: ask.label,
+      detail: ask.detail,
       group: ask.group,
+      shortcut: ask.shortcut,
       activate: () => shell.runCommand(ask),
     });
   }

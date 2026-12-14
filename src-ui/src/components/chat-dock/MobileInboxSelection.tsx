@@ -18,6 +18,7 @@ import { offerInboxUndo } from './inbox-dismissals';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
 import { useConversationWorkState } from './useConversationWorkState';
+import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 type Entry = { item: HomeWorkItem; group: MobileActivityGroup['id'] };
 /** How one selected row was marked done, so Undo reverses exactly that. */
@@ -50,6 +51,7 @@ export function MobileInboxSelection({
   const { enabled: rowActionsEnabled, namespace, pins } = useInboxPins();
   const copy = useInboxRowCopy();
   const work = useConversationWorkState();
+  const changeSnooze = useChangeWorkSnooze();
   const busy = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -77,7 +79,11 @@ export function MobileInboxSelection({
   const updatePins = () => {
     if (!isCurrent()) return;
     const update = allPinned ? unpinInboxItem : pinInboxItem;
-    for (const { item } of entries) update(item, namespace);
+    for (const { item, group } of entries) {
+      if (!allPinned && group === 'snoozed')
+        changeSnooze(item, null, facts?.get(item.id));
+      update(item, namespace);
+    }
     onChange(null);
   };
   /** The settlement Mark done uses for this row, when it reaches it. */
