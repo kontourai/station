@@ -1389,13 +1389,13 @@ describe('#2316 inline approval card', () => {
     const strip = await screen.findByRole('region', {
       name: 'Approvals waiting on you',
     });
+    expect(
+      await within(strip).findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     // Exactly one card offers buttons: the strip's.
     expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(
       1,
     );
-    expect(
-      within(strip).getByRole('button', { name: 'Allow once' }),
-    ).toBeTruthy();
   });
 
   describe('an approval with no card of its own (e.g. a Claude subagent call)', () => {
