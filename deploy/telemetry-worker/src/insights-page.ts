@@ -4,6 +4,7 @@ import {
   DASHBOARD_STYLE,
 } from '../../../packages/telemetry-broker/src/dashboard-kit.ts';
 import { EXPLORER_HTML, EXPLORER_JS } from './insights-explorer.ts';
+import { INSTALLATION_HTML, INSTALLATION_JS } from './installation-page.ts';
 
 export function insightsHtml(explorerEnabled: boolean): string {
   return `<!doctype html>
@@ -11,12 +12,15 @@ export function insightsHtml(explorerEnabled: boolean): string {
 <meta name="robots" content="noindex"><title>Station insights</title><style>${DASHBOARD_STYLE}</style>
 <script src="/insights/insights.js" defer></script></head><body><main>
 <header class="top"><div><h1>Station insights</h1>
-<p class="sub">Received daily usage reports (UTC). These count pings, not verified people or unique installations.</p></div>
+<p class="sub">Activity and delivery in UTC. Participation is voluntary. Counts cannot establish how many people use Station.</p></div>
 <div><span class="muted" id="updated"></span> <a href="/cdn-cgi/access/logout">Sign out</a></div></header>
 <p class="muted" id="status" role="status"></p>
+${INSTALLATION_HTML}
+<h2>Anonymous reports · unclassified</h2>
+<p class="muted" id="coverage"></p>
 <details><summary>What these numbers mean and where to find downloads</summary>
-<p>Each report describes one active Station's previous UTC day. Charts group reports by their receiver arrival day (UTC), not their activity day. Reports arrive later, and failed daily sends are not retried that day. Missing reports are not proof of no activity.</p>
-<p>New-install reports mean the local telemetry history was created on the report's activity day. Version adoption counts received reports, not unique people or completed upgrades. This receiver gets no installation ID and cannot measure individual retention.</p>
+<p>Current anonymous reports describe one Station's previous UTC day. Older builds could report while idle. Charts group reports by their receiver arrival day (UTC), not their activity day. Reports arrive later, and failed daily sends are not retried that day. Missing reports are not proof of no activity.</p>
+<p>A new telemetry history can also come from a reset or an existing installation. Version adoption counts received reports, not unique people or completed upgrades. Anonymous reports have no installation ID. They cannot measure individual retention or separate regular use from internal activity.</p>
 <nav aria-label="Analytics sources"><a href="/public/">Public usage estimates</a> · <a href="/insights/data">Exact report JSON</a> · <a href="https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop" rel="noreferrer">Nightly desktop release counts (JSON)</a> · <a href="https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli" rel="noreferrer">CLI downloads, last month (JSON)</a></nav>
 <p>GitHub counts downloads per asset, including updater packages, bots and CI. Replaced rolling assets lose their old counters. npm counts downloads of the CLI package. Neither source measures successful installations or people.</p>
 </details>
@@ -66,7 +70,12 @@ const PAGE_JS = String.raw`
   }
   function withShare(rows, whole) { return rows.map(function (r) { return { label: r.label, value: r.value, share: whole ? r.value / whole : 0 }; }); }
 
+  ${INSTALLATION_JS}
   function render(data) {
+    drawParticipation(data.installations);
+    var closed=data.days.slice(-8,-1), all=sumLast(data.totals.slice(0,-1),7);
+    var empty=sumLast(series(data,'engines_used_today','none').slice(0,-1),7);
+    document.getElementById('coverage').textContent=closed[0]+' – '+closed.at(-1)+' UTC · '+all+' reports · '+(all-empty)+' with a recorded engine turn (any outcome) · '+data.provisionalDays.length+' unfinalized days in the full window. Delivery coverage unknown.';
     tiles.replaceChildren(); charts.replaceChildren();
     var days = data.days, n = days.length, today = data.today, t = data.totals;
     var last90 = Math.min(90, n);
@@ -84,8 +93,8 @@ const PAGE_JS = String.raw`
     C.stat(tiles, 'Yesterday', C.full(n > 1 ? t[n - 2] : 0), 'Usage reports');
     C.stat(tiles, 'First activity this week', C.full(wau), 'Reports marked first active this week');
     C.stat(tiles, 'First activity this month', C.full(mau), 'Reports marked first active this month');
-    C.stat(tiles, 'New-install reports', C.full(sumLast(fresh, 7)), 'Last 7 days');
-    C.stat(tiles, 'New-install reports in window', C.full(installs), 'Since ' + C.shortDay(days[0]));
+    C.stat(tiles, 'New telemetry histories', C.full(sumLast(fresh, 7)), 'Last 7 days');
+    C.stat(tiles, 'New telemetry histories in window', C.full(installs), 'Since ' + C.shortDay(days[0]));
 
     var dauCard = C.card(charts, 'Daily usage reports', 'Last ' + last90 + ' days · today is partial (dashed)', 'wide');
     C.lineChart(dauCard.body, { labels: labels90, series: [{ name: 'Usage reports', values: dau, cls: 's1' }], partialLast: true, height: 240, ariaLabel: 'Daily usage reports' });
@@ -100,11 +109,11 @@ const PAGE_JS = String.raw`
     var mauCard = C.card(charts, 'First activity by month', 'Reports marked first active in each month · current month is partial');
     C.columnChart(mauCard.body, { labels: months.keys, values: months.values, partial: [months.keys.length - 1], labelCount: 4, labelFormat: C.monthLabel, titleFormat: C.monthLabel, unit: 'reports', ariaLabel: 'First activity by month' });
 
-    var newCard = C.card(charts, 'New-install reports per day', 'Pings with install age 0 days · last ' + last90 + ' days');
-    C.columnChart(newCard.body, { labels: labels90, values: fresh.slice(-last90), partial: [last90 - 1], unit: 'reports', ariaLabel: 'New-install reports per day' });
+    var newCard = C.card(charts, 'New telemetry histories per day', 'Reports with telemetry age 0 days · last ' + last90 + ' days');
+    C.columnChart(newCard.body, { labels: labels90, values: fresh.slice(-last90), partial: [last90 - 1], unit: 'reports', ariaLabel: 'New telemetry histories per day' });
     var running = 0, cumulative = fresh.map(function (v) { running += v; return running; });
-    var cumCard = C.card(charts, 'Cumulative new-install reports', 'New-install reports since ' + C.shortDay(days[0]));
-    C.lineChart(cumCard.body, { labels: days, series: [{ name: 'Reports', values: cumulative, cls: 's1' }], partialLast: true, ariaLabel: 'Cumulative new-install reports' });
+    var cumCard = C.card(charts, 'Cumulative new telemetry histories', 'First-day reports since ' + C.shortDay(days[0]));
+    C.lineChart(cumCard.body, { labels: days, series: [{ name: 'Reports', values: cumulative, cls: 's1' }], partialLast: true, ariaLabel: 'Cumulative new telemetry histories' });
 
     // Half-width panels pair up; an odd one out spans the row.
     var halves = [];
@@ -183,7 +192,7 @@ const PAGE_JS = String.raw`
       .then(function (data) {
         if (!data) return;
         var received = data.totals.reduce(function (sum, value) { return sum + value; }, 0);
-        status.textContent = received ? 'Received reports are shown below. Overall delivery coverage has not been verified.' : 'No usage reports have been received in this window. Check source provisioning and the endpoint embedded in the running build.';
+        status.textContent = received || data.installations?.daily.length ? 'Overall delivery coverage has not been verified.' : 'No usage reports have been received in this window. Check source provisioning and the endpoint embedded in the running build.';
         render(data);
         window.StationReportExplorer(data);
         C.onResize(function () { render(data); });

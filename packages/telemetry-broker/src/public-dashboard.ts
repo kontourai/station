@@ -38,9 +38,15 @@ export const DASHBOARD_HTML = `<!doctype html>
 <p class="sub">Weekly estimates from Station's anonymous daily count · last four closed weeks (UTC)</p></div>
 <div><a href="/insights">Private insights</a> · <a href="/v1/public/aggregates">Aggregate JSON</a></div></header>
 <p class="muted" id="publication"></p>
+<details><summary>How to read this page</summary>
+<p>One network can cover many installations. The weekly measure counts network-days with first activity reported for that week. Privacy noise also applies to empty categories. The cutoff stays fixed when you change the view.</p>
+<p>Only anonymous counts contribute here. Opt-in linked reports stay private. Downloads include updates, repeat requests and automation.</p>
+<nav><a href="https://github.com/kontourai/station/releases" rel="noreferrer">Release history and platforms</a> · <a href="https://api.npmjs.org/downloads/range/last-month/@kontourai/station-cli" rel="noreferrer">Daily CLI downloads</a></nav></details>
+<label id="chart-filter" hidden>Show <select id="public-view"><option value="all">All charts</option><option value="weekly">Weekly activity</option><option value="breakdown">Latest breakdowns</option></select></label>
 <p class="muted" id="status" role="status">Loading…</p>
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
+<details id="downloads"><summary>Distribution history</summary><div id="download-history"></div></details>
 <p class="muted">Estimates with privacy noise added, not counts of people. Small estimates cannot be reliably separated from the added noise.</p>
 <p class="muted">Even a displayed estimate or leading platform can be a noise false positive. The 5% false-bar bound applies to each card separately, not the entire dashboard. Use private insights for exact received reports; these estimates do not measure downloads, completed upgrades or unique people.</p>
 </main></body></html>`;
@@ -106,6 +112,13 @@ const PAGE_JS = `
       status.textContent = 'Showing the available weekly publication.';
       return;
     }
+    var filter=document.getElementById('public-view');
+    document.getElementById('chart-filter').hidden=false;
+    filter.onchange=function(){
+      Array.from(charts.children).forEach(function(node,i){
+        node.style.display=(filter.value==='all'||filter.value===(i===0?'weekly':'breakdown'))?'':'none';
+      });
+    };
     var hero = C.stat(tiles, 'Weekly active networks, week of ' + C.shortDay(latest), shown(current),
       prior !== null && aboveNoise(prior) ? 'Previous week ≈ ' + C.compact(prior) : '', true);
     if (!aboveNoise(current)) hero.querySelector('.value').classList.add('quiet');
@@ -138,6 +151,7 @@ const PAGE_JS = `
       C.table(card.body, ['Value', 'Estimate'], rows.map(function (r) { return [r.label, C.full(r.value)]; })
         .concat(quiet.map(function (c) { return [c.value, 'within noise']; })));
     });
+    filter.onchange();
   }
   // u with (1 + u/2) exp(-u) = 0.05: the 95% tail of the difference of two
   // independent Laplace variables, in units of their scale (see the module comment).
@@ -149,6 +163,21 @@ const PAGE_JS = `
     }
     return hi;
   }
+  var downloads=document.getElementById('downloads');
+  downloads.ontoggle=function(){
+    var body=document.getElementById('download-history');
+    if(!downloads.open||body.childElementCount)return;
+    body.textContent='Loading…';
+    fetch('/v1/public/downloads',{credentials:'omit'}).then(function(r){if(!r.ok)throw new Error();return r.json()}).then(function(data){
+      if(!data.snapshots.length)throw new Error();
+      body.textContent='';
+      C.h('p','muted','Public request counts include bots and upgrades. Each rolling Nightly asset starts a new counter when replaced. Missing snapshots are unknown.',body);
+      C.table(body,['CLI day','npm requests','Asset snapshot','OS','GitHub asset ID','Lifetime downloads'],data.snapshots.slice().reverse().flatMap(function(row){
+        return row.assets.map(function(a,i){return [i?'':row.cliDay,i?'':row.cli,row.day,a.platform,a.id,a.downloads]});
+      }));
+      body.querySelector('details').open=true;
+    }).catch(function(){body.textContent='No distribution history available. See the release and npm links above.'});
+  };
   load().then(function (data) { render(data); C.onResize(function () { render(data); }); })
     .catch(function () { status.textContent = 'Weekly estimates are unavailable. Try again later.'; });
 })();

@@ -28,6 +28,7 @@ import {
 } from '@kontourai/station-shared/usage-fold';
 import type { ResolvedTelemetryConfiguration } from '../domain/telemetry-configuration.js';
 import { writeUserNotice } from '../utils/logger.js';
+import { InstallationAnalytics } from './installation-analytics.js';
 import {
   type TelemetryDailyState,
   TelemetryLocalState,
@@ -40,6 +41,7 @@ interface ConfirmationWrite {
   publishers: readonly string[];
 }
 interface PublisherOptions {
+  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   homeDir: string;
   build: ProductTelemetryBuild;
   channel?: string;
@@ -86,6 +88,7 @@ function bucket(count: number): '0' | '1' | '2-3' | '4+' {
 /** Identifier-free daily sender. Full operator batching retains its existing receipt protocol. */
 export class TelemetryPublisherService {
   readonly local: TelemetryLocalState;
+  readonly installations?: InstallationAnalytics;
   private readonly epochs: Record<Publisher, number> = {
     kontour: 0,
     operator: 0,
@@ -95,6 +98,39 @@ export class TelemetryPublisherService {
   private readonly announced = new Set<Publisher>();
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
+    if (options.installationPreview) {
+      this.installations = new InstallationAnalytics({
+        homeDir: options.homeDir,
+        preview: options.installationPreview,
+        reserveDay: async (day) => {
+          await this.local.daily((state) => {
+            if (!state) throw new Error('Telemetry daily state is unavailable');
+            if ((state.reported.kontour ?? '') < day)
+              state.reported.kontour = day;
+            return state;
+          });
+        },
+        version: options.build.version,
+        channel: options.channel,
+        fetch: options.fetch,
+        receipt: () => {
+          const config = options.configuration();
+          if (
+            this.stopped ||
+            this.local.pendingConsent() ||
+            config.authorEndpoint !==
+              'https://telemetry.kontourai.io/v1/lite/station' ||
+            config.publishers.kontour.tier !== 'lite' ||
+            config.publishers.kontour.confirmationTier !== 'lite'
+          )
+            return;
+          const receipt = this.local.confirmations().kontour;
+          return this.confirmed('kontour', receipt)
+            ? receipt?.confirmedAt
+            : undefined;
+        },
+      });
+    }
   }
   private endpoint(publisher: Publisher) {
     return publisher === 'kontour'
@@ -102,12 +138,15 @@ export class TelemetryPublisherService {
       : this.options.operatorEndpoint();
   }
   reconfigure(publisher?: Publisher): void {
+    if (!publisher || publisher === 'kontour')
+      this.installations?.cancelDelivery();
     for (const name of PUBLISHERS)
       if (!publisher || publisher === name) this.epochs[name]++;
     // Already dispatched bodies cannot be withdrawn; retain their bounded delivery result.
   }
   stop(): void {
     this.stopped = true;
+    this.installations?.stop();
     this.reconfigure();
     for (const request of this.requests.keys()) request.abort();
   }
@@ -137,6 +176,8 @@ export class TelemetryPublisherService {
       TelemetryPublisherService['applyConfirmations']
     >[1],
   ): Promise<void> {
+    if (this.options.configuration().publishers.kontour.tier !== 'lite')
+      await this.installations?.stopSharing();
     await this.local.daily((prior) => {
       const state = prior ?? this.seed(new Date());
       this.applyConfirmations(state, confirmation);
@@ -323,6 +364,14 @@ export class TelemetryPublisherService {
       ].includes(event)
     )
       return;
+    if (
+      event === 'engine_turn' &&
+      'outcome' in properties &&
+      (properties.outcome === 'completed' ||
+        properties.outcome === 'failed' ||
+        properties.outcome === 'aborted')
+    )
+      await this.installations?.observe(properties.outcome);
     // Only fields already validated against the Full inventory reach this projection.
     await this.update((ping) => {
       if (
@@ -395,6 +444,7 @@ export class TelemetryPublisherService {
     const yesterday = new Date(now.getTime() - 86_400_000)
       .toISOString()
       .slice(0, 10);
+    const installationMode = await this.installations?.flush();
     const stateBeforeFlush = this.local.dailySnapshot();
     const snapshotDay =
       stateBeforeFlush?.day === today
@@ -438,6 +488,11 @@ export class TelemetryPublisherService {
       )
         return state;
       for (const publisher of PUBLISHERS) {
+        if (
+          publisher === 'kontour' &&
+          (installationMode || this.installations?.hasPendingDay(yesterday))
+        )
+          continue;
         const confirmation = state.confirmations?.[publisher];
         if (
           !confirmation ||

@@ -5,7 +5,7 @@ receives Station's Lite usage telemetry: one identifier-free `station_daily`
 ping per installation per UTC day, plus fixed-enum `TelemetryFeedback`. It
 needs no home server or database. All state lives in one SQLite-backed Durable
 Object. It also serves the public weekly aggregates page and a private owner
-dashboard.
+dashboard. Separate optional endpoints support opt-in installation outcomes and public download snapshots.
 
 The dashboard and API are served at `telemetry.kontourai.io`. Worker
 deployment, Cloudflare Access and sender activation are managed separately
@@ -65,7 +65,7 @@ routes return 503 `operator_unconfigured`; ingestion still works.
 | `GET /v1/operator/storage` | Database bytes, retained rows, and their ceilings |
 | `GET /v1/operator/diagnostics` | `invalidClientIpHeaders` since this object instance started |
 
-Everything else returns 404. That includes the Full-tier product, private-usage
+Additional preview and reconciliation routes are listed under [Installation analytics and distribution](#installation-analytics-and-distribution). Other routes return 404. That includes the Full-tier product, private-usage
 and incident routes, which this Worker does not implement, and the publisher API
 (`/v1/publishers/*`, `/v1/operator/lite/publishers`). No third-party publisher
 exists yet; adding that API would reuse `lite-core.ts`.
@@ -264,9 +264,9 @@ stored dashboard key from local storage. Sign out uses Access's logout route.
 - `https://telemetry.kontourai.io/insights` uses Cloudflare Access sign-in,
   without asking for the administrative operator key. The page shows:
   - received daily reports, with today's partial day dashed;
-  - weekly and monthly actives, from the `first_active_this_week` and
+  - weekly and monthly first-activity reports, from the `first_active_this_week` and
     `first_active_this_month` flags;
-  - new installs per day (`install_age_bucket` `0d`) and their cumulative count;
+  - new telemetry histories per day (`install_age_bucket` `0d`) and their cumulative count;
   - favorite harness, platform, architecture, channel, version adoption and
     surfaces used;
   - a panel for every per-engine bucket dimension. A token-throughput panel
@@ -374,3 +374,46 @@ jump, a jump past raw retention) ran only under Node's SQLite, with a fake
 clock; the local Workers runtime's clock cannot be moved. Nothing here establishes
 deployed behavior, custom-domain routing, Cloudflare's logging and retention,
 limiter accuracy, or plan sufficiency.
+
+## Installation analytics and distribution
+
+Both Worker switches default to off. Leave them unset during deployment until
+the [release checks](../../docs/guides/release-rings.md#qualify-installation-analytics)
+and data-handling review are complete. The switches do not grant consent.
+The existing anonymous protocol, network-day privacy mechanism and publication
+schedule stay independent.
+
+- `INSTALLATION_ANALYTICS_ENABLED=true` accepts `POST /v1/installation/station`
+  and adds an aggregate-only `installations` section to signed-in Insights and
+  operator Insights. Each report covers one closed activity day from the last
+  seven days. The receiver checks a closed versioned shape, caps bodies at
+  1 KiB, enforces the edge rate limits, and stores the first accepted report
+  for each code/day. An identical replay acknowledges its UUID. Conflicting
+  days or UUIDs return 409. The receiver sees self-reported groups and outcomes.
+  They have no independent proof of human involvement.
+- `DELETE /v1/installation/station` accepts the random 32-byte deletion
+  capability encoded as a lowercase hex JSON string. The hash selects the
+  enrollment. Deletion remains available with ingestion disabled. A short-lived
+  tombstone blocks in-flight replay through the retry window. Hourly maintenance
+  removes activity older than 90 UTC days and expired tombstones. Recovery
+  history and the prohibition on restoration described above apply here too.
+  Do not enable request body logging.
+- Regular use is selected initially. Internal and testing views are separate.
+  Returning means a successful turn on at least two of the past seven closed
+  days. Exact-day return rates include only enrollments whose target day has
+  passed the seven-day retry window. Missing reports, code resets, copied homes,
+  automation, older clients and self-selection limit interpretation. Anonymous
+  reports are unclassified. Never subtract these populations from each other.
+- `DISTRIBUTION_HISTORY_ENABLED=true` enables daily snapshots during hourly
+  maintenance and `GET /v1/public/downloads`. The last 90 days of complete
+  snapshots include yesterday’s npm CLI requests and lifetime counters for
+  the two rolling Nightly desktop installers, keyed by GitHub asset ID. A
+  replacement starts a different series. No updates, checksums or signatures
+  are added to installer counts. Automation can request installers too.
+  Missing source data leaves a gap and is retried on the next maintenance pass.
+- `POST /v1/operator/lite/reconcile` requires the operator key and a JSON array
+  of 1–256 distinct v4 event UUIDs from controlled Station outboxes. The result
+  contains the submitted count and matched counts by UTC arrival day for source
+  `station`. Include ambiguous transport failures. Never submit other people's
+  outboxes or record the request body. Reconciliation cannot detect unknown
+  internal homes or identify people.

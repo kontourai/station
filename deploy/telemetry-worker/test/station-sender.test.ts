@@ -1,9 +1,12 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL } from '@kontourai/station-contracts/product-telemetry';
+import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs.js';
 import { createUsageTelemetryDisclosureRoutes } from '../../../src-server/routes/operations/usage-telemetry-disclosure.js';
+import { setGrantedPairingScope } from '../../../src-server/security/pairing-route-scopes.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../src-server/security/runtime-request-security.js';
 import { UsageTelemetryService } from '../../../src-server/services/usage-telemetry-service.js';
 import { call, fakeReceiver, provision, testEnv } from './helpers.ts';
 
@@ -106,5 +109,143 @@ test('a Stable Station sends only a confirmed daily report to the Lite-only Kont
       worker.storage.db.close();
       vi.useRealTimers();
     }
+  }
+});
+
+test('opt-in survives a lost receipt and restart, stops on withdrawal and erases past days', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime('2026-12-01T12:00:00Z');
+  const worker = fakeReceiver();
+  const env = testEnv(worker, { INSTALLATION_ANALYTICS_ENABLED: 'true' });
+  const home = makeTempDir('station-cohorts-');
+  let enabled = false;
+  const deliveries: string[] = [];
+  let loseReceipt = true;
+  const start = () =>
+    new UsageTelemetryService({
+      homeDir: home,
+      version: '1.2.3',
+      logger: { warn: vi.fn() },
+      env: { STATION_CHANNEL: 'stable', STATION_STDOUT_HANDSHAKE: '1' },
+      appConfig: {
+        defaultModel: 'fixture',
+        invokeModel: 'fixture',
+        structureModel: 'fixture',
+        telemetryTier: { kontour: 'lite', operator: 'off' },
+      },
+      installationPreview: {
+        select: (branches) =>
+          enabled ? branches.enabled() : branches.disabled(),
+      },
+      fetch: async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        const res = await call(env, path, init);
+        if (init?.method === 'POST') {
+          deliveries.push(path);
+          if (loseReceipt) {
+            loseReceipt = false;
+            throw new Error('Lost response');
+          }
+        }
+        return res;
+      },
+    });
+  let live = start();
+  try {
+    await provision(env);
+    await live.stationStarted();
+    const api = () => createUsageTelemetryDisclosureRoutes(live);
+    const controls = () => {
+      const router = new Hono<{ Variables: Record<string, unknown> }>();
+      router.use('*', async (c, next) => {
+        setGrantedPairingScope(c, 'access:manage');
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          kind: 'credential',
+          credential: 'device',
+          deviceId: 'device',
+          deviceKind: 'device',
+          source: 'bearer',
+          authority: undefined,
+        });
+        await next();
+      });
+      return router.route('/', api());
+    };
+    const send = (action: string, revision = 'station-installation/v1') =>
+      controls().request('/installation', {
+        method: 'POST',
+        body: JSON.stringify({ action, population: 'internal', revision }),
+      });
+    expect(
+      (await api().request('/installation', { method: 'POST', body: '{}' }))
+        .status,
+    ).toBe(403);
+    expect((await send('enroll')).status).toBe(404);
+    enabled = true;
+    expect((await send('enroll', 'stale')).status).toBe(409);
+    await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
+    expect((await send('enroll')).status).toBe(200);
+    for (const outcome of ['completed', 'aborted', 'failed'] as const)
+      await live.track('engine_turn', { engine: 'codex', outcome });
+    await live.flushDaily();
+    expect(deliveries).toEqual([]);
+    vi.setSystemTime('2026-12-02T01:00:00Z');
+    await live.flushDaily();
+    expect(
+      worker.rows('SELECT completed,aborted,failed FROM installation_days'),
+    ).toEqual([{ completed: 1, aborted: 1, failed: 1 }]);
+    expect((await (await send('status')).json()).data.pending).toBe(1);
+    await live.shutdown();
+    worker.restart();
+    live = start();
+    await live.stationStarted();
+    vi.setSystemTime('2026-12-02T01:01:01Z');
+    await live.flushDaily();
+    expect(deliveries).toEqual([
+      '/v1/installation/station',
+      '/v1/installation/station',
+    ]);
+    const status = (await (await send('status')).json()).data;
+    expect(status).toMatchObject({
+      pending: 0,
+      history: [{ day: '2026-12-01', completed: 1 }],
+    });
+    expect(JSON.stringify(status)).not.toMatch(/secret|eventId|code/);
+    enabled = false;
+    await live.flushDaily();
+    expect(deliveries).toHaveLength(2);
+    enabled = true;
+    vi.setSystemTime('2026-12-03T12:00:00Z');
+    await live.flushDaily();
+    expect(deliveries).toHaveLength(2);
+    await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
+    expect((await send('stop')).status).toBe(200);
+    expect((await send('enroll')).status).toBe(409);
+    enabled = false;
+    expect((await send('erase')).status).toBe(200);
+    expect(worker.rows('SELECT * FROM installation_days')).toHaveLength(0);
+    enabled = true;
+    expect((await send('enroll')).status).toBe(200);
+    await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
+    const choose = async (kontour: 'off' | 'lite') => {
+      live.reconfigure({
+        defaultModel: 'fixture',
+        invokeModel: 'fixture',
+        structureModel: 'fixture',
+        telemetryTier: { kontour, operator: 'off' },
+      });
+      await live.refreshLiteConfirmations();
+    };
+    await choose('off');
+    await choose('lite');
+    expect((await (await send('status')).json()).data).toMatchObject({
+      active: false,
+      pending: 0,
+      enrolled: true,
+    });
+  } finally {
+    await live.shutdown();
+    worker.storage.db.close();
+    vi.useRealTimers();
   }
 });

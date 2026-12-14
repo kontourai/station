@@ -93,6 +93,7 @@ const RETRY_AFTER_MAX_MS = 60 * 60_000;
 type BufferedEvent = ProductTelemetryObservation;
 
 interface UsageTelemetryServiceOptions {
+  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   pluginTelemetry?: PluginTelemetryCatalogOptions;
   homeDir: string;
   appConfig: AppConfig;
@@ -316,6 +317,10 @@ export class UsageTelemetryService {
         channel: provenance?.channel,
         configuration: () => this.resolvedConfiguration(),
         operatorEndpoint: () => this.endpoint,
+        installationPreview:
+          env.CI || env.NODE_ENV === 'test'
+            ? undefined
+            : options.installationPreview,
         facts: options.dailyFacts,
         usage: options.dailyUsage,
         fetch: this.fetchImpl,
@@ -394,6 +399,9 @@ export class UsageTelemetryService {
             : this.author?.hasCurrentDisclosureReceipt,
       },
     );
+  }
+  get installationAnalytics() {
+    return this.publishers.installations;
   }
   async outbox(publisher?: TelemetryPublisherId) {
     await this.flushDropped();
@@ -975,12 +983,25 @@ export class UsageTelemetryService {
     const resolved = this.resolvedConfiguration();
     const pluginStatuses = await this.pluginPublishers?.status();
     const daily = this.publishers.local.dailySnapshot();
+    const installation = this.installationAnalytics?.status();
     return {
       ...resolved,
       /** This host takes a choice and its receipts in one request (`telemetryConsent`). */
       bundledConsent: true as const,
       publishers: {
         ...resolved.publishers,
+        ...(installation?.available || installation?.enrolled
+          ? {
+              kontour: {
+                ...resolved.publishers.kontour,
+                installationManagement: installation.active
+                  ? ('active' as const)
+                  : installation.enrolled
+                    ? ('paused' as const)
+                    : ('available' as const),
+              },
+            }
+          : {}),
         ...Object.fromEntries(
           Object.entries(pluginStatuses ?? {}).map(([id, state]) => [
             id,

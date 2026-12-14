@@ -125,7 +125,7 @@ test('insights renders the operator JSON as headline numbers and charts', async 
       'Daily usage reports',
       'First activity by week',
       'First activity by month',
-      'New-install reports per day',
+      'New telemetry histories per day',
       'Reported harnesses',
       'Version adoption',
       'Surfaces used',
@@ -654,12 +654,62 @@ test('insights tiles and period charts count the right flags on seeded pings', a
   expect(tile('Yesterday')).toBe('0');
   expect(tile('First activity this week')).toBe('2');
   expect(tile('First activity this month')).toBe('1');
-  expect(tile('New-install reports')).toBe('3');
-  expect(tile('New-install reports in window')).toBe('3');
+  expect(tile('New telemetry histories')).toBe('3');
+  expect(tile('New telemetry histories in window')).toBe('3');
   const endLabel = (title: string) =>
     [...document.querySelectorAll('.card')]
       .find((card) => card.querySelector('h2')?.textContent === title)
       ?.querySelector('svg text.end')?.textContent;
   expect(endLabel('First activity by week')).toBe('2');
   expect(endLabel('First activity by month')).toBe('1');
+});
+
+test('signed-in participation excludes internal traffic until selected and never joins anonymous reports', async () => {
+  const receiver = fakeReceiver();
+  onTestFinished(() => receiver.storage.db.close());
+  const env = testEnv(receiver, { INSTALLATION_ANALYTICS_ENABLED: 'true' });
+  const row = {
+    protocol: 'station-installation/v1',
+    code: 'a'.repeat(64),
+    eventId: crypto.randomUUID(),
+    day: '2026-11-03',
+    population: 'internal',
+    platform: 'darwin',
+    channel: 'nightly',
+    version: '1.2.3',
+    completed: 3,
+    failed: 2,
+    aborted: 1,
+    enrollment: true,
+  };
+  expect((await post(env, '/v1/installation/station', row)).status).toBe(202);
+  const { document, window } = await openPage(
+    env,
+    '/insights',
+    '/insights/insights.js',
+    OPERATOR_KEY,
+  );
+  const tiles = document.querySelector('#cohort-stats')!;
+  expect(tiles.querySelectorAll('.value')[1]?.textContent).toBe('0');
+  const choose = (id: string, v: string) => {
+    const el = document.querySelector<HTMLSelectElement>(`#${id}`)!;
+    el.value = v;
+    el.dispatchEvent(new window.Event('change'));
+  };
+  choose('population', 'internal');
+  expect(tiles.querySelectorAll('.value')[1]?.textContent).toBe('1');
+  expect(tiles.textContent).toContain('1 / 1');
+  choose('display', 'Table');
+  choose('measure', 'failed');
+  expect(
+    document.querySelector(
+      '#cohort-charts table tbody tr, #cohort-charts table tr:nth-child(2)',
+    )?.textContent,
+  ).toContain('2026-11-032');
+  expect(document.querySelector('#tiles .value')?.textContent).toBe('0');
+  expect(document.body.textContent).not.toContain(row.code);
+  const publicData = await call(env, '/v1/public/aggregates');
+  expect(await publicData.text()).not.toMatch(
+    /installations|enrolled|activated|internal/,
+  );
 });
