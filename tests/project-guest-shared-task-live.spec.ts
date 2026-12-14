@@ -195,7 +195,8 @@ async function reviewOffer(
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
     const pilotModel = process.env.STATION_GUEST_AGENT_PILOT_MODEL;
-    test.setTimeout(pilotModel === undefined ? 240_000 : 900_000);
+    // Include a real 30-second presence lease and the next 10-second sweep.
+    test.setTimeout((pilotModel === undefined ? 240_000 : 900_000) + 45_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
     let operatorCredential = '';
 

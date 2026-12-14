@@ -166,12 +166,18 @@ workspace's automatic room announcement.
    15 seconds and find the same label in the list. No draft text may appear.
 3. **Hide me** must close the Viewer's open list and remove the count.
    Escape must restore focus to the Commenter's trigger and preserve the draft.
-4. The Commenter shows the label again. Disabling the preview must clear both
-   controls within 15 seconds and leave the reply box editable.
+4. The Commenter shows the label again and loses network access with the tab
+   open. The online Viewer must receive a successful roster read that still
+   includes the label, then an empty roster for the same publication. The
+   open list and count must disappear while the Task remains available.
+5. Reconnecting must leave the Commenter hidden until they choose to appear
+   again. Disabling the preview must then clear both controls within 15 seconds
+   and leave the reply box editable.
 
 See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
 for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
-exercise expiry with a controlled clock. The live case ends presence explicitly.
+exercise expiry with a controlled clock. The live case uses the real host clock
+and Playwright’s offline mode on the Commenter’s browser only.
 
 ## Shared agent extension
 
