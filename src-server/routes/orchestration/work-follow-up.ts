@@ -7,8 +7,6 @@ import {
   workEdit,
 } from '../../services/projects/work-follow-up.js';
 
-export const WORK_MAP_PATH = '/api/pull-request-feedback/work-map';
-
 export function createWorkFollowUpRoutes(work: WorkFollowUp) {
   const app = new Hono();
   // Only digests survive the request. Each delta carries the entire current key set,

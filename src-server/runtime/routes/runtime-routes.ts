@@ -89,10 +89,7 @@ import { createSourceGrantApprovalRoutes } from '../../routes/operations/source-
 import { createSourceGrantExportRoutes } from '../../routes/operations/source-grant-export.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createTaskReviewCaptureRoutes } from '../../routes/orchestration/task-review-captures.js';
-import {
-  createWorkFollowUpRoutes,
-  WORK_MAP_PATH,
-} from '../../routes/orchestration/work-follow-up.js';
+import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
 import { createProjectMembershipRoutes } from '../../routes/projects/project-membership-routes.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
@@ -13087,7 +13084,10 @@ export function configureRuntimeRoutes(
       })
     : undefined;
   if (workFollowUp)
-    context.app.route(WORK_MAP_PATH, createWorkFollowUpRoutes(workFollowUp));
+    context.app.route(
+      '/api/pull-request-feedback/work-map',
+      createWorkFollowUpRoutes(workFollowUp),
+    );
   if (pullRequestFeedback)
     context.app.route(
       '/api/pull-request-feedback',

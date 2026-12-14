@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { WorkFollowUp } from '../../../services/projects/work-follow-up.js';
-import { createWorkFollowUpRoutes, WORK_MAP_PATH } from '../work-follow-up.js';
+import { createWorkFollowUpRoutes } from '../work-follow-up.js';
 
 async function data(response: Response) {
   expect(response.status).toBe(200);
@@ -73,7 +73,7 @@ const create = {
 };
 test('mounted Work map routes pass the Station startup guard', () => {
   const app = new Hono();
-  app.route(WORK_MAP_PATH, fixture().open());
+  app.route('/api/pull-request-feedback/work-map', fixture().open());
   assertRuntimeHttpRouteCoverage(app.routes);
 });
 
