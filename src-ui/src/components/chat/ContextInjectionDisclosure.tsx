@@ -3,6 +3,8 @@ import type {
   TurnProvenanceStationInstructions,
 } from '@kontourai/station-contracts/turn-provenance-context';
 import { useId, useState } from 'react';
+import { useNavigationOptional } from '../../contexts/NavigationContext';
+import { Button } from '../Button';
 import './ContextInjectionDisclosure.css';
 
 interface ContextBlock {
@@ -146,6 +148,7 @@ export function ContextInjectionDisclosure({
   contextInjection,
 }: ContextInjectionDisclosureProps) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigationOptional()?.navigate;
   const detailsId = useId();
   const blocks = contextBlocks(contextInjection);
 
@@ -183,6 +186,8 @@ export function ContextInjectionDisclosure({
       >
         <span>
           Added context · {count} {count === 1 ? 'item' : 'items'}
+          {contextInjection.memoryBrief && ' · Private memory'}
+          {contextInjection.knowledge && ' · Project sources'}
         </span>
         <span aria-hidden="true" className="context-injection__chevron">
           {open ? '⌄' : '›'}
@@ -216,6 +221,29 @@ export function ContextInjectionDisclosure({
               </div>
             ))}
           </dl>
+          {navigate &&
+            (contextInjection.memoryBrief || contextInjection.knowledge) && (
+              <div className="context-injection__actions">
+                {contextInjection.memoryBrief && (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => navigate('/settings', { view: 'knowledge' })}
+                  >
+                    Manage memories
+                  </Button>
+                )}
+                {contextInjection.knowledge && (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => navigate('/customize/knowledge')}
+                  >
+                    Search sources
+                  </Button>
+                )}
+              </div>
+            )}
           {/* Two caveats, and the second matters more: without it a reader
               takes "N blocks" for everything Station sent the model. The
               record covers only what Station composed for this turn — the

@@ -915,16 +915,26 @@ keep management controls unavailable until a successful refresh.
 ### Scoped recall
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
-`POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
-either `localRegistrationId` for direct file search or `indexedRegistrationId`
-for the agent index. Supply the root’s current registration ID. A changed
-or inaccessible selection returns 409 before the query is embedded. Setting
-both options returns 400. Pinned indexed search requires an embedding
-connection (503 if unavailable). It reports `index.mode` as `indexed` and
-sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
-provider, the preview also uses local search for unpinned queries. A local
-response includes `index.mode` set to `local`, `skippedRoots` and
-`scanLimitReached` in the index report. An empty selection searches no roots.
+`POST /api/knowledge/index/search` accepts a query and up to 100 distinct
+file root IDs in `rootIds` for a pinned search. Send matching registration
+IDs in the same order. A changed or inaccessible selection returns 409
+before embedding. Both options together, missing pairs or repeated roots
+return 400.
+
+| Registration option | Search |
+| --- | --- |
+| `localRegistrationId` as a string or array | Direct text with `index.mode` set to `local` |
+| `indexedRegistrationId` as a string | One strict index search with `mode` set to `indexed`. Returns 503 without a model |
+| `indexedRegistrationId` as an array, even for one source | Text plus model with `mode` set to `hybrid` when both rankings are used |
+
+Direct and hybrid searches accept up to 1,024 characters without metadata
+filters. A folder-only selection stays local. Hybrid search can return
+`local` with `index.emptyIndex`, `index.staleRoots` or
+`index.semanticUnavailable`. Check `skippedRoots`, `incompleteRoots`
+and `scanLimitReached` before treating an empty result as complete.
+Unpinned searches can combine Kit records with the index automatically.
+Without a model they use direct reads. An unpinned empty selection searches
+no roots.
 
 For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
 `POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
@@ -977,8 +987,11 @@ on the ordinary chat endpoint. Preserve the message key and the selection.
 A fresh foreground Normal chat turn can return
 `data.privateMemory: "pending-review"` after the provider accepts the message
 and Station verifies the pending proposal in the owner's queue. Only the
-host operator's explicit `Remember: topic = value` request in a direct chat
-qualifies. A replay omits the field. Review is still required.
+host operator's direct, single-line request qualifies. Supported
+[chat requests](../guides/knowledge.md#private-memory-preview) include
+`Remember: topic = value`, personal facts, preferences, routines and
+corrections to one current personal fact. A replay omits the field.
+Review is still required.
 
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
@@ -992,7 +1005,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   Each item has a `question`, plain-language `reasons`, the `proposed` claim, the
   `current` claim it conflicts with or replaces (or `null`), each with its source
   excerpt, a `status` of `pending` or `decided`, and the standing human
-  `decision`.
+  `decision`. Optional `canDraftSkill: true` marks a current approved
+  routine that was repeated after approval. Recheck the queue before export.
 - `POST /api/knowledge/memory/queue/:itemId/open` marks that the reviewer opened
   the item; its review time starts here.
 - `POST /api/knowledge/memory/queue/:itemId/decision` takes

@@ -22,6 +22,11 @@ import { TurnProvenanceCard } from '../components/chat/TurnProvenanceCard';
  * checkably distinct, both in text and in class.
  */
 
+const navigate = vi.fn();
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationOptional: () => ({ navigate }),
+}));
+
 const gap = { state: 'unavailable', reason: 'not-reported-by-engine' } as const;
 const stationGap = {
   state: 'unavailable',
@@ -1087,6 +1092,11 @@ describe('TurnProvenanceCard', () => {
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       expect(document.getElementById(detailsId!)).toBeTruthy();
       expect(screen.getAllByRole('term')).toHaveLength(9);
+      expect(summary.textContent).toContain('Private memory · Project sources');
+      fireEvent.click(screen.getByRole('button', { name: 'Manage memories' }));
+      expect(navigate).toHaveBeenCalledWith('/settings', { view: 'knowledge' });
+      fireEvent.click(screen.getByRole('button', { name: 'Search sources' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/knowledge');
       expect(screen.getByText('Project brief')).toBeTruthy();
       expect(screen.getByText('2 note titles, as background')).toBeTruthy();
       expect(screen.getByText('1 reviewed memory, as background')).toBeTruthy();

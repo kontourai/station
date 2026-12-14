@@ -55,22 +55,28 @@ own these paths.
 ## Scoped recall preview
 
 Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-Open **Customize → Knowledge**. If **Search sources** is empty, choose
+Open **Customize → Knowledge**. To add your first file source, choose
 **Connect a source** to open **Your knowledge**. Create the recommended
 store for personal notes or connect a folder you already use.
 
-Choose a personal or Project source under **Search sources**. Try a
-distinctive phrase from a record. **Text** reads
-current file records directly. With a search model, **Agent index** sends
-the query to that model and searches the same index used by the CLI and
-Knowledge tools. The results reflect your access. A particular agent can
-have narrower access.
+Start in **Search sources** with a name, a question or a ticket number.
+Station selects all searchable file sources when there are two to 100.
+Choose a single source to narrow the results. Switch to **Tasks** or
+**Chat messages** to carry your query into workspace search. These choices
+keep conversations and work items separate from your file results.
+
+**Text** reads current records directly. **Text + model** sends the query
+to the configured embedding model and combines current text with indexed
+matches. Live folders stay out of the index. If the model is unavailable
+or the index is empty, look for the text-only notice. The results reflect
+your access. A particular agent can have narrower access.
 
 Expand a match and choose **Source IDs** or **Copy citation**. An
 empty or outdated index can miss records. Try **Text** on a file store or
 run `./station knowledge reindex --root <id>`. After reconnecting a source,
-choose **Refresh** and select it again. The picker excludes conversations,
-author-private roots and older stores without registration IDs.
+choose **Refresh** and select it again. The file picker excludes conversation
+records, author-private roots and older stores without registration IDs.
+A changed selection clears the previous results.
 
 You can also search a file store directly from **Your knowledge** or an
 expanded Project knowledge store.
@@ -139,11 +145,16 @@ Skipped sources and a reached limit mean results are partial. Conversation histo
 records have separate access paths. Plain Markdown in an Obsidian vault
 does not automatically become a Kit record.
 
-With a search model, agents and the CLI use the index for indexed sources
-and read connected Markdown folders directly. A folder-only search stays local.
-A mixed search sends the query to the model and alternates matches from the
-two lists. A whole phrase or exact file ID puts the text match first. Filters
-and queries longer than 1,024 characters skip folders in mixed searches.
+With a search model, eligible unfiltered agent and CLI queries combine
+direct Kit matches with indexed matches. The two rankings vote once per
+record. Exact text IDs and aliases come first. Direct matches can use
+tags, word proximity and links within a source. Try “latest release”
+to favor newer updates among equally strong matches. The scan shares
+its record budget across sources, so narrow a partial search and try again.
+
+A folder-only search stays local. Mixed searches send the query to the
+model. Filters and queries longer than 1,024 characters skip direct reads.
+If only the index can search a source, text fallback cannot include it.
 Turning off the preview hides connected folders, keeps their registrations
 and restores the original tool scope and embedding requirement.
 See the [rollout and evidence plan](../plans/memory-and-sources.md).
@@ -180,6 +191,42 @@ same folder separately to a Project shares those notes with that Project.
 Each registration has its own audience and disconnect action. Disabling
 the preview blocks future folder reads. An open chat may retain its existing
 tools and previous results.
+
+### Copy one item from another system
+
+In **Settings → Your knowledge → Connect folder**, expand **Copy from
+GitHub, Notion or another source**. Pick a source and copy the example.
+Replace the reference and run it on the Station machine. The CLI creates
+a new folder in your home directory. If you choose `--out` instead,
+use a new folder outside any shared or connected directory.
+
+```sh
+station knowledge snapshot github OWNER/REPO/123
+```
+
+| Source | Reference | Environment on the CLI machine |
+| --- | --- | --- |
+| `github` | `OWNER/REPO/123` for the issue title and body | `GITHUB_TOKEN` for private issues |
+| `notion` | Page UUID, with or without hyphens | `NOTION_TOKEN` with access to the page |
+| `drive` | Google Doc ID for a plain text export | `GOOGLE_DRIVE_TOKEN` OAuth access token |
+| `confluence` | `CLOUD_ID/PAGE_ID` for Cloud page text | `CONFLUENCE_TOKEN` OAuth access token |
+| `linear` | Issue key or ID | `LINEAR_API_KEY` personal key |
+| `qdrant` | `COLLECTION/POINT_ID` for the point’s `payload.text` | `STATION_SNAPSHOT_QDRANT_URL`, optional `QDRANT_API_KEY` |
+| `mcp` | One resource URI without credentials, query or fragment | `STATION_SNAPSHOT_MCP_URL`, optional `STATION_SNAPSHOT_MCP_TOKEN` |
+| `json` | Path to a UTF-8 file such as `{"title":"Handbook","text":"Doors open at nine."}` | No token |
+
+Use a trusted HTTPS endpoint or local loopback for Qdrant and MCP.
+MCP requires Streamable HTTP with JSON responses, protocol 2025-06-18
+and one text result for the exact URI. The CLI reads the resource without
+calling tools. It refuses redirects, responses above 1 MiB and copies
+above 64 KiB including the source label and timestamp. Comments,
+attachments, rich embeds and other pages are outside this copy.
+
+Review the text file for sensitive information. Choose the printed folder,
+check it and **Connect read only**. The command never registers a source.
+The local copy remains after disconnect or loss of upstream access.
+To refresh it, make a fresh copy in a new directory, review it and
+replace the connection. Delete old files yourself when appropriate.
 
 ## Two layers: store vs. index
 
@@ -388,7 +435,9 @@ Open **Review** and choose **Remember** or **Don’t save**. Station uses
 your words as evidence and creates your private store on the first draft.
 
 In a **Normal** direct chat on your personal Station, you can also send
-one line like `Remember: Writing style = I prefer short answers.` Station
+one line such as `Remember that my timezone is UTC.`, `Remember I prefer
+short answers.` or `Remember to run tests before committing.` You can
+also use `Remember: Writing style = I prefer short answers.` Station
 sends the message to the agent as usual. After the agent accepts the turn,
 Station can queue your exact words for review. When **Ready for review**
 appears, choose **Review** or open **Your saved memories** later. Choose
@@ -396,8 +445,21 @@ appears, choose **Review** or open **Your saved memories** later. Choose
 
 This works for a fresh message typed by the host operator. It skips Project,
 Task, delegated and Standing Agent work, quoted text, messages with recognized
-credentials and topics already on file. The preview does not scan chat
-history or schedule background extraction.
+credentials and duplicate facts. The preview does not scan chat history
+or schedule background extraction.
+
+Say `Actually, my timezone is CET.` to propose a correction to one current
+personal fact. If the topic is missing or ambiguous, use **Correct** in
+Settings. Repeating an approved routine in a fresh message can offer
+**Draft skill** in **Your saved memories**. Review the name and instructions
+before choosing **Download SKILL.md**. The file is a separate copy.
+Downloading it neither installs the skill nor shares it with other people.
+
+On an answer with a recorded context receipt, expand **Added context**.
+**Manage memories** opens your current settings. **Search sources** opens
+Knowledge. The receipt describes the material Station supplied on that
+turn. Search shows what you can access now. Neither proves which passage
+influenced the answer.
 
 To replace something, search for it and choose **Correct**. Edit the
 statement, send it for review, then compare the two versions. **Keep
@@ -514,6 +576,32 @@ Known limits:
   `/memory-marker`; [flow-agents#1611](https://github.com/kontourai/flow-agents/issues/1611)),
   and Station takes the brief's markers from `/memory-marker`. It still decodes
   envelopes, compiles the brief and matches recall with its own code.
+
+### Compare retrieval on synthetic notes
+
+Run `node --import tsx scripts/knowledge-retrieval-bench.ts` from a development
+checkout. It creates a temporary home, reads the [same questions and notes](../../scripts/fixtures/knowledge-retrieval.json)
+through a real folder registration, and checks each returned citation against
+the record. To compare with KiroCrew, use its Python environment with an
+isolated home and pass the resulting JSON to the same scorer.
+
+```sh
+work=$(mktemp -d)
+HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py > "$work/kiro.json"
+node --import tsx scripts/knowledge-retrieval-bench.ts "$work/kiro.json"
+```
+
+Pass `--holdout` as the first argument to both scripts for a second set
+of notes and questions, including non-English text, similar identifiers
+and unanswerable questions that share words with the notes.
+
+The [scorer](../../scripts/knowledge-retrieval-bench.ts) reports which
+questions found the right note first or in the top five, which excerpts
+contain the expected evidence, and how often an unanswerable question got
+results. Latency includes Station’s live folder checks. The
+[KiroCrew adapter](../../scripts/knowledge-retrieval-kiro.py) searches an
+already populated temporary database. Neither run measures model answers,
+access isolation, review effort or performance on your library.
 
 ### Measuring whether review is worth it
 
@@ -747,7 +835,8 @@ The following rules apply to indexed hits.
 - An excerpt is returned only while the re-read record's body still contains it
   as a chunk. A title or category edit keeps the hit; a body edit that removes
   the indexed text withholds it. Withheld records are counted in
-  `index.staleRecords`, and the CLI warns about them. Reindex to search them again.
+  `index.staleRecords`, and the CLI warns about them. Reindex for current
+  semantic matches. Live text results can include the edited version.
 - With Scoped recall on, Station excludes retired and expired records from
   indexed results too. With the preview off, an indexed excerpt can still
   match an unchanged record after retirement or expiry. Open the source
@@ -1215,15 +1304,12 @@ you want the exact wording behind an excerpt, follow its source link — every e
 back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, backed by
 `POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
 
-**The no-embedding-connection state.** Search embeds your query text before it can match anything,
-so it needs an embedding-capable provider configured (the same requirement
-`./station knowledge reindex`/`migrate` already have, described earlier in this guide). If none is
-configured, Ask shows an honest "No embedding model configured" state with a direct link to
-`Customize → Providers` — never a silent empty-results screen. Once you configure one, existing
-records still need an index before they are searchable. Run
-`./station knowledge reindex` after capturing, compiling, or editing records.
-The current route composition has no record-change subscriber that automatically
-updates this index.
+**Search without a model.** [Scoped recall](#scoped-recall-preview) can
+return direct matches from eligible file sources. With the preview off and no
+embedding connection, Ask shows “No embedding model configured” and links to
+**Customize → Providers**. For semantic matches, run
+`./station knowledge reindex` after capturing, compiling or editing records.
+The index does not rebuild automatically.
 
 ## Where Knowledge Kit comes from
 

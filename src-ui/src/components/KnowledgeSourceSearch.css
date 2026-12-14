@@ -17,6 +17,7 @@
 .knowledge-source-search summary {
   min-height: 44px;
 }
+.knowledge-source-search__source,
 .knowledge-source-search .disclosure-toggle {
   font-size: var(--st-body);
   color: var(--k-text-muted);
@@ -43,7 +44,7 @@
   gap: var(--k-space-2);
 }
 .knowledge-source-picker > .select {
-  flex: 1 1 6rem;
+  flex: 1 1 5rem;
   min-width: 0;
   max-width: 100%;
 }
@@ -64,6 +65,12 @@
 .knowledge-source-picker .knowledge-source-search > .select {
   flex-basis: auto;
   max-width: 100%;
+}
+@supports (field-sizing: content) {
+  .knowledge-source-picker .knowledge-source-search > .select select {
+    field-sizing: content;
+    width: auto;
+  }
 }
 .knowledge-source-picker .knowledge-source-search > search {
   flex: 2 1 18rem;

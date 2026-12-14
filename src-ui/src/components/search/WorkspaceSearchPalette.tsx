@@ -35,6 +35,7 @@ export default function WorkspaceSearchPalette({
   onCommands,
   projectId: initialProject,
   initialFilter = 'All',
+  returnFocusTarget,
   find,
 }: {
   query: string;
@@ -45,6 +46,7 @@ export default function WorkspaceSearchPalette({
   /** The Project slug to scope Tasks and messages to. */
   projectId?: string;
   initialFilter?: FindFilter;
+  returnFocusTarget?: HTMLElement;
   find?: GlobalFindShell;
 }) {
   const [projectId, setProjectId] = useState(initialProject);
@@ -284,15 +286,25 @@ export default function WorkspaceSearchPalette({
       />
     );
   if (inspector) return inspector;
+  const scopeLabel =
+    initialFilter === 'Tasks'
+      ? 'Search Tasks'
+      : initialFilter === 'Messages'
+        ? 'Search chat messages'
+        : undefined;
   return (
     <Dialog
-      title={projectId ? 'Search Project' : 'Search this Station'}
+      title={
+        projectId ? 'Search Project' : (scopeLabel ?? 'Search this Station')
+      }
+      returnFocusTarget={returnFocusTarget}
+      panelClassName="workspace-search"
       initialFocusRef={inputRef}
       initialFocusPolicy="always"
       closeLabel="Close search"
       onClose={onClose}
       size="lg"
-      subtitle={initialFilter === 'Messages' ? undefined : 'Tasks and messages'}
+      subtitle={initialFilter === 'All' ? 'Tasks and messages' : undefined}
       footer={
         onCommands && (
           <Button
@@ -309,16 +321,15 @@ export default function WorkspaceSearchPalette({
     >
       <input
         ref={inputRef}
+        className="global-find__field"
         type="text"
         aria-label={
           projectId
             ? "Search this Project's work"
-            : "Search this Station's work"
+            : (scopeLabel ?? "Search this Station's work")
         }
         placeholder={
-          initialFilter === 'Messages'
-            ? 'Search messages…'
-            : 'Search tasks and messages…'
+          scopeLabel ? `${scopeLabel}…` : 'Search tasks and messages…'
         }
         value={query}
         role="combobox"
@@ -331,32 +342,40 @@ export default function WorkspaceSearchPalette({
         }
         onChange={(event) => changeQuery(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (isComposingKeyEvent(event)) return;
+          if (
+            rows.length &&
+            (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+          ) {
             event.preventDefault();
-            setActive((value) =>
-              rows.length
-                ? (value + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
-                  rows.length
-                : 0,
-            );
+            const next =
+              (active + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
+              rows.length;
+            setActive(next);
+            document
+              .getElementById(`workspace-result-${next}`)
+              ?.scrollIntoView?.({ block: 'nearest' });
           }
-          if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
+          if (event.key === 'Enter') {
             event.preventDefault();
             const row = rows[Math.min(active, rows.length - 1)];
             if (row) void activate(row.openIntent);
           }
         }}
       />
+      {query.trim().length === 1 && (
+        <p role="status">Enter at least 2 characters.</p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {!scope?.isCurrent() ? (
         <ErrorState
           title="Search unavailable"
           description="Sign in to this Station to search its work."
         />
-      ) : search.isError ? (
+      ) : ready && search.isError ? (
         <ErrorState
           title="Search unavailable"
-          description="Couldn't search this Station. Update Station or reconnect, then try again."
+          action={<Button onClick={() => void search.refetch()}>Retry</Button>}
         />
       ) : search.isFetching || opening ? (
         <SkeletonBlock
@@ -365,12 +384,14 @@ export default function WorkspaceSearchPalette({
         />
       ) : null}
       {ready &&
-        search.data?.sources.map((source) => (
-          <p role="status" key={source.providerId}>
-            {sourceLabel(source.providerId)}: {source.state}
-            {source.state === 'partial' ? ' (first results only)' : ''}
-          </p>
-        ))}
+        search.data?.sources
+          .filter((source) => !scopeLabel || source.state !== 'available')
+          .map((source) => (
+            <p role="status" key={source.providerId}>
+              {sourceLabel(source.providerId)}: {source.state}
+              {source.state === 'partial' ? ' (first results only)' : ''}
+            </p>
+          ))}
       {ready &&
         !search.isFetching &&
         rows.length === 0 &&
@@ -388,12 +409,14 @@ export default function WorkspaceSearchPalette({
         )}
       <div
         id="workspace-search-results"
+        className="command-palette__results global-find__results"
         role="listbox"
         aria-label="Workspace search results"
       >
         {rows.map((row, index) => (
           <Button
-            variant="secondary"
+            variant="ghost"
+            className="command-palette__option"
             tabIndex={-1}
             role="option"
             aria-selected={index === Math.min(active, rows.length - 1)}
@@ -402,12 +425,29 @@ export default function WorkspaceSearchPalette({
             disabled={opening}
             onClick={() => void activate(row.openIntent)}
           >
-            {row.title} · {sourceLabel(row.providerId)}
-            {row.scope?.projectId ? ` · Project ${row.scope.projectId}` : ''}
-            {row.snippet && <span>{row.snippet}</span>}
-            {row.currentness.state !== 'current' && (
-              <span>{row.currentness.state}</span>
-            )}
+            <span className="command-palette__option-label">
+              <strong>{row.title}</strong>
+              {!scopeLabel && (
+                <small className="global-find__context">
+                  {sourceLabel(row.providerId)}
+                </small>
+              )}
+              {row.scope?.projectId && (
+                <small className="global-find__context">
+                  Project {row.scope.projectId}
+                </small>
+              )}
+              {row.currentness.state !== 'current' && (
+                <small className="global-find__context">
+                  {row.currentness.state}
+                </small>
+              )}
+              {row.snippet && (
+                <span className="command-palette__option-detail">
+                  {row.snippet}
+                </span>
+              )}
+            </span>
           </Button>
         ))}
       </div>

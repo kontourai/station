@@ -6,6 +6,8 @@
 
 .context-injection__summary {
   display: inline-flex;
+  min-height: 44px;
+  text-align: start;
   align-items: center;
   gap: var(--k-space-2);
   padding: 2px var(--k-space-1);
@@ -63,6 +65,12 @@
   margin: 0;
   color: var(--k-text);
   word-break: break-word;
+}
+
+.context-injection__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
 }
 
 .context-injection__size {

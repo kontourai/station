@@ -16,8 +16,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import WorkspaceSearchPalette, {
   type GlobalFindShell,
 } from '../components/search/WorkspaceSearchPalette';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import {
+  KnowledgeSearchPanel,
+  useKnowledgeSources,
+} from '../views/KnowledgeSearchPanel';
 
 let active: { apiBase: string; authorityKey: string; isCurrent: () => boolean };
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -917,3 +922,125 @@ test('Linked pull requests preview off: a pull request number does not match a c
     ).toBeNull(),
   );
 });
+
+function KnowledgeSearch() {
+  const sources = useKnowledgeSources(active);
+  return sources && <KnowledgeSearchPanel sources={sources} indexReady />;
+}
+
+test.each([
+  ['Tasks', 'task'],
+  ['Chat messages', 'message'],
+] as const)(
+  'Knowledge carries the typed query only to %s on submit',
+  async (label, kind) => {
+    const paths: string[] = [];
+    const searches: unknown[] = [];
+    const fetch = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname;
+        paths.push(path);
+        if (path === '/api/knowledge/roots')
+          return reply(
+            kind === 'task'
+              ? []
+              : [
+                  {
+                    id: 'root:personal',
+                    registrationId: 'home',
+                    scope: { kind: 'personal' },
+                    displayName: 'Personal',
+                    adapterId: 'kit-default-store',
+                    storeRoot: '/personal',
+                    createdAt: '2026-01-01T00:00:00Z',
+                  },
+                ],
+          );
+        const body = JSON.parse(String(init?.body));
+        if (path === '/api/search') {
+          searches.push(body);
+          const row = result(kind);
+          return reply({
+            version: UNIFIED_SEARCH_V1,
+            state: 'complete',
+            results: [row],
+            sources: [
+              {
+                providerId: row.providerId,
+                owner: row.owner,
+                state: 'available',
+              },
+            ],
+          });
+        }
+        if (path.endsWith('/resolve-open'))
+          return reply({
+            state: 'resolved',
+            target: { kind: 'task', taskId: 'task-a', projectId: 'alpha' },
+          });
+        throw new Error(`Unexpected route ${path}`);
+      },
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    const panel = () => (
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <KnowledgeSearch />
+        </NavigationProvider>
+      </QueryClientProvider>
+    );
+    const view = render(panel());
+    const start = await screen.findByRole('searchbox', {
+      name: kind === 'task' ? 'Search chat messages' : 'Search this source',
+    });
+    if (kind === 'task')
+      expect(
+        screen.getByRole('link', { name: 'Connect a source' }),
+      ).toBeTruthy();
+    fireEvent.change(start, { target: { value: 'cobalt' } });
+    fireEvent.change(screen.getByLabelText('Knowledge source'), {
+      target: {
+        value: screen
+          .getByRole('option', { name: label })
+          .getAttribute('value'),
+      },
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(paths).toEqual(['/api/knowledge/roots']);
+    const input = screen.getByRole('searchbox');
+    expect(input).toHaveProperty('value', 'cobalt');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const options = await screen.findByRole('listbox');
+    const row = await within(options).findByRole('option');
+    expect(searches).toEqual([
+      {
+        version: UNIFIED_SEARCH_V1,
+        query: 'cobalt',
+        filters: { kinds: [kind] },
+      },
+    ]);
+    if (kind === 'task') {
+      expect(screen.getByRole('dialog', { name: 'Search Tasks' })).toBeTruthy();
+      fireEvent.click(row);
+      await waitFor(() =>
+        expect(window.location.pathname).toBe('/tasks/task-a'),
+      );
+      expect(paths).toEqual([
+        '/api/knowledge/roots',
+        '/api/search',
+        '/api/search/resolve-open',
+      ]);
+    } else {
+      expect(row.textContent).toContain('Agent response');
+      active = scope('epoch-b');
+      view.rerender(panel());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByRole('searchbox')).toHaveProperty('value', '');
+      expect(searches).toHaveLength(1);
+    }
+  },
+);

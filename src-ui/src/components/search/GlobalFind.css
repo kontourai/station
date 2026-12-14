@@ -1,4 +1,4 @@
-.global-find .station-dialog__body {
+:is(.global-find, .workspace-search) .station-dialog__body {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
@@ -79,4 +79,21 @@
 
 .global-find__filters button {
   min-height: 44px;
+}
+
+.workspace-search .command-palette__option {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--k-space-2);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--k-text);
+}
+.workspace-search .command-palette__option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--k-focus) 12%, var(--k-panel));
+}
+.workspace-search .command-palette__option-detail {
+  color: var(--k-text-muted);
+  white-space: normal;
 }

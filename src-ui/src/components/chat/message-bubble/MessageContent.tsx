@@ -6,6 +6,8 @@ import {
   translateChatError,
   translateProjectedRuntimeError,
 } from '../../../utils/chatErrorTranslation';
+import { LazyBoundary } from '../../LazyBoundary';
+import { SkeletonBlock } from '../../state';
 import { ApprovalsHeldContext } from '../approvalsHeld';
 import { useBrowserActivityScope } from '../BrowserActivityContext';
 import {
@@ -17,7 +19,6 @@ import { FilePartPreview } from '../FilePartPreview';
 import { InputRequestRecordRow } from '../InputRequestRecordRow';
 import { LazyMarkdown } from '../LazyMarkdown';
 import { LoadFullContent } from '../LoadFullContent';
-import { PublishedHtmlReply } from '../PublishedHtmlReply';
 import { ReasoningSection } from '../ReasoningSection';
 import {
   SubagentCardsForCalls,
@@ -45,6 +46,11 @@ import {
 import { UIBlockRenderer } from '../UIBlockRenderer';
 import { uiBlockIdentity } from '../ui-block-identity';
 import { blockHasVisibleContent } from './visibleContent';
+
+const loadVisualReply = () =>
+  import('../PublishedHtmlReply').then(({ PublishedHtmlReply }) => ({
+    default: PublishedHtmlReply,
+  }));
 
 type MessageContentPart = NonNullable<ChatMessage['contentParts']>[number];
 
@@ -254,7 +260,14 @@ export function TranscriptParts({
         {blocks.map((block) => {
           if (block.type === 'html-reply')
             return (
-              <PublishedHtmlReply key={block.key} reference={block.reference} />
+              <LazyBoundary
+                key={block.key}
+                load={loadVisualReply}
+                componentProps={{ reference: block.reference }}
+                shareAcrossMounts
+                pending={<SkeletonBlock label="Loading visual reply" />}
+                surface={{ id: 'visual-reply', label: 'visual reply' }}
+              />
             );
           if (block.type === 'subagent')
             return (

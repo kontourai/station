@@ -127,6 +127,26 @@ test('a bounded scan omits hidden, ignored, linked, oversized and invalid notes 
   await expect(provider.adapterFor(root.id)).rejects.toThrow(/unavailable/);
 });
 
+test('a live batch stops at the byte budget and picks up edits on the next scan', async () => {
+  const { path, provider, root } = await createTempVault();
+  const full = 'x'.repeat(64 * 1024);
+  for (let i = 0; i < 129; i++) writeFileSync(join(path, `note-${i}.md`), full);
+  const adapter = await provider.adapterFor(root.id);
+  const first = await adapter.readRecordBatch!(1000);
+  expect(first.hasMore).toBe(true);
+  expect(first.records).toHaveLength(128);
+  expect(new Set(first.records.map((record) => record.id)).size).toBe(128);
+
+  for (const record of first.records)
+    writeFileSync(join(path, record.title), record.title);
+  const updated = await adapter.readRecordBatch!(1000);
+  expect(updated.hasMore).toBe(false);
+  expect(updated.records).toHaveLength(129);
+  expect(updated.records.slice(0, 128).map((record) => record.body)).toEqual(
+    first.records.map((record) => record.title),
+  );
+});
+
 test('validation requires a real notes folder outside Station data', async () => {
   const { home, parent, path, provider } = await createTempVault();
   const check = (target: string) =>

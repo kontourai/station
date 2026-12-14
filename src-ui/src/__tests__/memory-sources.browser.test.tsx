@@ -28,7 +28,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
       <QueryClientProvider client={client}>
         <main className="page page--full">
           <div style={{maxWidth:840}}><NavigationProvider><SearchPanel /></NavigationProvider></div>
-          <div style={{maxWidth:350}}>
+          <div id="agent" style={{maxWidth:350}}>
             <StandingAgentInspector scope={scope} agent={agent} peers={[]} onDirty={()=>{}} onDelete={()=>{}} />
           </div>
         </main>
@@ -106,27 +106,80 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
       (window as unknown as { refresh(): Promise<void> }).refresh(),
     );
     await setup.waitFor({ state: 'hidden' });
-    const add = page.getByRole('button', { name: 'Add note' });
+    const add = page
+      .locator('#agent')
+      .getByRole('button', { name: 'Add note' });
     const search = page.getByRole('searchbox');
     const personalAdd = page
-      .getByRole('search', { name: 'Search this source' })
+      .getByRole('region', { name: 'Search sources' })
       .getByRole('button', { name: 'Add note' });
-    await page.getByLabel('Search method').selectOption('indexed');
+    const picker = page.getByLabel('Knowledge source');
+    const methodPicker = page.getByLabel('Search method');
+    expect(await picker.locator('option:checked').textContent()).toBe(
+      'All sources (2)',
+    );
+    expect(await methodPicker.inputValue()).toBe('local');
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      await personalAdd.click({ trial: true });
-      const action = (await personalAdd.boundingBox())!;
-      expect(action.y).toBe((await search.boundingBox())!.y);
-      expect(action.height).toBeGreaterThanOrEqual(44);
-      expect(action.x + action.width).toBeLessThanOrEqual(width);
+      for (const scale of ['0.9', '1.25', '1']) {
+        await page.evaluate((scale) => {
+          document.documentElement.dataset.density =
+            scale === '1' ? 'comfortable' : 'compact';
+          document.documentElement.style.setProperty('--st-font-scale', scale);
+        }, scale);
+        await personalAdd.click({ trial: true });
+        const action = (await personalAdd.boundingBox())!;
+        expect(action.y).toBe((await search.boundingBox())!.y);
+        expect(action.height).toBeGreaterThanOrEqual(44);
+        expect(action.x + action.width).toBeLessThanOrEqual(width);
+        expect((await picker.boundingBox())!.y).toBe(
+          (await methodPicker.boundingBox())!.y,
+        );
+        if (width <= 390) {
+          expect(
+            await search.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+          const available = await picker.evaluate((el) => {
+            const style = getComputedStyle(el);
+            const canvas = document.createElement('canvas').getContext('2d')!;
+            canvas.font = style.font;
+            return (
+              el.clientWidth -
+              parseFloat(style.paddingLeft) -
+              parseFloat(style.paddingRight) -
+              canvas.measureText(
+                (el as HTMLSelectElement).selectedOptions[0].text,
+              ).width
+            );
+          });
+          expect(available).toBeGreaterThanOrEqual(0);
+        }
+      }
     }
-    await page.getByLabel('Knowledge source').selectOption({
+    await picker.selectOption({ label: 'Personal' });
+    await methodPicker.selectOption('hybrid');
+    await page.getByText('Your query goes to the search model.').waitFor();
+    await picker.selectOption({
       label: 'atlas · Release notes and rollout checklists',
     });
     await personalAdd.waitFor({ state: 'hidden' });
+    await picker.selectOption({ label: 'All sources (2)' });
+    expect(await methodPicker.inputValue()).toBe('local');
     await search.fill('atlas-1187');
+    const submitted = page.waitForRequest('**/api/knowledge/index/search');
     await search.press('Enter');
+    expect((await submitted).postDataJSON()).toEqual({
+      query: 'atlas-1187',
+      rootIds: [rootId, 'root:personal'],
+      localRegistrationId: ['project-revision', 'personal-revision'],
+      topK: 10,
+    });
     await page.getByText('Deployment checklist').click();
+    expect(await page.locator('summary').textContent()).toContain(
+      'atlas · Release notes and rollout checklists',
+    );
     const sourceIds = page.getByRole('button', { name: 'Source IDs' });
     expect(await page.getByText('rollback-steps').count()).toBe(0);
     await sourceIds.click();
@@ -166,6 +219,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
         if (width === 1440) expect(source.y).toBe(input.y);
         for (const item of [
           add,
+          personalAdd,
           note,
           page.getByRole('button', { name: 'Remove memory note 1' }),
           search,
