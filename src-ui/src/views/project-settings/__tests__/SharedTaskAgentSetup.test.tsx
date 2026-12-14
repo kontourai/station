@@ -436,7 +436,11 @@ test('a reviewed change saves only the selected shared models and preserves the 
   expect(saveModels()).toHaveProperty('disabled', true);
   fireEvent.click(other);
   const button = saveModels();
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close shared models' });
+  expect(close()).not.toBeNull();
   fireEvent.click(button);
+  expect(close()).toBeNull();
   fireEvent.click(button);
   await screen.findByText('Saved');
   expect(writes).toEqual([expectedChange(['other'])]);
@@ -506,6 +510,7 @@ test('a missing connection never substitutes another and offline turn-off requir
   fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
   const prompt = await screen.findByRole('alertdialog', {
     name: 'Turn off shared requests?',
+    description: `New and waiting requests for ${saved.name} will stop. Work in progress may continue.`,
   });
   fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
   expect(writes).toEqual([]);
