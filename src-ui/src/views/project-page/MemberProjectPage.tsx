@@ -13,6 +13,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
+import { MemberProjectLessons } from '../learning-review/PublishedLessons';
 import { AccessSection } from '../project-settings/AccessSection';
 import { ProjectAgentsPanel } from '../project-settings/ProjectAgentsPanel';
 import { ProjectNavigation, useProjectDestination } from './ProjectNavigation';
@@ -300,6 +301,19 @@ function SharedWorkDetails({
           <p role="status">This shared item is no longer published.</p>
         )}
       </section>
+      {canDisplaySharedDetails && (
+        <MemberProjectLessons
+          key={JSON.stringify([
+            requestScope.apiBase,
+            requestScope.authorityKey,
+            project.id,
+            sharedTask.shareId,
+          ])}
+          slug={project.slug}
+          projectId={project.id}
+          authority={requestScope}
+        />
+      )}
       <section aria-label="Shared history">
         <h4>History</h4>
         <SharedTaskHistoryList

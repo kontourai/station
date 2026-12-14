@@ -381,7 +381,7 @@ The WhoIs exception applies to these exact surfaces:
 - Any method on `/api/account-auth` and its descendants.
 - `POST` to `/.well-known/station/v1/pairing/access-request` and `/.well-known/station/v1/pairing/exchange`.
 - Any method on `/api/projects/:slug/access` and its descendants.
-- `GET` or `HEAD` on `/api/projects`, `/api/projects/:slug`, and the Project's `room` and `shared-work` paths and descendants.
+- `GET` or `HEAD` on `/api/projects`, `/api/projects/:slug`, the Project's `room` and `shared-work` paths and descendants, and `/api/projects/:slug/learning/published/lessons`.
 - `GET` or `HEAD` on `/api/tasks/:id/children`, `/api/tasks/:id/work-chats`, and `/api/tasks/:id/work-chats/:chatId`; `PUT` on `/api/tasks/:id/parent`; `POST` on the children and work-chats paths; and `DELETE` on the work-chats path.
 
 Other leaves retain their existing ingress-agreement behavior. This exception
@@ -544,7 +544,9 @@ The collaborator profile admits account controls, the person's own personal
 access tokens (`GET`/`POST /api/access/tokens`, `DELETE
 /api/access/tokens/:tokenId`), membership-filtered Project
 catalogue/detail reads, and bounded reads of explicitly published shared Tasks:
-the shared-work list, history, document and publication receipt. Sending a
+the shared-work list, history, document and publication receipt. The separate
+`GET /api/projects/:slug/learning/published/lessons` read admits reviewed
+lessons for an authorized person. Personal access tokens cannot read them. Sending a
 human reply uses the separately authorized Task room message route. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
 admits those specific paths; the
 [shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
@@ -731,11 +733,22 @@ participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
 
 Project memory and engine transcripts stay private when you share a Task.
-[Learning review](knowledge.md#reviewed-learning-lifecycle) is available only
-to the Station operator. Activating a lesson grants no access. A future Task
-brief can include the edited instructions only with access to both the Project
-and the source. Retiring the lesson stops future inclusion and leaves earlier
-deliveries in place.
+With [Learning lifecycle review](knowledge.md#reviewed-learning-lifecycle)
+enabled, the operator can select **Publish to Project members on activation**
+for a standing Task lesson. After review and approval, **Publish to Project
+members** makes the edited title and instructions available to members with
+view access to both this Project and the source Task. Open a shared item to
+read **Project lessons**. A job title, organization affiliation, Agent identity
+or access to a different Project grants no access.
+
+Unsharing the source Task or revoking membership withholds the lesson on the
+next read and from future member briefs. Sharing it again can restore access
+to a still-active lesson. To withdraw the lesson itself, the operator chooses
+**retire** in Project Sources and records a reason. An open reader rechecks
+on focus and every 30 seconds while visible. Earlier briefs, answers and
+copies already delivered can remain. Publishing creates no search entry or
+notification. **Promote** writes a separate Knowledge record with its own
+access and retention rules.
 
 **Create invitation** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the
