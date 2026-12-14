@@ -615,9 +615,16 @@
   display: grid;
   gap: 0.28rem;
 }
-.mn-option .mn-switch {
+.mn-live-capture .mn-switch {
   flex-direction: row-reverse;
   justify-content: space-between;
+}
+.mn-live-capture > .mn-heading .mn-switch {
+  width: min(12rem, 100%);
+  min-height: 1.5rem;
+}
+.mn-connection {
+  flex: 1 1 16rem;
 }
 .mn-privacy {
   border-top: 1px solid var(--mn-line);
@@ -838,6 +845,13 @@
   margin-bottom: 0.5rem;
 }
 @container capture (max-width: 690px) {
+  .mn-live-capture > .mn-heading .mn-switch {
+    width: 100%;
+  }
+  .mn-connection {
+    order: 1;
+    flex-basis: 100%;
+  }
   .mn-workspace,
   .mn-options {
     grid-template-columns: 1fr;
