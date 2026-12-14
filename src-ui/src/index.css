@@ -5768,18 +5768,20 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
      compact component classes without an !important override. */
-  :is(
-    input:not([type]),
-    input[type="text"],
-    input[type="search"],
-    input[type="email"],
-    input[type="password"],
-    input[type="url"],
-    input[type="tel"],
-    input[type="number"],
-    textarea:not([readonly]),
-    select:not([multiple])
-  ) {
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 

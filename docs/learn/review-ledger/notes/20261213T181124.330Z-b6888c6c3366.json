@@ -1,0 +1,17 @@
+{
+  "revision": "3f4fcafa1f11f01565ff4f0f47215351af5475b6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The composer now distinguishes known draft refusals from unexpected commit failures. The existing Station failure translator handles the curated messages. Composer ownership, upload scheduling and module boundaries remain unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the file refusal and notice paths. Unsupported types still receive the existing refusal chip. A separate failure committing the draft now produces a safe notice and returns before staging. The composer layout and send rules are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"An oversized capture description still refuses the entire intake without truncating the saved draft or staging an image. The typed draft refusal preserves that explanation. The image-only intake test verifies the actual receiving chat.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The two curated refusals are local chat draft checks. Unexpected commit exceptions no longer flow to the attachment notice. The SDK contract, request scope and transport failures are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A rejected composer commit returns zero added files before upload. The change does not alter attachment IDs, staged references or Skill role mapping on successful intake.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed attachment intake and the draft limit check. A failed commit produces an actionable notice without exposing diagnostics. Existing limits, upload retry, draft retention and explicit send behavior remain unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

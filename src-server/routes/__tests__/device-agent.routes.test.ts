@@ -78,6 +78,7 @@ function harness(
     taskCapture?: 'unbound' | 'mismatch';
     projectRoot?: string;
     operatorDevice?: boolean;
+    agentActions?: boolean;
     /** #4769: what the route reads for the calling session's network. */
     networkRestricted?: (sessionId: string) => boolean;
     consentService?: DeviceToolchainService;
@@ -313,6 +314,7 @@ function harness(
   );
   const automation = new DeviceAutomation({
     artifacts,
+    agentActionsEnabled: () => options.agentActions === true,
     installApp,
     projectRoot: () => options.projectRoot,
     host,
@@ -974,6 +976,126 @@ test.each(['token', 'opt-in'] as const)(
     expect(after.data.reveals).toEqual([]);
   },
 );
+
+test.each([true, false])(
+  'device tap geometry follows accepted input only when preview enabled=%s',
+  async (agentActions) => {
+    const h = harness('sdk-in-process', { agentActions });
+    const id = await h.open();
+    const entry = h.surfaces.get(h.sessions.get(id)!.surfaceId)!;
+    const input = () =>
+      h.run('device_input', {
+        deviceSessionId: id,
+        events: [
+          {
+            kind: 'pointer',
+            type: 'down',
+            x: 25,
+            y: 100,
+            pointerType: 'touch',
+          },
+          { kind: 'pointer', type: 'up', x: 25, y: 100, pointerType: 'touch' },
+        ],
+      });
+    expect(parsed(await input())).toMatchObject({ ok: true, accepted: 2 });
+    const actions = () =>
+      entry.hub.state(undefined, () => true).agentActions!.events;
+    expect(actions()).toEqual(
+      agentActions
+        ? [
+            expect.objectContaining({
+              generation: 0,
+              kind: 'click',
+              point: { x: 25, y: 100 },
+              viewport: { x: 0, y: 0, width: 100, height: 200 },
+            }),
+          ]
+        : [],
+    );
+    await h.take(id);
+    expect(parsed(await input())).toMatchObject({
+      ok: false,
+      code: 'human-controlling',
+    });
+    expect(actions()).toHaveLength(agentActions ? 1 : 0);
+  },
+);
+
+test('an accepted fold reaches the producer without publishing an unsupported activity kind', async () => {
+  const h = harness('sdk-in-process', { agentActions: true });
+  const id = await h.open();
+  const entry = h.surfaces.get(h.sessions.get(id)!.surfaceId)!;
+  Object.defineProperty(entry.producer, 'capabilities', {
+    value: { ...entry.producer.capabilities, input: ['fold'] },
+  });
+  const dispatch = vi
+    .spyOn(entry.producer, 'dispatch')
+    .mockResolvedValue(undefined);
+  // The hub rejects unknown kinds. Check the producer boundary too so a
+  // silently rejected publication cannot masquerade as a valid omission.
+  const publish = vi.spyOn(entry.hub, 'publishAgentActivity');
+  const fold = { kind: 'fold', posture: 'closed' };
+  expect(
+    parsed(
+      await h.run('device_input', { deviceSessionId: id, events: [fold] }),
+    ),
+  ).toMatchObject({ ok: true, accepted: 1 });
+  expect(dispatch.mock.calls.map(([event]) => event)).toEqual([fold]);
+  expect(publish).not.toHaveBeenCalled();
+  expect(
+    entry.hub.state(undefined, () => true, false, true).agentActivity!.events,
+  ).toEqual([]);
+});
+
+test('key, text and app activity reach the stream without private payloads or fabricated coordinates', async () => {
+  const h = harness('sdk-in-process', { agentActions: true });
+  const id = await h.open();
+  const entry = h.surfaces.get(h.sessions.get(id)!.surfaceId)!;
+  expect(
+    parsed(
+      await h.run('device_input', {
+        deviceSessionId: id,
+        events: [
+          { kind: 'text', text: 'private text' },
+          { kind: 'key', type: 'down', key: 'Enter', code: 'Enter' },
+          { kind: 'key', type: 'up', key: 'Enter', code: 'Enter' },
+        ],
+      }),
+    ),
+  ).toMatchObject({ ok: true, accepted: 3 });
+  expect(
+    parsed(
+      await h.run('device_launch_app', {
+        deviceSessionId: id,
+        appId: 'com.example.app',
+      }),
+    ),
+  ).toMatchObject({ ok: true });
+  const activity = entry.hub.state(undefined, () => true, false, true)
+    .agentActivity!;
+  expect(activity.events.map((event) => event.kind)).toEqual([
+    'text',
+    'key',
+    'launch',
+  ]);
+  const serialized = JSON.stringify(activity);
+  for (const forbidden of [
+    'private text',
+    'Enter',
+    'com.example.app',
+    'point',
+    'box',
+  ])
+    expect(serialized).not.toContain(forbidden);
+  await h.take(id);
+  await h.run('device_input', {
+    deviceSessionId: id,
+    events: [{ kind: 'text', text: 'refused' }],
+  });
+  expect(
+    entry.hub.state(undefined, () => true, false, true).agentActivity!.events,
+  ).toHaveLength(3);
+});
 
 test('bound tool input reaches the device socket, and human control refuses the next action', async () => {
   const h = harness();

@@ -10624,7 +10624,8 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
-| POST | `/api/projects/:slug/learning/proposals` | Propose wording from an exact canonical Task-standing or rated-response source. |
+| POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
+| POST | `/api/projects/:slug/learning/proposals` | Propose reviewed wording with the same source selection and its required `expectedSourceRef`. |
 | POST | `/api/projects/:slug/learning/:id/evidence` | Inspect only exact evidence references already admitted by the current owner record. |
 | POST | `/api/projects/:slug/learning/:id/intents` | Evaluate, decide, activate, observe effect, retire or supersede at an expected owner revision. |
 | GET | `/api/analytics/reviewed-tariffs` | Read the private reviewed tariff configuration and revision. |
@@ -10639,6 +10640,10 @@ none of them and withdraws the flag.
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner
 access. Intent JSON cannot supply actor, Project scope or decision capability.
+Pass the full `ref` from source preparation as `expectedSourceRef` on proposals.
+This preview now rejects older Task proposals that omit it (400). A mismatched
+reference returns 409 `stale`. A source that can no longer be resolved in this
+Project returns 403 `restricted`. Review the current source before resubmitting.
 Source withdrawal and changed authority withhold protected content at release.
 Knowledge Kit retains the lifecycle, while tariff configuration retains approved
 source bytes rather than a Station-maintained price table. See

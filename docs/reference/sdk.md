@@ -648,6 +648,13 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
+
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
 
@@ -8097,8 +8104,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 

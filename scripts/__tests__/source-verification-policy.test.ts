@@ -540,10 +540,8 @@ describe('source verification reconciler API boundary', () => {
     state.runs[0].head_branch = 'feature';
     expect((await execute()).state).toBe('pending');
   });
-  // The in-run merge-group publisher: ci.yml's source-policy job calls the
-  // reusable workflow from inside the still-running merge-group run, so
-  // GitHub hands the script the caller's event name (merge_group) and run id,
-  // and the step passes the queue head as SOURCE_SHA.
+  // The queue aggregate runs the trusted base publisher in the merge group.
+  // GitHub supplies its event and run ID. The step passes the queue head as SOURCE_SHA.
   const mergeGroupRun = (state: ReturnType<typeof fixture>['state']) => {
     state.owners = [];
     Object.assign(state.runs[0], {

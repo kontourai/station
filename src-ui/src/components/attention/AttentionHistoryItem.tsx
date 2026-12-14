@@ -2,17 +2,16 @@ import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notif
 import type { AttentionItem } from '@kontourai/station-sdk';
 import type { MouseEvent, ReactNode } from 'react';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import {
-  attentionKindLabel,
-  explainSessionFailure,
-  isFlowGateKind,
-  isPeerHostedAttentionItem,
-  peerAttentionElsewhereText,
-} from '../../utils/attention';
+import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
 } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
+import {
+  isPeerHostedAttentionItem,
+  peerAttentionElsewhereText,
+} from '../../utils/peerAttention';
 import {
   InboxContextLine,
   type InboxContextPart,
@@ -29,6 +28,7 @@ import {
   ACKNOWLEDGE_ATTENTION_ACTION,
   DISMISS_NOTIFICATION_ACTION,
 } from './notificationRowActions';
+import { SessionFailureFacts } from './SessionFailureFacts';
 
 export function AttentionHistoryItem({
   item,
@@ -175,6 +175,10 @@ export function AttentionHistoryItem({
           >
             {failure?.cause}
           </div>
+          <SessionFailureFacts
+            item={item}
+            className="notification-history__detail"
+          />
           {failure?.details && (
             <details
               className="notification-history__raw"

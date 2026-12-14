@@ -713,6 +713,13 @@ a role to see what it permits. **Commenter** allows discussion with a
 participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
 
+Project memory and engine transcripts stay private when you share a Task.
+[Learning review](knowledge.md#reviewed-learning-lifecycle) is available only
+to the Station operator. Activating a lesson grants no access. A future Task
+brief can include the edited instructions only with access to both the Project
+and the source. Retiring the lesson stops future inclusion and leaves earlier
+deliveries in place.
+
 **Create invitation** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the
 Task. This check is a snapshot. The link grants Project membership even if
