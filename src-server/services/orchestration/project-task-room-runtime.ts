@@ -83,6 +83,11 @@ import {
   PROJECT_TASK_ROOM_LIMITS,
   projectTaskRoomChannelId,
 } from './project-task-room-history.js';
+import type {
+  ReplicaAction,
+  ReplicaIntent,
+  ReplicaOutcome,
+} from './project-task-room-replica.js';
 import type { ProjectTaskRoomRevisionEvidencePort } from './project-task-room-revision-evidence-bridge.js';
 import type { ProjectTaskRoomWorkingState } from './project-task-room-working-state.js';
 import { createOrchestrationRunId } from './run-projection.js';
@@ -98,7 +103,12 @@ import type {
 
 type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Pick<ProjectTaskRoomHistory, 'append'> &
-  Partial<Pick<ProjectTaskRoomHistory, 'findByProposal' | 'readSourceSeal'>>;
+  Partial<
+    Pick<
+      ProjectTaskRoomHistory,
+      'findByProposal' | 'readSourceSeal' | 'transferReplica'
+    >
+  >;
 type BrowserCapability = 'discover' | 'history-read' | 'message-write';
 type RequestCapability = BrowserCapability | 'edit-plan' | 'other';
 type RoomCapability =
@@ -1846,6 +1856,51 @@ export class ProjectTaskRoomRuntime {
       };
     } catch {
       return { kind: 'unavailable' };
+    } finally {
+      this.#issued.delete(grant.opaqueToken);
+    }
+  }
+
+  /** A paired device still needs a live, operation-specific local operator approval. */
+  async transferRoomReplica(
+    input: ReplicaIntent & {
+      taskId: string;
+      channelId: string;
+      request: Request;
+      replica: ReplicaAction;
+      current: () => boolean;
+    },
+  ): Promise<ReplicaOutcome> {
+    const scope = this.#scope(input.taskId);
+    if (!scope || projectTaskRoomChannelId(scope) !== input.channelId)
+      return { kind: 'conflict' };
+    const current = () => {
+      const now = this.#scope(input.taskId);
+      return (
+        !this.#closed &&
+        !this.#deps.hosted?.() &&
+        !!now &&
+        sameScope(scope, now) &&
+        input.current()
+      );
+    };
+    if (!current()) return { kind: 'denied' };
+    if (!this.#history.transferReplica) return { kind: 'unavailable' };
+    const grant = await this.#issue(
+      input.taskId,
+      input.request,
+      'home-transfer',
+    );
+    if (!grant) return { kind: 'denied' };
+    try {
+      return await this.#history.transferReplica({
+        grant,
+        current,
+        replica: input.replica,
+        operationId: input.operationId,
+        sourceHomeRef: input.sourceHomeRef,
+        targetHomeRef: input.targetHomeRef,
+      });
     } finally {
       this.#issued.delete(grant.opaqueToken);
     }

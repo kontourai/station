@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  type SharedWorkCapability,
   TASK_ROOM_CONTEXT_VERSION,
   TASK_ROOM_SHARED_CONTEXT_VERSION,
   TASK_ROOM_SHARED_RESULT_VERSION,
@@ -227,17 +228,18 @@ test.each([390, 1440])(
   async (width) => {
     const touch = width === 390;
     const capabilities = `${room}/agent-requests/shared-capabilities`;
-    const offer = (modelIds: string[]) => ({
+    const offer = (modelIds: string[]): SharedWorkCapability => ({
       version: TASK_ROOM_SHARED_WORK_VERSION,
       kind: 'available',
       contextVersion: TASK_ROOM_SHARED_CONTEXT_VERSION,
       resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
       mode: 'model-only',
       nextTurn: 'durable',
+      definitionBinding: 'required',
       agents: [
         {
           agentId: 'editor',
-          definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+          definitionFingerprint: `sha256:${createHash('sha256').update(JSON.stringify(modelIds)).digest('hex')}`,
           modelIds,
         },
       ],

@@ -1,0 +1,65 @@
+{
+  "revision": "40c244067bd15c8fee1a9c3a6b0ac581989e744d",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the evidence routing and governance section against the added map and record checks and the second generated projection. These checks leave Veritas authority and review requirements intact.","inputs":[".veritas/README.md","docs/guides/documentation.md","scripts/__tests__/docs-index-reachability.test.ts","scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/README.md","note":"Compared map destinations against the tracked guide and user page sets. Checked the maintenance, learning and Pages routes, including the generated release summary check before publication.","inputs":["docs/README.md","docs/guides/documentation.md","docs/learn/README.md","scripts/build-github-pages.mjs"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the working limits and follow-through references against the config and learning edits. The separated audience examples do not change maxSteps or follow-through behavior.","inputs":["docs/architecture/abstraction-review.md","docs/guides/documentation.md","docs/learn/README.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the historical design handoff to the ACP guide against the corrected protocol name and per-thread process behavior. Kept the original design as history.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the config reference used for telemetry. The audience example split changes no telemetry setting or persistence scope.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Compared the protocol name, process startup and session selection with the installed SDK, adapter and registry. Checked availability probing and cleanup with the bridge and probe fixtures. Live third-party agents remain outside this review.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Feature previews link and the separation of automation opt-in from tool authority. The three corrected names leave the switches and permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the documentation review and verification guidance against the new index coverage checks and named generated projection. The need for behavioral evidence and human review remains.","inputs":["docs/guides/code-quality.md","docs/guides/documentation.md","scripts/__tests__/docs-index-reachability.test.ts","scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the upstream refusal, identity mismatch and degraded SPA cases against the lifecycle implementation and ran its suite. The port reservation in the refusal fixture prevents a self-connection and leaves the documented 503 recovery behavior unchanged.","inputs":["docs/guides/deployment.md","packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the verification and documentation routes against the new map and projection checks. Local focused evidence, hosted verification and release qualification still have separate roles.","inputs":["docs/guides/development.md","docs/guides/documentation.md","scripts/__tests__/docs-index-reachability.test.ts","scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Traced the catch-up selection, history walk and advisory report. Exercised coverage gaps, changed archives and duplicate storage with fixtures. Verified that release pages share data validation and use distinct renderers. The issue body identifies the scanned revision and distinguishes coverage gaps from stale records.","inputs":["docs/guides/documentation-review-ledger.md","scripts/docs-freshness-sweep.mjs","scripts/documentation-impact.mjs","scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Checked decision tooling against the pinned Corpus runner and installed package. Compared map, link, example and release regeneration guidance with the scripts and reviewed the coverage gap and history semantics.","inputs":["docs/guides/documentation.md","docs/guides/documentation-review-ledger.md","scripts/documentation-impact.mjs","scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked preview name comparison, missing and stale row handling and manual warnings in the CLI and its fixtures. Compared all 107 IDs and checked the imported staged-agent-changes label against the contracts declaration. Checked the new Device lab binding and the Station Fleet connection check against the server route and preview selector.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration contribution guidance against the revised documentation guide. The owner update and runnable evidence requirements still apply.","inputs":["docs/guides/integrating-station.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/managed-policy.md","note":"Parsed the six examples with the managed policy contract. Checked keys, CLI use, platform templates and related fixtures. No managed device rollout was tested.","inputs":["docs/guides/managed-policy.md","packages/contracts/src/managed-policy.ts","scripts/__tests__/documentation-foundations.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the documentation route and evidence guidance against the map coverage and projection tests. Test selection and hosted qualification are unchanged.","inputs":["docs/guides/testing.md","docs/guides/documentation.md","scripts/__tests__/docs-index-reachability.test.ts","scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Checked tracked link resolution and the distinction between missing, partial and stale reviews against the Markdown renderer, history reader and impact fixtures.","inputs":["docs/learn/README.md","scripts/documentation-impact.mjs","scripts/lib/learning-markdown.mjs","scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/pages/README.md","note":"Checked the release summary generation instructions and the publication guard in loadPublicDocs. Exercised stale, regenerated and changed ledger cases with the Pages fixtures.","inputs":["docs/pages/README.md","scripts/build-github-pages.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the preview guide pointer and the campaign's requirement to exercise access separately from catalog membership. Name comparison adds no runtime authority.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/reference/config.md","note":"Separated the operator, project permission and project role audience forms. Ran all three through agentAudienceRefusal and checked the route contract suite.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"Checked that the full ledger still requires validated entries, unique identities and exact renderLedgerMarkdown output. The additional release summary has a separate renderer and cannot stand in for the ledger.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json","scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/reference/metrics.md","note":"Checked the metrics reference generation and repository links after the Markdown metadata and file existence changes. The metrics check passed.","inputs":["docs/reference/metrics.md","scripts/lib/learning-markdown.mjs"]},
+
+    {"path":"docs/strategy/multi-agent-delivery-protocol.md","note":"Checked the receipt example and normalizedResult in the verification coordinator. The example is complete JSON and distinguishes infrastructure failure from cancellation.","inputs":["docs/strategy/multi-agent-delivery-protocol.md"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked appearance settings, custom controls and studio entry points against the UI and contract. Ran the appearance and custom control fixtures. Device rendering remains unverified.","inputs":["docs/user/appearance.md","packages/contracts/src/custom-appearance.ts","src-ui/src/__tests__/AppearancePage.test.tsx","src-ui/src/pages/AppearancePage.tsx","src-ui/src/pages/AppearanceStudio.tsx","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked forecast and step behavior, CLI file input, budgets, choices and text-only engine restrictions. Ran the route, runtime and stepped engine suites and passed the action through isAutomationAction. No live delivery was attempted.","inputs":["docs/user/automations.md","packages/cli/src/commands/surfaces.ts","packages/contracts/src/automation.ts","scripts/__tests__/documentation-foundations.test.ts","src-server/providers/adapters/bedrock-adapter.ts","src-server/providers/adapters/ollama-adapter.ts","src-server/routes/operations/automations.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/automation-config-validation.ts","src-server/services/automation/stepped-engine.ts","src-ui/src/views/schedule/nextSevenDays.ts"]},
+
+    {"path":"docs/user/engines.md","note":"Compared engine names and native versus ACP setup with the add flow, registry and catalogue check. Exercised the supported engine checker fixtures. Provider access was not tested.","inputs":["docs/user/engines.md","packages/contracts/src/engine-display.ts","scripts/supported-engines-doc-check.mjs","src-server/providers/llm/builtin-acp-engines.ts","src-server/runtime/bootstrap/native-engine-adoption.ts","src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/user/houston.md","note":"Checked preview withdrawal, designation, the Home card and wake dispatch against coordinator code and focused UI and server tests. Live cross-device behavior remains unverified.","inputs":["docs/user/houston.md","src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts","src-server/services/orchestration/coordinator-session.ts","src-ui/src/__tests__/Coordinator.test.tsx","src-ui/src/components/home/HomeCoordinatorCard.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked tool calls, preview and publish handlers, conversation scoping and chat cards against the runtime and UI fixtures. Did not verify live engine delivery or isolation.","inputs":["docs/user/html-replies.md","packages/contracts/src/html-reply.ts","src-server/routes/orchestration/html-replies.ts","src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts","src-server/services/html-replies.ts","src-server/tools/station-control-html-reply-tools.ts","src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Matched the 107 preview IDs with the registry. Corrected the automation, tariff and content trust labels. Compared Stage chat Agent changes with the shared contract manually because TypeScript cannot resolve it in the catalog checker. Checked the new Device lab binding and the Station Fleet connection check against the server route and preview selector.","inputs":["docs/user/settings.md","scripts/__tests__/feature-preview-docs-check.test.ts","scripts/feature-preview-docs-check.mjs"]},
+
+    {"path":"docs/user/whats-new.md","note":"Compared the generated Nightly summary with the release ledger and inspected grouping, rendering and commit-back sources. Checked drift rejection and exact regeneration. Publication and individual release claims remain unverified.","inputs":["docs/user/whats-new.md","docs/reference/deploy-ledger.json","scripts/deploy-ledger.mjs","scripts/lib/deploy-ledger-commit.mjs","scripts/lib/documentation-review.mjs","scripts/whats-new-page.mjs"]}
+  ]
+}

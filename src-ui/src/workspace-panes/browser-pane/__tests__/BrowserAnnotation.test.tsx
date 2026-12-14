@@ -57,6 +57,7 @@ it('maps pointer input through a letterboxed canvas and attaches a box with Ente
   const pick = vi.fn();
   render(
     <BrowserAnnotation
+      feedbackEnabled
       stageRef={stageRef}
       screenshot={screenshot}
       scroll={{ x: 12, y: 34 }}
@@ -80,11 +81,15 @@ it('maps pointer input through a letterboxed canvas and attaches a box with Ente
   fireEvent.pointerDown(surface, { clientX: 50, clientY: 125 });
   fireEvent.pointerMove(surface, { clientX: 150, clientY: 175 });
   fireEvent.pointerUp(surface, { clientX: 150, clientY: 175 });
+  const feedback = screen.getByRole('textbox', { name: 'Requested change' });
+  expect(fireEvent.keyDown(feedback, { key: 's' })).toBe(true);
+  fireEvent.change(feedback, { target: { value: 'Disable until ready' } });
   fireEvent.keyDown(screen.getByRole('group', { name: 'Browser annotation' }), {
     key: 'Enter',
   });
   await waitFor(() =>
     expect(attach).toHaveBeenCalledWith({
+      feedback: 'Disable until ready',
       picked: null,
       marks: [
         {
@@ -97,6 +102,14 @@ it('maps pointer input through a letterboxed canvas and attaches a box with Ente
       ],
     }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Erase' }));
+  fireEvent.pointerDown(surface, { clientX: 50, clientY: 125 });
+  expect(screen.queryByLabelText('Requested change')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Box' }));
+  fireEvent.pointerDown(surface, { clientX: 60, clientY: 120 });
+  fireEvent.pointerMove(surface, { clientX: 100, clientY: 160 });
+  fireEvent.pointerUp(surface);
+  expect(screen.getByLabelText('Requested change')).toHaveProperty('value', '');
   fireEvent.keyDown(screen.getByRole('group', { name: 'Browser annotation' }), {
     key: 'Escape',
   });

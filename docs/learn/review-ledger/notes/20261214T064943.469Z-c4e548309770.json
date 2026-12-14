@@ -1,0 +1,7 @@
+{
+  "revision": "9a00c2c752f9acbafdb6a4c453bb4cf90502f62a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified that Node SHA-256 produces the same hex digests for the host binding and snapshot bytes. All 14 replica, HTTP and process tests passed, including tampered data and stale source refusal.","inputs":["src-server/services/projects/project-room-replica.ts"]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "path": "docs/user/appearance.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Appearance settings, custom appearance controls and the optional studio.",
+
+  "limits": "UI fixtures exercise settings and custom controls. Device font availability, visual fidelity, file exchange and live proposal delivery remain unverified.",
+
+  "sources": [
+    "src-ui/src/pages/AppearancePage.tsx",
+
+    "src-ui/src/pages/CustomAppearanceSection.tsx",
+
+    "src-ui/src/pages/AppearanceStudio.tsx",
+
+    "packages/contracts/src/custom-appearance.ts",
+
+    "src-ui/src/__tests__/AppearancePage.test.tsx",
+
+    "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"
+  ],
+
+  "checks": [
+    "Traced the settings page into the custom controls and ran the AppearancePage and CustomAppearanceSection suites."
+  ]
+}

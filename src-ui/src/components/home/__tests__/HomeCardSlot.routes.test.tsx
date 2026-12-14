@@ -683,7 +683,25 @@ test('a paired device that cannot choose is not asked, and sees the next card', 
   }
 });
 
-test('the Codex offer names the computer, opens the import and is made once', async () => {
+test.each([
+  'directly',
+  'after retrying the offer',
+  'after retrying the dialog',
+])('the Codex offer opens %s and ends when the dialog closes', async (path) => {
+  const load = vi.fn(() =>
+    vi.importActual('../../setup/CodexPromptImportDialog'),
+  );
+  if (path === 'after retrying the offer') {
+    vi.doMock('../HomeSuggestion', () => {
+      throw new Error('Codex offer chunk unavailable');
+    });
+  }
+  if (path === 'after retrying the dialog') {
+    load.mockImplementationOnce(() => {
+      throw new Error('Codex import chunk unavailable');
+    });
+  }
+  vi.doMock('../../setup/CodexPromptImportDialog', load);
   const host = await hostFixture({ choices: CONFIRMED });
   const { view } = mount(host);
   try {
@@ -692,14 +710,35 @@ test('the Codex offer names the computer, opens the import and is made once', as
     fireEvent.click(
       screen.getByRole('button', { name: 'Dismiss usage sharing' }),
     );
+    if (path === 'after retrying the offer') {
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(
+        "Couldn't load the Codex import offer.",
+      );
+      vi.doUnmock('../HomeSuggestion');
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    }
     const offer = await screen.findByTestId('codex-import-offer');
     expect(offer.textContent).toContain('Import your Codex prompts as skills');
     expect(offer.textContent).toContain(
       'Station found a Codex prompts folder on Studio Mac. Nothing is imported until you choose.',
     );
 
+    expect(load).not.toHaveBeenCalled();
     expect(imports.preview).not.toHaveBeenCalled();
     fireEvent.click(within(offer).getByRole('button', { name: 'Import…' }));
+    if (path === 'after retrying the dialog') {
+      const alert = await within(offer).findByRole('alert');
+      expect(imports.preview).not.toHaveBeenCalled();
+      expect(alert.textContent).toContain(
+        "Couldn't load the Codex import dialog.",
+      );
+      expect(
+        JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
+      ).not.toHaveProperty('codex-import');
+      vi.doMock('../../setup/CodexPromptImportDialog', load);
+      fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    }
     const dialog = await screen.findByRole('dialog', {
       name: 'Import your Codex prompts as skills',
     });
@@ -708,7 +747,9 @@ test('the Codex offer names the computer, opens the import and is made once', as
     await waitFor(() => {
       for (const name of ['review', 'ship']) {
         expect(
-          within(dialog).getByRole('textbox', { name: `New name for ${name}` }),
+          within(dialog).getByRole('textbox', {
+            name: `New name for ${name}`,
+          }),
         ).toHaveProperty('value', `${name}-codex`);
       }
     });
@@ -722,6 +763,8 @@ test('the Codex offer names the computer, opens the import and is made once', as
       JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}'),
     ).toHaveProperty('codex-import', '');
   } finally {
+    vi.doUnmock('../HomeSuggestion');
+    vi.doUnmock('../../setup/CodexPromptImportDialog');
     await finish(host, view);
   }
 });
@@ -1333,8 +1376,7 @@ async function visit(host: Host, props: { fresh: boolean }) {
   const { view } = mount(host, props);
   try {
     await waitFor(() => expect(host.client.isFetching()).toBe(0));
-    // The slot answers a moment after its reads do.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (props.fresh) await screen.findByTestId('codex-import-offer');
     expectNoStandingReminder();
     return shown();
   } finally {

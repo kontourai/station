@@ -1,0 +1,7 @@
+{
+  "revision": "c89338c88c39391214d60c362dfc2370fb960d11",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Both migrated callers take shared Dialog chrome and ResponsiveDialogSurface behavior. The role, action and placement guidance remains accurate, including pane ownership.","inputs":["src-ui/AGENTS.md","src-ui/src/components/Dialog.tsx"]}
+  ]
+}

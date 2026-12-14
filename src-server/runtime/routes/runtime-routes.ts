@@ -348,6 +348,10 @@ import {
 } from '../request-read-authority-context.js';
 import { createProjectRoomAccess } from './project-room-access.js';
 import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
+import {
+  createProjectRoomContinuity,
+  createProjectRoomContinuityRoutes,
+} from './project-room-continuity.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
@@ -3509,7 +3513,10 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
         process.env[HOME_AUTHORITY_DATABASE_ENV],
       ),
-      { peers: peerCredentialStore },
+      {
+        peers: peerCredentialStore,
+        preview: context.featurePreviews.stationFleet,
+      },
     ),
   );
   // Shared resolver keeps project and Registry catalog projections identical.
@@ -7740,6 +7747,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
+      preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
     }),
@@ -9694,8 +9702,14 @@ export function configureRuntimeRoutes(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
         delegationResults,
-        watchPullRequest: (source, projectId, ref, owner) =>
-          pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
+        watchPullRequest: (source, projectId, ref, owner, options) =>
+          pullRequestFeedback?.subscribeStatus(
+            source,
+            projectId,
+            ref,
+            owner,
+            options,
+          ),
         waiter: sessionTurnWaiter,
         orchestrationService: context.orchestrationService,
         eventStore: context.orchestrationEventStore,
@@ -11606,7 +11620,27 @@ export function configureRuntimeRoutes(
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
   let roomClosed = false;
+  const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
+  const roomMirror =
+    mirrorPath &&
+    !sharedProjectRooms &&
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired()
+      ? createProjectRoomContinuity({
+          path: mirrorPath,
+          home: roomHome,
+          rooms: roomStore.store,
+          storage: context.storageAdapter,
+          manifests: contributionResolution.manifests as ProjectManifestStore,
+          peers: peerCredentialStore,
+          security: context.environmentSecurityService,
+          preview: context.featurePreviews.stationFleet,
+        })
+      : undefined;
+  if (roomMirror)
+    context.app.route('/', createProjectRoomContinuityRoutes(roomMirror));
   const roomAccess = createProjectRoomAccess({
+    mirrorWrite: roomMirror?.write,
     stationId: context.environmentSecurityService.devicePairing.environmentId(),
     storage: context.storageAdapter,
     manifests: contributionResolution.manifests as ProjectManifestStore,
@@ -11736,6 +11770,7 @@ export function configureRuntimeRoutes(
       contextEfficiency?.close();
       if (roomClose) return roomClose;
       roomClosed = true;
+      roomMirror?.close();
       projectRoomService.close();
       roomClose = (async () => {
         try {
@@ -13178,6 +13213,11 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
+  const pullRequestWorkspaceEnabled = () =>
+    context.featurePreviews.pullRequestWorkspace.select({
+      enabled: () => true,
+      disabled: () => false,
+    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -13228,6 +13268,22 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
+        workspaceEnabled: pullRequestWorkspaceEnabled,
+        linkOpened: async (request, thread, identity, actor) => {
+          const conversationId = conversationIdForResolution(thread) ?? thread;
+          await conversationPullRequestLinks.link(
+            conversationId,
+            identity,
+            actor,
+            () =>
+              isRequestPrincipalCurrent(request) &&
+              ownerIdentityForRequest(request) === actor &&
+              pullRequestWorkspaceEnabled() &&
+              (conversationIdForResolution(thread) ?? thread) ===
+                conversationId &&
+              canReadConversation(request, conversationId),
+          );
+        },
         guideWriterIdentityForRequest: (routeContext) => {
           const authority = stationControlRequestAuthority(
             routeContext.req.raw,

@@ -4,6 +4,7 @@ import {
   DEFAULT_PULL_REQUEST_FIX_ATTEMPTS,
   parseProjectPullRequestWatchSettings,
   pullRequestReadyForPerson,
+  pullRequestWaitStatus,
   resolveTaskPullRequestWatch,
 } from '../pull-request-watch.js';
 import { deriveTaskLane } from '../task-lane.js';
@@ -88,6 +89,62 @@ describe('pull request watch settings', () => {
       resolveTaskPullRequestWatch(project, { status: 'done' }).watching,
     ).toBe(false);
   });
+});
+
+it('requires positive evidence for a wait, including on repositories without checks', () => {
+  const snapshot = {
+    title: 'Change',
+    pullRequestState: 'OPEN',
+    reviewGateSatisfied: true as const,
+  };
+  const wait = (overrides: Partial<PullRequestFeedbackObservation>) =>
+    pullRequestWaitStatus(observation(overrides));
+  expect(wait({ checks: [] })).toMatchObject({
+    checks: 'pending',
+    ready: false,
+  });
+  expect(wait({ checks: [], snapshot })).toMatchObject({
+    checks: 'passed',
+    ready: true,
+  });
+  expect(wait({ checksTruncated: true, snapshot })).toMatchObject({
+    checks: 'pending',
+    ready: false,
+  });
+  expect(wait({ checksTruncated: true, snapshot }).incomplete).toBe(true);
+  const success = {
+    name: 'unit',
+    required: true,
+    completed: true,
+    conclusion: 'SUCCESS',
+  };
+  expect(
+    wait({ checks: [success, { ...success, conclusion: 'STALE' }], snapshot }),
+  ).toMatchObject({ checks: 'passed', ready: true });
+  expect(
+    wait({
+      checks: [
+        success,
+        { ...success, required: false, conclusion: 'CANCELLED' },
+      ],
+      snapshot,
+    }),
+  ).toMatchObject({ checks: 'passed', ready: false });
+  expect(wait({ mergeable: 'unknown', snapshot }).ready).toBe(false);
+  expect(wait({ reviewDecision: 'APPROVED' }).ready).toBe(true);
+  expect(
+    wait({
+      checks: [
+        {
+          name: 'build',
+          required: true,
+          completed: true,
+          conclusion: 'ACTION_REQUIRED',
+          approvalRequired: true,
+        },
+      ],
+    }),
+  ).toMatchObject({ approvalRequired: true, checks: 'pending', ready: false });
 });
 
 describe('ready for the person', () => {

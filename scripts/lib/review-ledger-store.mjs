@@ -915,9 +915,13 @@ export function withReviewHistory(root, state) {
  * @param {string} ref
  */
 export function readReviewStateAt(root, ref, { purpose } = {}) {
+  return compileTree(root, ref, reviewTree(root, ref), purpose);
+}
+
+function reviewTree(root, ref) {
   // `ls-tree` has already resolved every path in this immutable tree. Feed
   // its object IDs to cat-file rather than resolving the tree once per path.
-  const tree = git(root, ['ls-tree', '-r', '-z', ref, '--', REVIEW_LEDGER_DIR])
+  return git(root, ['ls-tree', '-r', '-z', ref, '--', REVIEW_LEDGER_DIR])
     .toString('utf8')
     .split('\0')
     .filter(Boolean)
@@ -926,6 +930,57 @@ export function readReviewStateAt(root, ref, { purpose } = {}) {
       if (!match) throw new Error('Invalid Git review ledger tree entry');
       return { oid: match[1], file: match[2] };
     });
+}
+
+// Dependency history needs every record revision, but no review prose. A sweep
+// used to reread and compile ~100 MiB of mostly identical notes at each commit.
+// Cache only validated member names for the duration of one walk. Check both
+// path and blob identity, and check duplicate storage afresh in each tree.
+export function createDependencyHistoryReader(root) {
+  const verified = new Map();
+  return (ref) => {
+    const tree = reviewTree(root, ref);
+    const notes = tree.filter(({ file }) => file.startsWith(NOTES));
+    const fresh = notes.filter(
+      ({ file, oid }) => verified.get(file)?.oid !== oid,
+    );
+    if (fresh.length) {
+      const blobs = readGitObjects(
+        root,
+        fresh.map(({ oid }) => oid),
+      );
+      for (const [i, { file, oid }] of fresh.entries()) {
+        const text = blobs[i].toString('utf8');
+        const members = isNoteArchiveFile(file)
+          ? parseNoteArchive(file, text)
+          : new Map([[file, text]]);
+        for (const [name, bytes] of members) parseNotesFile(name, bytes);
+        verified.set(file, { oid, names: [...members.keys()] });
+      }
+    }
+    const seen = new Set();
+    for (const { file } of notes) {
+      for (const name of verified.get(file).names) {
+        if (seen.has(name))
+          throw reviewError(
+            'duplicate-note',
+            `Review note ${name} is stored twice at ${ref}`,
+            { file: name },
+          );
+        seen.add(name);
+      }
+    }
+    const inputs = tree.filter(({ file }) => !file.startsWith(NOTES));
+    if (notes.length && !inputs.length)
+      throw reviewError(
+        'missing-index',
+        `Missing review ledger index: ${REVIEW_LEDGER_INDEX}`,
+      );
+    return compileTree(root, ref, inputs, 'advisory-dependency-history').ledger;
+  };
+}
+
+function compileTree(root, ref, tree, purpose) {
   const files = tree.map(({ file }) => file);
   const paths = [...files, LEGACY_REVIEW_LEDGER, LEARNING_MEDIA_MANIFEST];
   const objects = readGitObjects(root, [
