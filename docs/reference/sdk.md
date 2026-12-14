@@ -1305,10 +1305,17 @@ omitting config still use the ambient API base; other room read/edit hooks
 retain their existing contracts. An old receiver that rejects the additive
 message field cannot silently accept it for a different Task.
 
-While the recipient reads Chat, `watchProjectSharedTaskHistory` requests an
-event stream from the selected publication’s history endpoint. A change frame
-contains only `{}`. The client re-reads the authorized human history for text.
-Older hosts can still serve the ordinary history read and manual refresh.
+`watchProjectSharedTaskHistory` watches one publication while the recipient
+reads its Brief or Chat. Pass a history callback and, optionally,
+`options.onDocumentChanged` for saved Brief edits. The host sends an initial
+notification for each on connection and reconnection, then coalesces changes
+to each independently. Each notification carries only `{}`. Read the relevant
+projection again with the same `expectedShareId`. Close the watch on exit or
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
+See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`
 accepts `expectedMember: { principalId, shareId }` alongside

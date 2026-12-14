@@ -271,11 +271,22 @@ Its digest binds those values to canonical Project identity, Task identity and
 Task incarnation. Capture rechecks authority, scope and Task metadata after
 worker I/O; incomplete projections and metadata changes do not become a brief.
 
-The composer refreshes the latest saved brief immediately before a fresh Send.
-The attachment checkbox explicitly opts out. Connection or recipient changes
-retire an in-flight preflight; unknown acknowledgements retain the exact saved
-operation and context for retry. The agent receives readable markdown rather
-than serialized snapshot JSON. The Plan tab autosaves through the existing
+For a new request, the [Task composer](../../src-ui/src/workspace-panes/TaskRoomComposer.tsx)
+refreshes the saved brief at Send. After selecting an agent, **Preview brief**
+reads the saved snapshot. The [preview](../../src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx)
+shows the title, description and exact bounded text. **Version details** separates
+the document revision from the fingerprint of the entire attachment. Only the
+fingerprint joins the draft in tab storage. If a later read has a different
+fingerprint, Send pauses before uploading files or delegating. **Use updated
+brief** accepts that version without sending. Closing keeps the previous choice.
+**Leave out brief** removes the attachment and resets the choice. The next Send
+still checks the saved version. Without a preview, Send uses the latest saved brief
+by default. This check applies to the initial request composer. Thread replies
+use their separate attachment choice.
+
+Connection or recipient changes retire an in-flight read. Unknown acknowledgements
+retain the exact saved operation and context for retry. The agent receives
+readable Markdown. The Plan tab autosaves through the existing
 server edit-plan/batch protocol, keeps its draft mounted across tabs and retains
 new typing while an older commit settles. In-app navigation flushes pending autosaves before committing its destination.
 Failed or uncertain saves retain the draft in place. Co-editing plan rejection

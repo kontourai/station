@@ -926,6 +926,10 @@
 
     "src-ui/src/core/pluginWorkLanesBinding.tsx",
 
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx",
+
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts"

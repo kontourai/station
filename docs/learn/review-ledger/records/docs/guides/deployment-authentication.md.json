@@ -122,6 +122,20 @@
 
     "src-ui/src/components/people/ProjectRolePicker.tsx",
 
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.css",
+
+    "src-ui/src/views/project-settings/AccessSection.tsx",
+
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx",
+
+    "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx",
+
+    "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
+
     "patches/better-auth-1.7.15.patch",
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts"
