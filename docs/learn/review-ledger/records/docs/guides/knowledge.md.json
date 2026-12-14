@@ -166,7 +166,29 @@
 
     "src-ui/src/__tests__/memory-sources.browser.test.tsx",
 
-    "src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"
+    "src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts",
+
+    "src-server/knowledge-store/chat-memory-intent.ts",
+
+    "src-server/knowledge-store/memory-draft.ts",
+
+    "src-server/services/knowledge/recall-ranking.ts",
+
+    "src-ui/src/views/settings/MemorySkillDraft.tsx",
+
+    "src-ui/src/views/settings/KnowledgeSnapshot.tsx",
+
+    "src-ui/src/components/chat/ContextInjectionDisclosure.tsx",
+
+    "packages/cli/src/commands/knowledge-snapshot.ts",
+
+    "packages/cli/src/commands/knowledge-source-readers.ts",
+
+    "scripts/knowledge-retrieval-bench.ts",
+
+    "scripts/knowledge-retrieval-kiro.py",
+
+    "tests/chat-multi-turn-context.spec.ts"
   ],
 
   "checks": [

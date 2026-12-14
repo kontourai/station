@@ -700,7 +700,13 @@
 
     "src-server/routes/environments/peer-readiness-routes.ts",
 
-    "src-server/services/server-update/server-update-coordinator.ts"
+    "src-server/services/server-update/server-update-coordinator.ts",
+
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
+    "src-server/knowledge-store/chat-memory-intent.ts",
+
+    "src-server/knowledge-store/memory-review.ts"
   ],
 
   "checks": [

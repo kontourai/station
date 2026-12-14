@@ -928,7 +928,9 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "src-server/routes/knowledge/knowledge-index-routes.ts"
   ],
 
   "checks": [
