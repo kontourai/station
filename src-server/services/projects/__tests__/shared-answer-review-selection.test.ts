@@ -4,7 +4,10 @@ import { TASK_ROOM_SHARED_RESULT_VERSION } from '@kontourai/station-contracts/ta
 import { expect, onTestFinished, test, vi } from 'vitest';
 import { TASK_REVIEW_MIGRATION } from '../../../domain/migrations/023-task-review.js';
 import { createSqliteTaskReviewStore } from '../../orchestration/task-review-store.js';
-import { selectSharedAnswerReviewText } from '../shared-answer-review-selection.js';
+import {
+  inspectSharedAnswerReviewSelection,
+  selectSharedAnswerReviewText,
+} from '../shared-answer-review-selection.js';
 import {
   type SharedAnswerReviewAccess,
   TaskReviewModule,
@@ -102,6 +105,15 @@ test('resolution blocks selection, reopening preserves ordinals and never turns 
     reason: other.body,
   });
   expect(await select([first, other])).toBeUndefined();
+  expect(
+    await inspectSharedAnswerReviewSelection(reviews, access, [other, first]),
+  ).toEqual({ kind: 'resolved' });
+  expect(
+    await inspectSharedAnswerReviewSelection(reviews, access, [
+      other,
+      { ...first, body: 'Wrong text' },
+    ]),
+  ).toBeUndefined();
   await reviews.appendSharedAnswer(access, threadId, {
     kind: 'reopened',
     operationId: 'back',

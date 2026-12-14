@@ -123,6 +123,18 @@ describe('EngineCapabilitySummary derivations', () => {
     expect(summary).toContain('can require your approval');
   });
 
+  it('describes Codex approvals as conditional on bound tool delivery', () => {
+    const { container } = render(
+      <EngineCapabilitySummary
+        matrix={ENGINE_CAPABILITY_MATRICES.codex}
+        connectionName="Codex"
+      />,
+    );
+    expect(container.textContent).toContain(
+      'With the Codex browser and device tools preview, Station checks rules on eligible bound tools.',
+    );
+  });
+
   it('the unknown-engine default matrix renders the honest floor, not a guess', () => {
     const { container } = render(
       <EngineCapabilitySummary

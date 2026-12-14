@@ -21,6 +21,7 @@ export function useKeyboardShortcut(
   // empty chord must not be counted as a conflict with every other unbound
   // shortcut.
   disabled = false,
+  hiddenDock = false,
 ) {
   const { register } = useKeyboardShortcuts();
   const handlerRef = useRef(handler);
@@ -44,6 +45,7 @@ export function useKeyboardShortcut(
       priority,
       when,
       disabled,
+      hiddenDock,
     };
     return register(shortcut);
   }, [
@@ -56,6 +58,7 @@ export function useKeyboardShortcut(
     modifiersKey,
     when,
     disabled,
+    hiddenDock,
   ]);
 }
 

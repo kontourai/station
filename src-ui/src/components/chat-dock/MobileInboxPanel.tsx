@@ -4,13 +4,13 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
-import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
@@ -21,14 +21,9 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import {
-  ErrorState,
-  FilteredEmpty,
-  HeldReadNote,
-  SkeletonList,
-} from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
-import { InboxEmpty } from './InboxEmpty';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -144,7 +139,7 @@ function MobileInboxPanelImpl({
   const searchRef = useRef<HTMLInputElement>(null);
   const { inboxSections } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const swipeActions = useSheetGesturesPreview();
+  const { enabled: swipeActions } = useChatWorkspacePreview();
   useRowFocusPreservation(panelRef, '.chat-dock-inbox__item');
   const returnFocusRef = useRef<HTMLElement[]>([]);
 
@@ -388,7 +383,7 @@ function MobileInboxPanelImpl({
           {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load chats"
+              title="Couldn't load your chats"
               onRetry={
                 refresh && retryable ? () => void refresh.run(true) : undefined
               }
@@ -406,11 +401,7 @@ function MobileInboxPanelImpl({
               <SkeletonList count={3} />
             </div>
           ) : !hasVisibleItems && query.trim() ? (
-            <FilteredEmpty
-              query={query}
-              noun="work"
-              onClear={() => setQuery('')}
-            />
+            <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
           ) : !hasVisibleItems ? (
             <InboxEmpty
               filtered={

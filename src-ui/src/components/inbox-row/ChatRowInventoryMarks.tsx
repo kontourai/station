@@ -6,7 +6,29 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useBrowserSessionReads } from '../../float-over-chat/useBrowserSessionReads';
 import { GlobeGlyph, TargetGlyph } from '../icons/Glyph';
 
-export function ChatRowIssues({ threadId }: { threadId: string }) {
+interface BrowserThreads {
+  projectSlug: string;
+  threadIds: readonly (string | undefined)[];
+}
+
+export default function ChatRowInventoryMarks({
+  threadId,
+  issues,
+  browser,
+}: {
+  threadId: string;
+  issues: boolean;
+  browser?: BrowserThreads;
+}) {
+  return (
+    <>
+      {issues && <ChatRowIssues threadId={threadId} />}
+      {browser && <ChatRowBrowserTabs {...browser} />}
+    </>
+  );
+}
+
+function ChatRowIssues({ threadId }: { threadId: string }) {
   const scope = useHostRequestAuthorityScope();
   const inventory = useSessionInventoryGroupPage(
     { kind: 'whole-session', sessionId: threadId },
@@ -36,13 +58,7 @@ export function ChatRowIssues({ threadId }: { threadId: string }) {
   );
 }
 
-export function ChatRowBrowserTabs({
-  projectSlug,
-  threadIds,
-}: {
-  projectSlug: string;
-  threadIds: readonly (string | undefined)[];
-}) {
+function ChatRowBrowserTabs({ projectSlug, threadIds }: BrowserThreads) {
   const scope = useHostRequestAuthorityScope();
   const transport = useCallback<typeof authenticatedFetch>(
     (input, init) =>

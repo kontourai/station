@@ -61,14 +61,35 @@ const composerFixture = `
     import React, {useRef,useState} from 'react';
     import {createRoot} from 'react-dom/client';
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
+    import {SessionFailureAlert} from './src-ui/src/components/session-failure/SessionFailureAlert';
+    import {AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE} from '@kontourai/station-contracts/managed-model-binding';
+    import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
+    import {modelChoiceKey} from './src-ui/src/settings/modelPickerSelection';
+    import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
     import {AgentScheduleNotes} from './src-ui/src/components/chat-dock/AgentScheduleNotes';
     import {ScrollToBottomButton} from './src-ui/src/components/chat/ScrollToBottomButton';
+    const phoneBoard = window.phoneModelBoard;
+    const opus = {id:'opus-5.5', name:'Opus 5.5', capabilities:{supportsEffort:true, supportedEffortLevels:['low','high']}};
+    const agents = [
+      ...Array.from({length: 12}, (_, index) => ({slug:'coder-' + index, name:'Coder ' + (index + 1), engineDisplayName:'Claude Code'})),
+      {slug:'codex',name:'Codex',engineDisplayName:'Codex'}, {slug:'muse',name:'Muse',engineDisplayName:'Muse'},
+    ];
+    const otherModels = [
+      {id:'codex-high', name:'Codex High', executionAgentId:'codex'},
+      {id:'muse-fast', name:'Muse Fast', executionAgentId:'muse'},
+    ];
+    if (phoneBoard) {
+      deviceSettingsStore.set('modelPickerPreferences', {
+        ...deviceSettingsStore.get('modelPickerPreferences'),
+        favorites: [opus, ...otherModels.slice(0, phoneBoard)].map((model) => modelChoiceKey(model)),
+      });
+    }
     function App(){
       const [input,setInput] = useState('one\\ntwo\\nthree\\nfour\\nfive');
       const [composerShown,setComposerShown] = useState(!window.startComposerHidden);
       const textareaRef=useRef(null);
       const [pickerOpen,setPickerOpen]=useState(false);
-      const [model,setModel]=useState('gpt-5.5');
+      const [model,setModel]=useState(phoneBoard ? opus.id : 'gpt-5.5');
       const [sessionMode,setSessionMode]=useState('build');
       const [sent,setSent]=useState('');
       const [selection,setSelection]=useState('');
@@ -79,16 +100,20 @@ const composerFixture = `
         {id:'gpt-5.6',name:'GPT-5.6'},
       ] : [];
       const noop=()=>{};
-      return <>
+      return <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:!!phoneBoard}}>
         <style>{'.chat-dock__body[data-composer-hidden] > .chat-input { display: none; }'}</style>
         {!composerShown && <button onClick={()=>setComposerShown(true)}>Show composer</button>}
         <div className="chat-dock__body" data-composer-hidden={composerShown ? undefined : ''} style={{height:600,display:'flex',flexDirection:'column'}}>
+        {window.composerFixtureFailure && <SessionFailureAlert
+          failureText={'Station agent did not accept the task turn: ' + AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE}
+          className="chat-dock__session-failure"
+        />}
         <div id="transcript" className="chat-messages" style={{flex:'1 1 0',minHeight:0,overflow:'auto',overflowAnchor:'none'}}><div style={{height:3000}}>Transcript</div></div>
         <output aria-label="Sent message" hidden={!sent}>{sent}</output>
         <output aria-label="Model selection focus" hidden={!selection}>{selection}</output>
-        <ChatInputArea activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={models} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
+        <ChatInputArea sendFailureNotice={window.sendFailureNotice} activity={<><AgentScheduleNotes conversationId="fixture" refreshKey="settled"/><ScrollToBottomButton onClick={noop}/></>} agentSlug="station" sessionId="fixture" input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!busy} busyFollowUp={busy} busySteeringKind="native" busySteeringUnavailableReason={busy==='queue' ? 'The engine is finishing this turn.' : undefined} onQueueFollowUp={busy ? async()=>{setSent('queue');setInput('')} : undefined} modelSupportsAttachments={false} fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect={models.length>0} availableModels={phoneBoard ? [opus] : models} modelFavoriteCatalog={phoneBoard ? [opus, ...otherModels] : undefined} agentLabel={phoneBoard ? 'Coder' : undefined} executionEngineLabel={phoneBoard ? 'Claude Code' : undefined} modelAgentChoices={phoneBoard ? {agents,onSelect:noop} : undefined} modelAgentSlug={phoneBoard ? 'coder-0' : undefined} currentModel={models.length ? model : undefined} currentModelSource={window.composerFixtureReset ? 'session override' : undefined} acpSessionModes={modes} acpCurrentModeId={sessionMode} onAcpSessionModeChange={setSessionMode} modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]} onInputChange={setInput} onSend={async(intent)=>{setSent(intent??input);setInput('')}} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={(choice)=>{setSelection(document.activeElement===textareaRef.current ? 'draft focused' : 'draft blurred');setModel(choice.id);setPickerOpen(false)}} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={()=>setPickerOpen(false)}/>
         </div>
-      </>;
+      </ChatWorkspacePreviewContext.Provider>;
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `;
@@ -633,3 +658,176 @@ test('Agent & model keeps touch focus, restores focus during model selection, an
     await browser.close();
   }
 });
+
+test.each([
+  [390, false],
+  [1440, false],
+  [390, true],
+  [1440, true],
+] as const)(
+  'keeps the draft and failure Details reachable at %ipx with send notice %s',
+  async (width, withNotice) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      composerFixture,
+      [deviceSettingsStub, controls],
+      {
+        viewport: { width, height: 700 },
+        hasTouch: width === 390,
+        isMobile: width === 390,
+      },
+      async (page) => {
+        await page.addInitScript((notice) => {
+          Reflect.set(window, 'composerFixtureFailure', true);
+          if (notice) Reflect.set(window, 'sendFailureNotice', 'Send failed');
+        }, withNotice);
+      },
+    );
+    try {
+      await page.addStyleTag({ content: cascade });
+      const dock = page.locator('.chat-dock__body');
+      const draft = dock.locator('textarea');
+      const banner = dock.locator('.chat-dock__session-failure');
+      const summary = banner.locator('summary');
+      const send = dock.getByRole('button', { name: 'Send', exact: true });
+      await summary.waitFor();
+      await draft.fill('Ready to retry');
+      await draft.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      const fit = await dock.evaluate((body) => {
+        const composer = body.querySelector('.chat-input') as HTMLElement;
+        const failure = body.querySelector(
+          '.chat-dock__session-failure',
+        ) as HTMLElement;
+        const style = getComputedStyle(failure);
+        return Math.ceil(
+          parseFloat(composer.style.minHeight) +
+            failure.getBoundingClientRect().height +
+            parseFloat(style.marginBottom),
+        );
+      });
+      const resize = (height: number) =>
+        dock.evaluate((body, height) => {
+          body.style.flex = 'none';
+          body.style.height = `${height}px`;
+          body.style.overflow = 'hidden';
+        }, height);
+      // At the tighter height the transcript's padding has to give way so
+      // the whole closed failure banner and the draft floor fit together.
+      const floor = await draft.evaluate((field) => field.style.minHeight);
+      expect(parseFloat(floor)).toBeGreaterThan(0);
+      for (const height of [fit + 26, fit + 2]) {
+        await resize(height);
+        if (withNotice && height === fit + 2) {
+          await dock
+            .locator('.chat-input__send-failure')
+            .waitFor({ timeout: 2000 });
+          await summary.waitFor({ state: 'hidden', timeout: 2000 });
+          expect(await draft.evaluate((field) => field.style.minHeight)).toBe(
+            floor,
+          );
+        } else {
+          await summary.click({ trial: true, timeout: 2000 });
+        }
+        await draft.click({ trial: true, timeout: 2000 });
+        await send.click({ trial: true, timeout: 2000 });
+        expect(
+          await send.evaluate((button) => {
+            const body = button.closest('.chat-dock__body');
+            if (!body) throw new Error('Send is outside the dock');
+            return (
+              button.getBoundingClientRect().bottom -
+              body.getBoundingClientRect().bottom
+            );
+          }),
+        ).toBeLessThanOrEqual(0.5);
+        expect(await dock.evaluate((body) => body.scrollTop)).toBe(0);
+      }
+      const captures = process.env.STATION_PHONE_CLOSEOUT_CAPTURES;
+      if (captures) {
+        await mkdir(captures, { recursive: true });
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((theme) => {
+            document.documentElement.dataset.theme = theme;
+          }, theme);
+          await dock.screenshot({
+            path: resolve(
+              captures,
+              `failure-dock-${width}-${withNotice ? 'notice-' : ''}${theme}.png`,
+            ),
+            animations: 'disabled',
+          });
+        }
+      }
+      await resize(fit - 48);
+      await summary.waitFor({ state: 'hidden', timeout: 2000 });
+      await send.click({ trial: true, timeout: 2000 });
+      await resize(fit + (withNotice ? 40 : 2));
+      await summary.click();
+      await expect.poll(() => banner.locator('details[open]').count()).toBe(1);
+      await draft.fill('Retry after reading Details');
+      await send.click({ timeout: 2000 });
+      expect(await page.getByLabel('Sent message').innerText()).toBe(
+        'Retry after reading Details',
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.each([
+  [1, '1 favorite runs on another engine. Pick an agent that uses it.'],
+  [2, '2 favorites run on other engines. Pick an agent that uses them.'],
+] as const)(
+  'shows phone Agent & model board copy with %i out-of-engine favorites',
+  async (count, copy) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      composerFixture,
+      [deviceSettingsStub, controls],
+      { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+      async (page) => {
+        await page.addInitScript((count) => {
+          Reflect.set(window, 'composerFixtureModels', true);
+          Reflect.set(window, 'phoneModelBoard', count);
+        }, count);
+      },
+    );
+    try {
+      await page.addStyleTag({ content: cascade });
+      await page.getByTestId('run-setup-trigger').tap();
+      await page.getByRole('button', { name: /^Agent & model:/ }).tap();
+      const picker = page.getByRole('dialog', {
+        name: 'Agent & model',
+        exact: true,
+      });
+      await picker.getByText(copy, { exact: true }).waitFor();
+      await picker
+        .getByText('Runs on Claude Code · 12 agents', { exact: true })
+        .waitFor();
+      await picker
+        .getByText('Effort · from Opus 5.5', { exact: true })
+        .waitFor();
+      await picker
+        .getByText(
+          'Applies from your next message. New chats start from your defaults in Settings.',
+          { exact: true },
+        )
+        .waitFor();
+      expect(
+        await picker
+          .getByRole('button', { name: /Codex High|Muse Fast/ })
+          .count(),
+      ).toBe(0);
+      await picker.getByRole('button', { name: 'Done', exact: true }).tap();
+      await picker.waitFor({ state: 'hidden' });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

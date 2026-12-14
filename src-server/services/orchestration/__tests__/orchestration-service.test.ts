@@ -16622,19 +16622,9 @@ describe('OrchestrationService', () => {
         ),
       ).toBe(1);
 
-      // archive#4466 investigation note (not this fix's scope): the total
-      // query count is still well above 4, because `isEphemeralSession`
-      // (called once per thread from this same method's readable-thread
-      // filter, BEFORE the batched fold below it) and
-      // `canReadSession`'s owner-cache miss (session-authorization.ts,
-      // unavoidable for a never-before-seen thread regardless of cache
-      // size) each cost one additional per-thread SQL round trip,
-      // independent of this fix. Retired, this fold alone would have cost
-      // roughly a dozen per-thread round trips PER FACT — table stakes is
-      // confirming the total stays a small multiple of `totalSessions`
-      // (one query per thread per SURVIVING per-thread cost), never a
-      // `totalSessions * dozen` blowup.
-      expect(observedQueries).toBeLessThan(totalSessions * 5);
+      // A cold owner-cache miss still needs a lookup per thread. Visibility
+      // uses the session inventory already read for this build.
+      expect(observedQueries).toBeLessThan(totalSessions * 2);
       console.info(
         `[perf] listSessionReadModel over ${totalSessions} synthetic sessions (2 turns each): ${durationMs.toFixed(1)}ms, ${observedQueries} prepared statements`,
       );
@@ -16822,6 +16812,45 @@ describe('OrchestrationService', () => {
     };
     return { eventStore, service, seed };
   }
+
+  test('session lists recheck durable visibility without point reads per candidate', async () => {
+    const { eventStore, service, seed } = await readModelMeasurementWorld(
+      'orchestration-service-list-visibility-',
+    );
+    try {
+      seed('listed', 'owner-user', 1);
+      seed('changed', 'owner-user', 2);
+      seed('private', 'other-user', 3);
+      const owner = personalReadAuthority('owner-user');
+      const first = await service.listSessionReadModel(owner, {
+        purpose: 'session-list',
+      });
+      expect(first.map((row) => row.threadId)).toEqual(['listed', 'changed']);
+
+      // The start event and the warmed projection have not changed.
+      const changed = eventStore.readSessionByThread('changed')!;
+      eventStore.upsertSession({ ...changed, ephemeral: true });
+      const rows = vi.spyOn(eventStore, 'readSessionByThread');
+      const events = vi.spyOn(eventStore, 'latestEventByMethod');
+      const candidates = ['listed', 'changed', 'private'];
+      const next = await service.listSessionReadModel(owner, {
+        purpose: 'session-list',
+        selectThreadIds: (canList) => {
+          expect(candidates.filter(canList)).toEqual(['listed']);
+          return candidates;
+        },
+      });
+      expect(next.map((row) => row.threadId)).toEqual(['listed']);
+      expect({
+        sessionReads: rows.mock.calls.length,
+        startReads: events.mock.calls.filter(
+          ([, method]) => method === 'session.started',
+        ).length,
+      }).toEqual({ sessionReads: 0, startReads: 0 });
+    } finally {
+      eventStore.close();
+    }
+  });
 
   test('a limited session list projects only the newest readable sessions', async () => {
     const { eventStore, service, seed } = await readModelMeasurementWorld(

@@ -77,7 +77,8 @@ After you turn sharing off, the settings page links to the retained Agent
 for the rest of this visit. **Set up** creates a new Agent and suggests an
 unused name. If an Agent or model changes while a Contributor is writing,
 their draft stays put. They must choose again before sending. Use **Detach
-answer** to leave a refinement whose original model is unavailable.
+answer** to keep a draft as a new question when the original answer can
+no longer be refined. Selected comments stay with their original answer.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute

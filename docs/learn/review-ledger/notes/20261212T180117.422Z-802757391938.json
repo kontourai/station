@@ -1,0 +1,29 @@
+{
+  "revision": "ebfdb12b92127cf84049bebfa1f2ad180b750db2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the renamed ActiveWorkBackground wrapper still carries the existing inert and aria-hidden state. Active work remains the dialog surface, with the current focus return and dismiss behavior.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -497,6 +497,7 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   // and where they are, and carries no stored value, so it does not belong
   // on the tier that reads and writes configuration.
   '/api/settings',
+  '/api/security',
   '/api/coding',
   '/api/templates',
   '/config',
@@ -678,6 +679,40 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     id: '/api/operator/accounts:operator-read',
     method: 'GET',
     prefix: '/api/operator/accounts',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  // Live security posture and tamper-evident security audit log: operator-only
+  // (`access:manage` floor across the whole family plus `isOperatorInPersonNotAgent`
+  // in the handler, so any future `/api/security/*` leaf fails closed).
+  {
+    id: '/api/security:operator-default',
+    method: '*',
+    prefix: '/api/security',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/posture:operator-read',
+    method: 'GET',
+    prefix: '/api/security/posture',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/events:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/events',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/verify:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/verify',
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
@@ -5534,6 +5569,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // cards. Start and the status sweep compose the room's execute tier,
     // exactly as an agent request does; the view is the room's read.
     { method: 'GET', path: '/api/projects/:slug/room/coordinator' },
+    { method: 'POST', path: '/api/projects/:slug/room/coordinator/proposals' },
     {
       method: 'POST',
       path: '/api/projects/:slug/room/coordinator/proposals/:proposalId/start',

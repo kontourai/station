@@ -1,0 +1,11 @@
+{
+  "revision": "d84e3fd9a762b9c7aa86e2cf16c0a6b96c3b58fc",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the selector against the Chat workspace row and kept the engine and queue exact-button locators. The prior run reached both dismiss and snooze actions before the selection assertion matched tray controls as well.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the selector against the Chat workspace row and kept the engine and queue exact-button locators. The prior run reached both dismiss and snooze actions before the selection assertion matched tray controls as well.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the focus loop and Done callback assertions against the visible Done label on phones.","inputs":["src-ui/src/__tests__/SessionModelPicker.test.tsx"]}
+  ]
+}

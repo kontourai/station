@@ -54,12 +54,12 @@ const task = {
   projectId: shared.project.localProjectId,
 };
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-const brief = {
+const makeBrief = (documentRevision: string, text: string) => ({
   version: TASK_ROOM_CONTEXT_VERSION,
   title: 'Rollout',
   description: '',
-  text: 'Friday at 11',
-  documentRevision: 'v1',
+  text,
+  documentRevision,
   digest: hash(
     JSON.stringify([
       TASK_ROOM_CONTEXT_VERSION,
@@ -68,11 +68,12 @@ const brief = {
       task.taskCreatedAt,
       'Rollout',
       '',
-      'v1',
-      'Friday at 11',
+      documentRevision,
+      text,
     ]),
   ),
-};
+});
+const brief = makeBrief('v1', 'Friday at 11');
 const markdown =
   '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
 const thread = {
@@ -126,6 +127,8 @@ function mount({
   revision = false,
   latestPublished = false,
   onTyping,
+  refuseRetry = false,
+  refusal = 'context',
 }: {
   reader?: string;
   discussion?: string;
@@ -144,6 +147,8 @@ function mount({
   revision?: boolean;
   latestPublished?: boolean;
   onTyping?: (typing: boolean) => void;
+  refuseRetry?: boolean;
+  refusal?: 'context' | 'thread' | 'definition';
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -151,9 +156,10 @@ function mount({
   const auth: string[] = [];
   const violations: string[] = [];
   let session = reader;
-  let fingerprint = `sha256:${'a'.repeat(64)}`;
   let accepted: SharedWorkRecord | undefined;
   const earlier: SharedWorkRecord[] = [];
+  let currentBrief = brief;
+  let definitionFingerprint = `sha256:${'a'.repeat(64)}`;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -221,14 +227,15 @@ function mount({
             resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
             mode: 'model-only',
             nextTurn: 'durable',
+            definitionBinding: 'required',
             agents: [
               {
                 agentId,
-                definitionFingerprint: fingerprint,
+                definitionFingerprint,
                 modelIds: availableModels,
               },
             ],
-            context: brief,
+            context: currentBrief,
           })
         : new Response(null, { status: 404 });
     }
@@ -293,12 +300,27 @@ function mount({
     if (path.endsWith('/agent-requests/shared')) {
       if (init?.method === 'POST') {
         const command = JSON.parse(String(init.body)) as SharedAgentRequest;
+        if (command.expectedDefinitionFingerprint !== definitionFingerprint)
+          violations.push('unreviewed agent');
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
+        if (refuseRetry && commands.length === (loseAck ? 2 : 1)) {
+          if (command.review && refusal === 'context')
+            currentBrief = makeBrief('v2', 'Friday at 12');
+          return ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'not-sent',
+            reason: refusal,
+            ...task,
+            expectedActorId: principalId,
+            operationId: command.operationId,
+            inputDigest: await taskRoomModelOptionsDigest(command),
+          });
+        }
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-          brief,
+          brief: currentBrief,
           results: command.context.results.map((reference) => ({
             reference,
             markdown:
@@ -382,6 +404,9 @@ function mount({
     setAccepted: (record?: SharedWorkRecord) => {
       accepted = record;
     },
+    editAgent: () => {
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
+    },
     reopen: () => {
       rendered.rerender(<div />);
       rendered.rerender(view(reader));
@@ -401,7 +426,7 @@ function mount({
     },
     changeModels: (options: string[]) => {
       availableModels = options;
-      fingerprint = `sha256:${'b'.repeat(64)}`;
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
     },
     turnOff: async () => {
       historyOnly = true;
@@ -483,6 +508,66 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
 });
+
+test('an Agent edit while composing requires a new choice before dispatch, even for the only model', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Keep my draft' } });
+  result.editAgent();
+  fireEvent.click(await button('Send to agent'));
+  const picker = await screen.findByRole('combobox', {
+    name: 'Agent and model',
+  });
+  expect(picker).toHaveProperty('value', '');
+  expect(field()).toHaveProperty('value', 'Keep my draft');
+  expect(await button('Send to agent')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+  const option = screen.getByRole<HTMLOptionElement>('option', {
+    name: 'editor · local-model',
+  });
+  fireEvent.change(picker, { target: { value: option.value } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      prompt: 'Keep my draft',
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+    },
+  ]);
+});
+
+test.each([false, true])(
+  'an incompatible answer keeps its draft until explicit detachment (lost reply %s)',
+  async (loseAck) => {
+    const result = mount({ loseAck, refuseRetry: true, refusal: 'thread' });
+    fireEvent.click(await button('Ask agent'));
+    fireEvent.click(await button('Answer 1 · Teammate'));
+    fireEvent.click(await button('Refine'));
+    fireEvent.change(field(), { target: { value: 'Keep this' } });
+    fireEvent.click(await button('Send to agent'));
+    if (loseAck) fireEvent.click(await button('Retry'));
+    const detach = await button('Detach answer');
+    expect(field()).toHaveProperty('value', 'Keep this');
+    expect(await button('Send to agent')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(detach);
+    expect(
+      screen.getByRole('region', { name: 'Published answer' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
+    expect(result.commands).toHaveLength(loseAck ? 2 : 1);
+    fireEvent.click(await button('Send to agent'));
+    await button('Withdraw');
+    expect(result.commands.at(-1)).toMatchObject({
+      prompt: 'Keep this',
+      target: { kind: 'new-thread' },
+      context: { results: [] },
+    });
+    expect(result.commands.at(-1)?.operationId).not.toBe(
+      result.commands[0]?.operationId,
+    );
+  },
+);
 
 test('a refinement follows the original model even when another model is first', async () => {
   const result = mount({ availableModels: ['another', modelId] });
@@ -713,6 +798,31 @@ test('checks an unknown request before reusing exactly the same intent', async (
   });
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('restores the draft when the exact retry confirms the Brief changed before acceptance', async () => {
+  const result = mount({ loseAck: true, refuseRetry: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Retry'));
+  expect(
+    await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+  ).toHaveProperty('value', 'Summarize');
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  fireEvent.change(field(), { target: { value: 'What changed?' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands[2]?.operationId).not.toBe(
+    result.commands[0]?.operationId,
+  );
+  expect(result.commands[2]).toMatchObject({
+    prompt: 'What changed?',
+    context: { results: [reference] },
+    target: { kind: 'thread', thread },
+  });
 });
 
 test.each([
@@ -1347,6 +1457,95 @@ test('explicit preview sends only checked events to the original agent and keeps
     screen.getByRole('textbox', { name: 'Comment on this answer' }),
   ).toHaveProperty('value', 'Unposted draft');
   expect(result.violations).toEqual([]);
+});
+
+test.each([false, true])(
+  'a declined feedback request keeps its own instructions and requires another preview (lost reply: %s)',
+  async (loseAck) => {
+    const result = mount({
+      loseAck,
+      refuseRetry: true,
+      review: () => ok({ reference, threads: [discussion] }),
+    });
+    await openReview();
+    fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+    await chooseReply();
+    fireEvent.click(await button('Send feedback'));
+    if (loseAck) {
+      fireEvent.click(await button('Retry'));
+      await waitFor(() => expect(result.commands).toHaveLength(2));
+      expect(result.commands[1]).toEqual(result.commands[0]);
+    }
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Select feedback',
+    });
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Keep 11:00/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(await button('Preview'));
+    const prompt = await screen.findByRole('textbox', {
+      name: 'Instructions for agent',
+    });
+    expect(prompt).toHaveProperty('value', 'Reconcile the timeline.');
+    expect(screen.getByRole('dialog').textContent).toContain('Friday at 12');
+    fireEvent.click(await button('Send feedback'));
+    fireEvent.click(await button('Withdraw'));
+    await screen.findByText('Request withdrawn');
+    const updated = result.commands.at(-1);
+    expect(updated?.operationId).not.toBe(result.commands[0]?.operationId);
+    expect(updated).toMatchObject({
+      target: { kind: 'thread', thread },
+      context: { brief: { documentRevision: 'v2' }, results: [reference] },
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    });
+    expect(field()).toHaveProperty('value', 'Unrelated question');
+  },
+);
+
+test('an incompatible thread keeps the review instructions separate from the question', async () => {
+  const result = mount({
+    refuseRetry: true,
+    refusal: 'thread',
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Separate question' } });
+  await chooseReply();
+  fireEvent.click(await button('Send feedback'));
+  const dialog = screen.getByRole('dialog');
+  await within(dialog).findByText('This answer can no longer be refined.');
+  expect(
+    within(dialog).getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  expect(
+    within(dialog).queryByRole('button', { name: 'Send feedback' }),
+  ).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(field()).toHaveProperty('value', 'Separate question');
+});
+
+test('an Agent edit invalidates the feedback preview without losing selected comments or instructions', async () => {
+  const result = mount({
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  await chooseReply();
+  result.editAgent();
+  fireEvent.click(await button('Send feedback'));
+  fireEvent.click(await button('Preview'));
+  expect(result.commands).toEqual([]);
+  expect(
+    screen.getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  fireEvent.click(await button('Send feedback'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    },
+  ]);
 });
 
 test('preview names the selected revision and omits the original answer', async () => {

@@ -3,7 +3,6 @@ import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Skeleton } from '../state';
-import { BackgroundTaskNoticeCard } from './BackgroundTaskNoticeCard';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
 import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
@@ -16,6 +15,12 @@ import {
 // ephemeral message needs it, so the sanitizing renderer loads on demand.
 const SanitizedHtml = lazy(() =>
   import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+);
+
+const BackgroundTaskNoticeCard = lazy(() =>
+  import('./BackgroundTaskNoticeCard').then((module) => ({
+    default: module.BackgroundTaskNoticeCard,
+  })),
 );
 
 interface EphemeralAction {
@@ -169,7 +174,9 @@ export function EphemeralMessage({
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
-        <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        <Suspense fallback={<Skeleton variant="line" />}>
+          <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        </Suspense>
       ) : msg.contentType === 'html' ? (
         <Suspense fallback={<Skeleton variant="line" />}>
           <SanitizedHtml html={msg.content} />

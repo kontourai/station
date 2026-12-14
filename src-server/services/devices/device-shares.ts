@@ -250,7 +250,9 @@ export interface DeviceAccessDeps {
   authorizeProject: BrowserProjectAuthorizer;
   /** Slug to canonical Project ID; undefined when there is no such Project. */
   resolveProject(slug: string): { id: string } | undefined;
-  shares: Pick<DeviceShareStore, 'list'>;
+  shares: Pick<DeviceShareStore, 'list'> & {
+    reserved?: (id: string) => boolean;
+  };
   /**
    * The AVD running on an emulator serial right now, on THAT host (`adb emu
    * avd name` there); undefined when it cannot be told. Absent: Android

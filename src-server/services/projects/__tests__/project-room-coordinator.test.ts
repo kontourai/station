@@ -211,6 +211,71 @@ async function propose(
 }
 
 describe('ProjectRoomCoordinator', () => {
+  it('keeps one reviewed proposal through restart, then starts and links the result once', async () => {
+    const w = new World();
+    w.settings.startWithoutAsking = true;
+    const first = w.open();
+    const input = {
+      requestId: 'request-1',
+      messageId: 'message-1',
+      title: 'Check login',
+      prompt: 'Check the PR for a redirect regression.',
+    };
+    const agent = { id: 'builder', displayName: 'Builder' };
+    const [card] = first.coordinator.proposeAnswer(
+      scope,
+      ROOM,
+      input,
+      agent,
+    ).proposals;
+    expect(card).toMatchObject({
+      messageId: input.messageId,
+      tasks: [
+        {
+          state: 'proposed',
+          agentId: agent.id,
+          prompt: input.prompt,
+          mayOpenPullRequest: false,
+        },
+      ],
+    });
+    first.db.close();
+    const { coordinator, db } = w.open();
+    try {
+      await coordinator.reconcile();
+      expect(
+        coordinator.proposeAnswer(scope, ROOM, input, agent).proposals,
+      ).toEqual([card]);
+      expect(() =>
+        coordinator.proposeAnswer(
+          scope,
+          ROOM,
+          { ...input, prompt: 'Replace it' },
+          agent,
+        ),
+      ).toThrow(/conflict/);
+      expect(w.creates).toBe(0);
+      const start = {
+        scope,
+        roomId: ROOM,
+        proposalId: card!.proposalId,
+        starter: PERSON,
+      };
+      await coordinator.start(start);
+      await coordinator.start(start);
+      expect(w.dispatchedTasks).toEqual(['task-1']);
+      expect([...w.submitted.values()][0]?.message).toContain(input.prompt);
+      w.finish('task-1', 'completed', 'Private findings');
+      w.tasks.get('task-1')!.status = 'done';
+      await coordinator.reconcile();
+      expect([...w.room.values()]).toEqual([
+        '**Task finished:** [Check login](/tasks/task-1)',
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
   it('answers a quick question in place without creating a Task', async () => {
     const w = new World();
     const { coordinator } = w.open();

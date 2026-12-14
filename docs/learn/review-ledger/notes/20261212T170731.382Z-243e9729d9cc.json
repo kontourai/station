@@ -1,0 +1,15 @@
+{
+  "revision": "2e5dda074584283a67a788fd2a963f408daa7e44",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed reset, model picker, approval state and foreground dispatch. Reset clears prior runtime options. An explicit later choice is sent without changing the default model. The public SDK, integration and onboarding instructions use the same controls and request contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed reset, model picker, approval state and foreground dispatch. Reset clears prior runtime options. An explicit later choice is sent without changing the default model. The public SDK, integration and onboarding instructions use the same controls and request contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed reset, model picker, approval state and foreground dispatch. Reset clears prior runtime options. An explicit later choice is sent without changing the default model. The public SDK, integration and onboarding instructions use the same controls and request contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed reset, model picker, approval state and foreground dispatch. Reset clears prior runtime options. An explicit later choice is sent without changing the default model. The public SDK, integration and onboarding instructions use the same controls and request contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed reset, model picker, approval state and foreground dispatch. Reset clears prior runtime options. An explicit later choice is sent without changing the default model. The public SDK, integration and onboarding instructions use the same controls and request contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

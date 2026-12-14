@@ -1,13 +1,15 @@
 import './ShortcutsCheatsheet.css';
 import { terminalViewShortcuts } from '@kontourai/station-sdk/terminal-view';
 import {
-  findShortcutConflicts,
   formatShortcutChord,
   useShortcutRegistry,
 } from '../contexts/KeyboardShortcutsContext';
 import { listedShortcuts } from '../contexts/listedShortcuts';
 import { Dialog } from './Dialog';
-import { groupShortcuts } from './shortcuts-cheatsheet-utils';
+import {
+  findShortcutConflicts,
+  groupShortcuts,
+} from './shortcuts-cheatsheet-utils';
 import { Empty } from './state';
 
 interface ShortcutsCheatsheetProps {

@@ -177,6 +177,22 @@
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-out);
 }
+
+.live-surface__agent-activity {
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  bottom: var(--k-space-2);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  left: 50%;
+  margin: 0;
+  max-width: calc(100% - var(--k-space-4));
+  padding: var(--k-space-1) var(--k-space-2);
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+}
 .live-surface__agent-action[data-visible="true"] {
   opacity: 1;
 }

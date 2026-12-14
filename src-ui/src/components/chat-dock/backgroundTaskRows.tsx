@@ -39,12 +39,7 @@ import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
 import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
-import {
-  AgentGlyph,
-  ArrowRightGlyph,
-  TerminalGlyph,
-  WarningGlyph,
-} from '../icons/Glyph';
+import { AgentGlyph, ArrowRightGlyph, TerminalGlyph } from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
 import { StatusChip } from '../StatusChip';
 
@@ -116,24 +111,14 @@ export function WorkStatusPill({
   status: WorkStatus;
   label: string;
 }) {
-  const pill = (
+  return (
     <StatusChip
       tone={WORK_STATUS_TONE[status] ?? 'neutral'}
-      running={status === 'running'}
+      workStatus={label}
       className={`work-status work-status--${status}`}
     >
       {label}
     </StatusChip>
-  );
-  // Finished, but its reply stopped short: the warning mark every surface
-  // gives it, beside the word.
-  return status === 'cut-off' ? (
-    <span className="work-status-mark">
-      <WarningGlyph />
-      {pill}
-    </span>
-  ) : (
-    pill
   );
 }
 

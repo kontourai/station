@@ -309,6 +309,7 @@ function AgentPanel({
     taskCreatedAt: shared.task.createdAt,
   };
   const [draft, setDraft] = useState('');
+  const [closedThreads, setClosedThreads] = useState<readonly string[]>([]);
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
   const history = useRef<HTMLFieldSetElement>(null);
@@ -319,6 +320,10 @@ function AgentPanel({
   }>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
+  const [returnedFeedback, setReturnedFeedback] = useState<{
+    answer: string;
+    request: ReviewRequest;
+  }>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -334,6 +339,7 @@ function AgentPanel({
       ]),
       agentId: agent.agentId,
       modelId,
+      expectedDefinitionFingerprint: agent.definitionFingerprint,
     })),
   );
   // A refreshed offer must never redirect a draft to a different model or
@@ -392,6 +398,8 @@ function AgentPanel({
     ? answers.findIndex((item) => item.key === origin.key)
     : -1;
   const selected = source?.reference;
+  const threadClosed =
+    !!selected && closedThreads.includes(selected.conversationId);
   const versions = answers.filter(
     ({ reference }) =>
       reference.conversationId === selected?.conversationId &&
@@ -417,6 +425,7 @@ function AgentPanel({
   const refining =
     refine &&
     refine === selection &&
+    !threadClosed &&
     selected &&
     answer.isSuccess &&
     originalModel &&
@@ -496,6 +505,47 @@ function AgentPanel({
         command(apiBase, task, intent, options),
       );
       if (response.kind === 'not-sent') {
+        // A local preflight failure cannot resolve a previous lost reply.
+        if (
+          action === 'send' &&
+          (response.reason === 'context' ||
+            response.reason === 'capacity' ||
+            response.reason === 'thread' ||
+            response.reason === 'definition')
+        ) {
+          if (pending?.intent.operationId === intent.operationId) {
+            const [answer] = intent.context.results;
+            if (intent.review) {
+              if (answer)
+                setReturnedFeedback({
+                  answer: keyOf(answer),
+                  request: { prompt: intent.prompt, review: intent.review },
+                });
+            } else {
+              setDraft(intent.prompt);
+              if (answer) {
+                const key = keyOf(answer);
+                setManual({ key });
+                setRefine(key);
+              }
+            }
+          }
+          setPending(undefined);
+          if (response.reason === 'thread' && intent.target.kind === 'thread') {
+            const { conversationId } = intent.target.thread;
+            setClosedThreads((previous) => [...previous, conversationId]);
+          } else if (response.reason === 'definition') {
+            setModel('');
+          } else {
+            setNotice(
+              response.reason === 'context'
+                ? 'Review the latest Brief and answers before sending again.'
+                : 'Request limit reached. Try a shorter question or ask the host.',
+            );
+          }
+          recheck();
+          return false;
+        }
         setNotice(
           action === 'withdraw'
             ? 'Check the request. It may have started.'
@@ -533,7 +583,9 @@ function AgentPanel({
       !chosen ||
       !prompt ||
       locked ||
-      (request ? !answerRef || !answer.isSuccess : refine && !refining)
+      (request
+        ? !answerRef || !answer.isSuccess || threadClosed
+        : refine && !refining)
     )
       return false;
     const intent: SharedAgentRequest = {
@@ -543,6 +595,7 @@ function AgentPanel({
       taskCreatedAt: task.taskCreatedAt,
       agentId: chosen.agentId,
       modelId: chosen.modelId,
+      expectedDefinitionFingerprint: chosen.expectedDefinitionFingerprint,
       prompt,
       ...(request ? { review: request.review } : {}),
       context: {
@@ -585,6 +638,7 @@ function AgentPanel({
                   value={selectedModel?.key ?? ''}
                   onChange={(event) => {
                     setModel(event.target.value);
+                    setNotice('');
                     if (models.length === 1) field.current?.focus();
                   }}
                 >
@@ -677,7 +731,21 @@ function AgentPanel({
               readOnly={!offer}
               agent={
                 originalModel && brief
-                  ? { ...originalModel, brief, locked, send }
+                  ? {
+                      ...originalModel,
+                      brief,
+                      locked,
+                      threadClosed,
+                      send,
+                      recovery:
+                        returnedFeedback &&
+                        returnedFeedback.answer === selection
+                          ? {
+                              request: returnedFeedback.request,
+                              clear: () => setReturnedFeedback(undefined),
+                            }
+                          : undefined,
+                    }
                   : undefined
               }
               locate={({ reference, agentId, requesterId }) => {
@@ -700,7 +768,9 @@ function AgentPanel({
                     };
               }}
             >
-              {originalModel ? (
+              {offer && threadClosed ? (
+                <p role="status">This answer can no longer be refined.</p>
+              ) : originalModel ? (
                 <Button
                   variant="ghost"
                   tone="link"
@@ -727,9 +797,11 @@ function AgentPanel({
             {refine && !refining && (
               <div className="guest-agent__row guest-agent__actions">
                 <span role="status">
-                  {attached < 0
-                    ? 'Attached answer unavailable'
-                    : `Draft for answer ${attached + 1}`}
+                  {threadClosed && refine === selection
+                    ? 'Detach to ask a new question.'
+                    : attached < 0
+                      ? 'Attached answer unavailable'
+                      : `Draft for answer ${attached + 1}`}
                 </span>
                 <Button onClick={() => setRefine(undefined)}>
                   Detach answer

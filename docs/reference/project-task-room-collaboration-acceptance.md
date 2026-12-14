@@ -4,10 +4,14 @@
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
-**Share** opens setup. **Enable sharing** must leave the Project’s invitation
-and publication lists empty. The operator reviews the audience, chooses
-**Share Task** and opens **Invite**. They compare roles by keyboard and
-check which of two published Tasks the link opens. An unpublished Task in the same Project
+**Share** opens setup. **Enable sharing** must leave its invitation and
+publication lists empty. With Task collaboration enabled, the operator
+reviews the Task title and current members at 390 and 1440 pixels in both
+themes. The test closes one review and checks that the Task remains private.
+It then confirms by keyboard, checks the review sent to the host and
+verifies that only this Task was published. The operator chooses **Invite** for a Commenter,
+compares roles by keyboard and checks which of
+two published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,
@@ -171,13 +175,17 @@ workspace's automatic room announcement.
    15 seconds and find the same label in the list. No draft text may appear.
 3. **Hide me** must close the Viewer's open list and remove the count.
    Escape must restore focus to the Commenter's trigger and preserve the draft.
-4. Clear the draft and reopen the dialog. Check the initially unchecked
-   **Show when I’m typing**, confirm **Show me here** and press Escape.
+4. Clear the draft and show the label again. Disconnect the Commenter while
+   the tab is open. The online Viewer must receive a successful roster read
+   that still includes the label, then an empty roster for the same publication.
+   The open list and count must disappear while the Task remains available.
+5. Reconnect. The Commenter must be hidden, with **Show when I’m typing**
+   unchecked. Select the checkbox, choose **Show me here** and press Escape.
    The Viewer’s **Typing activity** status must still be empty.
-5. Type an unsent reply. Verify that the accepted [typing request](api.md#shared-task-presence)
+6. Type an unsent reply. Verify that the accepted [typing request](api.md#shared-task-presence)
    has exactly six fields and no draft text. The Viewer must see the same
    label followed by **is typing…** and no draft. The writer keeps focus.
-6. Tab out of the reply. The indicator must clear and the draft must remain.
+7. Tab out of the reply. The indicator must clear and the draft must remain.
    Open **Visible here** and verify the choice is still checked. Disabling
    the preview must clear both guests’ presence controls within 15 seconds
    and leave the unsent reply editable.
@@ -185,7 +193,8 @@ workspace's automatic room announcement.
 The [three-computer presence result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
 covers visibility. The [typing and feedback run](../plans/multiplayer-validation.md#selected-feedback-and-typing-on-december-12-2026)
 checks opt-in, the outgoing fields and clearing the indicator. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
-use a controlled clock for expiry. The [guest tests](../../src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx)
+use a controlled clock for expiry. The live case uses the real host clock and
+Playwright’s offline mode on the Commenter’s browser only. The [guest tests](../../src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx)
 cover activity and consent separately from the browser journey.
 
 ## Shared agent extension

@@ -206,6 +206,31 @@ describe('AttentionHistoryItem — session-failed kind', () => {
     expect(screen.getByText('now')).toBeTruthy();
   });
 
+  test('a chat that failed in earlier Sessions says how many times, beside its cause', () => {
+    renderRow(
+      baseFailure({
+        body: 'Usage limit reached for 5 hour.',
+        failure: {
+          kind: 'quota_exhausted',
+          retryAfter: '2099-01-01T10:00:00Z',
+        },
+        earlierFailureCount: 1,
+      }),
+    );
+
+    expect(screen.getByTestId('attention-cause').textContent).toBe(
+      'Usage limit reached for 5 hour.',
+    );
+    expect(screen.getByText(/^Resets /)).toBeTruthy();
+    expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+  });
+
+  test('an unclassified failure shows no extra facts', () => {
+    renderRow(baseFailure({ body: 'Engine exited with code 1' }));
+
+    expect(screen.queryByTestId('attention-failure-fact')).toBeNull();
+  });
+
   test('an unrecorded cause says so rather than rendering nothing', () => {
     renderRow(baseFailure());
 

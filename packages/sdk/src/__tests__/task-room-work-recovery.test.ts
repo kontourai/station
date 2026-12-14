@@ -407,6 +407,7 @@ test('the request digest binds exact comments through acceptance, recovery and w
     agentId: record.agentId,
     modelId: record.modelId,
     target: record.target,
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     prompt: 'Update the plan.',
     context: {
       version: context.version,
@@ -427,6 +428,7 @@ test('the request digest binds exact comments through acceptance, recovery and w
     resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
     mode: 'model-only',
     nextTurn: 'durable',
+    definitionBinding: 'required',
     agents: [
       {
         agentId: record.agentId,

@@ -1411,6 +1411,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       });
       await expectChatExecutionBound(page, threadId, drainSessionId, 'exited');
       await expect(queuedFollowUp).toBeVisible();
+      await expect(queueButton).toHaveCount(1);
       const accepted = heldRequests[0];
       if (!accepted || heldEntry?.state !== 'queued')
         throw new Error('Station fixture did not hold the follow-up');
@@ -1449,6 +1450,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         .getByRole('button', { name: 'Close queue', exact: true })
         .click();
       await expectChatExecutionBound(page, threadId, paintSessionId);
+      await expect(queueButton).toHaveCount(0);
 
       // 4. Delta-to-paint samples on the drained turn, measured in-page at
       // requestAnimationFrame resolution from SSE emit to the frame in which

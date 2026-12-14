@@ -1,0 +1,7 @@
+{
+  "revision": "008338b6cc223d9c9cd6e15cf029cbb63412cba6",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the boot route and the audience gate against the member and operator boundaries. The route test now retains the production system dependencies and requires a populated capabilities section before checking for private Agent details. The assertion failed with the prior stub and all 21 audience tests passed with the real provider. This strengthens boot evidence without changing any Project or Device grant.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]}
+  ]
+}

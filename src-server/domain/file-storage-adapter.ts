@@ -117,6 +117,12 @@ const OWNED_LAYOUT_ORDER_MAX_BYTES = 64 * 1024;
  */
 const OWNED_LAYOUT_IMMUTABLE_FIELDS = ['id', 'createdAt'] as const;
 
+// Keep legacy omissions distinct from explicit empty arrays without serializing
+// the distinction through the provider API or writing it back to disk.
+export const MISSING_PROVIDER_CAPABILITIES = Symbol(
+  'missing provider capabilities',
+);
+
 export class FileStorageAdapter implements IStorageAdapter {
   readonly #transactions: ProjectFileTransactions;
 
@@ -745,7 +751,11 @@ export class FileStorageAdapter implements IStorageAdapter {
       }),
     ).map((provider) =>
       provider.capabilities == null
-        ? { ...provider, capabilities: [] }
+        ? {
+            ...provider,
+            capabilities: [],
+            [MISSING_PROVIDER_CAPABILITIES]: true,
+          }
         : provider,
     );
   }

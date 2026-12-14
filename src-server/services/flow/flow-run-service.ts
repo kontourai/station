@@ -11,36 +11,16 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  acceptException,
-  attachEvidence,
-  ensureFlowLayout,
-  evaluateRun,
-  evaluateRunChecked,
-  type FlowConsoleProjection,
-  type FlowDefinition,
-  type FlowEvidenceEntry,
-  type FlowEvidenceManifest,
-  type FlowRunState,
-  findGate,
-  flowRunHead,
-  type GateOutcome,
-  listRunsWithDiagnostics,
-  loadRun,
-  openGates,
-  projectFlowRunFromFiles,
-  renderAndWriteReport,
-  renderMarkdownReport,
-  reportJson,
-  routeBackDecision,
-  startRun,
-  validateDefinitionWithDiagnostics,
+import type {
+  FlowConsoleProjection,
+  FlowDefinition,
+  FlowEvidenceEntry,
+  FlowEvidenceManifest,
+  FlowRunState,
+  GateOutcome,
 } from '@kontourai/flow';
 import type { GateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
-import {
-  type GateEvaluationReadResult,
-  readGateEvaluation,
-} from '@kontourai/flow/gate-evaluation-reader';
+import type { GateEvaluationReadResult } from '@kontourai/flow/gate-evaluation-reader';
 import type { FlowGateReevaluationDetails } from '@kontourai/station-contracts/runtime-events';
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
@@ -482,11 +462,12 @@ function translateFlowError(error: unknown, notFoundContext: string): never {
 export class FlowRunService {
   /** Remove a newly-created run during an atomic caller rollback. */
   async discardRun(cwd: string, runId: string): Promise<void> {
-    await rm(flowRunDir(cwd, runId), { recursive: true, force: true });
+    await rm(await flowRunDir(cwd, runId), { recursive: true, force: true });
   }
 
   /** Create the canonical Flow layout in a workspace. */
   async ensureLayout(cwd: string): Promise<string> {
+    const { ensureFlowLayout } = await import('@kontourai/flow');
     return ensureFlowLayout(cwd);
   }
 
@@ -497,8 +478,15 @@ export class FlowRunService {
       return { initialized: false, definitions: [] };
     }
     const definitions: FlowDefinitionSummary[] = [];
-    const entries = await readdir(definitionsDir);
-    for (const entry of entries.filter((name) => name.endsWith('.json'))) {
+    const entries = (await readdir(definitionsDir)).filter((name) =>
+      name.endsWith('.json'),
+    );
+    if (!entries.length) return { initialized: true, definitions };
+    // A failed module load must not mark every definition invalid.
+    const { validateDefinitionWithDiagnostics } = await import(
+      '@kontourai/flow'
+    );
+    for (const entry of entries) {
       const relativePath = join('.flow', 'definitions', entry);
       try {
         const parsed = JSON.parse(
@@ -545,6 +533,7 @@ export class FlowRunService {
       cwd,
       options.definition,
     );
+    const { startRun } = await import('@kontourai/flow');
     try {
       const result = await startRun(definitionPath, {
         cwd,
@@ -554,7 +543,7 @@ export class FlowRunService {
       flowRunsStarted.add(1, {
         definition: result.state.definition_id,
       });
-      return { ...result, dir: flowRunDir(cwd, result.state.run_id) };
+      return { ...result, dir: await flowRunDir(cwd, result.state.run_id) };
     } catch (error: unknown) {
       translateFlowError(error, `Flow definition not found: ${definitionPath}`);
     }
@@ -562,9 +551,10 @@ export class FlowRunService {
 
   async getRun(cwd: string, runId: string): Promise<FlowRunStatus> {
     const run = await this.loadRun(cwd, runId);
+    const { openGates } = await import('@kontourai/flow');
     return {
       runId,
-      dir: flowRunDir(cwd, runId),
+      dir: await flowRunDir(cwd, runId),
       definition: run.definition,
       state: run.state,
       manifest: run.manifest,
@@ -585,6 +575,7 @@ export class FlowRunService {
     runs: FlowRunSummary[];
     diagnostics: FlowRunLocationDiagnostic[];
   }> {
+    const { listRunsWithDiagnostics } = await import('@kontourai/flow');
     const result = (await listRunsWithDiagnostics(cwd)) as {
       runs: FlowRunSummary[];
       diagnostics: FlowRunLocationDiagnostic[];
@@ -627,6 +618,7 @@ export class FlowRunService {
     // Resolve through loadRun first so missing runs are typed 404s.
     await this.loadRun(cwd, runId);
     try {
+      const { projectFlowRunFromFiles } = await import('@kontourai/flow');
       const projection = await projectFlowRunFromFiles(runId, { cwd });
       flowRunConsoleProjections.add(1, { status: 'ok' });
       return {
@@ -656,6 +648,9 @@ export class FlowRunService {
     ref: GateEvaluationRef,
     authorize: () => boolean | Promise<boolean>,
   ): Promise<GateEvaluationReadResult> {
+    const { readGateEvaluation } = await import(
+      '@kontourai/flow/gate-evaluation-reader'
+    );
     return readGateEvaluation(ref, { cwd, authorize: () => authorize() });
   }
 
@@ -664,6 +659,7 @@ export class FlowRunService {
     runId: string,
     options: AttachFlowEvidenceOptions,
   ): Promise<FlowEvidenceEntry> {
+    const { attachEvidence } = await import('@kontourai/flow');
     try {
       const entry = await attachEvidence(runId, {
         cwd,
@@ -913,6 +909,9 @@ export class FlowRunService {
     gate?: string,
     isRequestCurrent?: () => boolean,
   ): Promise<FlowEvaluationResult> {
+    const { evaluateRun, evaluateRunChecked, flowRunHead } = await import(
+      '@kontourai/flow'
+    );
     try {
       const prior =
         gate && isRequestCurrent ? await this.loadRun(cwd, runId) : undefined;
@@ -1000,6 +999,7 @@ export class FlowRunService {
     routeReason?: string,
   ): Promise<FlowRouteBackPreview> {
     const run = await this.loadRun(cwd, runId);
+    const { findGate, routeBackDecision } = await import('@kontourai/flow');
     const gate = findGate(run.definition, gateId);
     if (!gate) {
       throw new FlowRunInvalidError(`unknown gate: ${gateId}`);
@@ -1021,6 +1021,7 @@ export class FlowRunService {
     runId: string,
     options: AcceptFlowExceptionOptions,
   ): Promise<Record<string, unknown>> {
+    const { acceptException } = await import('@kontourai/flow');
     try {
       const exception = await acceptException(runId, {
         cwd,
@@ -1042,6 +1043,8 @@ export class FlowRunService {
     format: 'json' | 'markdown',
   ): Promise<Record<string, unknown> | string> {
     const run = await this.loadRun(cwd, runId);
+    const { renderAndWriteReport, renderMarkdownReport, reportJson } =
+      await import('@kontourai/flow');
     await renderAndWriteReport(
       run.definition,
       run.state,
@@ -1056,6 +1059,7 @@ export class FlowRunService {
   }
 
   private async loadRun(cwd: string, runId: string) {
+    const { loadRun } = await import('@kontourai/flow');
     try {
       return await loadRun(runId, cwd);
     } catch (error: unknown) {
