@@ -2,7 +2,7 @@
  * Real-browser evidence for script execution in the visual-reply viewer,
  * the surface html_render publishes into (station#4821 residual).
  *
- * Three facts, one engine (Chromium, 390px phone viewport):
+ * Chromium at a 390px phone viewport:
  *
  * 1. Through the production proxy chain — outer sandboxed frame, the frame
  *    server's exact headers, the proxy bootstrap, and the nested sandboxed
@@ -18,6 +18,9 @@
  *    — what the shell's staged `station-html-reply:` scheme serves — runs the
  *    scripts under that same parent CSP. The delivery scheme, not a policy
  *    change, is what restores the dashboard.
+ *
+ * 4. The browser viewer without a loopback frame origin reads the retained
+ *    page again on reload and still responds to a click.
  */
 
 import { resolve } from 'node:path';
@@ -25,6 +28,7 @@ import { buildHtmlReplyProxyDocument } from '@kontourai/station-shared/html-repl
 import { chromium, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { expect, test } from 'vitest';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 
@@ -233,6 +237,81 @@ test('the proxy viewer runs inline scripts like preview does, at phone width', a
     expect(dashboard).toEqual({ tiles: 4, first: 'tile 0' });
   } finally {
     await fixture.close();
+  }
+});
+
+test('a published page responds to clicks before and after a fresh read on reload', async () => {
+  const reference = {
+    version: 1,
+    sessionId: 'codex:visual',
+    pageId: '00000000-0000-8000-8000-000000000001',
+  };
+  const path = `/api/html-replies/${encodeURIComponent(reference.sessionId)}/${reference.pageId}`;
+  let reads = 0;
+  const { page, browser, errors } = await scrollBrowserFixture(
+    `
+      import {createRoot} from 'react-dom/client';
+      import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+      import {ConnectionsProvider} from '@kontourai/station-connect';
+      import {_setApiBase} from '@kontourai/station-sdk';
+      import {MessageContent} from './src-ui/src/components/chat/message-bubble/MessageContent';
+      _setApiBase(location.origin);
+      const reference = ${JSON.stringify(reference)};
+      const replay = performance.getEntriesByType('navigation')[0].type === 'reload';
+      const result = {success: true, htmlReply: reference};
+      const parts = [
+        {type: 'tool-invocation', toolCallId: 'preview', toolName: 'html_preview', state: 'result'},
+        {type: 'tool-invocation', toolCallId: 'render', toolName: 'html_render', state: 'result',
+          output: [{type: 'inputText', text: JSON.stringify(result)}]},
+        {type: 'tool-invocation', toolCallId: 'html-reply:' + reference.pageId,
+          toolName: 'station-control/html_render', state: 'result',
+          ...(replay ? {htmlReply: reference} : {output: result})},
+      ];
+      createRoot(document.getElementById('root')).render(
+        <ConnectionsProvider defaultUrl={location.origin} seedDefault={false}>
+          <QueryClientProvider client={new QueryClient()}>
+            <MessageContent contentParts={parts} textContent="" chatFontSize={14}
+              showReasoning={false} showToolDetails={false} isStreamingMessage={!replay} foldWork={replay} />
+          </QueryClientProvider>
+        </ConnectionsProvider>
+      );
+    `,
+    [],
+    {},
+    async (page) => {
+      await page.route(`http://station.test${path}`, (route) => {
+        if (route.request().method() !== 'GET') return route.abort();
+        reads++;
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              reference,
+              version: 1,
+              height: 160,
+              html: `<button onclick="this.textContent='Changed'">Change</button>`,
+            },
+          },
+        });
+      });
+    },
+  );
+  try {
+    const frame = page.frameLocator('iframe[title="Visual reply"]');
+    const change = async () => {
+      await frame
+        .getByRole('button', { name: 'Change', exact: true })
+        .click({ timeout: 5000 });
+      expect(await frame.getByRole('button').textContent()).toBe('Changed');
+    };
+    await change();
+    expect(reads).toBe(1);
+    await page.reload();
+    await change();
+    expect(reads).toBe(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
   }
 });
 

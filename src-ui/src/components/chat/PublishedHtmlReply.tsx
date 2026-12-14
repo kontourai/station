@@ -16,9 +16,9 @@ import { useResolvedThemeMode } from '../../hooks/useResolvedThemeMode';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { describeReadFailure, SkeletonBlock } from '../state';
+import { HtmlReplyChoiceDraftContext } from './ChatInteractionContexts';
 import { HtmlReply } from './HtmlReply';
 import { HtmlReplyActions } from './HtmlReplyActions';
-import { HtmlReplyChoiceDraftContext } from './HtmlReplyActionsContext';
 
 export function PublishedHtmlReply({
   reference,
@@ -201,6 +201,22 @@ function InteractiveHtmlReply({
       )}
       {notice && <p role="status">{notice}</p>}
       <HtmlReplyActions
+        onReference={
+          draftTarget?.draftReferences
+            ? () => {
+                const { pageId, sessionId } = page.reference;
+                const added = draftTarget.prefill(
+                  `Visual reply ${pageId} from Session ${sessionId}`,
+                  page,
+                );
+                setNotice(
+                  added
+                    ? 'Page added to the reply draft.'
+                    : 'Couldn’t update the draft.',
+                );
+              }
+            : undefined
+        }
         reference={page.reference}
         targets={targets}
         apiBase={apiBase}

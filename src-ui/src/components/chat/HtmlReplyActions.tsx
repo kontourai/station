@@ -30,11 +30,13 @@ import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export function HtmlReplyActions({
+  onReference,
   reference,
   targets,
   apiBase,
   authority,
 }: {
+  onReference?: () => void;
   reference: HtmlReplyReference;
   targets?: HtmlReplyActionTargets;
   apiBase: string;
@@ -147,8 +149,8 @@ export function HtmlReplyActions({
             ? pinButton
             : (openButton || pinButton) && keepButton
         }
-        overflow={
-          canOpen && board && taskId
+        overflow={[
+          ...(canOpen && board && taskId
             ? [
                 {
                   key: 'keep',
@@ -157,8 +159,17 @@ export function HtmlReplyActions({
                   disabled: keep.isPending || keep.isSuccess,
                 },
               ]
-            : []
-        }
+            : []),
+          ...(onReference
+            ? [
+                {
+                  key: 'page-reference',
+                  label: 'Add page to draft',
+                  onSelect: onReference,
+                },
+              ]
+            : []),
+        ]}
         primaryFirst
       />
       {openNotice && <span role="status">{openNotice}</span>}

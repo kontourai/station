@@ -14,7 +14,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-let coordinatorOn = false;
+const previews = vi.hoisted(() => new Set<string>());
 vi.mock('../../contexts/NavigationContext', async (original) => ({
   ...(await original<typeof import('../../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -26,13 +26,14 @@ vi.mock(
       typeof import('../../../../packages/sdk/src/client/publicStationCapabilities')
     >()),
     readPublicStationCapabilities: async () => ({
-      capabilities: { projectRoomCoordinator: coordinatorOn },
+      capabilities: {
+        projectRoomCoordinator: previews.has('project-room-coordinator'),
+      },
     }),
   }),
 );
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(coordinatorOn ? ['project-room-coordinator'] : []),
+  useSurfaceVisibilityFlags: () => previews,
 }));
 
 import { setClientCredentialResolver } from '../../../../packages/sdk/src/client/http';
@@ -62,6 +63,7 @@ const scope = {
   portableProjectId: 'portable',
 };
 const at = '2026-11-15T12:00:00.000Z';
+let catalog: Record<string, unknown>;
 let messages: Array<Record<string, unknown>>;
 let members: Array<typeof ada>;
 let writes: Array<Record<string, unknown>>;
@@ -95,8 +97,9 @@ function message(
   };
 }
 beforeEach(() => {
-  coordinatorOn = false;
+  previews.clear();
   sessionStorage.clear();
+  catalog = { success: true, data: [{ slug: 'writer', name: 'Writer' }] };
   messages = [];
   members = [ada, lin];
   writes = [];
@@ -145,8 +148,7 @@ beforeEach(() => {
           proposals,
         });
       }
-      if (url.pathname === '/api/agents')
-        return ok([{ slug: 'writer', name: 'Writer' }]);
+      if (url.pathname === '/api/agents') return Response.json(catalog);
       if (url.pathname.includes('/room/agents')) {
         agentCalls.push({ path: url.pathname, body });
         const handle = (state: string, extra: Record<string, unknown> = {}) =>
@@ -358,7 +360,8 @@ test('"is typing" follows the stream and clears when it does', async () => {
 });
 
 test('only the requester can review an answer, save a linked card and choose Start separately', async () => {
-  coordinatorOn = true;
+  previews.add('project-room-coordinator');
+  previews.add('task-collaboration');
   const answer = message(1, 'Review this change.', {
     actor: { kind: 'agent', id: 'writer', displayName: 'Writer' },
   });
@@ -375,6 +378,7 @@ test('only the requester can review an answer, save a linked card and choose Sta
   };
   push('agents', { requests: [request] });
   await screen.findByText('0 working · 0 waiting · up to 2 at once');
+  await within(list).findByRole('button', { name: 'View profile for Writer' });
   expect(screen.queryByText('Propose Task')).toBeNull();
   push('agents', { requests: [{ ...request, actor: ada }] });
   fireEvent.click(
@@ -532,4 +536,112 @@ test('the person who asked can Stop a working request, and Retry asks again with
   // A new request with the same words: the ended one is never replayed.
   expect(asks[1]?.body.text).toBe(asks[0]?.body.text);
   expect(asks[1]?.body.intentId).not.toBe(asks[0]?.body.intentId);
+});
+
+test('a published channel answer opens only its own Agent profile, and checks visibility again on reopen', async () => {
+  previews.add('task-collaboration');
+  const answer = message(1, 'Published answer', {
+    actor: { id: 'writer', displayName: 'Original name', kind: 'agent' },
+  });
+  messages.push(answer, message(2, 'Hello'));
+  const list = await mount();
+  await within(list).findByText('Published answer');
+  const request = {
+    requestId: randomCorrelationId(),
+    agentId: 'writer',
+    actor: lin,
+    state: 'published',
+    createdAt: at,
+    updatedAt: at,
+    publishedMessageId: answer.messageId,
+  };
+  expect(
+    within(list).queryByRole('button', { name: /View profile/ }),
+  ).toBeNull();
+  push('agents', { requests: [request] });
+  const avatar = await within(list).findByRole('button', {
+    name: 'View profile for Original name',
+  });
+  expect(
+    within(list).getAllByRole('button', { name: /View profile/ }),
+  ).toHaveLength(1);
+  catalog = {
+    success: true,
+    data: [
+      { slug: 'other', name: 'Original name', description: 'Wrong Agent' },
+      {
+        slug: 'writer',
+        name: 'Editor',
+        project: 'team',
+        description: 'Checks copy',
+        prompt: 'Private instructions',
+        engineDisplayName: 'Work engine',
+        available: false,
+        unavailableReason: 'private diagnostic',
+        maxSteps: 12,
+      },
+    ],
+  };
+  fireEvent.click(avatar);
+  const profile = within(
+    await screen.findByRole('dialog', { name: 'Agent profile' }),
+  );
+  await profile.findByText('Checks copy');
+  for (const value of [
+    'Editor',
+    'writer',
+    'team',
+    'Owners and Admins',
+    'Maintainer',
+    'Unknown',
+    'Lin',
+    'Work engine',
+    'Unavailable',
+    '12',
+  ])
+    expect(profile.getByText(value)).toBeTruthy();
+  expect(profile.queryByText(/private|Wrong Agent|idle/i)).toBeNull();
+  fireEvent.click(profile.getByRole('button', { name: 'Close agent profile' }));
+  catalog = {
+    success: true,
+    data: [{ slug: 'writer', name: 'Other Project', project: 'other' }],
+  };
+  fireEvent.click(avatar);
+  await screen.findByText('Agent profile unavailable');
+  expect(screen.queryByText(/Checks copy|Other Project/)).toBeNull();
+  expect(agentCalls).toEqual([]);
+  expect(writes).toEqual([]);
+});
+
+test('the default preview leaves a matched channel answer avatar inert', async () => {
+  const answer = message(1, 'Published answer', {
+    actor: { id: 'writer', displayName: 'Writer', kind: 'agent' },
+  });
+  messages.push(answer);
+  const list = await mount();
+  push('agents', {
+    requests: [
+      {
+        requestId: randomCorrelationId(),
+        agentId: 'writer',
+        actor: lin,
+        state: 'published',
+        createdAt: at,
+        updatedAt: at,
+        publishedMessageId: answer.messageId,
+      },
+      {
+        requestId: randomCorrelationId(),
+        agentId: 'writer',
+        actor: lin,
+        state: 'started',
+        createdAt: at,
+        updatedAt: at,
+      },
+    ],
+  });
+  await within(list).findByText('Working on it…');
+  expect(
+    within(list).queryByRole('button', { name: /View profile/ }),
+  ).toBeNull();
 });

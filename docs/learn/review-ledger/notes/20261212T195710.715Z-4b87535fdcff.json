@@ -1,0 +1,13 @@
+{
+  "revision": "fac19fa648de67aa348da91eb06337cedfaaf963",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Prompt and Independent review inventory calls through Dialog and the existing location, focus and overlay guidance. The error path uses ConfirmModal with an optional focus return target and existing overlay styling. The inventory records coverage and does not establish native layout.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Prompt and Independent review inventory calls through Dialog and the existing location, focus and overlay guidance. The error path uses ConfirmModal with an optional focus return target and existing overlay styling. The inventory records coverage and does not establish native layout.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the Prompt and Independent review inventory calls through Dialog and the existing location, focus and overlay guidance. The error path uses ConfirmModal with an optional focus return target and existing overlay styling. The inventory records coverage and does not establish native layout.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Prompt and Independent review inventory calls through Dialog and the existing location, focus and overlay guidance. The error path uses ConfirmModal with an optional focus return target and existing overlay styling. The inventory records coverage and does not establish native layout.","inputs":["docs/ui/responsive-surfaces.json"]}
+  ]
+}
