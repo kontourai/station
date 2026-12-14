@@ -14,6 +14,7 @@ import { CaptureModal } from '../CaptureModal';
 
 const invokeAgentMock = vi.fn();
 const recognize = vi.fn();
+const createTask = vi.fn();
 let enabled = false;
 let previewError = false;
 
@@ -23,7 +24,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     project: string | null,
   ) => root.scope.kind === 'personal' || root.scope.projectSlug === project,
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
-  useNavigation: () => ({ selectedProject: null }),
+  useNavigation: () => ({ selectedProject: 'demo' }),
+  useCreateTaskMutation: () => ({ mutate: createTask }),
   useKnowledgeRootsQuery: () => ({
     isLoading: false,
     isError: false,
@@ -120,6 +122,40 @@ describe('CaptureModal', () => {
       expect(screen.getByLabelText('Transcript')).toBeTruthy();
       expect(createKnowledgeRecordMock).not.toHaveBeenCalled();
     }
+  });
+
+  test('a follow-up shares only the reviewed title with the displayed Project on confirmation', async () => {
+    enabled = true;
+    createKnowledgeRecordMock
+      .mockResolvedValueOnce({ id: 'raw' })
+      .mockResolvedValueOnce({ id: 'note' });
+    invokeAgentMock.mockResolvedValueOnce({
+      response: {
+        title: 'Planning',
+        summary: 'Private discussion',
+        actionItems: ['Call Alex'],
+      },
+    });
+    renderCaptureModal();
+    fireEvent.change(screen.getByLabelText('Knowledge root'), {
+      target: { value: 'root:personal' },
+    });
+    fireEvent.change(screen.getByLabelText('Transcript'), {
+      target: { value: 'Private meeting content' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and compile' }));
+    fireEvent.click(await screen.findByText('Call Alex'));
+    const edit = screen.getByLabelText('Follow-up title');
+    const confirm = screen.getByRole('button', { name: 'Create Task in demo' });
+    fireEvent.change(edit, { target: { value: '   ' } });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(edit, { target: { value: ' Review launch plan ' } });
+    expect(createTask).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    expect(createTask).toHaveBeenCalledExactlyOnceWith({
+      projectId: 'demo',
+      title: 'Review launch plan',
+    });
   });
 
   test('changing roots during save prevents the chained compile and keeps the submitted registration', async () => {

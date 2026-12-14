@@ -39,10 +39,27 @@ export interface CompileResult {
   actionItems: string[];
 }
 
+// Small local models sometimes fill the requested schema's properties
+// with actual values. Callers still validate every field, so an echoed
+// schema (whose fields contain type descriptors) cannot become a note.
+export function responseFields(value: unknown): unknown {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'type' in value &&
+    value.type === 'object' &&
+    'properties' in value &&
+    !('title' in value || 'answer' in value)
+  )
+    return value.properties;
+  return value;
+}
+
 /** Narrows an agent-invoke response's `response` field into a
  * `CompileResult`, never trusting an untyped model response past this
  * boundary. */
-export function parseCompileResult(value: unknown): CompileResult | null {
+export function parseCompileResult(response: unknown): CompileResult | null {
+  const value = responseFields(response);
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.title !== 'string') return null;

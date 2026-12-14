@@ -16,6 +16,7 @@ import {
   type CompileResult,
   invokeCompileAgent,
 } from './compile';
+import { MeetingActions } from './MeetingActions';
 import { MeetingAssistant } from './MeetingAssistant';
 import { RootPicker } from './RootPicker';
 import { ErrorState } from './state';
@@ -384,13 +385,10 @@ function CaptureDraft({ apiBase }: { apiBase: string }) {
             Generated note. Check decisions, owners and dates against the
             transcript.
           </small>
-          {compiledRecord.result.actionItems.length > 0 && (
-            <ul>
-              {compiledRecord.result.actionItems.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          )}
+          <MeetingActions
+            key={compiledRecord.id}
+            items={compiledRecord.result.actionItems}
+          />
         </article>
       )}
       {compiledRecord && (

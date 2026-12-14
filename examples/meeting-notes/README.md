@@ -82,7 +82,15 @@ stops capture and cancels queued uploads. A running server operation may finish.
    that root and template. Editing the draft or switching roots during capture
    leaves the recording for manual review. Failed recognition needs manual
    review too. Each successful compilation creates a separate note.
-6. In **Library**, select the raw meeting transcript and ask a question.
+6. Expand an [action item](src/MeetingActions.tsx) below the compiled note
+   in Capture. Review the wording, owner and date against the transcript.
+   **Create Task** shares the edited title with the displayed Project. It
+   keeps the transcript in its existing root and does not dispatch
+   work. To set a calendar reminder, choose a local date and time, select
+   **Download reminder**, then import the file into your calendar. The file
+   requests an alert at the start of a 15-minute event. Calendar settings
+   control delivery. A download alone schedules nothing.
+7. In **Library**, select the raw meeting transcript and ask a question.
    [Meeting questions](src/MeetingQuestions.tsx) withholds an answer unless
    the model returns a quote found in that transcript. Verify the answer
    against the quote. Compilation and questions send text to the configured
@@ -146,7 +154,9 @@ The extension test loads the unpacked worker in Chromium and injects its bridge
 on a fixture origin. It exercises simulated leave controls. The Python tests
 check filtering and framing. The installed-plugin test uses synthetic media
 streams, real Chromium encoding, a presence event, the real Agent and store,
-and fixture responses for speech and the model. On macOS set
+and fixture responses for speech and the model. The fixture journey also
+checks the calendar download and creates a Task in the isolated Project.
+On macOS set
 `STATION_REAL_SPEECH=1` on the E2E command to opt into the pinned speech
 downloads and `say` narration. Also set `STATION_MEETING_TEST_OLLAMA_PORT` to a
 dedicated loopback Ollama port serving `qwen2.5:3b` to test local generation
@@ -167,6 +177,8 @@ background notifications and Windows require separate device checks.
    [compile helper](src/compile.ts) invokes `compile` through the
    [public SDK invocation client](../../packages/sdk/src/api-agent-runtime.ts),
    requests `{title, summary, actionItems}`, and checks that response shape.
+   If a local model fills in the schema’s `properties` object, those values
+   pass through the same checks.
    It then writes a `compiled` record with category `meeting-note`, a forward
    `source` link to the saved raw ID, and `provenance.source_ids: [rawId]`.
    Review the generated text; schema-shaped output is not proof of accuracy.

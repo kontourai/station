@@ -617,7 +617,43 @@ test.describe('Meeting Notes plugin', () => {
             /Friday/i,
             { timeout: 30000 },
           );
-        } else expect(compiled.title).toBe('Weekly sync');
+        } else {
+          expect(compiled.title).toBe('Weekly sync');
+          await page
+            .locator('.mn-review summary')
+            .filter({ hasText: 'Ship on Friday' })
+            .click();
+          await page.getByLabel('Follow-up title').fill('Review, then ship');
+          await page
+            .getByLabel('Reminder in local time')
+            .fill('2031-03-17T11:30');
+          const download = page.waitForEvent('download');
+          await page.getByRole('button', { name: 'Download reminder' }).click();
+          const file = await download;
+          expect(file.suggestedFilename()).toBe('meeting-follow-up.ics');
+          const event = readFileSync(await file.path(), 'utf8');
+          expect(event).toContain('SUMMARY:Review\\, then ship');
+          expect(event).toContain('BEGIN:VALARM');
+          const created = page.waitForResponse(
+            (r) =>
+              new URL(r.url()).pathname === '/api/tasks' &&
+              r.request().method() === 'POST',
+          );
+          await page
+            .getByRole('button', { name: `Create Task in ${PROJECT_SLUG}` })
+            .click();
+          const response = await created;
+          expect(response.ok(), await response.text()).toBe(true);
+          expect(response.request().postDataJSON()).toEqual({
+            projectId: PROJECT_SLUG,
+            title: 'Review, then ship',
+          });
+          const task = (await response.json()).data;
+          expect(task.title).toBe('Review, then ship');
+          await expect(
+            page.getByRole('button', { name: `Open Task in ${PROJECT_SLUG}` }),
+          ).toBeVisible();
+        }
       } finally {
         const removed = await authenticatedE2EFetch(
           `${API}/api/connections/${connectionId}`,

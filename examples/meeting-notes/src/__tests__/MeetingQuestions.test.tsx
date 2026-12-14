@@ -35,7 +35,10 @@ test('only the selected transcript can support an answer, and invented quotes wi
   view.rerender(form('raw'));
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'When?' } });
   invoke.mockResolvedValueOnce({
-    response: { answer: 'Friday', quote: 'Ship on Friday.' },
+    response: {
+      type: 'object',
+      properties: { answer: 'Friday', quote: 'Ship on Friday.' },
+    },
   });
   fireEvent.click(screen.getByRole('button'));
   expect((await screen.findByRole('alert')).textContent).toContain(

@@ -5,6 +5,7 @@ import {
   buildRawRecordInput,
   CAPTURE_PROVENANCE_AGENT,
   COMPILE_PROVENANCE_AGENT,
+  COMPILE_RESULT_SCHEMA,
   EXTRACTION_PROMPT_PREFIX,
   parseCompileResult,
 } from '../compile';
@@ -34,6 +35,24 @@ describe('parseCompileResult', () => {
       actionItems: ['Ship K5', 'Update docs'],
     };
     expect(parseCompileResult(value)).toEqual(value);
+  });
+
+  test('accepts values in a local model properties wrapper but rejects schema descriptors', () => {
+    const note = {
+      title: 'Review',
+      summary: 'Ship Friday',
+      actionItems: ['Send notes'],
+    };
+    expect(
+      parseCompileResult({ ...COMPILE_RESULT_SCHEMA, properties: note }),
+    ).toEqual(note);
+    expect(parseCompileResult(COMPILE_RESULT_SCHEMA)).toBeNull();
+    expect(
+      parseCompileResult({
+        ...COMPILE_RESULT_SCHEMA,
+        properties: { ...note, actionItems: [42] },
+      }),
+    ).toBeNull();
   });
 
   test('rejects a missing field', () => {

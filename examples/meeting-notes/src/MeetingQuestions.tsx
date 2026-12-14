@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { responseFields } from './compile';
 
 async function ask(transcript: string, question: string) {
   const result = await invokeAgent(
@@ -19,7 +20,7 @@ async function ask(transcript: string, question: string) {
       },
     },
   );
-  const response: unknown = result?.response;
+  const response = responseFields(result?.response);
   if (
     !response ||
     typeof response !== 'object' ||
