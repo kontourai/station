@@ -1,10 +1,21 @@
-import type { MouseEvent } from 'react';
+import type { ComponentPropsWithoutRef, MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Button } from './Button';
 import { CreatePlusButton } from './CreatePlusButton';
 import { PageFrameActions } from './page-frame';
 import './PageCreateAction.css';
+
+/** The primary action in the page header, including on narrow screens. */
+export function PageHeaderAction(
+  props: Omit<ComponentPropsWithoutRef<typeof Button>, 'variant'>,
+) {
+  return (
+    <PageFrameActions>
+      <Button variant="primary" {...props} />
+    </PageFrameActions>
+  );
+}
 
 /**
  * A page's one creation action. On desktop it is the labelled primary button
@@ -36,17 +47,14 @@ export function PageCreateAction({
   const title = disabled && disabledReason ? disabledReason : undefined;
   if (!isMobile)
     return (
-      <PageFrameActions>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={disabled}
-          title={title}
-          onClick={onClick}
-        >
-          {label}
-        </Button>
-      </PageFrameActions>
+      <PageHeaderAction
+        size="sm"
+        disabled={disabled}
+        title={title}
+        onClick={onClick}
+      >
+        {label}
+      </PageHeaderAction>
     );
   if (phone === 'inline')
     return (

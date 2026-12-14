@@ -23,7 +23,7 @@ import { useStationPeopleQuery } from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { PageFrameActions } from '../../components/page-frame';
+import { PageHeaderAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
@@ -754,16 +754,13 @@ export function StationDevices() {
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
     <div ref={section} className="station-section">
-      <PageFrameActions>
-        <Button
-          className="station-devices__connect"
-          variant="primary"
-          aria-label={PAIRING_LABELS.connectDevice}
-          onClick={() => openConnectionsModal({ mode: 'pair-host' })}
-        >
-          Connect
-        </Button>
-      </PageFrameActions>
+      <PageHeaderAction
+        className="station-devices__connect"
+        aria-label={PAIRING_LABELS.connectDevice}
+        onClick={() => openConnectionsModal({ mode: 'pair-host' })}
+      >
+        Connect
+      </PageHeaderAction>
       <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (
