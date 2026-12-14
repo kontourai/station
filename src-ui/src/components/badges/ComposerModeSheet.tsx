@@ -12,7 +12,7 @@ import {
   type ApprovalMode,
   approvalModeDescription,
 } from '../../utils/approvalMode';
-import { DraftAutopilotSection } from '../../views/settings/AutopilotGrantSettings';
+import { DraftAutopilotSection } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import {
