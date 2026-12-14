@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setClientCredentialResolver();
 });
-function setup(active = false) {
+function setup(active = false, operator = false) {
   const expiresAt = Date.now() + 60000;
   authorizeScope(scope);
   const writes: unknown[] = [];
@@ -39,7 +39,7 @@ function setup(active = false) {
       return Response.json({
         success: true,
         data: {
-          operator: false,
+          operator,
           projects: [],
           enabled: ['browserstack'],
           slots: [
@@ -49,6 +49,7 @@ function setup(active = false) {
               provider: 'browserstack',
               platform: 'ios',
               owner: 'operator',
+              storage: 'file',
               granted: true,
               remainingMinutes: 30,
               usage: {
@@ -145,4 +146,17 @@ test('closing the viewer stops refresh without returning the reservation', async
   expect(screen.getByRole('button', { name: 'Return device' })).toBeTruthy();
   await new Promise((resolve) => setTimeout(resolve, 1500));
   expect(writes).toHaveLength(2);
+});
+
+test('the account removal icon identifies the slot and leaves sharing and storage intact on cancel', async () => {
+  const writes = setup(false, true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Accounts' }));
+  expect(screen.getByRole('button', { name: 'Move to keychain' })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Revoke from alpha' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Shared phone' }));
+  expect(await screen.findByText('Remove this account?')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(writes).toEqual([]);
 });

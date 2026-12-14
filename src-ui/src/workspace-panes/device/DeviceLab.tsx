@@ -19,6 +19,7 @@ import {
   PhoneGlyph,
   SettingsGlyph,
   TimeGlyph,
+  TrashGlyph,
 } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Empty, ErrorState } from '../../components/state';
@@ -402,6 +403,8 @@ function LabPanel({
                       </Button>
                     )}
                     <Button
+                      aria-label={`Remove ${slot.label}`}
+                      title={`Remove ${slot.label}`}
                       disabled={slot.state !== 'available'}
                       onClick={() =>
                         ask(
@@ -411,7 +414,7 @@ function LabPanel({
                         )
                       }
                     >
-                      Remove
+                      <TrashGlyph />
                     </Button>
                   </div>
                 ) : (
