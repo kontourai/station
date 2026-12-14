@@ -32,7 +32,7 @@ export async function waitForReplayRender(
       });
     }
   };
-  // Live text batching is 80 ms. Observe beyond that flush, then allow two
+  // Live text batching takes up to 80 ms. Wait beyond that, then allow two
   // quiet observation intervals. This measures the mounted result, not React CPU duration.
   const deadline = start + 1_500;
   let quietFrames = 0;

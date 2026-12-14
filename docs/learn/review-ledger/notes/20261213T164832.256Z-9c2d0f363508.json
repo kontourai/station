@@ -1,0 +1,29 @@
+{
+  "revision": "f3d6584fd1d0f44cce68b7b209b81bda00ed1e9e",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The links to the Device pane and guide still describe simulator use. New local setup checks do not change browser viewport behavior or the separate capture API.","inputs":["docs/README.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the local Device setup and toolchain changes. They keep helper consent, host ownership, shared viewing and the separate browser transport intact. This page does not describe platform refresh or the sharing picker.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the local Device setup and toolchain changes. They keep helper consent, host ownership, shared viewing and the separate browser transport intact. This page does not describe platform refresh or the sharing picker.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the local Device setup and toolchain changes. They keep helper consent, host ownership, shared viewing and the separate browser transport intact. This page does not describe platform refresh or the sharing picker.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked MobileDeviceHost and the workspace surface module. Inventory stays on the selected host. The recheck parameter is operator-only, and toolchain ownership, SDK and control lease boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the local Device setup and toolchain changes. They keep helper consent, host ownership, shared viewing and the separate browser transport intact. This page does not describe platform refresh or the sharing picker.","inputs":["docs/design/browser-preview-host-spike.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the local Device setup and toolchain changes. They keep helper consent, host ownership, shared viewing and the separate browser transport intact. This page does not describe platform refresh or the sharing picker.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The linked Device guide still covers the same controls and action history. Setup and identity refresh do not add replay or change action evidence.","inputs":["docs/design/verified-action-replay.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the device helper label and linked setup guide. The picker and readiness changes preserve the distinction between a paired Device and a simulator or emulator.","inputs":["docs/glossary.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The links to the Device pane and guide still describe simulator use. New local setup checks do not change browser viewport behavior or the separate capture API.","inputs":["docs/guides/browser-workspace.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the setup link and Node prerequisites against the wizard. It still offers a blocked helper retry and uses the existing tool installer. No change to desktop packaging.","inputs":["docs/guides/desktop-build.md","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced setup, platform checks and Android share keys through the pane, SDK, toolchain routes and helper. Verified the dialog stayed open, fresh inventory, opt-in and revocation, and live video for iPhone Duo and Pixel API 37 on macOS. Port reuse and unknown identity are fixture cases. No physical device or SSH qualification.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-toolchain.ts","src-server/services/devices/toolchain/device-toolchain-service.ts","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

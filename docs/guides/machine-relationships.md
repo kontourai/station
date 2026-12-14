@@ -74,7 +74,11 @@ Choose **Open another Station** to see **Stations you can open** and switch from
 separate check. A reachable Station can still be read-only, and the destination
 checks the Project folder and Agent when you delegate. In Fleet, expand
 **Connection details** on a paired Station to see its saved address and what
-to check if it is offline or a different Station answers.
+to check if it is offline or a different Station answers. For a direct
+connection, choose **Check connection** after you bring the destination back
+online. The sending Station checks the saved address without sending a
+credential. If the identity changed, verify the destination with its owner
+before sending work. The check leaves task permissions as they were.
 
 **Disk space available** shows the space the current Station can use on the
 drive that stores its settings and history. Project folders can live on

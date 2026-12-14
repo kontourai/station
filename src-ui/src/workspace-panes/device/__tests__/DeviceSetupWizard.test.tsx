@@ -30,9 +30,14 @@ vi.mock('../../../hooks/useActiveProject', () => ({
 }));
 
 import {
+  ANDROID_DEVICE,
   authorizeScope,
   click,
+  IOS_DEVICE,
+  partialInventory,
+  readyInventory,
   renderInQueryClient,
+  STOPPED_AVD,
   unavailableInventory,
 } from '../../__tests__/deviceWorkspacePaneHarness';
 import { DeviceWorkspacePane } from '../../DeviceWorkspacePane';
@@ -120,7 +125,7 @@ function stub(plan: Plan) {
             path: url.pathname.replace('/api/mobile-devices/', ''),
             body: JSON.parse(String(init?.body ?? '{}')),
           });
-        } else reads.push(url.pathname);
+        } else reads.push(url.pathname + url.search);
         if (url.pathname.endsWith('/versions'))
           return json({
             success: true,
@@ -418,12 +423,14 @@ describe('device setup wizard', () => {
     await screen.findByText('The device helper is ready.');
     await click(screen.getByRole('button', { name: 'Continue' }));
     expect(
-      screen.getByText('Xcode and iOS Simulator are available.'),
+      await screen.findByText(/Xcode › Settings › Components/),
     ).toBeTruthy();
     expect(screen.getByText(/The Android Emulator is missing/)).toBeTruthy();
-    const readsBefore = log.reads.length;
+
     await click(screen.getByRole('button', { name: 'Check again' }));
-    await waitFor(() => expect(log.reads.length).toBeGreaterThan(readsBefore));
+    await waitFor(() =>
+      expect(log.reads).toContain('/api/mobile-devices/toolchain?recheck=1'),
+    );
     await click(screen.getByRole('button', { name: 'Continue' }));
     const agent = screen.getByRole('switch', {
       name: 'Allow agents to control devices',
@@ -469,6 +476,37 @@ describe('device setup wizard', () => {
     },
   ];
 
+  test('Check again distinguishes incomplete discovery from missing devices and updates sharing', async () => {
+    const plan: Plan = {
+      status: () =>
+        status({
+          ...readyHub,
+          platforms: [
+            { platform: 'ios', ready: true, reason: 'ready' },
+            { platform: 'android', ready: true, reason: 'ready' },
+          ],
+        }),
+      inventory: partialInventory(),
+    };
+    stub(plan);
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByText(/may be incomplete/);
+    expect(screen.queryByText(/Create device/)).toBeNull();
+    await screen.findByText(IOS_DEVICE.name);
+
+    plan.inventory = readyInventory([IOS_DEVICE]);
+    await click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText(/Create device/);
+
+    plan.inventory = readyInventory([IOS_DEVICE, STOPPED_AVD]);
+    await click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText(STOPPED_AVD.name);
+    expect(screen.getByText(/1 stopped/i)).toBeTruthy();
+    expect(screen.queryByText(/Create device/)).toBeNull();
+  });
+
   test('missing ffmpeg offers Install ffmpeg, which says what it downloads and sends consent', async () => {
     const log = stub({
       status: () =>
@@ -483,7 +521,7 @@ describe('device setup wizard', () => {
     await click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       screen.getByText(
-        /Clicking Install is your consent to download ffmpeg 8\.0 \(\s*31 MB\) into Station’s own folder, not system-wide\./,
+        /By installing, you agree to download ffmpeg 8\.0 \(\s*31 MB\) into Station’s own folder\./,
       ),
     ).toBeTruthy();
     expect(log.posts).toEqual([]);
@@ -571,7 +609,7 @@ describe('device setup wizard', () => {
 });
 
 describe('device sharing (D12)', () => {
-  const READY = () =>
+  const readyStatus = () =>
     status({
       hubEnabled: true,
       hub: INSTALLED_HUB,
@@ -586,7 +624,7 @@ describe('device sharing (D12)', () => {
 
   test('the operator shares a device with a Project, and can stop sharing it', async () => {
     const log = stub({
-      status: READY,
+      status: readyStatus,
       inventory: {
         hostId: 'local',
         state: 'ready',
@@ -641,9 +679,59 @@ describe('device sharing (D12)', () => {
     );
   });
 
+  test('a reused emulator port cannot retain the old device’s sharing controls after a refresh', async () => {
+    const plan: Plan = {
+      status: readyStatus,
+      inventory: readyInventory([ANDROID_DEVICE]),
+      avds: { [ANDROID_DEVICE.deviceId]: 'Pixel_A' },
+      shares: () => [
+        {
+          projectId: 'p-beta',
+          projectSlug: 'beta',
+          shares: [
+            { platform: 'android', deviceId: 'Pixel_A', label: 'Pixel' },
+          ],
+        },
+      ],
+    };
+    const log = stub(plan);
+    mountWizard();
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('button', { name: 'Stop sharing with beta' });
+
+    plan.inventory = readyInventory([
+      { ...ANDROID_DEVICE, name: 'Replacement' },
+    ]);
+    plan.avds = {};
+    await click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText('Replacement');
+    await screen.findByText(/Sharing status unknown/);
+    expect(screen.queryByText('Not shared with any Project.')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Stop sharing|Share with Project/ }),
+    ).toBeNull();
+
+    plan.avds[ANDROID_DEVICE.deviceId] = 'Pixel_B';
+    await click(screen.getByRole('button', { name: 'Check sharing' }));
+    await click(
+      await screen.findByRole('button', { name: 'Share with Project…' }),
+    );
+    fireEvent.change(screen.getByLabelText('Project'), {
+      target: { value: 'beta' },
+    });
+    await click(screen.getByRole('button', { name: 'Share' }));
+    await waitFor(() =>
+      expect(log.posts.at(-1)).toMatchObject({
+        path: 'POST shares',
+        body: { deviceId: 'Pixel_B', projectSlug: 'beta' },
+      }),
+    );
+  });
+
   test('a running emulator, listed by serial, shows the shares of the AVD running there', async () => {
     const log = stub({
-      status: READY,
+      status: readyStatus,
       avds: { 'emulator-5554': 'Pixel_A' },
       inventory: {
         hostId: 'local',
@@ -684,7 +772,7 @@ describe('device sharing (D12)', () => {
   });
 
   test('a Project admin is told to ask the operator, with no switch to press', async () => {
-    stub({ status: () => ({ ...READY(), canManage: false }) });
+    stub({ status: () => ({ ...readyStatus(), canManage: false }) });
     mountWizard();
     expect(
       await screen.findByText('Ask the Station operator to set up devices.'),
@@ -709,16 +797,53 @@ describe('device sharing (D12)', () => {
 });
 
 describe('Device pane entry', () => {
-  test('an unconfigured host offers Set up devices, which opens the wizard', async () => {
-    stub({
-      status: () => status(),
+  test('setup stays open when enabling the helper replaces the first-run card with the picker', async () => {
+    let enabled = false;
+    const plan: Plan = {
+      status: () =>
+        enabled
+          ? status({
+              hubEnabled: true,
+              hub: INSTALLED_HUB,
+              hubSource: 'managed',
+              hubProcess: {
+                state: 'running',
+                version: '0.10.1',
+                startedAt: '2026-09-22T00:00:00.000Z',
+              },
+            })
+          : status(),
       inventory: unavailableInventory('not-configured'),
-    });
+    };
+    const log = stub(plan);
     authorizeScope(SCOPE);
     renderInQueryClient(<DeviceWorkspacePane />);
     await click(await screen.findByRole('button', { name: 'Set up devices' }));
+    const enable = await screen.findByRole('switch', {
+      name: 'Turn on device helper',
+    });
+    enabled = true;
+    plan.inventory = {
+      ...readyInventory([IOS_DEVICE]),
+      canManageDevices: true,
+    };
+    await click(enable);
+    await screen.findByText('The device helper is ready.');
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('list', { name: 'Device sharing' });
     expect(
-      await screen.findByRole('switch', { name: 'Turn on device helper' }),
+      screen.getByText(/use devices locally without sharing/),
     ).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('switch', {
+      name: 'Allow agents to control devices',
+    });
+    await click(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('button', { name: 'Open iPhone 17 Pro' });
+    expect(log.posts).toEqual([
+      { path: 'toolchain/hub', body: { enabled: true, consent: true } },
+    ]);
+    await click(screen.getByRole('button', { name: 'Manage devices' }));
+    await screen.findByRole('switch', { name: 'Turn on device helper' });
   });
 });

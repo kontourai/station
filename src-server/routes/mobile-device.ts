@@ -403,7 +403,10 @@ export function createMobileDeviceRoutes(
         )
       )
         visible.push(session);
-    return publish(c, { sessions: visible });
+    return publish(c, {
+      sessions: visible,
+      canManageDevices: await access.isOperator(c.req.raw),
+    });
   });
 
   /**

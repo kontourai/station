@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { type RefObject, useState } from 'react';
+import { type RefObject, useContext, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -12,6 +12,7 @@ import {
   SessionContextRows,
 } from '../chat-dock/SessionContextCard';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
+import { WorkMountContext } from '../conversation/SessionReaderBinding';
 import { ChatDetailsUsage } from '../conversation-stats/ContextPercentage';
 import {
   ResponsiveDialogHeader,
@@ -40,6 +41,7 @@ const detailTabs = [
   { key: 'delegated', label: 'Delegated' },
 ] as const;
 
+const workTab = { key: 'work', label: 'Work' } as const;
 const workspaceTabs = [
   { key: 'details', label: 'Details' },
   { key: 'files', label: 'Files' },
@@ -56,13 +58,15 @@ const classicTabs = [
 ] as const;
 
 export type ChatInspectorTab =
+  | typeof workTab.key
   | (typeof detailTabs)[number]['key']
   | (typeof workspaceTabs)[number]['key'];
 
 export function ChatInspectorPanel({
   id,
-  tab,
+  tab: selectedTab,
   chatWorkspace,
+  canOpenWork,
   onSelect,
   details,
   data,
@@ -77,6 +81,7 @@ export function ChatInspectorPanel({
   id: string;
   tab: ChatInspectorTab;
   chatWorkspace: boolean;
+  canOpenWork?: boolean;
   onSelect: (tab: ChatInspectorTab) => void;
   details: SessionContextCardProps;
   data: ChatInspectorData;
@@ -89,10 +94,18 @@ export function ChatInspectorPanel({
   onClose: () => void;
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
-  const usageOnPhone = useIsMobile() && tab === 'usage';
+  const tab =
+    selectedTab === 'work' && !(chatWorkspace && canOpenWork)
+      ? 'details'
+      : selectedTab;
+  const mountWork = useContext(WorkMountContext);
+  const pageOnPhone = useIsMobile() && (tab === 'usage' || tab === 'work');
+  const availableTabs = canOpenWork
+    ? [workspaceTabs[0], workTab, ...workspaceTabs.slice(1)]
+    : workspaceTabs;
   const git = details.gitStatus;
   const tabs = chatWorkspace
-    ? workspaceTabs.map((item) =>
+    ? availableTabs.map((item) =>
         item.key === 'changes' && git?.isRepo && git.changes.length
           ? { ...item, count: git.changes.length }
           : item,
@@ -117,7 +130,14 @@ export function ChatInspectorPanel({
         )
       : [];
   const renderPanel = (key: ChatInspectorTab) =>
-    key === 'details' && !chatWorkspace ? (
+    key === 'work' ? (
+      <>
+        <div className="chat-inspector__work" ref={mountWork} />
+        <div className="chat-inspector__work-empty">
+          <Empty variant="compact" label="Work appears with loaded messages" />
+        </div>
+      </>
+    ) : key === 'details' && !chatWorkspace ? (
       <div className="session-context-card chat-inspector__details">
         <SessionContextRows
           {...details}
@@ -229,7 +249,7 @@ export function ChatInspectorPanel({
     );
   const content = (
     <>
-      {usageOnPhone ? (
+      {pageOnPhone ? (
         <div className="responsive-dialog-header">
           <Button variant="ghost" onClick={onClose}>
             ‹ Chat
@@ -316,8 +336,8 @@ export function ChatInspectorPanel({
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
       overlayClassName="session-context-sheet-overlay"
-      panelClassName={`session-context-sheet-panel chat-inspector chat-inspector--overlay${usageOnPhone ? ' chat-inspector--usage-page' : ''}`}
-      sheetGesture={!usageOnPhone}
+      panelClassName={`session-context-sheet-panel chat-inspector chat-inspector--overlay${pageOnPhone ? ' chat-inspector--usage-page' : ''}`}
+      sheetGesture={!pageOnPhone}
     >
       {content}
     </ResponsiveDialogSurface>
