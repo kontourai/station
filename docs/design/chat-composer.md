@@ -2080,7 +2080,8 @@ description gives the source and explains when selection is unavailable.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode
-toggle instead, it is available with either preview setting.
+toggle instead, it is available with either preview setting. Choices apply to
+the next reply even when the engine keeps its current model.
 
 ## Inbox shelves and conversation resolution
 
