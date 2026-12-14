@@ -36,6 +36,7 @@ interface Subscription {
   key: string;
   roomId: string;
   admission: ProjectRoomAdmission;
+  epoch: number;
   sentSeq: number;
   sentActivity: number;
   /** Messages changed since the last frame; `undefined` once one is unknown. */
@@ -203,6 +204,10 @@ export async function projectRoomLiveResponse(
       const checkpoint = service.checkpoint(sub.roomId);
       const changed = sub.changed;
       sub.changed = new Set();
+      if (sub.epoch !== checkpoint.epoch) {
+        await resync(sub, checkpoint);
+        return;
+      }
       if (checkpoint.lastSeq > sub.sentSeq) {
         const missing = checkpoint.lastSeq - sub.sentSeq;
         if (missing > PROJECT_ROOM_LIVE_UPDATE_MESSAGES) {
@@ -218,6 +223,11 @@ export async function projectRoomLiveResponse(
         );
         if (!(await service.current(request, sub.admission))) {
           await revoke(sub);
+          return;
+        }
+        // A byte-limited page may end before the requested count.
+        if (data.messages.length !== missing) {
+          await resync(sub, checkpoint);
           return;
         }
         for (const message of data.messages) {
@@ -271,7 +281,7 @@ export async function projectRoomLiveResponse(
     };
     const resync = async (
       sub: Subscription,
-      checkpoint: { lastSeq: number; activity: number },
+      checkpoint: { epoch: number; lastSeq: number; activity: number },
     ) => {
       await write({
         kind: 'resync',
@@ -279,8 +289,12 @@ export async function projectRoomLiveResponse(
         lastSeq: checkpoint.lastSeq,
         activity: checkpoint.activity,
       });
+      sub.epoch = checkpoint.epoch;
       sub.sentSeq = checkpoint.lastSeq;
       sub.sentActivity = checkpoint.activity;
+      // Even without a subsequent edit, deliver presence and agent changes
+      // that shared the commit which forced the history reconciliation.
+      sub.dirty = true;
     };
     try {
       for (const item of admitted) {
@@ -293,6 +307,7 @@ export async function projectRoomLiveResponse(
           key: item.key,
           roomId,
           admission: item.admission,
+          epoch: 0,
           sentSeq: 0,
           sentActivity: 0,
           changed: new Set(),
@@ -316,6 +331,7 @@ export async function projectRoomLiveResponse(
         });
         subscriptions.set(sub.key, sub);
         const checkpoint = service.checkpoint(roomId);
+        sub.epoch = checkpoint.epoch;
         sub.sentSeq = checkpoint.lastSeq;
         sub.sentActivity = checkpoint.activity;
         sub.changed = new Set();

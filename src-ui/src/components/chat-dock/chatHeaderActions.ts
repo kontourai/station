@@ -47,6 +47,7 @@ export interface ChatActionsInput {
   /** Station tools from chat: attach Station tools to this chat's Agent. */
   stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
+    work?: boolean;
     /** The lazily loaded host has registered; until then the row is disabled. */
     ready: boolean;
     open: boolean;
@@ -260,7 +261,11 @@ export function buildChatActions(
     rows.push({
       key: 'session-inventory',
       group: 'chat',
-      label: inventory.ready ? 'Chat inventory' : 'Loading chat inventory',
+      label: inventory.work
+        ? 'Work'
+        : inventory.ready
+          ? 'Chat inventory'
+          : 'Loading chat inventory',
       haspopup: 'dialog',
       expanded: inventory.open,
       disabled: !inventory.ready,
