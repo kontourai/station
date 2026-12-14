@@ -493,4 +493,96 @@ test.describe('Voice Providers — VoiceOrb in chat input', () => {
     await orb.click();
     await expect(orb).toHaveAttribute('title', 'Click to speak');
   });
+  for (const width of [390, 1440]) {
+    test(`Station Voice reviews speech before sending at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 850 });
+      await page.route('**/api/feature-previews', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              {
+                id: 'station-voice',
+                label: 'Station Voice',
+                enabled: true,
+                description: 'Chat voice',
+              },
+            ],
+          },
+        }),
+      );
+      await page.addInitScript(() => {
+        class Recognition {
+          onstart?: () => void;
+          onend?: () => void;
+          onresult?: (event: { results: { transcript: string }[][] }) => void;
+          start() {
+            document.documentElement.dataset.micStarted = 'yes';
+            this.onstart?.();
+          }
+          stop() {
+            this.onresult?.({
+              results: [[{ transcript: 'Summarize the changes' }]],
+            });
+            this.onend?.();
+          }
+          abort() {
+            this.onend?.();
+          }
+        }
+        window.addEventListener(
+          'DOMContentLoaded',
+          () => {
+            Object.defineProperty(window, 'SpeechRecognition', {
+              configurable: true,
+              value: Recognition,
+            });
+          },
+          { once: true },
+        );
+      });
+      const sends: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/chat')
+        )
+          sends.push(request.url());
+      });
+      await page.goto('/projects/dev/layouts/code?chat=conv-1');
+      await openChatRegion(page);
+      await page.getByRole('button', { name: 'Talk', exact: true }).click();
+      const call = page.getByRole('region', { name: /Voice with/ });
+      await expect(call.getByRole('checkbox')).not.toBeChecked();
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      await call.getByRole('button', { name: 'Start call' }).click();
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      await call.getByRole('button', { name: 'Done speaking' }).click();
+      await expect(call.getByText('Summarize the changes')).toBeVisible();
+      await expect(
+        call.getByRole('button', { name: 'Send message' }),
+      ).toBeEnabled();
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(
+          call.getByRole('button', { name: 'End call' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(call).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          path: testInfo.outputPath(`call-${width}-${theme}.png`),
+        });
+      }
+      await call.getByRole('button', { name: 'End call' }).click();
+      await expect(call).toHaveCount(0);
+      expect(sends).toEqual([]);
+    });
+  }
 });

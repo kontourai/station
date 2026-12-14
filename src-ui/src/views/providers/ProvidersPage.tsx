@@ -18,6 +18,7 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -52,9 +53,13 @@ import {
   type SubscriptionProvider,
   usedByWords,
 } from './provider-rows';
-import { SpeechServices } from './SpeechServices';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './ProvidersPage.css';
+
+const loadSpeechServices = () =>
+  import('./SpeechServices').then(({ SpeechServices }) => ({
+    default: SpeechServices,
+  }));
 
 let providerReturn: { entry: number; destination: string } | null = null;
 
@@ -446,12 +451,16 @@ export function ProvidersPage({
         )}
       </PageGroup>
       {previews.data?.some((p) => p.id === 'station-voice' && p.enabled) && (
-        <SpeechServices
+        <LazyBoundary
           key={scope?.authorityKey}
-          scope={scope}
-          local={previews.data.some(
-            (p) => p.id === 'local-speech' && p.enabled,
-          )}
+          load={loadSpeechServices}
+          pending={<Skeleton variant="line" />}
+          componentProps={{
+            scope,
+            local: previews.data.some(
+              (p) => p.id === 'local-speech' && p.enabled,
+            ),
+          }}
         />
       )}
       <p className="providers-page__note">
