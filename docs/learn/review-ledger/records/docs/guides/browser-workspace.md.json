@@ -156,7 +156,13 @@
 
     "tests/inline-browser-activity.spec.ts",
 
-    "src-ui/src/components/chat/BrowserTurnActivity.tsx"
+    "src-ui/src/components/chat/BrowserTurnActivity.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserAnnotation.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx"
   ],
 
   "checks": [
