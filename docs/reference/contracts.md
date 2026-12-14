@@ -2331,7 +2331,9 @@ a missing or malformed block is an answer), the row states
 (`COORDINATOR_TASK_STATES`, with `coordinatorTaskHoldsSlot` and
 `coordinatorTaskIsOpen`), the card view, the status sweep result and
 `coordinatorTaskPath`. `StationCapabilityFlags.projectRoomCoordinator` names
-the routes.
+the routes. A view with `answerProposals: true` also accepts
+`ProjectRoomAnswerProposalInput`. It pairs a published request and answer
+with a reviewed title and first message. Older views omit the flag.
 
 `TaskRecord.closeOnMerge` is optional and absent means off. It is a person's
 opt-in to move a Task to `done` when every pull request kept on it is merged;

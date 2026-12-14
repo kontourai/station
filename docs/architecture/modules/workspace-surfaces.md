@@ -575,6 +575,11 @@ brief and memory arrive through its Session start (`composeProjectSessionContext
 #5132), and each request rebuilds its picture from the
 [store](../../../src-server/services/projects/project-room-coordinator-store.ts)'s rows
 and the room, so a replacement coordinator Session loses nothing (#3513).
+For a manually reviewed proposal, the
+[Agent module](../../../src-server/services/projects/project-room-agent-module.ts)
+checks the requester and the published answer in the default room. The
+coordinator records the message link and proposed row in one transaction
+under the original request key. This path always waits for a separate Start.
 The private `security/project-room-coordinator.sqlite` store is Station home
 state. Home backups check and checkpoint the database before copying it.
 Rows move

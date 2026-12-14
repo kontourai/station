@@ -14,9 +14,24 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-// The coordinator (#5063) has its own tests; these rooms run with its
-// preview off, as a Station that never turned it on.
 const previews = vi.hoisted(() => new Set<string>());
+vi.mock('../../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../../contexts/NavigationContext')>()),
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock(
+  '../../../../packages/sdk/src/client/publicStationCapabilities',
+  async (original) => ({
+    ...(await original<
+      typeof import('../../../../packages/sdk/src/client/publicStationCapabilities')
+    >()),
+    readPublicStationCapabilities: async () => ({
+      capabilities: {
+        projectRoomCoordinator: previews.has('project-room-coordinator'),
+      },
+    }),
+  }),
+);
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previews,
 }));
@@ -103,6 +118,36 @@ beforeEach(() => {
       const url = new URL(input);
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
+      if (url.pathname.includes('/room/coordinator')) {
+        if (body) writes.push({ path: url.pathname, ...body });
+        const proposals = body
+          ? [
+              {
+                proposalId: 'card',
+                messageId: body.messageId,
+                createdAt: at,
+                tasks: [
+                  {
+                    rowId: 'row',
+                    title: body.title,
+                    prompt: body.prompt,
+                    state: 'proposed',
+                    agentLabel: 'Writer',
+                    placement: 'project',
+                  },
+                ],
+              },
+            ]
+          : [];
+        return ok({
+          projectSlug: 'team',
+          answerProposals: true,
+          settings: { maxConcurrentTasks: 2 },
+          working: 0,
+          waiting: 0,
+          proposals,
+        });
+      }
       if (url.pathname === '/api/agents') return Response.json(catalog);
       if (url.pathname.includes('/room/agents')) {
         agentCalls.push({ path: url.pathname, body });
@@ -312,6 +357,72 @@ test('"is typing" follows the stream and clears when it does', async () => {
   expect(await screen.findByText('Lin is typing…')).toBeTruthy();
   push('typing', { actors: [] });
   await waitFor(() => expect(screen.queryByText('Lin is typing…')).toBeNull());
+});
+
+test('only the requester can review an answer, save a linked card and choose Start separately', async () => {
+  previews.add('project-room-coordinator');
+  previews.add('task-collaboration');
+  const answer = message(1, 'Review this change.', {
+    actor: { kind: 'agent', id: 'writer', displayName: 'Writer' },
+  });
+  messages = [answer];
+  const list = await mount();
+  const request = {
+    requestId: randomCorrelationId(),
+    agentId: 'writer',
+    actor: lin,
+    state: 'published',
+    publishedMessageId: answer.messageId,
+    createdAt: at,
+    updatedAt: at,
+  };
+  push('agents', { requests: [request] });
+  await screen.findByText('0 working · 0 waiting · up to 2 at once');
+  await within(list).findByRole('button', { name: 'View profile for Writer' });
+  expect(screen.queryByText('Propose Task')).toBeNull();
+  push('agents', { requests: [{ ...request, actor: ada }] });
+  fireEvent.click(
+    await within(list).findByRole('button', { name: 'Propose Task' }),
+  );
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Propose Task' }),
+  );
+  expect(dialog.getByDisplayValue(answer.text)).toBeTruthy();
+  const save = dialog.getByRole('button', { name: 'Save proposal' });
+  expect(save.hasAttribute('disabled')).toBe(true);
+  fireEvent.change(dialog.getByLabelText('Task title'), {
+    target: { value: 'Review login' },
+  });
+  fireEvent.change(dialog.getByLabelText('First message'), {
+    target: { value: 'Check the redirect.' },
+  });
+  push('agents', { requests: [] });
+  await waitFor(() =>
+    expect(within(list).queryByText('Propose Task')).toBeNull(),
+  );
+  expect(dialog.getByDisplayValue('Check the redirect.')).toBeTruthy();
+  expect(writes).toEqual([]);
+  fireEvent.click(save);
+  expect(
+    await within(list).findByRole('button', { name: 'Start Review login' }),
+  ).toBeTruthy();
+  expect(writes).toEqual([
+    {
+      path: '/api/projects/team/room/coordinator/proposals',
+      expectedRoomId: roomId,
+      expectedActorId: ada.id,
+      expectedProjectId: 'project',
+      requestKey: request.requestId,
+      messageId: answer.messageId,
+      title: 'Review login',
+      prompt: 'Check the redirect.',
+    },
+  ]);
+  expect(agentCalls).toEqual([]);
+  fireEvent.click(within(list).getByText('Review login'));
+  expect(
+    within(list).getByText('Check the redirect.').closest('details')?.open,
+  ).toBe(true);
 });
 
 test('the Agent working row appears and clears with the request record', async () => {
