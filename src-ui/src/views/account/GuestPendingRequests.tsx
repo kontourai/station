@@ -9,9 +9,10 @@ import {
   withdrawPendingSharedTaskRoomRequest,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { StatusChip } from '../../components/StatusChip';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import type { GuestAgentRead } from './GuestTaskAgent';
@@ -36,28 +37,33 @@ function requestCode(operationId: string) {
 
 type AnswerNumber = (reference: SharedResultRef) => number | undefined;
 
-export function GuestRequestRow({
-  agentId,
-  modelId,
-  operationId,
-  target,
-  answerNumber,
-  state,
-  uncertain,
-  check,
-  action,
-  code = requestCode(operationId) ?? '1',
-}: {
+type RequestItem = {
   agentId: string;
   modelId: string;
   operationId: string;
   target: PendingSharedTaskRoomRequest['target'];
-  answerNumber: AnswerNumber;
   state?: SharedWorkState;
   uncertain?: 'send' | 'withdraw';
   check?: ReactNode;
   action?: (name: string) => ReactNode;
   code?: string;
+};
+
+function GuestRequestRow({
+  agentId,
+  modelId,
+  operationId,
+  target,
+  answerNumber,
+  hintId,
+  state,
+  uncertain,
+  check,
+  action,
+  code = requestCode(operationId) ?? '1',
+}: RequestItem & {
+  answerNumber: AnswerNumber;
+  hintId: string;
 }) {
   const number = typeof target === 'object' && answerNumber(target);
   const subject = number
@@ -72,40 +78,43 @@ export function GuestRequestRow({
       ? 'Withdrawal unconfirmed'
       : 'Request unconfirmed';
   return (
-    <fieldset aria-label={name} className="guest-agent__request">
+    <fieldset
+      aria-label={name}
+      aria-describedby={state === 'unconfirmed' ? hintId : undefined}
+      className="guest-agent__request"
+    >
       <StatusSummary
         compact
         title={
           <>
-            {subject} <span className="guest-agent__code">· #{code}</span>
+            {subject}
+            <span className="guest-agent__code">#{code}</span>
             <span className="guest-agent__model">
               {agentId} · {modelId}
             </span>
-            {state === 'unconfirmed' && (
-              <span className="guest-agent__model">
-                Station won’t resend this request.
-              </span>
-            )}
           </>
         }
-        badge={{
-          label,
-          tone:
-            !state || state === 'unconfirmed'
-              ? 'caution'
-              : state === 'placing'
-                ? 'active'
-                : 'neutral',
-        }}
         action={
-          (check || action) && (
+          <>
+            <StatusChip
+              role="status"
+              tone={
+                !state || state === 'unconfirmed'
+                  ? 'caution'
+                  : state === 'placing'
+                    ? 'active'
+                    : 'neutral'
+              }
+            >
+              {label}
+            </StatusChip>
             <ActionRow
               className="guest-agent__actions"
               overflowLabel="More request actions"
               secondary={check}
               primary={action?.(name)}
             />
-          )
+          </>
         }
       />
     </fieldset>
@@ -121,7 +130,7 @@ export function GuestPendingRequests({
   read,
   id,
   open,
-  localOperation,
+  local,
   answerNumber,
 }: {
   apiBase: string;
@@ -130,9 +139,11 @@ export function GuestPendingRequests({
   read: GuestAgentRead;
   id: string;
   open: boolean;
-  localOperation?: string;
+  local?: RequestItem;
   answerNumber: AnswerNumber;
 }) {
+  const hintId = useId();
+  const localOperation = local?.operationId;
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const withdrawing = useRef(false);
@@ -206,6 +217,9 @@ export function GuestPendingRequests({
   const rows = requests.isSuccess
     ? requests.data.filter(({ row }) => row.operationId !== localOperation)
     : [];
+  const unconfirmed =
+    local?.state === 'unconfirmed' ||
+    rows.some(({ row }) => row.state === 'unconfirmed');
   const used = new Set([localOperation && requestCode(localOperation)]);
   return (
     <>
@@ -234,6 +248,7 @@ export function GuestPendingRequests({
             key={row.operationId}
             {...row}
             code={code}
+            hintId={hintId}
             answerNumber={answerNumber}
             action={
               row.state === 'waiting'
@@ -251,7 +266,23 @@ export function GuestPendingRequests({
           />
         );
       })}
-      {notice && <p role="status">{notice}</p>}
+      {local && (
+        <GuestRequestRow
+          {...local}
+          answerNumber={answerNumber}
+          hintId={hintId}
+        />
+      )}
+      {unconfirmed && (
+        <p className="guest-agent__notice" id={hintId}>
+          Station won’t resend requests with unconfirmed answers.
+        </p>
+      )}
+      {notice && (
+        <p className="guest-agent__notice" role="status">
+          {notice}
+        </p>
+      )}
     </>
   );
 }

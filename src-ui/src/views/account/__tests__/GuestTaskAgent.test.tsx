@@ -640,6 +640,8 @@ test('a removed model leaves its published answer readable without a misleading 
   expect(result.commands).toEqual([]);
 });
 
+const resendHint = 'Station won’t resend requests with unconfirmed answers.';
+
 test('distinguishes same-agent requests and withdraws only the selected follow-up after reopening', async () => {
   const result = mount();
   fireEvent.click(await button('Ask agent'));
@@ -682,9 +684,12 @@ test('distinguishes same-agent requests and withdraws only the selected follow-u
   const withdraw = within(row).getByRole('button', {
     name: `Withdraw ${name}`,
   });
-  const held = screen.getByRole('group', { name: 'New question · #12345678' });
+  const held = screen.getByRole('group', {
+    name: 'New question · #12345678',
+    description: resendHint,
+  });
   expect(held.textContent).toContain('Answer unconfirmed');
-  expect(held.textContent).toContain('Station won’t resend this request.');
+  expect(row.hasAttribute('aria-describedby')).toBe(false);
   expect(within(held).queryByRole('button')).toBeNull();
   const other = screen.getByRole('group', { name: 'Follow-up · #1' });
   expect(within(other).getByRole('button', { name: /Withdraw/ })).toBeTruthy();
@@ -721,19 +726,15 @@ test('distinguishes same-agent requests and withdraws only the selected follow-u
   expect(result.auth).toEqual([]);
 });
 
-test('never offers replay after a lost reply resolves to a held dispatch, even when a later read is empty', async () => {
-  const result = mount({ loseAck: true });
-  fireEvent.click(await button('Ask agent'));
-  fireEvent.change(field(), { target: { value: 'Summarize' } });
-  fireEvent.click(await button('Send to agent'));
-  await button('Retry');
-  const [intent] = result.commands;
+async function heldRequest(
+  intent: SharedAgentRequest,
+): Promise<SharedWorkRecord> {
   const context = {
     version: TASK_ROOM_SHARED_CONTEXT_VERSION,
     brief,
     results: [],
   } as const;
-  result.setAccepted({
+  return {
     ...task,
     version: intent.version,
     operationId: intent.operationId,
@@ -746,10 +747,20 @@ test('never offers replay after a lost reply resolves to a held dispatch, even w
     inputDigest: await taskRoomModelOptionsDigest(intent),
     context: { ...context, digest: await taskRoomModelOptionsDigest(context) },
     state: 'unconfirmed',
-  });
+  };
+}
+
+test('never offers replay after a lost reply resolves to a held dispatch, even when a later read is empty', async () => {
+  const result = mount({ loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Retry');
+  const [intent] = result.commands;
+  result.setAccepted(await heldRequest(intent));
   fireEvent.click(await button('Check status'));
   await screen.findByText('Answer unconfirmed');
-  expect(screen.getByText('Station won’t resend this request.')).toBeTruthy();
+  expect(screen.getByText(resendHint)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
   result.setAccepted();
   await act(async () => {
@@ -762,6 +773,45 @@ test('never offers replay after a lost reply resolves to a held dispatch, even w
   expect(observed.map(([, state]) => state)).toEqual(['unconfirmed']);
   expect(screen.getByText('Answer unconfirmed')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+});
+
+test('only held requests share the no-resend hint while a lost response can still be retried', async () => {
+  const result = mount({ loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Current private question' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Retry');
+  const [intent] = result.commands;
+  const earlierId = '12345678-5555-4555-8555-555555555555';
+  result.earlier.push(await heldRequest({ ...intent, operationId: earlierId }));
+  await act(async () => {
+    await result.client.refetchQueries({
+      queryKey: ['guest-agent-incomplete'],
+    });
+  });
+  const localName = `New question · #${intent.operationId.slice(0, 8).toUpperCase()}`;
+  const earlier = await screen.findByRole('group', {
+    name: 'New question · #12345678',
+    description: resendHint,
+  });
+  const local = screen.getByRole('group', { name: localName });
+  expect(local.hasAttribute('aria-describedby')).toBe(false);
+  expect(within(local).getByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(within(earlier).queryByRole('button')).toBeNull();
+  result.setAccepted(await heldRequest(intent));
+  fireEvent.click(await button('Check status'));
+  await screen.findByRole('group', {
+    name: localName,
+    description: resendHint,
+  });
+  expect(
+    screen.getAllByRole('group', { description: resendHint }),
+  ).toHaveLength(2);
+  expect(screen.getAllByText(resendHint)).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  expect(document.body.innerHTML).not.toContain(earlierId);
+  expect(document.body.innerHTML).not.toContain(intent.operationId);
   expect(result.commands).toHaveLength(1);
 });
 
@@ -787,7 +837,7 @@ test('checks an unknown request before reusing exactly the same intent', async (
   fireEvent.change(field(), { target: { value: 'Summarize' } });
   fireEvent.click(await button('Send to agent'));
   await screen.findByText('Request unconfirmed');
-  expect(screen.queryByText('Station won’t resend this request.')).toBeNull();
+  expect(screen.queryByText(resendHint)).toBeNull();
   fireEvent.click(await button('Retry'));
   await screen.findByText('Waiting to start');
   expect(result.commands).toHaveLength(2);

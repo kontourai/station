@@ -40,7 +40,7 @@ import { Empty, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { AnswerHistory, PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
-import { GuestPendingRequests, GuestRequestRow } from './GuestPendingRequests';
+import { GuestPendingRequests } from './GuestPendingRequests';
 import type { ReviewRequest } from './GuestReviewSelection';
 import {
   GuestAccountRequired,
@@ -814,25 +814,20 @@ function AgentPanel({
               apiBase={apiBase}
               task={task}
               principalId={principalId}
-              localOperation={pending?.intent.operationId}
               answerNumber={answerNumber}
               read={read}
-            />
-            {pending && (
-              <GuestRequestRow
-                operationId={pending.intent.operationId}
-                agentId={pending.intent.agentId}
-                modelId={pending.intent.modelId}
-                target={
-                  pending.intent.target.kind === 'thread'
-                    ? (pending.intent.context.results[0] ?? 'thread')
-                    : 'new-thread'
-                }
-                answerNumber={answerNumber}
-                state={state}
-                uncertain={pending.uncertain}
-                check={
-                  !terminal(state) && (
+              local={
+                pending && {
+                  operationId: pending.intent.operationId,
+                  agentId: pending.intent.agentId,
+                  modelId: pending.intent.modelId,
+                  target:
+                    pending.intent.target.kind === 'thread'
+                      ? (pending.intent.context.results[0] ?? 'thread')
+                      : 'new-thread',
+                  state,
+                  uncertain: pending.uncertain,
+                  check: !terminal(state) && (
                     <Button
                       variant="ghost"
                       onClick={() => void status.refetch()}
@@ -840,10 +835,8 @@ function AgentPanel({
                     >
                       Check status
                     </Button>
-                  )
-                }
-                action={
-                  recoveryAction
+                  ),
+                  action: recoveryAction
                     ? () => (
                         <Button
                           disabled={
@@ -857,10 +850,10 @@ function AgentPanel({
                           {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
                         </Button>
                       )
-                    : undefined
+                    : undefined,
                 }
-              />
-            )}
+              }
+            />
             {!locked && (
               <RoomComposer
                 id={fieldId}
