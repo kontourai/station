@@ -1420,6 +1420,13 @@ export class UsageTelemetryService {
     occurredAt: string,
     epoch: number,
   ): Promise<void> {
+    // Freeze eligibility and the day at admission. Only a validated outcome
+    // can invoke the writer, which rechecks the same consent under its lock.
+    const recordTurn =
+      this.publisher === 'operator' && event === 'engine_turn'
+        ? this.installationAnalytics?.captureTurn()
+        : undefined;
+    if (!this.hasCurrentDisclosureReceipt) await this.loadDisclosureReceipt();
     try {
       assertUsageTelemetryInventoryContract(
         event,
@@ -1431,17 +1438,14 @@ export class UsageTelemetryService {
       this.rejectInventoryDrift(error);
       return;
     }
-    // Capture consent and the UTC day before any asynchronous Full receipt read.
     if (
-      this.publisher === 'operator' &&
-      event === 'engine_turn' &&
+      recordTurn &&
       'outcome' in properties &&
       (properties.outcome === 'completed' ||
         properties.outcome === 'failed' ||
         properties.outcome === 'aborted')
     )
-      await this.installationAnalytics?.observe(properties.outcome);
-    if (!this.hasCurrentDisclosureReceipt) await this.loadDisclosureReceipt();
+      await recordTurn(properties.outcome);
     // Lite projects validated activity and maps its own build version at send time.
     if (this.publisher === 'operator')
       await this.publishers.observe(event, properties);

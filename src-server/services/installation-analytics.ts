@@ -192,26 +192,28 @@ export class InstallationAnalytics {
     );
     return true;
   }
-  async observe(outcome: 'completed' | 'failed' | 'aborted') {
+  captureTurn() {
     const initial = this.read();
     if (!this.active(initial)) return;
     const day = date();
-    await this.write((state) => {
-      // Shutdown drains events already admitted, but withdrawal always wins.
-      if (!this.active(state, true) || state.secret !== initial.secret)
-        return state;
-      let report = state.pending.find((row) => row.day === day);
-      if (!report) {
-        report = this.report(state.secret, state.population, false, day);
-        state.pending.push(report);
-        if (state.pending.length > 8) {
-          state.pending.shift();
-          state.expired++;
+    return async (outcome: 'completed' | 'failed' | 'aborted') => {
+      await this.write((state) => {
+        // Shutdown drains events already admitted, but withdrawal always wins.
+        if (!this.active(state, true) || state.secret !== initial.secret)
+          return state;
+        let report = state.pending.find((row) => row.day === day);
+        if (!report) {
+          report = this.report(state.secret, state.population, false, day);
+          state.pending.push(report);
+          if (state.pending.length > 8) {
+            state.pending.shift();
+            state.expired++;
+          }
         }
-      }
-      report[outcome] = Math.min(65535, report[outcome] + 1);
-      return state;
-    });
+        report[outcome] = Math.min(65535, report[outcome] + 1);
+        return state;
+      });
+    };
   }
   cancelDelivery() {
     this.controller?.abort();
