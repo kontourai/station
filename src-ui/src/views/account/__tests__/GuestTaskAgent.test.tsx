@@ -101,6 +101,7 @@ function mount({
   holdAnswer,
   availableModels = [modelId],
   loseAck = false,
+  refuseRetry = false,
 }: {
   role?: string;
   granted?: boolean;
@@ -109,6 +110,7 @@ function mount({
   holdAnswer?: Promise<void>;
   availableModels?: string[];
   loseAck?: boolean;
+  refuseRetry?: boolean;
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -196,6 +198,16 @@ function mount({
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
+        if (refuseRetry && commands.length === 2)
+          return ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'not-sent',
+            reason: 'context',
+            ...task,
+            expectedActorId: principalId,
+            operationId: command.operationId,
+            inputDigest: await taskRoomModelOptionsDigest(command),
+          });
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
           brief,
@@ -312,12 +324,13 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);
   expect(answer.querySelector('img,iframe,a')).toBeNull();
-  fireEvent.click(await button('Refine this answer'));
+  fireEvent.click(await button('Refine'));
   fireEvent.change(field(), { target: { value: 'Improve it' } });
-  fireEvent.keyDown(field(), { key: 'Enter' });
+  expect(field().getAttribute('enterkeyhint')).toBe('enter');
+  expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(true);
   expect(result.commands).toHaveLength(0);
   fireEvent.click(await button('Send to agent'));
-  fireEvent.click(await button('Withdraw request'));
+  fireEvent.click(await button('Withdraw'));
   await screen.findByText('Request withdrawn');
   expect(result.commands).toHaveLength(1);
   expect(result.commands[0]).toMatchObject({
@@ -344,12 +357,12 @@ test('a refinement follows the original model even when another model is first',
   const result = mount({ availableModels: ['another', modelId] });
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
-  fireEvent.click(await button('Refine this answer'));
+  fireEvent.click(await button('Refine'));
   const choice = screen.getByRole('combobox', { name: 'Agent and model' });
   expect(choice).toHaveProperty('disabled', true);
   fireEvent.change(field(), { target: { value: 'Shorter' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   expect(result.commands).toMatchObject([
     { agentId, modelId, target: { kind: 'thread', thread } },
   ]);
@@ -360,9 +373,7 @@ test('a removed model leaves its published answer readable without a misleading 
   fireEvent.click(await button('Ask agent'));
   fireEvent.click(await button('Answer 1 · Teammate'));
   await screen.findByText('The original agent or model is unavailable.');
-  expect(
-    screen.queryByRole('button', { name: 'Refine this answer' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
   expect(result.commands).toEqual([]);
 });
 
@@ -371,7 +382,7 @@ test('recovers and withdraws waiting work on return without restoring or replayi
   fireEvent.click(await button('Ask agent'));
   fireEvent.change(field(), { target: { value: 'First private request' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   result.reopen();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
   fireEvent.click(await button('Ask agent'));
@@ -391,7 +402,7 @@ test('checks an unknown request before reusing exactly the same intent', async (
   fireEvent.change(field(), { target: { value: 'Summarize' } });
   fireEvent.click(await button('Send to agent'));
   await screen.findByText('Request unconfirmed');
-  fireEvent.click(await button('Retry same request'));
+  fireEvent.click(await button('Retry'));
   await screen.findByText('Waiting to start');
   expect(result.commands).toHaveLength(2);
   expect(result.commands[1]).toEqual(result.commands[0]);
@@ -401,6 +412,31 @@ test('checks an unknown request before reusing exactly the same intent', async (
   });
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('restores the draft when the exact retry confirms the Brief changed before acceptance', async () => {
+  const result = mount({ loseAck: true, refuseRetry: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Retry'));
+  expect(
+    await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+  ).toHaveProperty('value', 'Summarize');
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  fireEvent.change(field(), { target: { value: 'What changed?' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands[2]?.operationId).not.toBe(
+    result.commands[0]?.operationId,
+  );
+  expect(result.commands[2]).toMatchObject({
+    prompt: 'What changed?',
+    context: { results: [reference] },
+    target: { kind: 'thread', thread },
+  });
 });
 
 test.each([
@@ -468,7 +504,7 @@ test('losing execute access removes the live answer and waiting request but reta
   await screen.findByText('Approved', { selector: 'strong' });
   fireEvent.change(field(), { target: { value: 'Explain the rollout' } });
   fireEvent.click(await button('Send to agent'));
-  await button('Withdraw request');
+  await button('Withdraw');
   await result.downgrade();
   await screen.findByText('Commenter · Can reply');
   expect(
@@ -476,7 +512,7 @@ test('losing execute access removes the live answer and waiting request but reta
   ).toHaveProperty('value', 'Still discussing');
   expect(screen.queryByRole('region', { name: 'Published answer' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
   expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
   expect(result.commands).toHaveLength(1);
   expect(result.violations).toEqual([]);

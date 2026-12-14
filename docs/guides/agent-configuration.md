@@ -50,7 +50,7 @@ instructions. Keep secrets out of them.
    for personal work unchanged.
 3. Have a Contributor open the published Task on a participating browser
    and choose **Ask agent**. Another authorized Contributor can choose
-   the numbered answer and **Refine this answer**. **Reply** stays a human message.
+   the numbered answer and **Refine**. **Reply** stays a human message.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute

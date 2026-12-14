@@ -20,6 +20,8 @@ The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
 binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
 check for this publication. An absent or disabled host leaves **Reply** alone.
+In **Ask agent**, Enter adds a line. Only the send button submits an
+agent request. **Refine** attaches the selected answer to the draft.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
 the same publication ID on every call.
 

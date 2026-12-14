@@ -1,5 +1,5 @@
 .guest-agent__mode {
-  justify-self: start;
+  justify-self: end;
   max-inline-size: 100%;
 }
 .guest-agent__mode .segmented__option {
@@ -10,7 +10,7 @@
 }
 .guest-agent__mode .segmented__option,
 .guest-agent__row > .button,
-.guest-agent :is(.button, select, summary) {
+.guest-agent :is(.button:not(.room-composer__send), select, summary) {
   min-block-size: 44px;
 }
 .guest-agent:not([hidden]) {
@@ -51,19 +51,14 @@ fieldset.guest-agent__row {
   background: var(--st-sunken);
   border-radius: var(--st-radius-control);
 }
-.guest-agent textarea {
-  box-sizing: border-box;
-  resize: vertical;
-  inline-size: 100%;
-  padding: var(--k-space-3);
-  background: var(--st-surface);
-  color: var(--st-text);
-  border: 1px solid var(--st-line-strong);
-  border-radius: var(--st-radius-control);
-  font: inherit;
-}
 .guest-agent > .button {
-  justify-self: start;
+  justify-self: end;
+}
+.guest-agent__actions {
+  justify-content: flex-end;
+}
+.guest-agent__actions > [role="status"] {
+  margin-inline-end: auto;
 }
 
 .guest-agent__row .button[aria-pressed="true"] {
