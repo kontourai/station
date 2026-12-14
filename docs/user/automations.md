@@ -402,12 +402,72 @@ for a rule with steps. Save the complete rule with
 `station automation rule-update <rule-id> --file=rule.json`. An Agent can
 also propose a rule with steps. Its card shows them.
 
+### Assign recurring triage to a team
+
+Use the **GitHub automation observations**, **GitHub automation Tasks** and
+**Automation steps** previews. Pick a shared Project and two different
+people. The accountable owner needs permission to execute work. The reviewer
+needs an account on this deployment and permission to approve work in that
+Project. The team name labels the assignment. It grants no access.
+
+Check that the reviewer can already open the Task and has management access
+(`access:manage`) on this Station. Answering requires a current direct
+sign-in on a deployment that can verify sessions. An operator token alone
+cannot answer for the reviewer. Assigning someone does not share a Task,
+chat or Project with them or send them a notification.
+
+As a Project administrator, read `GET /api/projects/:slug/access`. Use the
+local Project ID for `action.projectId`. Copy `scope.portableProjectId` and
+each member's principal ID and current membership revision into
+`action.responsibility` alongside the steps above. Replace all sample values.
+
+```json
+{
+  "team": "Platform",
+  "portableProjectId": "project-identity",
+  "owner": { "principalId": "human:deployment:owner-id", "revision": 1 },
+  "reviewer": { "principalId": "human:deployment:reviewer-id", "revision": 2 }
+}
+```
+
+Have the operator save the full rule and inspect **Team and steps** under
+**Settings → Automations** before going live. Enable the matching GitHub
+source with a Task grant for that Project and Agent, then enable the rule.
+Each matching delivery can start paid model work. The limits cover the
+whole run, including later steps. Waiting costs no model turns. A retry
+can incur a new provider charge. Redelivery of the same GitHub event does
+not authorize another attempt.
+
+Open **Details → Started by automation** for the assignment and limits at
+launch, even after a transfer. Review the event, chat and answers together.
+The Agent has no tool account. Ask it to flag missing evidence. Have a
+person reproduce the issue, check related changes, obtain any needed
+permission and verify the exact revision separately. Record the revision,
+missing evidence and any disagreement on the Task before deciding whether
+to mark it **Done**. Continuing a step only authorizes another text response.
+Team rules cannot set `episode.completeOnRecovery` to true.
+
+To pause, disable the rule. To transfer future work, check both memberships
+again and replace the assignment with
+`station automation rule-update <rule-id> --file=rule.json`. Re-enable the
+rule after checking the new names and source grant. Changing either grant,
+including removing and reinstating a member, can stop current work. On its
+next check Station interrupts a running turn or closes the open question
+and blocks the Task. A new reviewer cannot resume an old run. Inspect the
+chat before deciding how to finish the work. If a start was interrupted
+and its outcome is unknown, Station will not replay it. Retry only an
+eligible episode after resolving the cause.
+
+### Answer a step
+
 When a step asks a question, the Task shows in **Needs you** with the question. Open
 the Task and choose an answer under **Plan → Open questions** or
-**Details → Started by automation**. The Station operator answers, in
-person. `station automation answer-step <run-id> <wait-id> <choice-id>`
-does the same; the run id, the question's wait id and the choice ids are
-`automation.steps` in the Task's API read.
+**Details → Started by automation**. By default the Station operator answers
+in person, including through
+`station automation answer-step <run-id> <wait-id> <choice-id>`.
+For a team rule only its signed-in reviewer can answer. Find the run id,
+the question's wait id and the choice ids in
+`automation.steps` on the Task's API read.
 
 - Station checks the Agent when you save the rule, when a run starts and
   before each later step. A rule whose Agent does not qualify is refused,

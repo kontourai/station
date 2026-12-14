@@ -7845,8 +7845,10 @@ restart or a revocation reads `failed`. Use the
 The rest of `AUTOMATION_OPERATOR_SURFACE` (#4513) is served from the same
 [source](../../src-server/routes/operations/automations.ts), all `no-store`,
 404 in hosted mode, and under the `access:manage` pairing scope for every
-method. Every mutation also requires the operator in person (the same proof as
-`/api/isolated-repairs`); anything else answers 403 `operator_required`.
+method. Configuration changes, retries and ordinary step answers require the
+operator in person (the same proof as `/api/isolated-repairs`). Team step
+answers require the assigned reviewer in a current direct deployment session.
+A missing proof returns 403.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -7855,7 +7857,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `PUT /automations/sources/:target/enable` | `{expectedFingerprint}`; 409 `repair_surface_required` for a source granting `isolated-repair` or `publish-branch`. |
 | `PUT /automations/sources/:target/disable` | Optional `{expectedFingerprint}`. |
 | `DELETE /automations/sources/:target` | Only once no rule names the source. |
-| `GET /automations/rules` | `{configurationFingerprint, rules}`. |
+| `GET /automations/rules` | `{configurationFingerprint, rules, teamRuns?}`. The optional map gives current names and limits by verified rule ID. |
 | `POST /automations/rules` | A `dispatch-task` rule with `sourceId`, created in `observe` (201). `action.projectId` is a Project id or slug; the id is stored. |
 | `PUT /automations/rules/:target` | Replaces a `dispatch-task` rule's name, matcher, episode, action and rate limit at `expectedFingerprint`; never its source or mode. |
 | `PUT /automations/rules/:target/enable` | `{expectedFingerprint}`; sets `live` (`dispatch-task` only). |
@@ -7874,6 +7876,12 @@ refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
 `no-intent`, `stale`, `policy-unavailable` or `task-live` (the Task a failed
 start created is still live; cancel it first). See
 [Operator surface](../design/automations.md#operator-surface).
+
+A stepped rule may include [`action.responsibility`](../user/automations.md#assign-recurring-triage-to-a-team)
+under the same preview. Use the local Project ID, portable Project identity
+and current membership revisions. Creating, updating or enabling a rule
+with unverifiable assignments returns 409 `team-access-changed`. Answering
+without the named reviewer can return 403 `reviewer-required`.
 
 A `dispatch-task` rule's `action.steps` is accepted only while the
 `automation-steps` Feature Preview is on; off, it is refused with 400 like

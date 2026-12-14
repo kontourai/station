@@ -3,9 +3,12 @@ import {
   AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionIntent,
   type AutomationActionsUnavailable,
+  type AutomationConfiguration,
   type AutomationRevocationCause,
   type AutomationRule,
+  type AutomationRuleList,
   type AutomationStepEngine,
+  type AutomationTaskMandate,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
@@ -69,6 +72,7 @@ import {
   localProjectIdFor,
   type ProjectIdentityLookup,
 } from '../services/projects/project-local-id.js';
+import type { ProjectMembershipService } from '../services/projects/project-membership-service.js';
 import type { TaskDispatcher } from '../services/projects/task-dispatcher.js';
 import type { TaskGraphService } from '../services/projects/task-graph-service.js';
 import { MonitorTaskTurnSupervisor } from '../services/scheduling/monitor-task-supervisor.js';
@@ -89,6 +93,9 @@ interface AutomationActionsOptions {
    * listed, which stops the tick without refusing anything.
    */
   projects: ProjectIdentityLookup;
+  projectMembership?:
+    | Pick<ProjectMembershipService, 'assignedReviewTeam'>
+    | undefined;
   /**
    * The dispatch's own Agent start resolution for these settings: throws
    * `UnsupportedModelOptionsError` when the Agent cannot take them and
@@ -145,18 +152,23 @@ interface AutomationActionsOptions {
 
 export interface AutomationActions extends AutomationInboxPlacement {
   tick(): Promise<void>;
+  teamRuns(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
+  teamRun(
+    rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
+  ): AutomationTaskMandate['teamRun'];
   /**
    * #5869: records a person's choice at a stepped run's open question and
    * applies it: the Task question is answered with the choice's label, then
    * the run continues with its next step or ends. `waitId` names the
    * question being answered; an answer for any other is `stale-wait`. The
-   * caller has already proved the person; `principalId` is who they are.
+   * caller proves operator and signed-in reviewer identities separately.
    */
   answerStep(input: {
     intentId: string;
     waitId: string;
     choiceId: string;
-    principalId: string;
+    principalId?: string;
+    reviewerId?: string;
   }): Promise<AutomationStepAnswerOutcome>;
   /**
    * Why no automation action can start right now, while that lasts (the
@@ -546,6 +558,63 @@ class AutomationActionsRuntime implements AutomationActions {
     );
   }
 
+  private reviewTeam(
+    action: NativeAutomationIntent['action'],
+    project: { id: string; slug: string },
+  ) {
+    if (!action.responsibility) return undefined;
+    try {
+      return this.options.projectMembership?.assignedReviewTeam(
+        project,
+        action.responsibility,
+      );
+    } catch {
+      // A missing or unreadable roster must also stop an already running turn.
+      return undefined;
+    }
+  }
+
+  teamRuns(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'] {
+    if (!this.stepsEnabled()) return undefined;
+    const assigned = rules.filter(
+      ({ action }) => action.kind === 'dispatch-task' && action.responsibility,
+    );
+    if (!assigned.length) return undefined;
+    const projects = new Map(
+      this.listProjects().map((project) => [project.id, project]),
+    );
+    const teams = assigned.flatMap((rule) => {
+      const project = projects.get(rule.action.projectId);
+      const team = project && this.teamRun(rule, project);
+      return team ? [[rule.id, team] as const] : [];
+    });
+    return teams.length ? Object.fromEntries(teams) : undefined;
+  }
+
+  teamRun(
+    rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
+    project?: { id: string; slug: string },
+  ): AutomationTaskMandate['teamRun'] {
+    const { action, rateLimit } = rule;
+    if (
+      action.kind !== 'dispatch-task' ||
+      !action.responsibility ||
+      !this.stepsEnabled()
+    )
+      return undefined;
+    const target =
+      project ?? this.listProjects().find(({ id }) => id === action.projectId);
+    const team = target && this.reviewTeam(action, target);
+    if (!team) return undefined;
+    return {
+      ownerName: boundedText(team.owner.display),
+      reviewerName: boundedText(team.reviewer.display),
+      maxStartsPerHour: rateLimit.maxStartsPerHour,
+      maxActivePerRule: AUTOMATION_EXECUTION_LIMITS.maxActivePerRule,
+      maxConcurrentActions: AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions,
+    };
+  }
+
   private authority(intent: AutomationActionIntent): ActionAuthority {
     if (!nativeIntent(intent))
       return { kind: 'stopped', reason: 'policy_changed' };
@@ -574,6 +643,11 @@ class AutomationActionsRuntime implements AutomationActions {
             ? 'project-unavailable'
             : 'rule-changed',
       };
+    if (
+      intent.action.responsibility &&
+      !this.reviewTeam(intent.action, project)
+    )
+      return { kind: 'revoked', cause: 'team-access-changed' };
     const occurredAt = Date.parse(intent.event.occurredAt);
     const now = Date.now();
     // #5869: the event's age bounds when work may START. A stepped run whose
@@ -599,7 +673,15 @@ class AutomationActionsRuntime implements AutomationActions {
       )
         return { kind: 'stopped', reason: 'policy_changed' };
     }
-    const config = this.options.store.read();
+    let config: AutomationConfiguration;
+    try {
+      config = this.options.store.read();
+    } catch (error) {
+      // Removing the last matching grant can invalidate the whole policy file.
+      if (intent.action.responsibility)
+        return { kind: 'revoked', cause: 'team-policy-unavailable' };
+      throw error;
+    }
     const source = config.sources.find(
       (source) => source.id === intent.sourceId,
     );
@@ -1154,6 +1236,10 @@ class AutomationActionsRuntime implements AutomationActions {
           !deferred &&
           current?.intentId === binding?.intentId &&
           current?.state === 'completed' &&
+          !(
+            current.action.kind === 'dispatch-task' &&
+            current.action.responsibility
+          ) &&
           current.sessionId &&
           current.turnId &&
           current.taskCreatedAt
@@ -1475,6 +1561,11 @@ class AutomationActionsRuntime implements AutomationActions {
         claim.release();
         return;
       }
+      const team = this.teamRun(rule, project);
+      if (intent.action.responsibility && !team) {
+        claim.release();
+        return;
+      }
       const task =
         standingTask ??
         (await this.options.taskGraph.createTaskIdempotent(
@@ -1497,7 +1588,7 @@ class AutomationActionsRuntime implements AutomationActions {
           // keeps the mandate it was first created under.
           ...(intent.mandate
             ? {}
-            : { mandate: automationMandate(intent, rule.name) }),
+            : { mandate: automationMandate(intent, rule.name, team) }),
         },
         Date.now(),
       );
@@ -2783,13 +2874,19 @@ class AutomationActionsRuntime implements AutomationActions {
     intentId: string;
     waitId: string;
     choiceId: string;
-    principalId: string;
+    principalId?: string;
+    reviewerId?: string;
   }): Promise<AutomationStepAnswerOutcome> {
     if (this.closed || this.options.hosted || !this.stepsEnabled())
       return { kind: 'preview-disabled' };
     const ledger = this.options.ledger();
     const waiting = ledger.readIntent(input.intentId);
-    if (!nativeIntent(waiting)) return { kind: 'not-found' };
+    if (!nativeIntent(waiting))
+      return { kind: input.principalId ? 'not-found' : 'reviewer-required' };
+    const reviewer = waiting.action.responsibility?.reviewer;
+    const actor = reviewer ? input.reviewerId : input.principalId;
+    if (!actor || (reviewer && actor !== reviewer.principalId))
+      return { kind: 'reviewer-required' };
     if (waiting.state !== 'waiting')
       return { kind: waiting.personTakeoverAt ? 'taken-over' : 'not-waiting' };
     // The run's authority as it is now: an answer after a revocation ends
@@ -2817,7 +2914,7 @@ class AutomationActionsRuntime implements AutomationActions {
       {
         waitId: input.waitId,
         choiceId: input.choiceId,
-        principalId: input.principalId,
+        principalId: actor,
       },
       Date.now(),
     );

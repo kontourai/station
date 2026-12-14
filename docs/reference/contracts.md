@@ -92,6 +92,14 @@ conversation as untrusted, for a new item rule that admits outside authors. A
 workflow-run delivery's failed start still has no reason. A surface should
 still read any `AutomationStartFailure` there.
 
+For stepped `dispatch-task` actions, optional `responsibility` binds a team
+label and portable Project ID to owner and reviewer principal IDs and
+membership revisions. `AutomationRuleList.teamRuns` maps verified rule IDs
+to current names and limits. `AutomationTaskMandate.teamRun` preserves the
+dispatch snapshot. Revocation causes include `team-access-changed` and
+`team-policy-unavailable`. The assigned reviewer is the recorded step answer
+principal. See [Steps](../design/automations.md#steps).
+
 `@kontourai/station-contracts/product-telemetry` owns the pure
 `isTelemetryPublisherId` validator used by config, CLI and receiver boundaries.
 It accepts the built-ins plus bounded legacy and registry-namespaced publisher

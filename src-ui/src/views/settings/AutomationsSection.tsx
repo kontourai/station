@@ -17,6 +17,7 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
+import { AutomationTeamDetails } from '../../components/AutomationTeamDetails';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
@@ -274,7 +275,18 @@ export function AutomationsSection() {
                   {ruleSteps(rule) ? (
                     <WhenAutomationSteps>
                       <details className="automations__note">
-                        <summary>Steps</summary>
+                        <summary>
+                          {rule.action.kind === 'dispatch-task' &&
+                          rule.action.responsibility
+                            ? 'Team and steps'
+                            : 'Steps'}
+                        </summary>
+                        <AutomationTeamDetails
+                          action={rule.action}
+                          trigger={rule.match.type}
+                          sourceId={rule.sourceId}
+                          facts={rules.data?.teamRuns?.[rule.id]}
+                        />
                         <AutomationStepList steps={ruleSteps(rule) ?? []} />
                       </details>
                     </WhenAutomationSteps>
