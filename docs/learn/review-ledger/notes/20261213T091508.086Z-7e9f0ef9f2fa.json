@@ -1,0 +1,13 @@
+{
+  "revision": "99c0c53b383dbbe266f9e463116ad0346b143730",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced HomeSurface first-session agent availability into the discovery sentence and engine chooser. Clarified when a provider already lets you start, when to turn on an engine and when to choose one. Checked enabled Start with a draft and optional Add actions in production browser fixtures at phone and desktop widths in both themes. Focused tests cover the off, unconnected and missing-program cases. No live provider login.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/found-engines.ts","src-ui/src/components/home/__tests__/found-engines.test.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked onboarding, Starter Work and Getting Started against Home’s first-run controls. The list still offers explicit Add and sign-in. Default selection, recheck, setup links and their keyboard order are preserved. Reviewed the mounted tests and production fixture with a ready provider. No starter tasks or settings are created by discovery.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked onboarding, Starter Work and Getting Started against Home’s first-run controls. The list still offers explicit Add and sign-in. Default selection, recheck, setup links and their keyboard order are preserved. Reviewed the mounted tests and production fixture with a ready provider. No starter tasks or settings are created by discovery.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked onboarding, Starter Work and Getting Started against Home’s first-run controls. The list still offers explicit Add and sign-in. Default selection, recheck, setup links and their keyboard order are preserved. Reviewed the mounted tests and production fixture with a ready provider. No starter tasks or settings are created by discovery.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

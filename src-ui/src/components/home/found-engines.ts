@@ -224,27 +224,25 @@ function count(total: number): string {
 export function foundEnginesLede(
   rows: readonly FoundEngine[],
   hostName: string,
+  canStart = false,
 ): string | undefined {
   if (rows.length === 0) return undefined;
   const found = `Station found ${count(rows.length)} coding ${
     rows.length === 1 ? 'engine' : 'engines'
   } on ${hostName}`;
-  const signedIn = rows.filter(
-    (row) => row.step === 'signed-in' || row.step === 'ready',
-  ).length;
-  const addable = rows.filter((row) => row.step === 'add').length;
-  const needsSignIn = rows.filter(
-    (row) => row.step === 'sign-in-needed',
-  ).length;
-  const runnable =
-    signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  const total = (step: FoundEngine['step']) =>
+    rows.filter((row) => row.step === step).length;
+  const signedIn = total('signed-in') + total('ready');
+  const runnable = signedIn + total('sign-in-not-checked');
+  // A provider can power Station's own agent without a local coding engine.
+  if (canStart && !runnable) return `${found}. Ready to chat.`;
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
-  const off = rows.filter((row) => row.step === 'off').length;
+  const off = total('off');
   // Nothing can run and Station can add something that does: that is the
   // next step, ahead of how many are waiting for a sign-in. An engine already
   // added but turned off is the other way to start, so it is said too.
-  if (runnable === 0 && addable > 0)
+  if (!runnable && total('add'))
     return off > 0
       ? `${found}. Turn one on or add one to start.`
       : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
@@ -252,6 +250,7 @@ export function foundEnginesLede(
   // on is the only way to start, so it is what the line says.
   if (off === rows.length)
     return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
+  const needsSignIn = total('sign-in-needed');
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
@@ -262,9 +261,7 @@ export function foundEnginesLede(
     return `${found}, ${
       rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
     }signed in. You can start right away.`;
-  if (runnable > 0) return `${found}. You can start right away.`;
-  // Only what a person can do is promised: Add exists only for a row that has it.
-  if (addable > 0) return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+  if (runnable) return `${found}. You can start right away.`;
   return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
 }
 

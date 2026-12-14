@@ -61,15 +61,21 @@ function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
 }
 
 export function useDeviceToolchainStatus(scope: ApiRequestScope) {
-  return useQuery({
-    queryKey: deviceToolchainStatusKey(scope),
-    queryFn: async ({ signal }) =>
-      data<DeviceToolchainStatus>(
-        await getJson(`${scope.apiBase}/api/mobile-devices/toolchain`, {
+  const client = useQueryClient();
+  const queryKey = deviceToolchainStatusKey(scope);
+  const read = async (signal: AbortSignal, recheck = false) =>
+    data<DeviceToolchainStatus>(
+      await getJson(
+        `${scope.apiBase}/api/mobile-devices/toolchain${recheck ? '?recheck=1' : ''}`,
+        {
           signal,
           requestScope: scope,
-        }),
+        },
       ),
+    );
+  const status = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => read(signal),
     // Poll only while an install or start is in flight; otherwise the
     // person asks with "Check again".
     refetchInterval: (query) =>
@@ -77,6 +83,18 @@ export function useDeviceToolchainStatus(scope: ApiRequestScope) {
     retry: false,
     staleTime: 5_000,
   });
+  return {
+    ...status,
+    recheck: () => {
+      void client.invalidateQueries({ queryKey: deviceSharesKey(scope) });
+      return client.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => read(signal, true),
+        staleTime: 0,
+        retry: false,
+      });
+    },
+  };
 }
 
 /** The read-only version check. Starts and installs nothing. */
@@ -254,7 +272,9 @@ export function useRunningAvds(
   scope: ApiRequestScope,
   serials: string[],
   /** The device host running the emulators (#1973); `local` when absent. */
-  hostId = 'local',
+  hostId: string,
+  // Ports are reused. A new inventory must resolve even unchanged serials.
+  inventoryUpdatedAt: number,
 ) {
   const sorted = [...new Set(serials)].sort();
   return useQuery({
@@ -264,7 +284,9 @@ export function useRunningAvds(
       scope.authorityKey,
       sorted,
       hostId,
+      inventoryUpdatedAt,
     ],
+    gcTime: 0,
     queryFn: async ({ signal }) => {
       const query = new URLSearchParams(
         sorted.map((serial) => ['serial', serial]),

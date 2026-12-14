@@ -414,6 +414,11 @@ retired names.
 - **Panel** — a bounded visual grouping of controls or information within a
   page or pane, such as a Trust panel or inspector panel. A Panel is not
   persisted and is not a synonym for a pane.
+- **Work** — in the **Chat workspace** preview, the Chats inspector tab
+  for a chat’s outputs, observed file changes, tool outcomes and decisions.
+  **Details** holds **Setup** for chat settings and **Usage** for resource
+  information. **Changes** can show the whole checkout, while **Work** links
+  observations to the turns in the open chat.
 - **Session context card** — the Chat dock's compact "what is the state of
   this chat" panel, titled **This chat** where users see it
   ([SessionContextCard](../src-ui/src/components/chat-dock/SessionContextCard.tsx)).
@@ -555,7 +560,7 @@ release delivery.
 | Creating a Project or a Project Task from a chat | **Save to Project…** (the chat's More menu) |
 | A new Project's proposed brief and starter Tasks, each toggled, created only on **Apply** | **Setup recommendations** |
 | Execution episode | **Session** |
-| The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Chat inventory**, part of **Basis**. An answer's **Basis** chip opens it scoped to that answer; the dock's More menu opens the whole chat. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
+| The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Chat inventory**, part of **Basis**. An answer's **Basis** chip opens it scoped to that answer; the dock's More menu opens the whole chat. In Chats with the **Chat workspace** preview on, **Work** replaces that menu entry for editable chats on this Station. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
 | One agent working through a request from start to stop | **Agent run** (the Settings card is **Agent runs**) |
 | An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/skills`, with a Has a command filter) |
 | The live transcript's map of user turns, and stepping between them | **Conversation turns** (the desktop gutter's name; contributors call it the turn rail); **Previous turn** / **Next turn** on desktop, or **Browse turns** in the chat More menu on desktop and phones. History replay's separate view is **History** |
