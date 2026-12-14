@@ -184,7 +184,9 @@
 
     "src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx",
 
-    "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx"
+    "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx",
+
+    "src-ui/src/__tests__/useChatInput.browserIntake.test.tsx"
   ],
 
   "checks": [
