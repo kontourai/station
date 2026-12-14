@@ -997,13 +997,55 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(
                 page.getByRole('button', { name: /^Station Docs\b/ }),
               ).toBeVisible();
-              const bindings = page.getByRole('region', {
-                name: 'Advanced: Secret bindings',
-              });
-              const bindingsDisclosure = bindings.getByText(
-                'Advanced: Secret bindings',
-                { exact: true },
+              const toolPath = `/integrations/${toolId}`;
+              const toolResponse = (method: string, path: string) =>
+                page.waitForResponse(
+                  (response) =>
+                    response.request().method() === method &&
+                    new URL(response.url()).pathname === path,
+                );
+              await page
+                .getByRole('button', { name: 'Add tool server', exact: true })
+                .tap();
+              const add = page.getByRole('dialog', { name: 'Add tool server' });
+              await add.getByRole('tab', { name: 'Your own' }).tap();
+              await add.getByRole('button', { name: 'Fill in a form' }).tap();
+              await add
+                .getByRole('textbox', { name: 'Name', exact: true })
+                .fill(toolId);
+              await add
+                .getByRole('combobox', { name: 'Where it runs' })
+                .selectOption('streamable-http');
+              await add
+                .getByRole('textbox', { name: 'Address', exact: true })
+                .fill(new URL(`/${toolId}/mcp`, baseURL).href);
+              const createdTool = toolResponse(
+                'POST',
+                '/integrations/reviewed',
               );
+              const initialCheck = toolResponse(
+                'POST',
+                `${toolPath}/reconnect`,
+              );
+              await add.getByRole('button', { name: 'Add and check' }).tap();
+              expect((await createdTool).status()).toBe(201);
+              expect((await initialCheck).ok()).toBe(true);
+              await add.getByRole('button', { name: 'Not now' }).tap();
+              await page
+                .getByRole('button', { name: toolId, exact: true })
+                .tap();
+              const updatedTool = page.getByRole('button', {
+                name: new RegExp(`^Renamed tool server ${suffix}`),
+              });
+              await expect(page).toHaveURL(
+                (url) => url.pathname === `/customize/tools/${toolId}`,
+              );
+              const bindings = page.getByRole('region', {
+                name: 'Secret bindings',
+              });
+              const bindingsDisclosure = bindings.getByText('Secret bindings', {
+                exact: true,
+              });
               await bindingsDisclosure.tap();
               await expect(
                 bindings.getByRole('textbox', {
@@ -1024,37 +1066,6 @@ test.describe('compatibility-aware reconnect', () => {
                   exact: true,
                 }),
               ).toBeHidden();
-              await page
-                .getByRole('button', { name: 'Add tool server', exact: true })
-                .tap();
-              await page
-                .getByRole('textbox', { name: 'ID', exact: true })
-                .fill(toolId);
-              await page
-                .getByRole('textbox', { name: 'Display name', exact: true })
-                .fill(`Phone tool server ${suffix}`);
-              await page
-                .getByRole('combobox', { name: 'Connection type', exact: true })
-                .selectOption('streamable-http');
-              await page
-                .getByRole('textbox', { name: 'Endpoint URL', exact: true })
-                .fill(new URL(`/__e2e_phone/${toolId}/mcp`, baseURL).href);
-              const createTool = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname === '/integrations',
-              );
-              await page
-                .getByRole('button', { name: 'Create', exact: true })
-                .tap();
-              expect((await createTool).ok()).toBe(true);
-              const toolPath = `/integrations/${toolId}`;
-              const updatedTool = page.getByRole('button', {
-                name: new RegExp(`^Renamed tool server ${suffix}`),
-              });
-              await expect(page).toHaveURL(
-                (url) => url.pathname === `/customize/tools/${toolId}`,
-              );
               const moreToolActions = page.getByRole('button', {
                 name: 'More tool server actions',
                 exact: true,
@@ -1064,23 +1075,24 @@ test.describe('compatibility-aware reconnect', () => {
                 exact: true,
               });
               const deleteAction = toolActions.getByRole('menuitem', {
-                name: 'Delete',
+                name: 'Remove',
                 exact: true,
               });
               await moreToolActions.tap();
               await deleteAction.tap();
               const deleteTool = page.getByRole('alertdialog', {
-                name: 'Delete tool server',
+                name: 'Remove tool server',
               });
               await deleteTool.getByRole('button', { name: 'Cancel' }).tap();
+              const advancedTool = page.getByRole('button', {
+                name: 'Advanced',
+                exact: true,
+              });
+              await advancedTool.tap();
               await page
                 .getByRole('textbox', { name: 'Display name', exact: true })
                 .fill(`Renamed tool server ${suffix}`);
-              const toolSaved = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'PUT' &&
-                  new URL(response.url()).pathname === toolPath,
-              );
+              const toolSaved = toolResponse('PUT', toolPath);
               await page
                 .getByRole('button', { name: 'Save', exact: true })
                 .tap();
@@ -1089,47 +1101,42 @@ test.describe('compatibility-aware reconnect', () => {
               expect(await savedTool.json()).toMatchObject({
                 data: { displayName: `Renamed tool server ${suffix}` },
               });
-              await page.getByRole('button', { name: '← Back to list' }).tap();
-              const toolSearch = page.getByPlaceholder('Search tool servers…');
+              await page
+                .getByRole('link', { name: 'Tool servers', exact: true })
+                .tap();
+              const toolSearch = page.getByRole('searchbox', {
+                name: 'Search tool servers',
+              });
+              await expect(updatedTool).toBeVisible();
               await toolSearch.fill('nothing-matches-this-tool');
               await expect(updatedTool).toHaveCount(0);
               await toolSearch.clear();
               await updatedTool.tap();
-              await moreToolActions.tap();
+              const turnOn = page.getByRole('button', {
+                name: 'Turn on',
+                exact: true,
+              });
               for (const enabled of [true, false]) {
-                const lifecycle = page.waitForResponse(
-                  (response) =>
-                    response.request().method() === 'POST' &&
-                    new URL(response.url()).pathname === `${toolPath}/enabled`,
-                );
-                await toolActions
-                  .getByRole('menuitem', {
-                    name: enabled ? 'Enable' : 'Disable',
-                    exact: true,
-                  })
-                  .tap();
+                const lifecycle = toolResponse('POST', `${toolPath}/enabled`);
+                if (enabled) await turnOn.tap();
+                else {
+                  await moreToolActions.tap();
+                  await toolActions
+                    .getByRole('menuitem', { name: 'Turn off', exact: true })
+                    .tap();
+                }
                 expect((await lifecycle).ok()).toBe(true);
                 const state = await page.request.get(toolPath, { headers });
                 expect(await state.json()).toMatchObject({ data: { enabled } });
-                await moreToolActions.tap();
-                await expect(
-                  toolActions.getByRole('menuitem', {
-                    name: enabled ? 'Disable' : 'Enable',
-                    exact: true,
-                  }),
-                ).toBeVisible();
+                await expect(turnOn).toHaveCount(enabled ? 0 : 1);
               }
-              await page.keyboard.press('Escape');
-              await expect(toolActions).toBeHidden();
 
               const account = page.getByRole('region', {
                 name: 'Your connected account',
               });
-              const authorize = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname ===
-                    `${toolPath}/oauth/authorize`,
+              const authorize = toolResponse(
+                'POST',
+                `${toolPath}/oauth/authorize`,
               );
               await account
                 .getByRole('button', {
@@ -1146,18 +1153,23 @@ test.describe('compatibility-aware reconnect', () => {
                   exact: true,
                 }),
               ).toHaveCount(0);
-              const toolChecked = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname === `${toolPath}/reconnect`,
-              );
-              await page
-                .getByRole('button', { name: 'Reconnect', exact: true })
+              const checkedAt = page
+                .getByRole('region', { name: 'Details', exact: true })
+                .locator('time');
+              await expect(checkedAt).toBeVisible();
+              const previousCheck = await checkedAt.getAttribute('datetime');
+              await moreToolActions.tap();
+              const toolChecked = toolResponse('POST', `${toolPath}/reconnect`);
+              await toolActions
+                .getByRole('menuitem', { name: 'Check now' })
                 .tap();
-              expect((await toolChecked).ok()).toBe(true);
-              await expect(
-                page.getByText('Connection check completed.', { exact: true }),
-              ).toBeVisible();
+              const checked = await toolChecked;
+              expect(checked.ok()).toBe(true);
+              const newCheck = (await checked.json()).data.probe.checkedAt;
+              expect(newCheck).toEqual(expect.stringMatching(/\S/));
+              expect(newCheck).not.toBe(previousCheck);
+              await expect(checkedAt).toHaveAttribute('datetime', newCheck);
+              await advancedTool.tap();
               await page
                 .getByRole('button', { name: 'Raw JSON', exact: true })
                 .tap();
@@ -1178,13 +1190,9 @@ test.describe('compatibility-aware reconnect', () => {
               ).toHaveValue(`Renamed tool server ${suffix}`);
               await moreToolActions.tap();
               await deleteAction.tap();
-              const toolDeleted = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'DELETE' &&
-                  new URL(response.url()).pathname === toolPath,
-              );
+              const toolDeleted = toolResponse('DELETE', toolPath);
               await deleteTool
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', { name: 'Remove', exact: true })
                 .tap();
               expect((await toolDeleted).ok()).toBe(true);
               expect(

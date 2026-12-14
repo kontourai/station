@@ -42,6 +42,10 @@ function setup() {
               owner: 'operator',
               granted: true,
               remainingMinutes: 30,
+              usage: {
+                dailyMinutes: 60,
+                projects: [{ slug: 'alpha', minutes: 10 }],
+              },
               state: 'available',
               waiting: 0,
               position: 0,
@@ -98,4 +102,22 @@ test('a Project admin can save a separate key without operator controls or an au
     ]),
   );
   expect(screen.queryByDisplayValue('fixture')).toBeNull();
+});
+
+test('Usage separates this Project from the shared allowance without starting a session', async () => {
+  const writes = setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Usage' }));
+  expect(
+    screen
+      .getByRole('meter', { name: /Shared phone.*30 of 60 min left/ })
+      .getAttribute('value'),
+  ).toBe('50');
+  expect(
+    screen.getByText('alpha', { selector: 'span' }).parentElement?.textContent,
+  ).toContain('10 min');
+  expect(screen.getByText('Other usage').parentElement?.textContent).toContain(
+    '20 min',
+  );
+  expect(screen.queryByRole('button', { name: 'Reserve' })).toBeNull();
+  expect(writes).toEqual([]);
 });

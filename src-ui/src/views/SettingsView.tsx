@@ -44,6 +44,7 @@ import { ThemeToggle } from '../components/header/ThemeToggle';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
+import { PageSection } from '../components/PageSection';
 import type { SectionNavItem } from '../components/SectionNav';
 import {
   describeReadFailure,
@@ -87,7 +88,6 @@ import {
   settingsForAnswerDelivery,
 } from '../utils/answerDelivery';
 import { AboutSection } from './settings/AboutSection';
-import { AccountSharingSection } from './settings/AccountSharingSection';
 import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
@@ -98,7 +98,6 @@ import { EnvironmentStatus } from './settings/EnvironmentStatus';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
-import { LocalAccountsSection } from './settings/LocalAccountsSection';
 import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow';
 import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
@@ -217,6 +216,14 @@ export interface SettingsViewProps {
 }
 
 class SharingDetailsChangedError extends Error {}
+
+const accountsRow = settingsRow('local-accounts');
+const loadLocalAccounts = () =>
+  import('./settings/LocalAccountsSection').then(
+    ({ LocalAccountsSection }) => ({
+      default: LocalAccountsSection,
+    }),
+  );
 
 const loadReplySignatureCustomization = () =>
   import('../components/chat/ReplySignatureCustomization');
@@ -1293,10 +1300,25 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   }
                 />
               )}
-              {/* #4305: whether this Station shares Projects with local
-            accounts at all; the account list below manages them. */}
-              <AccountSharingSection />
-              <LocalAccountsSection />
+              <div
+                id={accountsRow.id}
+                data-catalog-id={accountsRow.id}
+                tabIndex={-1}
+              >
+                <PageSection
+                  className="settings__section local-accounts"
+                  title={accountsRow.title}
+                >
+                  <LazyBoundary
+                    load={loadLocalAccounts}
+                    componentProps={{}}
+                    pending={
+                      <SkeletonBlock label="Loading accounts and sign-in" />
+                    }
+                    surface={{ id: accountsRow.id, label: accountsRow.title }}
+                  />
+                </PageSection>
+              </div>
             </>
           )}
 

@@ -115,6 +115,7 @@ export default defineConfig({
       '.station/**',
       // Local sibling worktrees are separate repositories, not test sources.
       '**/station-worktrees/**',
+      '.kontourai/veritas/evidence/browser-device-complete/correction-original-BrowserDeviceCapture.browser.test.tsx',
     ],
     coverage: {
       provider: 'v8',

@@ -283,6 +283,11 @@ export interface DeviceLabView {
     granted: boolean;
     allowReconcile: boolean;
     remainingMinutes: number;
+    /** Today's requested minutes. Project views omit other Projects' rows. */
+    usage?: {
+      dailyMinutes: number;
+      projects: Array<{ slug: string; minutes: number }>;
+    };
     state: 'available' | 'starting' | 'active' | 'cleaning' | 'blocked';
     waiting: number;
     position: number;

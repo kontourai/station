@@ -1,5 +1,6 @@
 import {
   coordinatorTaskHoldsSlot,
+  type ProjectRoomAnswerProposalInput,
   type ProjectRoomCoordinatorSettings,
   type ProjectRoomCoordinatorView,
 } from '@kontourai/station-contracts/project-room-coordinator';
@@ -9,6 +10,7 @@ import { hasCapability } from '../capability';
 import type { ApiRequestScope } from '../client/http';
 import {
   getProjectRoomCoordinator,
+  proposeProjectRoomAnswer,
   runProjectRoomStatusSweep,
   setProjectRoomCoordinatorSettings,
   startProjectRoomCoordinatorTasks,
@@ -84,6 +86,27 @@ export function useProjectRoomCoordinator(
       projectRoomCoordinatorIsActive(query.state.data)
         ? ACTIVE_REFETCH_MS
         : false,
+  });
+}
+
+export function useProposeProjectRoomAnswer(
+  scope: ApiRequestScope,
+  slug: string,
+  guard: ProjectRoomGuards,
+) {
+  const client = useQueryClient();
+  const queryKey = projectRoomCoordinatorKey(scope, slug);
+  return useMutation({
+    retry: false,
+    mutationFn: (input: ProjectRoomAnswerProposalInput) =>
+      proposeProjectRoomAnswer(scope, slug, guard, input),
+    onSuccess: async (view) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData(queryKey, view);
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey });
+    },
   });
 }
 

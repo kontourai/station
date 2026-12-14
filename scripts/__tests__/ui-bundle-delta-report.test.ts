@@ -269,6 +269,7 @@ describe.skipIf(process.platform === 'win32')(
           'case "$*" in',
           '  *ui:first-paint*)',
           '    test -s "$4/index.html" && test -s "$5/index.html" || exit 42',
+          '    echo regression=true >> "$GITHUB_OUTPUT"',
           '    exit 1 ;;',
           '  *build:ui*)',
           ...(failBaseBuild
@@ -295,6 +296,7 @@ describe.skipIf(process.platform === 'win32')(
           PATH: `${bin}:${process.env.PATH ?? ''}`,
           GITHUB_EVENT_NAME: preflight ? 'pull_request_target' : '',
           RUNNER_TEMP: runnerTemp,
+          GITHUB_OUTPUT: join(root, 'output'),
           STATION_UI_BUNDLE_DELTA_BASE: baseSha,
           GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
           STATION_UI_BUNDLE_BUDGET: 'enforce',
@@ -356,6 +358,9 @@ describe.skipIf(process.platform === 'win32')(
     it('probes the two existing builds in order and reports growth without hiding the bundle delta', () => {
       const { repo, result, calls, baseRoot } = fixture({ preflight: true });
       expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(join(repo, '..', 'output'), 'utf8')).toBe(
+        'regression=true\n',
+      );
       expect(calls.slice(4).map(({ args }) => args)).toEqual([
         'run install:playwright:ci',
         'run ui:first-paint -- ' +

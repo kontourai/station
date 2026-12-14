@@ -161,6 +161,8 @@ export class ProjectRoomCoordinatorStore {
     scope: ProjectMembershipScope;
     roomId: string;
     rows: readonly CoordinatorRowDraft[];
+    /** A reviewed answer is already published when its card is recorded. */
+    messageId?: string;
     /** Present: the Project starts without asking, as this person. */
     startAs?: { id: string; name: string };
   }): CoordinatorProposalRecord {
@@ -171,13 +173,14 @@ export class ProjectRoomCoordinatorStore {
       const at = this.now().toISOString();
       this.db
         .prepare(
-          'INSERT INTO coordinator_proposals VALUES (?, ?, ?, ?, NULL, ?, ?)',
+          'INSERT INTO coordinator_proposals VALUES (?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           proposalId,
           input.requestId,
           input.scope.localProjectId,
           input.roomId,
+          input.messageId ?? null,
           at,
           input.startAs ? 1 : 0,
         );

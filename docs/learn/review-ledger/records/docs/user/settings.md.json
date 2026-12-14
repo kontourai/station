@@ -60,6 +60,10 @@
 
     "src-server/services/automation/github-poll.ts",
 
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
+
     "packages/agent-runtime/src/turn-retention.ts",
 
     "src-server/runtime/conversation/stream-orchestrator.ts",
@@ -186,9 +190,11 @@
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
 
-    "src-server/routes/orchestration/github-issue-import.ts",
+    "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
-    "src-server/services/automation/automation-config-validation.ts"
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/AccountSignInMethods.tsx"
   ],
 
   "checks": [
