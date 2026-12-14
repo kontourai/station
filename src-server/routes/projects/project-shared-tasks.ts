@@ -81,11 +81,32 @@ export function createProjectSharedTaskRoutes(deps: {
         .strict(),
     })
     .strict();
+  const shareExpectation = expectationSchema.extend({
+    review: z
+      .object({
+        title: z.string().min(1).max(240),
+        actorId: z.string().min(1).max(1024),
+        viewers: z
+          .array(
+            z
+              .object({
+                id: z.string().min(1).max(1024),
+                revision: z.number().int().positive(),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(4096),
+        pendingInvitationIds: z.array(z.string().min(1).max(256)).max(4096),
+      })
+      .strict()
+      .optional(),
+  });
   app.put('/:slug/shared-work/:taskId', async (c) => {
     try {
       const raw = await c.req.raw.clone().text();
       const expected = raw
-        ? expectationSchema.parse(JSON.parse(raw))
+        ? shareExpectation.parse(JSON.parse(raw))
         : undefined;
       const authority = await deps.authority(c.req.raw);
       const scope = await deps.scope(c.req.raw, c.req.param('slug'));
@@ -93,7 +114,7 @@ export function createProjectSharedTaskRoutes(deps: {
         scope,
         c.req.param('taskId'),
         authority,
-        expected as ProjectSharedTaskPublicationExpectation | undefined,
+        expected,
       );
       return c.json(
         {

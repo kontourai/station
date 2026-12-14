@@ -1,0 +1,29 @@
+{
+  "path": "docs/guides/managed-policy.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Policy file parsing, managed settings, limit keys, policy CLI commands and platform templates.",
+
+  "limits": "Does not establish actual MDM rollout, Windows or macOS policy installation, or enforcement at every runtime entry point.",
+
+  "sources": [
+    "packages/contracts/src/managed-policy.ts",
+
+    "packages/shared/src/managed-policy.ts",
+
+    "packages/cli/src/commands/policy.ts",
+
+    "packages/shared/src/managed-policy-templates.ts",
+
+    "packages/contracts/src/__tests__/managed-policy-every-key.test.ts",
+
+    "scripts/__tests__/documentation-foundations.test.ts"
+  ],
+
+  "checks": [
+    "Checked all six policy examples through parseManagedPolicyDocument. Ran the every-key, shared policy, template, macOS and Windows fixture suites."
+  ]
+}

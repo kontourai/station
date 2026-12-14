@@ -381,7 +381,7 @@ export function LocalTaskDetail({
       <ProjectTaskSharingControl
         slug={slug}
         projectId={projectId}
-        task={{ id: task.id, createdAt: task.createdAt }}
+        task={task}
       />
       <Fold label="References">
         <div className="project-page__relation-timeline">

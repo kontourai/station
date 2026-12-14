@@ -2429,7 +2429,15 @@ use `conversation-open-resolver` to establish current Conversation lineage and
 reader capability; a Session ID or inventory row alone is insufficient.
 Work-chat listings expose only currently readable canonical IDs and revisions.
 `ProjectSharedTaskService` remains the separate default-private publication
-owner. See the real-store relationship and mounted-route tests for the local
+owner. For an operator reviewing publication, `ProjectTaskShareExpectation`
+adds an optional `review` in `project-shared-task`. Build it with
+`projectTaskShareReview` from the displayed title and the Project access view.
+It binds the acting principal, active viewer identities and membership
+revisions, and pending invitation IDs. It grants no access and does not
+pin future membership or Task content. Revocation uses the original
+`ProjectSharedTaskPublicationExpectation` and share ID.
+
+See the real-store relationship and mounted-route tests for the local
 persistence/transport boundary; these do not qualify production composition.
 
 ### Scheduled check-backs
@@ -2616,7 +2624,9 @@ ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
 The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
-for display. Only account setup takes a secret. Listing a slot does not
+for display. A slot's optional `usage` contains the daily limit and requested
+minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 

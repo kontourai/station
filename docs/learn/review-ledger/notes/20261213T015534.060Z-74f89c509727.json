@@ -1,0 +1,7 @@
+{
+  "revision": "60c88183b133c0bdfc0266199426b6b769265742",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the address hint in AccountSharingSection. It appears for loopback addresses, which a guest on another computer cannot use. Confirmed the public guide passes the hostname check.","inputs":["docs/user/settings.md"]}
+  ]
+}

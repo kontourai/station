@@ -11134,6 +11134,8 @@ export function configureRuntimeRoutes(
           principalId: (await membership.current()).principal.id,
         }),
         operator: () => membership.operator(),
+        administration: (slug: string) =>
+          context.projectMembership!.administration(slug, membership),
         requireProjectRead: (
           scope: import('@kontourai/station-contracts/project-membership').ProjectMembershipScope,
         ) =>

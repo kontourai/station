@@ -70,8 +70,11 @@ these opt-ins are absent.
 Without these variables, the Station operator can turn the same configuration
 on in **Settings → System → Project sharing with local accounts**
 ([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
-Feature Preview: turn on **Project sharing setting** (`project-sharing-setting`)
-in **Settings → Feature previews** first. While the preview is off
+Feature Preview. When accounts are off, select **Show setup** under
+**Accounts and sign-in**. This enables **Project sharing setting**
+(`project-sharing-setting`), also available in **Settings → Advanced →
+Feature previews**. Select a sign-in address and choose **Review change**,
+then **Open review** to confirm the restart separately. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 
@@ -705,9 +708,23 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 For feedback on a brief, open **Share** on the Task. If Project sharing
 is off, an authorized operator can choose **Enable Project sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
-the Task private. Check the audience and choose **Share Task**. Existing and future human room messages and the shared
-document become visible to authorized Project viewers. Choose **Invite a
-teammate**. Expand the published Tasks to see which one the link opens.
+the Task private.
+
+Check the brief and messages for sensitive text. **Share Task** publishes
+the title, status, brief and past and future messages from people to everyone
+who can view the Project. People who join later can read them too. Private
+Sessions, tool events and attachment details stay hidden.
+
+With the **Task collaboration** preview on, choose **Review audience** first.
+Check the Task title, Project, current members, roles and any pending invitation
+count. You need access to the Project member list. Choose **Share Task** to
+confirm. Station checks the title, acting account, membership revisions and
+pending invitations again. If it cannot confirm sharing, check the current
+state and reopen the review. An older host may need an update. The review
+does not freeze the brief, history or future membership.
+
+After publishing, choose **Invite a teammate**. Expand the published Tasks
+to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
 a role to see what it permits. **Commenter** allows discussion with a
 participating browser. **Viewer** allows reading. Both roles cover all

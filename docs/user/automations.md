@@ -343,7 +343,7 @@ completion when the rule also owns remediation or review.
 ## Run a GitHub rule in steps and answer between them
 
 With the **Automation steps** feature preview enabled (and **GitHub
-automation Tasks**), a GitHub rule can run in up to four steps and wait for
+automation Tasks**), a GitHub rule can run in two to four steps and wait for
 your answer between them.
 
 A rule in steps needs an Agent that runs on Station's own engine with a
@@ -363,32 +363,46 @@ For an engine that can act, Station cannot yet show that a later step is
 allowed nothing the first step was not, after a wait that may last days.
 Those engines will be added one at a time.
 
-A step has its own instructions. Every step but the last also has a question
-and up to four choices; each choice either continues to the next step or
-stops. Add `steps` to the rule's `action` in the rule file and create or
-update it with `station automation rule-create` or `rule-update`:
+Give each step a unique ID and its own instructions. Every step except the
+last asks a question with one to four choices. At least one choice must
+continue to the next step. The others can stop the run. The last step
+finishes without asking a question.
+
+Use this example as the `action` in a GitHub rule. Replace the Project and
+Agent IDs with your own. The Agent drafts text for you to review. It cannot
+post the reply to GitHub.
 
 ```json
-"steps": [
-  {
-    "id": "look",
-    "instructions": "Find the cause and report it. Change nothing.",
-    "ask": {
-      "question": "Open a pull request with the fix?",
-      "choices": [
-        { "id": "yes", "label": "Open it", "next": "continue" },
-        { "id": "no", "label": "Leave it", "next": "stop" }
-      ]
-    }
-  },
-  { "id": "act", "instructions": "Open a pull request with the fix." }
-]
+{
+  "kind": "dispatch-task",
+  "projectId": "my-project",
+  "agentId": "triage",
+  "instructions": "Review the GitHub event in the Task brief.",
+  "budget": { "maxTurns": 2, "maxTokens": 4000, "maxWallRuntimeMs": 120000 },
+  "steps": [
+    {
+      "id": "summarize",
+      "instructions": "Summarize the report and list any missing details.",
+      "ask": {
+        "question": "Draft a reply asking for more information?",
+        "choices": [
+          { "id": "yes", "label": "Draft reply", "next": "continue" },
+          { "id": "no", "label": "Stop here", "next": "stop" }
+        ]
+      }
+    },
+    { "id": "draft", "instructions": "Draft a reply asking for the missing details." }
+  ]
+}
 ```
 
-The rule's turn budget (`budget.maxTurns`) must be at least the number of
-steps. An agent can also propose a rule with steps; its card shows them.
+Set `budget.maxTurns` to at least the number of steps. Omit `approvalMode`
+for a rule with steps. Save the complete rule with
+`station automation rule-create --file=rule.json` or
+`station automation rule-update <rule-id> --file=rule.json`. An Agent can
+also propose a rule with steps. Its card shows them.
 
-When a step ends, the Task shows in **Needs you** with the question. Open
+When a step asks a question, the Task shows in **Needs you** with the question. Open
 the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. The Station operator answers, in
 person. `station automation answer-step <run-id> <wait-id> <choice-id>`
