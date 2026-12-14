@@ -969,11 +969,12 @@ test.describe
             const addresses = devices.getByRole('region', {
               name: /Allowed addresses/,
             });
-            const add = addresses.getByRole('button', {
-              name: 'Add',
-              exact: true,
-            });
-            await expectEndAction(add);
+            const operatorNote = addresses.getByText(
+              'Only the Station’s operator can change this list.',
+            );
+            await expect(operatorNote).toBeVisible();
+            await expect(addresses.getByRole('textbox')).toHaveCount(0);
+            await expect(addresses.getByRole('button')).toHaveCount(0);
             const firstNote = addresses
               .getByText('This computer', { exact: true })
               .first();
@@ -983,7 +984,7 @@ test.describe
             expect(
               (await nextAddress.boundingBox())!.y - note.y - note.height,
             ).toBeGreaterThanOrEqual(8);
-            await add.scrollIntoViewIfNeeded();
+            await operatorNote.scrollIntoViewIfNeeded();
             await capture(`operator-addresses-${width}-${theme}.png`, devices);
           }
         }
