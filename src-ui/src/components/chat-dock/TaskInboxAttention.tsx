@@ -54,7 +54,7 @@ function Questions({
       record.state === 'open',
   );
   if (!questions.length)
-    return <Empty variant="compact" label="No questions are open" />;
+    return <Empty variant="compact" label="There are no open questions" />;
   return (
     <ul className="task-inbox__requests">
       {questions.map((question) => (
@@ -138,7 +138,7 @@ function Reviews({
       {links.length > 0 ? (
         <ul className="task-inbox__requests">{links}</ul>
       ) : (
-        <Empty variant="compact" label="No open threads to show" />
+        <Empty variant="compact" label="There are no open threads to show" />
       )}
       <Button onClick={() => open(item)}>Review results</Button>
     </>
