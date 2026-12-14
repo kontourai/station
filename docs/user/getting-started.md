@@ -1755,15 +1755,16 @@ Existing guided starter links keep their focused title entry and dispatch receip
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When a Session reports a plan (ACP engines do), its row in the inbox and on
-Home, and the Tasks board card and Project task row of a Task it runs, show
-**Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
-Session's latest turn, refreshed every few seconds while the Session is
-running or needs you, or while the Task is in progress or blocked.
+When an Agent reports a plan, a full-size local Session row on Home shows
+**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
+board card and Project task row. Home refreshes the plan every few seconds
+while the Session is running or needs you. **Earlier turn** means the latest
+available plan predates the current turn.
+
 **Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
-turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
-Station, or on done and canceled Tasks. The count is agent-reported: it never
+**Needs you** appears when the Session is waiting for input or approval.
+Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
 Task status alone does not establish that work passed a gate. Read the run and
