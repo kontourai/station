@@ -25,6 +25,24 @@ current [host resolver](../../src-server/services/browser/browser-host.ts)
 accepts only `local`, meaning the selected Station host, even when the viewer
 is on another machine.
 
+### Separate native site windows
+
+The [native site action](../../src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx)
+checks the live session, Project, profile and drive access again after
+confirmation. Only the HTTPS origin and non-secret partition fields cross
+the [native command boundary](../../src-desktop/src/project_browser.rs).
+The native shell derives the profile identifier. A distinct iOS modal uses
+a [dedicated WebKit store](../../src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift).
+Linux uses an ephemeral child WebView. These views have no shared target,
+Agent input, Station IPC or session replay. The existing loopback preview
+still requires its own single-use grant.
+
+The [CEF evaluation](https://github.com/kontourai/station/issues/3527)
+requires a sandboxed renderer and simultaneous local and remote views of
+one target. The [Tauri CEF alpha.8 sandbox implementation](https://github.com/tauri-apps/tauri/blob/tauri-runtime-cef-v3.0.0-alpha.8/crates/tauri-runtime-cef/src/sandbox.rs)
+cannot enforce a required sandbox on Windows. Keep Chromium on the Station
+host while that requirement and shared-target verification remain open.
+
 ### Open and use a session
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not

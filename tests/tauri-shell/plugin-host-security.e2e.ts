@@ -18,6 +18,7 @@ const PWNED_KEY = 'plugin-host-pwned';
 
 const unavailableFixtureRoutes = new Set([
   'GET /acp/connections',
+  'GET /acp/registry',
   'GET /api/agents',
   'GET /api/attention',
   'GET /api/auth/authority',
@@ -44,6 +45,7 @@ const unavailableFixtureRoutes = new Set([
   'GET /api/system/core-update',
   'GET /api/system/skills',
   'GET /api/tasks',
+  'GET /integrations',
   'GET /notifications',
   'POST /api/presence/focus',
   'POST /api/telemetry/panes',
@@ -242,6 +244,9 @@ function remoteResponse(
         detected: { ollama: false, bedrock: false },
       },
     });
+  }
+  if (pathname === '/api/plugins/safe-mode') {
+    return json(response, { bootRequested: false, canManage: false });
   }
   if (pathname === '/api/plugins') {
     return json(response, {
@@ -486,6 +491,14 @@ async function runProof() {
       localStorage.removeItem(pwnedKey);
       localStorage.removeItem('station-connect-connections');
       localStorage.removeItem('station-connect-connections-active');
+      // A CLI default does not select a remote Station over the bundled owner.
+      localStorage.setItem(
+        'station-native-profile-selection-v1',
+        JSON.stringify({
+          schemaVersion: 1,
+          connectionId: 'station-profile:remote-plugin-proof',
+        }),
+      );
       localStorage.setItem(
         'station:plugin-registry:remote-bundles-allowed:station-profile:remote-plugin-proof',
         remoteOrigin,

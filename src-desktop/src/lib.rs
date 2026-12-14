@@ -40,6 +40,12 @@ mod native_http_performance_tests;
 mod native_http_transport;
 mod native_relay_ice;
 mod native_requester_consent;
+#[cfg(any(target_os = "ios", test))]
+mod native_previews;
+#[cfg(not(target_os = "android"))]
+mod project_browser;
+#[cfg(test)]
+mod ipc_contract;
 mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
@@ -9764,6 +9770,7 @@ async fn open_workspace_pane_pop_out(
     let label = format!("workspace-pane-pop-out-{}", uuid::Uuid::new_v4());
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Station workspace pane")
+        .browser_accelerator_keys(false)
         .decorations(!cfg!(target_os = "windows"))
         .initialization_script(format!(
             "window.history.replaceState(null, '', {route_json});"
@@ -15431,7 +15438,8 @@ If a stable instance is running, this launch will focus its window and exit.",
     // iOS-only, with its own capability file (ios-fold.json) for the same
     // ACL reason as the plugins above.
     #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_station_fold::init());
+    let builder = builder.plugin(tauri_plugin_station_fold::init())
+        .plugin(tauri_plugin_station_project_browser::init());
     let builder = builder
         .manage(NativeProfileAuthority::default())
         .manage(NativePendingPairingCredentials::default())
@@ -15464,6 +15472,9 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         desktop_companion::station_desktop_quit,
+        project_browser::station_project_browser,
+        #[cfg(target_os = "linux")]
+        tray::station_linux_tray_actions,
         #[cfg(target_os = "linux")]
         desktop_companion::station_desktop_open_devtools,
         #[cfg(target_os = "windows")]
@@ -15594,6 +15605,10 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         native_capability_report,
+        #[cfg(target_os = "ios")]
+        native_previews::station_attention_badge,
+        #[cfg(target_os = "ios")]
+        project_browser::station_project_browser,
         ios_network_path::station_native_network_path,
         native_relay_redemption::station_native_device_binding_candidate,
         native_relay_redemption::station_native_device_binding_self_receipt,

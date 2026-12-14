@@ -445,30 +445,25 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Station uses [Tauri 2.13.1](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.1)
+with Wry 0.58.2 and the 2.8.1 build and plugin crates. The JS API starts at
+2.13.0 and the CLI at 2.13.1. Check [Cargo.lock](../../src-desktop/Cargo.lock)
+and [pnpm-lock.yaml](../../pnpm-lock.yaml) for the resolved graph, including
+platform plugins. Keep Rust and JS on compatible minor lines when following
+the [dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
+Update the exact pins in each local plugin too.
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+The test-only WDIO driver uses 2.0.0-next.1 because the older driver requires
+a different GTK binding. Keep `webdriver` out of release builds. Run
+`npm run tauri:context -- --platform all` for toolchain evidence and follow
+[native shell verification](native-shell-verification.md) for runtime evidence.
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
-
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+On Windows, the main window and workspace pop-outs disable WebView2 browser
+accelerators so the system browser shortcuts do not take over Station commands.
+Check both Stable and Nightly window overrides and exercise copy, paste, undo,
+reload and pane shortcuts in a packaged shell. Linux uses the StatusNotifierItem
+tray backend. Test menu access with the preview off and on, including on a
+desktop that does not expose activation events.
 
 ## Desktop Content Security Policy
 
