@@ -1,0 +1,59 @@
+{
+  "revision": "2f7a97fcc7c7159c8d475f50cb014be7eb2e5d47",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Browser workspace guide still describes the same annotation entry point. The Draft references setting only adds a note after a mark.","inputs":["docs/README.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the BrowserPane flag at the annotation call. Host adapter choice and migration remain as recorded.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The renamed preview gates local attachment metadata. The Browser event stream and reconnection behavior are untouched.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"BrowserPane still passes the same server session and viewport generation through the host adapter. The note belongs to the attachment.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional plugin uses the existing installed skill and Session runtime. Task references use the scoped Task memory and output readers. Page references and annotation notes stay with their existing composer and artifact owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/decisions/html-replies.md","note":"Checked the single Add page to draft action and the page integration test. The host supplies only a verified Session and page reference. The sandbox, declared choices, Pin and Keep retain their boundaries.","inputs":["docs/decisions/html-replies.md","src-ui/src/components/chat/HtmlReplyActions.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed the Browser documentation change. Adding user feedback grants no Agent interaction capability or tool access.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The attachment flag leaves the historical host spike and its server ownership decision intact.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared the flag-only BrowserPane change with the historical MVP. It does not change loopback handling, navigation or mobile delivery.","inputs":["docs/design/browser-preview-pane-mvp.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked conversation prefill and New Chat selection. Installed choices come from the definition, the message survives and starting is explicit. The core start composer is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The draft reference option is host-scoped and leaves region placement and Board reference ownership unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the live host flag, current conversation check and existing send owner. Adding a page reference does not issue a remote command.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the selected recipient, locked states and scoped reference attachment test. Ordinary sends take the latest brief and discard still requires confirmation.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.css","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The annotation attachment holds the requested change only. The test verifies that it adds no verification instruction or replay result.","inputs":["docs/design/verified-action-replay.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"BrowserPane still binds the same session generation. User notes on captures do not change the Browser or Task vocabulary.","inputs":["docs/glossary.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The default-off Draft references row has no effect on model settings, permission grants or efficiency behavior.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified the Draft references gate and marked-page note against the annotation attachment tests. The JSON includes the user feedback without a synthesized follow-up request.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the renamed Draft references registry entry, disabled default, lifecycle record and Settings row. The preview checker passed. Product workshop uses the existing plugin installation path independently.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Browser annotations keep their existing upload and screenshot path. Device workspace controls are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the registry change against the historical inventory. Draft references is optional. Existing Visual Skills continues to own the plugin entry point.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"PublishedHtmlReply passes a single host action that adds a page reference to a draft. The scoped SDK reader, reference and persistence APIs remain the same.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/PublishedHtmlReply.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked activation, refusal of an undeclared choice, and exact instruction and input delivery through the existing foreground route with a recording adapter. No public schema change or live provider claim.","inputs":["docs/reference/skill-experiences.md","src-server/routes/agents/__tests__/skill-experiences.routes.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The optional Task references menu follows Agent selection. Drafts still require explicit Send. The installed Product workshop uses the documented New chat visual skill picker.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Matched Draft references to the default-off registry, Task selection dialogs, published page references and attachment notes. Workflow prompts are now in the optional Product workshop package.","inputs":["docs/user/settings.md","docs/user/html-replies.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/components/build-guide/TaskBuildGuide.tsx","src-ui/src/components/build-guide/TaskGuideActions.tsx","src-ui/src/components/build-guide/__tests__/TaskBuildGuide.test.tsx","src-ui/src/components/build-guide/guide-requests.ts","src-ui/src/components/task-references/TaskReferenceMenu.tsx","src-ui/src/components/task-references/TaskReferences.tsx","src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"]},
+
+    {"path":"examples/README.md","note":"Verified the Product workshop link against its manifest and README. All 35 examples passed conformance.","inputs":["examples/README.md"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Reviewed the focus options, original instructions, digest, installation commands and selection path. The author build, isolated installation and recording adapter tests passed. No live provider or released package is claimed.","inputs":["examples/product-workshop/README.md","examples/product-workshop/io.kontourai.station/experiences/product-workshop.json","examples/product-workshop/plugin.json","examples/product-workshop/skills/product-workshop/SKILL.md","src-server/routes/agents/__tests__/skill-experiences.routes.test.ts","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The conversation continues to own authority, prefill and send. The existing station and page guards are retained. The conversation boundary gate passed.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
