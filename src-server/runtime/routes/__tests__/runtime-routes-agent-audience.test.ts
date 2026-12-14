@@ -54,6 +54,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../../services/approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   DeploymentAuthenticationService,
   deploymentAccountPrincipal,
@@ -72,6 +73,7 @@ import {
   api,
   withStationControlCallerContext,
 } from '../../../tools/station-control-shared.js';
+import { createLogger } from '../../../utils/logger.js';
 import {
   agentCatalogForCaller,
   installAgentAudienceGate,
@@ -350,6 +352,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     const mcpProbe = vi.fn();
     const context = deepStub({
       approvalRegistry,
+      featurePreviews: new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'agent-audience-test' }),
+      ),
       projectMembership: membership.service,
       projectSharedTasks: membership.sharedTasks,
       deploymentAuthentication: {
