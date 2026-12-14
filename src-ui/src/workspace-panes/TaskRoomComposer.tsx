@@ -25,6 +25,7 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
+import { CloseGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -318,19 +319,20 @@ export function TaskRoomComposer({
     preparing || request.isPending || message.isPending || attachments.busy;
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
-  const locked =
-    pending ||
-    !!unconfirmed ||
-    !!unconfirmedMessage ||
-    connectionChanged ||
-    recoveryHeld;
-  const canGuide =
+  const recoveryLocked =
+    !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
+  const locked = pending || recoveryLocked;
+  const guided =
     flags.has('build-guide') &&
     readable &&
     writable &&
-    !locked &&
-    recipient &&
+    !!recipient &&
+    !recoveryLocked &&
     scope?.isCurrent();
+  const removeRecipient = () => {
+    briefSelection.current += 1;
+    setRecipient(undefined);
+  };
   useLayoutEffect(() => {
     if (!returnToMessage) return;
     if (
@@ -910,7 +912,7 @@ export function TaskRoomComposer({
           onKeyDown: mention.onKeyDown,
         }}
         above={
-          recipient ? (
+          recipient && !guided ? (
             <fieldset
               className="room-composer__chip"
               aria-label="Agent recipient"
@@ -921,10 +923,7 @@ export function TaskRoomComposer({
                 size="sm"
                 disabled={locked}
                 aria-label={`Remove ${recipient.name}`}
-                onClick={() => {
-                  briefSelection.current += 1;
-                  setRecipient(undefined);
-                }}
+                onClick={removeRecipient}
               >
                 Remove
               </Button>
@@ -947,12 +946,32 @@ export function TaskRoomComposer({
                 Ask an agent
               </Button>
             )}
-            {canGuide && (
+            {guided && recipient && (
+              <fieldset
+                className="task-room-recipient"
+                aria-label="Agent recipient"
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={locked}
+                  title={`Remove ${recipient.name}`}
+                  aria-label={`Remove ${recipient.name}`}
+                  onClick={removeRecipient}
+                >
+                  <strong>@{recipient.name}</strong>
+                  <CloseGlyph />
+                </Button>
+              </fieldset>
+            )}
+            {guided && (
               <Suspense
                 fallback={<SkeletonBlock label="Loading build guide" />}
               >
                 <TaskGuideActions
                   key={owner}
+                  disabled={pending}
+                  onDiscard={() => setShowDiscardRecovery(true)}
                   taskId={taskId}
                   taskCreatedAt={taskCreatedAt}
                   projectSlug={projectSlug}
@@ -982,10 +1001,16 @@ export function TaskRoomComposer({
                   setIncludeBrief(event.currentTarget.checked)
                 }
               />
-              <span className="task-room-brief-long">
-                Brief attached to agent requests
-              </span>
-              <span className="task-room-brief-short">Brief attached</span>
+              {guided ? (
+                'Brief'
+              ) : (
+                <>
+                  <span className="task-room-brief-long">
+                    Brief attached to agent requests
+                  </span>
+                  <span className="task-room-brief-short">Brief attached</span>
+                </>
+              )}
             </label>
           </>
         }
@@ -1030,7 +1055,8 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {(draft || recipient || unconfirmed || unconfirmedMessage) &&
+      {!guided &&
+        (draft || recipient || unconfirmed || unconfirmedMessage) &&
         !recoveryHeld && (
           <Button
             variant="secondary"

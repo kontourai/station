@@ -17,14 +17,14 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openNewChatDraft } from '../../lib/newChatIntent';
 import { errorText } from '../../utils/errorText';
-import { formatDateTime } from '../../utils/relativeTime';
+import { formatDateTime, relativeTimeFromIso } from '../../utils/relativeTime';
 import { sha256Hex } from '../../utils/sha256';
 import { taskPlan } from '../../views/task-workspace/task-plan';
 import { Button } from '../Button';
 import { PublishedHtmlReply } from '../chat/PublishedHtmlReply';
 import { Dialog } from '../Dialog';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { ErrorState, SkeletonBlock } from '../state';
-import './BuildGuide.css';
 import { fitsTaskDraft, type TaskChoice, taskChoices } from './guide-requests';
 
 function outputRef(output: TaskOutputRecord) {
@@ -75,6 +75,7 @@ export default function TaskBuildGuide({
   const save = useWriteTaskRecordMutation(taskId);
   const [selected, setSelected] = useState<string[]>([]);
   const [compare, setCompare] = useState<string[]>([]);
+  const [editingPair, setEditingPair] = useState(false);
   const [design, setDesign] = useState('');
   const [criterion, setCriterion] = useState('');
   const [planDigest, setPlanDigest] = useState<string>();
@@ -94,30 +95,41 @@ export default function TaskBuildGuide({
     fresh && !memory.error && memory.data?.taskId === taskId
       ? memory.data
       : undefined;
-  const items = [
-    ...(plan.goal ? [`Goal · ${plan.goal}`] : []),
-    ...plan.checklist.map((item) => `Done when · ${item.text}`),
-    ...(currentMemory?.summary
-      ? [
-          `Summary v${currentMemory.summary.revision} · ${currentMemory.summary.text}`,
-        ]
-      : []),
-    ...(currentMemory?.records
-      .filter(isLiveTaskRecord)
-      .map((record) =>
-        [
-          record.kind === 'dead_end'
-            ? 'Rejected'
-            : record.kind === 'decision'
-              ? 'Decision'
-              : 'Open question',
-          record.author.kind === 'person' ? 'Person' : 'Agent',
-          `${record.key} v${record.version}`,
-          record.text,
-        ].join(' · '),
-      ) ?? []),
-  ];
-  const choices = Array.from(new Set(items));
+  const choices = new Map<
+    string,
+    { kind: string; text: string; detail?: string }
+  >();
+  function include(kind: string, text: string, detail?: string) {
+    choices.set([kind, detail, text].filter(Boolean).join(' · '), {
+      kind,
+      text,
+      detail,
+    });
+  }
+  if (fresh) {
+    if (plan.goal) include('Goal', plan.goal);
+    for (const item of plan.checklist) include('Done when', item.text);
+    if (currentMemory?.summary)
+      include(
+        'Summary',
+        currentMemory.summary.text,
+        `v${currentMemory.summary.revision}`,
+      );
+    for (const entry of currentMemory?.records ?? []) {
+      if (!isLiveTaskRecord(entry)) continue;
+      const kind =
+        entry.kind === 'dead_end'
+          ? 'Rejected'
+          : entry.kind === 'decision'
+            ? 'Decision'
+            : 'Question';
+      include(
+        kind,
+        entry.text,
+        `${entry.author.kind === 'person' ? 'Person' : 'Agent'} · ${entry.key} v${entry.version}`,
+      );
+    }
+  }
   const available = outputs.error
     ? []
     : (outputs.data ?? []).filter(
@@ -128,6 +140,9 @@ export default function TaskBuildGuide({
     (output) => output.source.kind === 'html-reply',
   );
   const pair = designs.filter((output) => compare.includes(outputRef(output)));
+  const pairReady =
+    pair.length > 0 && pair.length === Math.min(2, designs.length);
+  const showDesigns = !pairReady || editingPair;
   const chosen = pair.find((output) => outputRef(output) === design);
   const criteria = Array.from(new Set(plan.checklist.map((item) => item.text)));
   const requirement =
@@ -148,7 +163,7 @@ export default function TaskBuildGuide({
     ...references.map((line) => JSON.stringify(line)),
   ].join('\n');
   const stale =
-    selected.some((value) => !choices.includes(value)) ||
+    selected.some((value) => !choices.has(value)) ||
     pair.length !== compare.length ||
     (!!criterion && !requirement) ||
     (!!evidence && !linked);
@@ -218,11 +233,14 @@ export default function TaskBuildGuide({
       closeLabel={`Close ${title}`}
       onClose={onClose}
       dismissible={!busy}
-      size={step === 'refine' ? 'lg' : 'md'}
+      panelClassName="build-guide-panel"
+      size={step === 'refine' && pair.length ? 'lg' : 'sm'}
       footer={
         <>
           {record && record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
             <Button
+              size="sm"
+              variant="ghost"
               disabled={blocked || saved === record}
               onClick={() => void remember()}
             >
@@ -230,6 +248,7 @@ export default function TaskBuildGuide({
             </Button>
           )}
           <Button
+            size="sm"
             variant="primary"
             disabled={blocked || !references.length || !!unavailable}
             onClick={() => {
@@ -243,7 +262,7 @@ export default function TaskBuildGuide({
         </>
       }
     >
-      <div className="build-guide content-stack" onChange={() => setNotice('')}>
+      <div className="build-guide" onChange={() => setNotice('')}>
         {query.isFetching ? (
           <SkeletonBlock label="Loading Task references" />
         ) : failed ? (
@@ -255,14 +274,12 @@ export default function TaskBuildGuide({
         ) : fresh ? (
           <>
             <p>
-              Choose what to carry over. Check the agent and worktree before
-              starting.
+              {choices.size
+                ? 'Choose what to bring to the new chat.'
+                : 'No goal, checklist or memory entries yet.'}
             </p>
-            {choices.length === 0 && (
-              <p>No goal, checklist or memory entries yet.</p>
-            )}
-            {choices.map((value) => (
-              <label key={value} className="build-guide__choice">
+            {Array.from(choices, ([value, { kind, text, detail }]) => (
+              <label key={value} className="build-guide__choice" title={detail}>
                 <input
                   type="checkbox"
                   disabled={busy}
@@ -275,40 +292,57 @@ export default function TaskBuildGuide({
                     )
                   }
                 />
-                {value}
+                <span>{text}</span>
+                <span className="build-guide__kind">{kind}</span>
               </label>
             ))}
           </>
         ) : step === 'refine' ? (
           <>
-            {designs.length > 0 && (
-              <p>Choose up to two versions, then pick one to refine.</p>
+            {pairReady ? (
+              <DisclosureToggle
+                className="build-guide__change"
+                expanded={editingPair}
+                onToggle={() => setEditingPair(!editingPair)}
+              >
+                Change designs
+              </DisclosureToggle>
+            ) : (
+              designs.length > 0 && <p>Choose up to two designs.</p>
             )}
             {!designs.length && (
               <p>Keep a visual reply in this Task to compare it here.</p>
             )}
-            {designs.map((output) => {
-              const key = outputRef(output);
-              const checked = compare.includes(key);
-              return (
-                <label key={key} className="build-guide__choice">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={busy || (!checked && compare.length >= 2)}
-                    onChange={() => {
-                      setCompare(
-                        checked
-                          ? compare.filter((value) => value !== key)
-                          : [...compare, key],
-                      );
-                      if (design === key) setDesign('');
-                    }}
-                  />
-                  {output.title} · {formatDateTime(output.createdAt)}
-                </label>
-              );
-            })}
+            {showDesigns &&
+              designs.map((output) => {
+                const key = outputRef(output);
+                const checked = compare.includes(key);
+                return (
+                  <label key={key} className="build-guide__choice">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={busy || (!checked && compare.length >= 2)}
+                      onChange={() => {
+                        setEditingPair(false);
+                        setCompare(
+                          checked
+                            ? compare.filter((value) => value !== key)
+                            : [...compare, key],
+                        );
+                        if (design === key) setDesign('');
+                      }}
+                    />
+                    <span>{output.title}</span>
+                    <span
+                      className="build-guide__kind"
+                      title={formatDateTime(output.createdAt)}
+                    >
+                      {relativeTimeFromIso(output.createdAt)}
+                    </span>
+                  </label>
+                );
+              })}
             <div className="build-guide__comparison">
               {pair.map(
                 (output) =>
@@ -338,7 +372,7 @@ export default function TaskBuildGuide({
         ) : !criteria.length ? (
           <p>Add a checklist under “Done when” in the plan.</p>
         ) : (
-          <div className="content-stack">
+          <div className="build-guide__fields">
             <Field label="Requirement" htmlFor={`${id}-criterion`}>
               <Select
                 id={`${id}-criterion`}
@@ -358,11 +392,11 @@ export default function TaskBuildGuide({
                 ))}
               </Select>
             </Field>
-            {available.length > 0 && (
+            {requirement && available.length > 0 && (
               <Field label="Output" htmlFor={`${id}-output`}>
                 <Select
                   id={`${id}-output`}
-                  disabled={busy || !criterion}
+                  disabled={busy}
                   value={evidence}
                   onChange={(event) => setEvidence(event.target.value)}
                 >
@@ -375,11 +409,7 @@ export default function TaskBuildGuide({
                 </Select>
               </Field>
             )}
-            {mapping && (
-              <p>
-                Saving a reference leaves the check and Task status unchanged.
-              </p>
-            )}
+            {mapping && <p>Saving keeps the Task status unchanged.</p>}
           </div>
         )}
         {record.length > TASK_MEMORY_LIMITS.recordTextChars && (

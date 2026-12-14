@@ -876,7 +876,10 @@ export function NewChatModal({
       selectedProject?.defaultEnvironment,
     );
   const guideAvailable =
-    previewFlags.has('build-guide') && !experience && !targetStart.active;
+    previewFlags.has('build-guide') &&
+    !skillsOpen &&
+    !experience &&
+    !targetStart.active;
   const workspaceEnabled = previewFlags.has('start-workspace-choice');
   const workspace = useStartWorkspaceChoice(
     JSON.stringify([namespace, selectedContext]),
@@ -2694,18 +2697,6 @@ export function NewChatModal({
               setChipMenu({ kind: 'project', trigger })
             }
             overflowActions={[
-              ...(guideAvailable
-                ? guidedStarts.map(({ label, request }, index) => ({
-                    key: label,
-                    label,
-                    heading: index === 0 ? 'Add to draft' : undefined,
-                    disabled: submitting || unconfirmedPrompt === prompt,
-                    onSelect: () =>
-                      setPrompt((current) =>
-                        [current, request].filter(Boolean).join('\n\n'),
-                      ),
-                  }))
-                : []),
               ...(startAnotherOffered && isMobile
                 ? [
                     {
@@ -2727,6 +2718,18 @@ export function NewChatModal({
                       onSelect: () => setSkillsOpen((open) => !open),
                     },
                   ]
+                : []),
+              ...(guideAvailable
+                ? guidedStarts.map(({ label, request }, index) => ({
+                    key: label,
+                    label,
+                    heading: index === 0 ? 'Add to draft' : undefined,
+                    disabled: submitting || unconfirmedPrompt === prompt,
+                    onSelect: () =>
+                      setPrompt((current) =>
+                        [current, request].filter(Boolean).join('\n\n'),
+                      ),
+                  }))
                 : []),
               ...promptLinkActions,
             ]}

@@ -241,6 +241,39 @@ test('the guide appends to an agent draft and waits for the user to send it', as
   });
 });
 
+test('guided drafts keep discard explicit and hide checks until a checklist exists', async () => {
+  previews.add('build-guide');
+  render(<TaskRoomComposer {...props} />);
+  const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message the Task',
+  });
+  const choose = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+    fireEvent.click(screen.getByRole('option', { name: /^Researcher Agent/ }));
+  };
+  choose();
+  fireEvent.change(textbox, { target: { value: 'Keep this.' } });
+  const discard = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Build guide' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Check requirement' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
+    return within(await screen.findByRole('dialog'));
+  };
+  fireEvent.click((await discard()).getByRole('button', { name: 'Cancel' }));
+  expect(textbox.value).toBe('Keep this.');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Researcher' }));
+  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
+  expect(textbox.value).toBe('Keep this.');
+  choose();
+  fireEvent.click((await discard()).getByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(textbox.value).toBe(''));
+  expect(screen.queryByRole('group', { name: 'Agent recipient' })).toBeNull();
+  expect(mocks.agent).not.toHaveBeenCalled();
+  expect(mocks.message).not.toHaveBeenCalled();
+});
+
 test('Escape and composing input retain the draft and an incomplete agent mention shows a picker hint', async () => {
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole('textbox', { name: 'Message the Task' });

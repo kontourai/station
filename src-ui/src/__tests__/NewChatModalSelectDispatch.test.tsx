@@ -1176,6 +1176,49 @@ describe('visual skill selection through the New Chat picker', () => {
     authorityKey: 'authority-1',
     isCurrent: () => true,
   };
+  test('browsing installed visual skills leaves the idea intact and hides draft shortcuts', async () => {
+    featurePreviews.current.push({ id: 'build-guide', enabled: true });
+    const experience = installedExperience();
+    experienceInventory.current = {
+      executionContract: '1.0',
+      experiences: [experience],
+      diagnostics: [],
+    };
+    const onSelect = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        startSurface
+        initialPrompt="Appointment calendar"
+        agents={[AGENT]}
+        projects={[]}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        requestAuthority={authority}
+      />,
+    );
+    const more = screen.getByRole('button', { name: 'More start options' });
+    fireEvent.click(more);
+    const skills = await screen.findByText('Use a visual skill');
+    expect(
+      skills.compareDocumentPosition(screen.getByText('Interview me')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(skills);
+    await screen.findByRole('button', {
+      name: new RegExp(experience.definition.title),
+    });
+    fireEvent.click(more);
+    const close = await screen.findByText('Use a visual skill');
+    expect(screen.queryByText('Interview me')).toBeNull();
+    fireEvent.click(close);
+    fireEvent.click(more);
+    expect(await screen.findByText('Interview me')).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toHaveProperty('value', 'Appointment calendar');
+    expect(onSelect).not.toHaveBeenCalled();
+  });
   test('prepares edited source-bound intent without dispatching until an Agent is chosen', () => {
     const experience = installedExperience();
     experienceInventory.current = {

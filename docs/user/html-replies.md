@@ -47,19 +47,24 @@ Choose **Interview me**, **Explore ideas**, **Make a prototype** or **Plan first
 Station adds a request to your draft. Edit it before **Start**. The Agent needs
 the publishing tools above to return a clickable prototype.
 
+For a guided interview with an installed skill, choose **Use a visual skill**
+in **New chat**. The draft shortcuts hide while you browse or use a skill.
+**Interview me** adds a plain chat request and doesn't start a skill.
+
 With **Visual reply actions** on, open **More visual reply actions** in an
 editable chat to explore, refine or build from that page. **Use this design**
 adds a request for a Task proposal. Review the proposal before creating a Task.
 
-In a Task conversation, choose **Ask an agent**, pick an Agent and open
-**Build guide**. You can draft a request to build the next step, update the
-brief or propose how to divide the work. You decide when to send it.
+In a Task conversation, choose **Ask an agent**, pick an Agent and choose the
+**Build guide** sparkle beside the message. You can draft a request to build the
+next step, update the brief or propose how to divide the work. You decide when
+to send it. The menu also holds **Discard draft**.
 
 - **Compare designs** shows up to two visual replies you kept in the Task.
   Viewing them requires access to the original pages. Choose one to ask for a
   revision or save your choice as a decision in Task memory.
-- **Check a requirement** uses the checklist under **Done when** or **Checklist**
-  in the Task brief. Optionally choose a kept output. **Save review reference**
+- **Check requirement** appears when the Task brief has items under
+  **Done when** or **Checklist**. Optionally choose a kept output. **Save review reference**
   records the plan revision and output identity in Task memory. A reference
   leaves the checklist and Task status unchanged. Ask the Agent to run the
   check and review the evidence it returns.

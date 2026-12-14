@@ -24,12 +24,12 @@ export const starts = [
 
 export const taskRequests = {
   build: {
-    label: 'Build the next step',
+    label: 'Build next step',
     request:
       'Implement the smallest useful step. Show what changed and check it against the agreed behavior.',
   },
   brief: {
-    label: 'Update the brief',
+    label: 'Update brief',
     request:
       'Propose a Task summary with decisions, assumptions, risks and next steps. Ask before saving it to Task memory.',
   },
@@ -46,7 +46,7 @@ export const taskChoices = {
     request: `Refine the selected design and show what changed. Keep the original. ${visual}`,
   },
   verify: {
-    label: 'Check a requirement',
+    label: 'Check requirement',
     request:
       'Compare expected and actual behavior. Report the revision, steps, evidence and untested cases without changing Task status.',
   },

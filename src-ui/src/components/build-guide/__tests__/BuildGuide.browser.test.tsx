@@ -1,31 +1,95 @@
 import { resolve } from 'node:path';
+import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
 
+const reads: Record<string, string> = {
+  'project-task-rooms': `
+    export class TaskRoomWorkNotSentError extends Error {}
+    export const uploadTaskRoomAttachments = () => { throw Error('Unexpected upload') };
+    export const useAppendProjectTaskRoomHumanMessageMutation = () => ({});
+    export const useSubmitTaskRoomAgentRequestMutation = () => ({});
+    export const useTaskRoomAgentOptionsQuery = () => ({data:{targets:[{id:'researcher',name:'Researcher',ready:true},{id:'writer',name:'Documentation and accessibility reviewer',ready:true}]}});
+    export const useTaskRoomAgentRequestsQuery = () => ({data:{records:[],context:{
+      documentRevision:'rev-3', digest:'abc', text:'## Goal\\nBook an appointment in one step\\n## Done when\\n- [ ] No double bookings\\n- [ ] Rescheduling keeps the original time until confirmed'
+    }}});
+  `,
+  ProjectTaskRoomContext:
+    'export const useProjectTaskRoomContext=()=>({live:{participants:[]}})',
+  ApiBaseContext:
+    "export const useHostRequestAuthorityScope=()=>({apiBase:location.origin,authorityKey:'local',isCurrent:()=>true})",
+  useSurfaceVisibilityFlags:
+    "export const useSurfaceVisibilityFlags=()=>new Set(['build-guide','start-workspace-choice'])",
+  'station-sdk': `
+    export const useTaskMemoryQuery=()=>({data:{taskId:'abc',records:[
+      {kind:'decision',state:'active',key:'booking-time-zone',version:2,author:{kind:'person'},text:'Show times in the customer’s time zone.'},
+      {kind:'dead_end',state:'active',key:'no-cache',version:1,author:{kind:'session'},text:'Do not cache availability.'}
+    ]}});
+    export const useWriteTaskRecordMutation=()=>({});
+  `,
+  'task-outputs': `export const useTaskOutputsQuery=()=>({data:[{
+    id:'calendar', taskId:'abc', title:'Calendar', createdAt:'2026-12-12',
+    source:{kind:'workspace-file',relativePath:'calendar.pdf'},materialization:{digest:'sha256:abc',contentAvailable:true}
+  }]})`,
+};
+
+const taskReads: Plugin = {
+  name: 'guide-reads',
+  setup(builder) {
+    builder.onResolve(
+      {
+        filter:
+          /\/(project-task-rooms|ProjectTaskRoomContext|ApiBaseContext|useSurfaceVisibilityFlags|station-sdk|task-outputs)$/,
+      },
+      ({ path, importer }) => {
+        if (
+          !/(TaskRoomComposer|TaskBuildGuide|useTaskRoomAttachments)\.tsx?$/.test(
+            importer,
+          )
+        )
+          return;
+        if (
+          path.endsWith('/station-sdk') &&
+          !importer.endsWith('TaskBuildGuide.tsx')
+        )
+          return;
+        return {
+          path: path.slice(path.lastIndexOf('/') + 1),
+          namespace: 'guide-reads',
+        };
+      },
+    );
+    builder.onLoad({ filter: /.*/, namespace: 'guide-reads' }, ({ path }) => ({
+      contents: reads[path],
+    }));
+  },
+};
+
 test.each([390, 1440])(
-  'the guide menu keeps actions reachable and prepares a request at %ipx',
+  'the Task guide keeps tools on one line and leaves the message editable at %ipx',
   async (width) => {
-    const css = resolveCssImports(resolve('src-ui/src/index.css'));
     const { page, browser, errors } = await scrollBrowserFixture(
       `
- import './src-ui/src/components/control-surfaces.css';
- import {RoomComposer} from './src-ui/src/components/room/RoomComposer';
- import {useState} from 'react';
- import {createRoot} from 'react-dom/client';
- import TaskGuideActions from './src-ui/src/components/build-guide/TaskGuideActions';
- const style=document.createElement('style');
- style.textContent=${JSON.stringify(css)};
- document.head.append(style);
- function Composer() {
-   const [draft, setDraft]=useState('');
-   return <RoomComposer id="task" label="Message the Task" placeholder="Message the Task" value={draft}
-     onValueChange={setDraft} onSend={()=>{throw Error('Unexpected send')}} canSend={!!draft} sendLabel="Send"
-     tools={<TaskGuideActions taskId="abc" taskCreatedAt="2026-12-01" projectSlug="demo" draft={draft} onAdd={setDraft} />} />;
- }
- createRoot(document.getElementById('root')).render(<Composer />);
- `,
-      [],
+    import './src-ui/src/components/control-surfaces.css';
+    import './src-ui/src/views/TaskWorkspaceView.css';
+    import {applyTextSize} from './src-ui/src/lib/font-preferences';
+    window.setSize = size => {
+      document.documentElement.dataset.density = 'compact';
+      applyTextSize(document.documentElement, size);
+    };
+    import {TaskRoomComposer} from './src-ui/src/workspace-panes/TaskRoomComposer';
+    import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+    import {createRoot} from 'react-dom/client';
+    createRoot(document.getElementById('root')).render(
+      <QueryClientProvider client={new QueryClient()}>
+        <main style={{width:"100%",minWidth:0,maxWidth:660,marginInline:'auto',height:'100dvh',display:'flex',flexDirection:'column',justifyContent:'end'}}>
+          <TaskRoomComposer taskId="abc" taskCreatedAt="2026-12-01" projectSlug="demo" readable writable />
+        </main>
+      </QueryClientProvider>
+    );
+  `,
+      [taskReads],
       {
         viewport: { width, height: 844 },
         hasTouch: width === 390,
@@ -33,38 +97,139 @@ test.each([390, 1440])(
       },
     );
     try {
+      page.setDefaultTimeout(3000);
+      const style = await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      await style.evaluate((el) => document.head.prepend(el));
+      expect(errors).toEqual([]);
+      await page.getByRole('button', { name: 'Ask an agent' }).click();
+      await page.getByRole('option', { name: /Researcher/ }).click();
+      const trigger = page.getByRole('button', {
+        name: 'Build guide',
+        exact: true,
+      });
+      const message = page.getByRole('textbox', { name: 'Message the Task' });
+      const send = page.getByRole('button', { name: 'Ask Researcher' });
+      const recipient = page.getByRole('button', { name: 'Remove Researcher' });
       for (const theme of ['light', 'dark']) {
-        await page.evaluate((value) => {
-          document.documentElement.dataset.theme = value;
+        await page.evaluate((t) => {
+          document.documentElement.dataset.theme = t;
         }, theme);
-        expect(errors).toEqual([]);
-        const trigger = page.getByRole('button', {
-          name: 'Build guide',
-          exact: true,
-        });
-        await trigger.click({ timeout: 3000 });
-        if (width === 390)
-          expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(
-            44,
-          );
+        const capture = async (view: string) => {
+          if (process.env.STATION_GUIDE_SCREENSHOTS)
+            await page.screenshot({
+              path: resolve(
+                process.env.STATION_GUIDE_SCREENSHOTS,
+                `guide-${view}-${width}-${theme}.png`,
+              ),
+              animations: 'disabled',
+            });
+        };
+        await message.fill('Keep the calendar.');
+        await trigger.click();
+        const menu = page.getByRole('menu', { name: 'Build guide' });
         const action = page.getByRole('menuitem', { name: 'Coordinate work' });
-        await action.waitFor({ timeout: 3000 });
-        const bounds = (await action.boundingBox())!;
-        expect(bounds.x).toBeGreaterThanOrEqual(0);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-        if (width === 390) expect(bounds.height).toBeGreaterThanOrEqual(44);
-        if (process.env.STATION_GUIDE_SCREENSHOTS)
-          await page.screenshot({
-            path: resolve(
-              process.env.STATION_GUIDE_SCREENSHOTS,
-              `station-guide-${width}-${theme}.png`,
-            ),
-          });
-        await action.click({ timeout: 3000 });
-        expect(await page.getByRole('textbox').inputValue()).toContain(
-          'independent assignments',
+        await action.waitFor();
+        await capture('menu');
+        const box = (await menu.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        if (width === 390)
+          for (const item of [trigger, action, recipient, send])
+            expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(
+              44,
+            );
+        await page.keyboard.press('ArrowDown');
+        expect(await menu.locator(':focus').textContent()).toContain(
+          'Check requirement',
         );
-        await page.getByRole('textbox').fill('');
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
+        expect(
+          await trigger.evaluate((el) => document.activeElement === el),
+        ).toBe(true);
+        await trigger.click();
+        await action.click();
+        expect(await message.inputValue()).toMatch(
+          /^Keep the calendar\.\n\nPropose independent assignments/,
+        );
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Start fresh' }).click();
+        const goal = page.getByRole('checkbox', {
+          name: /Book an appointment/,
+        });
+        await goal.check();
+        if (width === 390)
+          expect(
+            (await goal.locator('..').boundingBox())!.height,
+          ).toBeGreaterThanOrEqual(44);
+        await capture('fresh');
+        await page.keyboard.press('Escape');
+        await goal.waitFor({ state: 'hidden' });
+        await trigger.click();
+        await page.getByRole('menuitem', { name: 'Check requirement' }).click();
+        await page
+          .getByLabel('Requirement', { exact: true })
+          .selectOption({ label: 'No double bookings' });
+        await page
+          .getByLabel('Output', { exact: true })
+          .selectOption({ index: 1 });
+        await capture('verify');
+        await page.keyboard.press('Escape');
+        await page.getByRole('dialog').waitFor({ state: 'hidden' });
+        expect(box.height).toBeLessThanOrEqual(width === 390 ? 196 : 148);
+        const center = async (locator: typeof send) =>
+          locator.evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.y + rect.height / 2;
+          });
+        expect(await center(recipient)).toBeCloseTo(await center(send), 0);
+        expect(await center(trigger)).toBeCloseTo(await center(send), 0);
+      }
+      await recipient.click();
+      await page.getByRole('button', { name: 'Ask an agent' }).click();
+      await page.getByRole('option', { name: /Documentation/ }).click();
+      const longName = page.getByRole('button', {
+        name: /Remove Documentation/,
+      });
+      const ask = page.getByRole('button', { name: /Ask Documentation/ });
+      for (const size of [90, 125]) {
+        await page.evaluate((size) => {
+          if (!('setSize' in window) || typeof window.setSize !== 'function')
+            throw new Error('Text size fixture did not load');
+          window.setSize(size);
+        }, size);
+        if (width === 390)
+          expect(
+            await message.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+        const target = (await longName.boundingBox())!;
+        const submit = (await ask.boundingBox())!;
+        expect(target.width).toBeGreaterThanOrEqual(44);
+        expect(target.x + target.width).toBeLessThanOrEqual(
+          (await trigger.boundingBox())!.x,
+        );
+        expect(submit.x + submit.width).toBeLessThanOrEqual(width);
+        expect(target.y + target.height / 2).toBeCloseTo(
+          submit.y + submit.height / 2,
+          0,
+        );
+        await trigger.click();
+        const check = page.getByRole('menuitem', { name: 'Check requirement' });
+        await check.click();
+        const field = page.getByLabel('Requirement', { exact: true });
+        await field.waitFor();
+        if (width === 390)
+          expect(
+            await field.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+        await page.keyboard.press('Escape');
+        await field.waitFor({ state: 'hidden' });
       }
       expect(errors).toEqual([]);
     } finally {

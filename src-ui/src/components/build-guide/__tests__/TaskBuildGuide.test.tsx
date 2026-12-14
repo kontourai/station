@@ -142,6 +142,9 @@ function mount() {
         context={brief}
         draft="My existing message"
         onAdd={onAdd}
+        onDiscard={() => {
+          throw Error('Unexpected discard');
+        }}
       />
     </QueryClientProvider>
   );
@@ -163,11 +166,18 @@ function change(name: string, value: string) {
 test('compare two permitted pages, save one exact design and refine only that version', async () => {
   const { onAdd } = mount();
   await open('Compare designs');
-  fireEvent.click(await screen.findByLabelText(/Calendar ·/));
-  fireEvent.click(screen.getByLabelText(/Agenda ·/));
+  fireEvent.click(await screen.findByLabelText(/Calendar/));
+  fireEvent.click(screen.getByLabelText(/Agenda/));
   await waitFor(() =>
     expect(screen.getAllByTitle('Visual reply')).toHaveLength(2),
   );
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Change designs' }));
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('checkbox', { name: /Agenda/ }));
+  expect(screen.getAllByTitle('Visual reply')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('checkbox', { name: /Agenda/ }));
+  expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(screen.getByLabelText('Use Agenda'));
   expect(writes).toHaveLength(0);
   fireEvent.click(screen.getByText('Save design decision'));
@@ -189,8 +199,9 @@ test('compare two permitted pages, save one exact design and refine only that ve
 });
 test('link the selected requirement to a specific output without claiming a check passed', async () => {
   const { onAdd } = mount();
-  await open('Check a requirement');
-  await screen.findByLabelText('Output');
+  await open('Check requirement');
+  await screen.findByLabelText('Requirement');
+  expect(screen.queryByLabelText('Output')).toBeNull();
   change('Requirement', 'No double bookings');
   fireEvent.change(screen.getByLabelText('Output'), {
     target: {
@@ -256,8 +267,9 @@ test('a fresh attempt offers only selected context to an empty draft, with a wor
 });
 test('changing the plan invalidates an earlier selection even if the checklist text still matches', async () => {
   const { onAdd, changePlan } = mount();
-  await open('Check a requirement');
-  await screen.findByLabelText('Output');
+  await open('Check requirement');
+  await screen.findByLabelText('Requirement');
+  expect(screen.queryByLabelText('Output')).toBeNull();
   change('Requirement', 'No double bookings');
   changePlan();
   expect(screen.getByRole('status').textContent).toContain(
