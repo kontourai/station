@@ -1,0 +1,7 @@
+{
+  "revision": "228d496567169828c5056c9ad01826d47da56191",
+
+  "notes": [
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the responsive Capture styles against the setup steps. The Watch for meetings and System notifications switches share the same edge at desktop and compact widths. Their opt-in behavior, text and permissions are unchanged.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/meeting-notes.css"]}
+  ]
+}
