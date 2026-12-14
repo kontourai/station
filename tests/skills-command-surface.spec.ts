@@ -345,6 +345,14 @@ test('phone import keeps files after a refusal and replaces the preview with per
     'Try importing your files again.',
   );
   await expect(dialog.getByText(filename, { exact: true })).toBeVisible();
+  const expectFilesToFit = async () => {
+    const list = dialog.locator('.skill-import__preview-list');
+    await expect(list).toBeVisible();
+    expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+  };
+  await expectFilesToFit();
   expect(attempts).toHaveLength(1);
   try {
     const response = page.waitForResponse(
@@ -359,13 +367,7 @@ test('phone import keeps files after a refusal and replaces the preview with per
     await expect(
       dialog.getByText(`${filename} — imported as ${name}`),
     ).toBeVisible();
-    expect(
-      await dialog.evaluate((panel) =>
-        Array.from(panel.querySelectorAll('.import-modal__preview-list')).every(
-          (list) => list.scrollWidth <= list.clientWidth,
-        ),
-      ),
-    ).toBe(true);
+    await expectFilesToFit();
     await expect(dialog.getByRole('alert')).toHaveCount(0);
     expect(attempts).toEqual([attempts[0], attempts[0]]);
     await expect(submit).toHaveCount(0);

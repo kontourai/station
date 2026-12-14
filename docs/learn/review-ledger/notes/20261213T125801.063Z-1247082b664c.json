@@ -1,0 +1,7 @@
+{
+  "revision": "0680e6154fdd838ccbf23b48fa9af1c479f73df2",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the merged Dialog against the shared overflow hook. The body joins the Tab order only when it scrolls. The state-primitives scan counts New Chat, New Project and the Session picker, so the ceiling is three. The SDK and Connect still share their package lifecycle and dismissal stack.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

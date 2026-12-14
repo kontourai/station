@@ -17,11 +17,11 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 import { isModuleMapPath, readModuleMap } from './lib/module-map.mjs';
 import { bindingFile, isBindingPath } from './lib/review-binding.mjs';
 import {
+  createDependencyHistoryReader,
   LEGACY_REVIEW_LEDGER,
   REVIEW_LEDGER_DIR,
   readGitObjects,
   readReviewState,
-  readReviewStateAt,
 } from './lib/review-ledger-store.mjs';
 
 const sorted = (values) => [...new Set(values)].sort();
@@ -107,7 +107,7 @@ export function documentationImpact({ changedPaths, ledgers, topics }) {
       const path = queue.shift();
       if (seen.has(path)) continue;
       seen.add(path);
-      if (path.endsWith('.md') || records.has(path)) {
+      if (/\.(?:mdx?|markdown)$/i.test(path) || records.has(path)) {
         const reasons = documents.get(path) ?? new Set();
         reasons.add(origin);
         documents.set(path, reasons);
@@ -185,13 +185,12 @@ function ledgerRevisionsSince(root, base) {
  * fields their callers read: record path, state, summary and source paths.
  */
 export function historicalLedgers(root, refs) {
+  const readLedger = createDependencyHistoryReader(root);
   return [...new Set(refs)].flatMap((ref) => {
     // Historical records supply dependency leads, not current review approval.
     // Their semantic bindings remain strict even if an intermediate commit was
     // reformatted; working-tree records and append-only notes retain byte checks.
-    const { ledger } = readReviewStateAt(root, ref, {
-      purpose: 'advisory-dependency-history',
-    });
+    const ledger = readLedger(ref);
     if (!ledger) return [];
     validateLedger(ledger);
     // A compiled record carries every review note that ever covered it; one
@@ -256,6 +255,13 @@ export function formatDocumentationImpact(report) {
             ? [report.catchUp.historyUnavailable]
             : []),
           `  Catch-up since coverage baseline ${report.catchUp.coverageBase}: ${report.catchUp.staleReviews.length} stale reviews; ${report.catchUp.unchangedReviews} unchanged ordinary records; ${report.catchUp.generatedValidated.length} generated validations; ${report.catchUp.absentHistorical.length} absent historical notes.`,
+          `  Coverage gaps: ${report.catchUp.unrecordedDocuments.length} documents without records, ${report.catchUp.partialReviews.length} partial reviews.`,
+          ...report.catchUp.unrecordedDocuments.map(
+            (path) => `  No review record: ${path}`,
+          ),
+          ...report.catchUp.partialReviews.map(
+            (path) => `  Partial review: ${path}`,
+          ),
           ...report.catchUp.generatedValidated.map(
             (entry) =>
               `  Generated validation: ${entry.path}; ${entry.validation.summary}`,
@@ -468,6 +474,22 @@ export async function documentationCatchUp({
         ? coverageBase
         : selection.mergeBase,
       reviewedDocuments: ledger.records.length,
+      unrecordedDocuments: sorted(
+        [...tracked].filter(
+          (path) =>
+            /\.(?:mdx?|markdown)$/i.test(path) &&
+            !currentRecords.has(path) &&
+            reader.exists(path),
+        ),
+      ),
+      partialReviews: sorted(
+        ledger.records
+          .filter(
+            (record) =>
+              record.state === 'partial' && documents.has(record.path),
+          )
+          .map((record) => record.path),
+      ),
       staleReviews: reviews,
       generatedValidated,
       absentHistorical,

@@ -1,3 +1,4 @@
+import { stationToolPhrase } from '@kontourai/station-contracts/station-tool-phrases';
 import {
   registerAppResource,
   registerAppTool,
@@ -111,10 +112,14 @@ function withToolSideRefusal<
 function stationControlToolMetadata(name: string) {
   const group = stationToolFamily(name) ?? 'Station';
   const policy = stationControlToolPolicy(name);
+  const title =
+    name === 'html_preview' || name === 'html_render'
+      ? stationToolPhrase(name, 'pending')
+      : undefined;
   return {
-    title: name
-      .replaceAll('_', ' ')
-      .replace(/^./, (letter) => letter.toUpperCase()),
+    title:
+      title ??
+      name.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase()),
     _meta: { 'ai.kontour/tool-group': group },
     ...(policy
       ? { annotations: { readOnlyHint: policy.toolClass === 'read-only' } }

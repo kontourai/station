@@ -214,6 +214,18 @@
 
     "src-ui/src/components/chat/TaskProposalCard.tsx",
 
+    "src-ui/src/views/project-page/GitHubIssueImport.tsx",
+
+    "src-ui/src/views/project-page/IssueReference.tsx",
+
+    "src-ui/src/views/project-page/IssueSearches.tsx",
+
+    "src-ui/src/__tests__/ProjectTasksSection.test.tsx",
+
+    "src-ui/src/views/project-page/IssueRefinement.tsx",
+
+    "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
+
     "packages/contracts/src/task-graph.ts",
 
     "src-server/routes/orchestration/tasks.ts",
@@ -318,6 +330,10 @@
 
     "src-ui/src/components/TaskPlanProgress.tsx",
 
+    "src-ui/src/components/home/HomeWorkRow.tsx",
+
+    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx",
+
     "src-ui/src/components/room/RoomComposer.tsx",
 
     "src-ui/src/components/room/RoomConversation.tsx",
@@ -362,21 +378,11 @@
 
     "src-ui/src/components/home/first-run-start.tsx",
 
-    "src-ui/src/views/project-page/GitHubIssueImport.tsx",
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
 
-    "src-ui/src/views/project-page/IssueReference.tsx",
+    "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
 
-    "src-ui/src/views/project-page/IssueSearches.tsx",
-
-    "src-ui/src/__tests__/ProjectTasksSection.test.tsx",
-
-    "src-ui/src/views/project-page/IssueRefinement.tsx",
-
-    "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
-
-    "src-ui/src/components/home/HomeWorkRow.tsx",
-
-    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx"
+    "tests/station-conversation-handoff.spec.ts"
   ],
 
   "checks": [

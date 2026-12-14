@@ -78,6 +78,13 @@ confirmed answer. A same-key retry returns the same conversation with
 leaf to the returned conversation. Both Stations advertise the
 `conversationStationHandoff` capability; hosted deployments withdraw it.
 
+The sender checks the public handshake without sending the peer credential.
+A **409** with `conversation_handoff_predecessor_busy` means the source has
+unsettled work or changed during the destination check. Wait for the turn to
+finish, then retry with the same key. This refusal cannot resolve a previous
+unconfirmed import. The destination starts a new Session on the next turn.
+No running provider process, files or credentials move.
+
 ## Session Goals
 
 While the default-off **Session goals** Feature Preview is enabled,
@@ -1392,7 +1399,8 @@ Account-bound Devices cannot settle `/room/batches` or reach room attachments,
 memory, review or agent-request leaves in this slice; the discovery response
 does not advertise document writing for them. Member-started agent turns are
 not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation, not authorization. These are personal runtime routes;
+member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. These are personal runtime routes;
 local route and fixture-render evidence does not establish hosted or real
 two-person/device acceptance.
 
@@ -1727,6 +1735,18 @@ and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
 and retry the same message intent. The next writer continues the existing
 sequence. Clients supply no writer identity.
 
+Version 4 adds durable Project-wide writer fences. The optional
+[personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+requires separate operator enrollment on both Stations and Station Fleet.
+`GET /api/home-authority/project-rooms/status` returns the operator's local
+`slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
+null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+protocol. Clients continue using the normal room routes. An unconfirmed send
+can have committed on the source. Check status before retrying it and never
+repost it as a new message on another Station without checking history.
+The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+has separate approvals and never grants a writer.
+
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
 host execution permission and the selected Project execution root. Membership
@@ -1875,6 +1895,17 @@ while the starter may still start work in the same Project incarnation.
 The Task entry point owns access to the Task's actual answer and failure details.
 Earlier preview result text that differs from the link-only message stays in
 the private coordinator journal and is withheld from replay into Room history.
+
+## Review a Task audience before publishing
+
+`PUT /api/projects/:slug/shared-work/:taskId` accepts an optional `review`
+alongside the existing `project` and `task` identities. The operator must also
+be able to read Project administration for this form. Send the displayed
+`title`, `actorId`, active `viewers` (ID and revision, sorted by ID) and sorted
+`pendingInvitationIds` using the [SDK helper](sdk.md). The host refuses a stale
+review with the same 404 as an unavailable target. Review again before retrying.
+This adds no guest authority and leaves the original publication and revocation
+forms available. See [what gets shared](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Task deliverables and linked work chats
 
@@ -4119,6 +4150,14 @@ call [ConnectionService](../../src-server/services/connections/connection-servic
 Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
+
+For legacy provider clients, `POST /api/providers` requires an explicit
+`capabilities` array when creating an Ollama connection. Send `["llm"]` for
+a language model connection. An omitted array returns HTTP 400 with
+`persisted: false`. An explicit empty array saves a provider without model
+capability. For an existing record, an Agent bound to that provider reports
+whether the provider is turned off, has no saved capabilities, or has no
+language model capability.
 
 ### List All Connections
 

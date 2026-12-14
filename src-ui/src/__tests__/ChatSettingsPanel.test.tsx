@@ -145,33 +145,45 @@ describe('ChatSettingsPanel accessibility', () => {
     trigger.remove();
   });
 
-  test('offers event replay only when developer tools are on and a handler exists', () => {
-    deviceSettingsStore.set('developerToolsEnabled', false);
-    const onReplayConversation = vi.fn();
-    const hidden = render(
-      <ChatSettingsPanel
-        {...props()}
-        onReplayConversation={onReplayConversation}
-      />,
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Step through this chat' }),
-    ).toBeNull();
-    hidden.unmount();
+  test('replay controls load only for developer tools and can retry without closing settings', async () => {
+    const loadControls = vi.fn(() => {
+      throw new Error('Replay controls unavailable');
+    });
+    vi.doMock('../components/chat/ReplayCaptureControls', loadControls);
+    const panelProps = { ...props(), onReplayConversation: vi.fn() };
+    try {
+      deviceSettingsStore.set('developerToolsEnabled', false);
+      const hidden = render(<ChatSettingsPanel {...panelProps} />);
+      expect(
+        screen.queryByRole('button', { name: 'Step through this chat' }),
+      ).toBeNull();
+      expect(loadControls).not.toHaveBeenCalled();
+      hidden.unmount();
 
-    deviceSettingsStore.set('developerToolsEnabled', true);
-    const shown = render(
-      <ChatSettingsPanel
-        {...props()}
-        onReplayConversation={onReplayConversation}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Step through this chat' }),
-    );
-    expect(onReplayConversation).toHaveBeenCalledOnce();
-    shown.unmount();
-    deviceSettingsStore.reset('developerToolsEnabled');
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      const shown = render(<ChatSettingsPanel {...panelProps} />);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        "Couldn't load replay controls.",
+      );
+      expect(panelProps.onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+
+      vi.doUnmock('../components/chat/ReplayCaptureControls');
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(
+        await screen.findByRole('button', { name: 'Import replay file…' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Step through this chat' }),
+      );
+      expect(panelProps.onReplayConversation).toHaveBeenCalledOnce();
+      expect(panelProps.onClose).toHaveBeenCalledOnce();
+      shown.unmount();
+    } finally {
+      vi.doUnmock('../components/chat/ReplayCaptureControls');
+      deviceSettingsStore.reset('developerToolsEnabled');
+    }
   });
 
   test('dismisses from the non-tabbable overlay without exposing a backdrop button', () => {

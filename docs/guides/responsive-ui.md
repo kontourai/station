@@ -60,11 +60,19 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
-On a phone every `Dialog` is the shared bottom sheet (`responsive-sheet`): it
-rests on the bottom edge with no border under it and stops a little short of
-the top, so the screen underneath still shows. Its body reads at body size in
-the page's ink. A dialog that wants another phone shape owns it in its own
-sheet class.
+On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
+panel. Pane-host text prompts use that sheet. File rename and independent review
+use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
+Chat settings also stays centered with `modal-overlay` and its own compact
+panel. Both placements use shared visual-viewport containment and a scrollable
+body. If a file or pane-host prompt fails to load, its dialog
+offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
+the invoking control when it is still present.
+
+The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
+three. New Chat, New Project and the Session picker still use modal class
+families. Chat settings, text prompts and independent review use `Dialog`.
+Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.

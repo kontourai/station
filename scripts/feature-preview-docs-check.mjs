@@ -56,7 +56,22 @@ function propertyName(node) {
     : undefined;
 }
 
-function boundIds(root) {
+function recordPreviewLabel(previews, id, definition, checker, fail) {
+  const label = definition.properties.find(
+    (item) => item.name && propertyName(item.name) === 'label',
+  );
+  const type =
+    label && ts.isPropertyAssignment(label)
+      ? checker.getTypeAtLocation(label.initializer)
+      : undefined;
+  const name = type?.isStringLiteral() ? type.value : undefined;
+  const previous = previews.get(id);
+  if (previous !== undefined && name !== undefined && previous !== name)
+    fail(`has conflicting labels for '${id}'`);
+  previews.set(id, name ?? previous);
+}
+
+function boundPreviews(root) {
   const files = sourceFiles(join(root, 'src-server')).sort();
   const owner = resolve(root, registryPath);
   // Only server source participates in symbol resolution. This is a source
@@ -91,7 +106,7 @@ function boundIds(root) {
       ts.isMethodDeclaration(node) &&
       propertyName(node.name) === 'rememberConsumer',
   );
-  const ids = new Set();
+  const previews = new Map();
   for (const file of program.getSourceFiles()) {
     const location = (node) => {
       const { line, character } = file.getLineAndCharacterOfPosition(
@@ -162,7 +177,7 @@ function boundIds(root) {
             const id = unwrap(property.initializer).text;
             if (!previewId.test(id))
               fail(`id '${id}' must be stable kebab-case`);
-            ids.add(id);
+            recordPreviewLabel(previews, id, definition, checker, fail);
           }
         }
       }
@@ -170,10 +185,10 @@ function boundIds(root) {
     };
     visit(file);
   }
-  return ids;
+  return previews;
 }
 
-function documentedIds(root) {
+function documentedPreviews(root) {
   const markdown = readFileSync(join(root, settingsPath), 'utf8');
   const section = markdown.match(
     /^## Feature previews\s*\r?\n([\s\S]*?)(?=^#{1,2} |$(?![\s\S]))/m,
@@ -190,7 +205,7 @@ function documentedIds(root) {
       `${settingsPath}: missing four-column offered previews table (ID, Name, what it does, cost/risk)`,
     );
   }
-  const ids = new Set();
+  const previews = new Map();
   for (const line of lines.slice(header + 2)) {
     if (!line.trim().startsWith('|')) break;
     const cells = line
@@ -207,11 +222,11 @@ function documentedIds(root) {
     ) {
       throw new Error(`${settingsPath}: invalid offered preview row: ${line}`);
     }
-    if (ids.has(id))
+    if (previews.has(id))
       throw new Error(`${settingsPath}: duplicate preview row '${id}'`);
-    ids.add(id);
+    previews.set(id, cells[1].replaceAll('\\|', '|'));
   }
-  return ids;
+  return previews;
 }
 
 // Lifecycle records: one file per offered preview, so parallel promotion PRs
@@ -471,13 +486,28 @@ if (invokedDirectly(import.meta.url)) {
       const today = dayNumber(
         args.today ?? new Date().toISOString().slice(0, 10),
       );
-      const bound = boundIds(root);
-      const documented = documentedIds(root);
+      const names = boundPreviews(root);
+      const bound = new Set(names.keys());
+      const documented = documentedPreviews(root);
       const problems = [
         ...[...bound]
           .filter((id) => !documented.has(id))
           .map((id) => `Missing preview row '${id}' in ${settingsPath}`),
-        ...[...documented]
+        ...[...names].flatMap(([id, label]) => {
+          if (!documented.has(id)) return [];
+          if (label === undefined) {
+            console.warn(
+              `Warning: check the label for '${id}' manually in ${settingsPath} (not a resolved string literal).`,
+            );
+            return [];
+          }
+          return documented.get(id) === label
+            ? []
+            : [
+                `Stale preview name for '${id}' in ${settingsPath}: expected '${label}', found '${documented.get(id)}'`,
+              ];
+        }),
+        ...[...documented.keys()]
           .filter((id) => !bound.has(id))
           .map(
             (id) =>
