@@ -609,6 +609,10 @@ test('distinguishes same-agent requests and withdraws only the selected follow-u
       queryKey: ['guest-agent-incomplete'],
     });
   });
+  await waitFor(() => {
+    expect(held.nextElementSibling).toBe(other);
+    expect(withdraw).toHaveProperty('disabled', false);
+  });
   expect(screen.getByRole('group', { name: 'Follow-up · #1' })).toBe(other);
   for (const secret of [
     accepted.operationId,
