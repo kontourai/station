@@ -1,0 +1,19 @@
+{
+  "revision": "1e14e73b593f12142ab1b31646ba59f77280bfa7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the combined Accounts and sign-in caller, native dialog action, browser Open review link, Saving and Check again against the merged UI and focused tests. Android interaction requires separate verification.","inputs":["docs/user/settings.md","src-ui/src/components/StationPath.css","src-ui/src/components/StationPath.tsx","src-ui/src/components/conversation/LegacyConversationRecovery.tsx","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Feature previews reference. The Settings edit distinguishes the two sharing review actions and leaves the preview table, permissions and agent controls unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the Settings instructions and preview registry reference. The dialog and browser actions follow preview enablement. The project-sharing-setting ID, default and persistence rules are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked invitation and OIDC source coverage alongside the sharing caller and adapter tests. Verified browser activation, native dialog selection, bounded reconciliation and manual persistence checks against the merged implementation. The 138 focused tests include sharing, invitation and OIDC cases. No device or live provider qualification.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Traced the combined sign-in controls through account-sharing requests and confirmed that the native requester session and separate browser review still precede supervisor handoff. Caller tests cover pending settlement and account refresh in both directions.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked merged Settings review actions against the private sharing adapter and requester capture. Browser popup creation stays synchronous. Native review keeps the transaction in the host and uses the OS dialog path. Focused tests do not verify an installed app.","inputs":["docs/design/native-capabilities.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the combined review caller and requester broker boundaries. The renderer uses the transaction ID for native review, browser confirmation stays separate, and status rechecks grant no additional permission. Device and independent privacy review remain outstanding.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/__tests__/AccountSharingSection.test.tsx"]}
+  ]
+}
