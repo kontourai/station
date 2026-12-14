@@ -1,0 +1,17 @@
+{
+  "revision": "b5fca7797e722516c8c22c9b68a231f0ea0b539e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dock, board and attached-session ownership, composer chip, theming and frontend guidance after moving the Autopilot control out of the Settings grant form. ConversationBody changes only its import. The same API base, orchestration thread and active conversation reach the same preview and host-authority checks. No routing, layout, style or public API change. Checked the component declarations and focused Autopilot tests.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the dock, board and attached-session ownership, composer chip, theming and frontend guidance after moving the Autopilot control out of the Settings grant form. ConversationBody changes only its import. The same API base, orchestration thread and active conversation reach the same preview and host-authority checks. No routing, layout, style or public API change. Checked the component declarations and focused Autopilot tests.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the dock, board and attached-session ownership, composer chip, theming and frontend guidance after moving the Autopilot control out of the Settings grant form. ConversationBody changes only its import. The same API base, orchestration thread and active conversation reach the same preview and host-authority checks. No routing, layout, style or public API change. Checked the component declarations and focused Autopilot tests.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the dock, board and attached-session ownership, composer chip, theming and frontend guidance after moving the Autopilot control out of the Settings grant form. ConversationBody changes only its import. The same API base, orchestration thread and active conversation reach the same preview and host-authority checks. No routing, layout, style or public API change. Checked the component declarations and focused Autopilot tests.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the dock, board and attached-session ownership, composer chip, theming and frontend guidance after moving the Autopilot control out of the Settings grant form. ConversationBody changes only its import. The same API base, orchestration thread and active conversation reach the same preview and host-authority checks. No routing, layout, style or public API change. Checked the component declarations and focused Autopilot tests.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked tool-policy delivery against the draft section and composer tests. The import now points to the chat control module. The new-session and host-route conditions, preview check, duration selection and managed ceiling still govern the same UI. The Owner status and all-chat grant form stay in Settings. No policy delivery or enforcement changed.","inputs":["src-ui/src/components/badges/ComposerModeSheet.tsx"]}
+  ]
+}
