@@ -1,0 +1,7 @@
+{
+  "revision": "64923d82e824d82e8be9b0800ad5ff23a171ea26",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Chats controls, ChatRowFacts and the optional inventory indicators. The saved choices and default-off behavior are unchanged. The module now loads only for enabled, eligible rows. Focused Inbox row tests exercise local live tab counts and exclusion of remote and opted-out rows.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/inbox-row/ChatRowCorners.tsx"]}
+  ]
+}

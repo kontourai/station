@@ -1003,6 +1003,15 @@ function retryableAdapterRefusalCode(error: unknown): string | undefined {
   return LEGACY_ADAPTER_REFUSAL_CODES.has(error.code) ? error.code : undefined;
 }
 
+class IdleRestartPendingError extends ProviderRefusalError {
+  constructor() {
+    super(
+      'Station is restarting for an update. Try again after it reconnects.',
+      'busy',
+    );
+  }
+}
+
 /** A repeated start may attach only when it cannot change session behavior. */
 export class SessionReattachConflictError extends ProviderRefusalError {
   readonly code = SESSION_REATTACH_CONFLICT_CODE;
@@ -1068,12 +1077,25 @@ class EngineParkedDuringDispatchError extends Error {
 const IDLE_SESSION_PARK_AFTER_MS = 30 * 60_000;
 /** #2540: how often idle sessions are checked for parking. */
 const IDLE_SESSION_SWEEP_MS = 5 * 60_000;
+/** Keep quick switches warm, and give even a burst of chats time for a reply. */
+const WARM_PERSONAL_CHATS = 4;
+const PERSONAL_CHAT_GRACE_MS = 2 * 60_000;
 /**
  * How long a park waits, holding the session's lifecycle lock, for the
  * stopped engine's own exit to arrive and be absorbed. Adapters publish it
  * from `stopSession` itself, so this bounds only the event-stream hop.
  */
 const PARKED_EXIT_WAIT_MS = 10_000;
+
+/** An early park needs a positive account of work that survives a turn. */
+function reportsAllEngineWork(adapter: ProviderAdapterShape): boolean {
+  return (
+    adapter.metadata.openEngineWork === 'complete' &&
+    !!adapter.hasOpenEngineWork &&
+    !!adapter.earlyParkRefusal
+  );
+}
+
 /** #2312: most discarded ids the late-event gate remembers at once. */
 const DISCARDED_DRAFT_GATE_MAX = 256;
 /** Bound observation retries while yielding to room-worker authorization. */
@@ -1288,7 +1310,8 @@ interface OrchestrationServiceOptions {
    * #2540: an `idle` session whose engine has been unused this long is
    * parked — its engine process stops, the session stays dormant and
    * restarts in place on its next turn. `0` disables parking. Default
-   * {@link IDLE_SESSION_PARK_AFTER_MS}.
+   * {@link IDLE_SESSION_PARK_AFTER_MS}. An explicit threshold also opts out
+   * of the default warm chat limit.
    */
   idleSessionParkAfterMs?: number;
   /**
@@ -3304,6 +3327,8 @@ export class OrchestrationService {
    * its conversation is here.
    */
   private readonly startsUnderway = new Map<string, number>();
+  private idleRestart?: symbol;
+  private recoveryDispatches = 0;
   /** #2312: see `rememberDiscardedConversation`. */
   private readonly discardedConversations = new Set<string>();
   /** #2312 verifier M2: see `awaitDiscardedEngineExit`. */
@@ -4856,7 +4881,20 @@ export class OrchestrationService {
   }
 
   private createRecoveryDispatchAdapter(): RecoveryDispatchAdapter {
-    return this.credentialProfileRecovery.createDispatchAdapter();
+    const adapter = this.credentialProfileRecovery.createDispatchAdapter();
+    return {
+      ...adapter,
+      dispatch: async (input) => {
+        // A profile restart can send directly to its replacement engine.
+        if (this.idleRestart) return { kind: 'rejected' };
+        this.recoveryDispatches += 1;
+        try {
+          return await adapter.dispatch(input);
+        } finally {
+          this.recoveryDispatches -= 1;
+        }
+      },
+    };
   }
 
   private quarantineCredentialProfileRecoverySession(
@@ -9727,6 +9765,7 @@ export class OrchestrationService {
           session: this.sessionReadModel.get(threadId),
         }),
         claimStart: (threadId) => {
+          if (this.idleRestart) throw new IdleRestartPendingError();
           if (this.startingSessionThreads.has(threadId)) return false;
           this.startingSessionThreads.add(threadId);
           return true;
@@ -9794,6 +9833,7 @@ export class OrchestrationService {
       },
       launchPolicy: {
         assertStartAllowed: async (input, context, internal) => {
+          if (this.idleRestart) throw new IdleRestartPendingError();
           if (
             this.options.requireTenantExecutionContext?.() &&
             !context.tenantExecutionContext
@@ -10791,6 +10831,7 @@ export class OrchestrationService {
       },
       publicSession: publicProviderSession,
       isRejectedError: (error) =>
+        error instanceof IdleRestartPendingError ||
         error instanceof WorktreeUnavailableError ||
         error instanceof ModelLaunchPlanUnavailableError ||
         // The adapter settled the start itself: the engine refused it and
@@ -11009,6 +11050,7 @@ export class OrchestrationService {
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
   ): boolean {
+    if (this.idleRestart) throw new IdleRestartPendingError();
     const delegationLaunch = this.activeDelegationGrants.get(threadId);
     if (delegationLaunch && !delegationLaunch.current()) {
       throw new SendTurnRefusedError(
@@ -11415,7 +11457,7 @@ export class OrchestrationService {
       );
     }
 
-    if (command.type === 'sendTurn')
+    if (command.type === 'sendTurn' && !this.idleRestart)
       this.options.eventStore?.restoreArchivedConversation(commandThreadId);
 
     if (
@@ -14440,6 +14482,7 @@ export class OrchestrationService {
       const failedReceipt = {
         ...receipt,
         status:
+          error instanceof IdleRestartPendingError ||
           error instanceof ModelLaunchPlanUnavailableError ||
           error instanceof SendTurnRefusedError ||
           error instanceof SessionReattachConflictError ||
@@ -15420,6 +15463,7 @@ export class OrchestrationService {
     preparationSignal?: AbortSignal,
   ): Promise<T> {
     this.assertActivationAccess(threadId);
+    if (this.idleRestart) throw new IdleRestartPendingError();
     if (ownershipInput)
       this.options.eventStore?.reserveOwnershipStart(
         threadId,
@@ -19349,6 +19393,35 @@ export class OrchestrationService {
     });
   }
 
+  /**
+   * Check and close admission in one synchronous step on this generation.
+   * A provider start or dispatch may still be preparing before it has a turn
+   * boundary. A zero count without a reservation means to check again.
+   */
+  reserveIdleRestart(): { turns: number } | { release: () => void } {
+    const turns = this.listActiveTurnThreadIds().length;
+    if (
+      turns ||
+      this.idleRestart ||
+      this.startingSessionThreads.size ||
+      this.recoveryDispatches ||
+      this.startsUnderway.size ||
+      this.sendTurnsInDispatch.size ||
+      this.materializingSessions.size ||
+      [...this.sessionAdapters.keys()].some((id) =>
+        this.hasBackgroundEngineWork(id),
+      )
+    )
+      return { turns };
+    const owner = Symbol();
+    this.idleRestart = owner;
+    return {
+      release: () => {
+        if (this.idleRestart === owner) this.idleRestart = undefined;
+      },
+    };
+  }
+
   /** Read-only quiescence seam for derived projections that must not race a turn. */
   hasActiveTurn(threadId: string): boolean {
     return this.sessionExecutionCoordinator.hasActiveTurn(threadId);
@@ -20010,6 +20083,7 @@ export class OrchestrationService {
   /**
    * #2540: park every `idle` session whose engine has been unused for
    * `idleSessionParkAfterMs` or whose working set exceeds the recycle threshold.
+   * With default timing, also trim excess idle personal chats.
    * Parking stops the engine process and leaves
    * the session dormant — its next turn restarts it in place from its resume
    * cursor — so an unused conversation holds no process, and a used one never
@@ -20022,15 +20096,28 @@ export class OrchestrationService {
     if (parkAfterMs <= 0) return [];
     const recycleBytes = idleEngineRecycleBytes();
     const parked: string[] = [];
+    const trimChats =
+      this.options.idleSessionParkAfterMs === undefined &&
+      this.sessionAdapters.size > WARM_PERSONAL_CHATS;
+    const chats: Array<{
+      threadId: string;
+      adapter: ProviderAdapterShape;
+      activity: number;
+    }> = [];
     for (const [threadId, adapter] of [...this.sessionAdapters]) {
       try {
         const aged = this.isParkableIdleSession(threadId, now, parkAfterMs);
-        if (
-          !aged &&
-          (!this.isParkableIdleSession(threadId, now, 0) ||
-            ((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes)
-        )
-          continue;
+        if (!aged) {
+          if (!this.isParkableIdleSession(threadId, now, 0)) continue;
+          if (((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes) {
+            if (trimChats) {
+              const activity = this.warmChatActivity(threadId, adapter);
+              if (activity !== undefined)
+                chats.push({ threadId, adapter, activity });
+            }
+            continue;
+          }
+        }
         if (
           await this.parkIdleSession(
             threadId,
@@ -20047,7 +20134,93 @@ export class OrchestrationService {
         });
       }
     }
+
+    // Rank only idle, resumable chats. A running turn or an engine we
+    // cannot safely release must not displace a warm one. Recheck the
+    // snapshot under each Session's lock as earlier stops can take time.
+    chats.sort((a, b) => a.activity - b.activity);
+    for (const { threadId, adapter, activity } of chats.slice(
+      0,
+      -WARM_PERSONAL_CHATS,
+    )) {
+      if (now - activity < PERSONAL_CHAT_GRACE_MS) break;
+      try {
+        if (
+          await this.parkIdleSession(
+            threadId,
+            adapter,
+            now,
+            PERSONAL_CHAT_GRACE_MS,
+            () => this.warmChatActivity(threadId, adapter) !== activity,
+          )
+        )
+          parked.push(threadId);
+      } catch (error) {
+        if (error instanceof SessionLifecycleClaimRefusedError) continue;
+        this.options.logger.warn('Idle chat was not parked', {
+          threadId,
+          error: errorMessage(error),
+        });
+      }
+    }
     return parked;
+  }
+
+  /** Additional requirements for releasing a personal chat before idle expiry. */
+  private warmChatActivity(
+    threadId: string,
+    adapter: ProviderAdapterShape,
+  ): number | undefined {
+    const store = this.options.eventStore;
+    const session = this.sessionReadModel.get(threadId);
+    if (
+      !store ||
+      this.eventConsumptionStopped ||
+      this.options.requireTenantExecutionContext?.() ||
+      this.sessionAuthz.tenantContextFor(threadId) ||
+      adapter.provider !== 'claude' ||
+      session?.provider !== adapter.provider ||
+      session.status !== 'ready' ||
+      session.persistSession !== true ||
+      session.ephemeral ||
+      this.startsUnderway.has(threadId) ||
+      this.sendTurnsInDispatch.has(threadId) ||
+      !this.isAdapterCurrent(adapter)
+    )
+      return undefined;
+    if (
+      !reportsAllEngineWork(adapter) ||
+      adapter.earlyParkRefusal?.(threadId) !== undefined ||
+      !adapter.nativeSessionIdentity ||
+      !providerNativeSessionIdentity(adapter, session.resumeCursor)
+    )
+      return undefined;
+
+    const { delegatedChild, taskBound } = this.sessionDispatchFacts(threadId);
+    if (
+      delegatedChild ||
+      taskBound ||
+      store.latestSentTurnDispatchOrigin(threadId) !== 'interactive' ||
+      this.conversationActivity?.readForThread(threadId)?.runningChildWork
+        ?.followUpPending
+    )
+      return undefined;
+    const conversationId =
+      store.conversationForSession(threadId)?.conversationId;
+    if (
+      !conversationId ||
+      store.threadInboxStore().hasWaitingFollowUp(conversationId)
+    )
+      return undefined;
+    return this.lastSessionActivity(session);
+  }
+
+  private lastSessionActivity(session: ProviderSession): number {
+    return Math.max(
+      Date.parse(session.updatedAt),
+      this.lastEngineActivityAt.get(session.threadId) ??
+        Number.NEGATIVE_INFINITY,
+    );
   }
 
   /** Records an adapter event's time as its engine's latest activity. */
@@ -20078,9 +20251,14 @@ export class OrchestrationService {
       this.parkingThreads.has(threadId) ||
       this.quarantinedThreads.has(threadId) ||
       this.isPeerDelegationActivityRecord(threadId) ||
-      this.sessionExecutionCoordinator.hasActiveTurn(threadId) ||
-      this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId)
+      this.sessionExecutionCoordinator.hasActiveTurn(threadId)
     )
+      return true;
+    return this.hasBackgroundEngineWork(threadId);
+  }
+
+  private hasBackgroundEngineWork(threadId: string): boolean {
+    if (this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId))
       return true;
     const children = this.childWork.read(
       threadId,
@@ -20122,10 +20300,7 @@ export class OrchestrationService {
     const session = this.sessionReadModel.get(threadId);
     if (!session || session.status === 'closed' || session.status === 'dead')
       return false;
-    const lastActivity = Math.max(
-      Date.parse(session.updatedAt),
-      this.lastEngineActivityAt.get(threadId) ?? Number.NEGATIVE_INFINITY,
-    );
+    const lastActivity = this.lastSessionActivity(session);
     if (!Number.isFinite(lastActivity) || now - lastActivity < parkAfterMs)
       return false;
     // Only an engine that can pick the conversation back up is parked: the
@@ -20193,15 +20368,7 @@ export class OrchestrationService {
   ): Promise<boolean> {
     const adapter = this.sessionAdapters.get(threadId);
     if (!adapter || this.eventConsumptionStopped) return false;
-    // Seconds after a turn, only an engine that accounts for everything it
-    // still holds can be told apart from one serving a quiet background
-    // process. Its refusal reaches no other park.
-    if (
-      adapter.metadata.openEngineWork !== 'complete' ||
-      !adapter.hasOpenEngineWork ||
-      !adapter.earlyParkRefusal
-    )
-      return false;
+    if (!reportsAllEngineWork(adapter)) return false;
     const refusedEarly = () => {
       const reason = adapter.earlyParkRefusal?.(threadId);
       if (reason !== undefined)
@@ -20230,7 +20397,7 @@ export class OrchestrationService {
     adapter: ProviderAdapterShape,
     now: number,
     parkAfterMs: number,
-    /** The finished-session park's own refusal, re-read under the lock. */
+    /** Additional refusals for parking early, re-read under the lock. */
     refusedEarly?: () => boolean,
     /**
      * `resumable: false` retires an engine whose Session a successor

@@ -2408,6 +2408,94 @@ const sealIntent = {
   targetHomeRef: 'target-home',
 };
 
+it('fences Task memory and learning at source closure while other Tasks stay writable', async () => {
+  const path = databasePath();
+  const events = new EventStore(path);
+  const source = history(path);
+  const writer = {
+    projectId: scope.projectId,
+    taskId: scope.taskId,
+    taskCreatedAt: '2026-10-20T00:00:00.000Z',
+    author: { kind: 'person' as const, principalId: 'operator' },
+    beforeCommit: () => true,
+  };
+  const summary = { ...writer, text: 'First', baseRevision: 0 };
+  const candidate = {
+    ...writer,
+    kind: 'decision' as const,
+    key: 'design',
+    version: 1,
+    principalId: 'operator',
+  };
+  try {
+    const memory = events.taskMemoryStore();
+    expect(memory.updateSummary(summary).kind).toBe('updated');
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'decision', key: 'design', text: 'Keep history' },
+      }).kind,
+    ).toBe('recorded');
+    await source.open({ grant: grant('discover') });
+    expect(
+      (
+        await source.sealSource({
+          grant: grant('home-transfer'),
+          ...sealIntent,
+        })
+      ).kind,
+    ).toBe('sealed');
+    expect(
+      memory.updateSummary({ ...writer, text: 'Late', baseRevision: 1 }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'question', key: 'next', text: 'What now?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeAutomationQuestion({
+        ...writer,
+        key: 'automation-step-1',
+        mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+        write: { text: 'Continue?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.dismissLearningCandidate(candidate)).toEqual({
+      kind: 'stale',
+    });
+    expect(
+      memory.claimLearningPromotion({
+        ...candidate,
+        rootId: 'root',
+        adapterId: 'local',
+        storeRoot: 'knowledge',
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.readSummary(writer)?.text).toBe('First');
+    expect(memory.listRecords(writer)).toHaveLength(1);
+    expect(memory.listLearningDismissals(writer)).toEqual([]);
+    expect(memory.listLearningPromotions(writer)).toEqual([]);
+    expect(
+      memory.updateSummary({ ...summary, taskId: 'another-task' }).kind,
+    ).toBe('updated');
+  } finally {
+    await source.close();
+    await events.close();
+  }
+  const restarted = new EventStore(path);
+  try {
+    expect(
+      restarted
+        .taskMemoryStore()
+        .updateSummary({ ...writer, baseRevision: 1, text: 'After restart' }),
+    ).toEqual({ kind: 'stale' });
+  } finally {
+    await restarted.close();
+  }
+});
+
 it('source seal fences already-running history and document workers and survives restart', async () => {
   const path = databasePath();
   const source = history(path);

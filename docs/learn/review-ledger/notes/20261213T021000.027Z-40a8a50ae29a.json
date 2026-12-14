@@ -1,0 +1,7 @@
+{
+  "revision": "0dd1dee51075ec4b79774476dd00b84dee30f0e8",
+
+  "notes": [
+    {"path":"docs/reference/station-weight.md","note":"Checked the Node prerequisite against the launcher's npx invocation and the benchmark PATH built from process.execPath. Reproduced exit 127 with standalone Node and verified launch with npx alongside it. The workflow disables pnpm runtime detection, checks npx before installing dependencies and keeps the same measurement, privacy and budget rules.","inputs":["docs/reference/station-weight.md",".github/workflows/station-weight.yml","scripts/__tests__/station-weight-report.test.ts"]}
+  ]
+}

@@ -107,6 +107,10 @@
       "section": "Start Here"
     },
     {
+      "source": "docs/user/whats-new.md",
+      "section": "Start Here"
+    },
+    {
       "source": "docs/user/concepts.md",
       "section": "Understand Station"
     },

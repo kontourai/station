@@ -187,7 +187,9 @@ import {
   getApprovalClaims,
   OPEN_APPROVAL_QUEUE_EVENT,
 } from '../components/status/approvalReveal';
+import { activeChatsStore } from '../contexts/active-chats-store';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
+import { handleRequestResolvedEvent } from '../hooks/orchestration/approvalHandlers';
 import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import type { ChatSession } from '../types';
 
@@ -314,6 +316,55 @@ test('an armed check-back waits in Working details until the live turn ends', as
 });
 
 describe('ChatDockBody composer status pill', () => {
+  test('after Codex closes a call the composer targets only the remaining request, then clears', async () => {
+    const threadId = 'pill-codex';
+    activeChatsStore.initChat(threadId);
+    try {
+      activeChatsStore.updateChat(threadId, {
+        pendingApprovals: ['activity', 'other'],
+        pendingApprovalTurnIds: { activity: 'turn' },
+      });
+      const session = () =>
+        buildSession({
+          id: threadId,
+          pendingApprovals:
+            activeChatsStore.getSnapshot()[threadId].pendingApprovals,
+        });
+      const dock = renderDock(session());
+      const cancel = (requestId: string) => {
+        handleRequestResolvedEvent({
+          provider: 'codex',
+          threadId,
+          createdAt: '2026-12-10T00:00:00.000Z',
+          method: 'request.resolved',
+          requestId,
+          status: 'cancelled',
+          response: { reason: 'closed-by-engine' },
+        });
+        dock.update(session());
+      };
+      await waitFor(() =>
+        expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
+      );
+      cancel('activity');
+      revealRequest.mockClear();
+      revealRequest.mockResolvedValueOnce(true);
+      fireEvent.click(pill()!);
+      expect(revealRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: 'other' }),
+      );
+      cancel('other');
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-chat-status-pill="approval"]'),
+        ).toBeNull(),
+      );
+      expect(getApprovalClaims().has(threadId)).toBe(false);
+    } finally {
+      activeChatsStore.removeChat(threadId);
+    }
+  });
+
   test('a pending approval is the pill, and no inline approval row repeats it', async () => {
     renderDock(
       buildSession({
