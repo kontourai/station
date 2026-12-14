@@ -211,7 +211,7 @@ function relevantChatStateFieldsEqual(
  * title, and for an orchestration chat a low-content title reads as untitled
  * so the server's title can take its place.
  */
-export function deriveSessionTitle(
+function deriveSessionTitle(
   chatState: Pick<ChatUIState, 'title' | 'orchestrationSessionStarted'>,
   conversationMeta: { title?: string } | undefined,
   messages: readonly { role?: string; content?: unknown }[],

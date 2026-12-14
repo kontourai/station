@@ -1403,6 +1403,40 @@ function parseUserInputDescriptorFields(
   };
 }
 
+function readBasisAttachment(row: Record<string, SQLOutputValue>) {
+  const {
+    attachment_key: index,
+    attachment_name: name,
+    attachment_kind: kind,
+    attachment_mime: mediaType,
+    attachment_size: size,
+  } = row;
+  if (
+    typeof index !== 'number' ||
+    !Number.isSafeInteger(index) ||
+    index < 0 ||
+    index >= CHAT_ATTACHMENT_MAX_COUNT ||
+    row.attachment_type !== 'object' ||
+    typeof kind !== 'string' ||
+    typeof name !== 'string' ||
+    typeof mediaType !== 'string' ||
+    typeof size !== 'number' ||
+    !Number.isSafeInteger(size) ||
+    size < 0
+  )
+    return null;
+  if (
+    validatePersistedChatAttachmentDescriptor({
+      kind: kind as PersistedChatAttachment['kind'],
+      name,
+      mimeType: mediaType as PersistedChatAttachment['mimeType'],
+      size,
+    })
+  )
+    return null;
+  return { name, mediaType, size };
+}
+
 /** The descriptor query never materializes a window aggregate just to count. */
 function measuredBasisDescriptorBytes(
   rows: readonly Record<string, unknown>[],
@@ -10127,42 +10161,12 @@ export class EventStore {
         events.set(row.id, event);
       }
       if (event.input && row.attachment_key !== null) {
-        if (
-          typeof row.attachment_key !== 'number' ||
-          !Number.isSafeInteger(row.attachment_key) ||
-          row.attachment_key < 0 ||
-          row.attachment_key >= CHAT_ATTACHMENT_MAX_COUNT ||
-          event.input.attachments.length >= CHAT_ATTACHMENT_MAX_COUNT ||
-          row.attachment_type !== 'object' ||
-          typeof row.attachment_kind !== 'string' ||
-          typeof row.attachment_name !== 'string' ||
-          typeof row.attachment_mime !== 'string' ||
-          typeof row.attachment_size !== 'number' ||
-          !Number.isSafeInteger(row.attachment_size) ||
-          row.attachment_size < 0
-        )
+        const { attachments } = event.input;
+        if (attachments.length >= CHAT_ATTACHMENT_MAX_COUNT)
           return { status: 'corrupt' };
-        if (
-          validatePersistedChatAttachmentDescriptor({
-            kind: row.attachment_kind as PersistedChatAttachment['kind'],
-            name: row.attachment_name,
-            mimeType:
-              row.attachment_mime as PersistedChatAttachment['mimeType'],
-            size: row.attachment_size,
-          })
-        )
-          return { status: 'corrupt' };
-        (
-          event.input.attachments as Array<{
-            name: string;
-            mediaType: string;
-            size: number;
-          }>
-        ).push({
-          name: row.attachment_name,
-          mediaType: row.attachment_mime,
-          size: row.attachment_size,
-        });
+        const attachment = readBasisAttachment(row);
+        if (!attachment) return { status: 'corrupt' };
+        event.input.attachments = [...attachments, attachment];
       }
     }
     for (const event of events.values())

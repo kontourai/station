@@ -175,7 +175,7 @@ export interface PluginLayoutOwner {
 }
 
 /** The sole authority predicate for mounting and isolated byte transfer. */
-export function authorizesPluginLayout(
+function authorizesPluginLayout(
   owner: PluginLayoutOwner,
   generation: number,
   contribution: LayoutCatalogContribution | undefined,

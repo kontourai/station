@@ -79,10 +79,6 @@ let onDemandModules: Promise<void> | null = null;
 /** Keep the optional voice chunk behind one loader for app and plugin callers. */
 export const loadStationVoiceSdk = () => import('@kontourai/station-sdk/voice');
 
-/** Keep the React-free SDK client out of the entry chunk until a plugin needs it. */
-export const loadStationSdkClient = () =>
-  import('@kontourai/station-sdk/client');
-
 /**
  * Resolve the shared modules first paint does not need (the SDK barrel and
  * `UserDetailModal`, plus the Agent SDK, SDK client, voice SDK, `zod`, `dompurify`) into
@@ -96,7 +92,7 @@ export function ensurePluginSharedRuntimeReady(): Promise<void> {
         import('@kontourai/station-sdk'),
         import('../components/modals/UserDetailModal'),
         import('@kontourai/station-sdk/agent'),
-        loadStationSdkClient(),
+        import('@kontourai/station-sdk/client'),
         loadStationVoiceSdk(),
         import('zod/v3'),
         import('dompurify'),

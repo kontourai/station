@@ -80,6 +80,15 @@ export function resolveAuthoritativeLoadedAgent(
     : undefined;
 }
 
+function createdAgentSlug(data: unknown, fallback: string) {
+  return data &&
+    typeof data === 'object' &&
+    'slug' in data &&
+    typeof data.slug === 'string'
+    ? data.slug
+    : fallback;
+}
+
 /**
  * One route table for the row's single fixing verb, shared by the list, the
  * copy picker and anything else that offers the repair — the label and the
@@ -691,39 +700,14 @@ export function useAgentsViewModel({
         ...form,
         name: form.name.trim(),
       });
-      if (isCreating) {
-        const payload = buildAgentPayload(savedSnapshot, { isCreating: true });
-        // Select the slug the SERVER assigned, not the one typed into the
-        // form: the create response carries the persisted identity, and the
-        // mutation has already invalidated the agents query — so the list
-        // gains the row and this selects it, with no reload.
-        const { data } = await createAgent(payload);
-        const createdSlug =
-          data &&
-          typeof data === 'object' &&
-          'slug' in data &&
-          typeof data.slug === 'string'
-            ? data.slug
-            : form.slug;
-        // The write landed and the list gains the row either way; only a
-        // reader still on the create form is taken to the new Agent.
-        if (!stillOnSavedRecord()) return;
-        setSavedForm(savedSnapshot);
-        setIsCreating(false);
-        // §4: the editor opens on the new agent with one line saying so.
-
-        // NOT `urlSelect(createdSlug)` here. `useUnsavedGuard` has a live
-        // navigation guard registered for as long as the form reads dirty,
-        // and it is still dirty in THIS tick — `setSavedForm` has not
-        // rendered yet. `navigationStore.navigate` sees a guard, hands the
-        // navigation to the discard prompt, and returns: the write landed,
-        // the row appeared, and the app sat on `/agents/new` with the create
-        // form already torn down — a blank pane after a successful create.
-        // Caught live; the unit test could not see it because it does not
-        // mount the guard. The effect below navigates on the first render
-        // where the form is clean, so the guard has nothing to intercept.
-        setPendingCreatedSlug(createdSlug);
-      }
+      const payload = buildAgentPayload(savedSnapshot, { isCreating: true });
+      const { data } = await createAgent(payload);
+      if (!stillOnSavedRecord()) return;
+      setSavedForm(savedSnapshot);
+      setIsCreating(false);
+      // The navigation guard still sees a dirty form until the next render.
+      // Let the effect select the server-assigned slug once the form is clean.
+      setPendingCreatedSlug(createdAgentSlug(data, form.slug));
     } catch (err: unknown) {
       if (stillOnSavedRecord()) setActionError(agentSaveErrorMessage(err));
     } finally {

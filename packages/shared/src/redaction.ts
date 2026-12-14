@@ -257,6 +257,22 @@ export function redactJsonSecretFields(text: string): string {
   return jsonRedacted + text.slice(offset);
 }
 
+// Keep quoted examples opaque. For an ordinary value, leave the next
+// separator visible so an adjacent credential can still be recognized.
+function resumeAfterPublicField(
+  text: string,
+  start: number,
+  separator: string,
+  values: RegExp,
+) {
+  const next = text[start];
+  if (next === '"' || next === "'") {
+    values.lastIndex = start;
+    return values.test(text) ? values.lastIndex : start;
+  }
+  return /[:\s]$/.test(separator) ? start - 1 : start;
+}
+
 function redactContextualFields(text: string): string {
   const jsonRedacted = redactJsonSecretFields(text);
 
@@ -274,7 +290,7 @@ function redactContextualFields(text: string): string {
     match !== null;
     match = keys.exec(jsonRedacted)
   ) {
-    const [, boundary, double, single, plain, separator] = match;
+    const [prefix, , double, single, plain, separator] = match;
     // JSON fields already masked above can be followed by a comma and
     // another property, which the unquoted command-line grammar would eat.
     if (double && separator.includes(':')) {
@@ -288,23 +304,21 @@ function redactContextualFields(text: string): string {
       secretKeys.set(key, secret);
     }
     if (!secret) {
-      // A harmless unquoted value must not shield later credential keys.
-      // Keep quoted values opaque, as they may contain ordinary example text.
-      const next = jsonRedacted[keys.lastIndex];
-      if (next === '"' || next === "'") {
-        values.lastIndex = keys.lastIndex;
-        const value = values.exec(jsonRedacted);
-        if (value) keys.lastIndex = values.lastIndex;
-      } else if (/[:\s]$/.test(separator)) keys.lastIndex -= 1;
+      keys.lastIndex = resumeAfterPublicField(
+        jsonRedacted,
+        keys.lastIndex,
+        separator,
+        values,
+      );
       continue;
     }
     values.lastIndex = keys.lastIndex;
     const value = values.exec(jsonRedacted);
     if (!value) continue;
-    const rendered = double ? `"${double}"` : single ? `'${single}'` : plain;
     output +=
       jsonRedacted.slice(copied, match.index) +
-      `${boundary}${rendered}${separator}${redactContextValue(value[0])}`;
+      prefix +
+      redactContextValue(value[0]);
     copied = values.lastIndex;
     keys.lastIndex = copied;
   }

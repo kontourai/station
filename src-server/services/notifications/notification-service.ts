@@ -2265,6 +2265,22 @@ function migrateLegacyNotificationDocument(
   );
 }
 
+function hasValidDeliveryFields(value: Record<string, unknown>) {
+  return (
+    isNotificationPriority(value.priority) &&
+    isNotificationStatus(value.status) &&
+    isTimestampOrNull(value.scheduledAt) &&
+    isTimestampOrNull(value.deliveredAt) &&
+    (!Object.hasOwn(value, 'ttl') || isPositiveOrZeroInteger(value.ttl)) &&
+    (!Object.hasOwn(value, 'actions') ||
+      isNotificationActions(value.actions)) &&
+    isPositiveInteger(value.revision) &&
+    (!Object.hasOwn(value, 'actionLease') ||
+      isActionLease(value.actionLease, value.revision)) &&
+    hasConsistentNotificationState(value)
+  );
+}
+
 function assertStoredNotification(
   value: unknown,
 ): asserts value is StoredNotification {
@@ -2279,20 +2295,10 @@ function assertStoredNotification(
     !isCanonicalText(value.category) ||
     !isCanonicalText(value.title) ||
     (Object.hasOwn(value, 'body') && !isCanonicalOptionalText(value.body)) ||
-    !isNotificationPriority(value.priority) ||
-    !isNotificationStatus(value.status) ||
-    !isTimestampOrNull(value.scheduledAt) ||
-    !isTimestampOrNull(value.deliveredAt) ||
-    (Object.hasOwn(value, 'ttl') && !isPositiveOrZeroInteger(value.ttl)) ||
-    (Object.hasOwn(value, 'actions') &&
-      !isNotificationActions(value.actions)) ||
     !isJsonRecord(value.metadata) ||
     !isCanonicalTimestamp(value.createdAt) ||
     !isCanonicalTimestamp(value.updatedAt) ||
-    !isPositiveInteger(value.revision) ||
-    (Object.hasOwn(value, 'actionLease') &&
-      !isActionLease(value.actionLease, value.revision)) ||
-    !hasConsistentNotificationState(value)
+    !hasValidDeliveryFields(value)
   ) {
     throw new NotificationStoreValidationError();
   }
