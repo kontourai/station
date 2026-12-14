@@ -31,6 +31,7 @@ import {
   type WorkRow,
   type WorkView,
 } from './work-follow-up-model';
+import { lastWorkGroup, rememberWorkGroup } from './work-group-history';
 import './WorkFollowUp.css';
 
 const views: Record<WorkView, string> = {
@@ -46,25 +47,14 @@ const tones = {
   watching: 'active',
   done: 'positive',
 } as const;
-function initialGroup(key: string | null, fallback: WorkGrouping) {
-  try {
-    const saved = key && localStorage.getItem(key);
-    if (saved && Object.hasOwn(groupings, saved)) return saved as WorkGrouping;
-  } catch {
-    /* Device storage is optional. */
-  }
-  return fallback;
-}
 export default function WorkFollowUp({ slug, task }: WorkScope) {
   const id = useId();
   const scope = useHostRequestAuthorityScope();
   const { namespace } = useAuthorityPersistence();
-  const preference =
-    namespace && !task
-      ? `station.work-group.${JSON.stringify([namespace, slug ?? null])}`
-      : null;
-  const [group, setGroup] = useState(() =>
-    task ? 'task' : initialGroup(preference, slug ? 'task' : 'status'),
+  const [group, setGroup] = useState<WorkGrouping>(() =>
+    task
+      ? 'task'
+      : (lastWorkGroup(namespace, slug) ?? (slug ? 'task' : 'status')),
   );
   const [view, setView] = useState<WorkView>(
     slug || task ? 'all' : 'attention',
@@ -250,11 +240,7 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
               const g = e.target.value as WorkGrouping;
               setGroup(g);
               reset();
-              try {
-                if (preference) localStorage.setItem(preference, g);
-              } catch {
-                /* Keep the choice for this visit. */
-              }
+              if (!task) rememberWorkGroup(namespace, slug, g);
             }}
           >
             {Object.entries(groupings).map(([k, v]) => (
