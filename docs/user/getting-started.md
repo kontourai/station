@@ -836,13 +836,19 @@ for the same Project.
 Setup from Home continues in the chat dock. When you choose **Connect**,
 **Set up**, **Edit agent**, or **Use a visual skill** on Home, your message,
 project, Agent and Model move into the chat dock's composer, which opens the
-setup page or the skills list; Home says your draft moved. If you then close
-that draft or cancel the setup return, the message comes back to Home as you
-left it in the dock. If Home's text box is empty, it goes straight back in.
-If you have typed something new meanwhile, Home keeps your new text and offers
-**Restore your earlier draft** (which swaps the two, so neither is lost) or
-**Discard it**. A draft waiting to come back survives reloading the page,
-but not closing the tab.
+setup page or the skills list; Home says your draft moved. Closing that draft
+or cancelling the setup return brings its edited message back without
+overwriting newer Home text. A waiting draft offers **Restore your earlier
+draft** (a swap, so neither message is lost) or **Discard it**. In personal
+Home, that return stays with the verified Station and access it came from,
+even if it arrives after you switch. Waiting drafts can survive a reload when
+tab storage is available and you return with the same access. They do not
+survive closing the tab, and blocked or failed storage can prevent reload
+recovery. If Station cannot verify your
+access, waiting drafts stay only in that Home view and may be lost when you
+leave or reload. Older drafts saved without their original context remain
+untouched but are not restored: signing in does not establish who wrote them,
+and there is no recovery control for them yet.
 **Enable** prepares an Agent in place on either surface.
 
 Context handed to a new chat, such as a prepared request from a plugin page,
@@ -1210,8 +1216,16 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-If this browser cannot save Snooze, the choice still holds for the current
-page session. Saved snoozes update other open tabs of this browser.
+To bring a chat back early, open **Recent work → Snoozed** on Home and
+choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+inbox** on, the change follows your Station chat across devices. An approval,
+question, failure or stop also wakes the chat. If you lose connection, your
+choice takes effect here and syncs when you reconnect. A newer choice on
+Station wins.
+
+Tasks, third-party sessions and chats from another Station stay local.
+Other tabs of this browser share local snoozes. If the browser cannot save a
+choice, it still holds for this page session.
 
 **Discard draft** deletes an unstarted server Draft across devices. It first
 offers **Undo** for eight seconds and announces **Draft will be discarded**.
@@ -1916,8 +1930,8 @@ folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
 A running turn pauses measurement, and the open list checks again after the
 turn ends.
 From the list you can open a chat or discard its worktree. Other linked
-checkouts leave out Project
-folders and checkouts where chats run directly. For paths with
+checkouts leave out Project folders, checkouts where chats run directly,
+and checkouts assigned to Tasks that have yet to start. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.
 

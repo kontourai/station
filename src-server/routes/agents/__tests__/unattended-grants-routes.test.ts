@@ -1,14 +1,21 @@
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import type { HttpBindings } from '@hono/node-server';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import {
   RUNTIME_CREDENTIAL_AUTHORITY_VAR,
   type RuntimeCredentialAuthority,
 } from '../../../security/runtime-request-security.js';
 import {
-  type UnattendedGrantStore,
+  SecurityAuditLog,
+  securityAuditLogPath,
+} from '../../../security/security-audit-log.js';
+import {
+  UnattendedGrantStore,
   UnattendedGrantStoreUnavailableError,
   type UnattendedToolGrant,
 } from '../../../services/agents/unattended-grant-store.js';
@@ -19,6 +26,7 @@ import { createUnattendedGrantRoutes } from '../unattended-grants-routes.js';
 const OPERATOR = 'casey';
 const PRINCIPAL = '{"kind":"scheduled-job","jobId":"daily"}';
 const TOOL = 'reports.send';
+const makeTempDir = trackTempDirs();
 
 type TestBindings = HttpBindings & {
   incoming: HttpBindings['incoming'] & {
@@ -84,6 +92,76 @@ function post(
 }
 
 describe('unattended grant routes (station#2037)', () => {
+  test('an audit log sync failure refuses a new grant with 503 but allows revocation', async () => {
+    const home = makeTempDir('station-grant-audit-io-');
+    const store = new UnattendedGrantStore(
+      home,
+      undefined,
+      new SecurityAuditLog(home),
+    );
+    const app = createUnattendedGrantRoutes(store, {
+      operatorIdentityForRequest: () => OPERATOR,
+      isRequestPrincipalCurrent: () => true,
+    });
+    const existing = { principalKey: PRINCIPAL, toolName: TOOL };
+    expect((await post(app, '/', existing)).status).toBe(200);
+    const log = fs.statSync(securityAuditLogPath(home));
+    const sync = fs.fsyncSync;
+    let failures = 0;
+    const spy = vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => {
+      const file = fs.fstatSync(fd);
+      if (file.ino === log.ino && file.dev === log.dev) {
+        failures++;
+        throw new Error('injected audit fsync failure');
+      }
+      sync(fd);
+    });
+    syncBuiltinESMExports();
+    try {
+      const refused = await post(app, '/', {
+        ...existing,
+        toolName: 'reports.delete',
+      });
+      expect(failures).toBe(1);
+      expect(refused.status).toBe(503);
+      expect(await json(refused)).toEqual({
+        success: false,
+        error: 'Security audit log unavailable; unattended grant refused.',
+      });
+      expect((await post(app, '/revoke', existing)).status).toBe(200);
+      expect(failures).toBe(2);
+      const persisted = new UnattendedGrantStore(home);
+      expect(persisted.isGranted(PRINCIPAL, 'reports.delete')).toBe(false);
+      expect(persisted.isGranted(PRINCIPAL, TOOL)).toBe(false);
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
+  });
+
+  test('losing operator authority after audit intent refuses the grant and records the failure', async () => {
+    const home = makeTempDir('station-grant-recheck-');
+    const audit = new SecurityAuditLog(home);
+    const store = new UnattendedGrantStore(home, undefined, audit);
+    const app = createUnattendedGrantRoutes(store, {
+      operatorIdentityForRequest: () => OPERATOR,
+      isRequestPrincipalCurrent: () => audit.readRecentEvents().length === 0,
+    });
+
+    const response = await post(app, '/', {
+      principalKey: PRINCIPAL,
+      toolName: TOOL,
+    });
+    expect(response.status).toBe(401);
+    expect(new UnattendedGrantStore(home).isGranted(PRINCIPAL, TOOL)).toBe(
+      false,
+    );
+    expect(audit.readRecentEvents().map((event) => event.action)).toEqual([
+      'grant-intent',
+      'grant-failed',
+    ]);
+  });
+
   test('grants with the authenticated operator identity, never body-supplied grantedBy', async () => {
     const { app, store } = operatorRoutes();
     const response = await post(app, '/', {
@@ -422,6 +500,6 @@ describe('unattended grant route authentication floor (station#2037)', () => {
       '127.0.0.1',
     );
     expect(revoked.status).toBe(200);
-    expect(store.revokeGrant).toHaveBeenCalledWith(PRINCIPAL, TOOL);
+    expect(store.revokeGrant).toHaveBeenCalledWith(PRINCIPAL, TOOL, 'casey');
   });
 });

@@ -64,9 +64,9 @@ export function createWorktreePathProbes(budget: WorktreeFilesystemBudget) {
         (signal) => budget.run(() => lstat(path), signal),
         timedOut,
       ),
-    verify: (path: string, common: string) =>
+    verify: (path: string, common: string, confirmRegistration = false) =>
       verifications(
-        JSON.stringify([path, common]),
+        JSON.stringify([path, common, confirmRegistration]),
         (signal) =>
           leadsBackTo(
             path,
@@ -74,6 +74,7 @@ export function createWorktreePathProbes(budget: WorktreeFilesystemBudget) {
             resolvePath,
             (call) => budget.run(call, signal),
             signal,
+            confirmRegistration,
           ),
         () => ({ state: 'unreadable', path }),
       ),
@@ -194,6 +195,7 @@ async function leadsBackTo(
   read: <T>(operation: () => Promise<T>) => Promise<T> = (operation) =>
     operation(),
   signal?: AbortSignal,
+  confirmRegistration = false,
 ): Promise<LeadBack> {
   let checkout = path;
   try {
@@ -215,9 +217,20 @@ async function leadsBackTo(
     if (!pointer) return { state: 'not' };
     signal?.throwIfAborted();
     const gitdir = await resolvePath(resolve(checkout, pointer[1].trim()));
-    return dirname(gitdir) === join(common, 'worktrees')
-      ? { state: 'leads-back', path: checkout }
-      : { state: 'not' };
+    if (dirname(gitdir) !== join(common, 'worktrees')) return { state: 'not' };
+    // A reused listing may name a checkout Git has since moved or repaired.
+    if (confirmRegistration) {
+      const back = await read(() =>
+        readSmallRegularFile(join(gitdir, 'gitdir'), 8 * 1024),
+      );
+      if (
+        !back ||
+        (await resolvePath(resolve(gitdir, back.toString('utf8').trim()))) !==
+          dotGit
+      )
+        return { state: 'not' };
+    }
+    return { state: 'leads-back', path: checkout };
   } catch (error) {
     return isMissingPathError(error)
       ? { state: 'not' }

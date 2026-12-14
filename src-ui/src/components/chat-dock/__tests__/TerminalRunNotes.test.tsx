@@ -62,7 +62,7 @@ function renderNotes() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <TerminalRunNotes conversationId="conv-1" refreshKey="idle:0" />
+      <TerminalRunNotes conversationId="conv-1" />
     </QueryClientProvider>,
   );
 }
@@ -117,6 +117,7 @@ test('a finished terminal_run call re-reads the runs; a call still running does 
     state,
   });
   expect(terminalRunRefreshKey('t1', [call('running')])).toBe('t1:0');
+  expect(terminalRunRefreshKey('t1', [call('outcome-unknown')])).toBe('t1:0');
   expect(terminalRunRefreshKey('t1', [call('result')])).toBe('t1:1');
 });
 

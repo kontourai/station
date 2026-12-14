@@ -4655,6 +4655,7 @@ describe('hosted qualification workflow covers the full regression', () => {
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(qualification).toMatchObject({

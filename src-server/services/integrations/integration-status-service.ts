@@ -241,11 +241,9 @@ export function createIntegrationStatusProbes(deps: {
             ),
             ...actions(
               ['update-status', 'close-issue'],
-              computedBy,
-              result.state === 'failed' ? 'failed' : 'waiting-on-provider',
-              result.state === 'failed'
-                ? result.reason
-                : 'Tracker status write-back waits on flow-agents #1507, #1508 and #1509 (Station #3703).',
+              'github.tracker-write-back',
+              'unsupported',
+              'Station does not automatically update GitHub issue status or close issues when a Task changes.',
             ),
           ],
         };
@@ -369,9 +367,9 @@ export function createIntegrationStatusProbes(deps: {
             provider,
             actions: actions(
               ['read', 'write', 'update-status', 'close-issue'],
-              `${provider}.upstream-availability`,
-              'waiting-on-provider',
-              'Not available yet: tracker support waits on flow-agents #1508 and #1510.',
+              `${provider}.integration`,
+              'unsupported',
+              `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
             ),
           };
         },
