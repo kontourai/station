@@ -1,0 +1,15 @@
+{
+  "revision": "c87e38891858677509b67b9c14375becdb8b93c0",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Inspected the saved-state display. Moving source identifiers into details leaves the canonical store records, forward link and derived index unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Verified that Capture still uses the SDK write client and the submitted registration ID. The presentation of the returned IDs is owned by the plugin.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the summary and transcript detail disclosures. They still show the source registration result and the linked record IDs. The stored provenance and access paths described in the guide are unchanged.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the saved-state UI and its browser assertions. Record IDs are available in expandable details. The save, compile, review and recall instructions continue to apply.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/meeting-notes.css","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The installed journey now opens the provenance details before inspecting saved IDs. Graph, indexed search and the original record read remain unchanged.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]}
+  ]
+}
