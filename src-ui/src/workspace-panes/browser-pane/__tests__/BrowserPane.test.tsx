@@ -708,7 +708,9 @@ describe('BrowserPane honest states', () => {
     act(() => tab.focus());
     fireEvent.keyDown(tab, { key: 'w', ctrlKey: true, bubbles: true });
     fireEvent.keyDown(tab, { key: 'w', metaKey: true, bubbles: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await screen.findByText('This session was closed');
+    act(() => tab.focus());
     fireEvent.keyDown(tab, {
       key: 'T',
       ctrlKey: true,
@@ -997,6 +999,8 @@ describe('BrowserPane address bar', () => {
     await waitFor(() => expect(currentIds).toEqual([OTHER, SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Close Second page' }));
+    expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await waitFor(() => expect(currentIds).toEqual([SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([
       {

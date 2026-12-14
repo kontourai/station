@@ -22,6 +22,7 @@
  * `/hosts/:hostId/hub/*` — an SSH device host's forwarded hub through the
  * same allowlist, the same D12 check against THAT host's shares.
  */
+
 import type {
   DeviceToolchainStatus,
   DeviceToolId,
@@ -32,6 +33,7 @@ import { Hono } from 'hono';
 import { readBoundedRequestBody } from '../security/bounded-request-body.js';
 import { isValidBrowserProjectId } from '../services/browser/browser-session-registry.js';
 import type { DeviceAccessProposals } from '../services/devices/device-access-proposals.js';
+import type { DeviceLab } from '../services/devices/device-lab.js';
 import {
   type DeviceAccessDeps,
   type DeviceCaller,
@@ -55,6 +57,7 @@ import {
   DeviceToolNotConsentedError,
 } from '../services/devices/toolchain/device-toolchain-service.js';
 import { isValidMobileDeviceId } from '../services/mobile-device/mobile-device-host.js';
+import { createDeviceLabRoutes } from './device-lab.js';
 import { isNonPersonCaller } from './plugins/plugin-person-approval.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -71,6 +74,7 @@ const FORWARDED_RESPONSE_HEADERS = [
 ];
 
 export interface DeviceToolchainRoutesDeps {
+  lab?: DeviceLab;
   service: Pick<
     DeviceToolchainService,
     | 'status'
@@ -205,10 +209,14 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     await next();
   });
 
+  if (deps.lab)
+    app.route('/toolchain/lab', createDeviceLabRoutes(deps, deps.lab));
   app.get('/toolchain', async (c) => {
     const caller = await resolveDeviceCaller(deps.access, c.req.raw, 'view');
     if (!caller) return c.json(denied, 403);
-    const data = redactStatus(await deps.service.status(), caller);
+    const recheck = c.req.query('recheck') === '1';
+    if (recheck && caller.kind !== 'operator') return c.json(denied, 403);
+    const data = redactStatus(await deps.service.status({ recheck }), caller);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     return c.json({ success: true, data });
   });
@@ -287,6 +295,8 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
       return c.json({ success: false, code: 'device-unavailable' }, 409);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     try {
+      if (hostId === 'local' && deps.lab?.owns(deviceId))
+        return c.json({ success: false, code: 'reserved-device' }, 409);
       const share = deps.shares.add(
         project.id,
         {
