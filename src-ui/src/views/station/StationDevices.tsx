@@ -23,7 +23,7 @@ import { useStationPeopleQuery } from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { PageHeaderAction } from '../../components/PageCreateAction';
+import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
@@ -158,7 +158,7 @@ const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
 interface AccessDraft {
   id: string;
   openedScope: string;
-  choice: ScopeBaseChoice | null;
+  choice?: ScopeBaseChoice;
 }
 
 function AccessEditor({
@@ -192,7 +192,12 @@ function AccessEditor({
     )?.focus();
   }, []);
   const accountBound = describeDeviceAccountBinding(device) !== null;
-  const { openedScope, choice } = draft;
+  const { openedScope } = draft;
+  const choice =
+    draft.choice ??
+    (isParticipation(device, openedScope)
+      ? COLLABORATOR_MANAGEMENT_CHOICE
+      : closestBasePreset(openedScope));
   const held = parsePairingScope(openedScope) ?? [];
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
@@ -699,13 +704,7 @@ export function StationDevices() {
           setEditing(
             editing?.id === device.id
               ? null
-              : {
-                  id: device.id,
-                  openedScope: device.scope,
-                  choice: isParticipation(device, device.scope)
-                    ? COLLABORATOR_MANAGEMENT_CHOICE
-                    : closestBasePreset(device.scope),
-                },
+              : { id: device.id, openedScope: device.scope },
           );
         }}
         onStartRename={() => {
@@ -754,13 +753,13 @@ export function StationDevices() {
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
     <div ref={section} className="station-section">
-      <PageHeaderAction
-        className="station-devices__connect"
-        aria-label={PAIRING_LABELS.connectDevice}
+      <PageCreateAction
+        label={PAIRING_LABELS.connectDevice}
+        headerLabel="Connect"
+        headerClassName="station-devices__connect"
+        phone="header"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
-      >
-        Connect
-      </PageHeaderAction>
+      />
       <PendingAccessRequests focusRequest={request} />
       {body}
       {devices && devices.length > 0 ? (

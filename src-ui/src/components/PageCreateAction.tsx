@@ -1,21 +1,10 @@
-import type { ComponentPropsWithoutRef, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { Button } from './Button';
 import { CreatePlusButton } from './CreatePlusButton';
 import { PageFrameActions } from './page-frame';
 import './PageCreateAction.css';
-
-/** The primary action in the page header, including on narrow screens. */
-export function PageHeaderAction(
-  props: Omit<ComponentPropsWithoutRef<typeof Button>, 'variant'>,
-) {
-  return (
-    <PageFrameActions>
-      <Button variant="primary" {...props} />
-    </PageFrameActions>
-  );
-}
 
 /**
  * A page's one creation action. On desktop it is the labelled primary button
@@ -28,33 +17,44 @@ export function PageHeaderAction(
  * A page that has room for the action in its own flow passes
  * `phone="inline"`: on a phone it is then the same labelled button, on a line
  * of its own where it is mounted, and nothing floats over the page's content.
+ * Use `phone="header"` where the action fits beside the title at every width.
  */
 export function PageCreateAction({
   label,
+  headerLabel,
+  headerClassName,
   onClick,
   disabled = false,
   disabledReason,
   phone = 'floating',
 }: {
   label: string;
+  /** Short visible text in the header. The full label stays accessible. */
+  headerLabel?: string;
+  headerClassName?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** Shown as the control's title when `disabled`, so the refusal says why. */
   disabledReason?: string;
-  phone?: 'floating' | 'inline';
+  phone?: 'floating' | 'inline' | 'header';
 }) {
   const isMobile = useIsMobile();
   const title = disabled && disabledReason ? disabledReason : undefined;
-  if (!isMobile)
+  if (!isMobile || phone === 'header')
     return (
-      <PageHeaderAction
-        size="sm"
-        disabled={disabled}
-        title={title}
-        onClick={onClick}
-      >
-        {label}
-      </PageHeaderAction>
+      <PageFrameActions>
+        <Button
+          variant="primary"
+          size={phone === 'header' ? 'md' : 'sm'}
+          className={headerClassName}
+          aria-label={headerLabel ? label : undefined}
+          disabled={disabled}
+          title={title}
+          onClick={onClick}
+        >
+          {headerLabel ?? label}
+        </Button>
+      </PageFrameActions>
     );
   if (phone === 'inline')
     return (
