@@ -404,7 +404,9 @@
 
     "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
 
-    "src-ui/src/hooks/useStationModelCatalog.ts"
+    "src-ui/src/hooks/useStationModelCatalog.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts"
   ],
 
   "checks": [
