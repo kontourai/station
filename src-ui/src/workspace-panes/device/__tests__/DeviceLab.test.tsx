@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  authorizeScope,
+  renderInQueryClient,
+} from '../../__tests__/deviceWorkspacePaneHarness';
+import DeviceLab from '../DeviceLab';
+
+const scope = { apiBase: 'http://station.test', authorityKey: 'authority-1' };
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  setClientCredentialResolver();
+});
+function setup() {
+  authorizeScope(scope);
+  const writes: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      if (
+        !url.pathname.endsWith('/toolchain/lab') ||
+        url.searchParams.get('projectSlug') !== 'alpha'
+      )
+        return new Response(null, { status: 404 });
+      if (init?.method === 'POST') writes.push(JSON.parse(String(init.body)));
+      return Response.json({
+        success: true,
+        data: {
+          operator: false,
+          projects: [],
+          enabled: ['browserstack'],
+          slots: [
+            {
+              id: 'shared',
+              label: 'Shared phone',
+              provider: 'browserstack',
+              platform: 'ios',
+              owner: 'operator',
+              granted: true,
+              remainingMinutes: 30,
+              state: 'available',
+              waiting: 0,
+              position: 0,
+            },
+          ],
+        },
+      });
+    }),
+  );
+  renderInQueryClient(
+    <DeviceLab scope={scope} projectSlug="alpha" onClose={() => {}} />,
+  );
+  return writes;
+}
+test('a paid reservation names the payer and sends nothing on cancel', async () => {
+  const writes = setup();
+  const reserve = await screen.findByRole('button', { name: 'Reserve' });
+  fireEvent.click(reserve);
+  expect(
+    await screen.findByText(/15 minutes on the operator account/),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(writes).toEqual([]);
+  fireEvent.click(reserve);
+  fireEvent.click(screen.getByRole('button', { name: 'Reserve and charge' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      { kind: 'reserve', slot: 'shared', minutes: 15, confirmCharge: true },
+    ]),
+  );
+});
+test('a Project admin can save a separate key without operator controls or an automatic start', async () => {
+  const writes = setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Accounts' }));
+  expect(screen.queryByRole('button', { name: 'Providers' })).toBeNull();
+  const change = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  change('Display name', 'Our phone');
+  change('Device model', 'iPhone');
+  change('bs:// app ID', 'bs://test');
+  change('Username', 'test');
+  change('Access key', 'fixture');
+  fireEvent.click(screen.getByRole('button', { name: 'Save account' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      expect.objectContaining({
+        kind: 'connect',
+        owner: 'project',
+        account: expect.objectContaining({
+          secret: 'fixture',
+          provider: 'browserstack',
+        }),
+      }),
+    ]),
+  );
+  expect(screen.queryByDisplayValue('fixture')).toBeNull();
+});

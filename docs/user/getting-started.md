@@ -836,13 +836,19 @@ for the same Project.
 Setup from Home continues in the chat dock. When you choose **Connect**,
 **Set up**, **Edit agent**, or **Use a visual skill** on Home, your message,
 project, Agent and Model move into the chat dock's composer, which opens the
-setup page or the skills list; Home says your draft moved. If you then close
-that draft or cancel the setup return, the message comes back to Home as you
-left it in the dock. If Home's text box is empty, it goes straight back in.
-If you have typed something new meanwhile, Home keeps your new text and offers
-**Restore your earlier draft** (which swaps the two, so neither is lost) or
-**Discard it**. A draft waiting to come back survives reloading the page,
-but not closing the tab.
+setup page or the skills list; Home says your draft moved. Closing that draft
+or cancelling the setup return brings its edited message back without
+overwriting newer Home text. A waiting draft offers **Restore your earlier
+draft** (a swap, so neither message is lost) or **Discard it**. In personal
+Home, that return stays with the verified Station and access it came from,
+even if it arrives after you switch. Waiting drafts can survive a reload when
+tab storage is available and you return with the same access. They do not
+survive closing the tab, and blocked or failed storage can prevent reload
+recovery. If Station cannot verify your
+access, waiting drafts stay only in that Home view and may be lost when you
+leave or reload. Older drafts saved without their original context remain
+untouched but are not restored: signing in does not establish who wrote them,
+and there is no recovery control for them yet.
 **Enable** prepares an Agent in place on either surface.
 
 Context handed to a new chat, such as a prepared request from a plugin page,
@@ -1013,11 +1019,15 @@ found but has not connected (for Claude Code or Codex it opens the Add page for
 that engine, which goes on to its sign-in). Claude Code and Codex also show the
 share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. When every engine found is turned off and there is nothing to add, Home says to
-turn one on. Nothing found is changed until you choose its step.
+in. Station changes nothing until you choose a step.
 
-With nothing installed, Home asks for the one choice first, under **Pick what
-will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+If your provider can already run a chat and the engines listed are off or
+waiting to be added, Home says **Ready to chat**. Type a message and choose
+**Start**. You can add an engine later. If nothing can run and every engine
+listed is off, Home asks you to turn one on.
+
+With no engine installed and no way to start a chat, Home shows **Pick what
+will do the work** above three cards, **Claude Code**, **Codex** and **Station's own
 engine**, with none picked for you. **Start** waits, and says so beside it:
 "Choose an engine above to start". The message you type stays in the field.
 **Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
@@ -1082,12 +1092,11 @@ in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
-**Add a project** and **Connect something else** go on from there. **Change
-default** is a third link, shown only once Station has recorded a default for new
-chats and at least one Agent can be chosen. It opens the same "New chats start
-on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent runs on one of the listed engines the **Default for new chats** tag moves
-to its row. A default with no listed row to carry the tag (Station's own
+Use **Add a project** or **Connect something else** to continue setup.
+Below these links, **Change default** appears once Station has saved a default
+and you have at least one Agent to choose from. It opens the same **New chats
+start on** picker as Customize. Choosing an Agent saves it and moves the
+**Default for new chats** tag to its engine’s row. A default with no listed row to carry the tag (Station's own
 assistant, for example) is named under the links instead as "New chats start on"
 and its name, with ", which can't start right now" when it cannot start. While the
 list is loading or could not be read, Home says nothing about the default.
