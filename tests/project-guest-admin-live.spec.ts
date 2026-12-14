@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '@kontourai/station-sdk/client';
 import {
@@ -37,10 +37,16 @@ test.describe
       );
       await prepareLiveStationBuild(live, localLabEnvironment());
       https = await guestHttps(live);
+      // Only this Station process tree can resolve the test address and trust
+      // its temporary certificate. The browser still uses the CONNECT proxy.
+      const ca = join(stationRootForLiveHome(live.home), 'guest-admin-ca.pem');
+      writeFileSync(ca, https.ca, { flag: 'wx' });
       await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
+          NODE_EXTRA_CA_CERTS: ca,
+          NODE_OPTIONS: `--require="${join(process.cwd(), 'tests/helpers/guest-dns.cjs')}"`,
           STATION_LOCAL_ACCOUNTS: '1',
           STATION_PROJECT_SHARING: '1',
           STATION_AUTHENTICATION_ORIGIN: https.origin,
@@ -81,7 +87,7 @@ test.describe
         );
     });
 
-    test('admin guest manages invitations, survives rescope, and self-demotion is honest', async ({
+    test('operator invites an admin via a saved HTTPS route and the guest manages access through rescope and demotion', async ({
       browser,
       page: operator,
     }, testInfo) => {
@@ -115,7 +121,11 @@ test.describe
         },
       );
       expect(routes.status).toBe(200);
-      expect((await routes.json()).invitation).toEqual({
+      const report = await routes.json();
+      expect(
+        report.routes.map(({ url }: { url: string }) => url),
+      ).not.toContain(https.alternate);
+      expect(report.invitation).toEqual({
         defaultOrigin: https.origin,
         passwordOrigins: [https.alternate],
       });
@@ -128,32 +138,80 @@ test.describe
       expect(enabled.kind).toBe('enabled');
       if (enabled.kind !== 'enabled')
         throw new Error('Sharing was not enabled');
-      // Resolve only the test hostname in this probe. Exercise the real public
-      // handshake through the UI listener without touching machine DNS or trust.
+      // A valid HTTPS guest UI for another Station must still fail identity.
       const probe = createStationInvitationProbe({ ca: https.ca });
-      expect(
-        await probe(https.alternate, enabled.view.scope.stationId, [
-          '127.0.0.1',
-        ]),
-      ).toBe('same-station');
       expect(
         await probe(https.alternate, 'another-station', ['127.0.0.1']),
       ).toBe('different-station');
-      const invitation = await changeProjectAccess(
-        live.api,
-        shared.slug,
+
+      const preview = await fetch(
+        `${live.api}/api/feature-previews/dynamic-route-publications`,
         {
-          kind: 'invite',
-          scope: enabled.view.scope,
-          email: null,
-          role: 'admin',
-          expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+          method: 'PUT',
+          headers: operatorHeaders,
+          body: JSON.stringify({ enabled: true }),
         },
-        operatorOptions,
       );
-      expect(invitation.kind).toBe('invited');
-      if (invitation.kind !== 'invited')
-        throw new Error('Admin invitation was not created');
+      expect(preview.ok).toBe(true);
+      // Opening Saved Stations learns this profile's identity by handshake.
+      // A matching URL alone cannot authorize saved routes for invitations.
+      await operator.goto(`${live.ui}/station/saved`);
+      await expect
+        .poll(() =>
+          operator.evaluate(() => {
+            const saved = JSON.parse(
+              localStorage.getItem('station-connect-connections') ?? '[]',
+            ) as Array<{ url: string; environmentId?: string }>;
+            return saved.find(({ url }) => url === location.origin)
+              ?.environmentId;
+          }),
+        )
+        .toBe(enabled.view.scope.stationId);
+      await operator.goto(`${live.ui}/settings?view=devices`);
+      await operator.getByRole('button', { name: '+ Add route' }).click();
+      await operator.getByLabel('Route address').fill(https.alternate);
+      await operator.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(
+        operator.getByRole('listitem').filter({ hasText: https.alternate }),
+      ).toBeVisible();
+
+      await operator.goto(
+        `${live.ui}/projects/${shared.slug}/edit?section=access`,
+      );
+      const address = operator.getByRole('combobox', {
+        name: 'Guest sign-in address',
+      });
+      await expect(address).toHaveValue(https.origin);
+      await address.selectOption(https.alternate);
+      await operator
+        .getByRole('combobox', { name: 'Project role' })
+        .selectOption('admin');
+      const [checked] = await Promise.all([
+        operator.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/pairing/endpoint-check',
+        ),
+        operator.getByRole('button', { name: 'Create link' }).click(),
+      ]);
+      expect(checked.status()).toBe(200);
+      expect(await checked.json()).toMatchObject({
+        purpose: 'invitation',
+        endpoint: https.alternate,
+        result: 'same-station',
+      });
+      await operator
+        .locator('summary')
+        .filter({ hasText: 'Invitation link' })
+        .click();
+      const invitation = await operator
+        .getByRole('textbox', { name: 'Invitation link' })
+        .inputValue();
+      const destination = new URL(invitation);
+      expect(destination.origin).toBe(https.alternate);
+      expect(destination.pathname).toBe('/account/join');
+      expect(destination.search).toBe('');
+      expect(destination.hash).toMatch(/^#invitation=[A-Za-z0-9_-]{43}$/);
 
       const guestContext = await browser.newContext({
         ...https.context,
@@ -166,9 +224,7 @@ test.describe
         if (value) guestAuthorization.push(value);
       });
       try {
-        await guest.goto(
-          `${https.alternate}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
-        );
+        await guest.goto(invitation);
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.admin');
         await guest.getByLabel('Password').fill('Guest-admin-Aa1!234567');
