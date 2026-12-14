@@ -5,8 +5,12 @@
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
 **Share** opens setup. Enabling the Project must leave its invitation and
-publication lists empty. The operator reviews the audience, publishes
-just this Task and invites a Commenter. The operator compares roles by keyboard and checks which of
+publication lists empty. With Task collaboration enabled, the operator
+reviews the Task title and current members at 390 and 1440 pixels in both
+themes. The test closes one review and checks that the Task remains private.
+It then confirms by keyboard, checks the review sent to the host and
+verifies that only this Task was published. The operator invites a Commenter,
+compares roles by keyboard and checks which of
 two published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
@@ -162,12 +166,18 @@ workspace's automatic room announcement.
    15 seconds and find the same label in the list. No draft text may appear.
 3. **Hide me** must close the Viewer's open list and remove the count.
    Escape must restore focus to the Commenter's trigger and preserve the draft.
-4. The Commenter shows the label again. Disabling the preview must clear both
-   controls within 15 seconds and leave the reply box editable.
+4. The Commenter shows the label again and loses network access with the tab
+   open. The online Viewer must receive a successful roster read that still
+   includes the label, then an empty roster for the same publication. The
+   open list and count must disappear while the Task remains available.
+5. Reconnecting must leave the Commenter hidden until they choose to appear
+   again. Disabling the preview must then clear both controls within 15 seconds
+   and leave the reply box editable.
 
 See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
 for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
-exercise expiry with a controlled clock. The live case ends presence explicitly.
+exercise expiry with a controlled clock. The live case uses the real host clock
+and Playwright’s offline mode on the Commenter’s browser only.
 
 ## Shared agent extension
 

@@ -3948,6 +3948,16 @@ any refusal instead of retrying stale review data. Older operator integrations
 may still issue the original bodyless PUT; UI management uses the review-bound
 form.
 
+To review the audience before publishing, read `getProjectAccess` under the
+same authority and verify its full Project scope. Show the active viewers,
+pending invitation count and Task title. Pass `review: projectTaskShareReview(title, access)`
+from `@kontourai/station-contracts/project-shared-task` alongside the Project
+and Task identities to `shareProjectTask`. The host checks the actor, title,
+active viewer IDs and revisions and pending invitation IDs before writing.
+This requires member administration access as well as operator authority.
+An older host can refuse this form. Never retry by dropping the review.
+The share still follows future Project membership and Task updates.
+
 `@kontourai/station-sdk/relay-management` exposes
 `getRelayManagementCapabilities`, `getRelayManagement`, `approveRelaySetup`,
 `revokeRelaySetup`, `createRelayInvitation`, `approveRelayDevice`, and

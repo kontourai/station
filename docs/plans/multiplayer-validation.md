@@ -40,7 +40,7 @@ shared execution, attribution and recovery pass together.
 
 ## Evidence by journey
 
-Read each row independently. The evidence column covers December 11–13,
+Read each row independently. The evidence column covers December 11–14,
 2026 source review and development builds. Check the candidate build
 again before changing release copy. **No journey here has independent
 first-time user evidence.**
@@ -265,6 +265,27 @@ onboarding. [Mounted requests](../../src-server/runtime/routes/__tests__/runtime
 also checked that a held response could not release comments after a preview
 cycle or a downgrade.
 
+## Three-computer recheck on December 14, 2026
+
+On `425533c427` the first model request never left the guest browser.
+Five session checks returned 429. The Brief disappeared, and narrowing
+the window clipped the question. The [account limits](../guides/deployment-authentication.md)
+now allow the checks before and after protected reads while retaining the
+peer limit for pending, failed and excess attempts.
+
+At `19a0c1dde8` the same automated journey passed in 10.6 minutes without
+retries. The Mac hosted Station, Linux and Windows ran the two guest
+browsers, and the Windows computer served `qwen3.6:27b` over loopback.
+The test checked the full draft and send button at 390 and 1440 pixels.
+Both guests saw the same revision in the original thread. Demotion removed
+answer access from one browser while the other retained it. Withdrawing the
+Task cleared both views.
+
+The operator created the Agent in Settings. The test still used the API
+for roles, provider and preview, and the CLI for approval. Window widths
+do not qualify a physical phone. This run predates the audience review
+step added in [#6413](https://github.com/kontourai/station/pull/6413).
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
@@ -292,7 +313,7 @@ running that case again.
 
 For screenshots, set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR` to a fresh,
 private absolute directory before running the guest suite. Inspect the
-invitation, sign-in preview, read-only and reply states and the operator's
+audience review, invitation, sign-in preview, read-only and reply states and the operator's
 saved Device setting at 390 and 1440 pixels in both themes. Compare the
 published list to the guest's actual reads. Use the keyboard and check the actual
 control after a permission change. Keep
