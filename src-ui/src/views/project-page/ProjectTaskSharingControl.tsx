@@ -3,6 +3,8 @@ import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
   ProjectSharedTaskSummary,
+  ProjectTaskShareExpectation,
+  ProjectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
 import {
   StationHttpError,
@@ -22,8 +24,10 @@ import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -32,18 +36,17 @@ import {
   AccessSection,
   SharingAddressAction,
 } from '../project-settings/AccessSection';
+import type { TaskAudienceProps } from './TaskAudienceDialog';
 
-export function ProjectTaskSharingControl({
-  slug,
-  projectId,
-  task,
-  compact = false,
-}: {
+interface SharingProps {
   slug: string;
   compact?: boolean;
   projectId?: string;
-  task: { id: string; createdAt: string };
-}) {
+  task: { id: string; createdAt: string; title: string };
+}
+
+export function ProjectTaskSharingControl(props: SharingProps) {
+  const { slug, projectId, task } = props;
   const authority = useHostRequestAuthorityScope();
   const identity = [
     authority?.apiBase ?? 'unavailable',
@@ -55,12 +58,9 @@ export function ProjectTaskSharingControl({
   ].join('\u0000');
   return (
     <ProjectTaskSharingControlInner
+      {...props}
       key={identity}
       authority={authority}
-      slug={slug}
-      projectId={projectId}
-      task={task}
-      compact={compact}
     />
   );
 }
@@ -70,16 +70,13 @@ function ProjectTaskSharingControlInner({
   slug,
   projectId,
   task,
-  compact,
-}: {
+  compact = false,
+}: SharingProps & {
   authority: ReturnType<typeof useHostRequestAuthorityScope>;
-  compact: boolean;
-  slug: string;
-  projectId?: string;
-  task: { id: string; createdAt: string };
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
+  const reviewAudience = useSurfaceVisibilityFlags().has('task-collaboration');
   const sharingTrigger = useRef<HTMLButtonElement>(null);
   const [reviewing, setReviewing] = useState(false);
   const [invitingShare, setInvitingShare] = useState<string>();
@@ -107,11 +104,14 @@ function ProjectTaskSharingControlInner({
     },
   });
   const mutation = useMutation({
+    // A confirmation must not turn into a queued share after reconnect.
+    networkMode: 'always',
+    retry: false,
     mutationFn: async (input: {
       authority: NonNullable<typeof authority>;
       slug: string;
       queryKey: typeof key;
-      expected: ProjectSharedTaskPublicationExpectation;
+      expected: ProjectTaskShareExpectation;
       shareId?: string;
     }) =>
       input.shareId
@@ -251,14 +251,14 @@ function ProjectTaskSharingControlInner({
   const capturedAuthority = authority;
   const capturedPublication = publication;
 
-  async function change() {
+  async function change(review?: ProjectTaskShareReview) {
     setNotice(undefined);
     try {
       await mutation.mutateAsync({
         authority: { ...capturedAuthority },
         slug,
         queryKey: key,
-        expected: structuredClone(expected),
+        expected: structuredClone(review ? { ...expected, review } : expected),
         ...(capturedPublication.kind === 'shared'
           ? { shareId: capturedPublication.publication.shareId }
           : {}),
@@ -268,7 +268,9 @@ function ProjectTaskSharingControlInner({
       );
     } catch (cause) {
       setNotice(
-        `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
+        review
+          ? 'Couldn’t confirm sharing. Check the Task and review the audience again before retrying.'
+          : `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
       );
     }
   }
@@ -317,13 +319,24 @@ function ProjectTaskSharingControlInner({
           Revoking stops access to this Task. Project membership stays the same.
         </p>
       )}
-      <Button
-        variant={shared ? 'secondary' : 'primary'}
-        pending={mutation.isPending}
-        onClick={() => void change()}
-      >
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
+      {!shared && reviewAudience ? (
+        <ReviewTaskAudience
+          key={JSON.stringify([expected.project, task.title])}
+          authority={authority}
+          expected={expected}
+          title={task.title}
+          pending={mutation.isPending}
+          publish={change}
+        />
+      ) : (
+        <Button
+          variant={shared ? 'secondary' : 'primary'}
+          pending={mutation.isPending}
+          onClick={() => void change()}
+        >
+          {shared ? 'Revoke sharing' : 'Share Task'}
+        </Button>
+      )}
       {notice ? <p>{notice}</p> : null}
     </div>
   );
@@ -456,4 +469,28 @@ function expectation(
         },
       }
     : { project: publication.project, task: publication.task };
+}
+
+const loadTaskAudienceDialog = () => import('./TaskAudienceDialog');
+
+function ReviewTaskAudience(props: TaskAudienceProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="primary"
+        pending={props.pending}
+        onClick={() => setOpen(true)}
+      >
+        Review audience
+      </Button>
+      {open && (
+        <LazyBoundary
+          load={loadTaskAudienceDialog}
+          componentProps={{ ...props, close: () => setOpen(false) }}
+          pending={<SkeletonBlock label="Loading audience review" />}
+        />
+      )}
+    </>
+  );
 }
