@@ -1,4 +1,5 @@
 import './project-access.css';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import {
   type ApiRequestScope,
   StationHttpError,
@@ -23,7 +24,6 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { AccessPanelView } from './AccessPanelView';
 import {
   ENABLE_SHARING_FORBIDDEN,

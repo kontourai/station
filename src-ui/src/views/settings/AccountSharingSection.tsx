@@ -3,7 +3,10 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
-import { isLoopbackOrUnspecifiedUrl } from '@kontourai/station-contracts/station-routes';
+import {
+  isLoopbackOrUnspecifiedUrl,
+  isSharingOrigin,
+} from '@kontourai/station-contracts/station-routes';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
@@ -21,7 +24,6 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
 

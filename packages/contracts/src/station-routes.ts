@@ -393,6 +393,19 @@ export function parseStationTailnetPublication(
 export const STATION_ENDPOINT_CHECK_PATH =
   '/api/pairing/endpoint-check' as const;
 
+/** A canonical HTTPS origin for a link another device can open.
+ * This checks the address syntax only. LAN and VPN routes are eligible. */
+export function isSharingOrigin(value: string | undefined): value is string {
+  const origin = routeOrigin(value);
+  if (!origin) return false;
+  const url = new URL(origin);
+  return (
+    url.protocol === 'https:' &&
+    url.port !== '0' &&
+    !isLoopbackOrUnspecifiedHost(url.hostname)
+  );
+}
+
 /** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
 function isSelfIPv4(value: string): boolean {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);

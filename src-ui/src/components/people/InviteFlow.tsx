@@ -1,4 +1,5 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { Popover } from '@kontourai/ui/react';
 import {
   type ReactNode,
@@ -8,7 +9,6 @@ import {
   useState,
 } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';

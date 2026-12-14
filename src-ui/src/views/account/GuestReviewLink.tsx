@@ -1,8 +1,8 @@
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { Input } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { IconButton } from '../../components/IconButton';
 import { CheckGlyph, LinkGlyph } from '../../components/icons/Glyph';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 
 export function GuestReviewLink({

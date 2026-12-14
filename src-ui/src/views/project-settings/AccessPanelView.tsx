@@ -4,6 +4,7 @@ import type {
   ProjectAccessAdministrationView,
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
@@ -33,7 +34,6 @@ import {
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { StatusChip } from '../../components/StatusChip';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 

@@ -4,6 +4,7 @@ import type {
   ProjectSharedTaskPublicationExpectation,
   ProjectSharedTaskSummary,
 } from '@kontourai/station-contracts/project-shared-task';
+import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import {
   StationHttpError,
   StationRequestAuthorityError,
@@ -29,7 +30,6 @@ import {
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';

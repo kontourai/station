@@ -782,7 +782,7 @@ copying with address setup. Guest admins see a request to contact the operator.
 Members can still manage existing access where their role allows it. Discussion
 links are available only in a browser using a shareable HTTPS address.
 
-The [address check](../../src-ui/src/lib/accountSharingOrigin.ts) uses the same
+The [address check](../../packages/contracts/src/station-routes.ts) uses the same
 host rules as device pairing. It does not probe the network, publish Station or
 change the server API for local development.
 
