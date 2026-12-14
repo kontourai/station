@@ -1,4 +1,8 @@
-.prompt-modal__label {
+.modal-dialog.dialog-prompt {
+  width: auto;
+}
+
+.dialog-prompt__label {
   display: block;
   margin-bottom: 6px;
   font-size: var(--st-meta);
@@ -6,7 +10,7 @@
   color: var(--text-secondary);
 }
 
-.prompt-modal__input {
+.dialog-prompt__input {
   width: 100%;
   box-sizing: border-box;
   min-height: var(--touch-target-min, auto);
@@ -17,14 +21,13 @@
   background: var(--bg-input, var(--bg-secondary));
   border: 1px solid var(--border-primary);
   border-radius: 6px;
-  outline: none;
 }
 
-.prompt-modal__input:focus {
+.dialog-prompt__input:focus {
   border-color: var(--accent-primary);
 }
 
-.prompt-modal__error {
+.dialog-prompt__error {
   margin: 8px 0 0;
   font-size: var(--st-meta);
   color: var(--error-text);

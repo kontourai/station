@@ -1,0 +1,13 @@
+{
+  "revision": "99a2d89a5133545cd24135bddce1da96c4c9c03a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked all uses of the replica snapshot type. Removing its unused re-export leaves the Project room API, ownership rules, and version 4 storage behavior unchanged.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked all uses of the replica snapshot type. Removing its unused re-export leaves the Project room API, ownership rules, and version 4 storage behavior unchanged.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked all uses of the replica snapshot type. Removing its unused re-export leaves the Project room API, ownership rules, and version 4 storage behavior unchanged.","inputs":["src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The snapshot interface is private to the replica module. Reviewed its two uses and exercised store, HTTP and process takeover tests. Snapshot encoding, integrity checks and fencing are unchanged.","inputs":["src-server/services/projects/project-room-replica.ts"]}
+  ]
+}

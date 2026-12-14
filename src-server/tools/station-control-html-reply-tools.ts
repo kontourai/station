@@ -15,7 +15,7 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
   };
   registry.tool(
     'html_render',
-    'Publish inline HTML after inspecting html_preview. Station retains it with the conversation. Use the returned page reference in place of repeating HTML.',
+    'Publish an interactive HTML page in chat after html_preview. The reference confirms storage. Verify delivery by trying the card in chat.',
     {
       ...shape,
       choices: htmlReplyChoicesSchema
@@ -34,7 +34,7 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
   );
   registry.tool(
     'html_preview',
-    'Preview HTML in isolated Chromium. Returns PNG, contentHeight and console output. Enforces size, height, two concurrent previews and a 15-second timeout.',
+    'Preview HTML in isolated Chromium. Returns a static PNG, contentHeight and console output. Use html_render for interactivity. Limit 2 concurrent, 15s each.',
     {
       ...shape,
       width: z.number().int().min(320).max(1920).default(1024),

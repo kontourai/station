@@ -18,6 +18,10 @@
  * Loaded by the stdio station-control child too, so it imports nothing from
  * Station's services: it speaks REST (`api`).
  */
+import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+} from '@kontourai/station-contracts/pull-request-watch';
 import { z } from 'zod';
 
 import { CHAT_INPUT_MAX_CHARS } from '../../src-shared/chat-input-limits.js';
@@ -33,9 +37,7 @@ const sessionId = z
   .string()
   .min(1)
   .max(512)
-  .describe(
-    'The Session to act on: a sessionId or conversationId from another Station Control tool (send_message, delegate_task, list_conversations).',
-  );
+  .describe('Use a sessionId or conversationId returned by Station Control.');
 
 const requestKey = z
   .string()
@@ -43,7 +45,7 @@ const requestKey = z
   .max(128)
   .regex(/^[A-Za-z0-9._:-]+$/)
   .describe(
-    'A fresh unique string (a UUID is fine) naming THIS request. Reuse it only to retry the same call: Station then returns the first answer instead of acting twice. The same key with different arguments is refused (request_key_conflict).',
+    'Use a unique key per request (e.g. UUID). Reuse it only for identical retries to get the first result. Different arguments cause request_key_conflict.',
   );
 
 export const sendToSessionInputSchema = z
@@ -182,7 +184,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'watch_pull_request_status',
-    'Wake this Session when a linked pull request in its Project merges, closes, leaves the merge queue, or changes required-check status. Requires the Pull request agent feedback preview. The subscription sends status updates.',
+    'Watch a linked Project PR with agent feedback preview enabled. Set until for checks to settle, review activity, readiness for handoff or merge. notifyOn selects extra changes. Read the baseline and end your turn while waiting. Cancel by subscription id. No authority to fix or merge.',
     z
       .object({
         sessionId,
@@ -191,6 +193,11 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
           .regex(/^[1-9]\d*$/)
           .max(32)
           .describe('Pull request number linked to the source Session.'),
+        until: z.enum(PR_WAIT_GOALS).optional(),
+        notifyOn: z
+          .array(z.enum(PR_WAIT_EVENTS))
+          .max(PR_WAIT_EVENTS.length)
+          .optional(),
       })
       .strict(),
     async (input) =>

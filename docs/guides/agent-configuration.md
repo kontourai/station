@@ -161,6 +161,15 @@ without changing an Agent's selection or approval rules. See the
 
 ### Shared Projects
 
+With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
+open the current profile for the Agent ID on a published channel request or
+the dispatched request for a Task answer's Session. Changing the default engine
+preserves that ID. The profile shows the description, default engine, approval
+default and step limit where the reader's catalog includes them. A run can use
+different settings. Project Owners and Admins are contacts for setup. The
+catalog names no individual maintainer and reports no runner activity or funding.
+A missing availability signal leaves availability unknown, even after a reply.
+
 The Station operator installs and connects sources. Project Admins and Owners
 can create and edit Project agents and attach permitted installed sources. An
 uninstalled source offers **Request**, then **Pending**. The operator handles
@@ -544,7 +553,10 @@ option, choose several where the harness supports it, or choose Other to
 enter a custom answer (`cursor/ask_question` and `_x.ai/ask_user_question`
 offer no Other: the engine takes back only the options it offered). Send checks every question first; an unanswered one is
 marked on its own field with its reason, and focus moves to the first.
-Ctrl/Cmd+Enter sends. Decline and Cancel return that action to the engine
+Ctrl/Cmd+Enter activates the primary action. In a [guided visual skill
+round](../user/getting-started.md#prepare-a-visual-skill), this advances
+through grouped questions until the review step, where it sends. Other
+forms send directly. Decline and Cancel return that action to the engine
 instead of an answer. Answering a question never grants permission to later
 tool calls, including under wildcard auto-approval.
 

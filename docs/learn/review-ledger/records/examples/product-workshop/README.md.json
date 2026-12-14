@@ -1,0 +1,29 @@
+{
+  "path": "examples/product-workshop/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The optional Product workshop plugin supplies an original Skill and an optional focus choice through the Visual Skills contract. The installed package owns the instructions. New Chat keeps the idea and prepares a source-bound selection for explicit use.",
+
+  "limits": "Author validation, local test installation, New Chat selection and delivery to a recording adapter. No live model, registry release, physical device or successful prototype output is claimed.",
+
+  "sources": [
+    "examples/product-workshop/plugin.json",
+
+    "examples/product-workshop/io.kontourai.station/experiences/product-workshop.json",
+
+    "examples/product-workshop/skills/product-workshop/SKILL.md",
+
+    "src-server/routes/agents/__tests__/skill-experiences.routes.test.ts",
+
+    "src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx",
+
+    "docs/guides/authoring-skill-experiences.md"
+  ],
+
+  "checks": [
+    "Validated with buildPlugin and examples:conformance. Focused tests cover the installed inventory, a refused focus, delivery of the pinned Skill and chosen focus, and preservation of the composer message."
+  ]
+}

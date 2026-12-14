@@ -8,7 +8,7 @@
 //
 // --report runs the catch-up report (`docs:impact --catch-up`) plus capture
 // freshness and writes ONE issue body. --upsert keeps a single tracking issue
-// with a stable title current: open while anything is stale, closed when not.
+// with a stable title current: open while reviews or coverage gaps remain.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -33,16 +33,22 @@ export function buildFreshnessReport({
   staleCaptures,
   removedDependencies,
   unmappedCount,
+  unrecordedDocuments = [],
+  partialReviews = [],
 }) {
   const staleCount =
     staleReviews.length + staleCaptures.length + removedDependencies.length;
+  const outstanding =
+    staleCount + unrecordedDocuments.length + partialReviews.length;
   const head = [
-    `<!-- ${MARKER} stale=${staleCount} revision=${revision} -->`,
+    `<!-- ${MARKER} stale=${outstanding} revision=${revision} -->`,
     `# ${SWEEP_ISSUE_TITLE}`,
     '',
-    `Swept \`main\` at ${revision} (${generatedAt}). Pull requests must re-review records their own diff makes stale; these entries went stale through a combination of merges or before scoped freshness existed. Review each changed input against its recorded revision (\`npm run docs:review:record -- --show-delta <path>\` prints the diff), then record it with \`npm run docs:review:record -- <path> --note "<what you checked>"\`. See [Maintaining documentation](../blob/main/docs/guides/documentation-review-ledger.md#keep-reviews-fresh).`,
+    `Swept ${revision} (${generatedAt}). Pull requests must re-review records their own diff makes stale. The sweep also tracks gaps in review coverage. Review each changed input against its recorded revision (\`npm run docs:review:record -- --show-delta <path>\` prints the diff), then record it with \`npm run docs:review:record -- <path> --note "<what you checked>"\`. See [Maintaining documentation](../blob/main/docs/guides/documentation-review-ledger.md#keep-reviews-fresh).`,
     '',
     `Stale reviews: ${staleReviews.length}. Stale captures: ${staleCaptures.length}. Removed review coverage: ${removedDependencies.length}. Unmapped changed paths since the coverage baseline: ${unmappedCount} (see \`npm run docs:impact -- --catch-up\`).`,
+    '',
+    `Without a review record: ${unrecordedDocuments.length}. Partial reviews: ${partialReviews.length}. These counts describe review coverage. Classify new documents and review current claims before recording them. Preserve historical and generated material.`,
     '',
   ];
   const lines = [
@@ -58,8 +64,10 @@ export function buildFreshnessReport({
       (entry) =>
         `- [ ] removed coverage \`${entry.path}\` (record removed: ${entry.recordRemoved}): ${entry.sourcesRemoved.map((input) => `\`${input}\``).join(', ')}`,
     ),
+    ...partialReviews.map((path) => `- [ ] partial review \`${path}\``),
+    ...unrecordedDocuments.map((path) => `- [ ] no review record \`${path}\``),
   ];
-  if (!lines.length) lines.push('_Nothing is stale._');
+  if (!lines.length) lines.push('_No outstanding reviews or coverage gaps._');
   const body = [...head];
   let length = body.join('\n').length;
   for (const [index, line] of lines.entries()) {
@@ -71,7 +79,7 @@ export function buildFreshnessReport({
     body.push(line);
     length += line.length + 1;
   }
-  return { staleCount, body: `${body.join('\n')}\n`, lines };
+  return { staleCount: outstanding, body: `${body.join('\n')}\n`, lines };
 }
 
 export function reportStaleCount(report) {
@@ -137,6 +145,8 @@ export async function collectFreshnessReport({ root = process.cwd() } = {}) {
       import('./lib/documentation-freshness.mjs'),
     ]);
   const catchUp = await documentationCatchUp({ root });
+  if (catchUp.catchUp.historyUnavailable)
+    throw new Error(catchUp.catchUp.historyUnavailable);
   const media = await checkDocumentationFreshness({
     root,
     policy: { mode: 'advisory', reason: 'Nightly sweep' },
@@ -153,6 +163,8 @@ export async function collectFreshnessReport({ root = process.cwd() } = {}) {
     staleCaptures: media.advisory.filter((entry) => entry.kind === 'capture'),
     removedDependencies: catchUp.catchUp.removedDependencies,
     unmappedCount: catchUp.unmappedPaths.length,
+    unrecordedDocuments: catchUp.catchUp.unrecordedDocuments,
+    partialReviews: catchUp.catchUp.partialReviews,
   });
 }
 
@@ -177,7 +189,7 @@ export async function main(argv = process.argv.slice(2)) {
   const report = await collectFreshnessReport();
   mkdirSync(dirname(reportPath), { recursive: true });
   writeFileSync(reportPath, report.body);
-  console.log(`[docs-freshness-sweep] ${report.staleCount} stale entries`);
+  console.log(`[docs-freshness-sweep] ${report.staleCount} outstanding items`);
   for (const line of report.lines) console.log(line);
 }
 

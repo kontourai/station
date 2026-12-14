@@ -1,0 +1,29 @@
+.button.room-agent-profile-trigger {
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: calc((var(--room-avatar-size) - 44px) / 2);
+}
+
+.room-agent-profile-trigger .task-room-avatar {
+  align-self: center;
+}
+
+.room-agent-profile {
+  overflow-wrap: anywhere;
+}
+
+.room-agent-profile dl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--k-space-3);
+}
+
+.room-agent-profile dt {
+  color: var(--k-text-muted);
+}
+
+.room-agent-profile dd {
+  margin: 0;
+}
