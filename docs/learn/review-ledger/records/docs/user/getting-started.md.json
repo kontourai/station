@@ -352,7 +352,15 @@
 
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
-    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"
+    "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "src-ui/src/components/chat/ConversationTimeline.tsx",
+
+    "src-ui/src/__tests__/ConversationTimeline.test.tsx"
   ],
 
   "checks": [
