@@ -579,6 +579,7 @@ describe('Scroll to bottom', () => {
     const { container } = render(
       <ToolCallDisplay
         toolCall={{
+          type: 'tool-invocation',
           toolCallId: 'lazy-call',
           toolName: 'Bash',
           args: { command: 'echo approved' },
