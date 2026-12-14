@@ -1051,6 +1051,15 @@ test.describe('foldable chat workspace', () => {
         transcript.evaluate((el) => el.getBoundingClientRect().bottom),
       )
       .toBeGreaterThan(496);
+    await change(594, 368);
+    await expect
+      .poll(() => draft.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+    await change(594, 150);
+    await expect(draft).toHaveCSS('overflow-y', 'auto');
+    const send = page.locator('#chat-dock .chat-input__send-btn');
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await expect(draft).toBeInViewport({ ratio: 1 });
     await change(385, 571);
     await change(382, 580);
     await draft.press('!');
