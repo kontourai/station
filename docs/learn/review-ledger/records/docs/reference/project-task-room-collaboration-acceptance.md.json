@@ -92,7 +92,9 @@
 
     "tests/helpers/guest-https.ts",
 
-    "tests/project-guest-admin-live.spec.ts"
+    "tests/project-guest-admin-live.spec.ts",
+
+    "tests/helpers/guest-dns.cjs"
   ],
 
   "checks": [

@@ -176,7 +176,9 @@
 
     "src-ui/src/components/people/InvitationRoutes.tsx",
 
-    "src-server/services/identity/account-sharing-origins.ts"
+    "src-server/services/identity/account-sharing-origins.ts",
+
+    "src-ui/src/components/people/InvitationAccess.css"
   ],
 
   "checks": [
