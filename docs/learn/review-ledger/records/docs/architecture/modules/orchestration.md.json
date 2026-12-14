@@ -14,7 +14,19 @@
 
     "src-server/services/orchestration/conversation-same-session.ts",
 
-    "src-server/runtime/automation-actions-runtime.ts"
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/domain/migrations/sqlite-upgrades.ts",
+
+    "src-server/domain/migrations/orchestration-upgrades.ts",
+
+    "src-server/services/orchestration/session-inventory-reader.ts",
+
+    "src-server/services/orchestration/session-inventory-worker.ts",
+
+    "src-server/domain/__tests__/sqlite-upgrades.test.ts",
+
+    "src-server/services/orchestration/__tests__/session-inventory-reader.test.ts"
   ],
 
   "checks": []
