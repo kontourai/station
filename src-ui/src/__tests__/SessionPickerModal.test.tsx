@@ -41,9 +41,16 @@ const conversation = {
 
 function openPicker(...responses: Response[]) {
   _setApiBase('https://station.example.test');
-  const fetch = vi.fn();
-  for (const response of responses) fetch.mockResolvedValueOnce(response);
-  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('fetch', async (request: RequestInfo | URL) => {
+    const url = new URL(
+      request instanceof Request ? request.url : request.toString(),
+    );
+    const response = responses.shift();
+    if (url.pathname !== '/api/conversations' || !response) {
+      throw new Error(`Unexpected inventory request: ${url}`);
+    }
+    return response;
+  });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -100,9 +107,12 @@ describe('SessionPickerModal', () => {
       "Couldn't load chats",
     );
     expect(screen.queryByText('No conversations found')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
     expect(await screen.findByText(conversation.title)).toBeTruthy();
     expect(screen.getByDisplayValue('Beta')).toBe(search);
+    expect(document.activeElement).toBe(search);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });

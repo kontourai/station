@@ -1,5 +1,11 @@
 import { Badge, Empty, Input, Skeleton } from '@kontourai/ui/react';
-import React, { type ReactNode, useEffect, useRef, useState } from 'react';
+import React, {
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { ActionControl } from './ActionControl';
 import './AutoSelectModal.css';
 import { PackageDialog } from './PackageDialog';
@@ -44,6 +50,7 @@ export function AutoSelectModal<T = any>({
   renderMetadata,
   showCancel = false,
 }: AutoSelectModalProps<T>) {
+  const searchId = useId();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string>();
   const selectedRow = useRef<HTMLButtonElement>(null);
@@ -73,13 +80,29 @@ export function AutoSelectModal<T = any>({
           0,
           filteredItems.findIndex((item) => item.id === selectedId),
         );
+  const selected = filteredItems[selectedIndex];
+  // Pin the first match too, including when the previous item disappears.
+  if (!loading && selectedId !== selected?.id) setSelectedId(selected?.id);
+
   useEffect(() => {
     if (selectedIndex >= 0)
       selectedRow.current?.scrollIntoView?.({ block: 'nearest' });
   }, [selectedIndex]);
 
+  const hasError = Boolean(error);
+  const previousError = useRef(false);
+  useEffect(() => {
+    if (
+      previousError.current &&
+      !hasError &&
+      document.activeElement === document.body
+    ) {
+      document.getElementById(searchId)?.focus();
+    }
+    previousError.current = hasError;
+  }, [hasError, searchId]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const selected = filteredItems[selectedIndex];
     if (!selected) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -107,6 +130,7 @@ export function AutoSelectModal<T = any>({
       }
       headerContent={
         <Input
+          id={searchId}
           type="text"
           aria-label={placeholder || 'Search'}
           placeholder={placeholder}
@@ -156,6 +180,7 @@ export function AutoSelectModal<T = any>({
                     tone="link"
                     size="sm"
                     onClick={() => {
+                      document.getElementById(searchId)?.focus();
                       setSearch('');
                       setSelectedId(undefined);
                     }}
