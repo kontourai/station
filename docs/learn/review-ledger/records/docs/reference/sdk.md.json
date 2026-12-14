@@ -934,6 +934,10 @@
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
 
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
+
     "src-server/routes/knowledge/knowledge-index-routes.ts"
   ],
 

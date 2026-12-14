@@ -173,7 +173,14 @@ describe('ProjectTaskSharingControl', () => {
         />,
         { wrapper: wrapper() },
       );
-      if (compact) fireEvent.click(await screen.findByText('Share · Private'));
+      if (compact) {
+        const trigger = await waitFor(() => {
+          const button = screen.getByRole('button', { name: 'Share' });
+          expect(button.getAttribute('aria-description')).toBe('Private Task');
+          return button;
+        });
+        fireEvent.click(trigger);
+      }
       const review = await screen.findByRole('button', {
         name: 'Review audience',
       });
@@ -372,9 +379,7 @@ describe('ProjectTaskSharingControl', () => {
       expect(await screen.findByText(/This Task stays private/)).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
       expect(change).not.toHaveBeenCalled();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Enable Project sharing' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Enable sharing' }));
       expect(
         await screen.findByRole('button', {
           name: review ? 'Review audience' : 'Share Task',
@@ -389,9 +394,7 @@ describe('ProjectTaskSharingControl', () => {
       });
       expect(getPublication).toHaveBeenCalledTimes(2);
       expect(share).not.toHaveBeenCalled();
-      expect(
-        screen.queryByRole('button', { name: 'Create invitation' }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
     },
   );
 
@@ -453,12 +456,12 @@ describe('ProjectTaskSharingControl', () => {
       { wrapper: wrapper() },
     );
     const trigger = await screen.findByRole('button', {
-      name: 'Shared with Project',
+      name: 'Shared',
     });
     expect(access).not.toHaveBeenCalled();
     fireEvent.click(trigger);
     const button = await screen.findByRole('button', {
-      name: 'Copy member link',
+      name: 'Copy link',
     });
     fireEvent.click(button);
     expect(await screen.findByText('Member link copied.')).toBeTruthy();
@@ -505,15 +508,11 @@ describe('ProjectTaskSharingControl', () => {
         />,
         { wrapper: wrapper() },
       );
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Shared with Project' }),
-      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Shared' }));
       expect(
-        await screen.findByRole('button', { name: 'Invite a teammate' }),
+        await screen.findByRole('button', { name: 'Invite' }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'Copy member link' }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
       expect(copy).not.toHaveBeenCalled();
     },
   );
@@ -529,8 +528,11 @@ describe('ProjectTaskSharingControl', () => {
       />,
       { wrapper: wrapper() },
     );
-    const trigger = await screen.findByRole('button', {
-      name: 'Share · Private',
+    const trigger = await waitFor(() => {
+      const button = screen.getByRole('button', { name: 'Share' });
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.getAttribute('aria-description')).toBe('Private Task');
+      return button;
     });
     trigger.focus();
     fireEvent.click(trigger);

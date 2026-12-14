@@ -10,6 +10,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { SkeletonList } from '../../components/state';
 import { AccessPanelView } from '../project-settings/AccessPanelView';
 import {
@@ -275,6 +276,21 @@ export function GuestProjectAccessView({
 
   if (access.isPending || accountRequired)
     return <SkeletonList count={1} label="Checking Project administration" />;
+  const refreshing = access.isFetching || observation.isFetching;
+  const refreshAction = (
+    <div className="account-entry__actions">
+      <Button
+        aria-label="Refresh people and access"
+        pending={refreshing}
+        onClick={() => {
+          setBanner(undefined);
+          void refreshReads();
+        }}
+      >
+        Refresh
+      </Button>
+    </div>
+  );
   if (access.error) {
     if (access.error instanceof StationHttpError) {
       if (access.error.status === 403)
@@ -294,16 +310,7 @@ export function GuestProjectAccessView({
                 ? ' This browser is also view only until the Station operator approves it for managing collaborators.'
                 : ''}
             </p>
-            <div className="account-entry__actions">
-              <Button
-                onClick={() => {
-                  setBanner(undefined);
-                  void refreshReads();
-                }}
-              >
-                Refresh people and access
-              </Button>
-            </div>
+            {refreshAction}
           </section>
         );
       if (access.error.status === 404) return null;
@@ -381,11 +388,16 @@ export function GuestProjectAccessView({
     >
       {banner && <AccessBannerStatus banner={banner} />}
       <p role="status" className="account-entry__capability">
-        Signed in as <strong>{actor?.principal.display}</strong> · Project role:{' '}
-        <strong>{actor?.role}</strong> · People administration:{' '}
-        <strong>
-          {writeDisabledReason ? 'view-only' : 'can submit changes'}
-        </strong>
+        <span>
+          <strong>
+            {actor?.principal.display ?? view.actingPrincipal.display}
+          </strong>
+          {actor && <> · {ROLE_NAMES[actor.role]}</>}
+        </span>
+        <span>
+          People and access ·{' '}
+          <strong>{writeDisabledReason ? 'View only' : 'Can manage'}</strong>
+        </span>
       </p>
       {observationMismatch && (
         <p role="alert">
@@ -396,21 +408,12 @@ export function GuestProjectAccessView({
       <AccessPanelView
         key={panelKey}
         view={view}
-        busy={access.isFetching || observation.isFetching}
+        busy={refreshing}
         apply={apply}
         writeDisabledReason={writeDisabledReason}
         expectedActor={view.actingPrincipal.id}
       />
-      <div className="account-entry__actions">
-        <Button
-          onClick={() => {
-            setBanner(undefined);
-            void refreshReads();
-          }}
-        >
-          Refresh people and access
-        </Button>
-      </div>
+      {refreshAction}
     </section>
   );
 }

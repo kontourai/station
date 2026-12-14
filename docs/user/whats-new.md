@@ -4,6 +4,35 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-14
 
+Nightly for Android `0.2.0-nightly.20261214.1` · Nightly npm package `0.13.0-nightly.20261214.49335635062`
+
+[`c03067e`](https://github.com/kontourai/station/commit/c03067ec646a3d5f9ef327d739623c86d5f905d0)
+
+### Features
+
+- [#6427](https://github.com/kontourai/station/pull/6427) feat(ui): guide live visual skill questions and let users add draft references
+- [#6425](https://github.com/kontourai/station/pull/6425) feat(server): mirror Project rooms and safely continue work on paired Stations
+- [#6413](https://github.com/kontourai/station/pull/6413) feat(sharing): review the Project audience before publishing a Task
+- [#6391](https://github.com/kontourai/station/pull/6391) feat(settings): set up local accounts and see available sign-in methods in one place
+- [#6428](https://github.com/kontourai/station/pull/6428) feat(devices): show Device lab usage by Project and account
+- [#6402](https://github.com/kontourai/station/pull/6402) feat(rooms): turn a reviewed Agent answer into a Task proposal
+- [#6412](https://github.com/kontourai/station/pull/6412) feat(learning): review lesson wording, source revision and audience before proposing
+- [#6337](https://github.com/kontourai/station/pull/6337) feat(sharing): invite teammates from a private Task and bring them back to permitted work
+- [#6320](https://github.com/kontourai/station/pull/6320) feat(knowledge): search scoped sources, connect live folders and resume standing routines
+
+### Fixes
+
+- [#6388](https://github.com/kontourai/station/pull/6388) fix(chat): distinguish static PNG previews from interactive HTML replies
+- [#6426](https://github.com/kontourai/station/pull/6426) fix(docs): validate guide examples and preview names and expose review gaps
+- [#6342](https://github.com/kontourai/station/pull/6342) fix: report provider and Codex rule coverage accurately (UI refresh closeout)
+- [#6361](https://github.com/kontourai/station/pull/6361) fix(ui): open empty chat panes on New chat and improve the first Task message
+- [#4541](https://github.com/kontourai/station/pull/4541) fix(browser): recover failed reads and preserve Device selection and capture controls
+- [#6376](https://github.com/kontourai/station/pull/6376) fix(attention): show one failure per chat and the provider’s reset time
+- [#6419](https://github.com/kontourai/station/pull/6419) fix(ui): separate row actions, simplify skill imports and enforce phone layout checks
+- [#6411](https://github.com/kontourai/station/pull/6411) fix(sdk): identify the initial turn for a published peer revision
+
+## 2026-12-14
+
 Nightly desktop `0.2.0-nightly.20261214` · Nightly for Android `0.2.0-nightly.20261214` · Nightly npm package `0.13.0-nightly.20261214.49242641970`
 
 [`b0c5401`](https://github.com/kontourai/station/commit/b0c5401ca91252b6f93580a72f6ab02303dd6dc8)
@@ -238,35 +267,3 @@ Nightly desktop `0.2.0-nightly.20261211` · Nightly for Android `0.2.0-nightly.2
 - [#6080](https://github.com/kontourai/station/pull/6080) fix(pairing): one word per pairing action, a Camera-first phone welcome, and the app a QR code opens
 - [#6135](https://github.com/kontourai/station/pull/6135) fix(ui): keep each Station's open chats and place when switching Stations (#6116)
 - [#6090](https://github.com/kontourai/station/pull/6090) fix(plugins): removing a plugin removes its unchanged pane apps; Discover opensAs matches Library
-
-## 2026-12-10
-
-Nightly desktop `0.2.0-nightly.20261210` · Nightly for Android `0.2.0-nightly.20261210` · Nightly npm package `0.13.0-nightly.20261210.48520031278`
-
-[`acb7da6`](https://github.com/kontourai/station/commit/acb7da653639dc1cf81ecbc2fe616022f8e31ee4)
-
-### Features
-
-- [#6058](https://github.com/kontourai/station/pull/6058) feat(connections): let Nearby find a loopback-only host through its app address
-- [#6096](https://github.com/kontourai/station/pull/6096) feat(apps): installed apps in the sidebar with an app row menu (#5463)
-- [#6124](https://github.com/kontourai/station/pull/6124) feat(usage): add Agent grouping to Usage rollups
-- [#6100](https://github.com/kontourai/station/pull/6100) feat(automation): a rule can start on a new issue or a new pull request, behind a preview (#5869)
-- [#6102](https://github.com/kontourai/station/pull/6102) feat(worktrees): Measure kept worktree sizes in the background and bound folder checks (#6049)
-- [#6075](https://github.com/kontourai/station/pull/6075) feat(pairing): require a matching number on access requests
-- [#6051](https://github.com/kontourai/station/pull/6051) feat(ui): preview Station Fleet execution hosts on the Station page
-- [#6093](https://github.com/kontourai/station/pull/6093) feat(apps): show an app's detail and an honest install review (#5462)
-
-### Fixes
-
-- [#6103](https://github.com/kontourai/station/pull/6103) fix(ui): repair browser accessibility, focus and Layout lifecycle
-- [#6122](https://github.com/kontourai/station/pull/6122) fix(ui): show elapsed time on running chat rows
-- [#6111](https://github.com/kontourai/station/pull/6111) fix(worktrees): preserve stale Task records and explain cleanup refusals (#6049)
-- [#6074](https://github.com/kontourai/station/pull/6074) fix(pairing): only suggest addresses this Station admits and check a typed address before making a code
-- [#6082](https://github.com/kontourai/station/pull/6082) fix(chat): align the Chat workspace preview with the owner rulings
-- [#6120](https://github.com/kontourai/station/pull/6120) fix(chat): show Claude background task notices as transcript events
-- [#6108](https://github.com/kontourai/station/pull/6108) fix(security): sign-in links only to callers who can answer, and quota reads need access:manage
-- [#6101](https://github.com/kontourai/station/pull/6101) fix(worktrees): discard works after the folder was deleted by hand, and a discarded worktree is shown as discarded (#6049)
-- [#6109](https://github.com/kontourai/station/pull/6109) fix(chat): keep live updates reconnecting after a conversation's lease retires
-- [#6059](https://github.com/kontourai/station/pull/6059) fix(cli): find the desktop Station and pick a free Tailscale Serve port
-- [#6098](https://github.com/kontourai/station/pull/6098) fix(ui): a press on the bell before the notification popover finished opening now closes it
-- [#6088](https://github.com/kontourai/station/pull/6088) fix(security): account members cannot reach project coding routes
