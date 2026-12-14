@@ -9,11 +9,12 @@ import type {
   PairedHomeIdentityObservation,
   PersonalHomeDecisionObservation,
 } from '@kontourai/station-contracts/cloud-move';
-import { Hono } from 'hono';
+import { type Handler, Hono } from 'hono';
 import { createPersonalRuntimeRequestGuard } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   createHomeTransferRoomBindingService,
   type HomeTransferRoomBindingServiceOptions,
@@ -21,6 +22,7 @@ import {
 import {
   probeHomeTransferRoom,
   readHomeTransferRoomSeal,
+  type transferHomeRoomReplica,
 } from '../../services/orchestration/home-transfer-room-probe.js';
 import { createPairedHomeTransferAuthority } from '../../services/orchestration/paired-home-transfer-authority.js';
 import {
@@ -52,6 +54,8 @@ export function createHomeAuthorityRoutes(
     peers: Pick<PeerCredentialStore, 'get'>;
     probe?: HomeTransferRoomBindingServiceOptions['probe'];
     readSeal?: typeof readHomeTransferRoomSeal;
+    transferReplica?: typeof transferHomeRoomReplica;
+    preview?: FeaturePreviewSelector;
   },
 ) {
   function projectDecision(
@@ -601,62 +605,76 @@ export function createHomeAuthorityRoutes(
     });
     return c.json(result, status(result));
   });
-  app.post('/transfers/:operationId/advance', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    const input = await body(c.req.raw, []);
-    if (input === 'too-large') return c.json({ kind: 'invalid-request' }, 413);
-    if (!input) return c.json({ kind: 'invalid-request' }, 400);
-    const result = await decision<HomeTransferDecisionAdvanceObservation>(
-      c.req.raw,
-      async (_authority, principal, database, controllerEnvironmentId) => {
-        if (!roomBindings) return { kind: 'unavailable' };
-        const coordinator = createRemoteHomeTransferCoordinator({
-          database,
-          security,
-          controllerEnvironmentId,
-          peers: roomBindings.peers,
-          probe: roomBindings.probe,
-          readSeal: roomBindings.readSeal,
-        });
-        const advanced = await coordinator.advance(
-          principal,
-          c.req.param('operationId'),
-        );
-        if (
-          advanced.kind !== 'pending' &&
-          advanced.kind !== 'decision-committed'
-        )
-          return { kind: advanced.kind };
-        const projected = projectDecision({
-          kind: 'stored',
-          value: advanced.decision,
-        });
-        if (
-          projected.kind !== 'stored' ||
-          projected.value.kind !== 'transfer-decision'
-        )
-          return { kind: 'unavailable' };
-        const common = {
-          schemaVersion: 'station.home-transfer-decision-advance/v1' as const,
-          decision: projected.value,
-          executionAuthorityTransferred: false as const,
-          executionResumeAvailable: false as const,
-        };
-        return {
-          kind: 'stored',
-          value:
-            advanced.kind === 'pending'
-              ? { ...common, outcome: 'pending', reason: advanced.reason }
-              : { ...common, outcome: 'decision-committed' },
-        };
-      },
-    );
-    return c.json(
-      result,
-      result.kind === 'stored' && result.value.outcome === 'pending'
-        ? 202
-        : status(result),
-    );
-  });
+  const drive =
+    (action: 'advance' | 'replicate'): Handler =>
+    async (c) => {
+      c.header('Cache-Control', 'no-store');
+      const input = await body(c.req.raw, []);
+      if (input === 'too-large')
+        return c.json({ kind: 'invalid-request' }, 413);
+      if (!input) return c.json({ kind: 'invalid-request' }, 400);
+      const enabled = () =>
+        roomBindings?.preview?.select({
+          enabled: () => true,
+          disabled: () => false,
+        }) === true;
+      if (action === 'replicate' && !enabled())
+        return c.json({ kind: 'not-found' }, 404);
+      const result = await decision<HomeTransferDecisionAdvanceObservation>(
+        c.req.raw,
+        async (_authority, principal, database, controllerEnvironmentId) => {
+          if (!roomBindings) return { kind: 'unavailable' };
+          const coordinator = createRemoteHomeTransferCoordinator({
+            database,
+            security,
+            controllerEnvironmentId,
+            peers: roomBindings.peers,
+            probe: roomBindings.probe,
+            readSeal: roomBindings.readSeal,
+            transferReplica: roomBindings.transferReplica,
+          });
+          const advanced = await coordinator.advance(
+            principal,
+            c.req.param('operationId')!,
+            action === 'replicate' ? enabled : undefined,
+          );
+          if (
+            advanced.kind !== 'pending' &&
+            advanced.kind !== 'decision-committed'
+          )
+            return { kind: advanced.kind };
+          const projected = projectDecision({
+            kind: 'stored',
+            value: advanced.decision,
+          });
+          if (
+            projected.kind !== 'stored' ||
+            projected.value.kind !== 'transfer-decision'
+          )
+            return { kind: 'unavailable' };
+          const common = {
+            schemaVersion: 'station.home-transfer-decision-advance/v1' as const,
+            decision: projected.value,
+            executionAuthorityTransferred: false as const,
+            executionResumeAvailable: false as const,
+          };
+          return {
+            kind: 'stored',
+            value:
+              advanced.kind === 'pending'
+                ? { ...common, outcome: 'pending', reason: advanced.reason }
+                : { ...common, outcome: 'decision-committed' },
+          };
+        },
+      );
+      return c.json(
+        result,
+        result.kind === 'stored' && result.value.outcome === 'pending'
+          ? 202
+          : status(result),
+      );
+    };
+  app.post('/transfers/:operationId/advance', drive('advance'));
+  app.post('/transfers/:operationId/replicate', drive('replicate'));
   return app;
 }

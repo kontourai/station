@@ -126,6 +126,48 @@ function postedCommands() {
   return posted;
 }
 
+test('a guided round validates each step locally and sends the reviewed answers together', async () => {
+  const card = (guided: boolean) => (
+    <InputRequestCard form={HARNESS} guided={guided} onRespond={respond} />
+  );
+  const view = render(card(true));
+  const click = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  expect(screen.getByText('Question 1 of 2')).toBeTruthy();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  click('Next');
+  expect(screen.getByText('Which colour? is required.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
+  fireEvent.submit(screen.getByRole('form'));
+  expect(screen.getByText('Question 2 of 2')).toBeTruthy();
+  expect(document.activeElement).toBe(
+    screen.getByRole('checkbox', { name: 'Fast' }),
+  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Small' }));
+  click('Back');
+  expect(
+    screen.getByRole<HTMLInputElement>('radio', { name: /Blue/ }).checked,
+  ).toBe(true);
+  click('Next');
+  view.rerender(card(false));
+  expect(
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Small' }).checked,
+  ).toBe(true);
+  expect(
+    screen.getByRole<HTMLInputElement>('radio', { name: /Blue/ }).checked,
+  ).toBe(true);
+  view.rerender(card(true));
+  click('Review');
+  expect(respond).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('radio', { name: 'Green' }));
+  click('Send');
+  await waitFor(() => expect(respond).toHaveBeenCalledOnce());
+  expect(respond).toHaveBeenCalledWith('accept', {
+    colour: 'green',
+    features: ['small'],
+  });
+});
+
 test('a refused Send marks every invalid field, ties its message to it, and focuses the first', async () => {
   render(<InputRequestCard form={HARNESS} onRespond={respond} />);
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));

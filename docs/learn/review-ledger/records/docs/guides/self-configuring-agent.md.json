@@ -226,7 +226,17 @@
 
     "src-ui/src/views/customize/CustomizeLanding.tsx",
 
-    "src-server/tools/station-control-agent-tools.ts"
+    "src-server/tools/station-control-agent-tools.ts",
+
+    "src-server/tools/station-control-session-tools.ts",
+
+    "src-server/runtime/agents/station-orchestration-instructions.ts",
+
+    "src-server/runtime/routes/runtime-pull-request-feedback.ts",
+
+    "src-server/services/pull-requests/pull-request-feedback-poller.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-pull-request-feedback.test.ts"
   ],
 
   "checks": [

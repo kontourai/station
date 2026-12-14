@@ -38,6 +38,7 @@ export function PullRequestRow({
   overflow = [],
   overflowLabel,
   current = false,
+  selected,
   note,
   detail,
 }: {
@@ -62,6 +63,7 @@ export function PullRequestRow({
   overflowLabel: string;
   /** This row is the checked-out branch's pull request. */
   current?: boolean;
+  selected?: boolean;
   /** One line below, for a row that cannot be opened (its reason). */
   note?: string;
   /** One quiet line below the row: what Station last did for it. */
@@ -139,6 +141,7 @@ export function PullRequestRow({
       {onOpen ? (
         <button
           ref={openRef}
+          aria-current={selected ? 'true' : undefined}
           type="button"
           className="pull-request-row__open"
           aria-label={openLabel ?? (state ? `${title}, ${state.label}` : title)}

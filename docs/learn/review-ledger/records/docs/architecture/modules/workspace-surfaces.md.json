@@ -28,7 +28,25 @@
 
     "src-server/services/projects/project-room-store.ts",
 
-    "src-server/services/projects/__tests__/project-room-writer.process.test.ts"
+    "src-server/services/projects/__tests__/project-room-writer.process.test.ts",
+
+    "src-server/services/projects/project-room-replica.ts",
+
+    "src-server/services/projects/project-room-schema.ts",
+
+    "src-server/services/projects/project-room-mirror-journal.ts",
+
+    "src-server/services/projects/project-room-continuity.ts",
+
+    "src-server/runtime/routes/project-room-continuity.ts",
+
+    "src-server/runtime/routes/project-room-mirror-transport.ts",
+
+    "src-server/services/projects/project-room-replica.test.ts",
+
+    "src-server/services/projects/project-room-message-activity.test.ts",
+
+    "src-server/services/projects/project-room-store.test.ts"
   ],
 
   "checks": []
