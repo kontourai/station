@@ -12,7 +12,7 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
   // Only digests survive the request. Each delta carries the entire current key set,
   // so removal and access changes also evict rows on the client.
   let previous: { revision: string; hashes: Map<string, string> } | undefined;
-  app.use('*', async (c, next) => {
+  app.on(['GET', 'POST'], '/', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
     if (!work.enabled())
       return c.json(

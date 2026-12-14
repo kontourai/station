@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { WorkSnapshot } from '@kontourai/station-contracts/work-follow-up';
+import { Hono } from 'hono';
 import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { WorkFollowUp } from '../../../services/projects/work-follow-up.js';
 import { createWorkFollowUpRoutes } from '../work-follow-up.js';
 
@@ -69,6 +71,12 @@ const create = {
   source: { task: { taskId: 'a', taskCreatedAt: at } },
   fields,
 };
+test('mounted Work map routes pass the Station startup guard', () => {
+  const app = new Hono();
+  app.route('/api/pull-request-feedback/work-map', fixture().open());
+  assertRuntimeHttpRouteCoverage(app.routes);
+});
+
 test('preview, owner and exact source are required to read and write', async () => {
   const { flags, open, post } = fixture();
   flags.enabled = false;
