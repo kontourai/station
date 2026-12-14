@@ -21,7 +21,7 @@ import {
   within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
-import { StrictMode } from 'react';
+import { type ComponentProps, StrictMode } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -144,10 +144,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const path = new URL(input).pathname;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({
         path,
         headers: new Headers(init?.headers),
-        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        body,
       });
       const reply = (data: unknown) => Response.json({ data });
       if (path === '/api/account-auth') return reply(provider);
@@ -193,7 +194,12 @@ beforeEach(() => {
         signedIn = true;
         return reply({});
       }
-      if (path.endsWith('/accept-invitation'))
+      if (path.endsWith('/accept-invitation')) {
+        if (!signedIn || body?.expectedActor !== sessionAccount.principal.id)
+          return Response.json(
+            { error: { code: 'project_access_forbidden' } },
+            { status: 403 },
+          );
         return joinFails
           ? Response.json(
               { error: { message: 'Invitation cannot be accepted.' } },
@@ -206,6 +212,7 @@ beforeEach(() => {
               },
               grantsDeviceAccess: false,
             });
+      }
       if (path === PUBLIC_STATION_HANDSHAKE_PATH && pairingMode !== 'none')
         return Response.json({
           schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
@@ -318,7 +325,6 @@ beforeEach(() => {
           },
         });
       if (path.includes('/passkey/')) {
-        const body = init?.body ? JSON.parse(String(init.body)) : {};
         if (path.endsWith('/passkey/list')) return reply({ passkeys });
         if (path.endsWith('/passkey/remove'))
           return removePasskey
@@ -345,12 +351,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function mount(
-  initialFlow: {
-    invitation?: string;
-    destination?: { projectId: string; shareId: string };
-    resetToken?: string;
-    authenticationError?: boolean;
-  } = { invitation },
+  initialFlow: ComponentProps<typeof AccountEntryView>['initialFlow'] = {
+    invitation,
+  },
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -911,7 +914,7 @@ describe('invitation entry through real account SDK requests', () => {
       await screen.findByRole('heading', { name: 'You joined the Project' });
       expect(
         calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
-      ).toEqual({ token: invitation });
+      ).toEqual({ token: invitation, expectedActor: account.principal.id });
     },
   );
 
@@ -929,7 +932,7 @@ describe('invitation entry through real account SDK requests', () => {
     await screen.findByRole('heading', { name: 'You joined the Project' });
     expect(
       calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
-    ).toEqual({ token: invitation });
+    ).toEqual({ token: invitation, expectedActor: account.principal.id });
     expect(
       await screen.findByRole('button', { name: 'Request access' }),
     ).toBeTruthy();
@@ -1157,6 +1160,55 @@ describe('invitation entry through real account SDK requests', () => {
     expect(calls.some((call) => call.path.endsWith('/accept-invitation'))).toBe(
       false,
     );
+  });
+
+  test('an account switch during acceptance requires a fresh decision on the same invitation', async () => {
+    signedIn = true;
+    mount();
+    const accept = await screen.findByRole('button', {
+      name: 'Accept invitation',
+    });
+    sessionAccount = {
+      ...account,
+      principal: humanPrincipal('deployment', 'other', 'Other person'),
+      contacts: [],
+    };
+    fireEvent.click(accept);
+    await screen.findByText(/Your account changed/);
+    expect(screen.getByText('Other person')).toBeTruthy();
+    expect(screen.queryByText('Invited person')).toBeNull();
+    expect(screen.queryByText('You joined the Project')).toBeNull();
+    const attempts = () =>
+      calls
+        .filter((call) => call.path.endsWith('/accept-invitation'))
+        .map((call) => call.body);
+    expect(attempts()).toEqual([
+      { token: invitation, expectedActor: account.principal.id },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
+    await screen.findByRole('heading', { name: 'You joined the Project' });
+    expect(attempts()).toEqual([
+      { token: invitation, expectedActor: account.principal.id },
+      { token: invitation, expectedActor: sessionAccount.principal.id },
+    ]);
+  });
+
+  test('a sign-out during acceptance returns to sign-in with the invitation intact', async () => {
+    signedIn = true;
+    mount();
+    const accept = await screen.findByRole('button', {
+      name: 'Accept invitation',
+    });
+    signedIn = false;
+    fireEvent.click(accept);
+    await screen.findByText('Sign in again to accept this invitation.');
+    expect(screen.queryByText('Invited person')).toBeNull();
+    await enterCredentials();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('button', { name: 'Accept invitation' });
+    expect(
+      calls.filter((call) => call.path.endsWith('/accept-invitation')),
+    ).toHaveLength(1);
   });
 
   test('refused acceptance retains the invitation for a deliberate retry', async () => {

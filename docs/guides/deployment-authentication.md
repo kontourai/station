@@ -450,8 +450,13 @@ exact Project revision and checks the current invitation and inviter authority.
 It returns no filesystem path, member inventory or private work. Keep the token
 in the request body; never put it in an HTTP path or query string.
 
-`POST /api/account-auth/accept-invitation` accepts a single invitation token
-using the current authenticated account. Email-restricted invitations additionally
+`POST /api/account-auth/accept-invitation` takes a single invitation `token`.
+The browser also sends the displayed account’s principal ID as `expectedActor`.
+Station compares it with the authenticated account before consuming the link.
+A mismatch returns 403 and leaves the invitation pending. The page refreshes
+the account and asks the recipient to review it before choosing again.
+Native and relay clients may still send just the token. The authenticated
+account always determines membership. Email-restricted invitations additionally
 require matching verified contact evidence. When Project
 sharing is configured, its membership owner checks the current Project and
 inviter authority, then consumes the invitation with the membership write.
@@ -850,8 +855,10 @@ for that address. For an unrestricted link on a Station with local accounts,
 choose **Existing account** or **Create an account**. To register, choose
 **Create account** or **Passkey** if offered. Check the account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
-**Sign out** and use the invited account. Email verification and external
-sign-in follow the provider's own steps.
+**Sign out** and use the invited account. If your provider keeps signing you
+in as the same person, switch accounts there and reopen the invitation.
+If another tab changes the account during acceptance, check the new name
+before accepting again.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number

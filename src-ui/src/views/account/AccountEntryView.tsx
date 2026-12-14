@@ -4,6 +4,7 @@ import {
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   QueryClient,
   QueryClientProvider,
@@ -420,12 +421,13 @@ export function AccountEntryView({
   }
 
   async function join() {
-    if (!invitation) return;
+    const expectedActor = session.data?.principal.id;
+    if (!invitation || !expectedActor || wrongAccount) return;
     setError(undefined);
     try {
       const result = await mutation.mutateAsync({
         path: '/accept-invitation',
-        body: { token: invitation },
+        body: { token: invitation, expectedActor },
       });
       if (
         !result ||
@@ -453,6 +455,26 @@ export function AccountEntryView({
       setInvitation(undefined);
       clearAccountEntryContinuation(invitation);
     } catch (cause) {
+      if (!active.current) return;
+      if (
+        cause instanceof StationHttpError &&
+        (cause.status === 401 || cause.status === 403)
+      ) {
+        // Drop the stale identity before offering another explicit acceptance.
+        const queryKey = ['account', apiBase, 'session'];
+        await client.resetQueries({ queryKey });
+        const current = client.getQueryData<typeof session.data>(queryKey);
+        if (current === null) {
+          setError('Sign in again to accept this invitation.');
+          return;
+        }
+        if (current && current.principal.id !== expectedActor) {
+          setError(
+            'Your account changed. Check who’s signed in before joining.',
+          );
+          return;
+        }
+      }
       setError(userFacingErrorMessage(cause));
     } finally {
       mutation.reset();
