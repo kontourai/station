@@ -1,0 +1,15 @@
+.task-audience__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--k-space-2);
+  overflow-wrap: anywhere;
+}
+
+.task-audience__row > svg {
+  margin-block-start: 0.15em;
+}
+
+.task-audience__row p {
+  color: var(--k-text-muted);
+  margin: var(--k-space-1) 0 0;
+}
