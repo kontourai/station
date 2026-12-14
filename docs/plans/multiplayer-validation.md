@@ -404,8 +404,15 @@ private. Close both servers and tunnels after the run.
 Set `STATION_COMMENTER_BROWSER_WS` and `STATION_VIEWER_BROWSER_WS` to the
 forwarded `ws://127.0.0.1:<port>/<path>` endpoints for the guest suite.
 [Guest setup](../../tests/helpers/guest-browser.ts) requires both when either
-is supplied. Playwright forwards only the isolated Station UI port. Verify
-the operating system and host at each end before claiming distinct machines.
+is supplied. Choose one unused high port (32768–65535) on all three machines
+and set `STATION_GUEST_HTTPS_PROXY_PORT` to that number on the operator host.
+For each SSH connection add `-o ExitOnForwardFailure=yes` and
+`-R 127.0.0.1:<port>:127.0.0.1:<port>` using that same number on both ends.
+This forwards only the [test HTTPS proxy](../../tests/helpers/guest-https.ts).
+It accepts `station.test:443` and connects to the isolated Station UI. The
+guest contexts accept its temporary self-signed certificate. Local runs
+allocate a free port automatically. Both modes need OpenSSL on the operator host.
+Verify the operating system and host at each end before claiming distinct machines.
 A tunnel supplies reachability for this test. It leaves public link setup,
 independent human use and execution on a second runner unverified.
 

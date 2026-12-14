@@ -11,6 +11,14 @@ import { execFileSyncBounded } from '../../scripts/lib/bounded-capture.mjs';
 // CONNECT terminates here. All HTTP, streaming and upgrade traffic then goes
 // through the normal Station UI ingress, with its original Host and Origin.
 export async function guestHttps(live: { home: string; uiPort: number }) {
+  const remote =
+    process.env.STATION_COMMENTER_BROWSER_WS !== undefined ||
+    process.env.STATION_VIEWER_BROWSER_WS !== undefined;
+  const port = remote ? Number(process.env.STATION_GUEST_HTTPS_PROXY_PORT) : 0;
+  if (remote && (!Number.isInteger(port) || port < 32768 || port > 65535))
+    throw new Error(
+      'Forward a dedicated guest HTTPS proxy port and set STATION_GUEST_HTTPS_PROXY_PORT (32768–65535).',
+    );
   const host = 'station.test';
   const key = join(live.home, 'guest-test-key.pem');
   const cert = join(live.home, 'guest-test-cert.pem');
@@ -63,14 +71,13 @@ export async function guestHttps(live: { home: string; uiPort: number }) {
     if (head.length) socket.unshift(head);
     ingress.emit('connection', socket);
   });
-  proxy.listen(0, '127.0.0.1');
+  proxy.listen(port, '127.0.0.1');
   await once(proxy, 'listening');
   const address = proxy.address();
   if (!address || typeof address === 'string')
     throw new Error('Missing guest proxy port');
   return {
     origin: `https://${host}`,
-    port: address.port,
     context: {
       proxy: { server: `http://127.0.0.1:${address.port}` },
       ignoreHTTPSErrors: true,

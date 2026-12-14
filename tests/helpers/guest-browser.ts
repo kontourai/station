@@ -1,7 +1,7 @@
 import { type Browser, chromium, type Page } from '@playwright/test';
 import type { guestHttps } from './guest-https';
 
-// Remote pilot browsers receive only the isolated UI origin through Playwright.
+// Remote pilot browsers receive only the isolated UI origin through the test proxy.
 // Never forward all loopback ports or send operator state to a guest.
 export async function openGuestPages(
   local: Browser,
@@ -26,7 +26,6 @@ export async function openGuestPages(
     if (!/^ws:\/\/127\.0\.0\.1:\d{1,5}\/[a-zA-Z0-9_-]+$/.test(endpoint))
       throw new Error('Guest browser connections require loopback forwarding.');
     const browser = await chromium.connect(endpoint, {
-      exposeNetwork: `127.0.0.1:${https.port}`,
       timeout: 15_000,
     });
     remote.push(browser);
