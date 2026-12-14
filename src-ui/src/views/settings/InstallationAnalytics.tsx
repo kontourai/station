@@ -8,8 +8,115 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import {
+  CalendarGlyph,
+  ChartGlyph,
+  DatabaseGlyph,
+  ShieldGlyph,
+  TrashGlyph,
+} from '../../components/icons/Glyph';
+import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+
+import './InstallationAnalytics.css';
+
+const groupNames = {
+  external: 'Regular use',
+  internal: 'Kontour internal',
+  test: 'Testing',
+};
+
+function ReportSummary({ data }: { data: InstallationStatus }) {
+  const { history } = data;
+  const completed = history.reduce((n, r) => n + r.completed, 0);
+  const failed = history.reduce((n, r) => n + r.failed, 0);
+  const canceled = history.reduce((n, r) => n + r.aborted, 0);
+  return (
+    <>
+      <dl className="installation-report-counts" aria-label="Linked reports">
+        <div>
+          <dt>Recent reports</dt>
+          <dd>{history.length}</dd>
+        </div>
+        <div>
+          <dt>Pending</dt>
+          <dd>{data.pending}</dd>
+        </div>
+        <div>
+          <dt>Expired</dt>
+          <dd>{data.expired}</dd>
+        </div>
+      </dl>
+      {history.length === 0 ? (
+        <Empty
+          variant="compact"
+          label="Reports appear here once Kontour confirms them"
+        />
+      ) : (
+        <div className="installation-outcomes">
+          <strong>Turns in recent reports</strong>
+          {completed + failed + canceled > 0 && (
+            <div className="installation-outcomes__bar" aria-hidden="true">
+              <span style={{ flexGrow: completed }} />
+              <span style={{ flexGrow: failed }} />
+              <span style={{ flexGrow: canceled }} />
+            </div>
+          )}
+          <div className="installation-outcomes__legend">
+            <span>{completed.toLocaleString()} completed</span>
+            <span>{failed.toLocaleString()} failed</span>
+            <span>{canceled.toLocaleString()} canceled</span>
+          </div>
+          <details>
+            <summary>Daily reports · UTC</summary>
+            <ul>
+              {history
+                .slice()
+                .reverse()
+                .map((r) => (
+                  <li key={r.day}>
+                    <strong>
+                      {r.day} · v{r.version}
+                    </strong>
+                    <span>
+                      {r.completed} completed · {r.failed} failed · {r.aborted}{' '}
+                      canceled
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </details>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SharingDetails() {
+  return (
+    <div className="installation-privacy">
+      <p>
+        <DatabaseGlyph />
+        <span>
+          Completed, failed and canceled turns by UTC day, usage group, OS,
+          version, channel and first sharing date.
+        </span>
+      </p>
+      <p>
+        <ShieldGlyph />
+        <span>Excludes prompts, names and file paths.</span>
+      </p>
+      <p>
+        <CalendarGlyph />
+        <span>
+          Up to 90 days of reports. Deleted data may stay in backups for 30
+          days.
+        </span>
+      </p>
+    </div>
+  );
+}
 
 export function InstallationAnalytics() {
   const scope = useHostRequestAuthorityScope();
@@ -74,34 +181,22 @@ function Controls({
   if (!data) return null;
   const busy = change.isPending || status.isFetching;
   return (
-    <section className="content-stack" aria-label="Installation analytics">
-      <h3>Installation analytics</h3>
-      <p>
-        A random code lets Kontour link this Station’s reports across days.
-        These replace anonymous counts for Kontour.
-      </p>
-      <p>
-        This covers everyone using this Station. Only agree if you can make this
-        choice for them.
-      </p>
-      <ul>
-        <li>
-          Reports include the UTC day, first day of sharing, usage group,
-          operating system, version and channel.
-        </li>
-        <li>
-          We count completed, failed and canceled turns. No prompts, names or
-          paths.
-        </li>
-        <li>
-          Kontour keeps reports for up to 90 days. Deleted reports may remain in
-          backups for 30 days.
-        </li>
-      </ul>
-      <p>
-        Stopping restores your saved sharing choice. To stop all automatic
-        reports, select “Don’t share”.
-      </p>
+    <section
+      className="installation-analytics"
+      aria-label="Installation analytics"
+    >
+      <header>
+        <ChartGlyph />
+        <div>
+          <h3>Installation analytics</h3>
+          {data.enrolled && data.population && (
+            <span>{groupNames[data.population]}</span>
+          )}
+        </div>
+        <StatusChip tone={data.active ? 'positive' : 'neutral'}>
+          {data.active ? 'Sharing' : data.enrolled ? 'Inactive' : 'Off'}
+        </StatusChip>
+      </header>
       {change.isError && (
         <ErrorState
           variant="compact"
@@ -110,30 +205,22 @@ function Controls({
       )}
       {data.enrolled ? (
         <>
-          <p>
-            {data.active ? 'Sharing' : 'Stopped or paused'} · {data.population}{' '}
-            · {data.pending} pending · {data.expired} expired
-          </p>
+          <ReportSummary data={data} />
           <details>
-            <summary>
-              Recent acknowledged reports ({data.history.length})
-            </summary>
-            {data.history.length === 0 ? (
-              <Empty
-                variant="compact"
-                label="Reports appear here once Kontour confirms them"
-              />
-            ) : (
-              <ul>
-                {data.history.map((r) => (
-                  <li key={r.day}>
-                    {r.day} · {r.version} · {r.completed} completed · {r.failed}{' '}
-                    failed · {r.aborted} canceled
-                  </li>
-                ))}
-              </ul>
-            )}
+            <summary>Privacy and storage</summary>
+            <p>
+              Kontour uses a random code to link daily reports for everyone on
+              this Station. They replace anonymous counts.
+            </p>
+            <SharingDetails />
+            <p>
+              Stopping restores your previous sharing choice. Select “Don’t
+              share” to stop all automatic reports.
+            </p>
           </details>
+          {erase && (
+            <strong>Stop sharing and delete all linked reports?</strong>
+          )}
           <ActionRow
             overflowLabel="Linked report actions"
             secondary={
@@ -142,6 +229,7 @@ function Controls({
                 disabled={busy}
                 onClick={() => setErase(!erase)}
               >
+                {!erase && <TrashGlyph />}
                 {erase ? 'Cancel' : 'Delete linked reports'}
               </Button>
             }
@@ -171,6 +259,11 @@ function Controls({
         </>
       ) : data.available ? (
         <>
+          <p>
+            A random code links daily reports to this Station for Kontour,
+            replacing anonymous counts. Stopping restores your previous choice.
+          </p>
+          <SharingDetails />
           <label htmlFor={groupId}>
             Usage group{' '}
             <Select
@@ -179,12 +272,19 @@ function Controls({
               disabled={busy}
               onChange={(e) => setPopulation(e.target.value)}
             >
-              <option value="external">Regular use</option>
-              <option value="internal">Kontour internal</option>
-              <option value="test">Testing</option>
+              {Object.entries(groupNames).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </Select>
           </label>
+          <p>
+            Only agree if you can consent for everyone using this Station. You
+            can stop or delete reports here.
+          </p>
           <Button
+            variant="primary"
             type="button"
             disabled={busy}
             onClick={() => change.mutate('enroll')}

@@ -73,3 +73,50 @@ test('linked reports require a deliberate choice and deletion requires confirmat
     await screen.findByText('Agree and share linked reports'),
   ).toBeTruthy();
 });
+
+test('the turn breakdown totals confirmed days and leaves pending reports separate', async () => {
+  request.mockResolvedValueOnce(
+    Response.json({
+      data: {
+        enrolled: true,
+        active: true,
+        available: true,
+        population: 'internal',
+        pending: 3,
+        expired: 1,
+        history: [
+          {
+            day: '2026-12-09',
+            version: '0.2.0',
+            completed: 8,
+            failed: 2,
+            aborted: 0,
+          },
+          {
+            day: '2026-12-11',
+            version: '0.2.1',
+            completed: 5,
+            failed: 0,
+            aborted: 4,
+          },
+        ],
+      },
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InstallationAnalytics />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('13 completed')).toBeTruthy();
+  expect(screen.getByText('2 failed')).toBeTruthy();
+  expect(screen.getByText('4 canceled')).toBeTruthy();
+  expect(screen.getByText('3')).toBeTruthy();
+  fireEvent.click(screen.getByText('Daily reports · UTC'));
+  expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(
+    [
+      expect.stringContaining('2026-12-11 · v0.2.1'),
+      expect.stringContaining('2026-12-09 · v0.2.0'),
+    ],
+  );
+});
