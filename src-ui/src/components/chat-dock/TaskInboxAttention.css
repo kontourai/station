@@ -1,11 +1,8 @@
 .task-inbox {
   position: relative;
-  overflow: hidden;
-  touch-action: pan-y;
 }
 
-.task-inbox:has(.inbox-row__swipe-actions) > .inbox-row {
-  transform: translateX(var(--swipe-action-offset));
+.task-inbox.inbox-row--swipe > .inbox-row {
   background: var(--k-panel);
 }
 

@@ -255,7 +255,14 @@ export function TaskInboxAttention({
   );
   return (
     <div
-      className="task-inbox"
+      className={[
+        'task-inbox',
+        chrome === 'touch' && 'inbox-row--swipe',
+        swipe.dragging && 'inbox-row--dragging',
+        swipe.open && 'inbox-row--swiped',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       ref={swipe.ref}
       style={swipe.style}
       onPointerDown={swipe.onPointerDown}

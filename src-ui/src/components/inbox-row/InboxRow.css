@@ -809,12 +809,14 @@
   min-height: 76px;
 }
 .inbox-row--swipe > .inbox-row__open,
-.inbox-row--swipe > .inbox-row__actions {
+.inbox-row--swipe > .inbox-row__actions,
+.inbox-row--swipe > .inbox-row {
   transform: translateX(var(--swipe-action-offset, 0px));
   transition: transform var(--motion-base) var(--ease-spring);
 }
 .inbox-row--dragging > .inbox-row__open,
-.inbox-row--dragging > .inbox-row__actions {
+.inbox-row--dragging > .inbox-row__actions,
+.inbox-row--dragging > .inbox-row {
   transition: none;
 }
 .inbox-row--swipe > .inbox-row__open {
