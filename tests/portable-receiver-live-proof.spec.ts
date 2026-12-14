@@ -35,6 +35,7 @@ import { exerciseReview } from './helpers/independent-task-review';
 import {
   allocateLiveStation,
   type LiveStation,
+  prepareLiveStationBuild,
   startStation,
   stopStation,
 } from './helpers/live-station-task';
@@ -446,7 +447,8 @@ async function buildFixture(): Promise<ProofFixture> {
       path: join(root, 'muse-launch-observations.jsonl'),
     },
   );
-  const controllerBoot = startStation(controllerLive, true, {
+  await prepareLiveStationBuild(controllerLive, controllerEnv);
+  const controllerBoot = startStation(controllerLive, false, {
     environment: controllerEnv,
     logFile: join(root, 'controller-station.log'),
   });
