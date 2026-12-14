@@ -631,6 +631,11 @@ describe('NotificationContainer', () => {
           notifications = [];
           view.rerender(tree(false));
           expect(pill.isConnected).toBe(false);
+          // A replacement appears before React flushes the old reveal's update.
+          setTimeout(() => {
+            notifications = initialNotifications;
+            flushSync(() => view.rerender(tree(false)));
+          }, 451);
         }
         if (scenario === 'focus moves') {
           screen.getByRole('button', { name: 'Other control' }).focus();
@@ -645,8 +650,6 @@ describe('NotificationContainer', () => {
         }
         if (scenario === 'omitted') expect(scroll).toHaveBeenCalledOnce();
         if (scenario === 'trigger removed') {
-          notifications = initialNotifications;
-          view.rerender(tree(false));
           expect(
             screen
               .getByRole('button', { name: '1 pending approval' })
