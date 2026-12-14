@@ -104,6 +104,18 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
+      id: 'draft-references',
+      label: 'Draft references',
+      description:
+        'Add Task context, visual replies and Browser notes to drafts. Save selected references to Task memory.',
+    });
+    this.rememberConsumer({
+      id: 'adaptive-skill-questions',
+      label: 'Adaptive skill questions',
+      description:
+        'Answer one visual skill question at a time and review grouped answers before sending.',
+    });
+    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:

@@ -9,8 +9,8 @@ import type {
   MessageResendRequest,
 } from '../chat/fork-turn-source';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
 import { SkeletonList } from '../state';
-import '../skill-experiences/skill-experiences.css';
 import { ChatDockBody } from './ChatDockBody';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 
@@ -27,11 +27,6 @@ const loadLegacyConversationRecovery = () =>
 const loadConversationHistory = () =>
   import('../chat/ConversationHistory').then(({ ConversationHistory }) => ({
     default: ConversationHistory,
-  }));
-
-const loadSkillExperiencePanel = () =>
-  import('../skill-experiences/SkillExperiencePanel').then((module) => ({
-    default: module.SkillExperiencePanel,
   }));
 
 interface ChatDockContentAreaProps {
@@ -257,23 +252,7 @@ function ChatDockContentAreaImpl({
           />
         </>
       )}
-      <div
-        className="skill-experience-workspace"
-        data-presentation={
-          activeSession?.skillExperienceMode ??
-          activeSession?.skillExperienceDraft?.definition.presentation
-            .defaultMode ??
-          'guided'
-        }
-      >
-        {activeSession && (
-          <LazyBoundary
-            key={activeSession.id}
-            load={loadSkillExperiencePanel}
-            componentProps={{ session: activeSession }}
-            pending={null}
-          />
-        )}
+      <SkillExperienceWorkspace session={activeSession}>
         <div className="chat-dock__body">
           {activeSession ? (
             <ChatDockBody
@@ -321,7 +300,7 @@ function ChatDockContentAreaImpl({
             />
           ) : null}
         </div>
-      </div>
+      </SkillExperienceWorkspace>
     </div>
   );
   return (

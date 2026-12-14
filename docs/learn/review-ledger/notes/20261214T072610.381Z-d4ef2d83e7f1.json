@@ -1,0 +1,13 @@
+{
+  "revision": "7cd80ee27f819335bb67d41b3864033b406e1b9b",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Compared the transcript dispatch with the bridge design and form draft store. Only published HTML replies load on demand. UIBlock rendering, form identity, submission and recovery are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced published pages through the same transcript branch, conversation context and draft target. The loading placeholder and retry boundary defer the renderer without changing reply actions, composer placement, or send controls.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both query hooks, their keys, disabled thread handling and cursor, and the React-free client entry. The hooks load the client when a query runs, check the selected base before dispatch and pass the query signal. The client still imports the canonical reader statically and validates successful responses.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/skillExperiences.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the visual skill overview against the root hooks, client entry and shared reader. Deferring the client from the query layer leaves the documented exports, static client validation, session history and execution preconditions intact.","inputs":["packages/sdk/README.md","packages/sdk/src/query-domains/skillExperiences.ts"]}
+  ]
+}
