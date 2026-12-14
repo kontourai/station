@@ -41,6 +41,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
     new Set(state.publicationPreview ? ['dynamic-route-publications'] : []),
 }));
 
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { StationRoutesSection } from '../StationRoutesSection';
 
 function endpoint(
@@ -96,7 +97,9 @@ function renderPanel(connection: SavedConnection) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <StationRoutesSection />
+      <NavigationProvider>
+        <StationRoutesSection />
+      </NavigationProvider>
     </QueryClientProvider>,
   );
 }
@@ -267,7 +270,12 @@ describe('StationRoutesSection', () => {
       });
       const alert = await screen.findByRole('alert');
       if (scenario === 'duplicate profile') {
-        expect(alert.textContent).toContain('Saved Stations');
+        expect(alert.textContent).toContain('already saved');
+        expect(
+          within(alert)
+            .getByRole('link', { name: 'Open saved Stations' })
+            .getAttribute('href'),
+        ).toBe('/station/saved');
         expect(handshake).not.toHaveBeenCalled();
       } else {
         expect(alert.textContent).toContain('Couldn’t verify this Station');

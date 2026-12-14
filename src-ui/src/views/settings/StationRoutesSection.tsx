@@ -31,6 +31,7 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { InlineLink } from '../../components/InlineLink';
 import { GlobeGlyph, PlusGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -138,7 +139,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
         !duplicate &&
         (identity.isPending || identity.isFetching || identity.isPaused)));
   const identityError = duplicate
-    ? 'Open this Station from Saved Stations to add a route.'
+    ? 'This Station is already saved.'
     : stationId && identity.isError
       ? 'Couldn’t verify this Station.'
       : null;
@@ -177,7 +178,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
         if (!identity.data) return;
         const bound = reconcileHandshake(connection.id, identity.data);
         if (bound?.id !== connection.id || bound.environmentId !== stationId) {
-          setError('This Station changed. Reopen Routes and try again.');
+          setError('This Station changed. Reopen the route editor.');
           return;
         }
       }
@@ -354,6 +355,13 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                   className="station-routes__error"
                   variant="compact"
                   title={routeError}
+                  action={
+                    duplicate ? (
+                      <InlineLink to="/station/saved">
+                        Open saved Stations
+                      </InlineLink>
+                    ) : undefined
+                  }
                   onRetry={
                     stationId && identity.isError && !duplicate
                       ? () => void identity.refetch()
