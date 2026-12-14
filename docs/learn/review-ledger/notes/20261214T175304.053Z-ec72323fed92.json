@@ -1,0 +1,13 @@
+{
+  "revision": "4f3b2f4b0d2dbd156f8cf96a610e8f7c0c958dab",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Traced the reorganized Capture editor and note settings through the unchanged raw record creation and compiled source link. Audio meters consume tracks in the plugin only. No canonical store or indexing contract changed.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed CaptureDraft and the new local meter component. The selected root registration check still gates automatic writes. Audio visualization and review use browser APIs with no new host registration or SDK export.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the reorganized editor and the linked note controls against the guide. Manual save remains available, and automatic compilation still snapshots the selected Knowledge registration and template before recording.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the updated import label, meter lifecycle, two input channels, search, playback, and automatic note settings. Web Audio connects tracks to local analysers only. Meter failures leave recording available and the README describes the silent channel check.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/MeetingAssistant.tsx","examples/meeting-notes/src/ReviewAudio.tsx","examples/meeting-notes/src/recording.ts","examples/meeting-notes/src/MeetingVisuals.tsx","examples/meeting-notes/src/meeting-notes.css","examples/meeting-notes/src/__tests__/MeetingAssistant.test.tsx"]}
+  ]
+}

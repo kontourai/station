@@ -92,7 +92,13 @@
 
     "examples/meeting-notes/vitest.config.ts",
 
-    "examples/meeting-notes/tsconfig.json"
+    "examples/meeting-notes/tsconfig.json",
+
+    "examples/meeting-notes/src/MeetingVisuals.tsx",
+
+    "examples/meeting-notes/src/meeting-notes.css",
+
+    "examples/meeting-notes/src/__tests__/MeetingAssistant.test.tsx"
   ],
 
   "checks": [
