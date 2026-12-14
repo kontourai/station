@@ -1,0 +1,9 @@
+{
+  "revision": "b540f473714027ebc284d85b7e699ffcc99a687e",
+
+  "notes": [
+    {"path":"docs/user/html-replies.md","note":"Traced the host and editability checks in ConversationBody through PublishedHtmlReply and HtmlReplyActions. The chat integration fixture checks that enabling draft references exposes the menu action, passes both IDs to prefill and keeps the frame loaded. The composer appends the reference without sending. Checked that html_preview returns a static PNG and html_render confirms storage. No live paired Station or provider delivery test.","inputs":["docs/user/html-replies.md","src-server/tools/station-control-html-reply-tools.ts","src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Draft references link and both preview labels in Settings against the registry and chat caller. The guide now explains why the page action is hidden in a paired chat. The settings and defaults are unchanged.","inputs":["docs/user/html-replies.md"]}
+  ]
+}
