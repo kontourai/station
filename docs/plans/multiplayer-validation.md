@@ -242,6 +242,43 @@ for roles, provider and preview, and the CLI for approval. Window widths
 do not qualify a physical phone. This run predates the audience review
 step added in [#6413](https://github.com/kontourai/station/pull/6413).
 
+## Shared answer acceptance on December 14, 2026
+
+At `d21c9ecc7f` the [extended guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in six minutes with zero retries. One isolated Mac Station served
+two local Chromium contexts with separate accounts and participating
+Devices. A private loopback forward supplied `qwen3.6:27b`. The operator
+used the API for previews, roles and the connection, the CLI for Device
+approval and Project settings to create the Agent. All content was synthetic.
+
+Both accounts saw the first answer. The operator and requester pages then
+unloaded while the host stayed online. The admin asked for a revision in
+the same conversation. The host refused the older answer. After checking
+the second answer at 390 and 1440 pixels in both themes, the admin pressed
+Enter to accept it. Repeating the submission returned the same decision.
+The requester reopened the accepted text and receipt from the original
+shared Task. Demotion removed the admin’s visible decision and blocked
+reads and replay. Withdrawal cleared both pages.
+
+The retained screenshots put 131 seconds between the first audience
+preview and the first draft ready to send. Less than one second separated
+the requester’s view of answer one and the admin’s revision draft. The
+requester saw the accepted revision 52 seconds after viewing answer one.
+These intervals include automation and screenshots. Two requests produced
+two published answers and one decision, with no manual context copying or
+operator intervention during the handoff.
+
+The successful run cleaned up its Playwright timing attachment. The helper
+now also writes the measurements to the private evidence directory. Runs
+before and after this check stopped at model selection when the loopback
+service was unavailable. Exact pairing and submission timings remain
+unverified. SQLite reopen is covered separately by the [store test](../../src-server/services/orchestration/__tests__/task-review-store.test.ts).
+Live restart, delayed delivery, a physical phone, independent participants
+and return to a separate private conversation remain open under
+[#6396](https://github.com/kontourai/station/issues/6396). This one-host
+check does not qualify [#497](https://github.com/kontourai/station/issues/497)
+or [#3480](https://github.com/kontourai/station/issues/3480).
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
