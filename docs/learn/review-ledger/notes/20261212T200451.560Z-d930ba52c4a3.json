@@ -1,0 +1,7 @@
+{
+  "revision": "bc834bff305359c1a7bc468ba4af5f2e0fcd3a9f",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the final shared confirmation props. Dialog receives the explicit focus return target when supplied. The two lazy prompt callers own their rejected-import content and callbacks, and standard confirmation roles and actions keep their existing semantics.","inputs":["src-ui/src/components/modals/ConfirmModal.tsx"]}
+  ]
+}
