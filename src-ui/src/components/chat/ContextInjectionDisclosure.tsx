@@ -190,15 +190,13 @@ export function ContextInjectionDisclosure({
           Added context · {count} {count === 1 ? 'item' : 'items'}
         </span>
         {contextInjection.memoryBrief && (
-          <span title="Private memory">
+          <span role="img" title="Private memory" aria-label="Private memory">
             <LockGlyph />
-            <span className="sr-only">Private memory</span>
           </span>
         )}
         {contextInjection.knowledge && (
-          <span title="Project sources">
+          <span role="img" title="Project sources" aria-label="Project sources">
             <FolderGlyph />
-            <span className="sr-only">Project sources</span>
           </span>
         )}
         <span aria-hidden="true" className="context-injection__chevron">
