@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
@@ -64,9 +64,6 @@ function unavailable(): never {
 }
 function conflict(): never {
   throw new ProjectRoomRefusal('conflict');
-}
-function hash(data: string) {
-  return createHash('sha256').update(data).digest('hex');
 }
 function transferKey(scope: Scope, t: Transfer, side: 'source' | 'target') {
   scopeValue(scope);
@@ -144,7 +141,7 @@ function machineIdentity() {
     )?.[1];
   if (!value || !/^[a-f\d]{32}$/i.test(value.replaceAll('-', '')))
     unavailable();
-  machine = hash(value);
+  machine = hash('sha256', value);
   return machine;
 }
 function binding(db: DatabaseSync) {
@@ -153,6 +150,7 @@ function binding(db: DatabaseSync) {
     if (!path) unavailable();
     const file = statSync(path, { bigint: true });
     return hash(
+      'sha256',
       JSON.stringify([
         machineIdentity(),
         path,
@@ -342,7 +340,7 @@ function snapshot(
   });
   if (Buffer.byteLength(data) > maxBytes)
     throw new ProjectRoomRefusal('capacity');
-  return { data, digest: hash(data) };
+  return { data, digest: hash('sha256', data) };
 }
 
 // Run at both stage and activation. Re-read through the same checked codecs as
@@ -357,7 +355,7 @@ function restore(
   if (
     typeof data !== 'string' ||
     Buffer.byteLength(data) > maxBytes ||
-    hash(data) !== digest
+    hash('sha256', data) !== digest
   )
     corrupt();
   try {
@@ -519,7 +517,7 @@ export abstract class ProjectRoomReplicas {
         if (
           typeof data !== 'string' ||
           Buffer.byteLength(data) > maxBytes ||
-          hash(data) !== row.digest
+          hash('sha256', data) !== row.digest
         )
           unavailable();
       }
