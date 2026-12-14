@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useFixedMenuPlacement } from '../../hooks/useFixedMenuPlacement';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useTTS } from '../../hooks/useTTS';
 import { countWords } from '../../utils/text-display';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { AnchoredMenu } from '../AnchoredMenu';
@@ -106,6 +108,8 @@ export interface TurnActionsMenuProps {
    * keeps this answer where it is.
    */
   onRegenerate?: () => void;
+  readText?: string;
+  readAgent?: string;
   /**
    * #2211: the per-turn record surfaces. The transcript stays focused on the
    * answer; provenance and reasoning open as dialogs from this menu instead
@@ -133,7 +137,37 @@ export interface TurnActionsMenuProps {
 }
 
 /** Lazy per-turn overflow, using the same focus primitive as app header menus. */
+function ReadAnswer({
+  agent,
+  text,
+  close,
+  role,
+}: {
+  agent?: string;
+  text: string;
+  close: () => void;
+  role?: 'menuitem';
+}) {
+  const tts = useTTS(agent);
+  if (!tts.supported) return null;
+  return (
+    <button
+      type="button"
+      role={role}
+      onClick={() => {
+        close();
+        if (tts.speaking) tts.cancel();
+        else tts.speak(text);
+      }}
+    >
+      {tts.speaking ? 'Stop reading' : 'Read aloud'}
+    </button>
+  );
+}
+
 export default function TurnActionsMenu({
+  readText,
+  readAgent,
   taskTarget,
   forkSource,
   onForkFromTurn,
@@ -157,7 +191,11 @@ export default function TurnActionsMenu({
   const closeSheet = useContext(MessageDetailsCloseContext);
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const voice = useOptionalVoiceProviderContext();
+  const canRead =
+    voice?.stationVoice && voice.activeTTS?.isSupported && readText;
   const rowCount =
+    (canRead ? 1 : 0) +
     (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
@@ -221,6 +259,15 @@ export default function TurnActionsMenu({
       />
     ) : null;
     return [
+      canRead ? (
+        <ReadAnswer
+          agent={readAgent}
+          key="listen"
+          role={itemRole}
+          close={close}
+          text={canRead}
+        />
+      ) : null,
       customizeSignature
         ? item('customize', 'Customize', () => setView('customize'))
         : null,

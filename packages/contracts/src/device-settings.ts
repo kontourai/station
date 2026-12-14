@@ -22,6 +22,11 @@ export interface FeatureSettings {
   pushNotificationsEnabled: boolean;
   /** Show the global voice pill for speech-to-speech (S2S) sessions. */
   voiceS2SEnabled: boolean;
+  /** Voice URI on the current device. An empty string uses the system default. */
+  speechVoice?: string;
+  speechRate?: number;
+  /** Browser voice URI by Station connection and agent slug on this device. */
+  agentVoices?: Record<string, string>;
   /** Show mobile pairing QR code and network discovery in Settings. */
   mobilePairingEnabled: boolean;
   /** Reveal streamed assistant text at a steady paint cadence on this device. */

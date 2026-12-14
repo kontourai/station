@@ -431,6 +431,7 @@ interface ChatInputAreaProps {
   updateFromInput: (value: string) => void;
   closeAll: () => void;
   // Voice mode (optional — omit to hide the mic button)
+  voiceCall?: React.ReactNode;
   voiceState?: VoiceState;
   voiceSupported?: boolean;
   voiceUnsupportedReason?: string;
@@ -801,6 +802,7 @@ export function ChatInputArea({
   onRestorePortableDraft,
   updateFromInput,
   closeAll,
+  voiceCall,
   voiceState,
   voiceSupported,
   voiceUnsupportedReason,
@@ -2251,6 +2253,7 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
+          {voiceCall}
           {voiceState !== undefined && onVoiceStart && onVoiceStop && (
             <VoiceOrb
               state={voiceState}

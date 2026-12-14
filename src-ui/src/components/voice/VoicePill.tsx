@@ -174,8 +174,9 @@ export function VoicePill() {
 
   return (
     <>
-      {/* biome-ignore lint/a11y/useSemanticElements: composite voice control contains an independent mute button, so it cannot itself be a native button. */}
-      <div
+      <button
+        type="button"
+        aria-label={isActive ? 'End voice session' : 'Start voice session'}
         data-testid="voice-pill"
         className={`voice-pill${isActive ? ` voice-pill--${state}` : ''}`}
         style={
@@ -190,37 +191,30 @@ export function VoicePill() {
         title={
           error ?? (isActive ? 'End voice session' : 'Start voice session')
         }
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            event.currentTarget.click();
-          }
-        }}
       >
         {state === 'listening' && <span className="voice-pill__ring" />}
         <span className="voice-pill__icon">{getIcon(state)}</span>
-        {isActive && isMuted && (
-          <button
-            type="button"
-            className="voice-pill__mute"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleMute();
-            }}
-            title="Unmute"
-          >
-            <CloseGlyph />
-          </button>
-        )}
         {isActive && transcript && (
-          <div className="voice-pill__transcript voice-pill__transcript--visible">
+          <span className="voice-pill__transcript voice-pill__transcript--visible">
             {transcript}
-          </div>
+          </span>
         )}
-      </div>
+      </button>
+      {isActive && (
+        <button
+          type="button"
+          className="voice-pill__mute"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleMute();
+          }}
+          title={isMuted ? 'Unmute' : 'Mute'}
+          aria-label={isMuted ? 'Unmute' : 'Mute'}
+          aria-pressed={isMuted}
+        >
+          {isMuted ? <CloseGlyph /> : <MicIcon />}
+        </button>
+      )}
     </>
   );
 }

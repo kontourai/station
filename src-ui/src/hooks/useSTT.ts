@@ -28,6 +28,7 @@ export interface UseSTTResult {
   transcript: string;
   startListening: (opts?: STTOptions) => void;
   stopListening: () => void;
+  cancelListening: () => void;
 }
 
 // No provider: nothing to subscribe to. Local rather than the SDK's export so
@@ -105,10 +106,26 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
     // Preserve the direct plugin contract, including STT options that the
     // provider-neutral lifecycle API deliberately does not reinterpret.
     startListening: (opts) => {
+      // A second composer cannot inherit a batch already captured by the first.
+      if (
+        foreign() &&
+        (activeSTT?.state === 'listening' ||
+          activeSTT?.state === 'transcribing')
+      ) {
+        if (!activeSTT.cancelListening) return;
+        activeSTT.cancelListening();
+      }
       dictationOwner = owner;
       activeSTT?.startListening(opts);
     },
+    cancelListening: () => {
+      if (dictationOwner !== owner) return;
+      dictationOwner = Symbol('discarded');
+      if (activeSTT?.cancelListening) activeSTT.cancelListening();
+      else if (activeSTT?.state === 'listening') activeSTT.stopListening();
+    },
     stopListening: () => {
+      if (foreign()) return;
       if (activeSTT?.state === 'transcribing' && activeSTT.cancelListening)
         activeSTT.cancelListening();
       else activeSTT?.stopListening();

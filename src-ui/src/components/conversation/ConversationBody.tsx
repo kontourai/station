@@ -260,6 +260,8 @@ const loadSourceQuoteDrafts = () =>
     default: module.SourceQuoteDrafts,
   }));
 
+const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
+
 // #90 D9: a live Browser session an agent in this conversation drives
 // floats over the transcript. Its own chunk, loaded only for a Project chat.
 const loadFloatOverChat = () => import('../../float-over-chat/FloatOverChat');
@@ -800,6 +802,7 @@ function LiveConversationBody({
   );
 
   const { settings } = useFeatureSettings();
+  const [callActive, setCallActive] = useState(false);
   const stt = useSTT();
   const stopStartingDictation = useEffectEvent(() => {
     if (stt.state === 'listening' || stt.state === 'transcribing')
@@ -808,7 +811,7 @@ function LiveConversationBody({
   useEffect(() => {
     if (sendQueuedForUploads === 'start') stopStartingDictation();
   }, [sendQueuedForUploads]);
-  const tts = useTTS();
+  const tts = useTTS(activeSession.agentSlug);
   const { getComposedContext } = useMessageContextContext();
   // A reopened conversation retains the admission decision that opened this
   // tab. Provider/model availability today cannot convert a recovery view
@@ -1460,7 +1463,7 @@ function LiveConversationBody({
     const wasStreaming = prevStatusRef.current;
     prevStatusRef.current = isExecutionActive;
     if (!wasStreaming || isExecutionActive) return;
-    if (!settings.ttsReadbackEnabled) return;
+    if (callActive || !settings.ttsReadbackEnabled) return;
     const lastMsg = [...activeSession.messages]
       .reverse()
       .find((m) => m.role === 'assistant');
@@ -1476,6 +1479,7 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
+    callActive,
     settings.ttsReadbackEnabled,
     tts.speak,
   ]);
@@ -3708,7 +3712,75 @@ function LiveConversationBody({
             onRestorePortableDraft={chatInput.handleRestorePortableDraft}
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
-            voiceState={stt.state}
+            voiceCall={
+              visibilityFlags.has('station-voice') &&
+              !connectionRecord?.readOnly &&
+              !activeSession.replay &&
+              activeSession.conversationId &&
+              (!station || station.routeKind === 'host') &&
+              mentionRequestScope &&
+              callerMayContinue &&
+              !recoveryOpen &&
+              !resolvingOpen &&
+              agent ? (
+                <LazyBoundary
+                  key={JSON.stringify([
+                    mentionRequestScope.authorityKey,
+                    activeSession.id,
+                    activeSession.conversationId,
+                    agent.slug,
+                  ])}
+                  load={loadChatVoiceCall}
+                  pending={null}
+                  componentProps={{
+                    agent: agent.name,
+                    agentSlug: agent.slug,
+                    busy: isExecutionActive || turnInFlight,
+                    blocked: Boolean(
+                      chatInput.input ||
+                        chatInput.quotes.length ||
+                        chatInput.attachments.length ||
+                        chatInput.attachmentStages.length ||
+                        queueEditing ||
+                        stagedAgentChange ||
+                        workspaceRefused ||
+                        unavailableWorktreeNotice ||
+                        busyWaitBlocksSend ||
+                        sendQueuedForUploads ||
+                        activeSession.pendingApprovals?.length ||
+                        stt.state === 'listening' ||
+                        stt.state === 'transcribing',
+                    ),
+                    messages: currentTranscriptMessages ?? [],
+                    onActive: setCallActive,
+                    send: async (words, signal) => {
+                      if (
+                        !mentionRequestScope.isCurrent() ||
+                        station?.isCurrent() === false
+                      )
+                        return;
+                      let accepted: string | undefined;
+                      await chatInput.handleSend(words, [], {
+                        startSignal: signal,
+                        ambientContext: ambientContextForSend(
+                          getComposedContext(),
+                          words,
+                        ),
+                        onAccepted: (receipt) => {
+                          if (
+                            receipt.conversationId ===
+                            activeSession.conversationId
+                          )
+                            accepted = receipt.providerTurnId;
+                        },
+                      });
+                      return accepted;
+                    },
+                  }}
+                />
+              ) : undefined
+            }
+            voiceState={callActive ? undefined : stt.state}
             voiceSupported={stt.supported}
             voiceUnsupportedReason={stt.unsupportedReason}
             voiceError={stt.errorMessage}

@@ -823,7 +823,7 @@ test.describe('Settings', () => {
     const picker = page.getByRole('combobox', { name: 'Settings section' });
     await expect(picker).toBeVisible();
     expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await picker.selectOption({ label: 'Notifications & voice' });
+    await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
     await page
       .locator('summary')
@@ -950,11 +950,11 @@ test.describe('Settings', () => {
 
   test('notifications switch announces its description', async ({ page }) => {
     await page
-      .getByRole('link', { name: 'Notifications & voice', exact: true })
+      .getByRole('link', { name: 'Notifications', exact: true })
       .click();
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
-      'Turn off to unsubscribe this browser from Web Push.',
+      'Receive alerts from this Station in this browser.',
     );
   });
 });
@@ -1521,7 +1521,7 @@ test.describe('Back and Forward on a phone', () => {
 test('combined previews survive reload and keep phone settings usable', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   test.setTimeout(180_000);
   expect(process.env.STATION_E2E_RUNNER).toBe('1');
   expect(process.env.STATION_E2E_HOME).toBeTruthy();
@@ -1586,6 +1586,46 @@ test('combined previews survive reload and keep phone settings usable', async ({
       `Verified ${enabled.length} Station previews and ${count} device previews`,
     );
     await checkPhoneTextSize(page);
+    const downloads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/media-tools/download')
+        downloads.push(request.method());
+    });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto('/settings?view=voice');
+        const rate = page.getByRole('combobox', { name: 'Playback speed' });
+        await rate.selectOption('1.25');
+        await page.reload();
+        await expect(rate).toHaveValue('1.25');
+        await page.screenshot({
+          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+        });
+        await page
+          .getByRole('link', { name: 'Manage speech services' })
+          .click();
+        const group = page.getByRole('region', { name: 'Speech services' });
+        await expect(group.getByText('Parakeet · English')).toBeVisible();
+        await group
+          .getByRole('button', { name: 'Set up', exact: true })
+          .click();
+        await expect(group.getByLabel('Server address')).toHaveValue(
+          'http://localhost:8000',
+        );
+        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+        });
+        expect(
+          await group.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(downloads).toEqual([]);
   } finally {
     const failures: unknown[] = [];
     for (const id of changed.reverse()) {

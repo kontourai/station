@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import ChatVoiceCall from '../components/voice/ChatVoiceCall';
+import type { ChatMessage } from '../types';
+
+const speech = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const subscribe = (fn: () => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
+  const emit = () => {
+    for (const fn of listeners) fn();
+  };
+  const input = {
+    id: 'input',
+    name: 'Input',
+    isSupported: true,
+    state: 'idle',
+    transcript: '',
+    subscribe,
+    startListening: vi.fn(() => {
+      input.transcript = '';
+      input.state = 'listening';
+      emit();
+    }),
+    cancelListening: vi.fn(() => {
+      input.state = 'idle';
+      input.transcript = '';
+      emit();
+    }),
+    stopListening: () => {
+      input.state = 'idle';
+      emit();
+    },
+  };
+  const output = {
+    id: 'system',
+    name: 'Output',
+    isSupported: true,
+    speaking: false,
+    subscribe,
+    speak: vi.fn(() => {
+      output.speaking = true;
+      emit();
+    }),
+    cancel: vi.fn(() => {
+      output.speaking = false;
+      emit();
+    }),
+  };
+  return { input, output, emit };
+});
+vi.mock('../contexts/VoiceProviderContext', () => ({
+  useVoiceProviderContext: () => ({
+    activeSTT: speech.input,
+    activeTTS: speech.output,
+  }),
+}));
+vi.mock('../hooks/useFeatureSettings', () => ({
+  useFeatureSettings: () => ({ settings: {} }),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+const send = vi.fn(
+  async (_words: string, _signal: AbortSignal): Promise<string | undefined> =>
+    'mine',
+);
+const active = vi.fn();
+const button = (name: string) => screen.getByRole('button', { name });
+function page(messages: ChatMessage[] = [], blocked = false) {
+  return (
+    <ChatVoiceCall
+      agent="Aster"
+      messages={messages}
+      busy={false}
+      blocked={blocked}
+      onActive={active}
+      send={send}
+    />
+  );
+}
+function finish(text: string) {
+  act(() => {
+    speech.input.transcript = text;
+    speech.input.stopListening();
+  });
+}
+beforeEach(() => {
+  speech.input.cancelListening();
+  speech.output.cancel();
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+test('waits for permission to send, then speaks only the accepted turn in this chat', async () => {
+  const view = render(page());
+  fireEvent.click(button('Talk'));
+  expect(speech.input.startListening).not.toHaveBeenCalled();
+  fireEvent.click(button('Start call'));
+  finish('Summarize the work');
+  expect(screen.getByText('Summarize the work')).toBeTruthy();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(button('Send message'));
+  await screen.findByText('Waiting for reply');
+  expect(send).toHaveBeenCalledWith(
+    'Summarize the work',
+    expect.any(AbortSignal),
+  );
+  view.rerender(
+    page([{ role: 'assistant', turnId: 'other', content: 'unrelated' }]),
+  );
+  expect(speech.output.speak).not.toHaveBeenCalled();
+  view.rerender(
+    page([
+      { role: 'assistant', turnId: 'mine', content: 'The report is ready.' },
+    ]),
+  );
+  await screen.findByText('Speaking');
+  expect(speech.output.speak).toHaveBeenCalledExactlyOnceWith(
+    'The report is ready.',
+    undefined,
+  );
+  fireEvent.click(button('Interrupt'));
+  expect(speech.output.speaking).toBe(false);
+  expect(speech.input.state).toBe('listening');
+  fireEvent.click(button('End call'));
+  expect(speech.input.state).toBe('idle');
+  finish('late');
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test('automatic delivery requires a fresh opt-in, pauses on composer changes and cannot run slash commands', async () => {
+  const view = render(page());
+  fireEvent.click(button('Talk'));
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(button('Start call'));
+  view.rerender(page([], true));
+  expect(speech.input.state).toBe('idle');
+  finish('do not send');
+  view.rerender(page());
+  fireEvent.click(button('Resume'));
+  finish('/clear');
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(button('Resume'));
+  finish('hello');
+  await screen.findByText('Waiting for reply');
+  expect(send).toHaveBeenCalledTimes(1);
+  view.rerender(
+    page([{ role: 'assistant', turnId: 'mine', content: 'Hello' }]),
+  );
+  await screen.findByText('Speaking');
+  act(() => speech.output.cancel());
+  await waitFor(() => expect(speech.input.state).toBe('listening'));
+  view.unmount();
+  expect(speech.input.state).toBe('idle');
+  expect(active).toHaveBeenLastCalledWith(false);
+});
+
+test('closing aborts an in-flight voice send and cannot resume from a late receipt', async () => {
+  let resolve!: (id: string) => void;
+  send.mockImplementationOnce(
+    () =>
+      new Promise<string>((done) => {
+        resolve = done;
+      }),
+  );
+  const view = render(page());
+  fireEvent.click(button('Talk'));
+  fireEvent.click(button('Start call'));
+  finish('before closing');
+  fireEvent.click(button('Send message'));
+  const signal = send.mock.calls[0][1];
+  expect(signal.aborted).toBe(false);
+  view.unmount();
+  expect(signal.aborted).toBe(true);
+  await act(async () => resolve('late'));
+  expect(speech.output.speak).not.toHaveBeenCalled();
+});
+
+test('hardware and keyboard controls belong only to the active call', () => {
+  const actions = new Map<string, (() => void) | null>();
+  const original = Object.getOwnPropertyDescriptor(navigator, 'mediaSession');
+  Object.defineProperty(navigator, 'mediaSession', {
+    configurable: true,
+    value: {
+      setActionHandler: (key: string, callback: () => void) =>
+        actions.set(key, callback),
+    },
+  });
+  try {
+    render(page());
+    fireEvent.click(button('Talk'));
+    expect(actions.size).toBe(0);
+    fireEvent.click(button('Start call'));
+    act(() => actions.get('togglemicrophone')?.());
+    expect(speech.input.state).toBe('idle');
+    fireEvent.keyDown(window, { code: 'KeyM', ctrlKey: true, shiftKey: true });
+    expect(speech.input.state).toBe('listening');
+    act(() => actions.get('hangup')?.());
+    expect(speech.input.state).toBe('idle');
+    expect(actions.get('hangup')).toBeNull();
+    expect(actions.get('togglemicrophone')).toBeNull();
+  } finally {
+    if (original) Object.defineProperty(navigator, 'mediaSession', original);
+    else Reflect.deleteProperty(navigator, 'mediaSession');
+  }
+});

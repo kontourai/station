@@ -4966,7 +4966,9 @@ that exact provider object still owns the ID. Direct `unregisterSTT/TTS(id)`
 removes the current entry by ID. Duplicate IDs replace the old provider; this
 older registry does not restore a previous provider when the replacement is
 removed. `getAvailableSTT/TTS` returns registered entries without filtering
-`isSupported`.
+`isSupported`. A server capability without a loaded implementation appears
+as an unsupported placeholder. A plugin that registers the matching ID
+replaces it. Check support before starting capture or playback.
 
 ### `STTProvider` interface
 

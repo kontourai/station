@@ -3,6 +3,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   useCredentialRecoveryQuery,
   useEngineConnectionsQuery,
+  useFeaturePreviewsQuery,
   useGlobalKnowledgeStatusQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
@@ -51,6 +52,7 @@ import {
   type SubscriptionProvider,
   usedByWords,
 } from './provider-rows';
+import { SpeechServices } from './SpeechServices';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './ProvidersPage.css';
 
@@ -276,6 +278,7 @@ export function ProvidersPage({
   onOpenProvider: (id: string) => void;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const previews = useFeaturePreviewsQuery();
   const models = useModelConnectionsQuery();
   const engines = useEngineConnectionsQuery();
   const knowledge = useGlobalKnowledgeStatusQuery();
@@ -442,6 +445,15 @@ export function ProvidersPage({
           </PageGroupList>
         )}
       </PageGroup>
+      {previews.data?.some((p) => p.id === 'station-voice' && p.enabled) && (
+        <SpeechServices
+          key={scope?.authorityKey}
+          scope={scope}
+          local={previews.data.some(
+            (p) => p.id === 'local-speech' && p.enabled,
+          )}
+        />
+      )}
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.

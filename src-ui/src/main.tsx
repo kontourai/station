@@ -3,6 +3,7 @@ import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { afterHomeStartPaint } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -148,9 +149,19 @@ const loadMobileConnectionStartup = async () => {
   };
 };
 
-// Voice providers subscribe through VoiceProviderContext, so they can load off
-// the startup bundle and notify the mounted tree when registration completes.
-void import('./providers/voice/index');
+// Home can paint its composer before microphone support is known. Other
+// routes (and restored workspaces that never paint Home) also need voice.
+const registerVoice = () => void import('./providers/voice/index');
+if (['/', '/home'].includes(window.location.pathname)) {
+  const timer = window.setTimeout(() => {
+    unsubscribe();
+    registerVoice();
+  }, 30000);
+  const unsubscribe = afterHomeStartPaint(() => {
+    window.clearTimeout(timer);
+    registerVoice();
+  });
+} else registerVoice();
 
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.
