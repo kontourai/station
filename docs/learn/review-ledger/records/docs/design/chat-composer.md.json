@@ -306,6 +306,12 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat/TranscriptTurnRail.tsx",
 
     "src-ui/src/components/chat/TranscriptTurnRail.css",
@@ -398,13 +404,7 @@
 
     "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
 
-    "src-ui/src/hooks/useStationModelCatalog.ts",
-
-    "packages/contracts/src/conversation-pull-request-links.ts",
-
-    "src-ui/src/components/search/GlobalFind.tsx",
-
-    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts"
+    "src-ui/src/hooks/useStationModelCatalog.ts"
   ],
 
   "checks": [

@@ -68,13 +68,13 @@ export function createSearchRoutes(
   options: {
     readAuthorityForRequest: (request: Request) => SessionReadAuthority;
     isRequestPrincipalCurrent: (request: Request) => boolean;
+    linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
     /**
      * Resolves `filters.projectId`, which callers may give as a Project id or
      * slug, to the slug Tasks and messages are scoped by. A filter that names
      * no Project is refused rather than answered as "no results".
      */
     projects?: ProjectIdentityLookup;
-    linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
   },
 ) {
   const app = new Hono();

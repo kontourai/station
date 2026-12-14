@@ -16,10 +16,6 @@
 
     "src-ui/src/__tests__/CommandPalette.test.tsx",
 
-    "src-ui/src/App.tsx",
-
-    "src-ui/src/app-shell/routing.ts",
-
     "src-server/services/search/linked-pull-request-search.ts",
 
     "src-server/services/search/runtime-search.ts",
@@ -32,7 +28,11 @@
 
     "src-ui/src/components/search/GlobalFind.tsx",
 
-    "src-server/services/search/__tests__/runtime-search.test.ts"
+    "src-server/services/search/__tests__/runtime-search.test.ts",
+
+    "src-ui/src/App.tsx",
+
+    "src-ui/src/app-shell/routing.ts"
   ],
 
   "checks": []

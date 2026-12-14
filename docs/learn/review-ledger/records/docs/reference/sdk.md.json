@@ -342,6 +342,8 @@
 
     "src-server/routes/search.ts",
 
+    "src-server/services/search/linked-pull-request-search.ts",
+
     "src-server/routes/system/application-session-routes.ts",
 
     "src-server/routes/system/local-account-administration-routes.ts",
@@ -928,9 +930,7 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts",
-
-    "src-server/services/search/linked-pull-request-search.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts"
   ],
 
   "checks": [
