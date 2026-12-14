@@ -31,6 +31,7 @@ import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { exerciseReview } from './helpers/independent-task-review';
 import {
   allocateLiveStation,
   type LiveStation,
@@ -2556,5 +2557,17 @@ test.describe
         'Portable execution authority changed before forwarding.',
       );
       await assertNoProviderEffect(current, baseline);
+    });
+
+    test('#6400 returns a signed Plan review to its Task using only local operator credentials after peer revocation', async () => {
+      test.setTimeout(300_000);
+      const current = fixture!;
+      const lookup = await lookupAttemptOnReceiver(
+        current,
+        reviewAttemptId,
+        current.delegationCredential,
+      );
+      expect(lookup.status).toBe(401);
+      await exerciseReview(current, CONTROLLER_SLUG);
     });
   });
