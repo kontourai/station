@@ -100,6 +100,15 @@ export interface SharedResultRef extends SharedThreadRef {
   /** SHA-256 of the published UTF-8 markdown, including any truncation notice. */
   contentDigest: string;
 }
+export interface SharedAnswerAcceptance {
+  reference: SharedResultRef;
+  approverId: string;
+  acceptedAt: string;
+}
+export interface SharedAnswerDecisions {
+  canApprove: boolean;
+  accepted: readonly SharedAnswerAcceptance[];
+}
 export interface SharedContextSelection {
   version: typeof TASK_ROOM_SHARED_CONTEXT_VERSION;
   brief: { documentRevision: string; digest: string };
@@ -299,6 +308,16 @@ export function isSharedResultRef(value: unknown): value is SharedResultRef {
     value.sequence > 0 &&
     digest(value.proposalDigest) &&
     digest(value.contentDigest)
+  );
+}
+export function isSharedAnswerAcceptance(
+  value: unknown,
+): value is SharedAnswerAcceptance {
+  return (
+    closed(value, ['reference', 'approverId', 'acceptedAt']) &&
+    isSharedResultRef(value.reference) &&
+    sharedText(value.approverId, 256) &&
+    timestamp(value.acceptedAt)
   );
 }
 export function isSharedContextSelection(

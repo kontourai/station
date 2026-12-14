@@ -2093,6 +2093,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let reviewEnabled = () => false;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
   let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
@@ -8686,6 +8687,7 @@ export function configureRuntimeRoutes(
     !isHostedTenantExecutionRequired()
   ) {
     sharedAgentHost = createSharedTaskHost({
+      reviewEnabled: () => reviewEnabled(),
       events: context.orchestrationEventStore,
       room: projectTaskRoomRuntime,
       agents: context.agentService,
@@ -13711,13 +13713,10 @@ export function configureRuntimeRoutes(
       description:
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
     });
+    reviewEnabled = () =>
+      taskReviewPreview.select({ enabled: () => true, disabled: () => false });
     const assertTaskCodeReviewEnabled = () => {
-      if (
-        !taskReviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        })
-      )
+      if (!reviewEnabled())
         throw new TaskCodeReviewError(
           'feature_preview_disabled',
           'Enable Task review in Settings → Advanced → Feature previews.',

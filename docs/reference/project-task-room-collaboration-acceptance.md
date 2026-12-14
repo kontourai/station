@@ -157,13 +157,18 @@ To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts
 set it to an exact installed local Ollama tag for the guest suite. Use an
 isolated Station, approved compute and synthetic content. The operator API sets
 the provider, preview and roles. The operator creates the Agent in Project
-settings and checks the saved audience, connection and model.
+settings and checks the saved audience, connection and model. The helper
+enables **Task review** after checking its disabled state. The admin role
+also grants broader Project administration. Use disposable local accounts.
+The Playwright attachment `handoff-metrics` reports elapsed milliseconds
+and the number of decisions. Keep account and invitation details private.
 
 | Step | Required observation |
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
-| Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
-| Second person refines | **Refine** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
+| Contributor and Project admin | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Operator and requester away | With both pages unloaded, the admin requests the revision. The host refuses acceptance of the old answer. Review at 390 and 1440 pixels in both themes. Enter accepts the exact second answer. A repeated submission returns the same decision. |
+| Requester returns | Open the accepted answer from the shared Task. Check its exact text, publication and approver. A demoted admin loses the visible decision and can no longer read or replay it. |
 | Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
 
 Report the model, host, actual browser locations, assistance, revision and

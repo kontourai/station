@@ -1558,13 +1558,60 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
+  const decisions = `${room}/agent-decisions/shared?${share}`;
+  const approve = (
+    reference: SharedResultRef,
+    expectedActorId = bob.principal.id,
+  ) => f.request(bob, decisions, post({ expectedActorId, reference }));
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: false,
+    accepted: [],
+  });
+  expect((await approve(revised)).status).toBe(404);
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
     1,
+    { role: 'admin', status: 'active' },
+    authority,
+  );
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await approve(revised)).status).toBe(404);
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect((await approve(first)).status).toBe(404);
+  expect(
+    (await approve({ ...revised, contentDigest: first.contentDigest })).status,
+  ).toBe(404);
+  expect((await approve(revised, alice.principal.id)).status).toBe(404);
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: true,
+    accepted: [],
+  });
+  const [a, b] = await Promise.all([approve(revised), approve(revised)]);
+  expect([a.status, b.status]).toEqual([200, 200]);
+  const receipt = (await a.json()).data;
+  expect(receipt).toEqual({
+    reference: revised,
+    approverId: bob.principal.id,
+    acceptedAt: expect.any(String),
+  });
+  expect((await b.json()).data).toEqual(receipt);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(
+    (await f.request(alice, decisions.replace(share, 'share=old'))).status,
+  ).toBe(404);
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    2,
     { role: 'viewer', status: 'active' },
     authority,
   );
+  expect((await approve(revised)).status).toBe(404);
+  expect((await f.request(bob, decisions)).status).toBe(404);
   expect((await f.request(bob, result(revised))).status).toBe(404);
   // Membership still admits ordinary history. Shared answers must go through
   // the current publication and execute checks even after a role downgrade.
@@ -1584,11 +1631,18 @@ test('two paired contributors publish and refine an approved agent answer throug
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
-    2,
+    3,
     { role: 'viewer', status: 'revoked' },
     authority,
   );
-  for (const path of [capabilities, requests, publications, result(first)]) {
+  expect((await approve(revised)).status).toBe(404);
+  for (const path of [
+    capabilities,
+    requests,
+    publications,
+    decisions,
+    result(first),
+  ]) {
     expect((await f.request(bob, path)).status, path).toBe(404);
   }
   expect(await read(alice, result(first))).toEqual({

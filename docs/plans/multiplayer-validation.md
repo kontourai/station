@@ -328,6 +328,22 @@ independent human use and execution on a second runner unverified.
    uncertain and who should act. Repeat with the host offline. Record the
    difference between closing the client and stopping the host.
 
+For the single-host [acceptance check](../reference/project-task-room-collaboration-acceptance.md),
+enable **Task review** alongside **Shared Task agents**. Use a Contributor
+and a Project admin in separate participating browsers. Leave the operator
+and Contributor pages blank while the admin refines and accepts. Time the
+setup from operator pairing through both accounts opening the agent. Time
+the revision request and visible acceptance from departure. Count manual
+context transfers, operator interventions, requests and durable decisions.
+The scripted run includes viewport changes and screenshots. Keep those
+numbers separate from unassisted human timings.
+
+Open the original shared Task again as the Contributor. Follow **Open
+accepted answer** and compare the Markdown and decision with the admin’s.
+Demote the admin and check the live view, decision read and replay. Record
+restart evidence separately. The personal coordinator requires sharing off,
+so this check cannot qualify a return to a private chat or named channel.
+
 Prioritize the first observed failure in the invitation path under
 [#4141](https://github.com/kontourai/station/issues/4141). Keep the shared
 agent [operator setup](https://github.com/kontourai/station/issues/4664),

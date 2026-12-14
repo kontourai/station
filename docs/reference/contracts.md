@@ -3379,6 +3379,12 @@ digest. These are equality preconditions, not credentials or authority. A closed
 that identity. A receiver can attest refusal only before durable acceptance or
 mutation. A missing reply leaves the outcome uncertain.
 
+`SharedAnswerDecisions` reports the reader’s current `canApprove` and an
+`accepted` list. Each `SharedAnswerAcceptance` binds an exact `SharedResultRef`
+to the approving account and a server timestamp. A decision contains no
+transcript, prompt or model output. Acceptance applies only within the
+current Task publication and shared conversation.
+
 `AgentExecutionConfig.sharedTurns` is an operator-owned, versioned model-only
 declaration with a nonempty unique allowlist. It is separate from Agent audience
 and Project execute permission. The [preview routes](api.md#shared-task-agent-requests)

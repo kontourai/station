@@ -115,6 +115,7 @@ function mount({
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
   const calls: string[] = [];
+  const approvals: unknown[] = [];
   const auth: string[] = [];
   const violations: string[] = [];
   let session = principalId;
@@ -181,6 +182,24 @@ function mount({
             context: brief,
           })
         : new Response(null, { status: 404 });
+    if (path.endsWith('/agent-decisions/shared')) {
+      if (init?.method === 'POST') {
+        approvals.push(JSON.parse(String(init.body)));
+        throw new Error('Acknowledgement lost');
+      }
+      return ok({
+        canApprove: role === 'admin',
+        accepted: approvals.length
+          ? [
+              {
+                reference,
+                approverId: principalId,
+                acceptedAt: '2026-12-01T12:00:00.000Z',
+              },
+            ]
+          : [],
+      });
+    }
     if (path.endsWith('/agent-results/shared') && !granted)
       return Response.json(
         { success: false, error: 'Shared request unavailable.' },
@@ -271,6 +290,7 @@ function mount({
   const rendered = render(view(principalId));
   return {
     commands,
+    approvals,
     calls,
     auth,
     violations,
@@ -321,6 +341,8 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(answer.textContent).toContain('Notes');
   expect(answer.textContent).toContain('Image omitted');
   expect(answer.querySelector('img,iframe,a')).toBeNull();
+  await screen.findByText('Answer details');
+  expect(screen.queryByText('Accept this answer')).toBeNull();
   fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);
   expect(answer.querySelector('img,iframe,a')).toBeNull();
@@ -351,6 +373,25 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   ).toHaveProperty('value', 'Private draft');
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('an admin recovers a lost acceptance response and returns to the verified answer without another send', async () => {
+  const result = mount({ role: 'admin' });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Accept this answer'));
+  await screen.findByText('Accepted by you');
+  result.reopen();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Open accepted answer 1'));
+  await screen.findByText('Approved', { selector: 'strong' });
+  await screen.findByText('Accepted by you');
+  expect(result.approvals).toEqual([
+    { expectedActorId: principalId, reference },
+  ]);
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+  expect(result.auth).toEqual([]);
 });
 
 test('a refinement follows the original model even when another model is first', async () => {

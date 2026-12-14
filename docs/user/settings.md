@@ -529,6 +529,14 @@ thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
 
+With **Shared Task agents** also enabled, open a shared Task in a
+participating browser and choose **Ask agent**. Select a published answer
+and expand **Answer details** to check the requester, model and revision.
+A Project admin can choose **Accept this answer** on the latest version.
+One answer can be accepted per conversation. Contributors can return through
+**Open accepted answer** while they have access. Acceptance leaves the Task
+open and spends no model credits.
+
 Choose **Capture** beside **Screens**, then select a Browser or Device session
 from the Task's Project and capture it. Commit workspace changes first. Place a
 region pin with the pointer, or focus the image target, use the arrow keys and

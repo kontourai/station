@@ -251,6 +251,7 @@ test.describe
       browser,
       page: operator,
     }, testInfo) => {
+      const startedAt = Date.now();
       await pairBrowser(operator, {
         root: process.cwd(),
         instance: live.instance,
@@ -1293,6 +1294,7 @@ test.describe
           if (!pilotModel.trim() || !shareId)
             throw Error('A local model and active publication are required.');
           await exerciseGuestAgentHandoff({
+            startedAt,
             operator,
             api: live.api,
             slug: shared.slug,
