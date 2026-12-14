@@ -33,6 +33,7 @@ import {
   projectTaskRoomHistoryOperations,
   projectTaskRoomHistoryPageRecords,
 } from '../../telemetry/metrics.js';
+import { deniedBeforeTaskCommit } from '../projects/task-transfer-fence.js';
 import { measureBoundedJson, plainDataObject } from './bounded-json.js';
 import {
   REPLICA_BYTES,
@@ -882,7 +883,7 @@ function createProjectTaskRoomHistoryInternal(
     input: Parameters<ProjectTaskRoomHistory['transferReplica']>[0],
   ): Promise<ReplicaOutcome> {
     if (!validReplicaAction(input.replica) || !input.current())
-      return { kind: 'denied' };
+      return deniedBeforeTaskCommit;
     const result = await writeTransfer(
       input,
       structuredClone(input.replica),
@@ -923,7 +924,7 @@ function createProjectTaskRoomHistoryInternal(
       resolved.kind !== 'granted' ||
       resolved.receipt.principal.kind !== 'operator'
     )
-      return { kind: 'denied' };
+      return deniedBeforeTaskCommit;
     if (
       replica &&
       'scopeDigest' in replica &&
@@ -1001,6 +1002,12 @@ function createProjectTaskRoomHistoryInternal(
       },
     );
     if (!active(operationGeneration)) return { kind: 'unavailable' };
+    if (
+      isPlainOwn(stored, ['kind', 'rolledBack']) &&
+      stored.kind === 'denied' &&
+      stored.rolledBack === true
+    )
+      return deniedBeforeTaskCommit;
     if (
       isPlainOwn(stored, ['kind']) &&
       [

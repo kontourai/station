@@ -78,10 +78,11 @@ import {
   PROJECT_TASK_ROOM_LIMITS,
   projectTaskRoomChannelId,
 } from './project-task-room-history.js';
-import type {
-  ReplicaAction,
-  ReplicaIntent,
-  ReplicaOutcome,
+import {
+  type ReplicaAction,
+  type ReplicaIntent,
+  type ReplicaOutcome,
+  validReplicaAction,
 } from './project-task-room-replica.js';
 import type { ProjectTaskRoomRevisionEvidencePort } from './project-task-room-revision-evidence-bridge.js';
 import type { ProjectTaskRoomWorkingState } from './project-task-room-working-state.js';
@@ -1707,6 +1708,8 @@ export class ProjectTaskRoomRuntime {
       current: () => boolean;
     },
   ): Promise<ReplicaOutcome> {
+    if (!validReplicaAction(input.replica)) return { kind: 'denied' };
+    const replica = structuredClone(input.replica);
     const scope = this.#scope(input.taskId);
     if (!scope || projectTaskRoomChannelId(scope) !== input.channelId)
       return { kind: 'conflict' };
@@ -1735,7 +1738,7 @@ export class ProjectTaskRoomRuntime {
         {
           taskId: input.taskId,
           current,
-          action: input.replica.action,
+          action: replica.action,
           operation: hash(
             'sha256',
             JSON.stringify([
@@ -1762,7 +1765,7 @@ export class ProjectTaskRoomRuntime {
               : {}),
             grant,
             current,
-            replica: input.replica,
+            replica,
             operationId: input.operationId,
             sourceHomeRef: input.sourceHomeRef,
             targetHomeRef: input.targetHomeRef,

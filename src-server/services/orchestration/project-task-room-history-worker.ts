@@ -795,7 +795,7 @@ async function sealSource(
         request.authorizationId,
       );
       db.exec(admission === 'admitted' ? 'COMMIT' : 'ROLLBACK');
-      return admission === 'admitted' ? result : refused(admission);
+      return admission === 'admitted' ? result : rolledBackTransfer(admission);
     }
     const room = head(request.scope);
     if (
@@ -805,7 +805,7 @@ async function sealSource(
       room.policy_revision !== request.policyRevision
     ) {
       db.exec('ROLLBACK');
-      return { kind: 'denied' };
+      return rolledBackTransfer('denied');
     }
     const authorization = await authorizeCommit(
       requestId,
@@ -813,7 +813,7 @@ async function sealSource(
     );
     if (authorization !== 'admitted') {
       db.exec('ROLLBACK');
-      return refused(authorization);
+      return rolledBackTransfer(authorization);
     }
     const all = db
       .prepare(
@@ -959,7 +959,7 @@ async function sealSource(
       const current = await authorizeCommit(requestId, request.authorizationId);
       if (current !== 'admitted') {
         db.exec('ROLLBACK');
-        return refused(current);
+        return rolledBackTransfer(current);
       }
     }
     if (packet && replica?.action === 'inspect') {
@@ -980,6 +980,13 @@ async function sealSource(
     } catch {}
     return { kind: 'unavailable' };
   }
+}
+
+// Internal worker proof. Never mark delivery refusals or a failed rollback.
+function rolledBackTransfer(disposition: CommitDisposition) {
+  return disposition === 'denied'
+    ? { kind: 'denied', rolledBack: true }
+    : { kind: 'unavailable' };
 }
 
 type CommitPhase = 'authorize' | 'admit-new-write';

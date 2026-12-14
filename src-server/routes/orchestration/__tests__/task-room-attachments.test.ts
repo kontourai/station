@@ -371,7 +371,7 @@ test('Task attachment transport preserves history and bytes across restart and e
   }
 });
 
-test('Task transfer binds only posted files to the approved target and verifies their bytes after restart', async () => {
+function transferFixture() {
   const projectId = 'project',
     taskId = '9d30f683-12c8-44e7-851a-8f46bcb0061c';
   const channelId = projectTaskRoomChannelId({
@@ -390,7 +390,7 @@ test('Task transfer binds only posted files to the approved target and verifies 
     controllerDeviceId: 'controller',
     current: () => true,
   };
-  async function host(environmentId: string) {
+  return async function host(environmentId: string) {
     const root = makeTempDir('task-file-transfer-');
     const graph = new TaskGraphService(root, {
       projectService: {
@@ -440,6 +440,7 @@ test('Task transfer binds only posted files to the approved target and verifies 
     }
     return {
       root,
+      graph,
       database,
       action: { ...operation, environmentId },
       get runtime() {
@@ -460,7 +461,72 @@ test('Task transfer binds only posted files to the approved target and verifies 
         );
       },
     };
-  }
+  };
+}
+
+test.each([
+  ['history admission', 3, false],
+  ['worker precommit', 4, false],
+  ['delivery', 5, true],
+] as const)(
+  'Task reservation denied at %s preserves the graph fence only after commit',
+  async (_, deniedAt, committed) => {
+    const host = transferFixture();
+    const target = await host('target');
+    try {
+      const begin = vi.spyOn(target.graph, 'transferRoom');
+      expect(
+        await target.runtime.transferRoomReplica({
+          ...target.action,
+          replica: { action: 'reserve', scopeDigest: 'malformed' },
+        }),
+      ).toEqual({ kind: 'denied' });
+      expect(begin).not.toHaveBeenCalled();
+      const ready = await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'check' },
+      });
+      if (ready.kind !== 'ready')
+        throw new Error('Expected target to be ready');
+      // The runtime and graph first authorize the request, then the history
+      // owner checks at admission, worker precommit and result delivery.
+      let checks = 0;
+      expect(
+        await target.runtime.transferRoomReplica({
+          ...target.action,
+          current: () => ++checks < deniedAt,
+          replica: { action: 'reserve', scopeDigest: ready.scopeDigest },
+        }),
+      ).toEqual({ kind: 'denied' });
+      expect(checks).toBe(deniedAt);
+      const db = new DatabaseSync(target.database, { readOnly: true });
+      try {
+        expect(
+          db
+            .prepare('SELECT operation_id FROM project_task_room_source_seals')
+            .all(),
+        ).toEqual(
+          committed ? [{ operation_id: target.action.operationId }] : [],
+        );
+      } finally {
+        db.close();
+      }
+      const rename = target.graph.updateTaskTitle(
+        target.access.taskId,
+        'Editable',
+        target.access.taskCreatedAt,
+      );
+      if (committed)
+        await expect(rename).rejects.toThrow('locked for transfer');
+      else await expect(rename).resolves.toMatchObject({ title: 'Editable' });
+    } finally {
+      await target.close();
+    }
+  },
+);
+
+test('Task transfer binds only posted files to the approved target and verifies their bytes after restart', async () => {
+  const host = transferFixture();
   const source = await host('source');
   const target = await host('target');
   try {

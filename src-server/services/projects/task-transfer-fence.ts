@@ -28,6 +28,12 @@ interface Graph {
   transferFences?: TaskTransferFence[];
 }
 
+// Only an in-process, positively acknowledged refusal can release a fresh
+// fence. A denial on delivery has the same public shape but no such proof.
+export const deniedBeforeTaskCommit = Object.freeze({
+  kind: 'denied',
+} as const);
+
 export interface TaskTransferRequest {
   taskId: string;
   operation: string;
@@ -199,11 +205,12 @@ export async function transferTaskGraph<T extends { kind: string }>(
   } else if (
     !prior &&
     freeze &&
-    ['publication-pending', 'execution-pending', 'conflict'].includes(
-      result.kind,
-    )
+    (Object.is(result, deniedBeforeTaskCommit) ||
+      ['publication-pending', 'execution-pending', 'conflict'].includes(
+        result.kind,
+      ))
   ) {
-    // The worker explicitly rolled back. An unavailable or lost reply cannot
+    // The write never started or rolled back. An unavailable or lost reply cannot
     // release the fence, since the room may already have committed.
     data.transferFences!.pop();
     if (!data.transferFences!.length) delete data.transferFences;
