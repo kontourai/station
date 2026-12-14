@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
@@ -11,8 +11,10 @@ const loadProfile = () => import('./RoomAgentProfileDetails');
 
 export function RoomAgentProfile({
   name,
+  children,
+  onViewWork,
   ...profile
-}: Profile & { name: string }) {
+}: Profile & { name: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -23,7 +25,7 @@ export function RoomAgentProfile({
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <RoomAvatar name={name} agent />
+        {children ?? <RoomAvatar name={name} agent />}
       </Button>
       {open && (
         <Dialog
@@ -34,7 +36,15 @@ export function RoomAgentProfile({
         >
           <LazyBoundary
             load={loadProfile}
-            componentProps={profile}
+            componentProps={{
+              ...profile,
+              onViewWork:
+                onViewWork &&
+                (() => {
+                  setOpen(false);
+                  onViewWork();
+                }),
+            }}
             surface={{ id: 'room-agent-profile', label: 'agent profile' }}
             pending={<SkeletonBlock label="Loading agent profile" />}
             shareAcrossMounts

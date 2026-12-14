@@ -41,6 +41,7 @@ import {
 } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
 import { LazyBoundary } from '../LazyBoundary';
+import { RoomAgentProfile } from '../room/RoomAgentProfile';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
 import {
@@ -212,6 +213,7 @@ interface MessageBubbleProps {
   msg: ChatMessage;
   idx: number;
   activeSession: MessageBubbleSession;
+  showAgentProfiles?: boolean;
   agents: AgentData[];
   chatFontSize: number;
   showReasoning: boolean;
@@ -270,6 +272,7 @@ function MessageBubbleComponent({
   msg,
   idx,
   activeSession,
+  showAgentProfiles,
   agents,
   chatFontSize,
   showReasoning,
@@ -603,6 +606,15 @@ function MessageBubbleComponent({
     stationCheckBack || stationMemoryContinuation || stationRestartContinuation;
   // An in-place engine rewind hid this turn from the engine; the row stays.
   const rewound = msg.rewound === true;
+  const profileScope =
+    showAgentProfiles &&
+    !sender &&
+    isAssistant &&
+    !rowIsLiveTurn &&
+    !replaying &&
+    connection?.requestScope?.isCurrent()
+      ? connection.requestScope
+      : undefined;
   const avatarContent = sender ? (
     <span className="agent-incoming__avatar" aria-hidden="true">
       <InboxGlyph />
@@ -1217,10 +1229,27 @@ function MessageBubbleComponent({
         <BranchGlyph />
       </Button>
     ) : null;
+  const profileAvatar =
+    profileScope && msg.agentSlug && activeSession.projectSlug ? (
+      <RoomAgentProfile
+        key={JSON.stringify([
+          profileScope.authorityKey,
+          activeSession.projectSlug,
+          msg.agentSlug,
+        ])}
+        scope={profileScope}
+        projectSlug={activeSession.projectSlug}
+        agentId={msg.agentSlug}
+        name={msg.agentDisplayName ?? registeredRowAgent?.name ?? msg.agentSlug}
+      >
+        {avatarContent}
+      </RoomAgentProfile>
+    ) : null;
   // An answer's copy and ⋯ share one quiet row with the turn's settle time;
   // the user's bubble keeps its controls beside it.
   const mobileDetails = isAssistant ? (
     <div className="message-meta">
+      {profileAvatar}
       {inlineCopy}
       {inlineBranch}
       {details}
@@ -1296,7 +1325,9 @@ function MessageBubbleComponent({
       style={sender ? agentAccentStyle(sender) : undefined}
     >
       {!isMobile && !plainAnswer && (
-        <div className="message-row__avatar">{avatarContent}</div>
+        <div className="message-row__avatar">
+          {profileAvatar ?? avatarContent}
+        </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the right-click is a pointer shortcut to the bubble's own ⋯, which is the keyboard path to the same menu. */}
       <div
@@ -1524,6 +1555,7 @@ function MessageBubbleComponent({
               : undefined
           }
         >
+          {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
           {isAssistant &&
             textContent &&

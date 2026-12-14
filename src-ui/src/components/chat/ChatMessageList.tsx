@@ -38,6 +38,7 @@ import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
@@ -496,6 +497,7 @@ function TranscriptRowContent({
 }
 
 function ChatMessageListComponent({
+  showAgentProfiles,
   externalScrollContainerRef,
   preserveReading = false,
   sendMessage,
@@ -538,6 +540,7 @@ function ChatMessageListComponent({
   approvalEventsSettled,
   approvalsHeld = false,
 }: ChatMessageListProps & {
+  showAgentProfiles?: boolean;
   sendMessage: ReturnType<typeof useSendMessage>;
   apiBase: string;
   agents: ReturnType<typeof useAgents>;
@@ -2952,6 +2955,7 @@ function ChatMessageListComponent({
       msg={msg as any}
       idx={idx}
       activeSession={bubbleSession}
+      showAgentProfiles={showAgentProfiles}
       agents={agents as any}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
@@ -3612,7 +3616,19 @@ function ChatMessageListComponent({
   );
 }
 
-function LiveChatMessageList(props: ChatMessageListProps) {
+function ProjectChatMessageList(props: ChatMessageListProps) {
+  const flags = useSurfaceVisibilityFlags();
+  return (
+    <LiveChatMessageList
+      {...props}
+      showAgentProfiles={flags.has('task-collaboration')}
+    />
+  );
+}
+
+function LiveChatMessageList(
+  props: ChatMessageListProps & { showAgentProfiles?: boolean },
+) {
   const host = useApiBase();
   const target = useOptionalConversationConnection();
   const sendMessage = useSendMessage(target?.apiBase ?? host.apiBase);
@@ -3636,6 +3652,16 @@ export const ChatMessageList = React.memo(function ChatMessageList(
   props: ChatMessageListProps,
 ) {
   const target = useOptionalConversationConnection();
+  if (
+    !target?.record &&
+    target?.requestScope &&
+    target.apiBase === target.requestScope.apiBase &&
+    (!target.station || target.station.routeKind === 'host') &&
+    !props.activeSession.replay &&
+    props.activeSession.projectSlug &&
+    chatBelongsToStation(props.activeSession, target.station)
+  )
+    return <ProjectChatMessageList {...props} />;
   return target?.record ? (
     <ChatMessageListComponent
       {...props}

@@ -80,12 +80,20 @@ without changing an Agent's selection or approval rules. See the
 
 With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
 open the current profile for the Agent ID on a published channel request or
-the dispatched request for a Task answer's Session. Changing the default engine
+the dispatched request for a Task answer's Session. A personal Project chat
+uses the Agent ID recorded for the individual answer. Changing the default engine
 preserves that ID. The profile shows the description, default engine, approval
 default and step limit where the reader's catalog includes them. A run can use
-different settings. Project Owners and Admins are contacts for setup. The
-catalog names no individual maintainer and reports no runner activity or funding.
-A missing availability signal leaves availability unknown, even after a reply.
+different settings. When the catalog includes an explicit audience, **Agent
+access** shows its roles or required permission. It grants no execution rights.
+
+For setup questions, contact a Project Owner or Admin. **Setup help** names
+active human contacts only when the [Project access read](../../src-server/routes/projects/project-membership-routes.ts)
+allows member administration. A refused read leaves only the role names.
+Neither this role nor starting a run establishes individual maintainership.
+The catalog reports no runner activity or funding. Missing availability
+stays unknown, even after a reply. You can also inspect these profiles while
+[choosing a team](starter-work.md#invite-a-team).
 
 The Station operator installs and connects sources. Project Admins and Owners
 can create and edit Project agents and attach permitted installed sources. An
