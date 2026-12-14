@@ -25,6 +25,40 @@
 | [Workspace checkpoints](#workspace-checkpoints) | Capture turn-associated file snapshots and restore one through current workspace and caller checks. | `src-server/services/checkpoints/checkpoint-restore.ts` |
 | [TerminalSessions](#terminalsessions) | Authorize Project/binding terminal operations and preserve bounded numbered output across reconnects. | `src-server/services/terminal/terminal-sessions.ts` |
 
+## Upgrading the orchestration database
+
+Both startup and a direct EventStore open call
+[upgradeOrchestrationSchema](../../../src-server/domain/migrations/003-orchestration-events.ts).
+For a new, bounded SQLite change, append an entry to the
+[ordered registry](../../../src-server/domain/migrations/orchestration-upgrades.ts).
+Use the next consecutive version, a unique name and one statement per entry
+in `statements`. Leave released entries intact. A correction gets another
+version. Earlier migration filenames have overlapping numbers and do not
+determine execution order.
+
+The [runner](../../../src-server/domain/migrations/sqlite-upgrades.ts) takes
+the SQLite writer lock before checking `station_schema_upgrades`. Each row
+records the version, name, SHA-256 of the ordered SQL and application time.
+An existing database without a ledger starts at the original idempotent
+schema. Pending changes and their records commit together. A failure rolls
+them back so reopening retries the same steps. A gap, changed digest or
+unknown newer version stops startup. Use a compatible Station build or
+restore a verified backup. Deleting history can replay data changes.
+
+The registry runs before the remaining legacy column checks and resumable
+projection backfills. Depend only on the base schema and earlier registry
+entries. Keep long backfills in bounded batches with durable progress.
+For an incompatible layout or a move across files, use the
+[home schema migration](../../../packages/shared/src/station-home-schema.ts)
+and its backup and recovery protocol. A release predating this ledger
+cannot enforce its version checks. Keep old readers working through the
+rollback window before removing any old representation.
+
+[Upgrade tests](../../../src-server/domain/__tests__/sqlite-upgrades.test.ts)
+exercise both open paths, a competing writer, a failed multi-step upgrade
+and a restart. Add a fixture with pre-upgrade data and assert the new
+reader's result for every new step.
+
 ## Durable Station Agent
 
 The [runtime owner](../../../src-server/runtime/agents/durable-agent-owner.ts)

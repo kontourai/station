@@ -158,12 +158,11 @@ import {
   ensureOrchestrationSessionStateColumns,
   ensureOrchestrationTurnDedupColumns,
   ensureVoiceTurnRunColumns,
-  ORCHESTRATION_EVENT_STORE_MIGRATION,
+  upgradeOrchestrationSchema,
   WORKTREE_START_PREDICATE,
   WORKTREE_START_SCOPE,
 } from '../../domain/migrations/003-orchestration-events.js';
 import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-operational-events.js';
-import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from '../../domain/migrations/006-project-task-room-runtime.js';
 import { REVISION_EVIDENCE_RECEIPTS_MIGRATION } from '../../domain/migrations/007-revision-evidence-receipts.js';
 import { PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION } from '../../domain/migrations/008-project-task-room-revision-publication.js';
 import { ensureProjectTaskRoomRevisionAttributionColumn } from '../../domain/migrations/009-project-task-room-revision-attribution.js';
@@ -1933,6 +1932,7 @@ const { DatabaseSync } = require('node:sqlite') as {
       run: (...args: unknown[]) => unknown;
       get: (...args: unknown[]) => Record<string, SQLOutputValue> | undefined;
       all: (...args: unknown[]) => Record<string, SQLOutputValue>[];
+      readonly sourceSQL: string;
       iterate: StatementSync['iterate'];
     };
     close(): void;
@@ -3314,7 +3314,7 @@ export class EventStore {
     // contention handling and the header persists the mode either way.
     applyWalJournalMode(this.db, { store: 'orchestration event store' });
     try {
-      this.db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
+      upgradeOrchestrationSchema(this.db);
       this.db.exec(CANCELLATION_FENCE_SCHEMA);
       this.db.exec(OWNERSHIP_TREE_SCHEMA);
       this.db.exec(`CREATE TABLE IF NOT EXISTS orchestration_steer_inputs (
@@ -3384,7 +3384,6 @@ export class EventStore {
       // #3413 B: the claims agents declare on their work.
       this.db.exec(WORK_CLAIMS_SCHEMA);
       this.db.exec(OPERATIONAL_EVENT_OUTBOX_MIGRATION);
-      this.db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
       initializeProjectTaskRoomSourceSeals(this.db);
       this.db.exec(REVISION_EVIDENCE_RECEIPTS_MIGRATION);
       this.db.exec(PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION);
