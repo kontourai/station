@@ -72,7 +72,9 @@ The fixture uses the operator API to create the Project and Tasks,
 publish the second Task, invite the Viewer, change the Viewer’s
 browser permission, check Device identity and remove membership.
 The guest accounts and browser approvals are real. Automation leaves
-first-time human use, offline clients and suspended browsers unverified.
+first-time human use, offline history and suspended browsers unverified.
+The [presence check](#guest-presence) simulates a dropped connection in
+one tab while a second browser stays online.
 
 The recipient sees the Project name, Task title and brief before the reply box.
 The following captures show the November 17 layout.
@@ -174,7 +176,7 @@ workspace's automatic room announcement.
    again. Disabling the preview must then clear both controls within 15 seconds
    and leave the reply box editable.
 
-See the [three-computer result](../plans/multiplayer-validation.md#guest-presence-on-december-12-2026)
+See the [three-computer result](../plans/multiplayer-validation.md#three-computer-recheck-on-december-14-2026)
 for the tested revision and limits. The [presence route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
 exercise expiry with a controlled clock. The live case uses the real host clock
 and Playwright’s offline mode on the Commenter’s browser only.
@@ -212,6 +214,11 @@ Separate controlled tests check boundaries the browser journey cannot establish.
   reopening. Restoring the inbox must produce one linked reply.
 - [Selection checks](../../src-server/services/projects/__tests__/shared-answer-review-selection.test.ts)
   cover event order, size, exact text and all-or-nothing rejection.
+
+Record whether the model was already loaded. For a slow first answer, check
+whether the host accepted and dispatched the request before trying again.
+An unconfirmed dispatch can still have an effect. Use a fresh isolated home
+for an independent trial and retain the original failure in the report.
 
 Report the model, host, actual browser locations, assistance, revision and
 outcome. This extension cannot establish unassisted setup or two human users.
