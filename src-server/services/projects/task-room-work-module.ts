@@ -38,6 +38,11 @@ import {
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_REQUESTS = 256;
+
+function journalBytes(value: unknown) {
+  return Buffer.byteLength(JSON.stringify(value, null, 2));
+}
+
 type StoredRecord = Omit<TaskRoomWorkRecord, 'requesterId'> & {
   ownerId: string;
   replyAdmissions?: {
@@ -424,6 +429,22 @@ export class TaskRoomWorkModule {
         );
         if (outcome.kind !== 'reserved') return { outcome };
         const { binding, intent } = outcome;
+        const appended = outcome.replayed
+          ? undefined
+          : sharedReservationRow(outcome);
+        if (appended) {
+          const projectRows = rows.filter(
+            (_, i) =>
+              turns[i].original.binding.thread.projectId ===
+              binding.thread.projectId,
+          );
+          // Keep one Project from filling the entire shared allowance.
+          if (
+            projectRows.length >= MAX_REQUESTS / 4 ||
+            journalBytes({ shared: [...projectRows, appended] }) > MAX_BYTES / 4
+          )
+            return { outcome: { kind: 'refused', reason: 'capacity' } };
+        }
         return {
           outcome,
           current: () =>
@@ -431,9 +452,7 @@ export class TaskRoomWorkModule {
               structuredClone(binding),
               structuredClone(intent),
             ) === true,
-          ...(outcome.replayed
-            ? {}
-            : { rows: [...rows, sharedReservationRow(outcome)] }),
+          ...(appended ? { rows: [...rows, appended] } : {}),
         };
       },
       { kind: 'refused', reason: 'access' },
@@ -499,7 +518,7 @@ export class TaskRoomWorkModule {
         const shared = store.shared ?? [];
         decision = await transition(
           shared,
-          store.records.length + shared.length >= MAX_REQUESTS,
+          store.records.length + 2 * (shared.length + 1) > MAX_REQUESTS,
         );
         if (decision.rows) {
           const next: Store = {
@@ -507,8 +526,14 @@ export class TaskRoomWorkModule {
             version: SHARED_STORE_VERSION,
             shared: [...decision.rows],
           };
-          if (Buffer.byteLength(JSON.stringify(next, null, 2)) > MAX_BYTES)
-            return capacity;
+          // New shared work may consume half the capacity left by personal
+          // requests. Personal submissions can still use all free space.
+          const bytes = journalBytes(next);
+          if (bytes > MAX_BYTES) return capacity;
+          if (decision.rows.length > shared.length) {
+            const sharedBytes = journalBytes({ shared: next.shared });
+            if (bytes + sharedBytes > MAX_BYTES) return capacity;
+          }
           await publishJsonFileWithOwnedLock(this.file, next, {
             ...limits,
             assertCurrent() {

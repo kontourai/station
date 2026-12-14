@@ -126,8 +126,6 @@
 
     "src-ui/src/components/AutocompleteSelector.tsx",
 
-    "src-ui/src/hooks/useAnchoredPopup.tsx",
-
     "src-ui/src/hooks/useWorkingChatFocus.ts",
 
     "src-ui/src/components/chat-dock/ChatDockContentArea.tsx",
@@ -393,6 +391,8 @@
     "src-ui/src/app-shell/after-home-paint.ts",
 
     "src-ui/src/lib/retryableUiChunk.ts",
+
+    "src-ui/src/components/AnchoredMenu.tsx",
 
     "src-server/services/agents/agent-definition-fingerprint.ts",
 

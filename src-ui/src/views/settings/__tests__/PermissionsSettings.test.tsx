@@ -12,6 +12,7 @@ import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  codexPreview: false,
   projectRefetch: vi.fn(),
   projectError: false,
   projectRead: vi.fn(),
@@ -34,6 +35,20 @@ const fixture = vi.hoisted(() => ({
       },
     },
     {
+      slug: 'codex-rules',
+      name: 'Codex agent',
+      execution: { agentConnectionId: 'codex' },
+      toolsConfig: {
+        autoApprove: [
+          'mcp/station-browser/browser_status',
+          'station-control_device_*',
+          'mcp__station-control__list_agents',
+          'Bash',
+          'mcp/github/read',
+        ],
+      },
+    },
+    {
       slug: 'three',
       name: 'Three',
       toolsConfig: { autoApprove: ['Read'] },
@@ -52,7 +67,10 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useACPConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'permissions-preview', enabled: fixture.preview }],
+    data: [
+      { id: 'permissions-preview', enabled: fixture.preview },
+      { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
+    ],
   }),
   usePairedDevicesQuery: () => ({ data: [] }),
 }));
@@ -121,6 +139,7 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 
 beforeEach(() => {
   fixture.preview = true;
+  fixture.codexPreview = false;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
@@ -151,7 +170,12 @@ test('the composer and Permissions page show the same four mode descriptions', a
     ],
   ]) {
     expect(
-      within(options).getByRole('radio', { name: `${label} ${description}` }),
+      within(options).getByRole('radio', {
+        name:
+          label === 'Full access'
+            ? `${label} Caution ${description} Stays until you change it.`
+            : `${label} ${description}`,
+      }),
     ).toBeTruthy();
     expect(within(page).getByText(description)).toBeTruthy();
   }
@@ -168,6 +192,9 @@ test('Preview only changes the example and resolves a Project exception ahead of
   for (const [label, explanation] of [
     ["Where a chat's mode comes from", 'Read left to right'],
     ['Station default', 'Used when nothing above sets a mode'],
+    ['Saved approval guardian', 'Checks supported approval requests'],
+    ['Autopilot', 'Grants full access for a set time'],
+    ['Delegation', 'Grants specify what delegated work can do'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });
     fireEvent.click(button);
@@ -204,7 +231,7 @@ test('Preview only changes the example and resolves a Project exception ahead of
     target: { value: 'demo' },
   });
   expect(summary.getByRole('status').textContent).toContain(
-    'would start in Auto, because the Demo project sets it.',
+    'would start in Auto, because the Demo Project sets it.',
   );
   expect(
     change.getByRole('combobox', { name: 'Default approval mode' }),
@@ -223,7 +250,7 @@ test('the summary jumps to its fact and the composer opens Settings in app', asy
   fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Permissions and safety settings',
+      name: 'Settings › Permissions and safety',
     }),
   );
   expect(window.location.pathname + window.location.search).toBe(
@@ -281,9 +308,38 @@ test('agent rule coverage follows the bound adapter, including custom connection
   );
 });
 
+test.each([false, true])(
+  'Codex chips reflect bound tool coverage with preview enabled=%s',
+  async (enabled) => {
+    fixture.codexPreview = enabled;
+    await setup();
+    const rules = screen.getByText('Rules by agent').closest('details')!;
+    rules.open = true;
+    const list = screen.getByRole('list', {
+      name: 'Codex agent always-allowed tools',
+    });
+    const bound = enabled ? 'Partial' : 'Not supported';
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((row) => Array.from(row.children, (cell) => cell.textContent)),
+    ).toEqual([
+      ['mcp/station-browser/browser_status', bound],
+      ['station-control_device_*', bound],
+      ['mcp__station-control__list_agents', bound],
+      ['Bash', 'Not supported'],
+      ['mcp/github/read', 'Not supported'],
+    ]);
+  },
+);
+
 test('a Member with previews off sees no empty grant headings', async () => {
   fixture.preview = false;
   await setup({ readOnly: true });
+  const safety = within(screen.getByLabelText('Safety status'));
+  expect(safety.getByText('Approval guardian')).toBeTruthy();
+  expect(safety.getByText('Off')).toBeTruthy();
+  expect(safety.getAllByText('Owner only')).toHaveLength(2);
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );

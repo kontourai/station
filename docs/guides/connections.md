@@ -29,10 +29,12 @@ release: it is a preview, and the page that will show it is not built.
 **Works** requires a computed probe; **Unverified** means the observation did
 not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
-The GitHub check observes the host's `gh` sign-in, not repository permissions.
+The GitHub check sees the host's `gh` sign-in. It cannot verify repository
+permissions. Changing a Task does not update or close the GitHub issue.
 Discord gateway state and webhook configuration do not prove delivery. Slack,
-Linear and Jira actions are not available yet. Status is not an authorization
-grant. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
+Linear and Jira actions are unavailable. Station cannot yet connect your
+Linear or Jira account to a Project. A pasted URL gives Station no access
+to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
 
 ## S3 source profiles
 
@@ -2662,9 +2664,13 @@ Obtain the outside-agent MCP endpoint from the remote workspace's connection
 settings, for example `https://workspace.example/mcp`. The server must support
 OAuth and the Station host must be able to reach that address.
 
-1. In Station's **Customize → Tools**, add a remote MCP integration with
-   connection type **HTTP** (Streamable HTTP) and that URL. Save the integration.
-2. Choose **Sign in → Open sign-in page** (or **Connect your account** for a
+1. In **Customize → Tools → Add tool server → Your own**, paste the address
+   into **Config**. Enter a name and review the Streamable HTTP address.
+   Keep credentials out of the address. Choose **Add and check**, then **Turn on**.
+2. Choose **Sign in** to open settings. Check which account the server uses.
+   Custom servers use a shared Station account by default. Each Agent you add
+   can use the permissions you grant that account. Choose **Sign in → Open
+   sign-in page** (or **Connect your account** for a
    source configured for personal accounts). Station discovers the
    OAuth metadata and registers its client automatically; no client secret is
    needed for servers that support dynamic registration. For a server that
@@ -2675,9 +2681,10 @@ OAuth and the Station host must be able to reach that address.
 4. Copy the complete redirected localhost URL, even if the page does not load.
    Paste it into Station's **Redirected URL** and choose **Finish sign-in**.
    Station accepts the code and state through its authenticated paste-back route.
-5. Attach the saved source in the Agent's **Tools** settings. Choose the
-   **Claude Code** or **Codex** engine and start a new session. The remote
-   server's tools are available within the access you granted.
+5. Under **Used by**, choose **Add to agent**, select eligible Agents and
+   choose **Add to agents**. You can also attach the saved source in the
+   Agent's **Tools** settings. Start a new session to use the server's tools.
+   Use the same saved server to give another Agent access later.
 
 ### Read work from another environment
 

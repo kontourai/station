@@ -840,16 +840,20 @@ application shell owns the exchange from that point
 (`src-ui/src/components/PendingPairingReconciler.tsx`): it keeps polling with
 the existing backoff while the Stations dialog is open, the dialog is closed,
 or the saved Station is renamed, and stops only on approval, decline, expiry,
-or **Stop waiting**. On approval the device connects without further action
-and the waiting dialog closes.
+or **Stop waiting**. Stopping clears that request's number from the toolbar,
+even during a check. A newer request for the same Station keeps its number.
+If a check was already sent and its outcome is unknown, the device keeps
+the attempt for review. On approval during a normal wait, the device connects
+and the dialog closes automatically.
 
 `completeVerifiedPairing` (`packages/connect/src/react/pairingCompletion.ts`)
 refuses to save access that would replace the selected Station's access or
 route, except when the selected Station is the target and this device holds no
 access to it (no saved credential or device session, and no differing reported
-identity). A held exchange attempt (`exchangeAttempt`) is not reported as
-awaiting approval by `observePendingPairingApproval`; its recovery is **Pair
-again**, which retires the hold and sends a fresh request whose approval
+identity). `observePendingPairingApproval` skips records marked
+`exchangeAttempt`. Choose **Connect again** to retire a held attempt.
+A direct request starts again immediately. For a code, create a new one
+on the Station and enter it on this device. Approving the new request
 supersedes the unsaved grant for the same client instance.
 
 Use the paired-device inventory in the same host panel to revoke one device.

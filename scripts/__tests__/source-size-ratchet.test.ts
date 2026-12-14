@@ -116,10 +116,10 @@ describe('source size ratchet', () => {
     const result = f.run();
     expect(result.status, result.stderr).toBe(1);
     expect(result.stderr).toContain(
-      `${uiPath} — recorded limit 1000 lines, current 1001 lines`,
+      `${uiPath} — default limit 1000 lines, current 1001 lines`,
     );
     expect(result.stderr).toContain(
-      `${methodKey} — recorded limit 700 lines, current 701 lines`,
+      `${methodKey} — default limit 700 lines, current 701 lines`,
     );
     expect(result.stderr).not.toContain(paneKey);
   });
@@ -143,8 +143,55 @@ describe('source size ratchet', () => {
       `Baseline ${uiPath} — recorded limit 1001 lines, proposed ceiling 1002 lines`,
     );
     expect(result.stderr).toContain(
-      `Baseline ${paneKey} — recorded limit 700 lines, proposed ceiling 701 lines`,
+      `Baseline ${paneKey} — default limit 700 lines, proposed ceiling 701 lines`,
     );
+    expect(result.stderr).toContain(
+      `lower the ceiling in ${baselinePath} to 1001 or less`,
+    );
+    expect(result.stderr).toContain(`remove the ceiling from ${baselinePath}`);
+    expect(result.stderr).not.toContain('cut ');
+  });
+
+  it('keeps an enforced base binding in check and update mode', () => {
+    const f = fixture({ files: {}, functions: { [paneKey]: 703 } });
+    const disabled = JSON.stringify({
+      enforced: false,
+      files: {},
+      functions: { [paneKey]: 704 },
+    });
+    f.write(uiPath, pane(704, 704));
+    f.write(baselinePath, disabled);
+    f.commit('Propose disabling enforcement and raising a ceiling');
+
+    for (const args of [[], ['--update']]) {
+      const result = f.run(...args);
+      expect(result.status, result.stderr).toBe(1);
+      expect(result.stderr).toContain('ENFORCED | 2 OVERAGES');
+      expect(result.stderr).toContain('Baseline enforced');
+      expect(result.stderr).toContain(
+        `Baseline ${paneKey} — recorded limit 703 lines, proposed ceiling 704 lines`,
+      );
+      expect(f.readBaseline()).toBe(disabled);
+    }
+  });
+
+  it('requires a branch that predates enforcement to integrate the enforced baseline', () => {
+    const f = fixture({ enforced: false, files: {}, functions: {} });
+    const fork = f.git(['rev-parse', 'HEAD']).toString().trim();
+    f.write(
+      baselinePath,
+      JSON.stringify({ enforced: true, files: {}, functions: {} }),
+    );
+    f.commit('Enable enforcement on main');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.git(['checkout', '--detach', fork]);
+
+    const stale = f.run();
+    expect(stale.status, stale.stderr).toBe(1);
+    expect(stale.stderr).toContain('Merge origin/main');
+    f.git(['merge', '--ff-only', 'origin/main']);
+    const integrated = f.run();
+    expect(integrated.status, integrated.stderr).toBe(0);
   });
 
   it('reports advisory growth without blocking or writing until update, then allows enforcement from a refreshed advisory base', () => {
@@ -193,6 +240,16 @@ describe('source size ratchet', () => {
       'skipped the baseline comparison because the merge base with origin/main is unavailable',
     );
     expect(result.stderr).toContain(uiPath);
+  });
+
+  it('asks for history when enforced main has no reachable common ancestor', () => {
+    const f = fixture({ files: {}, functions: {} });
+    f.git(['checkout', '--orphan', 'unrelated']);
+    f.commit('Start unrelated history');
+    const result = f.run();
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain('Fetch enough history');
+    expect(result.stderr).not.toContain('Merge origin/main');
   });
 
   it('keeps a route callback ceiling when an earlier route is added', () => {
@@ -274,7 +331,7 @@ describe('source size ratchet', () => {
     const copied = f.run();
     expect(copied.status, copied.stderr).toBe(1);
     expect(copied.stderr).toContain(
-      `${extractedKey} — recorded limit 700 lines`,
+      `${extractedKey} — default limit 700 lines`,
     );
 
     f.write(uiPath, 'export { Pane } from "./ExtractedPane";\n');
@@ -307,6 +364,118 @@ describe('source size ratchet', () => {
     expect(raised.status, raised.stderr).toBe(1);
     expect(raised.stderr).toContain(
       `Baseline ${extractedKey} — recorded limit 703 lines, proposed ceiling 704 lines`,
+    );
+  });
+
+  it('gives a new file the moved function ceiling despite a small unrelated namesake', () => {
+    const extracted = 'src-ui/src/ExtractedPane.tsx';
+    const f = fixture({
+      files: { [uiPath]: 1200 },
+      functions: { [paneKey]: 1100, [methodKey]: 701 },
+    });
+    // Retain unrelated source in the old file so Git sees an addition.
+    const retained = '// retained\r\n'.repeat(100);
+    f.write(uiPath, retained + pane(1100, 1100));
+    f.write(serverPath, `${service(701)}function Pane() {}\n`);
+    f.commit('Track original source and unrelated namesake');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.write(uiPath, retained);
+    f.write(extracted, pane(1099, 1101));
+    const grown = f.run('--update');
+    expect(grown.status, grown.stderr).toBe(1);
+    expect(grown.stderr).toContain(
+      `${extracted} — recorded limit 1100 lines, current 1101 lines`,
+    );
+    expect(f.readBaseline()).toBe(f.original);
+
+    f.write(extracted, pane(1099, 1100));
+    f.write(uiPath, retained.repeat(12));
+    for (const args of [[], ['--update']]) {
+      const refill = f.run(...args);
+      expect(refill.status, refill.stderr).toBe(1);
+      expect(refill.stderr).toContain(
+        `${uiPath} — default limit 1000 lines, current 1200 lines`,
+      );
+      expect(f.readBaseline()).toBe(f.original);
+    }
+    f.write(uiPath, retained);
+    const updated = f.run('--update');
+    expect(updated.status, updated.stderr).toBe(0);
+    expect(JSON.parse(f.readBaseline())).toEqual({
+      enforced: true,
+      files: { [extracted]: 1100 },
+      functions: { [`${extracted} > Pane`]: 1099, [methodKey]: 701 },
+    });
+    f.commit('Record ceilings at the new path');
+    const committed = f.run();
+    expect(committed.status, committed.stderr).toBe(0);
+
+    const raised = JSON.parse(f.readBaseline());
+    raised.files[extracted]++;
+    f.write(baselinePath, JSON.stringify(raised));
+    const rejected = f.run();
+    expect(rejected.status, rejected.stderr).toBe(1);
+    expect(rejected.stderr).toContain(
+      `Baseline ${extracted} — recorded limit 1100 lines, proposed ceiling 1101 lines`,
+    );
+  });
+
+  it('deducts a transfer from a large source and checks the proposed split', () => {
+    const extracted = 'src-ui/src/ExtractedPane.tsx';
+    const f = fixture({
+      files: { [uiPath]: 2500 },
+      functions: { [paneKey]: 1100 },
+    });
+    f.write(uiPath, pane(1100, 2500));
+    f.commit('Track source before extracting Pane');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.write(extracted, pane(1100, 1100));
+    f.write(uiPath, '// retained\n'.repeat(1401));
+    const growth = f.run();
+    expect(growth.status, growth.stderr).toBe(1);
+    expect(growth.stderr).toContain(
+      `${uiPath} — recorded limit 1400 lines, current 1401 lines`,
+    );
+    f.write(uiPath, '// retained\n'.repeat(1400));
+    const update = f.run('--update');
+    expect(update.status, update.stderr).toBe(0);
+    const snapshot = JSON.parse(f.readBaseline());
+    const valid = f.run();
+    expect(valid.status, valid.stderr).toBe(0);
+    snapshot.files[uiPath]++;
+    f.write(baselinePath, JSON.stringify(snapshot));
+    const raised = f.run();
+    expect(raised.status, raised.stderr).toBe(1);
+    expect(raised.stderr).toContain(
+      `Baseline ${uiPath} — recorded limit 1400 lines, proposed ceiling 1401 lines`,
+    );
+    delete snapshot.functions[`${extracted} > Pane`];
+    snapshot.files[uiPath]--;
+    f.write(baselinePath, JSON.stringify(snapshot));
+    const missing = f.run();
+    expect(missing.status, missing.stderr).toBe(1);
+    expect(missing.stderr).toContain(
+      `Baseline ${extracted} — default limit 1000 lines, proposed ceiling 1100 lines`,
+    );
+  });
+
+  it('keeps the file default for a pre-existing destination', () => {
+    const extracted = 'src-ui/src/ExtractedPane.tsx';
+    const f = fixture({
+      files: { [uiPath]: 1100 },
+      functions: { [paneKey]: 1100 },
+    });
+    f.write(uiPath, pane(1100, 1100));
+    f.write(extracted, '// existing file\n');
+    f.commit('Track both files');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    f.write(uiPath, 'export { Pane } from "./ExtractedPane";\n');
+    f.write(extracted, pane(1100, 1100));
+
+    const result = f.run('--update');
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain(
+      `${extracted} — default limit 1000 lines, current 1100 lines`,
     );
   });
 

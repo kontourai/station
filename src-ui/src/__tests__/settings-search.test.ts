@@ -1,6 +1,7 @@
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import { describe, expect, test } from 'vitest';
+import { buildSettingsCommands } from '../components/command-palette-settings';
 import { rankCommands } from '../components/command-palette-utils';
 import { pseudoLocalize } from '../i18n/pseudo';
 import {
@@ -39,6 +40,18 @@ describe('settings catalog search', () => {
         chatWorkspaceEnabled: true,
       }).map(({ id, scope }) => ({ id, scope })),
     ).toEqual([{ id: 'station-routes', scope: 'station' }]);
+  });
+
+  test.each([
+    'username and password',
+    'social login',
+    'passkey',
+    'OIDC',
+    'Project sharing',
+  ])('%s finds the Station sign-in controls', (term) => {
+    expect(matchingSettingsRows(term).map(({ id }) => id)).toContain(
+      'local-accounts',
+    );
   });
 
   test('every catalog title finds its own exact row', () => {
@@ -188,24 +201,24 @@ describe('settings catalog search', () => {
   });
 
   test('retains English title search terms when palette labels are pseudo-localized', () => {
-    // Every catalog entry is ranked below, so the projection has to offer
-    // every catalog entry: this case is about localization, not about who is
-    // calling.
-    const commands = settingsPaletteCommands({
-      isMobile: false,
-      isDesktop: false,
-      isOperator: true,
-      developerToolsEnabled: true,
-      experimentalTrustEnabled: true,
-      experimentalStationRoutesEnabled: true,
-      chatWorkspaceEnabled: true,
-    }).map((command) => ({
-      ...command,
-      label: pseudoLocalize(command.label),
-      group: 'Settings',
-      keywords: [...command.keywords],
-      run: () => undefined,
-    }));
+    const commands = buildSettingsCommands(
+      {
+        isMobile: false,
+        isDesktop: false,
+        isOperator: true,
+        developerToolsEnabled: true,
+        experimentalTrustEnabled: true,
+        experimentalStationRoutesEnabled: true,
+        chatWorkspaceEnabled: true,
+      },
+      'en-XA',
+      () => undefined,
+      () => undefined,
+    );
+    const accounts = commands.find(
+      ({ id }) => id === 'settings:local-accounts',
+    );
+    expect(accounts?.label).toContain(pseudoLocalize('Accounts and sign-in'));
     for (const entry of SETTINGS_CATALOG) {
       expect(rankCommands(entry.title, commands).map(({ id }) => id)).toContain(
         `settings:${entry.id}`,

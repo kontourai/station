@@ -188,17 +188,9 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * A share holder is not this Station's operator, so their page is mounted
- * ABOVE the whole provider tree rather than inside it.
- *
- * The share page stays outside the operator provider tree because a share
- * holder must not enter connection-recovery or operator chrome, and because
- * `PersistQueryClientProvider` writes fetched data into the browser's IndexedDB.
- * Mounting it inside would leave a persisted slice of someone else's Station
- * in a stranger's browser. The share page fetches once, holds nothing, and
- * stores nothing.
- */
+// Account entry and shared answers both open outside operator recovery and
+// the persisted query cache. The reader keeps the answer in page memory and
+// checks access again when another share link opens in the same tab.
 const isAccountPath = ['/account', '/account/join', '/account/reset'].includes(
   window.location.pathname.replace(/\/$/, ''),
 );
@@ -267,15 +259,6 @@ const bootstrapQueryClient = new QueryClient({
     queries: stationQueryDefaults(),
     mutations: stationMutationDefaults(),
   },
-});
-
-// Debug: Track all hash changes globally with more detail
-let lastHash = window.location.hash;
-window.addEventListener('hashchange', () => {
-  const newHash = window.location.hash;
-  if (newHash === '' && lastHash !== '') {
-  }
-  lastHash = newHash;
 });
 
 // Base resolution is the connect store's job: ApiBaseProvider seeds the

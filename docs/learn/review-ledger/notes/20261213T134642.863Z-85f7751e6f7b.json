@@ -1,0 +1,11 @@
+{
+  "revision": "b20bed6e6d00568c53a7716846680750adfd87ec",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed the child event fold, row placement, transcript list, inline block hooks and inspector. Only the list and inspector need to project loaded events. They share the same projection and use one lookup key for each spawn. Standalone children still use the original event prefix and keep their position as prose arrives. The focused card, landmark, transcript and inspector tests passed.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/transcript-child-work.ts","src-ui/src/components/chat/transcriptChildProjection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced ChatMessageList's new imports through the child projection and checked the turn rail and subagent card tests. This move preserves the full model for navigation and the mounted row actions. The reader, draft handling and dispatch are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked ChatMessageList's child projection imports against UIBlockActionsContext, the form draft store and formatFormSubmission. This change keeps form keys, acknowledgement handling and the same tagged follow-up turn. The focused form draft cases passed.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

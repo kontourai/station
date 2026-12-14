@@ -206,6 +206,7 @@ interface AppViewContentProps {
   onReturnToOutlet: () => void;
   onSettingsSaved: () => void;
   projectsLoading?: boolean;
+  routeProjectName?: string;
   homeContinuation?: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
@@ -319,6 +320,7 @@ function AppViewContentBody({
   onReturnToOutlet,
   onSettingsSaved,
   projectsLoading,
+  routeProjectName,
   homeContinuation,
 }: AppViewContentProps) {
   if (currentView.type === 'home') {
@@ -487,7 +489,12 @@ function AppViewContentBody({
     currentView.type === 'layout' ||
     currentView.type === 'workspace-pane'
   ) {
-    return <WorkspaceProjectRoute route={currentView} />;
+    return (
+      <WorkspaceProjectRoute
+        route={currentView}
+        projectName={routeProjectName}
+      />
+    );
   }
   if (currentView.type === 'project') {
     return <ProjectPage slug={currentView.slug} />;

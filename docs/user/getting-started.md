@@ -146,7 +146,9 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-Choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
+**More → Work** in Chats for a chat you can edit on this Station.
+Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
@@ -837,13 +839,19 @@ for the same Project.
 Setup from Home continues in the chat dock. When you choose **Connect**,
 **Set up**, **Edit agent**, or **Use a visual skill** on Home, your message,
 project, Agent and Model move into the chat dock's composer, which opens the
-setup page or the skills list; Home says your draft moved. If you then close
-that draft or cancel the setup return, the message comes back to Home as you
-left it in the dock. If Home's text box is empty, it goes straight back in.
-If you have typed something new meanwhile, Home keeps your new text and offers
-**Restore your earlier draft** (which swaps the two, so neither is lost) or
-**Discard it**. A draft waiting to come back survives reloading the page,
-but not closing the tab.
+setup page or the skills list; Home says your draft moved. Closing that draft
+or cancelling the setup return brings its edited message back without
+overwriting newer Home text. A waiting draft offers **Restore your earlier
+draft** (a swap, so neither message is lost) or **Discard it**. In personal
+Home, that return stays with the verified Station and access it came from,
+even if it arrives after you switch. Waiting drafts can survive a reload when
+tab storage is available and you return with the same access. They do not
+survive closing the tab, and blocked or failed storage can prevent reload
+recovery. If Station cannot verify your
+access, waiting drafts stay only in that Home view and may be lost when you
+leave or reload. Older drafts saved without their original context remain
+untouched but are not restored: signing in does not establish who wrote them,
+and there is no recovery control for them yet.
 **Enable** prepares an Agent in place on either surface.
 
 Context handed to a new chat, such as a prepared request from a plugin page,
@@ -876,7 +884,14 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-In **Jump to a turn…**, choose **First new message** to return to the
+In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
+file or pull request to inspect it or keep it in a Task. Choose **Before
+handoff** for earlier outputs. Open a file under **Changed files** to see
+its turns. Select a tool outcome or a message count to find the related
+turn. With only part of the history open, **4+** means at least four
+and a dash means none are visible yet.
+
+In **Work** or **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -892,7 +907,10 @@ a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
 and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Setup** shows the chat's agent, model and account,
+sections on this device. **Project remote base** shows how many commits the
+checkout is ahead of and behind the repository's locally recorded `origin`
+default branch. The comparison is unavailable when Station cannot resolve that
+branch in the Project repository. **Setup** shows the chat's agent, model and account,
 and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
@@ -1011,11 +1029,15 @@ found but has not connected (for Claude Code or Codex it opens the Add page for
 that engine, which goes on to its sign-in). Claude Code and Codex also show the
 share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. When every engine found is turned off and there is nothing to add, Home says to
-turn one on. Nothing found is changed until you choose its step.
+in. Station changes nothing until you choose a step.
 
-With nothing installed, Home asks for the one choice first, under **Pick what
-will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+If your provider can already run a chat and the engines listed are off or
+waiting to be added, Home says **Ready to chat**. Type a message and choose
+**Start**. You can add an engine later. If nothing can run and every engine
+listed is off, Home asks you to turn one on.
+
+With no engine installed and no way to start a chat, Home shows **Pick what
+will do the work** above three cards, **Claude Code**, **Codex** and **Station's own
 engine**, with none picked for you. **Start** waits, and says so beside it:
 "Choose an engine above to start". The message you type stays in the field.
 **Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
@@ -1080,12 +1102,11 @@ in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
-**Add a project** and **Connect something else** go on from there. **Change
-default** is a third link, shown only once Station has recorded a default for new
-chats and at least one Agent can be chosen. It opens the same "New chats start
-on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent runs on one of the listed engines the **Default for new chats** tag moves
-to its row. A default with no listed row to carry the tag (Station's own
+Use **Add a project** or **Connect something else** to continue setup.
+Below these links, **Change default** appears once Station has saved a default
+and you have at least one Agent to choose from. It opens the same **New chats
+start on** picker as Customize. Choosing an Agent saves it and moves the
+**Default for new chats** tag to its engine’s row. A default with no listed row to carry the tag (Station's own
 assistant, for example) is named under the links instead as "New chats start on"
 and its name, with ", which can't start right now" when it cannot start. While the
 list is loading or could not be read, Home says nothing about the default.
@@ -1108,9 +1129,14 @@ is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
 
-Escape, Back, or opening another chat closes the draft; collapsing the dock
-keeps it. On a phone the draft opens full screen; closing it, or starting the
-chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
+On a computer, an empty chat pane opens straight to **New chat**. In a
+full-screen layout such as Coding, Escape keeps that starting draft in place.
+In the dock, Escape folds the empty dock back to its toolbar.
+
+If you opened a draft yourself, Escape or Back closes it. Opening another
+chat leaves the draft, and collapsing the dock keeps it. On a phone the
+draft opens full screen. Closing it restores the previous dock size.
+Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
@@ -1189,8 +1215,8 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
-Developer tools, swipe left to reveal labelled actions; the row follows your
+**Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
+Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
@@ -1208,8 +1234,16 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-If this browser cannot save Snooze, the choice still holds for the current
-page session. Saved snoozes update other open tabs of this browser.
+To bring a chat back early, open **Recent work → Snoozed** on Home and
+choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+inbox** on, the change follows your Station chat across devices. An approval,
+question, failure or stop also wakes the chat. If you lose connection, your
+choice takes effect here and syncs when you reconnect. A newer choice on
+Station wins.
+
+Tasks, third-party sessions and chats from another Station stay local.
+Other tabs of this browser share local snoozes. If the browser cannot save a
+choice, it still holds for this page session.
 
 **Discard draft** deletes an unstarted server Draft across devices. It first
 offers **Undo** for eight seconds and announces **Draft will be discarded**.
@@ -1914,8 +1948,8 @@ folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
 A running turn pauses measurement, and the open list checks again after the
 turn ends.
 From the list you can open a chat or discard its worktree. Other linked
-checkouts leave out Project
-folders and checkouts where chats run directly. For paths with
+checkouts leave out Project folders, checkouts where chats run directly,
+and checkouts assigned to Tasks that have yet to start. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.
 
@@ -2230,11 +2264,15 @@ request version, once. A review request with recorded evidence offers
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

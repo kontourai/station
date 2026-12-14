@@ -52,6 +52,19 @@ function fixtureFetch(rows: unknown = inventory()) {
 }
 
 describe('mobile device host', () => {
+  test('offers a fresh lab simulator before first boot and defers to the running hub identity afterwards', async () => {
+    const fetch = fixtureFetch({ simulators: [], emulators: [], errors: [] });
+    const reserved = { ...target, booted: false, name: 'lab', runtime: 'iOS' };
+    const host = new LocalMobileDeviceHost({
+      hub: explicitDeviceHubEndpoint('http://127.0.0.1:43871', { fetch }),
+      reserved: () => [reserved],
+    });
+    expect((await host.inventory()).devices).toEqual([reserved]);
+    fetch.mockResolvedValueOnce(Response.json(inventory()));
+    expect((await host.inventory()).devices).toEqual([
+      expect.objectContaining({ deviceId: ios, booted: true }),
+    ]);
+  });
   test.each([
     'http://localhost:4000',
     'http://127.1:4000',

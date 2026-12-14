@@ -161,10 +161,10 @@ async function renderRealShares() {
   };
 }
 
-async function confirmRevoke(turnId: string) {
+async function confirmRevoke(id: string) {
   fireEvent.click(
     await screen.findByRole('button', {
-      name: `Revoke share of turn ${turnId}`,
+      name: `Revoke Link ${id}`,
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -174,34 +174,34 @@ describe('AnswerSharesSection', () => {
   it('keeps concurrent SDK revokes pending independently and retries only the failed share', async () => {
     const fixture = await renderRealShares();
     try {
-      await confirmRevoke('turn-1');
+      await confirmRevoke('share-1');
       await waitFor(() => expect(fixture.pending.has('share-1')).toBe(true));
-      await confirmRevoke('turn-2');
+      await confirmRevoke('share-2');
       await waitFor(() => expect(fixture.pending.has('share-2')).toBe(true));
       expect(
         screen
-          .getByRole('button', { name: 'Revoke share of turn turn-1' })
+          .getByRole('button', { name: 'Revoke Link share-1' })
           .hasAttribute('disabled'),
       ).toBe(true);
       expect(
         screen
-          .getByRole('button', { name: 'Revoke share of turn turn-2' })
+          .getByRole('button', { name: 'Revoke Link share-2' })
           .hasAttribute('disabled'),
       ).toBe(true);
       fixture.finish('share-1', 503);
       await waitFor(() =>
         expect(
           screen
-            .getByRole('button', { name: 'Revoke share of turn turn-1' })
+            .getByRole('button', { name: 'Revoke Link share-1' })
             .hasAttribute('disabled'),
         ).toBe(false),
       );
       expect(
         screen
-          .getByRole('button', { name: 'Revoke share of turn turn-2' })
+          .getByRole('button', { name: 'Revoke Link share-2' })
           .hasAttribute('disabled'),
       ).toBe(true);
-      await confirmRevoke('turn-1');
+      await confirmRevoke('share-1');
       await waitFor(() =>
         expect(fixture.requests).toEqual(['share-1', 'share-2', 'share-1']),
       );
@@ -209,7 +209,7 @@ describe('AnswerSharesSection', () => {
       fixture.finish('share-1');
       await waitFor(() =>
         expect(
-          screen.queryByRole('button', { name: /Revoke share/ }),
+          screen.queryByRole('button', { name: /Revoke Link/ }),
         ).toBeNull(),
       );
       expect(screen.queryByText('This share could not be revoked')).toBeNull();
@@ -221,53 +221,62 @@ describe('AnswerSharesSection', () => {
   it('rejects a delayed SDK revoke response after transport authority retires without affecting another share', async () => {
     const fixture = await renderRealShares();
     try {
-      await confirmRevoke('turn-1');
+      await confirmRevoke('share-1');
       await waitFor(() => expect(fixture.pending.has('share-1')).toBe(true));
       fixture.retire();
       fixture.finish('share-1');
       expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
       expect(
         screen
-          .getByRole('button', { name: 'Revoke share of turn turn-2' })
+          .getByRole('button', { name: 'Revoke Link share-2' })
           .hasAttribute('disabled'),
       ).toBe(false);
-      expect(
-        screen.getAllByText('Live — anyone with the link can read this answer'),
-      ).toHaveLength(2);
+      expect(screen.getAllByText('Live')).toHaveLength(2);
       expect(fixture.requests).toEqual(['share-1']);
     } finally {
       fixture.dispose();
     }
   });
 
-  it('describes a live share as live, in a sentence rather than a status word', () => {
+  it('identifies live links and explains the reader scope once', () => {
     sharesQuery.data = [share({ state: 'active' })];
     const { container } = render(<AnswerSharesSection />);
+    expect(screen.getByRole('status').textContent).toBe('Live');
     expect(container.textContent).toContain(
-      'Live — anyone with the link can read this answer',
+      'Anyone with a live link can read that answer.',
     );
   });
 
-  it('describes a revoked share as revoked, and says the link now says so', () => {
+  it('keeps the revoked record without a revoke action', () => {
     sharesQuery.data = [
       share({ state: 'revoked', revokedAt: '2026-08-02T00:00:00.000Z' }),
     ];
     const { container } = render(<AnswerSharesSection />);
-    expect(container.textContent).toContain(
-      'Revoked — the link now says so and shows nothing',
-    );
+    expect(screen.getByRole('status').textContent).toBe('Revoked');
     // A revoked share keeps its row rather than vanishing, so the operator
     // can see what they turned off and when.
-    expect(container.textContent).toContain('revoked');
+    expect(container.textContent).toContain('Original expiry');
     expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
   });
 
   it('describes an expired share as expired', () => {
     sharesQuery.data = [share({ state: 'expired' })];
-    const { container } = render(<AnswerSharesSection />);
-    expect(container.textContent).toContain(
-      'Expired — the link now says so and shows nothing',
+    render(<AnswerSharesSection />);
+    expect(screen.getByRole('status').textContent).toBe('Expired');
+    expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
+  });
+
+  it('revokes only the chosen link when two share a turn and timestamp', () => {
+    sharesQuery.data = [
+      share({ id: 'one-abcd1234' }),
+      share({ id: 'two-9876abcd' }),
+    ];
+    render(<AnswerSharesSection />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Revoke Link 9876abcd' }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(revokeMutate.mock.calls).toEqual([['two-9876abcd']]);
   });
 
   it('takes two deliberate clicks to revoke', () => {
@@ -275,7 +284,7 @@ describe('AnswerSharesSection', () => {
     render(<AnswerSharesSection />);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Revoke share of turn turn-1' }),
+      screen.getByRole('button', { name: 'Revoke Link share-1' }),
     );
     expect(revokeMutate).not.toHaveBeenCalled();
 
@@ -287,12 +296,18 @@ describe('AnswerSharesSection', () => {
     sharesQuery.data = [share()];
     render(<AnswerSharesSection />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Revoke share of turn turn-1' }),
+      screen.getByRole('button', { name: 'Revoke Link share-1' }),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Cancel' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /Revoke Link/ }),
+    );
     expect(revokeMutate).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('button', { name: 'Revoke share of turn turn-1' }),
+      screen.getByRole('button', { name: 'Revoke Link share-1' }),
     ).toBeTruthy();
   });
 

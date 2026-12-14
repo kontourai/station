@@ -27,6 +27,7 @@ describe('ImportSkillsModal', () => {
         pending={false}
         results={null}
         error={null}
+        onChooseFiles={vi.fn()}
         onImport={onImport}
         onCancel={vi.fn()}
       />,
@@ -76,11 +77,14 @@ describe('ImportSkillsModal', () => {
           { filename: 'empty.md', success: false, error: 'File has no body' },
         ]}
         error={null}
+        onChooseFiles={vi.fn()}
         onImport={vi.fn()}
         onCancel={vi.fn()}
       />,
     );
 
+    expect(screen.queryByRole('button', { name: /^Import/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
     expect(
       screen.getByText('release-check.md — imported as release-check'),
     ).toBeTruthy();
@@ -90,6 +94,41 @@ describe('ImportSkillsModal', () => {
     expect(screen.getByText('empty.md — File has no body')).toBeTruthy();
   });
 
+  test('a failed read discards the partial batch and allows a fresh choice', async () => {
+    const onImport = vi.fn();
+    render(
+      <ImportSkillsModal
+        isOpen
+        pending={false}
+        results={null}
+        error={null}
+        onChooseFiles={vi.fn()}
+        onImport={onImport}
+        onCancel={vi.fn()}
+      />,
+    );
+    const broken = file('missing.md', '');
+    broken.text = vi.fn().mockRejectedValue(new Error('Read failed'));
+    chooseFiles([file('previous.md', 'old'), broken]);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'missing.md',
+    );
+    expect(screen.queryByText('previous.md')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Import' }).hasAttribute('disabled'),
+    ).toBe(true);
+    chooseFiles([file('wrong.txt', 'wrong')]);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Choose files that end in .md',
+    );
+    chooseFiles([file('retry.MD', 'new')]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Import 1' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onImport).toHaveBeenCalledExactlyOnceWith([
+      { filename: 'retry.MD', content: 'new' },
+    ]);
+  });
+
   test('the primary action reports the request in flight', () => {
     render(
       <ImportSkillsModal
@@ -97,6 +136,7 @@ describe('ImportSkillsModal', () => {
         pending
         results={null}
         error={null}
+        onChooseFiles={vi.fn()}
         onImport={vi.fn()}
         onCancel={vi.fn()}
       />,
@@ -112,6 +152,7 @@ describe('ImportSkillsModal', () => {
         pending={false}
         results={null}
         error="Station could not import that file"
+        onChooseFiles={vi.fn()}
         onImport={vi.fn()}
         onCancel={vi.fn()}
       />,

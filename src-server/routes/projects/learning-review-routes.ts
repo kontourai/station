@@ -74,7 +74,7 @@ const proposal = z
   .object({
     intentId: id,
     learningId: id,
-    expectedSourceRef: reference.optional(),
+    expectedSourceRef: reference,
     source: selection,
     kind: z.enum(['guideline', 'skill', 'claim', 'rule', 'evaluation']),
     title: z.string().min(1).max(240),

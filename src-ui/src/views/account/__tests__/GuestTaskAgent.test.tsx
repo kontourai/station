@@ -54,12 +54,12 @@ const task = {
   projectId: shared.project.localProjectId,
 };
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-const brief = {
+const makeBrief = (documentRevision: string, text: string) => ({
   version: TASK_ROOM_CONTEXT_VERSION,
   title: 'Rollout',
   description: '',
-  text: 'Friday at 11',
-  documentRevision: 'v1',
+  text,
+  documentRevision,
   digest: hash(
     JSON.stringify([
       TASK_ROOM_CONTEXT_VERSION,
@@ -68,11 +68,12 @@ const brief = {
       task.taskCreatedAt,
       'Rollout',
       '',
-      'v1',
-      'Friday at 11',
+      documentRevision,
+      text,
     ]),
   ),
-};
+});
+const brief = makeBrief('v1', 'Friday at 11');
 const markdown =
   '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
 const thread = {
@@ -121,10 +122,13 @@ function mount({
   holdAnswer,
   availableModels = [modelId],
   loseAck = false,
+  loseWithdrawal = false,
   review,
   revision = false,
   latestPublished = false,
   onTyping,
+  refuseRetry = false,
+  refusal = 'context',
 }: {
   reader?: string;
   discussion?: string;
@@ -138,10 +142,13 @@ function mount({
   holdAnswer?: Promise<void>;
   availableModels?: string[];
   loseAck?: boolean;
+  loseWithdrawal?: boolean;
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
   latestPublished?: boolean;
   onTyping?: (typing: boolean) => void;
+  refuseRetry?: boolean;
+  refusal?: 'context' | 'thread' | 'definition';
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -149,8 +156,10 @@ function mount({
   const auth: string[] = [];
   const violations: string[] = [];
   let session = reader;
-  let fingerprint = `sha256:${'a'.repeat(64)}`;
   let accepted: SharedWorkRecord | undefined;
+  const earlier: SharedWorkRecord[] = [];
+  let currentBrief = brief;
+  let definitionFingerprint = `sha256:${'a'.repeat(64)}`;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -218,14 +227,15 @@ function mount({
             resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
             mode: 'model-only',
             nextTurn: 'durable',
+            definitionBinding: 'required',
             agents: [
               {
                 agentId,
-                definitionFingerprint: fingerprint,
+                definitionFingerprint,
                 modelIds: availableModels,
               },
             ],
-            context: brief,
+            context: currentBrief,
           })
         : new Response(null, { status: 404 });
     }
@@ -290,12 +300,27 @@ function mount({
     if (path.endsWith('/agent-requests/shared')) {
       if (init?.method === 'POST') {
         const command = JSON.parse(String(init.body)) as SharedAgentRequest;
+        if (command.expectedDefinitionFingerprint !== definitionFingerprint)
+          violations.push('unreviewed agent');
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
+        if (refuseRetry && commands.length === (loseAck ? 2 : 1)) {
+          if (command.review && refusal === 'context')
+            currentBrief = makeBrief('v2', 'Friday at 12');
+          return ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'not-sent',
+            reason: refusal,
+            ...task,
+            expectedActorId: principalId,
+            operationId: command.operationId,
+            inputDigest: await taskRoomModelOptionsDigest(command),
+          });
+        }
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-          brief,
+          brief: currentBrief,
           results: command.context.results.map((reference) => ({
             reference,
             markdown:
@@ -327,7 +352,7 @@ function mount({
       }
       return ok({
         version: TASK_ROOM_SHARED_WORK_VERSION,
-        records: accepted ? [accepted] : [],
+        records: accepted ? [...earlier, accepted] : earlier,
       });
     }
     if (
@@ -341,6 +366,10 @@ function mount({
         command.inputDigest !== accepted.inputDigest
       )
         violations.push('withdraw');
+      if (loseWithdrawal) {
+        accepted = undefined;
+        throw new Error('connection closed');
+      }
       accepted = { ...accepted, state: 'withdrawn' };
       return ok({ kind: 'accepted', record: accepted, replayed: false });
     }
@@ -367,6 +396,17 @@ function mount({
     auth,
     violations,
     client,
+    earlier,
+    accepted: () => {
+      if (!accepted) throw new Error('No accepted request');
+      return accepted;
+    },
+    setAccepted: (record?: SharedWorkRecord) => {
+      accepted = record;
+    },
+    editAgent: () => {
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
+    },
     reopen: () => {
       rendered.rerender(<div />);
       rendered.rerender(view(reader));
@@ -386,7 +426,7 @@ function mount({
     },
     changeModels: (options: string[]) => {
       availableModels = options;
-      fingerprint = `sha256:${'b'.repeat(64)}`;
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
     },
     turnOff: async () => {
       historyOnly = true;
@@ -469,6 +509,69 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(result.violations).toEqual([]);
 });
 
+test('an Agent edit while composing requires a new choice before dispatch, even for the only model', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Keep my draft' } });
+  result.editAgent();
+  fireEvent.click(await button('Send to agent'));
+  const picker = await screen.findByRole('combobox', {
+    name: 'Agent and model',
+  });
+  expect(picker).toHaveProperty('value', '');
+  expect(field()).toHaveProperty('value', 'Keep my draft');
+  expect(await button('Send to agent')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+  const option = screen.getByRole<HTMLOptionElement>('option', {
+    name: 'editor · local-model',
+  });
+  fireEvent.change(picker, { target: { value: option.value } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      prompt: 'Keep my draft',
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+    },
+  ]);
+});
+
+test.each([false, true])(
+  'an incompatible answer keeps its draft until explicit detachment (lost reply %s)',
+  async (loseAck) => {
+    const result = mount({ loseAck, refuseRetry: true, refusal: 'thread' });
+    fireEvent.click(await button('Ask agent'));
+    fireEvent.click(await button('Answer 1 · Teammate'));
+    fireEvent.click(await button('Refine'));
+    fireEvent.change(field(), { target: { value: 'Keep this' } });
+    fireEvent.click(await button('Send to agent'));
+    if (loseAck) fireEvent.click(await button('Retry'));
+    // The in-flight refinement has a disabled Detach button of its own.
+    await screen.findByText('This answer can no longer be refined.');
+    const detach = await button('Detach answer');
+    expect(detach).toHaveProperty('disabled', false);
+    expect(field()).toHaveProperty('value', 'Keep this');
+    expect(await button('Send to agent')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(detach);
+    expect(
+      screen.getByRole('region', { name: 'Published answer' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
+    expect(result.commands).toHaveLength(loseAck ? 2 : 1);
+    fireEvent.click(await button('Send to agent'));
+    await button('Withdraw');
+    expect(result.commands.at(-1)).toMatchObject({
+      prompt: 'Keep this',
+      target: { kind: 'new-thread' },
+      context: { results: [] },
+    });
+    expect(result.commands.at(-1)?.operationId).not.toBe(
+      result.commands[0]?.operationId,
+    );
+  },
+);
+
 test('a refinement follows the original model even when another model is first', async () => {
   const result = mount({ availableModels: ['another', modelId] });
   fireEvent.click(await button('Ask agent'));
@@ -540,23 +643,195 @@ test('a removed model leaves its published answer readable without a misleading 
   expect(result.commands).toEqual([]);
 });
 
-test('recovers and withdraws waiting work on return without restoring or replaying the prompt', async () => {
+const resendHint = 'Station won’t resend requests with unconfirmed answers.';
+
+test('distinguishes same-agent requests and withdraws only the selected follow-up after reopening', async () => {
   const result = mount();
   fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
   fireEvent.change(field(), { target: { value: 'First private request' } });
   fireEvent.click(await button('Send to agent'));
   await button('Withdraw');
+  const accepted = result.accepted();
+  const code = accepted.operationId.slice(0, 8).toUpperCase();
+  const name = `Answer 1 · #${code}`;
+  const local = screen.getByRole('group', { name });
+  expect(local.textContent).toContain('editor · local-model');
+  const hidden = { ...reference, proposalDigest: 'd'.repeat(64) };
+  const context = {
+    version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+    brief,
+    results: [{ reference: hidden, markdown }],
+  } as const;
+  result.earlier.push(
+    {
+      ...accepted,
+      operationId: 'private-operation',
+      context: {
+        ...context,
+        digest: await taskRoomModelOptionsDigest(context),
+      },
+    },
+    {
+      ...accepted,
+      operationId: '12345678-5555-4555-8555-555555555555',
+      target: { kind: 'new-thread' },
+      state: 'unconfirmed',
+    },
+  );
   result.reopen();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
   fireEvent.click(await button('Ask agent'));
-  const withdraw = await button('Withdraw earlier request 1 for editor');
+  const row = await screen.findByRole('group', { name });
+  const withdraw = within(row).getByRole('button', {
+    name: `Withdraw ${name}`,
+  });
+  const held = screen.getByRole('group', {
+    name: 'New question · #12345678',
+    description: resendHint,
+  });
+  expect(held.textContent).toContain('Answer unconfirmed');
+  expect(row.hasAttribute('aria-describedby')).toBe(false);
+  expect(within(held).queryByRole('button')).toBeNull();
+  const other = screen.getByRole('group', { name: 'Follow-up · #1' });
+  expect(within(other).getByRole('button', { name: /Withdraw/ })).toBeTruthy();
+  result.earlier.reverse();
+  await act(async () => {
+    await result.client.refetchQueries({
+      queryKey: ['guest-agent-incomplete'],
+    });
+  });
+  await waitFor(() => {
+    expect(held.nextElementSibling).toBe(other);
+    expect(withdraw).toHaveProperty('disabled', false);
+  });
+  expect(screen.getByRole('group', { name: 'Follow-up · #1' })).toBe(other);
+  for (const secret of [
+    accepted.operationId,
+    'private-operation',
+    hidden.proposalDigest,
+    reference.contentDigest,
+    accepted.inputDigest,
+    'First private request',
+    principalId,
+  ]) {
+    expect(document.body.innerHTML).not.toContain(secret);
+  }
   expect(field()).toHaveProperty('value', '');
   expect(screen.queryByText('First private request')).toBeNull();
   fireEvent.click(withdraw);
-  await screen.findByText('Request withdrawn');
+  await screen.findByText(`Request withdrawn · #${code}`);
+  await waitFor(() => expect(row.isConnected).toBe(false));
+  expect(other.isConnected).toBe(true);
   expect(result.commands).toHaveLength(1);
   expect(result.violations).toEqual([]);
   expect(result.auth).toEqual([]);
+});
+
+async function heldRequest(
+  intent: SharedAgentRequest,
+): Promise<SharedWorkRecord> {
+  const context = {
+    version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+    brief,
+    results: [],
+  } as const;
+  return {
+    ...task,
+    version: intent.version,
+    operationId: intent.operationId,
+    requesterId: principalId,
+    expectedActorId: principalId,
+    agentId,
+    modelId,
+    thread,
+    target: intent.target,
+    inputDigest: await taskRoomModelOptionsDigest(intent),
+    context: { ...context, digest: await taskRoomModelOptionsDigest(context) },
+    state: 'unconfirmed',
+  };
+}
+
+test('never offers replay after a lost reply resolves to a held dispatch, even when a later read is empty', async () => {
+  const result = mount({ loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Retry');
+  const [intent] = result.commands;
+  result.setAccepted(await heldRequest(intent));
+  fireEvent.click(await button('Check status'));
+  await screen.findByText('Answer unconfirmed');
+  expect(screen.getByText(resendHint)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  result.setAccepted();
+  await act(async () => {
+    await result.client.refetchQueries({ queryKey: ['guest-agent-status'] });
+  });
+  const observed = result.client.getQueriesData({
+    queryKey: ['guest-agent-status'],
+    type: 'active',
+  });
+  expect(observed.map(([, state]) => state)).toEqual(['unconfirmed']);
+  expect(screen.getByText('Answer unconfirmed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+});
+
+test('only held requests share the no-resend hint while a lost response can still be retried', async () => {
+  const result = mount({ loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Current private question' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Retry');
+  const [intent] = result.commands;
+  const earlierId = '12345678-5555-4555-8555-555555555555';
+  result.earlier.push(await heldRequest({ ...intent, operationId: earlierId }));
+  await act(async () => {
+    await result.client.refetchQueries({
+      queryKey: ['guest-agent-incomplete'],
+    });
+  });
+  const localName = `New question · #${intent.operationId.slice(0, 8).toUpperCase()}`;
+  const earlier = await screen.findByRole('group', {
+    name: 'New question · #12345678',
+    description: resendHint,
+  });
+  const local = screen.getByRole('group', { name: localName });
+  expect(local.hasAttribute('aria-describedby')).toBe(false);
+  expect(within(local).getByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(within(earlier).queryByRole('button')).toBeNull();
+  result.setAccepted(await heldRequest(intent));
+  fireEvent.click(await button('Check status'));
+  await screen.findByRole('group', {
+    name: localName,
+    description: resendHint,
+  });
+  expect(
+    screen.getAllByRole('group', { description: resendHint }),
+  ).toHaveLength(2);
+  expect(screen.getAllByText(resendHint)).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  expect(document.body.innerHTML).not.toContain(earlierId);
+  expect(document.body.innerHTML).not.toContain(intent.operationId);
+  expect(result.commands).toHaveLength(1);
+});
+
+test('a lost withdrawal stays distinct from a lost send and cannot resend the request', async () => {
+  const result = mount({ loseWithdrawal: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Withdraw'));
+  await screen.findByText('Withdrawal unconfirmed');
+  await act(async () => {
+    await result.client.refetchQueries({ queryKey: ['guest-agent-status'] });
+  });
+  expect(screen.getByText('Withdrawal unconfirmed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Retry|Withdraw/ })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
 });
 
 test('checks an unknown request before reusing exactly the same intent', async () => {
@@ -565,6 +840,7 @@ test('checks an unknown request before reusing exactly the same intent', async (
   fireEvent.change(field(), { target: { value: 'Summarize' } });
   fireEvent.click(await button('Send to agent'));
   await screen.findByText('Request unconfirmed');
+  expect(screen.queryByText(resendHint)).toBeNull();
   fireEvent.click(await button('Retry'));
   await screen.findByText('Waiting to start');
   expect(result.commands).toHaveLength(2);
@@ -575,6 +851,31 @@ test('checks an unknown request before reusing exactly the same intent', async (
   });
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('restores the draft when the exact retry confirms the Brief changed before acceptance', async () => {
+  const result = mount({ loseAck: true, refuseRetry: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Retry'));
+  expect(
+    await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+  ).toHaveProperty('value', 'Summarize');
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  fireEvent.change(field(), { target: { value: 'What changed?' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands[2]?.operationId).not.toBe(
+    result.commands[0]?.operationId,
+  );
+  expect(result.commands[2]).toMatchObject({
+    prompt: 'What changed?',
+    context: { results: [reference] },
+    target: { kind: 'thread', thread },
+  });
 });
 
 test.each([
@@ -1209,6 +1510,95 @@ test('explicit preview sends only checked events to the original agent and keeps
     screen.getByRole('textbox', { name: 'Comment on this answer' }),
   ).toHaveProperty('value', 'Unposted draft');
   expect(result.violations).toEqual([]);
+});
+
+test.each([false, true])(
+  'a declined feedback request keeps its own instructions and requires another preview (lost reply: %s)',
+  async (loseAck) => {
+    const result = mount({
+      loseAck,
+      refuseRetry: true,
+      review: () => ok({ reference, threads: [discussion] }),
+    });
+    await openReview();
+    fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+    await chooseReply();
+    fireEvent.click(await button('Send feedback'));
+    if (loseAck) {
+      fireEvent.click(await button('Retry'));
+      await waitFor(() => expect(result.commands).toHaveLength(2));
+      expect(result.commands[1]).toEqual(result.commands[0]);
+    }
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Select feedback',
+    });
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Keep 11:00/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(await button('Preview'));
+    const prompt = await screen.findByRole('textbox', {
+      name: 'Instructions for agent',
+    });
+    expect(prompt).toHaveProperty('value', 'Reconcile the timeline.');
+    expect(screen.getByRole('dialog').textContent).toContain('Friday at 12');
+    fireEvent.click(await button('Send feedback'));
+    fireEvent.click(await button('Withdraw'));
+    await screen.findByText('Request withdrawn');
+    const updated = result.commands.at(-1);
+    expect(updated?.operationId).not.toBe(result.commands[0]?.operationId);
+    expect(updated).toMatchObject({
+      target: { kind: 'thread', thread },
+      context: { brief: { documentRevision: 'v2' }, results: [reference] },
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    });
+    expect(field()).toHaveProperty('value', 'Unrelated question');
+  },
+);
+
+test('an incompatible thread keeps the review instructions separate from the question', async () => {
+  const result = mount({
+    refuseRetry: true,
+    refusal: 'thread',
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Separate question' } });
+  await chooseReply();
+  fireEvent.click(await button('Send feedback'));
+  const dialog = screen.getByRole('dialog');
+  await within(dialog).findByText('This answer can no longer be refined.');
+  expect(
+    within(dialog).getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  expect(
+    within(dialog).queryByRole('button', { name: 'Send feedback' }),
+  ).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(field()).toHaveProperty('value', 'Separate question');
+});
+
+test('an Agent edit invalidates the feedback preview without losing selected comments or instructions', async () => {
+  const result = mount({
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  await chooseReply();
+  result.editAgent();
+  fireEvent.click(await button('Send feedback'));
+  fireEvent.click(await button('Preview'));
+  expect(result.commands).toEqual([]);
+  expect(
+    screen.getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  fireEvent.click(await button('Send feedback'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    },
+  ]);
 });
 
 test('preview names the selected revision and omits the original answer', async () => {

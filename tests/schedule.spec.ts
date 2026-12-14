@@ -379,6 +379,85 @@ async function fillCron(
   }
 }
 
+test.describe('Automation save recovery', () => {
+  test.use({ timezoneId: 'America/Denver' });
+
+  test('cancel and a pending or refused save create no duplicates and retain the local time zone', async ({
+    page,
+  }) => {
+    const { createBodies, runCalls } = await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    const open = page.getByRole('button', {
+      name: 'New automation',
+      exact: true,
+    });
+    const dialog = page.getByRole('dialog', { name: 'New automation' });
+    const name = dialog.getByLabel('Name', { exact: true });
+    await open.click();
+    await name.fill('Cancelled report');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(createBodies).toHaveLength(0);
+
+    await open.click();
+    await name.fill('Morning report');
+    const prompt = dialog.getByLabel('What should it do?');
+    await prompt.fill('Summarize new issues');
+    await expect(dialog.getByLabel('Time in America/Denver')).toBeVisible();
+    const create = dialog.getByRole('button', {
+      name: 'Create automation',
+      exact: true,
+    });
+    let resolve!: () => void;
+    const promise = new Promise<void>((release) => {
+      resolve = release;
+    });
+    let attempts = 0;
+    await page.route('**/scheduler/jobs', async (route) => {
+      if (route.request().method() !== 'POST' || ++attempts > 1)
+        return route.fallback();
+      await promise;
+      await route.fulfill({
+        status: 409,
+        json: {
+          success: false,
+          persisted: false,
+          code: 'job_name_taken',
+          error: 'Name taken',
+        },
+      });
+    });
+    try {
+      await create.click();
+      await expect.poll(() => attempts).toBe(1);
+      await expect(create).toBeDisabled();
+      await expect(create).toHaveAttribute('aria-busy', 'true');
+      const box = await create.boundingBox();
+      if (!box) throw new Error('Create disappeared');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      expect(createBodies).toHaveLength(0);
+    } finally {
+      resolve();
+    }
+    await expect(name).toBeFocused();
+    await expect(
+      dialog.getByText('Another automation already uses this name.'),
+    ).toBeVisible();
+    await expect(prompt).toHaveValue('Summarize new issues');
+    await name.fill('Morning summary');
+    await create.click();
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await expect(page.getByTestId('job-row-morning-summary')).toBeVisible();
+    expect(attempts).toBe(2);
+    expect(createBodies).toHaveLength(1);
+    expect(createBodies[0]).toMatchObject({
+      schedule: { kind: 'cron', timezone: 'America/Denver' },
+    });
+    expect(runCalls).toHaveLength(0);
+  });
+});
+
 test.describe('Schedule Page', () => {
   test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
     page,

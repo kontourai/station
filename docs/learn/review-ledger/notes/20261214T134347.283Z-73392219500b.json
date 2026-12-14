@@ -1,0 +1,15 @@
+{
+  "revision": "56fb31a91f9d0fe89c97b841c76edcc4b8108c93",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked guest administration refresh on the allowed and view-only paths against the authentication, collaboration, machine relationship, SDK and remote access guides. Both paths reuse a single trailing Refresh action, preserve the accessible name and indicate pending access or authority reads. The Project header refresh, rechecks, role and browser grants, and refusal behavior are unchanged. The focused access and onboarding suites passed 22 cases.","inputs":["src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked guest administration refresh on the allowed and view-only paths against the authentication, collaboration, machine relationship, SDK and remote access guides. Both paths reuse a single trailing Refresh action, preserve the accessible name and indicate pending access or authority reads. The Project header refresh, rechecks, role and browser grants, and refusal behavior are unchanged. The focused access and onboarding suites passed 22 cases.","inputs":["src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked guest administration refresh on the allowed and view-only paths against the authentication, collaboration, machine relationship, SDK and remote access guides. Both paths reuse a single trailing Refresh action, preserve the accessible name and indicate pending access or authority reads. The Project header refresh, rechecks, role and browser grants, and refusal behavior are unchanged. The focused access and onboarding suites passed 22 cases.","inputs":["src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked guest administration refresh on the allowed and view-only paths against the authentication, collaboration, machine relationship, SDK and remote access guides. Both paths reuse a single trailing Refresh action, preserve the accessible name and indicate pending access or authority reads. The Project header refresh, rechecks, role and browser grants, and refusal behavior are unchanged. The focused access and onboarding suites passed 22 cases.","inputs":["src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked guest administration refresh on the allowed and view-only paths against the authentication, collaboration, machine relationship, SDK and remote access guides. Both paths reuse a single trailing Refresh action, preserve the accessible name and indicate pending access or authority reads. The Project header refresh, rechecks, role and browser grants, and refusal behavior are unchanged. The focused access and onboarding suites passed 22 cases.","inputs":["src-ui/src/views/account/GuestProjectAccessView.tsx"]}
+  ]
+}

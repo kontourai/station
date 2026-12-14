@@ -1,0 +1,13 @@
+{
+  "revision": "11b3918c0824300f0f85681524a0c9bf0632177e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the shared unattended grant store and operator routes. Audit intent and the authority recheck apply to new grants. Scheduled execution and ledger ownership remain unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked readMcpAppPreview and authorizeMcpAppPreviewPin. The security route mount leaves the session, current-principal, preview, and Board permission checks in place.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked StationRuntime composition after merging the plugin contribution changes. ChatAppCore still receives the host adapters through the preview and recovery controls. The new audit writer belongs to the separate unattended grant store.","inputs":["docs/design/extensibility-audit.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked autopilot-mode binding and the grant resolver. The security reads expose the live posture to operators and leave the preview switch and bounded grant settings unchanged.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

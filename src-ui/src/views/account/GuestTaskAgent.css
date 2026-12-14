@@ -73,6 +73,53 @@ fieldset.guest-agent__row {
   margin-inline-end: auto;
 }
 
+.guest-agent__request {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--st-line);
+  padding-block-start: var(--k-space-2);
+}
+.guest-agent__request .status-summary__identity {
+  flex-grow: 2;
+}
+.guest-agent__request .status-summary__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+}
+/* Keep the status and its commands together when the identity wraps. */
+.guest-agent__request .status-summary__action {
+  display: flex;
+  align-items: center;
+  flex: 1 1 24rem;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+.guest-agent__request .guest-agent__actions {
+  margin-inline-start: auto;
+}
+.guest-agent__code,
+.guest-agent__model,
+.guest-agent__notice {
+  font-size: var(--k-text-sm);
+  font-weight: var(--st-w-regular);
+  color: var(--st-text-muted);
+}
+.guest-agent__code {
+  margin-inline-start: auto;
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-xs);
+}
+.guest-agent__model {
+  flex-basis: 100%;
+}
+.guest-agent__notice {
+  margin: 0;
+}
 .guest-agent__row .button[aria-pressed="true"] {
   border-color: var(--st-accent);
 }

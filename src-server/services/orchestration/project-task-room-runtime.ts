@@ -253,6 +253,7 @@ interface ProjectTaskRoomRuntimeDeps {
     turnId: string,
   ) => SharedTaskRoomTurn | undefined;
   readonly readAgentAnswers?: (input: {
+    alreadyPublished(turnId: string): Promise<boolean>;
     sessionId: string;
     ownerOperatorId: string;
   }) => Promise<
@@ -1438,12 +1439,33 @@ export class ProjectTaskRoomRuntime {
   async publishAgentAnswers(taskId: string, sessionId: string): Promise<void> {
     const association = await this.#lifecycleAssociation(taskId, sessionId);
     if (!association || !this.#deps.readAgentAnswers) return;
+    const principal: Extract<ProjectTaskRoomPrincipal, { kind: 'agent' }> = {
+      kind: 'agent',
+      agentId: association.agentId,
+      ownerOperatorId: association.ownerOperatorId,
+      deviceId: `agent-session:${sessionId}`,
+      authorizationReceiptId: agentLifecycleReceiptId(
+        taskId,
+        sessionId,
+        'completed',
+      ),
+    };
+    const proposalFor = (turnId: string) =>
+      `room-answer:${sessionId}:${turnId}`;
+    const alreadyPublished = (turnId: string) =>
+      this.#alreadyPublished(
+        association.scope,
+        principal,
+        proposalFor(turnId),
+        association.task.createdAt,
+      );
     let answers: Awaited<
       ReturnType<NonNullable<ProjectTaskRoomRuntimeDeps['readAgentAnswers']>>
     >;
     try {
       answers = await this.#deps.readAgentAnswers({
         sessionId,
+        alreadyPublished,
         ownerOperatorId: association.ownerOperatorId,
       });
     } catch (error) {
@@ -1478,28 +1500,8 @@ export class ProjectTaskRoomRuntime {
     let complete = true;
     try {
       for (const answer of answers) {
-        const principal: Extract<ProjectTaskRoomPrincipal, { kind: 'agent' }> =
-          {
-            kind: 'agent',
-            agentId: current.agentId,
-            ownerOperatorId: current.ownerOperatorId,
-            deviceId: `agent-session:${sessionId}`,
-            authorizationReceiptId: agentLifecycleReceiptId(
-              taskId,
-              sessionId,
-              'completed',
-            ),
-          };
-        const proposalId = `room-answer:${sessionId}:${answer.turnId}`;
-        if (
-          await this.#alreadyPublished(
-            current.scope,
-            principal,
-            proposalId,
-            current.task.createdAt,
-          )
-        )
-          continue;
+        if (await alreadyPublished(answer.turnId)) continue;
+        const proposalId = proposalFor(answer.turnId);
         if (!opened) {
           const result = await this.#history.open({
             grant: this.#issueAgent(
@@ -1557,12 +1559,7 @@ export class ProjectTaskRoomRuntime {
           changed ||= result.kind === 'committed';
         } else if (
           result.kind === 'unavailable' &&
-          (await this.#alreadyPublished(
-            current.scope,
-            principal,
-            proposalId,
-            current.task.createdAt,
-          ))
+          (await alreadyPublished(answer.turnId))
         ) {
           // A lost worker reply can follow a commit. Notify the open room
           // on this pass without appending again or dispatching another turn.

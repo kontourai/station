@@ -136,19 +136,31 @@ export function registerSharedTaskPresenceRoutes(
       } else data = reader.snapshot();
       if (!data) return refused();
       const snapshot = data;
+      let delivery = snapshot;
       return guardProjectResponse(
         Response.json({ success: true, data }),
         async () => {
           try {
             await deps.service.revalidate(admission, authority);
-            return isDeepStrictEqual(
-              snapshot,
-              reader.snapshot(snapshot.leaseId),
-            );
+            const current = reader.snapshot(snapshot.leaseId);
+            if (!current) return false;
+            // Another guest can leave after show commits. Keep the lease
+            // usable for Hide, but release only the current guest list.
+            delivery =
+              request.method === 'POST'
+                ? { ...snapshot, people: current.people }
+                : snapshot;
+            return isDeepStrictEqual(delivery, current);
           } catch {
             return false;
           }
         },
+        (chunk) =>
+          delivery === snapshot
+            ? chunk
+            : new TextEncoder().encode(
+                JSON.stringify({ success: true, data: delivery }),
+              ),
       );
     } catch {
       return refused();

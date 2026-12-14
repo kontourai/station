@@ -24,6 +24,7 @@ import {
   vi,
 } from 'vitest';
 import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
+import { foundEnginesLede } from '../components/home/found-engines';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -409,10 +410,13 @@ vi.mock('../hooks/useSystemStatus', () => ({
 // `FoundEngines.test.tsx` owns. Home's own part is wiring: the lede it hands
 // the composer and the two links it routes.
 vi.mock('../components/home/FoundEngines', () => ({
-  useFoundEngines: () => ({
-    rows: [],
-    lede: 'Station found two coding engines on Test Host, both signed in. You can start right away.',
-  }),
+  useFoundEngines: (_enabled: boolean, canStart: boolean) => {
+    const rows = [
+      { id: 'claude', name: 'Claude Code', step: 'add' },
+      { id: 'codex', name: 'Codex', step: 'add' },
+    ] as const;
+    return { rows, lede: foundEnginesLede(rows, 'Test Host', canStart) };
+  },
   FoundEngines: ({
     onAddProject,
     onConnectElse,
@@ -1614,12 +1618,12 @@ describe('HomeView', () => {
     expect(
       screen.getAllByRole('textbox', { name: 'What would you like done?' }),
     ).toHaveLength(1);
-    // The lede names the computer, in the composer, under the heading.
+    // The default Agent can already run, even though both engines are suggestions.
     expect(
-      screen
-        .getByRole('form', { name: 'Start work' })
-        .textContent?.includes('Station found two coding engines on Test Host'),
-    ).toBe(true);
+      screen.getByRole('form', { name: 'Start work' }).textContent,
+    ).toContain(
+      'Station found two coding engines on Test Host. Ready to chat.',
+    );
     // The numbered setup cards are gone; so is the wizard's re-entry card.
     expect(screen.queryByText(/Choose your AI/)).toBeNull();
     expect(screen.queryByText(/Add a Project, if you need one/)).toBeNull();

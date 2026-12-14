@@ -1,0 +1,7 @@
+{
+  "revision": "f4baecbc2f3f0a5af104c4fba2d6e5205a30fbe7",
+
+  "notes": [
+    {"path":"docs/learn/README.md","note":"Reviewed the walkthrough playback test against the Atlas renderer and both media.json entries. The two file digests match their recorded assets. The test still checks controls, paused state, no autoplay, advancing playback, decoded width and no media error at both viewport widths. It now checks the documented 5.8 and 9.92 second durations individually. No asset, caption or playback behavior changed.","inputs":["docs/learn/README.md","scripts/__tests__/learning-atlas.browser.test.ts"]}
+  ]
+}

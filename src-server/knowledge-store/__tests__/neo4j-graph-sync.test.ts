@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -9,6 +9,10 @@ import type {
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import {
+  createMarkdownFolderDescriptor,
+  markdownFolderIdentity,
+} from '../adapters/markdown-folder.js';
 import { KnowledgeStoreProvider } from '../knowledge-store-provider.js';
 import { syncRootToNeo4j } from '../neo4j-graph-sync.js';
 import { FakeNeo4jDriver } from './fake-neo4j-driver.js';
@@ -118,6 +122,28 @@ describe('syncRootToNeo4j', () => {
 
   afterEach(() => {
     rmSync(storeDir, { recursive: true, force: true });
+  });
+
+  test('a live folder replacing a store cannot publish file names to Neo4j', async () => {
+    const path = join(storeDir, 'folder');
+    const home = join(storeDir, 'station');
+    mkdirSync(path);
+    mkdirSync(home);
+    writeFileSync(join(path, 'Private.md'), 'Note');
+    await store.removeRoot(rootId);
+    store.registerAdapter(createMarkdownFolderDescriptor(home, () => true));
+    const replacement = await store.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'markdown-folder',
+      displayName: 'Notes',
+      storeRoot: path,
+      folderIdentity: await markdownFolderIdentity(path),
+    });
+    expect(replacement.id).toBe(rootId);
+    await expect(syncRootToNeo4j({ rootId, store, driver })).rejects.toThrow(
+      /live text search/,
+    );
+    expect(driver.runCalls).toEqual([]);
   });
 
   test('an empty root syncs cleanly with zero writes, not an error', async () => {

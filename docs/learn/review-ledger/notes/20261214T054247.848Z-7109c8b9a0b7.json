@@ -1,0 +1,9 @@
+{
+  "revision": "2d7e6c437e0b9638bf04cf40b5690042bb387671",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed useComposerAttachments and its new reconciliation module. The composer still owns stage selection, live snapshots, expiry and the upload queue. Only an eligible stage ID loads the status handler, which uses the existing Station scope and preserves accepted turns without re-upload.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useComposerAttachments.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced Browser capture through the chat receiver and composer. The combined draft and attachment checks still run before staging. Lazy reconciliation only handles existing stage IDs, so the screenshot tray, image and metadata intake, and refusal of oversized drafts remain unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useComposerAttachments.ts"]}
+  ]
+}

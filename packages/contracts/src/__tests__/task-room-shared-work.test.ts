@@ -40,7 +40,15 @@ const request = {
 
 test('shared requests require closed, bounded versioned references', () => {
   expect(isSharedAgentRequest(request)).toBe(true);
+  expect(
+    isSharedAgentRequest({
+      ...request,
+      expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
+    }),
+  ).toBe(true);
   for (const invalid of [
+    { ...request, expectedDefinitionFingerprint: 'wrong' },
+    { ...request, expectedDefinitionFingerprint: undefined },
     { ...request, attachments: [] },
     { ...request, modelId: 'x'.repeat(513) },
     { ...request, version: 'future' },

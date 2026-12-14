@@ -152,7 +152,19 @@ export function summarizeGroups(groups, jobs) {
 }
 const eventTime = (e) =>
   time(e.created_at ?? e.committer?.date ?? e.author?.date);
-export function classifyReentry(timeline, removal) {
+function nextQueueEntry(timeline, removal) {
+  return timeline
+    .filter(
+      (e) =>
+        e.event === 'added_to_merge_queue' && eventTime(e) > eventTime(removal),
+    )
+    .sort((a, b) => eventTime(a) - eventTime(b))[0];
+}
+export function classifyReentry(
+  timeline,
+  removal,
+  nextEntry = nextQueueEntry(timeline, removal),
+) {
   if (
     timeline.some(
       (e) =>
@@ -164,10 +176,6 @@ export function classifyReentry(timeline, removal) {
   const after = timeline
     .filter((e) => eventTime(e) >= eventTime(removal))
     .sort((a, b) => eventTime(a) - eventTime(b));
-  const nextEntry = after.find(
-    (e) =>
-      e.event === 'added_to_merge_queue' && eventTime(e) > eventTime(removal),
-  );
   const merge = after.find((e) => e.event === 'merged');
   // GitHub emits a queue removal on successful merge, too.
   if (merge && nextEntry && eventTime(merge) <= eventTime(nextEntry))
@@ -192,6 +200,33 @@ export function classifyReentry(timeline, removal) {
     return 'passedUnchanged';
   return 'unresolvedUnchanged';
 }
+// Report the earliest observed failing job once per failed queue branch.
+// Later aggregates and stopped siblings can repeat the same signal.
+function firstFailedJobs(groups, jobs) {
+  const counts = new Map();
+  for (const group of groups) {
+    const attempts = new Map(group.map((run) => [runKey(run), run]));
+    const first = jobs
+      .filter(
+        (job) =>
+          attempts.has(job.health_run_key) &&
+          jobFailed(job) &&
+          Number.isFinite(time(job.completed_at)),
+      )
+      .sort(
+        (a, b) => time(a.completed_at) - time(b.completed_at) || a.id - b.id,
+      )[0];
+    const label = first
+      ? `${workflowFile(attempts.get(first.health_run_key))} / ${laneJobName(first.name)}`
+      : 'unavailable';
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort(([a, left], [b, right]) => right - left || a.localeCompare(b))
+    .slice(0, 5)
+    .map(([job, groups]) => ({ job, groups }));
+}
+
 export function mergeMetrics(runs, jobs, timelines, since, until) {
   const groups = groupRuns(runs, 'merge_group');
   const failures = groups.filter((group) => group.some(failed));
@@ -206,6 +241,7 @@ export function mergeMetrics(runs, jobs, timelines, since, until) {
     pending: 0,
     unresolvedUnchanged: 0,
   };
+  const reentryMinutes = [];
   let botRemovals = 0;
   for (const pr of prs) {
     const timeline = timelines[pr] ?? [];
@@ -217,13 +253,14 @@ export function mergeMetrics(runs, jobs, timelines, since, until) {
         eventTime(event) >= time(until)
       )
         continue;
-      const classification = classifyReentry(
-        timeline.filter((e) => eventTime(e) < time(until)),
-        event,
-      );
+      const observed = timeline.filter((e) => eventTime(e) < time(until));
+      const nextEntry = nextQueueEntry(observed, event);
+      const classification = classifyReentry(observed, event, nextEntry);
       if (classification === 'merge') continue;
       botRemovals++;
       reentries[classification]++;
+      if (nextEntry)
+        reentryMinutes.push((eventTime(nextEntry) - eventTime(event)) / minute);
     }
   }
   const candidateKey = (run) => `${run.head_branch}:${run.head_sha}`;
@@ -264,6 +301,7 @@ export function mergeMetrics(runs, jobs, timelines, since, until) {
   return {
     groupsBuilt: groups.length,
     groupsFailed: failures.length,
+    firstFailedJobs: firstFailedJobs(failures, jobs),
     groupsCancelled: groups.filter((g) =>
       g.some((r) => r.conclusion === 'cancelled'),
     ).length,
@@ -282,6 +320,7 @@ export function mergeMetrics(runs, jobs, timelines, since, until) {
     prsWithFailedGroup: prs.size,
     botRemovals,
     reentries,
+    reentryMinutes: roundDistribution(distribution(reentryMinutes)),
     regressionMinutes: distribution(
       regression.map(
         (r) =>
@@ -1399,6 +1438,24 @@ export function renderSnapshot(s) {
         ]
       : []),
     ['Groups failed / rate', `${m.groupsFailed} / ${percent(m.failureRate)}`],
+    ...(m.firstFailedJobs?.length
+      ? [
+          [
+            'First observed failed jobs by group (top five)',
+            m.firstFailedJobs
+              .map(({ job, groups }) => `${job} (${groups})`)
+              .join(', '),
+          ],
+        ]
+      : []),
+    ...(m.reentryMinutes
+      ? [
+          [
+            'Bot removal to next queue entry minutes median / p90',
+            stats(m.reentryMinutes),
+          ],
+        ]
+      : []),
     [
       'Groups cancelled / timed out',
       `${m.groupsCancelled} / ${m.groupsTimedOut}`,
@@ -1598,7 +1655,13 @@ export function readHistory(comments) {
 export function renderHistory(snapshots) {
   // Snapshots recorded before the lane ledger lack these fields.
   const legacy = 'n/a (legacy snapshot)';
-  return `| Window end | Hours | Failed groups | >=18 hosted running | Wait >5 min | Wait >20 min | New commits / unchanged | Runner-h per landing | Last entry to merge min median / p90 | Cancelled-run share | Incomplete |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n${snapshots.map((s) => `| ${s.until} | ${number((time(s.until) - time(s.since)) / (60 * minute))} | ${percent(s.mergeQueue.failureRate)} | ${s.capacity.hostedConcurrency ? percent(s.capacity.hostedConcurrency.shareAtLeast18) : 'unavailable (legacy snapshot)'} | ${percent(s.capacity.waitOver5Share)} | ${percent(s.capacity.waitOver20Share)} | ${s.mergeQueue.reentries.neededNewCommits} / ${s.mergeQueue.reentries.passedUnchanged} | ${s.costPerLanding ? number(s.costPerLanding.runnerHoursPerLanding) : legacy} | ${s.landingLatency ? `${number(s.landingLatency.lastEntryToMergeMinutes.median)} / ${number(s.landingLatency.lastEntryToMergeMinutes.p90)}` : legacy} | ${s.lanes ? percent(s.lanes.cancelledRunShare) : legacy} | ${s.incomplete} |`).join('\n')}`;
+  const repeatShare = (s) =>
+    s.landingLatency
+      ? percent(
+          ratio(s.landingLatency.multipleEntries, s.landingLatency.measured),
+        )
+      : legacy;
+  return `| Window end | Hours | Failed groups | >=18 hosted running | Wait >5 min | Wait >20 min | New commits / unchanged | Runner-h per landing | Last entry to merge min median / p90 | Cancelled-run share | Queued landings with re-entry | First entry to merge min median / p90 | Incomplete |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n${snapshots.map((s) => `| ${s.until} | ${number((time(s.until) - time(s.since)) / (60 * minute))} | ${percent(s.mergeQueue.failureRate)} | ${s.capacity.hostedConcurrency ? percent(s.capacity.hostedConcurrency.shareAtLeast18) : 'unavailable (legacy snapshot)'} | ${percent(s.capacity.waitOver5Share)} | ${percent(s.capacity.waitOver20Share)} | ${s.mergeQueue.reentries.neededNewCommits} / ${s.mergeQueue.reentries.passedUnchanged} | ${s.costPerLanding ? number(s.costPerLanding.runnerHoursPerLanding) : legacy} | ${s.landingLatency ? `${number(s.landingLatency.lastEntryToMergeMinutes.median)} / ${number(s.landingLatency.lastEntryToMergeMinutes.p90)}` : legacy} | ${s.lanes ? percent(s.lanes.cancelledRunShare) : legacy} | ${repeatShare(s)} | ${s.landingLatency ? `${number(s.landingLatency.firstEntryToMergeMinutes.median)} / ${number(s.landingLatency.firstEntryToMergeMinutes.p90)}` : legacy} | ${s.incomplete} |`).join('\n')}`;
 }
 async function main() {
   const options = parseOptions(process.argv.slice(2));

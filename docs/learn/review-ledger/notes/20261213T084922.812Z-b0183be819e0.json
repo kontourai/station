@@ -1,0 +1,7 @@
+{
+  "revision": "eb6e33a11fddd8fa626afba51e405506672a7de5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the opening, viewport change and explicit step-change guidance against both focus policies used by AccessRequestReview, its mismatch and expired-request tests, and the sheet resize and Escape tests. The captured opener survives a policy change.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

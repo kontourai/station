@@ -1,0 +1,7 @@
+{
+  "revision": "75990e783ec4ed6a5b23536cb325fa5841f8192a",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified the fluid tab grid and shared setup prompt when a connection is removed. The existing setup steps and visibility rules still apply.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

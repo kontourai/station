@@ -1,0 +1,63 @@
+{
+  "revision": "d9f1c26c48f598ac8157d5cea04f06d661695ba0",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Traced the Task and rating entry points through source preparation, review and the operator lifecycle. The earlier captures show access refusal and predate the confirmation step. Focused caller and runtime tests cover edited proposals and future Task context, without a live provider.","inputs":["docs/guides/agent-efficiency.md","packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the preview from Lessons for the Project through operator review, activation and retirement. The mounted SDK and route tests exercise submission. The runtime test verifies future inclusion only with source access and preserves earlier receipts.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked operator admission in runtime-routes and Project and Task checks in learning-review-runtime. Activation changes eligible briefs without granting membership, memory or transcript access. No live multi-account proof.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the source and proposal routes, the Project header and the required prepared reference. Route and runtime tests exercise omitted, mismatched and withdrawn sources before the owner write.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked prepareProjectLearningSource, proposal input and the mounted Task action across Project changes and source refusals. The focused SDK and caller tests exercise the same Project and prepared revision.","inputs":["docs/reference/sdk.md","src-ui/src/views/learning-review/LearningRecordActions.tsx","src-ui/src/views/learning-review/__tests__/LearningRecordActions.test.tsx"]},
+
+    {"path":"README.md","note":"The added learning boundary leaves invitation roles, browser access, authentication adapters and the getting-started sharing links unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The added learning boundary leaves invitation roles, browser access, authentication adapters and the getting-started sharing links unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The added learning boundary leaves invitation roles, browser access, authentication adapters and the getting-started sharing links unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The reviewed lesson steps use Knowledge Kit lifecycle records and leave the documented store and derived index decision unchanged.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The reviewed Project route changes leave the terminal transport contract and integration entry points intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The reviewed Project route changes leave the terminal transport contract and integration entry points intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Confirmed the published learning client and source preparation references. SDK contribution guidance and integration links remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Confirmed the published learning client and source preparation references. SDK contribution guidance and integration links remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the now required proposal source reference against the request schema, SDK caller and owner service. The seven stages, access gaps and owner of lifecycle transitions are unchanged.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the now required proposal source reference against the request schema, SDK caller and owner service. The seven stages, access gaps and owner of lifecycle transitions are unchanged.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the now required proposal source reference against the request schema, SDK caller and owner service. The seven stages, access gaps and owner of lifecycle transitions are unchanged.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Task and rating actions now reset on identity changes. Checked the four historical grant and refusal comparisons against mounted refusal tests. The earlier proposal form predates the review step, as documented.","inputs":["src-ui/src/views/learning-review/LearningRecordActions.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Task and rating actions now reset on identity changes. Checked the four historical grant and refusal comparisons against mounted refusal tests. The earlier proposal form predates the review step, as documented.","inputs":["src-ui/src/views/learning-review/LearningRecordActions.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Task and rating actions now reset on identity changes. Checked the four historical grant and refusal comparisons against mounted refusal tests. The earlier proposal form predates the review step, as documented.","inputs":["src-ui/src/views/learning-review/LearningRecordActions.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Task and rating actions now reset on identity changes. Checked the four historical grant and refusal comparisons against mounted refusal tests. The earlier proposal form predates the review step, as documented.","inputs":["src-ui/src/views/learning-review/LearningRecordActions.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Task and rating actions now reset on identity changes. Checked the four historical grant and refusal comparisons against mounted refusal tests. The earlier proposal form predates the review step, as documented.","inputs":["src-ui/src/views/learning-review/LearningRecordActions.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The four controlled access comparisons still illustrate grant and refusal. The guide identifies their older proposal layout. Checked the new confirmation and keyboard flow separately at both widths and themes.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The four controlled access comparisons still illustrate grant and refusal. The guide identifies their older proposal layout. Checked the new confirmation and keyboard flow separately at both widths and themes.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The four controlled access comparisons still illustrate grant and refusal. The guide identifies their older proposal layout. Checked the new confirmation and keyboard flow separately at both widths and themes.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The four controlled access comparisons still illustrate grant and refusal. The guide identifies their older proposal layout. Checked the new confirmation and keyboard flow separately at both widths and themes.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Inspected the four historical comparisons and current light and dark Chromium review dialogs at 390 and 1440 pixels. New proposal spacing and wrapping do not change the depicted access boundary.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Inspected the four historical comparisons and current light and dark Chromium review dialogs at 390 and 1440 pixels. New proposal spacing and wrapping do not change the depicted access boundary.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Inspected the four historical comparisons and current light and dark Chromium review dialogs at 390 and 1440 pixels. New proposal spacing and wrapping do not change the depicted access boundary.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Inspected the four historical comparisons and current light and dark Chromium review dialogs at 390 and 1440 pixels. New proposal spacing and wrapping do not change the depicted access boundary.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]}
+  ]
+}

@@ -568,13 +568,22 @@ describe('HomeSurface composition', () => {
       'station.activity.snoozed',
       JSON.stringify({ snoozy: NOW + 60 * 60_000 }),
     );
+    const primaryWorkItem = item(
+      'snoozy',
+      'Snoozed work',
+      'Station',
+      4,
+      'Running',
+    );
     renderHome({
+      primaryWorkItem,
       workItems: [
-        item('snoozy', 'Snoozed work', 'Station', 4, 'Running'),
+        primaryWorkItem,
         item('other', 'Visible work', 'Station', 6, 'Running'),
         item('elsewhere', 'Other project work', 'Forage', 8, 'Running'),
       ],
     });
+    expect(screen.queryByRole('region', { name: 'Continue' })).toBeNull();
     expect(screen.queryByText('Snoozed work')).toBeNull();
     // The shelf's own heading carries the count: no second strip of numbers.
     expect(screen.getByRole('button', { name: 'Snoozed · 1' })).toBeTruthy();

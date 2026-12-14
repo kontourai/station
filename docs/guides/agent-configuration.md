@@ -53,6 +53,13 @@ instructions. Keep secrets out of them.
    Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
 
+To check a request, reopen **Ask agent**. Match its short code, Agent and
+model. A follow-up shows the answer number when that answer is still
+available. Choose **Withdraw** while the request is waiting. **Answer
+unconfirmed** means Station recorded the request and may still receive
+an answer. Station won’t resend it. Check for a published answer before
+asking again.
+
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
@@ -70,7 +77,8 @@ After you turn sharing off, the settings page links to the retained Agent
 for the rest of this visit. **Set up** creates a new Agent and suggests an
 unused name. If an Agent or model changes while a Contributor is writing,
 their draft stays put. They must choose again before sending. Use **Detach
-answer** to leave a refinement whose original model is unavailable.
+answer** to keep a draft as a new question when the original answer can
+no longer be refined. Selected comments stay with their original answer.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute

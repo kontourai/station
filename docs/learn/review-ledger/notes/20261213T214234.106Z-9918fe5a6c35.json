@@ -1,0 +1,9 @@
+{
+  "revision": "1bc0ffad05eaf4b6379f0c0bafdb229803cebe2c",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed OnboardingGate and the lazy connection manager against the Connect reference, package README, context map and glossary. The wrapper still returns null when closed and opens the dialog with the same typed callbacks, health guard, pairing options and focus target. Page presentation remains separate. No changes to authority, storage or device terms. Verified the Connect build and focused manager, pairing and onboarding tests.","inputs":["packages/connect/src/react/ConnectionManagerModal.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed OnboardingGate and the lazy connection manager against the Connect reference, package README, context map and glossary. The wrapper still returns null when closed and opens the dialog with the same typed callbacks, health guard, pairing options and focus target. Page presentation remains separate. No changes to authority, storage or device terms. Verified the Connect build and focused manager, pairing and onboarding tests.","inputs":["packages/connect/src/react/ConnectionManagerModal.tsx"]}
+  ]
+}

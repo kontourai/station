@@ -236,6 +236,7 @@ function ToolServerRow({
         title={name}
         icon={icon}
         onSelect={onOpen}
+        statusPlacement={status.action ? 'label' : 'aside'}
         description={
           status.reason
             ? status.reason.split('\n')[0].slice(0, 100)

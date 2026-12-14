@@ -470,9 +470,13 @@ export async function click(element: Element) {
  * Waits for the trigger (the session may still be opening) and for the
  * portalled `role="menu"`; returns both.
  */
-export async function openDeviceMenu(deviceName?: string) {
+export async function openDeviceMenu(deviceName?: string, capture = false) {
   const trigger = await screen.findByRole('button', {
-    name: deviceName ? `More ${deviceName} actions` : /^More .+ actions$/,
+    name: capture
+      ? 'Capture device'
+      : deviceName
+        ? `More ${deviceName} actions`
+        : /^More .+ actions$/,
   });
   if (trigger.getAttribute('aria-expanded') !== 'true') await click(trigger);
   const menu = await screen.findByRole('menu');
@@ -487,7 +491,10 @@ export async function chooseDeviceMenuItem(
   name: string | RegExp,
   deviceName?: string,
 ) {
-  const { trigger, menu } = await openDeviceMenu(deviceName);
+  const { trigger, menu } = await openDeviceMenu(
+    deviceName,
+    /screenshot|record/i.test(String(name)),
+  );
   const item = within(menu).getByRole('menuitem', { name });
   if ((item as HTMLButtonElement).disabled)
     throw new Error(`The ⋯ menu row ${String(name)} is disabled`);

@@ -1,0 +1,7 @@
+{
+  "revision": "b8c68fd269ed93c12c5fafd60950f36015d1504e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Confirmed the Settings list reads tool-name patterns and the shell approval request presents the call for review. Exact command authoring is unavailable. No browser run was used.","inputs":["docs/user/settings.md"]}
+  ]
+}

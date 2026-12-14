@@ -1,0 +1,69 @@
+{
+  "revision": "95a4c6ced4ce7eea916a1ca45006ad337cd8ef6c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the default-room action through the existing ProjectRoom Agent, coordinator, card store and ProjectRoom view. The same module owns it. Only one guarded POST joins the coordinator routes.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/project-room-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-room-agent-module.ts","src-server/services/projects/project-room-coordinator-store.ts","src-server/services/projects/project-room-coordinator.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked reviewed proposal attribution, single-transaction message binding and separate Start against the room module, coordinator and SQLite store. Focused tests cover publication and restart.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the route table diff against answer share permalinks. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/design/answer-share-permalinks.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the route table diff against connection broker. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/design/connection-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the route table diff against inference fleet. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/design/inference-fleet.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the route table diff against native capabilities. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/design/native-capabilities.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the route table diff against native relay enrollment. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/design/native-relay-enrollment.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The API edit adds only a coordinator card POST. No terminal method, pairing rule or session behavior changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The optional coordinator view indicator and reviewed answer input extend the existing Project Room coordinator. Task identity and the meaning of Start are unchanged.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings edit covers Coordinator in #general only. Project working configuration, guidance and learning settings are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the route table diff against connections. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/guides/connections.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the route table diff against deployment authentication. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/guides/deployment-authentication.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the settings change against the existing project-room-coordinator preview. It stays opt-in with identical lifecycle and costs. Saving a card does not launch an Agent.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the route table diff against home transfer controller. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/guides/home-transfer-controller.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the API, contracts and SDK additions. They extend only the opt-in personal coordinator. Deployment, integration setup and public access retain their documented boundaries.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the route table diff against native shell verification. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/guides/native-shell-verification.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the route table diff against self hosted broker. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/guides/self-hosted-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the route table diff against backend. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/patterns/backend.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new POST schema, original requester, default-room execute guard, preview refusal, conflict response and 20-card bound against route, coordinator and focused tests. Start remains separate.","inputs":["docs/reference/api.md","packages/contracts/src/project-room-coordinator.ts","src-server/routes/projects/project-room-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-room-agent-module.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the route table diff against config. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/reference/config.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the route table diff against connect. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/reference/connect.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the optional answerProposals indicator and required request, message, title and prompt fields with the coordinator view, route and Project Room consumer. No pairing scope changes.","inputs":["docs/reference/contracts.md","packages/contracts/src/project-room-coordinator.ts","src-server/routes/projects/project-room-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-room-agent-module.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the route table diff against outside agent oauth. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/reference/outside-agent-oauth.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the SDK client and query mutation from the Project Room through the execute-guarded POST and matched response. The mounted room test inspects request and card. Older hosts omit the indicator.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/project-room-coordinator.ts","packages/sdk/src/query-domains/projectRoomCoordinator.ts","src-server/routes/projects/project-room-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-room-agent-module.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics from the canonical inputs and checked the content diff. Topic delivery and lookup behavior are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the route table diff against remote access threat model. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["docs/security/remote-access-threat-model.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the Project and Task distinction. A proposed card in the existing Project room still requires Start to create a Task. No changes to private chat or guest rights.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the coordinator setting, reviewed-card controls and explicit Start against the room UI, coordinator and focused restart test. This personal preview does not enable shared execution.","inputs":["docs/user/settings.md","src-ui/src/views/project-page/ProjectRoomCoordinator.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the route table diff against README. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["packages/connect/README.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The reference adds only pure types in the existing coordinator contract. Package ownership guidance still applies.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The reference documents the new client and hook on the existing coordinator subpath. SDK package and testing guidance still applies.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the route table diff against native fresh relay fixture. The only addition is a personal Project Room coordinator proposal POST beside Start with the same transport classification and execute check. No changes to existing scopes, enrollment or external grants.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}
