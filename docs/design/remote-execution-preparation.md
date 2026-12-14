@@ -273,6 +273,36 @@ detached checkout at the exact commit that no other session shares.
   by name until then.
 - **Setup scripts and dependency installation.** Not preparation effects.
 
+## Review a published commit on a paired Station
+
+To reproduce the paired path with Muse on `PATH`, run
+`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`.
+The suite starts two isolated Stations and uses Muse's keyless echo provider.
+
+1. A publishes one branch in a local Git bundle. B clones it before A
+   delegates. The fixture uses a single root commit. In general a bundled
+   branch includes reachable history, so inspect what you publish. Station
+   sends no checkout and A's later private commit stays on A.
+2. B attaches the same portable Project identity, offers the resource and
+   approves a delegation pairing. A saves the peer credential and requests
+   B's Agent with a prompt, resource ID, exact commit and attempt ID.
+   B checks its checkout at admission. The preparation receipt omits paths,
+   but the full handle includes B's working directory.
+3. A reads the Agent's reply through the [Agent SDK](../reference/sdk.md#agent-development-entry).
+   The test matches the initial turn to B's accepted claim and checked
+   revision. Reusing the attempt for a replacement commit conflicts.
+   Revoking the peer Device blocks further claim reads. It cannot retract
+   Git objects or replies already received.
+
+This exercises a paired execution grant. It has no single-revision invitation
+or review expiry. The test controls both operators and echo repeats the prompt.
+It establishes neither independent Agent selection and funding nor findings,
+citations or uncertainty from a reviewer. The reply belongs to the delegated
+conversation. [Human feedback on a Task output](../reference/api.md#review-an-immutable-task-output)
+is a separate action. There is no automatic return for acceptance on the
+source Task. For a GitHub review, [review the pull request](../user/pull-request-guides.md)
+under the forge account's permissions. Pairing grants no GitHub authority.
+
 ## Evidence limits
 
 Current-state claims in this record were checked by source inspection.

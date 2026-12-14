@@ -19,6 +19,40 @@ const scope = (apiBase = 'http://station.test') => ({
 });
 const files = () => [new File(['hello'], 'note.txt', { type: 'text/plain' })];
 
+test('an artifact cannot substitute different images or transfer uploads to another authority', async () => {
+  const image = new File(['image'], 'capture.png', { type: 'image/png' });
+  const metadata = files()[0]!;
+  const activate = vi.fn();
+  await expect(
+    requestConversationFileIntake(
+      scope(),
+      'target',
+      [image, metadata],
+      activate,
+      {
+        allOrNothing: true,
+        textAlternative: {
+          files: [new File(['other'], 'other.png', { type: 'image/png' })],
+          text: 'data',
+        },
+      },
+    ),
+  ).rejects.toThrow('alternative is incomplete');
+  await expect(
+    requestConversationFileIntake(
+      scope(),
+      'target',
+      [image, metadata],
+      activate,
+      {
+        allOrNothing: true,
+        stagingScope: { ...scope(), authorityKey: 'another-owner' },
+      },
+    ),
+  ).rejects.toThrow('Station access changed');
+  expect(activate).not.toHaveBeenCalled();
+});
+
 test('waits for the named target and allows only one matching pane to consume', async () => {
   const first = vi.fn(async () => ({ added: 1, errors: [] }));
   const second = vi.fn(async () => ({ added: 1, errors: [] }));

@@ -145,7 +145,7 @@ describe('the device picker (#1970)', () => {
     stubDeviceFetch({ inventory: unavailableInventory('not-configured') });
     const { container } = renderInQueryClient(<DeviceWorkspacePane />);
     expect(
-      await screen.findByText(/Set up devices to start a simulator/),
+      await screen.findByText(/Set up a simulator or emulator/),
     ).toBeTruthy();
     expect(
       container.querySelector('[data-slot="device-setup"]'),

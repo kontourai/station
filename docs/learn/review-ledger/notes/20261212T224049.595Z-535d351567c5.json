@@ -1,0 +1,25 @@
+{
+  "revision": "ccddda21e6ebcded0af155c661e749874f9dda4b",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the Gallery capture guide, control examples and fixture policy against the Task and Project screens. The same named desktop and mobile scenes still use the live Project API. An isolated Git checkout supplies one remote for repository detection. Task checks now cover five tabs fitting and keyboard and touch scrolling when Review adds a sixth tab. Capture dimensions and the documented audit process are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Gallery capture guide, control examples and fixture policy against the Task and Project screens. The same named desktop and mobile scenes still use the live Project API. An isolated Git checkout supplies one remote for repository detection. Task checks now cover five tabs fitting and keyboard and touch scrolling when Review adds a sixth tab. Capture dimensions and the documented audit process are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery capture guide, control examples and fixture policy against the Task and Project screens. The same named desktop and mobile scenes still use the live Project API. An isolated Git checkout supplies one remote for repository detection. Task checks now cover five tabs fitting and keyboard and touch scrolling when Review adds a sixth tab. Capture dimensions and the documented audit process are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Gallery capture guide, control examples and fixture policy against the Task and Project screens. The same named desktop and mobile scenes still use the live Project API. An isolated Git checkout supplies one remote for repository detection. Task checks now cover five tabs fitting and keyboard and touch scrolling when Review adds a sixth tab. Capture dimensions and the documented audit process are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Task layout and navigation guidance and desktop Plan illustration against the mobile tab inset. It reserves space around the focused tab at both scroll limits without changing the room controls, desktop layout or navigation. Verified the five default tabs at 320, 390 and 393 pixels and focus and touch with Review at 320 and 330 in both themes.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

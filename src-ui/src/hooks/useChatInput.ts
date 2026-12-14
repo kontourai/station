@@ -27,7 +27,10 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import {
+  CHAT_DRAFT_MAX_CHARS,
+  chatDraftsStore,
+} from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
@@ -55,6 +58,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
+import { StationUiError } from '../utils/StationUiError';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
@@ -879,13 +883,31 @@ export function useChatInput({
   }, [sessionId, clearDraft, clearInput, onInputCleared]);
 
   const handleAddAttachments = useCallback(
-    (files: FileAttachment[]) => {
+    (files: FileAttachment[], draftText?: string) => {
       if (!sessionId) return;
-      const existing =
-        activeChatsStore.getSnapshot()[sessionId]?.attachments ?? [];
-      updateChat(sessionId, { attachments: [...existing, ...files] });
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current)
+        throw new StationUiError('The target chat closed before file intake.');
+      const input =
+        draftText === undefined
+          ? undefined
+          : [current.input, sanitizeChatInput(draftText)]
+              .filter(Boolean)
+              .join('\n\n');
+      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+        throw new StationUiError(
+          'The capture description does not fit in this draft.',
+        );
+      updateChat(sessionId, {
+        attachments: [...(current.attachments ?? []), ...files],
+        ...(input === undefined ? {} : { input }),
+      });
+      if (input !== undefined) {
+        pendingDraftRef.current = { sessionId, text: input };
+        flushDraft();
+      }
     },
-    [sessionId, updateChat],
+    [sessionId, updateChat, flushDraft],
   );
 
   // Only when nothing at all can be attached: the paperclip then explains
@@ -947,8 +969,18 @@ export function useChatInput({
 
   stageFilesRef.current = stageFiles;
 
-  const intakeOwner = useRef({ apiBase, sessionId, isChatVisible });
-  intakeOwner.current = { apiBase, sessionId, isChatVisible };
+  const intakeOwner = useRef({
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  });
+  intakeOwner.current = {
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  };
   const intake = useRef(selectFilesWithResult);
   intake.current = selectFilesWithResult;
   const intakePhase = activeChatState
@@ -965,33 +997,14 @@ export function useChatInput({
     let closed = false;
     let unregister: (() => void) | undefined;
     void import('../lib/conversation-file-intake').then(
-      ({ registerConversationFileReceiver }) => {
+      ({ registerChatFileReceiver }) => {
         if (closed) return;
-        unregister = registerConversationFileReceiver({
+        unregister = registerChatFileReceiver(
           apiBase,
           sessionId,
-          receive: async (files, operation) => {
-            const target = activeChatsStore.getSnapshot()[sessionId];
-            if (
-              !target ||
-              conversationOpenPhase(target) !== 'writable' ||
-              !operation.requestScope.isCurrent()
-            )
-              throw new Error('This chat cannot currently accept attachments.');
-            return intake.current(files, {
-              ...operation,
-              isCurrent: () =>
-                operation.requestScope.isCurrent() &&
-                intakeOwner.current.apiBase === apiBase &&
-                intakeOwner.current.sessionId === sessionId &&
-                intakeOwner.current.isChatVisible &&
-                Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
-                conversationOpenPhase(
-                  activeChatsStore.getSnapshot()[sessionId]!,
-                ) === 'writable',
-            });
-          },
-        });
+          intakeOwner,
+          (files, operation) => intake.current(files, operation),
+        );
       },
     );
     return () => {

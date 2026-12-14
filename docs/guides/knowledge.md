@@ -1256,9 +1256,25 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-Project Sources also offers the **Learning lifecycle review** preview. It uses
-Knowledge Kit's public lifecycle API rather than interpreting a raw record's
-`active` status as approved guidance. Sources, evaluation, decision, activation,
+With **Learning lifecycle review** enabled, open a done Task and find
+**Lessons for the Project**. Choose **Review as learning** on a standing
+decision or dead end. **Promote** writes a separate raw knowledge record.
+
+Edit the title and instructions, describe the expected effect and choose
+**Review proposal**. Check the Task, record key, version, source revision and
+destination Project. Remove private details before choosing **Propose to owner**.
+Only the Station operator can review proposals. If the source changes, close
+the draft and start again from the current record.
+
+In **Project settings → Sources → Learning review**, evaluate the proposal and
+decide whether to approve it. **Activate for Task briefs** makes the edited
+instructions eligible for future briefs in that Project when the reader can
+access the source. To withdraw guidance, choose **retire** and give a reason.
+Earlier briefs keep what they already received. The [sharing guide](deployment-authentication.md#invite-and-manage-people-from-a-project)
+explains the separate controls for sharing a Task.
+
+Knowledge Kit's public lifecycle API tracks review. A raw record marked
+`active` still needs review before it can become approved guidance. Sources, evaluation, decision, activation,
 effects and retirement retain distinct owner receipts. See
 [bounded agent work](agent-efficiency.md#review-and-use-a-learning) for the
 operator flow, current consumer and platform limits.

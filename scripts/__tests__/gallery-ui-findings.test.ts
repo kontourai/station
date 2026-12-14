@@ -70,7 +70,7 @@ function judge(args: string[], cwd = process.cwd()) {
 }
 
 describe('gallery-ui-findings check', () => {
-  it('reports phone text only for selected screens without changing the verdict', () => {
+  it('blocks small phone text on selected screens', () => {
     const root = scratch();
     const measured = {
       smallFieldText: [{ anchor: 'input[Search]', pixels: 14 }],
@@ -78,7 +78,15 @@ describe('gallery-ui-findings check', () => {
     const dir = gallery(
       root,
       ['home', 'agents'].map((name) =>
-        screen(name, { findings: [], measured }),
+        screen(name, {
+          findings: [
+            {
+              identity: 'field-text:small:input[Search]',
+              detail: '14px text, under the 16px phone minimum',
+            },
+          ],
+          measured,
+        }),
       ),
     );
     const run = judge([
@@ -87,9 +95,11 @@ describe('gallery-ui-findings check', () => {
       `--allowlist=${allowlist(root, {})}`,
       '--screens=home',
     ]);
-    expect(run.status).toBe(0);
-    expect(run.out).toContain('REVIEW home: input[Search] uses 14px');
-    expect(run.out).not.toContain('REVIEW agents');
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      'FAIL home: field-text:small:input[Search] — 14px text',
+    );
+    expect(run.out).not.toContain('FAIL agents');
   });
 
   it.each([false, true])(

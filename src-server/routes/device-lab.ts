@@ -189,7 +189,11 @@ export function createDeviceLabRoutes(
       if (!(await authorize()) || !current()) return c.json(denied, 403);
       const data = lab.view(
         actor,
-        operator ? deps.listProjects().map((p) => p.slug) : [],
+        operator
+          ? deps.listProjects()
+          : project && slug
+            ? [{ id: project, slug }]
+            : [],
       );
 
       return c.json({ success: true, data });

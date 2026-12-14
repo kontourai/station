@@ -59,10 +59,13 @@ function setup() {
     },
   });
   const request = (actor: string, slug: string, body?: unknown) =>
-    app.request(`/toolchain/lab?projectSlug=${slug}`, {
-      headers: { actor },
-      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
-    });
+    app.request(
+      slug ? `/toolchain/lab?projectSlug=${slug}` : '/toolchain/lab',
+      {
+        headers: { actor },
+        ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+      },
+    );
   return {
     request,
     enable: () => {
@@ -167,13 +170,52 @@ test('operator opt-in lets an admin add BYOK with no shares and choose a separat
   expect(shares.list('id-alpha')).toEqual([]);
   expect((await op({ kind: 'grant', slot, enabled: false })).status).toBe(200);
   expect(driver.release).toHaveBeenCalledOnce();
+  const grant = { kind: 'grant', slot, enabled: true };
+  expect((await request('operator', 'beta', grant)).status).toBe(200);
+  const beta = await request('admin-id-beta', 'beta', {
+    ...reserve,
+    minutes: 10,
+  });
+  expect(await beta.json()).toMatchObject({
+    data: {
+      slots: [
+        {
+          remainingMinutes: 15,
+          usage: {
+            dailyMinutes: 30,
+            projects: [{ slug: 'beta', minutes: 10 }],
+          },
+        },
+      ],
+    },
+  });
+  const station = await request('operator', '');
+  expect(await station.json()).toMatchObject({
+    data: {
+      slots: [
+        { owner: 'project' },
+        {
+          usage: {
+            dailyMinutes: 30,
+            projects: [
+              { slug: 'alpha', minutes: 5 },
+              { slug: 'beta', minutes: 10 },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  expect(await (await admin()).json()).toMatchObject({
+    data: { slots: [{ owner: 'project', usage: { projects: [] } }] },
+  });
 });
 
 test('provider failures cannot include private error details in a reservation response', async () => {
   const { request, enable, driver } = setup();
   enable();
   const op = (body: unknown) => request('operator', 'alpha', body);
-  const admin = (body: unknown) => request('admin-id-alpha', 'alpha', body);
+  const admin = (body?: unknown) => request('admin-id-alpha', 'alpha', body);
   await op({
     kind: 'policy',
     provider: 'browserstack',
@@ -194,4 +236,16 @@ test('provider failures cannot include private error details in a reservation re
   expect(driver.create).toHaveBeenCalledOnce();
   expect(failed.status).toBe(409);
   expect(await failed.json()).toEqual({ success: false, code: 'start' });
+  expect(await (await admin()).json()).toMatchObject({
+    data: {
+      slots: [
+        {
+          remainingMinutes: 25,
+          usage: {
+            projects: [{ slug: 'alpha', minutes: 5 }],
+          },
+        },
+      ],
+    },
+  });
 });

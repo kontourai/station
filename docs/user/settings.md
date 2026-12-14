@@ -29,7 +29,6 @@ on this device. On small screens the list is read-only. See the
 
 Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
-Accounts and sign-in describes any access restriction on the connected Station.
 The usage disclosure lists what the Station reports for each sharing choice.
 
 Use **Settings → Chat → Show estimated costs** to control estimated amounts
@@ -74,8 +73,12 @@ and safety settings and the order Station uses for a new chat. Turn on **Preview
 modes** in Feature previews to try an example. Use **Change settings** to set
 the Station default or open the settings that own an engine, Project or Agent
 exception. **Rules by agent** shows where each adapter can honor always-allowed
-rules. Members can use Preview and read the explanations. Only the Station
-Owner can change Station permission or safety settings. With the Autopilot
+rules. With the **Codex browser and device tools** preview on, **Partial**
+means a rule can apply to eligible Station browser or Station Control calls,
+including device calls. The session must offer the tool on the bound channel,
+and the usual Project and tool policy still applies. Members can use Preview
+and read the explanations. Only the Station Owner can change Station permission
+or safety settings. With the Autopilot
 preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
@@ -141,6 +144,33 @@ then reads "Settled 2h ago when its pull requests merged" with **Reopen**.
 
 The preview is not offered on a hosted Station, and linked issues are not
 considered.
+
+## Let people sign in to your Station
+
+Working alone? Leave accounts off. To invite people without a mail service,
+search Settings for **password** and open **Accounts and sign-in**.
+
+1. Select **Show setup** to enable the **Project sharing setting** preview.
+   This reveals the controls. Your Station stays private.
+2. Turn on **Project sharing with local accounts** and choose an HTTPS address
+   your guests can reach. Skip addresses marked **Only people on this computer**
+   when inviting someone on another device.
+3. Select **Review change**, then **Open review**. Confirm the restart on
+   the separate page. Wait for **On**. If saving stays unconfirmed, select
+   **Check again** to check whether Station saved the change.
+4. Open **Project settings → People and access** and invite someone. They
+   choose a username and password, sign in and accept the invitation. Approve
+   their browser separately. A Project invitation covers that Project's
+   published work, including future publications.
+
+If the deployment controls sign-in, open **Configuration** to see which settings
+the operator manages on the server.
+
+**Sign-in methods** shows what the Station offers. To add passkeys, turn on
+**Member passkeys** in **Advanced → Feature previews**. To offer a work or
+social account, the operator can [configure an OpenID Connect provider](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
+If a provider shows **Unavailable**, someone who already has a local password
+can still use it. Matching email addresses do not join accounts.
 
 ## Project settings
 
@@ -227,6 +257,18 @@ reply ends with a line saying where your message went:
 - **Sent to Task**: a follow-up about work a coordinator Task is already
   doing goes to that Task's chat, and the reply links the Task.
 
+To act on a recent answer to your own request, choose **Propose Task**
+under the answer in `#general`. Enter a title, edit **First message** to
+keep only what the Agent needs, then choose **Save proposal**. The card
+stays with that answer. Expand the Task title to check the saved text.
+Choose **Start** separately, even if **Start without asking** is on.
+The Agent that answered gets the Task. Mentioning a pull request in this
+proposal gives it no extra permission.
+
+This action needs a host that supports answer proposals, a live request
+record and permission to run Agents. Each answer can have one card. If a
+save is uncertain, check the card or try the same text again.
+
 When a Task is marked Done, the coordinator posts one linked status message
 in `#general`, including after a Station restart. An initial turn that succeeds
 leaves the Task open until it is marked Done. A cancellation or first-turn
@@ -242,8 +284,8 @@ conversation never needs compacting.
 Project settings → **Coordinator** sets the limits. Station enforces them;
 they are not instructions to the model:
 
-- **Start without asking**: start proposed Tasks at once instead of showing
-  the card first. Off by default.
+- **Start without asking** applies to Tasks the coordinator proposes.
+  Those Tasks start immediately when this setting is on. Off by default.
 - **Tasks at once**: how many coordinator Tasks work at the same time, 1–10
   (default 2). The rest show **Waiting for a slot** and start as one finishes.
 - **Pull requests**: **Only when you ask** (default) lets a Task use Station-guarded
@@ -368,7 +410,7 @@ removed, or kept for a stated reason
 | `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Chat workspace. | Off by default. Reads folder metadata in the background, up to one million entries or one minute per worktree. Sizes can be partial and are cached in memory. |
 | `provider-failover` | Provider failover | Tries the operator’s ordered Model Connections after an explicit provider refusal. | The next connection receives the model request and may charge for it. |
 | `integration-content-trust` | Integration content trust | Shows trust classification and after-untrusted-content permissions for integrations in Customize → Tools. | Saved choices remain effective when the preview is off; enforcement depends on the engine and integration path. |
-| `browser-experience` | Browser experience | Adds Browser shortcuts, per-tab zoom and appearance, float over chat, and agent action visualization. | Off by default on personal hosts; ordinary Browser authority and control checks still apply. |
+| `browser-experience` | Browser experience | Adds Browser shortcuts, per-tab zoom and appearance, float over chat, Device commands, and visible agent actions in both panes. | Off by default on personal hosts. Browser and Device permissions and control checks still apply. |
 | `inline-browser-activity` | Inline browser activity | Shows the browser beside its calls in a conversation, with floating and Browser pane placements. | Off by default. Uses the existing browser session and access checks; recording remains explicit. |
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |

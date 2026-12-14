@@ -169,11 +169,13 @@ test.describe('Device pane', () => {
     });
 
     await expect(
-      pane.getByText('Set up devices to start a simulator', { exact: true }),
+      pane.getByText('Set up a simulator or emulator', { exact: true }),
       'an unconfigured Station must say it is unconfigured',
     ).toBeVisible();
     await expect(
-      pane.getByText(/Choose Set up devices, or set Device helper URL/),
+      pane.getByText(
+        'Connect an iOS simulator or Android emulator on this computer or a device host.',
+      ),
     ).toBeVisible();
     // The way out is the managed hub's setup wizard (#1970).
     await expect(

@@ -3,6 +3,7 @@ import type { AccountSharingSettingView } from '@kontourai/station-contracts/loc
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -96,9 +97,7 @@ test('prefers a reachable HTTPS address and labels loopback as local only', asyn
     ).checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -123,9 +122,7 @@ test('retains a remembered loopback address with its reachability warning', asyn
       .checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -146,6 +143,67 @@ test('shows an unresolved pending change from the server', async () => {
   expect(
     await screen.findByText(/previous change is still pending/),
   ).toBeTruthy();
+});
+
+test('checks the saved choice after the new process starts without suggesting a second restart', async () => {
+  const choice = { enabled: true as const, publicOrigin: OFFERED };
+  const active = {
+    ...off.active,
+    projectSharing: true,
+    localAccounts: true,
+    publicOrigin: OFFERED,
+  };
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce(
+      reply({ ...off, active, pending: { choice, ready: true } }),
+    )
+    .mockImplementation(async () => reply({ ...off, active, stored: choice }));
+  vi.stubGlobal('fetch', read);
+  mount();
+  await screen.findByText('Saving');
+  expect(screen.queryByText(/previous change is still pending/)).toBeNull();
+  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
+  await screen.findByText('On', {}, { timeout: 4500 });
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(false);
+});
+
+test('a stalled save stops polling and lets the operator confirm persistence without another write', async () => {
+  const choice = { enabled: true as const, publicOrigin: OFFERED };
+  const active = {
+    ...off.active,
+    projectSharing: true,
+    localAccounts: true,
+    publicOrigin: OFFERED,
+  };
+  let saved = false;
+  const read = vi.fn(async () =>
+    reply(
+      saved
+        ? { ...off, active, stored: choice }
+        : { ...off, active, pending: { choice, ready: true } },
+    ),
+  );
+  vi.stubGlobal('fetch', read);
+  vi.useFakeTimers();
+  try {
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText('Saving')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    const check = screen.getByRole('button', { name: 'Check again' });
+    const count = read.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(read).toHaveBeenCalledTimes(count);
+    saved = true;
+    fireEvent.click(check);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(count + 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('reports an uncertain publication while Station restarts', async () => {
@@ -180,7 +238,7 @@ test('opens a separate review before any restart is reported', async () => {
               id: '12345678-1234-4123-8123-123456789abc',
               reviewUrl:
                 'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
-              expiresAt: 2000000000000,
+              expiresAt: Date.now() + 60000,
             },
           })
         : reply(off),
@@ -194,12 +252,17 @@ test('opens a separate review before any restart is reported', async () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   const link = await screen.findByRole('link', {
-    name: 'Open the separate confirmation page',
+    name: 'Open review',
   });
   expect(link.getAttribute('href')).toBe(
     'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
   );
-  expect(screen.queryByText(/Station is restarting to apply this/)).toBeNull();
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.closest('.account-sharing__actions')).toBeTruthy();
+  expect(screen.getByText('Awaiting review')).toBeTruthy();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
 });
 
 test('the operator picks an offered address, confirms, and Station restarts into it', async () => {

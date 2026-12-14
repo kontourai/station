@@ -25,26 +25,51 @@ const entryJson = ({ kind, path, changed, rule }) => ({
 
 export async function main(argv = process.argv.slice(2)) {
   const json = argv.includes('--json');
-  if (argv.some((arg) => arg !== '--json'))
+  const explain = argv.includes('--explain');
+  if (
+    explain &&
+    (!json || argv.some((arg) => !['--json', '--explain'].includes(arg)))
+  )
+    throw new Error(
+      'Usage: check-documentation-freshness.mjs --json --explain',
+    );
+  if (!explain && argv.some((arg) => arg !== '--json'))
     throw new Error('Usage: check-documentation-freshness.mjs [--json]');
-  const result = await checkDocumentationFreshness();
+  const result = await checkDocumentationFreshness({ explain });
   if (json) {
     // Machine-readable result for callers and tests (#2927): the rule and
     // entries, never the wording of the human report.
     console.log(
       JSON.stringify({
         mode: result.policy.mode,
-        // What the scope was computed against, so a caller can name it
-        // (the pre-push hook prints it when a stale local base is likely).
-        reason: result.policy.reason,
-        base: result.policy.base ?? null,
-        mergeBase: result.policy.mergeBase ?? null,
-        historyUnavailable: result.historyUnavailable,
+        // Preserve scoped-base diagnostics without exposing private coordinates in explanation output.
+        reason: explain
+          ? result.explanation.context.modeReason
+          : result.policy.reason,
+        base: explain
+          ? result.explanation.context.declaredBase.display
+          : (result.policy.base ?? null),
+        mergeBase: explain
+          ? result.explanation.context.mergeBase.commit
+          : (result.policy.mergeBase ?? null),
+        historyUnavailable:
+          explain && result.historyUnavailable !== undefined
+            ? 'History unavailable; details redacted.'
+            : result.historyUnavailable,
         appendOnly: result.policy.appendOnly ?? 'not-checked',
         reviews: result.reviews.size,
         captures: result.captures.size,
-        blocking: result.blocking.map(entryJson),
-        advisory: result.advisory.map(entryJson),
+        blocking: explain
+          ? result.explanation.problems
+              .slice(0, result.blocking.length)
+              .map(entryJson)
+          : result.blocking.map(entryJson),
+        advisory: explain
+          ? result.explanation.problems
+              .slice(result.blocking.length)
+              .map(entryJson)
+          : result.advisory.map(entryJson),
+        ...(explain ? { explanation: result.explanation } : {}),
       }),
     );
     if (result.blocking.length) process.exitCode = 1;
@@ -74,7 +99,50 @@ if (invokedDirectly(import.meta.url)) {
   try {
     await main();
   } catch (error) {
-    if (process.argv.includes('--json'))
+    if (process.argv.includes('--explain')) {
+      // Public ledger refusal vocabulary; arbitrary error objects never cross
+      // the opt-in diagnostic boundary (including usage/evaluation failures).
+      const publicCodes = new Set([
+        'archive-exists',
+        'capture-review-mismatch',
+        'duplicate-note',
+        'invalid-json',
+        'invalid-shape',
+        'misplaced',
+        'missing-index',
+        'not-canonical',
+        'notes-edited',
+        'path-too-long',
+        'unexpected-file',
+        'unsupported-version',
+        'write-failed',
+        'needs-refresh',
+      ]);
+      const safe = {
+        error: {
+          code: publicCodes.has(error?.code) ? error.code : 'error',
+          message:
+            'Documentation freshness could not be evaluated; details redacted.',
+        },
+        explanation: {
+          schemaVersion: 1,
+          status: 'unavailable-evaluation-error',
+          context: {
+            head: {
+              status: 'not-observed',
+              commit: null,
+              site: 'not-observed',
+            },
+            atomicSnapshot: false,
+          },
+          coverage: { status: 'unavailable', entries: [] },
+          problems: [],
+          redacted: true,
+        },
+      };
+      if (process.argv.includes('--json')) console.log(JSON.stringify(safe));
+      else console.error(safe.error.message);
+    } else if (process.argv.includes('--json'))
       console.log(
         JSON.stringify({
           error: {

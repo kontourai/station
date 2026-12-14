@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
-import type { ChatContentPart } from '../contexts/active-chats-state';
+import type {
+  ChatContentPart,
+  StreamingMessage,
+} from '../contexts/active-chats-state';
 import {
   isDocumentVisible,
   subscribeDocumentVisibility,
@@ -28,9 +31,7 @@ function sameContentParts(
   );
 }
 
-function readStreamingContent(sessionId: string) {
-  const streamingMessage =
-    activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
+function readStreamingContent(streamingMessage: StreamingMessage | undefined) {
   const content = streamingMessage?.content || '';
   const contentParts = streamingMessage?.contentParts || [];
   let textInPartsLength = 0;
@@ -56,12 +57,15 @@ function readStreamingContent(sessionId: string) {
  */
 export function useStreamingContent(sessionId: string) {
   const [state, setState] = useState<StreamingState>(() => ({
-    ...readStreamingContent(sessionId),
+    ...readStreamingContent(
+      activeChatsStore.getSnapshot()[sessionId]?.streamingMessage,
+    ),
     contentRevision: 0,
   }));
 
   useEffect(() => {
-    let latest = readStreamingContent(sessionId);
+    let observed = activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
+    let latest = readStreamingContent(observed);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let burstUntil = 0;
 
@@ -94,8 +98,13 @@ export function useStreamingContent(sessionId: string) {
       burstUntil = 0;
     };
     const unsubscribe = activeChatsStore.subscribe(() => {
+      // Drafts and other chats share this store. Stream writers replace the message.
+      const message =
+        activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
+      if (message === observed) return;
+      observed = message;
       const previous = latest.streamingText;
-      latest = readStreamingContent(sessionId);
+      latest = readStreamingContent(message);
       const text = latest.streamingText;
       if (!text) cancel();
       else if (text !== previous && !timer && isDocumentVisible()) {

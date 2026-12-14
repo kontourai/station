@@ -532,18 +532,6 @@ function runCheck(options) {
   );
   const lines = [
     ...transientLines(capture, options.screens),
-    ...capture.screens.flatMap(({ name, uiAudit }) => {
-      if (options.screens && !options.screens.includes(name)) return [];
-      const fields = uiAudit?.measured?.smallFieldText ?? [];
-      return [
-        ...new Set(
-          fields.map(
-            ({ anchor, pixels }) =>
-              `REVIEW ${name}: ${anchor} uses ${pixels}px text (phone minimum 16px)`,
-          ),
-        ),
-      ];
-    }),
     ...formatVerdict(verdict, {
       partial: Boolean(options.screens) || capture.selection !== null,
     }),

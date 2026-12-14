@@ -49,6 +49,11 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import {
+  activateShortcutScope,
+  useOptionalKeyboardShortcuts,
+} from '../contexts/KeyboardShortcutsContext';
+import { navigationStore } from '../contexts/navigation-store';
 import { useSessionEnd } from '../float-over-chat/EndSession';
 import {
   type DeviceFloatSource,
@@ -363,6 +368,15 @@ function DevicePaneContent({
   const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<DeviceOutcomeCopy | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
+  const latestOpen = useRef<symbol | null>(null);
+  const hostRef = useRef(hostId);
+  hostRef.current = hostId;
+  useEffect(
+    () => () => {
+      latestOpen.current = null;
+    },
+    [],
+  );
 
   // Rejoin the remembered device's session when this pane mounts and one is
   // open (D6: a session outlives the pane that opened it).
@@ -402,6 +416,8 @@ function DevicePaneContent({
             scope.authorityKey !== requestScope.authorityKey)
         )
           return;
+        latestOpen.current = null;
+        setPending(null);
         setFailure(null);
         setEnded(null);
         setBooting(null);
@@ -478,15 +494,28 @@ function DevicePaneContent({
 
   /** Open (or join) the session on a RUNNING device. */
   async function openRunning(device: MobileDeviceSummary) {
+    if (device.hostId !== hostRef.current || projectSlug !== projectRef.current)
+      return;
+    const attempt = Symbol('device-open');
+    latestOpen.current = attempt;
+    const isCurrent = () =>
+      latestOpen.current === attempt &&
+      hostRef.current === device.hostId &&
+      projectRef.current === projectSlug;
     try {
       setPending({ device, phase: 'opening' });
       const session = await open.mutateAsync(targetOf(device));
+      if (!isCurrent()) return;
       writeDevicePaneState(devicePaneStorage(), requestScope, session);
       setActive({ session, since: Date.now() });
     } catch (error) {
-      setFailure(describeDeviceActionFailure(error, device.name));
+      if (isCurrent())
+        setFailure(describeDeviceActionFailure(error, device.name));
     } finally {
-      setPending(null);
+      if (latestOpen.current === attempt) {
+        latestOpen.current = null;
+        setPending(null);
+      }
     }
   }
 
@@ -654,6 +683,8 @@ function DevicePaneContent({
         hosts={hosts.data ?? []}
         onPick={(next) => {
           if (next === hostId) return;
+          latestOpen.current = null;
+          setPending(null);
           setFailure(null);
           setEnded(null);
           setBooting(null);
@@ -1026,6 +1057,10 @@ function DeviceStage({
     previews.data?.some(
       (preview) => preview.id === 'walkthroughs' && preview.enabled,
     ) === true;
+  const experienceEnabled =
+    previews.data?.some(
+      (preview) => preview.id === 'browser-experience' && preview.enabled,
+    ) === true;
   const [pickingTask, setPickingTask] = useState(false);
   const [recording, setRecording] = useState<{
     taskId: string;
@@ -1090,7 +1125,6 @@ function DeviceStage({
     deviceId: session.deviceId,
   };
   const saveScreenshot = async () => {
-    setCaptureError(false);
     try {
       const shot = await capture.mutateAsync(target);
       if (!mounted.current || currentCaptureTarget.current !== captureTarget)
@@ -1111,6 +1145,7 @@ function DeviceStage({
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
+      setCaptureError(false);
     } catch {
       if (mounted.current && currentCaptureTarget.current === captureTarget)
         setCaptureError(true);
@@ -1194,6 +1229,8 @@ function DeviceStage({
           onScreenshot={() => void saveScreenshot()}
           screenshotPending={capture.isPending}
           canRecord={canRecord}
+          experienceEnabled={experienceEnabled}
+          hasProject={!!projectSlug}
           recordingActive={recordingActive}
           recordingPending={
             stopRecording.isPending ||
@@ -1338,7 +1375,23 @@ function DeviceStage({
           />
         ) : null}
         {captureError ? (
-          <ErrorState variant="compact" title="Screenshot could not be saved" />
+          <ErrorState
+            variant="compact"
+            title="Screenshot could not be saved"
+            action={
+              <Button
+                size="sm"
+                aria-label="Try again"
+                aria-busy={capture.isPending}
+                aria-disabled={capture.isPending}
+                onClick={() => {
+                  if (!capture.isPending) void saveScreenshot();
+                }}
+              >
+                {capture.isPending ? 'Trying again…' : 'Try again'}
+              </Button>
+            }
+          />
         ) : null}
       </div>
       {toolsView ? (
@@ -1409,6 +1462,8 @@ function DeviceToolbar({
   onScreenshot,
   screenshotPending,
   canRecord,
+  experienceEnabled,
+  hasProject,
   recordingActive,
   recordingPending,
   onRecord,
@@ -1437,6 +1492,8 @@ function DeviceToolbar({
   onScreenshot: () => void;
   screenshotPending: boolean;
   canRecord: boolean;
+  experienceEnabled: boolean;
+  hasProject: boolean;
   recordingActive: boolean;
   recordingPending: boolean;
   onRecord: () => void;
@@ -1483,6 +1540,30 @@ function DeviceToolbar({
     );
   };
   const ended = surface.status === 'unavailable' || surface.status === 'denied';
+  const shortcutStore = useOptionalKeyboardShortcuts();
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const update = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('.command-palette-overlay, .pane-menu')) return;
+      const pane = menuButtonRef.current?.closest('.device-pane__workspace');
+      setFocused(pane?.contains(target) === true);
+    };
+    document.addEventListener('focusin', update);
+    document.addEventListener('pointerdown', update);
+    return () => {
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('pointerdown', update);
+    };
+  }, [menuButtonRef]);
+  const holding = surface.lease?.holder;
+  const myControl =
+    holding?.kind === 'human' &&
+    holding.principal === surface.self?.principal &&
+    holding.device === surface.self?.device;
+  const rotate = () =>
+    sendInput([{ kind: 'rotate', orientation: NEXT_ORIENTATION[orientation] }]);
   const tools = (
     view: DeviceToolsView,
     label: string,
@@ -1495,8 +1576,7 @@ function DeviceToolbar({
     hint: toolsView === view ? 'Open' : undefined,
     onSelect: () => onOpenTools(view),
   });
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1516,7 +1596,23 @@ function DeviceToolbar({
             onSelect: recordingActive ? onStopRecording : onRecord,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: hasProject ? 'Feature previews' : 'Open a Project',
+            disabled: !hasProject,
+            onSelect: () =>
+              navigationStore.navigate('/settings', {
+                view: 'advanced',
+                highlight: 'feature-previews',
+              }),
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     { kind: 'heading', id: 'tools', label: 'Tools' },
     ...(deviceLoopEnabled ? [tools('logs', 'Logs', <TerminalGlyph />)] : []),
     tools('apps', 'Apps', <DashboardGlyph />),
@@ -1575,6 +1671,92 @@ function DeviceToolbar({
         ]
       : []),
   ];
+  const commands = [
+    ...captureItems,
+    ...menuItems,
+    {
+      kind: 'action' as const,
+      id: 'home',
+      label: 'Home',
+      disabled: !inputReady,
+      onSelect: () => press('home'),
+    },
+    ...(session.platform === 'android'
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'back',
+            label: 'Back',
+            disabled: !inputReady,
+            onSelect: () => press('back'),
+          },
+        ]
+      : []),
+    {
+      kind: 'action' as const,
+      id: 'rotate',
+      label: 'Rotate',
+      disabled: !inputReady,
+      onSelect: rotate,
+    },
+    {
+      kind: 'action' as const,
+      id: 'takeControl',
+      label: 'Take control',
+      disabled: !inputReady || myControl,
+      onSelect: () => void surface.claimControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'handBack',
+      label: 'Hand control back to agent',
+      disabled: !inputReady || !myControl,
+      onSelect: () => void surface.releaseControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'reconnect',
+      label: 'Reconnect',
+      disabled: !ended || reconnecting || surface.status === 'denied',
+      onSelect: onReconnect,
+    },
+  ].filter(
+    (item): item is Extract<PaneMenuItem, { kind: 'action' | 'danger' }> =>
+      item.kind === 'action' || item.kind === 'danger',
+  );
+  const commandActions = useRef(commands);
+  commandActions.current = commands;
+  const commandSignature = JSON.stringify(
+    commands.map(({ id, label, disabled }) => [id, label, disabled]),
+  );
+  // Metadata controls registration; each handler reads the current menu action.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: commandSignature tracks observable registry metadata.
+  useEffect(() => {
+    if (!shortcutStore || !focused) return;
+    const deactivate = activateShortcutScope('scope:station/device');
+    const releases = commandActions.current
+      .filter(({ id }) => id === 'screenshot' || experienceEnabled)
+      .map(({ id, label, disabled }) =>
+        shortcutStore.register({
+          id: `device.${id}`,
+          key: id === 'screenshot' ? 's' : '',
+          modifiers: id === 'screenshot' ? ['cmd', 'shift'] : [],
+          description: `Device: ${label}`,
+          when: 'scope:station/device',
+          disabled,
+          handler: () => {
+            const current = commandActions.current.find(
+              (command) => command.id === id,
+            );
+            if (current && !current.disabled) current.onSelect();
+          },
+        }),
+      );
+    return () => {
+      for (const release of releases) release();
+      deactivate();
+    };
+  }, [shortcutStore, focused, experienceEnabled, commandSignature]);
   return (
     <>
       <div className="device-pane__toolbar">
@@ -1598,23 +1780,20 @@ function DeviceToolbar({
                 () => press('back'),
                 !inputReady,
               )
-            : iconButton(
-                'Rotate',
-                <RotateGlyph />,
-                () =>
-                  sendInput([
-                    {
-                      kind: 'rotate',
-                      orientation: NEXT_ORIENTATION[orientation],
-                    },
-                  ]),
-                !inputReady,
-              )}
+            : iconButton('Rotate', <RotateGlyph />, rotate, !inputReady)}
+          <PaneOverflowMenu
+            label="Capture device"
+            triggerLabel="Capture"
+            items={captureItems}
+            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+          >
+            <CameraGlyph />
+          </PaneOverflowMenu>
           <PaneOverflowMenu
             label={`More ${session.name} actions`}
             items={menuItems}
             triggerRef={menuButtonRef}
-            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+            triggerProps={{ tabIndex: -1 }}
           >
             <MoreGlyph />
           </PaneOverflowMenu>

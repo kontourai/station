@@ -32,6 +32,7 @@ import {
   coordinatorTaskIsOpen,
   coordinatorTaskPath,
   PROJECT_ROOM_COORDINATOR_LIMITS,
+  type ProjectRoomAnswerProposalInput,
   type ProjectRoomCoordinatorSettings,
   type ProjectRoomCoordinatorView,
   type ProjectRoomStatusSweep,
@@ -377,6 +378,51 @@ export class ProjectRoomCoordinator {
     };
   }
 
+  /** The request key is shared with automatic routing. An answer gets one card,
+   * even if two browsers save at once or the first acknowledgement is lost. */
+  proposeAnswer(
+    scope: ProjectMembershipScope,
+    roomId: string,
+    input: ProjectRoomAnswerProposalInput,
+    agent: { id: string; displayName: string },
+  ): ProjectRoomCoordinatorView {
+    if (!this.enabled()) throw new CoordinatorRefusal('preview_off');
+    const project = scope.localProjectSlug;
+    const proposal = this.store.recordProposal({
+      scope,
+      roomId,
+      requestId: input.requestId,
+      messageId: input.messageId,
+      rows: [
+        {
+          title: input.title,
+          prompt: input.prompt,
+          agentId: agent.id,
+          agentLabel: agent.displayName,
+          placement: this.ports.placement(project),
+          // An answer may mention a PR. Quoting it never grants permission.
+          mayOpenPullRequest:
+            this.ports.settings(project).pullRequests === 'allowed',
+        },
+      ],
+    });
+    const [row] = proposal.rows;
+    if (
+      proposal.localProjectId !== scope.localProjectId ||
+      proposal.roomId !== roomId ||
+      proposal.messageId !== input.messageId ||
+      proposal.rows.length !== 1 ||
+      row?.title !== input.title ||
+      row.prompt !== input.prompt ||
+      row.agentId !== agent.id
+    )
+      throw new CoordinatorRefusal('conflict');
+    const view = this.view(scope, roomId);
+    if (!view.proposals.some((card) => card.proposalId === proposal.proposalId))
+      throw new CoordinatorRefusal('conflict');
+    return view;
+  }
+
   /** The card view for one Project's `#general`. */
   view(
     scope: ProjectMembershipScope,
@@ -389,6 +435,7 @@ export class ProjectRoomCoordinator {
     );
     return {
       projectSlug: scope.localProjectSlug,
+      answerProposals: true,
       settings: this.ports.settings(scope.localProjectSlug),
       working: this.store.holding(scope.localProjectId),
       waiting: this.store.rowsIn(['waiting'], scope.localProjectId).length,
@@ -771,7 +818,7 @@ export class ProjectRoomCoordinator {
 
 /** A coordinator operation the person can act on. */
 export class CoordinatorRefusal extends Error {
-  constructor(readonly code: 'not_found' | 'preview_off') {
+  constructor(readonly code: 'not_found' | 'preview_off' | 'conflict') {
     super(`Project Room coordinator refused: ${code}`);
   }
 }

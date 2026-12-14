@@ -247,6 +247,8 @@ export type DelegationProjectSlugJoin =
 
 export interface DelegatedTaskHandle {
   clientTurnId?: string;
+  /** Initial provider turn accepted by the receiver, when reported. */
+  turnId?: string;
   /**
    * Durable identity for follow-up turns. `taskId` remains the legacy alias
    * for callers that already persisted it. Both it and every session field
