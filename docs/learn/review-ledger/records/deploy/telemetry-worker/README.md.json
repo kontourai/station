@@ -38,7 +38,9 @@
 
     "deploy/telemetry-worker/test/downloads.test.ts",
 
-    "deploy/telemetry-worker/test/pages.test.ts"
+    "deploy/telemetry-worker/test/pages.test.ts",
+
+    "packages/telemetry-broker/src/dashboard-layout.ts"
   ],
 
   "checks": []
