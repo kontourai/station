@@ -207,6 +207,25 @@ describe('ResponsiveDialogSurface', () => {
     }
   });
 
+  test('keeps keyboard focus on the chosen action as a dialog becomes a sheet and back', () => {
+    const media = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal('matchMedia', () => media);
+    render(<HistoryPicker />);
+    const dialog = screen.getByRole('dialog', { name: 'History picker' });
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(document.activeElement).toBe(dialog);
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    expect(document.activeElement).toBe(done);
+    for (const matches of [true, false]) {
+      act(() => {
+        media.matches = matches;
+        media.dispatchEvent(Object.assign(new Event('change'), { matches }));
+      });
+      expect(dialog.closest('[data-sheet]') !== null).toBe(matches);
+      expect(document.activeElement).toBe(done);
+    }
+  });
+
   test('owns desktop focus, keyboard containment, Escape, and backdrop dismissal', () => {
     setMobileViewport(false);
     const onClose = vi.fn();

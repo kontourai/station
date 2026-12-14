@@ -792,3 +792,44 @@ test.each([
     } else expect(current()).toBe(false);
   },
 );
+
+test('a direct account survives provider restart but a new login by the same person cannot replace a revoked session', async () => {
+  const h = await usernameHarness();
+  const original = await h.service.loginVirtualSession(
+    usernameLoginRequest('markeruser'),
+  );
+  if (original.kind !== 'authenticated')
+    throw new Error('Missing original login');
+  const request = await localAccountCookieRequest(
+    h.provider,
+    h.stateDirectory,
+    original.session.sessionId,
+    h.secret,
+  );
+  expect((await h.service.authenticate(request)).kind).toBe('authenticated');
+  const captured = h.service.captureSharedTaskSession(request);
+  if (!captured) throw new Error('Missing direct login reference');
+  expect(captured.current()).toBe(true);
+  const persisted: unknown = JSON.parse(JSON.stringify(captured.reference));
+  await h.service.close();
+  expect(captured.current()).toBe(false);
+  const reopened = await harness('username-password', h.stateDirectory);
+  const recover = () =>
+    reopened.service.recoverSharedTaskSession(persisted, request.signal);
+  const recovered = await recover();
+  expect(recovered?.principalId).toBe(original.principal.id);
+  expect(recovered?.current()).toBe(true);
+  await reopened.service.revokeSessionReference(
+    original.session.sessionId,
+    request.signal,
+  );
+  expect(recovered?.current()).toBe(false);
+  const successor = await reopened.service.loginVirtualSession(
+    usernameLoginRequest('markeruser'),
+  );
+  if (successor.kind !== 'authenticated')
+    throw new Error('Missing successor login');
+  expect(successor.principal.id).toBe(original.principal.id);
+  expect(successor.session.sessionId).not.toBe(original.session.sessionId);
+  expect(await recover()).toBeUndefined();
+});

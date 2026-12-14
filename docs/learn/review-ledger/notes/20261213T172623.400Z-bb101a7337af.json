@@ -1,0 +1,11 @@
+{
+  "revision": "d8cad50f2136f4a21bf1ef1e6c3bb6de28e5aeaf",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked the shorter UI instructions against the combined-preview procedure, theming and frontend guidance. Temporary homes, reload verification and the record of tested paths remain explicit.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shorter UI instructions against the combined-preview procedure, theming and frontend guidance. Temporary homes, reload verification and the record of tested paths remain explicit.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the shorter UI instructions against the combined-preview procedure, theming and frontend guidance. Temporary homes, reload verification and the record of tested paths remain explicit.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

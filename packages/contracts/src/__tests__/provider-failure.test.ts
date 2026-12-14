@@ -3,6 +3,7 @@ import {
   PROVIDER_FAILURE_KINDS,
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailureKind,
+  sessionFailureClassification,
 } from '../provider-failure.js';
 
 // Independent wire expectations: changing a mapping or its retry semantics is
@@ -195,5 +196,31 @@ describe('provider failure wire contract', () => {
     expect(Object.keys(PROVIDER_FAILURE_KINDS).sort()).toEqual(
       expected.map(([code]) => code).sort(),
     );
+  });
+});
+
+describe('sessionFailureClassification', () => {
+  it('keeps only the known kind and absolute retry instant', () => {
+    const retryAfter = '2026-12-08T00:33:59+02:00';
+    expect(
+      sessionFailureClassification({
+        kind: 'rate_limited',
+        retryAfter,
+        failurePhase: 'failed',
+        retryable: true,
+      }),
+    ).toEqual({ kind: 'rate_limited', retryAfter });
+  });
+
+  it.each([
+    '17',
+    'Jan 1 2027',
+    '2026-12-08T00:33:59',
+    '2026-14-07T00:00:00Z',
+    '2026-02-30T00:00:00Z',
+  ])('omits ambiguous or invalid time %s', (retryAfter) => {
+    expect(
+      sessionFailureClassification({ kind: 'rate_limited', retryAfter }),
+    ).toEqual({ kind: 'rate_limited' });
   });
 });

@@ -115,8 +115,6 @@ import {
 import { TranscriptVirtualizer } from './TranscriptVirtualizer';
 import {
   type ChildTranscriptRow,
-  foldTranscriptChildren,
-  projectTranscriptChildRows,
   type TranscriptChild,
   TranscriptTurnContext,
 } from './transcript-child-work';
@@ -125,6 +123,10 @@ import {
   modelChangeBetween,
   transcriptChangeFacts,
 } from './transcriptChangeMarkers';
+import {
+  foldTranscriptChildren,
+  projectTranscriptChildRows,
+} from './transcriptChildProjection';
 import {
   markTranscriptPhase,
   noteTranscriptProgrammaticScroll,
@@ -256,7 +258,7 @@ interface ChatMessageListProps {
    * row can answer are derived from them here and rendered as the
    * pending-approvals strip below the transcript (never as messages). The
    * subagent cards are folded from the same events
-   * (`transcript-child-work.ts`), so a card and the transcript it sits in
+   * (`transcriptChildProjection.ts`), so a card and the transcript it sits in
    * read one record.
    */
   approvalEvents?: readonly { event: CanonicalRuntimeEvent }[];
@@ -428,6 +430,72 @@ function scheduleSettledCatchUp(chatId: string) {
     }, SETTLED_CATCH_UP_DELAY_MS),
   );
 }
+
+type RowActions = {
+  fork: ForkTurnSource | null | undefined;
+  resend: MessageResendSource | null;
+};
+
+// Fork and resend walk preceding history. Resolve them only for mounted
+// rows, keeping the full window as input so offscreen fork points still count.
+function TranscriptRowContent({
+  row: { message, index },
+  messages,
+  threadId,
+  firstRow,
+  canResend,
+  children,
+}: {
+  row: TranscriptRow;
+  messages: readonly ChatMessage[];
+  threadId: string;
+  firstRow: boolean;
+  canResend: boolean;
+  children: (actions: RowActions) => React.ReactNode;
+}) {
+  const { role, turnId, id: messageId } = message;
+  const turn = useMemo(
+    () =>
+      role === 'assistant'
+        ? {
+            threadId,
+            turnId,
+            messageId,
+            browserOwner: `row:${index}`,
+            firstRow,
+          }
+        : undefined,
+    [role, threadId, turnId, messageId, index, firstRow],
+  );
+  const previous = useRef<RowActions | undefined>(undefined);
+  const actions = useMemo(() => {
+    const fork =
+      role === 'user' ? precedingForkSource(messages, index) : undefined;
+    const resend = !canResend
+      ? null
+      : role === 'user'
+        ? messageResendSource(messages, index)
+        : role === 'assistant'
+          ? regenerateSource(messages, index)
+          : null;
+    const prior = previous.current;
+    const next = {
+      fork: prior && isShallowEqual(prior.fork, fork) ? prior.fork : fork,
+      resend:
+        prior && sameMessageResendSource(prior.resend, resend)
+          ? prior.resend
+          : resend,
+    };
+    previous.current = next;
+    return next;
+  }, [role, messages, index, canResend]);
+  return (
+    <TranscriptTurnContext.Provider value={turn}>
+      {children(actions)}
+    </TranscriptTurnContext.Provider>
+  );
+}
+
 function ChatMessageListComponent({
   followUpEnabled,
   externalScrollContainerRef,
@@ -493,23 +561,29 @@ function ChatMessageListComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const handleCopy = useCopyToClipboardToast();
   const handleToolApproval = useApprovalAnswering(apiBase);
+  const requestEvents = useMemo(
+    () =>
+      (approvalEvents ?? [])
+        .map((item) => item.event)
+        .filter((event) => Boolean(event.eventId)),
+    [approvalEvents],
+  );
+  // The sheet and the reader both need the full set. The strip additionally
+  // excludes requests already answerable on a loaded row.
+  const openRequests = useMemo(
+    () => unansweredApprovalRequests([], requestEvents),
+    [requestEvents],
+  );
+  const canAnswer =
+    !approvalsHeld && !activeSession.replay && !target?.record?.readOnly;
   const pendingApprovalRequests = useMemo(
     () =>
-      approvalEvents &&
-      approvalEvents.length > 0 &&
-      !approvalsHeld &&
-      !activeSession.replay &&
-      !target?.record?.readOnly
+      canAnswer && openRequests.length > 0
         ? unansweredApprovalRequests(
             activeSession.messages,
-            approvalEvents
-              .map((item) => item.event)
-              .filter((event) => Boolean(event.eventId)),
-            // Only the live streaming shell holds an open turn's row without
-            // an answerable card. When the transcript window projects the
-            // open turn instead (`suppressStreamingRow`), that row carries the
-            // bound request and renders Allow/Deny itself — unexpanded, even
-            // inside a batch — so the strip must not render a second one.
+            requestEvents,
+            // A projected open row already carries its bound request. Only
+            // the separate streaming shell needs the strip to answer for it.
             activeSession.orchestrationTurnOpen && !suppressStreamingRow
               ? activeSession.openTurnId
               : undefined,
@@ -517,13 +591,12 @@ function ChatMessageListComponent({
         : NO_PENDING_APPROVALS,
     [
       activeSession.messages,
-      activeSession.replay,
       activeSession.orchestrationTurnOpen,
       activeSession.openTurnId,
       suppressStreamingRow,
-      approvalEvents,
-      approvalsHeld,
-      target?.record?.readOnly,
+      requestEvents,
+      openRequests.length,
+      canAnswer,
     ],
   );
   const transcriptChildren = useMemo(
@@ -532,25 +605,14 @@ function ChatMessageListComponent({
   );
   const sheetRequests = useMemo(
     () =>
-      activeSession.replay || target?.record?.readOnly || approvalsHeld
-        ? []
-        : unansweredApprovalRequests(
-            [],
-            (approvalEvents ?? [])
-              .map((item) => item.event)
-              .filter((event) => Boolean(event.eventId)),
-          ).filter(
+      !canAnswer
+        ? NO_PENDING_APPROVALS
+        : openRequests.filter(
             (request) =>
               chatWorkspace ||
               (!request.inputRequest && !request.inputRequestUrl),
           ),
-    [
-      activeSession.replay,
-      approvalEvents,
-      approvalsHeld,
-      chatWorkspace,
-      target?.record?.readOnly,
-    ],
+    [canAnswer, openRequests, chatWorkspace],
   );
   // A reconnect replays what this view missed one event at a time; the sheet
   // holds its list until the replay ends (`ApprovalSheetProvider`).
@@ -851,10 +913,19 @@ function ChatMessageListComponent({
     [submitForm, formScope, target, activeSession.replay, activeSession],
   );
 
+  // archive#3300: the turn fold, not the session flags — a settled turn must
+  // not reconstruct its own streaming row after resume. See the doc comment
+  // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
+  // derivation for THIS row specifically.
+  const turnLive = isTurnStreamLive(activeSession);
+  // The background banner below means "turn over, work continues", so it
+  // reads turn liveness, not whether this row renders: suppression moves a
+  // live turn into the transcript window without ending it (#2654).
+  const isStreaming = turnLive && !suppressStreamingRow;
+  const loaded = activeSession.messages || EMPTY_MESSAGES;
   // The children the loaded transcript draws as their own card: anchored to
   // a loaded row, to the turn streaming now, or standalone.
   const cardedChildren = useMemo(() => {
-    const loaded = activeSession.messages || EMPTY_MESSAGES;
     const represented = new Map<string, TranscriptChild>();
     for (const [key, child] of transcriptChildren) {
       const inLoadedRow = loaded.some(
@@ -868,17 +939,21 @@ function ChatMessageListComponent({
             : message.turnId === child.spawn?.turnId),
       );
       const inStreamingRow =
-        !suppressStreamingRow &&
-        isTurnStreamLive(activeSession) &&
+        isStreaming &&
         activeSession.currentSessionId === child.item.reporterThreadId &&
         activeSession.openTurnId === child.spawn?.turnId;
       if (child.spawn?.standalone || inLoadedRow || inStreamingRow)
         represented.set(key, child);
     }
     return represented;
-  }, [activeSession, suppressStreamingRow, transcriptChildren]);
+  }, [
+    loaded,
+    isStreaming,
+    activeSession.currentSessionId,
+    activeSession.openTurnId,
+    transcriptChildren,
+  ]);
   const messages = useMemo(() => {
-    const loaded = activeSession.messages || EMPTY_MESSAGES;
     const represented = cardedChildren;
     const visible = loaded.filter((message) => {
       const key = message.childWorkKey
@@ -887,7 +962,7 @@ function ChatMessageListComponent({
       return key !== null && (!key || !represented.has(key));
     });
     return visible.length === loaded.length ? loaded : visible;
-  }, [activeSession, apiBase, cardedChildren]);
+  }, [loaded, apiBase, cardedChildren]);
   // Running work the transcript already shows is not listed again under the
   // strip: a subagent card (with its own activity and elapsed time), or a
   // call in a tool batch, which reads "running" from the same live record.
@@ -902,15 +977,6 @@ function ChatMessageListComponent({
         if (part.toolCallId) ids.add(part.toolCallId);
     return ids;
   }, [cardedChildren, messages]);
-  // archive#3300: the turn fold, not the session flags — a settled turn must
-  // not reconstruct its own streaming row after resume. See the doc comment
-  // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
-  // derivation for THIS row specifically.
-  const turnLive = isTurnStreamLive(activeSession);
-  // The background banner below means "turn over, work continues", so it
-  // reads turn liveness, not whether this row renders: suppression moves a
-  // live turn into the transcript window without ending it (#2654).
-  const isStreaming = turnLive && !suppressStreamingRow;
   const localBackgroundTasks = activeSession.backgroundTasks ?? [];
   const serverBackgroundCount =
     activeSession.conversationActivity?.runningChildWork?.count ?? 0;
@@ -1672,13 +1738,10 @@ function ChatMessageListComponent({
   }, [turnLive]);
   const openRequestKeys = useMemo(
     () =>
-      unansweredApprovalRequests(
-        [],
-        (approvalEvents ?? [])
-          .map((item) => item.event)
-          .filter((event) => Boolean(event.eventId)),
-      ).map((request) => `${request.approvalThreadId}:${request.approvalId}`),
-    [approvalEvents],
+      openRequests.map(
+        (request) => `${request.approvalThreadId}:${request.approvalId}`,
+      ),
+    [openRequests],
   );
   const openRequestKeysRef = useRef(openRequestKeys);
   useLayoutEffect(() => {
@@ -2869,72 +2932,24 @@ function ChatMessageListComponent({
     ],
   );
 
-  type RowPresentation = {
-    turn: React.ContextType<typeof TranscriptTurnContext>;
-    fork: ForkTurnSource | null | undefined;
-    resend: MessageResendSource | null;
-  };
-  const previousPresentation = useRef(new Map<string, RowPresentation>());
-  const rowPresentation = useMemo(() => {
-    const next = new Map<string, RowPresentation>();
-    const seenTurns = new Set<string>();
+  // A turn can span several rows. Its first row may be outside the
+  // virtualized range, so resolve that fact over the full visible model.
+  const firstAssistantRows = useMemo(() => {
+    const first = new Set<number>();
+    const seen = new Set<string>();
     for (const row of transcriptRows) {
-      if (row.kind === 'subagent') continue;
-      const message = row.message;
-      const key = JSON.stringify([message.sessionId, message.turnId]);
-      const turn =
-        message.role === 'assistant'
-          ? {
-              threadId:
-                message.sessionId ??
-                activeSession.currentSessionId ??
-                activeSession.id,
-              turnId: message.turnId,
-              messageId: message.id,
-              browserOwner: `row:${row.index}`,
-              firstRow: !seenTurns.has(key),
-            }
-          : undefined;
-      if (turn) seenTurns.add(key);
-      const fork =
-        message.role === 'user'
-          ? precedingForkSource(messages, row.index)
-          : undefined;
-      // Computed only where a handler can use it: the walk is per row.
-      const resend = !onResendFromMessage
-        ? null
-        : message.role === 'user'
-          ? messageResendSource(messages, row.index)
-          : message.role === 'assistant'
-            ? regenerateSource(messages, row.index)
-            : null;
-      const previous = previousPresentation.current.get(row.id);
-      next.set(row.id, {
-        turn: isShallowEqual(previous?.turn, turn) ? previous?.turn : turn,
-        fork:
-          previous && isShallowEqual(previous.fork, fork)
-            ? previous.fork
-            : fork,
-        resend:
-          previous && sameMessageResendSource(previous.resend, resend)
-            ? previous.resend
-            : resend,
-      });
+      if (row.kind !== 'message:assistant') continue;
+      const key = JSON.stringify([row.message.sessionId, row.message.turnId]);
+      if (!seen.has(key)) first.add(row.index);
+      seen.add(key);
     }
-    previousPresentation.current = next;
-    return next;
-  }, [
-    transcriptRows,
-    messages,
-    onResendFromMessage,
-    activeSession.currentSessionId,
-    activeSession.id,
-  ]);
+    return first;
+  }, [transcriptRows]);
 
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
-    rowId: string,
+    actions: RowActions,
   ) => (
     <MessageBubble
       key={`${activeSession.id}-msg-${messageAnchorKey(msg)}`}
@@ -2950,11 +2965,11 @@ function ChatMessageListComponent({
       continuesTurn={
         msg.turnId !== undefined && messages[idx - 1]?.turnId === msg.turnId
       }
-      userForkSource={rowPresentation.get(rowId)?.fork}
+      userForkSource={actions.fork}
       onNewChatFromMessage={
         msg.role === 'user' ? onNewChatFromMessage : undefined
       }
-      resendSource={rowPresentation.get(rowId)?.resend}
+      resendSource={actions.resend}
       onResendFromMessage={onResendFromMessage}
       onToolApproval={
         activeSession.replay || target?.record?.readOnly || approvalsHeld
@@ -2970,13 +2985,17 @@ function ChatMessageListComponent({
     />
   );
 
-  const renderMessage = (msg: ChatMessage, idx: number, rowId: string) => {
+  const renderMessage = (
+    msg: ChatMessage,
+    idx: number,
+    actions: RowActions,
+  ) => {
     if (renderOverride) {
       const override = renderOverride(msg, idx);
       if (override !== null) return override;
     }
     const after = renderAfterMessage?.(msg, idx) ?? null;
-    const message = renderDefaultMessage(msg, idx, rowId);
+    const message = renderDefaultMessage(msg, idx, actions);
     return after === null ? (
       message
     ) : (
@@ -3029,11 +3048,19 @@ function ChatMessageListComponent({
           ? { id: `transcript-message-${encodeURIComponent(messageId)}` }
           : {})}
       >
-        <TranscriptTurnContext.Provider
-          value={rowPresentation.get(row.id)?.turn}
+        <TranscriptRowContent
+          row={row}
+          messages={messages}
+          threadId={
+            row.message.sessionId ??
+            activeSession.currentSessionId ??
+            activeSession.id
+          }
+          firstRow={firstAssistantRows.has(row.index)}
+          canResend={Boolean(onResendFromMessage)}
         >
-          {renderMessage(row.message, row.index, row.id)}
-        </TranscriptTurnContext.Provider>
+          {(actions) => renderMessage(row.message, row.index, actions)}
+        </TranscriptRowContent>
       </article>
     );
     // The model change is its own item before the answer it explains, read

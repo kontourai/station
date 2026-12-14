@@ -775,6 +775,34 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const heldPointerTypeRef = useRef<{ pointerType?: 'touch' | 'pen' }>({});
   /** Keys this client pressed (as key events) and has not released. */
   const heldKeysRef = useRef(new Map<string, { key: string; code: string }>());
+  const pendingModifiersRef = useRef(
+    new Map<string, Extract<LiveSurfaceInput, { kind: 'key' }>>(),
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target identity changes retire held and deferred keys before new-target input.
+  useLayoutEffect(() => {
+    pendingModifiersRef.current.clear();
+    heldKeysRef.current.clear();
+  }, [props.apiBase, props.surfaceId, props.projectSlug]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connection and lease changes retire deferred modifiers even when holding stays true.
+  useLayoutEffect(() => {
+    pendingModifiersRef.current.clear();
+    if (!holding) heldKeysRef.current.clear();
+  }, [
+    holding,
+    inputReady,
+    surface.status,
+    surface.lease?.epoch,
+    surface.lease?.fence,
+    surface.lease?.holder?.kind,
+    surface.lease?.holder?.principal,
+    surface.lease?.holder?.kind === 'human'
+      ? surface.lease.holder.device
+      : undefined,
+    surface.self?.principal,
+    surface.self?.device,
+  ]);
 
   const projectionRef = useRef(props.projection);
   projectionRef.current = props.projection;
@@ -862,7 +890,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
     const modifiers = modifiersOf(press);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   // ---- touch: pinch zoom, and presses held back until they are not one ----
@@ -1095,7 +1130,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (button) input.button = button;
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   /**
@@ -1115,12 +1157,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       !!self &&
       holder.principal === self.principal &&
       holder.device === self.device;
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
     const keys = [...heldKeysRef.current.values()];
     heldKeysRef.current.clear();
     if (!holding) {
       heldRef.current.clear();
       return;
     }
+    if (prefix.length > 0) sendInput(prefix);
     releaseHeld();
     if (keys.length > 0)
       sendInput(
@@ -1155,7 +1205,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       ...heldPointerTypeRef.current,
     }));
     heldRef.current.clear();
-    sendInput(events);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, ...events]);
   };
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -1229,7 +1286,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     };
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   // Wheel needs a non-passive listener to keep the host page from scrolling.
@@ -1276,7 +1340,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       };
       const modifiers = modifiersOf(event);
       if (modifiers) input.modifiers = modifiers;
-      sendInput([input]);
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, input]);
     };
     // Safari reports a trackpad pinch as gesture events (a cumulative
     // `scale`), not Ctrl+wheel. Same meaning: this view zooms.
@@ -1308,22 +1379,29 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   }, [toSurface, sendInput]);
 
   const sendKey = (type: 'down' | 'up', event: ReactKeyboardEvent) => {
-    if (
-      !canInteract ||
-      event.defaultPrevented ||
-      event.key === 'Tab' ||
-      composingRef.current ||
-      event.key === 'Process'
-    )
-      return;
-    if (isTextKey(event)) return; // delivered by the input event as text
     const id = event.code || event.key;
-    // A key down claims (unless the host requires the lease first); a key up
-    // goes only for a key this client pressed, or while it holds control.
+    const modifier =
+      event.key === 'Control' ||
+      event.key === 'Shift' ||
+      event.key === 'Alt' ||
+      event.key === 'Meta';
+    const modifierId = `${event.key}:${event.location === 2 ? 'right' : 'left'}`;
+    if (event.defaultPrevented) {
+      pendingModifiersRef.current.clear();
+      if (type === 'down' || !heldKeysRef.current.has(id)) return;
+    }
+    if (event.key === 'Tab') {
+      pendingModifiersRef.current.clear();
+      return;
+    }
+    if (!canInteract || composingRef.current || event.key === 'Process') return;
+    if (isTextKey(event) && (type === 'down' || !heldKeysRef.current.has(id)))
+      return; // delivered by the input event as text
     if (
       type === 'down'
         ? !mayClaim()
-        : !heldKeysRef.current.has(id) && !holdsControl(surfaceRef.current)
+        : !heldKeysRef.current.has(id) &&
+          !(modifier && pendingModifiersRef.current.has(modifierId))
     )
       return;
     event.preventDefault();
@@ -1335,18 +1413,38 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     };
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
+    if (modifier && type === 'down') {
+      if (!pendingModifiersRef.current.has(modifierId))
+        pendingModifiersRef.current.set(modifierId, input);
+      return;
+    }
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
     if (type === 'down')
       heldKeysRef.current.set(id, { key: event.key, code: event.code });
     else heldKeysRef.current.delete(id);
-    sendInput([input]);
+    sendInput([...prefix, input]);
   };
 
   const onKeyboardInput = (event: FormEvent<HTMLTextAreaElement>) => {
     const native = event.nativeEvent as InputEvent;
     const target = event.currentTarget;
     if (composingRef.current || native.isComposing) return;
-    if (target.value && mayClaim())
-      sendInput([{ kind: 'text', text: target.value }]);
+    if (target.value && mayClaim()) {
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, { kind: 'text', text: target.value }]);
+    }
     target.value = '';
   };
 
@@ -1354,8 +1452,16 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     event: ReactCompositionEvent<HTMLTextAreaElement>,
   ) => {
     composingRef.current = false;
-    if (event.data && mayClaim())
-      sendInput([{ kind: 'text', text: event.data }]);
+    if (event.data && mayClaim()) {
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, { kind: 'text', text: event.data }]);
+    }
     event.currentTarget.value = '';
   };
 
@@ -1723,6 +1829,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           >
             <ExpandGlyph />
           </Button>
+        ) : null}
+        {props.agentActionsEnabled && surface.agentActivity ? (
+          <p className="live-surface__agent-activity" role="status">
+            {
+              {
+                key: 'Agent sent a key',
+                text: 'Agent sent text',
+                button: 'Agent pressed a device button',
+                rotate: 'Agent requested rotation',
+                'install-app': 'Agent installed an app',
+                launch: 'Agent launched an app',
+                terminate: 'Agent stopped an app',
+                'open-url': 'Agent requested a link',
+              }[surface.agentActivity.activity.kind]
+            }
+          </p>
         ) : null}
         {statusText ? (
           <p className="live-surface__status" role="status">

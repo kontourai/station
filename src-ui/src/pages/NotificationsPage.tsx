@@ -31,13 +31,15 @@ import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import {
-  attentionKindLabel,
   countPendingAttention,
   isAcknowledgeableAttentionItem,
   pendingAttentionItems,
 } from '../utils/attention';
 import { errorText } from '../utils/errorText';
-import { notificationCategoryLabel } from '../utils/notificationLabels';
+import {
+  attentionKindLabel,
+  notificationCategoryLabel,
+} from '../utils/notificationLabels';
 import { StationUiError } from '../utils/StationUiError';
 import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
 import '../views/page-layout.css';

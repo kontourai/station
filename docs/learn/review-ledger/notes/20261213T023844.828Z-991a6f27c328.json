@@ -1,0 +1,7 @@
+{
+  "revision": "aa7da393456f5e4b0bab4d86269d8f218822910c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the compact card after mobile screenshot review. Expanding the title shows the saved message, and Start remains a separate button.","inputs":["docs/user/settings.md","src-ui/src/views/project-page/ProjectRoomCoordinator.tsx"]}
+  ]
+}

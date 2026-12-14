@@ -1575,7 +1575,9 @@ describe('SplitPaneLayout', () => {
         view.container.querySelector<HTMLElement>('.split-pane__list');
       if (!list) throw new Error('the list did not render');
       const rows = () =>
-        Array.from(list.querySelectorAll<HTMLElement>('.split-pane__item'));
+        Array.from(
+          list.querySelectorAll<HTMLElement>('[data-split-pane-nav^="item:"]'),
+        );
       const tabStops = () =>
         Array.from(
           list.querySelectorAll<HTMLElement>('button, a[href]'),
@@ -1614,7 +1616,7 @@ describe('SplitPaneLayout', () => {
         name: 'SLOW refactor the chart module',
         description: 'Conflict Delegated task · Running · 1m ago',
       });
-      expect(row.getAttribute('aria-labelledby')).toBeTruthy();
+      expect(row.textContent).toBe('SLOW refactor the chart module');
     });
 
     test('exactly one row is a Tab stop: the selected one, else the first', () => {

@@ -196,7 +196,13 @@
 
     "src-ui/src/components/ConnectionGraph.tsx",
 
-    "src-ui/src/components/chat/SessionOutline.tsx"
+    "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "src-ui/src/views/settings/LocalAccountsSection.tsx",
+
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/AccountSignInMethods.tsx"
   ],
 
   "checks": [

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  findShortcutConflicts,
-  type KeyboardShortcut,
-} from '../contexts/KeyboardShortcutsContext';
+import { findShortcutConflicts } from '../components/shortcuts-cheatsheet-utils';
+import type { KeyboardShortcut } from '../contexts/KeyboardShortcutsContext';
 
 function shortcut(partial: Partial<KeyboardShortcut>): KeyboardShortcut {
   return {

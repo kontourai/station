@@ -506,6 +506,7 @@ function attributionFixture({
   baseAllowlist = {},
   composedAllowlist = baseAllowlist,
   composedManifest,
+  requested = '',
   capture = 'failure',
   diffStatus = 0,
   nodeBin = process.execPath,
@@ -514,6 +515,7 @@ function attributionFixture({
 }: {
   composed: unknown[];
   composedManifest?: string;
+  requested?: string;
   capture?: string;
   diffStatus?: number;
   nodeBin?: string;
@@ -648,7 +650,12 @@ function attributionFixture({
     const result = runStep(
       ATTRIBUTION,
       root,
-      { BASE_SHA: base, CAPTURE: capture, NODE_BIN: nodeBin },
+      {
+        BASE_SHA: base,
+        CAPTURE: capture,
+        NODE_BIN: nodeBin,
+        SCREENS: requested,
+      },
       bin,
       temp,
     );
@@ -1203,7 +1210,51 @@ describe('an excuse needs a complete capture and a sound comparison', () => {
     expect(result.calls).toBe('');
   });
 
-  it('refuses a targeted composed capture', () => {
+  const target = ['home', 'child-chat-dark-390'];
+  const requested = target.join(',');
+  it('attributes a complete targeted capture even when expected counts the full catalog', () => {
+    const selection = JSON.parse(manifest(composed, target));
+    selection.expected = 434;
+    const result = attributionFixture({
+      composed,
+      requested,
+      composedManifest: JSON.stringify(selection),
+      baseCapture: mainAlsoFails,
+    }).run();
+    expect(result.output, result.out).toBe('verdict=main\n');
+    expect(result.calls).toContain(
+      'run screenshot:diff -- --report-only --screens=home',
+    );
+  });
+
+  it.each([
+    ['partial', requested, manifest(composed.slice(0, 1), target)],
+    [
+      'duplicate record',
+      requested,
+      manifest([...composed, screen('home')], target),
+    ],
+    ['duplicate request', `${requested},home`, manifest(composed, target)],
+    ['wrong scope', requested, manifest(composed, ['other', 'home'])],
+    [
+      'unknown',
+      `${requested},other`,
+      manifest([...composed, screen('other')], [...target, 'other']),
+    ],
+    ['empty name', `${requested},`, manifest(composed, target)],
+    ['full instead', requested, manifest(composed)],
+  ])('refuses a targeted capture with %s', (_reason, scope, data) => {
+    const result = attributionFixture({
+      composed,
+      requested: scope,
+      composedManifest: data,
+      baseCapture: mainAlsoFails,
+    }).run();
+    expect(result.output, result.out).toBe('verdict=pr\n');
+    expect(result.calls).toBe('');
+  });
+
+  it('refuses a targeted composed capture without a workflow selection', () => {
     const result = attributionFixture({
       composed,
       composedManifest: manifest(composed, ['child-chat-dark-390', 'home']),

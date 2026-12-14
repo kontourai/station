@@ -648,6 +648,13 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
+
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
 
@@ -1247,6 +1254,14 @@ route answers `feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 
+When the view has `answerProposals: true`, use
+`proposeProjectRoomAnswer(scope, slug, guard, input)` or
+`useProposeProjectRoomAnswer(scope, slug, guard)`. Pass the published
+`requestId`, its `messageId` and the reviewed `title` and `prompt`. The SDK
+sends that same `requestId` as the HTTP `requestKey` on every attempt.
+It checks that the returned card matches the message and text before updating
+the Project's coordinator query. Saving never sends a Start request.
+
 ### Task room agent requests
 
 `@kontourai/station-sdk/client` exports `fetchTaskRoomAgentRequests`,
@@ -1305,10 +1320,17 @@ omitting config still use the ambient API base; other room read/edit hooks
 retain their existing contracts. An old receiver that rejects the additive
 message field cannot silently accept it for a different Task.
 
-While the recipient reads Chat, `watchProjectSharedTaskHistory` requests an
-event stream from the selected publication’s history endpoint. A change frame
-contains only `{}`. The client re-reads the authorized human history for text.
-Older hosts can still serve the ordinary history read and manual refresh.
+`watchProjectSharedTaskHistory` watches one publication while the recipient
+reads its Brief or Chat. Pass a history callback and, optionally,
+`options.onDocumentChanged` for saved Brief edits. The host sends an initial
+notification for each on connection and reconnection, then coalesces changes
+to each independently. Each notification carries only `{}`. Read the relevant
+projection again with the same `expectedShareId`. Close the watch on exit or
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
+See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`
 accepts `expectedMember: { principalId, shareId }` alongside
@@ -5679,6 +5701,32 @@ agentQueries.tools(agentSlug)                        // GET /agents/:slug/tools
 agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conversations/:id/stats
 ```
 
+### Search a registered file source
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
+ID in `rootIds` for a direct record search. Check that the current Station offers
+and enables the preview before sending this option. Older hosts can ignore
+unknown options and use an embedding connection. A direct response reports
+`index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
+as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
+If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when
+some files could not be read. Unpinned searches can include both live
+folders and indexed stores. Preserve server order in combined results.
+Display partial coverage separately from an empty result. Scores are local
+ranking weights and cannot be compared with vector distances.
+
+For indexed search, use `indexedRegistrationId` in place of
+`localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
+Show `index.emptyIndex`, stale roots or stale records separately from
+a search with no matches. This option never falls back to direct search.
+
+On a host supporting Scoped recall, pass the selected root’s registration ID
+as `expectedRegistrationId` to `createKnowledgeRecord`. A changed registration
+returns HTTP 409. Reload the sources and ask the user to select a destination
+again before saving. Older hosts can ignore this option.
+
 ### `knowledgeQueries`
 
 Query factory for file-store Knowledge operations. The namespace selects a
@@ -8079,8 +8127,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 
