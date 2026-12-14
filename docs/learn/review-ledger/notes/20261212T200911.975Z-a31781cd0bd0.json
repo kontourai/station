@@ -1,0 +1,11 @@
+{
+  "revision": "7793cf7e787cdfd3517f509bd41054bfbd7aa0ab",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked pending list ownership and receipts against the composer guide. The context card still uses the list's scoped cache data. Error and paused reads hide receipts, and a pending read without data has the same visible entries as an absent read. The parent can let lazy content finish mounting.","inputs":["src-ui/src/hooks/useConversationInboxSnapshot.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The added cache lifecycle test covers a pending read discarded during rendering, then an actual entry and removal. It adds no physical-device or release evidence. Both native verification guides retain their existing scope.","inputs":["src-ui/src/__tests__/useConversationInbox.test.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The added cache lifecycle test covers a pending read discarded during rendering, then an actual entry and removal. It adds no physical-device or release evidence. Both native verification guides retain their existing scope.","inputs":["src-ui/src/__tests__/useConversationInbox.test.tsx"]}
+  ]
+}

@@ -20,7 +20,7 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: typeof NodeDatabaseSync;
 };
 
-// Change idx_events_worktree_start_scope_v1 when its predicate or scope changes.
+// Version the worktree start indexes when their predicate or scope changes.
 export const WORKTREE_START_PREDICATE = `method IN ('session.started', 'session.configured')
   AND json_valid(payload)
   AND (json_extract(payload, '$.metadata.worktree.mode') = 'worktree'
@@ -134,6 +134,9 @@ CREATE INDEX IF NOT EXISTS idx_events_accepted_model
     AND json_type(payload, '$.metadata.modelSelectionReceipt.appliedModel') = 'text';
 CREATE INDEX IF NOT EXISTS idx_events_worktree_start_scope_v1
   ON orchestration_events(${WORKTREE_START_SCOPE}, thread_id)
+  WHERE ${WORKTREE_START_PREDICATE};
+CREATE INDEX IF NOT EXISTS idx_events_worktree_start_thread_v1
+  ON orchestration_events(thread_id, sequence)
   WHERE ${WORKTREE_START_PREDICATE};
 
 CREATE INDEX IF NOT EXISTS idx_events_turn_window

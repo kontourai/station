@@ -1,0 +1,47 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Added operator-only access:manage rules for /api/security routes; existing route scopes unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

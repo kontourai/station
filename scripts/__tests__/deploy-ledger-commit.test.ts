@@ -196,7 +196,8 @@ describe('deploy-ledger commit-back with bounded re-derive-and-retry (MED-2)', (
       'npm:@kontourai/station-cli@0.4.1 (dist-tag latest)',
     ]);
     // History is append-only: the seed commit remains an ancestor of main,
-    // and every commit the writers added touches ONLY the ledger files.
+    // and every commit the writers added touches only the generated ledger
+    // files and the What's new page.
     git(writerA, 'fetch', '-q', 'origin');
     expect(() =>
       git(writerA, 'merge-base', '--is-ancestor', seedSha, 'origin/main'),
@@ -213,6 +214,7 @@ describe('deploy-ledger commit-back with bounded re-derive-and-retry (MED-2)', (
     expect(changed.sort()).toEqual([
       'docs/reference/deploy-ledger.json',
       'docs/reference/deploy-ledger.md',
+      'docs/user/whats-new.md',
     ]);
   });
 
@@ -475,16 +477,27 @@ describe('deploy-ledger commit-back with bounded re-derive-and-retry (MED-2)', (
       expect(readFileSync(join(writerA, 'untracked.txt'), 'utf8'), label).toBe(
         'left by an earlier step\n',
       );
-      expect(
-        git(origin, 'diff', '--name-only', `${before}..main`)
-          .trim()
-          .split('\n')
-          .sort(),
-        label,
-      ).toEqual([
+      const changed = git(origin, 'diff', '--name-only', `${before}..main`)
+        .trim()
+        .split('\n')
+        .sort();
+      const generated = [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
-      ]);
+        'docs/user/whats-new.md',
+      ];
+      // The page joins the commit when this attempt creates or changes it.
+      // A later row with the same empty projection leaves the page untouched.
+      expect(changed, label).toEqual(
+        expect.arrayContaining([
+          'docs/reference/deploy-ledger.json',
+          'docs/reference/deploy-ledger.md',
+        ]),
+      );
+      expect(
+        changed.every((path) => generated.includes(path)),
+        label,
+      ).toBe(true);
     }
   });
 });

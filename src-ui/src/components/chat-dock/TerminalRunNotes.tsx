@@ -56,7 +56,8 @@ export function terminalRunRefreshKey(
       stationControlToolName(part.toolName) === 'terminal_run' &&
       part.state !== 'call' &&
       part.state !== 'running' &&
-      part.state !== 'partial-call',
+      part.state !== 'partial-call' &&
+      part.state !== 'outcome-unknown',
   ).length;
   return `${openTurnId ?? 'idle'}:${requested}`;
 }
@@ -69,11 +70,14 @@ export function terminalRunRefreshKey(
  */
 export function TerminalRunNotes({
   conversationId,
-  refreshKey,
+  openTurnId,
+  parts,
 }: {
   conversationId: string;
-  refreshKey: string;
+  openTurnId?: string;
+  parts?: Parameters<typeof terminalRunRefreshKey>[1];
 }) {
+  const refreshKey = terminalRunRefreshKey(openTurnId, parts);
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
   const apiBase = scope?.apiBase ?? '';
@@ -207,3 +211,5 @@ export function TerminalRunNotes({
     </ul>
   );
 }
+
+export default TerminalRunNotes;

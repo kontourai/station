@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
 import { metrics, trace } from '@opentelemetry/api';
-import { MeterProvider } from '@opentelemetry/sdk-metrics';
+import { metrics as sdkMetrics } from '@opentelemetry/sdk-node';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ensureStationHomeSchemaSync } from '../domain/home-schema-gate.js';
 
@@ -13,6 +13,8 @@ const homes: string[] = [];
 const renameHook: { afterRename?: () => Promise<void> } = {};
 const readPaths: string[] = [];
 const identityDelay: { beforeMkdir?: () => Promise<void> } = {};
+// NodeSDK can register a different SDK version than Station's metric reader uses.
+const { MeterProvider } = sdkMetrics;
 const sdkRequire = createRequire(
   createRequire(import.meta.url).resolve('@opentelemetry/sdk-node'),
 );
