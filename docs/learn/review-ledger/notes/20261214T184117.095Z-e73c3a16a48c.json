@@ -1,0 +1,11 @@
+{
+  "revision": "eb93a697a85e9cbfb1c879cbf23ba66d96d356ff",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the link to the Feature previews table in Settings. The direct invitation shortcut changes the sign-in instructions only. Agent tools and source permissions keep their separate prerequisites.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Station-wide preview and device preview guidance. Project settings opens the Accounts and sign-in section. Show setup still enables only the Station-wide preview, with operator review required before changing account access.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed both invitation shortcuts, the eagerly mounted local-accounts target and the lazily loaded controls. The selected address can be reviewed even on a configured Station when the preview is off. The merge retained one source entry per settings owner.","inputs":["docs/user/settings.md"]}
+  ]
+}
