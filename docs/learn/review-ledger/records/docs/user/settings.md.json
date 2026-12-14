@@ -208,13 +208,7 @@
 
     "src-server/routes/orchestration/task-room-shared-http.ts",
 
-    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
-
-    "src-ui/src/views/settings/LocalAccountsSection.tsx",
-
-    "src-ui/src/views/settings/AccountSharingSection.tsx",
-
-    "src-ui/src/views/settings/AccountSignInMethods.tsx"
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"
   ],
 
   "checks": [
