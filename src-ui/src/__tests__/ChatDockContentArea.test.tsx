@@ -2,6 +2,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ChatDockContentArea } from '../components/chat-dock/ChatDockContentArea';
@@ -70,16 +71,23 @@ describe('ChatDockContentArea', () => {
     'a chat whose held flag is %s hands its body a new-chat action of type %s',
     (held, type) => {
       const onNewChat = vi.fn();
+      // An open chat renders inside its skill workspace, which reads
+      // feature previews; the app always provides a query client.
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { enabled: false } },
+      });
       render(
-        <AutomationChatHeldContext.Provider
-          value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
-        >
-          <ContentArea
-            activeSession={openChat}
-            onNewChat={onNewChat}
-            isHistoryOpen={false}
-          />
-        </AutomationChatHeldContext.Provider>,
+        <QueryClientProvider client={queryClient}>
+          <AutomationChatHeldContext.Provider
+            value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+          >
+            <ContentArea
+              activeSession={openChat}
+              onNewChat={onNewChat}
+              isHistoryOpen={false}
+            />
+          </AutomationChatHeldContext.Provider>
+        </QueryClientProvider>,
       );
       expect(screen.getByText('Chat body')).toBeTruthy();
       expect(typeof body.props?.onNewChat).toBe(type);
