@@ -86,6 +86,8 @@ test.each([
   'promoted',
   'different operation',
   'stale copy',
+  'behind stream',
+  'behind source probe',
   'other account',
   'overtaken',
 ] as const)(
@@ -146,7 +148,14 @@ test.each([
                     : continuity.operationId,
               },
             }
-          : { ...view, continuity: { ...continuity, role: 'source' } },
+          : {
+              ...view,
+              checkpoint: {
+                roomId,
+                lastSeq: scenario === 'behind source probe' ? 6 : 5,
+              },
+              continuity: { ...continuity, role: 'source' },
+            },
       });
     });
     const client = new QueryClient();
@@ -155,6 +164,7 @@ test.each([
         <RoomFollow
           requestScope={source}
           view={view}
+          lastSeq={scenario === 'behind stream' ? 6 : 5}
           busy={busy}
           channelId={roomId}
           threadId={roomId}

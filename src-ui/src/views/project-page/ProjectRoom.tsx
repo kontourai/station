@@ -1321,6 +1321,7 @@ function ProjectRoomSession({
   const followControl = view && variant === 'full' && !room.stopped && (
     <RoomFollow
       key="room-follow"
+      lastSeq={room.lastSeq}
       view={view}
       requestScope={requestScope}
       channelId={channelId}
@@ -1346,7 +1347,15 @@ function ProjectRoomSession({
         <ErrorState
           variant="compact"
           title="Room unavailable. Check your connection and Project access."
-          action={<Button onClick={room.recover}>Retry</Button>}
+          action={
+            <Button
+              onClick={
+                view ? () => void room.discovery.refetch() : room.recover
+              }
+            >
+              Retry
+            </Button>
+          }
         />
         {followControl}
       </section>

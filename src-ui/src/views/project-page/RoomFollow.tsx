@@ -17,6 +17,7 @@ interface Props {
   view: ProjectRoomBrowserView;
   channelId?: string;
   threadId?: string;
+  lastSeq: number;
   busy: boolean;
 }
 
@@ -38,6 +39,7 @@ function FollowControl({
   channelId,
   threadId,
   busy,
+  lastSeq,
   resolver,
 }: Props & {
   resolver: NonNullable<ReturnType<typeof useStationConnectionsOptional>>;
@@ -75,7 +77,7 @@ function FollowControl({
         observed.scope.stationId !== stationId
       )
         return null;
-      return hint;
+      return { ...hint, lastSeq: observed.checkpoint.lastSeq };
     },
     retry: false,
     gcTime: 0,
@@ -92,7 +94,12 @@ function FollowControl({
   const [failed, setFailed] = useState(false);
   const switching = useRef(false);
   const profileId = profile?.id;
-  const through = view.checkpoint.lastSeq;
+  // Streamed appends can be ahead of either discovery read.
+  const through = Math.max(
+    lastSeq,
+    view.checkpoint.lastSeq,
+    hint?.lastSeq ?? 0,
+  );
   useEffect(() => {
     if (!hint || !profileId || !follow || busy) return;
     const abort = new AbortController();
