@@ -35,7 +35,7 @@ export interface ProjectRoomReplicaTransfer {
   portableProjectId: string;
 }
 type Transfer = ProjectRoomReplicaTransfer;
-export interface ProjectRoomReplicaSnapshot {
+interface ProjectRoomReplicaSnapshot {
   digest: string;
   data: string;
 }

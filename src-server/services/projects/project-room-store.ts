@@ -63,10 +63,7 @@ import {
   recordRoomCommit,
 } from './project-room-writer.js';
 
-export type {
-  ProjectRoomReplicaSnapshot,
-  ProjectRoomReplicaTransfer,
-} from './project-room-replica.js';
+export type { ProjectRoomReplicaTransfer } from './project-room-replica.js';
 export {
   type ProjectRoomAssertCurrent,
   ProjectRoomRefusal,
