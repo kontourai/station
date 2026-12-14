@@ -211,7 +211,7 @@ describe('Devices with access', () => {
         </QueryClientProvider>,
       );
     refresh();
-    fireEvent.click(screen.getByRole('button', setup));
+    fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
     state.managedLimit = true;
     refresh();

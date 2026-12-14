@@ -1,24 +1,20 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ConversationMcpAccess } from '../ConversationMcpAccess';
+import ConversationMcpAccess from '../ConversationMcpAccess';
 
 const state = vi.hoisted(() => ({
   base: 'http://127.0.0.1:47820',
   authorityKey: 'first',
+  current: true,
   copy: vi.fn(),
-}));
-vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'conversation-mcp', enabled: true }],
-  }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: state.base }),
   useHostRequestAuthorityScope: () => ({
     apiBase: state.base,
     authorityKey: state.authorityKey,
-    isCurrent: () => true,
+    isCurrent: () => state.current,
   }),
 }));
 vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: state.copy }));
@@ -29,6 +25,7 @@ beforeEach(() => {
   state.copy.mockReset().mockResolvedValue(true);
   state.base = 'http://127.0.0.1:47820';
   state.authorityKey = 'first';
+  state.current = true;
 });
 
 it('copies local pairing and JSON, preserving the draft on collapse and resetting control on rename', async () => {
@@ -118,4 +115,18 @@ it('clears the open setup when the account changes on the same Station', async (
   expect(state.copy).toHaveBeenLastCalledWith(
     expect.stringContaining('--access=read-only'),
   );
+});
+
+it('hides pairing commands as soon as the active credential goes stale', () => {
+  const view = render(<ConversationMcpAccess local />);
+  fireEvent.click(setup());
+  expect(
+    screen.getByRole('button', { name: 'Copy pairing command' }),
+  ).toBeTruthy();
+  state.current = false;
+  view.rerender(<ConversationMcpAccess local />);
+  expect(
+    screen.queryByRole('button', { name: 'Copy pairing command' }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', toggle)).toBeNull();
 });
