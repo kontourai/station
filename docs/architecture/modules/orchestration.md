@@ -955,6 +955,13 @@ copy. A new turn invalidates the copy even if it finished during the handshake.
 The original conversation remains independent. The destination starts a new
 provider Session only when the client sends the first message.
 
+A [reviewed patch](../../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+can accompany the saved text. The source reads the latest completed turn's
+checkpoint pair with the caller's Session authority. The receiver stores
+quoted context for the first turn. An Agent that already reads history from
+Station memory still receives that extra context once. No native Session
+or Git state is imported.
+
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)
 joins the existing Session-start claim before invocation. A possible native
