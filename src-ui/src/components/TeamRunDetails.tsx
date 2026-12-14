@@ -1,7 +1,7 @@
 import type {
   AutomationAction,
   AutomationEventType,
-  AutomationTaskMandate,
+  AutomationRunFacts,
 } from '@kontourai/station-contracts/automation';
 
 const triggers: Record<AutomationEventType, string> = {
@@ -10,7 +10,7 @@ const triggers: Record<AutomationEventType, string> = {
   'github.pull_request.opened': 'Pull request opened',
 };
 
-export function AutomationTeamDetails({
+export function TeamRunDetails({
   action,
   trigger,
   sourceId,
@@ -20,7 +20,7 @@ export function AutomationTeamDetails({
   action: AutomationAction;
   trigger: AutomationEventType;
   sourceId: string;
-  facts: AutomationTaskMandate['teamRun'];
+  facts: AutomationRunFacts | undefined;
   task?: boolean;
 }) {
   if (action.kind !== 'dispatch-task' || !action.responsibility) return null;

@@ -7,8 +7,8 @@ import {
   type AutomationRevocationCause,
   type AutomationRule,
   type AutomationRuleList,
+  type AutomationRunFacts,
   type AutomationStepEngine,
-  type AutomationTaskMandate,
   isGitHubNewItemEventType,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
@@ -155,7 +155,7 @@ export interface AutomationActions extends AutomationInboxPlacement {
   teamRuns(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
   teamRun(
     rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
-  ): AutomationTaskMandate['teamRun'];
+  ): AutomationRunFacts | undefined;
   /**
    * #5869: records a person's choice at a stepped run's open question and
    * applies it: the Task question is answered with the choice's label, then
@@ -594,7 +594,7 @@ class AutomationActionsRuntime implements AutomationActions {
   teamRun(
     rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
     project?: { id: string; slug: string },
-  ): AutomationTaskMandate['teamRun'] {
+  ): AutomationRunFacts | undefined {
     const { action, rateLimit } = rule;
     if (
       action.kind !== 'dispatch-task' ||

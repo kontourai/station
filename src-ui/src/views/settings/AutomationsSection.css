@@ -32,11 +32,6 @@
   overflow-wrap: anywhere;
 }
 
-.automations__note {
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
 details.automations__note[open] {
   flex-basis: 100%;
   min-width: 0;
@@ -58,4 +53,9 @@ details.automations__note[open] {
 .automations__team dd {
   margin: 0;
   color: var(--k-text);
+}
+
+.automations__note {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }

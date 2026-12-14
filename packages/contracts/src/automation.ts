@@ -369,6 +369,15 @@ export type AutomationAction =
       }>;
     }>;
 
+/** Names and scheduling limits at rule inspection or Task dispatch. */
+export type AutomationRunFacts = Readonly<{
+  ownerName: string;
+  reviewerName: string;
+  maxStartsPerHour: number;
+  maxActivePerRule: number;
+  maxConcurrentActions: number;
+}>;
+
 /**
  * The immutable authority an automation Task was started under (#4511),
  * captured once when the action creates its Task and never rewritten. Later
@@ -394,13 +403,7 @@ export type AutomationTaskMandate = Readonly<{
   }>;
   action: AutomationActionIntent['action'];
   /** Server-resolved names and launch limits, kept even after a transfer. */
-  teamRun?: Readonly<{
-    ownerName: string;
-    reviewerName: string;
-    maxStartsPerHour: number;
-    maxActivePerRule: number;
-    maxConcurrentActions: number;
-  }>;
+  teamRun?: AutomationRunFacts;
 }>;
 
 /**
@@ -1084,9 +1087,7 @@ export type AutomationRuleList = Readonly<{
   configurationFingerprint: string;
   rules: readonly AutomationRule[];
   /** Current assignments by rule. A missing entry on a team rule means access could not be verified. */
-  teamRuns?: Readonly<
-    Record<string, NonNullable<AutomationTaskMandate['teamRun']>>
-  >;
+  teamRuns?: Readonly<Record<string, AutomationRunFacts>>;
 }>;
 
 export type AutomationSourceList = Readonly<{

@@ -39,7 +39,6 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
-import { AutomationTeamDetails } from '../components/AutomationTeamDetails';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
@@ -50,6 +49,7 @@ import {
   SkeletonBlock,
   SkeletonList,
 } from '../components/state';
+import { TeamRunDetails } from '../components/TeamRunDetails';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -1505,7 +1505,7 @@ function AutomationMandateSection({
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
         {team && mandate.teamRun ? (
           <WhenAutomationSteps>
-            <AutomationTeamDetails
+            <TeamRunDetails
               action={action}
               trigger={mandate.event.type}
               sourceId={mandate.sourceId}

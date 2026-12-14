@@ -17,9 +17,9 @@ import {
   AutomationStepList,
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
-import { AutomationTeamDetails } from '../../components/AutomationTeamDetails';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
+import { TeamRunDetails } from '../../components/TeamRunDetails';
 import { errorText } from '../../utils/errorText';
 import './AutomationsSection.css';
 import { StatusChip } from '../../components/StatusChip';
@@ -281,7 +281,7 @@ export function AutomationsSection() {
                             ? 'Team and steps'
                             : 'Steps'}
                         </summary>
-                        <AutomationTeamDetails
+                        <TeamRunDetails
                           action={rule.action}
                           trigger={rule.match.type}
                           sourceId={rule.sourceId}

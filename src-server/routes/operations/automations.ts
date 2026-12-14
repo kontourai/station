@@ -30,9 +30,9 @@ import {
   type AutomationPollRecord,
   type AutomationRule,
   type AutomationRuleList,
+  type AutomationRunFacts,
   type AutomationSource,
   type AutomationSourceList,
-  type AutomationTaskMandate,
 } from '@kontourai/station-contracts/automation';
 import {
   isHostedSessionReadAuthority,
@@ -119,7 +119,7 @@ export interface AutomationRouteDependencies {
   teamRuns?(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
   teamRun?(
     rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
-  ): AutomationTaskMandate['teamRun'];
+  ): AutomationRunFacts | undefined;
   /** Throws unless the request is a person acting in person. */
   operator?(request: Request): Promise<AutomationOperator>;
 }
