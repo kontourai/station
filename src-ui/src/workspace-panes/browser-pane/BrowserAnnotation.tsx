@@ -38,9 +38,11 @@ function nearMark(mark: Mark, point: Point): boolean {
 export interface BrowserAnnotationValue {
   picked: BrowserPickedElementView | null;
   marks: Mark[];
+  feedback?: string;
 }
 
 export function BrowserAnnotation({
+  feedbackEnabled,
   stageRef,
   screenshot,
   scroll,
@@ -52,6 +54,7 @@ export function BrowserAnnotation({
   onAttach,
   pending,
 }: {
+  feedbackEnabled?: boolean;
   stageRef: RefObject<HTMLDivElement | null>;
   screenshot: Blob;
   scroll: { x: number; y: number };
@@ -63,6 +66,7 @@ export function BrowserAnnotation({
   onAttach(value: BrowserAnnotationValue): void;
   pending: boolean;
 }) {
+  const [feedback, setFeedback] = useState('');
   const [imageUrl, setImageUrl] = useState<string>();
   useEffect(() => {
     const url = URL.createObjectURL(screenshot);
@@ -72,6 +76,8 @@ export function BrowserAnnotation({
   const [tool, setTool] = useState<Tool>('select');
   const [picked, setPicked] = useState<BrowserPickedElementView | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
+  if (feedback && (!feedbackEnabled || (!picked && !marks.length)))
+    setFeedback('');
   const [draft, setDraft] = useState<Mark | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<{
@@ -122,7 +128,14 @@ export function BrowserAnnotation({
     };
   }, [stageRef, viewport.width, viewport.height]);
   const attach = () => {
-    if (!pending && (picked || marks.length)) onAttach({ picked, marks });
+    if (!pending && (picked || marks.length))
+      onAttach({
+        picked,
+        marks,
+        ...(feedbackEnabled && feedback.trim()
+          ? { feedback: feedback.trim() }
+          : {}),
+      });
   };
   useEffect(() => {
     root.current?.focus();
@@ -158,7 +171,13 @@ export function BrowserAnnotation({
       aria-label="Browser annotation"
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (
+          event.target instanceof HTMLInputElement ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        )
+          return;
         const key = event.key.toLowerCase();
         const keys: Record<string, Tool> = {
           s: 'select',
@@ -197,6 +216,17 @@ export function BrowserAnnotation({
             {name[0]!.toUpperCase() + name.slice(1)}
           </Button>
         ))}
+        {feedbackEnabled && (picked || marks.length > 0) && (
+          <input
+            className="control control--input"
+            aria-label="Requested change"
+            placeholder="What should change?"
+            value={feedback}
+            disabled={pending}
+            maxLength={1000}
+            onChange={(event) => setFeedback(event.target.value)}
+          />
+        )}
         <Button
           size="sm"
           disabled={pending || (!picked && marks.length === 0)}

@@ -31,3 +31,9 @@
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
+
+.browser-annotation__tools .control {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 14rem;
+}

@@ -832,6 +832,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   ...[
+    '/api/home-authority/rooms/:taskId/replica-approval',
     '/api/home-authority/channels/:channelId/bindings',
     '/api/home-authority/channels/:channelId/bindings/:controllerDeviceId/inspect',
   ].map(
@@ -872,6 +873,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
+  },
+  {
+    id: '/api/home-authority/project-rooms/status:administration',
+    method: 'GET',
+    prefix: '/api/home-authority/project-rooms/status',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
   },
   // Home-authority preparation and transfer participation is a separate,
   // explicitly granted capability. Every present and future method beneath
@@ -5535,6 +5545,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // cards. Start and the status sweep compose the room's execute tier,
     // exactly as an agent request does; the view is the room's read.
     { method: 'GET', path: '/api/projects/:slug/room/coordinator' },
+    { method: 'POST', path: '/api/projects/:slug/room/coordinator/proposals' },
     {
       method: 'POST',
       path: '/api/projects/:slug/room/coordinator/proposals/:proposalId/start',

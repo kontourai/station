@@ -69,8 +69,7 @@ const BASE_EVENTS = [
     'gen_ai.operation.name': 'chat',
     'span.kind': 'event',
     'station.agent.slug': 'historical-agent',
-    'station.reasoning.text':
-      'Need to verify the monitoring lane before closing coverage. Bearer [REDACTED]',
+    'station.reasoning.text': `Need to verify the monitoring lane before closing coverage. Bearer [REDACTED] ${'Checking history. '.repeat(100)}End of long record`,
   },
 ];
 
@@ -328,6 +327,19 @@ test.describe('Monitoring', () => {
       .getByPlaceholder(/Search logs/i)
       .fill('Need to verify the monitoring lane');
     await expect(logEntries).toHaveCount(1);
+    await expect(logEntries.filter({ hasText: 'REASONING' })).toHaveCount(1);
+
+    const live = page.getByRole('button', { name: 'LIVE', exact: true });
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+    await live.click();
+    await expect(live).toHaveAttribute('aria-pressed', 'false');
+    await page.getByPlaceholder(/Search logs/i).fill('End of long record');
+    await expect(logEntries).toHaveCount(1);
+    await live.click();
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByPlaceholder(/Search logs/i)).toHaveValue(
+      'End of long record',
+    );
     await expect(logEntries.filter({ hasText: 'REASONING' })).toHaveCount(1);
 
     await page.getByTitle('Clear search').click();

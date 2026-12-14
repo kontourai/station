@@ -78,6 +78,13 @@ confirmed answer. A same-key retry returns the same conversation with
 leaf to the returned conversation. Both Stations advertise the
 `conversationStationHandoff` capability; hosted deployments withdraw it.
 
+The sender checks the public handshake without sending the peer credential.
+A **409** with `conversation_handoff_predecessor_busy` means the source has
+unsettled work or changed during the destination check. Wait for the turn to
+finish, then retry with the same key. This refusal cannot resolve a previous
+unconfirmed import. The destination starts a new Session on the next turn.
+No running provider process, files or credentials move.
+
 ## Session Goals
 
 While the default-off **Session goals** Feature Preview is enabled,
@@ -1416,9 +1423,26 @@ Account-bound Devices cannot settle `/room/batches` or reach room attachments,
 memory, review or agent-request leaves in this slice; the discovery response
 does not advertise document writing for them. Member-started agent turns are
 not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation, not authorization. These are personal runtime routes;
+member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. These are personal runtime routes;
 local route and fixture-render evidence does not establish hosted or real
 two-person/device acceptance.
+
+### Shared Task updates
+
+`GET /api/projects/:slug/shared-work/:taskId/history?share=<publication-id>`
+with `Accept: text/event-stream` watches a single publication. Station checks
+current Project access and the exact published Task before releasing each
+frame. The stream sends `changed` for human discussion and `document-changed`
+for a saved Brief, including one of each when the stream opens. Both carry
+only `{}`. Use the same publication ID to read `history` or `document` again.
+An edit plan, a duplicate submission or a cursor movement triggers no Brief
+update. Refresh manually on older hosts.
+
+After withdrawing a publication, the host closes its open streams without
+waiting for a heartbeat. No final content or reason is sent. On disconnect,
+read again against that publication before treating it as current. Network
+loss can also end a stream.
 
 ## Task room attachments
 
@@ -1740,6 +1764,18 @@ and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
 and retry the same message intent. The next writer continues the existing
 sequence. Clients supply no writer identity.
 
+Version 4 adds durable Project-wide writer fences. The optional
+[personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+requires separate operator enrollment on both Stations and Station Fleet.
+`GET /api/home-authority/project-rooms/status` returns the operator's local
+`slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
+null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+protocol. Clients continue using the normal room routes. An unconfirmed send
+can have committed on the source. Check status before retrying it and never
+repost it as a new message on another Station without checking history.
+The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+has separate approvals and never grants a writer.
+
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
 host execution permission and the selected Project execution root. Membership
@@ -1851,6 +1887,18 @@ answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
   waiting, and the newest 20 cards, each with its message id and rows.
   Card refusals give a recovery step. Detailed Task diagnostics stay in the
   private coordinator journal.
+- `POST …/room/coordinator/proposals` (execute) takes the room guards and
+  `{ requestKey, messageId, title, prompt }` when the view advertises
+  `answerProposals: true`. Set `requestKey` to the original Agent request’s
+  `requestId` and reuse it on retry. The host checks that the request
+  published this message and uses the same key for automatic and reviewed
+  cards. Only the person who asked can propose from their
+  published answer. Station derives the Agent from that answer. The trimmed
+  title is one line of 1–120 characters and the trimmed prompt is 1–4,000.
+  This returns the updated view. The card always waits for Start. Retrying
+  the same input returns the existing card while it remains in the view.
+  A conflicting or older card outside the view returns 409. No private
+  transcript or attachments are copied.
 - `POST …/room/coordinator/proposals/:proposalId/start` (execute), body the
   room guards plus optional `rowIds` (absent is **Start all**), moves the
   card's proposed rows to waiting as the caller, starts as many as the
@@ -1876,6 +1924,17 @@ while the starter may still start work in the same Project incarnation.
 The Task entry point owns access to the Task's actual answer and failure details.
 Earlier preview result text that differs from the link-only message stays in
 the private coordinator journal and is withheld from replay into Room history.
+
+## Review a Task audience before publishing
+
+`PUT /api/projects/:slug/shared-work/:taskId` accepts an optional `review`
+alongside the existing `project` and `task` identities. The operator must also
+be able to read Project administration for this form. Send the displayed
+`title`, `actorId`, active `viewers` (ID and revision, sorted by ID) and sorted
+`pendingInvitationIds` using the [SDK helper](sdk.md). The host refuses a stale
+review with the same 404 as an unavailable target. Review again before retrying.
+This adds no guest authority and leaves the original publication and revocation
+forms available. See [what gets shared](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Task deliverables and linked work chats
 
@@ -4120,6 +4179,14 @@ call [ConnectionService](../../src-server/services/connections/connection-servic
 Providers configure inference. Agent App connections identify
 engines that run Agent loops. A connection ID and its `config.engineId` are
 separate identities.
+
+For legacy provider clients, `POST /api/providers` requires an explicit
+`capabilities` array when creating an Ollama connection. Send `["llm"]` for
+a language model connection. An omitted array returns HTTP 400 with
+`persisted: false`. An explicit empty array saves a provider without model
+capability. For an existing record, an Agent bound to that provider reports
+whether the provider is turned off, has no saved capabilities, or has no
+language model capability.
 
 ### List All Connections
 
@@ -10574,9 +10641,12 @@ exercise the composed runtime and plan editing.
 
 On a personal host, the **Device lab** preview offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
-remaining minutes, queue positions and reservations. The operator can omit
-the Project to manage providers. Project access requires a current admin or
-owner. No regular share is required. The disabled route answers 404 with
+remaining minutes, queue positions and reservations. Each slot can include
+`usage.dailyMinutes` and `usage.projects` with today's requested minutes by
+current Project slug. A Project query includes only that Project's row.
+The operator can omit the Project to see all rows and manage providers.
+Project access requires a current admin or owner. No regular share is
+required. The disabled route answers 404 with
 `feature_preview_disabled`.
 
 `POST` to the same path requires `terminal:operate` and a person. The
@@ -10659,7 +10729,8 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
-| POST | `/api/projects/:slug/learning/proposals` | Propose wording from an exact canonical Task-standing or rated-response source. |
+| POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
+| POST | `/api/projects/:slug/learning/proposals` | Propose reviewed wording with the same source selection and its required `expectedSourceRef`. |
 | POST | `/api/projects/:slug/learning/:id/evidence` | Inspect only exact evidence references already admitted by the current owner record. |
 | POST | `/api/projects/:slug/learning/:id/intents` | Evaluate, decide, activate, observe effect, retire or supersede at an expected owner revision. |
 | GET | `/api/analytics/reviewed-tariffs` | Read the private reviewed tariff configuration and revision. |
@@ -10674,6 +10745,10 @@ none of them and withdraws the flag.
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner
 access. Intent JSON cannot supply actor, Project scope or decision capability.
+Pass the full `ref` from source preparation as `expectedSourceRef` on proposals.
+This preview now rejects older Task proposals that omit it (400). A mismatched
+reference returns 409 `stale`. A source that can no longer be resolved in this
+Project returns 403 `restricted`. Review the current source before resubmitting.
 Source withdrawal and changed authority withhold protected content at release.
 Knowledge Kit retains the lifecycle, while tariff configuration retains approved
 source bytes rather than a Station-maintained price table. See

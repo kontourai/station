@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -15,6 +16,19 @@ import {
 } from '../../../__tests__/helpers/overflow-menu';
 import { LocalAccountsSection } from '../LocalAccountsSection';
 
+const previews = vi.hoisted(() => ({
+  data: [] as Array<{
+    id: string;
+    label: string;
+    description: string;
+    enabled: boolean;
+  }>,
+  mutate: vi.fn(),
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: previews.data }),
+  useUpdateFeaturePreviewMutation: () => ({ mutate: previews.mutate }),
+}));
 const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
   authorityKey: 'operator-one',
@@ -45,6 +59,8 @@ vi.mock('../../../components/modals/ConfirmModal', () => ({
 }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
+  previews.data = [];
+  previews.mutate.mockReset();
   host.authorityKey = 'operator-one';
   setClientCredentialResolver(() => ({
     origin: host.apiBase,
@@ -220,4 +236,122 @@ test('a refused connection explains account-management access without exposing r
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Disable sign-in' })).toBeNull();
   expect(requests).toHaveBeenCalledTimes(1);
+});
+
+test('an operator can reveal setup from Accounts without enabling sign-in or sharing a Project', async () => {
+  const preview = {
+    id: 'project-sharing-setting',
+    label: 'Project sharing setting',
+    description: 'Show setup',
+    enabled: false,
+  };
+  previews.data = [preview];
+  const requests = vi.fn(async (url: string) =>
+    url.endsWith('/api/operator/accounts')
+      ? reply({ kind: 'none' })
+      : reply({
+          source: 'setting',
+          lockedBy: [],
+          active: {
+            projectSharing: false,
+            localAccounts: false,
+            externalProvider: false,
+          },
+          origins: [
+            {
+              origin: 'https://team.example.test',
+              sources: ['allowed-origin'],
+            },
+          ],
+          restart: 'supervised',
+        }),
+  );
+  vi.stubGlobal('fetch', requests);
+  const rendered = mount();
+  const setup = await screen.findByRole('button', {
+    name: 'Show setup',
+  });
+  expect(requests).toHaveBeenCalledTimes(1);
+  fireEvent.click(setup);
+  expect(previews.mutate).toHaveBeenCalledWith(
+    { id: preview.id, enabled: true },
+    expect.anything(),
+  );
+  expect(
+    screen.queryByRole('switch', {
+      name: 'Project sharing with local accounts',
+    }),
+  ).toBeNull();
+  previews.data = [{ ...preview, enabled: true }];
+  rendered.rerender(
+    <QueryClientProvider client={clients[0]!}>
+      <LocalAccountsSection />
+    </QueryClientProvider>,
+  );
+  const toggle = await screen.findByRole('switch', {
+    name: 'Project sharing with local accounts',
+  });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(screen.getByRole('radio', { name: /team.example.test/ })).toBeTruthy();
+  expect(screen.getByText('Unsaved')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Show setup' })).toBeNull();
+  expect(requests).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByRole('radio')).toBeNull();
+});
+
+test('the operator sees the sign-in choices advertised to members and can retry without losing account controls', async () => {
+  let ready = false;
+  const requests = vi.fn(async (url: string) => {
+    if (url.endsWith('/api/operator/accounts')) return reply(view);
+    if (!ready) return new Response(null, { status: 503 });
+    return reply({
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer: 'station:test',
+      displayName: 'Station account',
+      sessionCookies: ['station-account'],
+      login: { kind: 'username-password', signInPath: '/sign-in/username' },
+      endpoints: [
+        {
+          operation: 'passkey-sign-in',
+          methods: ['POST'],
+          path: '/passkey/sign-in',
+        },
+      ],
+      externalLogins: [
+        {
+          id: 'company',
+          displayName: 'Company ID',
+          startPath: '/oidc/company/begin',
+          available: true,
+        },
+        {
+          id: 'team',
+          displayName: 'Team ID',
+          startPath: '/oidc/team/begin',
+          available: false,
+        },
+      ],
+    });
+  });
+  vi.stubGlobal('fetch', requests);
+  mount();
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.getByRole('button', { name: 'Disable sign-in' })).toBeTruthy();
+  ready = true;
+  fireEvent.click(retry);
+  expect(await screen.findByText('Username and password')).toBeTruthy();
+  expect(screen.getByText('Passkey')).toBeTruthy();
+  expect(screen.getByText('Company ID')).toBeTruthy();
+  expect(screen.getByText('Team ID').parentElement?.textContent).toContain(
+    'Unavailable',
+  );
+  expect(
+    screen.getByText('Company ID').parentElement?.textContent,
+  ).not.toContain('Unavailable');
+  expect(
+    requests.mock.calls.filter(([url]) => url.endsWith('/api/account-auth')),
+  ).toHaveLength(2);
 });

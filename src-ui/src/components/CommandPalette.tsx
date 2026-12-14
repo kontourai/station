@@ -30,6 +30,7 @@ import { boardPath } from '../app-shell/board-route';
 import { showChatPageOrDock } from '../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
+import { skillDetailPath } from '../app-shell/skill-routes';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -1138,7 +1139,7 @@ export function CommandPalette() {
         label: name,
         group: 'Skills',
         keywords: ['skill', 'guidance'],
-        run: () => navigate(`/skills/${encodeURIComponent(name)}`),
+        run: () => navigate(skillDetailPath(name)),
       });
     }
 

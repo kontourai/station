@@ -310,12 +310,14 @@ describe('first-paint approval on the queued source', () => {
   async function check({
     reviews,
     events = labelHistory,
+    prHead,
     queuedSource = current,
     queuedCandidate = queue,
     status = 200,
   }: {
     reviews: (typeof approved)[];
     events?: unknown[];
+    prHead?: string;
     queuedSource?: string;
     queuedCandidate?: string;
     status?: number;
@@ -323,15 +325,19 @@ describe('first-paint approval on the queued source', () => {
     const eventFile = join(scratch('first-paint-approval-'), 'event.json');
     writeFileSync(
       eventFile,
-      JSON.stringify({
-        action: 'checks_requested',
-        merge_group: {
-          head_ref: `refs/heads/gh-readonly-queue/main/pr-42-${base}`,
-          base_ref: 'refs/heads/main',
-          base_sha: base,
-          head_sha: queue,
-        },
-      }),
+      JSON.stringify(
+        prHead
+          ? { pull_request: { number: 42, head: { sha: prHead } } }
+          : {
+              action: 'checks_requested',
+              merge_group: {
+                head_ref: `refs/heads/gh-readonly-queue/main/pr-42-${base}`,
+                base_ref: 'refs/heads/main',
+                base_sha: base,
+                head_sha: queue,
+              },
+            },
+      ),
     );
     const repository = 'fixture/station';
     const routes = new Map<string, unknown>([
@@ -377,7 +383,7 @@ describe('first-paint approval on the queued source', () => {
     });
     return readFirstPaintApproval(
       {
-        GITHUB_EVENT_NAME: 'merge_group',
+        GITHUB_EVENT_NAME: prHead ? 'pull_request_target' : 'merge_group',
         GITHUB_EVENT_PATH: eventFile,
         GITHUB_SHA: queue,
         GITHUB_REPOSITORY: repository,
@@ -392,6 +398,23 @@ describe('first-paint approval on the queued source', () => {
       },
     );
   }
+
+  it('admits intentional PR growth only for a live maintainer label and review on the event head', async () => {
+    const request = {
+      prHead: current,
+      reviews: [approved],
+      queuedCandidate: previous,
+    };
+    expect(await check(request)).toBe(true);
+    expect(await check({ ...request, prHead: previous })).toBe(false);
+    expect(await check({ ...request, events: [] })).toBe(false);
+    expect(
+      await check({
+        ...request,
+        reviews: [{ ...approved, commit_id: previous }],
+      }),
+    ).toBe(false);
+  });
 
   it('rejects a push after the label and approval even without a push event', async () => {
     await expect(

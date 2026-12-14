@@ -1,5 +1,11 @@
 import { readBoundedRequestBody as readBoundedHttpBody } from '../../security/bounded-request-body.js';
 import type { PeerCredential } from '../peers/peer-credential-store.js';
+import {
+  REPLICA_HTTP_BYTES,
+  type ReplicaAction,
+  type ReplicaIntent,
+  replicaDigest,
+} from './project-task-room-replica.js';
 
 type Peer = Readonly<PeerCredential & { credential: string }>;
 
@@ -48,10 +54,50 @@ export function readHomeTransferRoomSeal(
   );
 }
 
+export function replicaOriginAllowed(apiBase: string) {
+  const origin = new URL(apiBase);
+  return (
+    origin.protocol === 'https:' ||
+    (origin.protocol === 'http:' &&
+      ['127.0.0.1', '[::1]', 'localhost'].includes(origin.hostname))
+  );
+}
+
+export function transferHomeRoomReplica(
+  peer: Peer,
+  input: Readonly<
+    ReplicaIntent & {
+      taskId: string;
+      channelId: string;
+      nonce: string;
+      replica: ReplicaAction;
+    }
+  >,
+  fetcher: typeof fetch = fetch,
+): Promise<unknown> {
+  const { taskId, replica, ...fields } = input;
+  return requestRoomObservation(
+    peer,
+    taskId,
+    `replica-${replica.action}`,
+    replica.action === 'import'
+      ? {
+          ...fields,
+          packet: replica.packet,
+          digest: replicaDigest(replica.packet),
+        }
+      : replica.action === 'export'
+        ? { ...fields, scopeDigest: replica.scopeDigest }
+        : fields,
+    replica.action === 'export' ? REPLICA_HTTP_BYTES : 8192,
+    fetcher,
+  );
+}
+type ReplicaLeaf = `replica-${ReplicaAction['action']}`;
 async function requestRoomObservation(
   peer: Peer,
   taskId: string,
-  leaf: 'identity' | 'seal-observation',
+  leaf: 'identity' | 'seal-observation' | ReplicaLeaf,
   input: Record<string, string>,
   maximumBytes: number,
   fetcher: typeof fetch,
@@ -59,6 +105,7 @@ async function requestRoomObservation(
   const origin = new URL(peer.apiBase);
   if (
     !['http:', 'https:'].includes(origin.protocol) ||
+    (leaf.startsWith('replica-') && !replicaOriginAllowed(peer.apiBase)) ||
     origin.username ||
     origin.password ||
     origin.pathname !== '/' ||

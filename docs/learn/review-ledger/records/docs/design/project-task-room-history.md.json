@@ -30,7 +30,17 @@
 
     "src-server/domain/migrations/023-project-task-room-attachments.ts",
 
-    "src-server/domain/migrations/028-project-task-room-members.ts"
+    "src-server/domain/migrations/028-project-task-room-members.ts",
+
+    "src-server/routes/projects/project-shared-tasks.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-room-shared-pagination.test.ts",
+
+    "src-ui/src/components/conversation/SharedTaskHistoryList.tsx",
+
+    "src-ui/src/components/conversation/__tests__/SharedTaskHistoryList.test.tsx"
   ],
 
   "checks": [

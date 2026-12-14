@@ -1,0 +1,40 @@
+.task-sharing,
+.task-sharing__member-link,
+.task-sharing__scope {
+  display: grid;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+}
+.task-sharing__scope {
+  gap: var(--k-space-1);
+  padding: var(--k-space-3);
+  border-radius: var(--st-radius-card);
+  background: var(--st-sunken);
+}
+.task-sharing p {
+  margin: 0;
+  font-size: var(--k-text-sm);
+  line-height: 1.5;
+  color: var(--k-text-muted);
+}
+.task-sharing .button,
+.task-sharing summary,
+.task-sharing input {
+  min-height: 44px;
+}
+.task-sharing summary {
+  cursor: pointer;
+  line-height: 44px;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+}
+.task-sharing__member-link {
+  gap: var(--k-space-1);
+}
+.task-sharing__member-link input {
+  width: 100%;
+}
+.task-sharing__removal {
+  padding-block-start: var(--k-space-4);
+  border-block-start: 1px solid var(--k-line);
+}

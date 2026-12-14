@@ -1,0 +1,7 @@
+{
+  "revision": "fac19fa648de67aa348da91eb06337cedfaaf963",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed Chat settings and file rename centered placement, the pane-host sheet, shared confirmation error recovery with retry/cancel and focus return, and the 10-to-4 modal-family count. Traced the file tree and pane-host call sites and their rejected-import tests. Component evidence covers browser layout separately from native journeys.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-surfaces.json"]}
+  ]
+}

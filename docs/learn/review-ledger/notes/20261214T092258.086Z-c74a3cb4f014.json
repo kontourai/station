@@ -1,0 +1,11 @@
+{
+  "revision": "9b9dbbf5130d39bd0338996a6c2d0ae97f88db6e",
+
+  "notes": [
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the shared context, workspace provider and question eligibility hook against the recorded stage. The provider still limits guidance to the available local thread with canonical delivery. The request checks the turn, field kinds, privacy and count. The ordinary card owns drafts and the final answer in every presentation.","inputs":["docs/reference/skill-experiences.md","src-ui/src/components/chat/InputRequestRequest.tsx","src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx","src-ui/src/components/skill-experiences/SkillQuestionContext.ts","src-ui/src/components/chat/ChatInteractionContexts.ts","src-ui/src/components/skill-experiences/useGuidedQuestion.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the transcript and batch boundaries with the toggling test. The first interactive block now loads on demand. Once mounted it keeps the same DOM node while adjacent tool details open and close. Approvals and running rows still render through the existing batch boundary.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ToolCallBatch.test.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the updated block dispatch and mounted form tests. The transcript now loads the existing UIBlock renderer on demand with a loading state and retry. Streaming settlement, remount, draft isolation and submission recovery still use the same instance keys and canonical form store.","inputs":["docs/design/ai-ui-bridge-expansion.md"]}
+  ]
+}

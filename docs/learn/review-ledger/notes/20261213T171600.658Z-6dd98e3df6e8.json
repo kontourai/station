@@ -1,0 +1,7 @@
+{
+  "revision": "d14b8d569bec4929df840194d3e42709e31e4406",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked that the tool-server journey requires a nonempty check timestamp and compares it with the rendered detail. The product spec still owns this claim.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/monitoring.spec.ts","tests/plugin-update.spec.ts","tests/schedule.spec.ts","tests/task-review.spec.ts","tests/settings.spec.ts"]}
+  ]
+}

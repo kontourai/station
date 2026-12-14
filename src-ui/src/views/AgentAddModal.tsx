@@ -44,61 +44,58 @@ export function AgentAddModal({
       closeLabel="Close add items"
       onClose={onClose}
       size="lg"
+      panelClassName="agent-skill-picker"
       footer={
         <Button variant="primary" onClick={onClose}>
           Done
         </Button>
       }
     >
-      <div className="editor-add-modal__body">
-        <input
-          type="text"
-          className="editor-input editor-add-modal__search"
-          placeholder={`Search ${noun.toLowerCase()}…`}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {isLoading && (
-          <SkeletonList count={4} label={`Loading ${noun.toLowerCase()}`} />
-        )}
-        {type === 'skills' &&
-          availableSkills
-            .filter(
-              (s: any) =>
-                !q ||
-                s.name.toLowerCase().includes(q) ||
-                s.description?.toLowerCase().includes(q),
-            )
-            .map((skill: any) => {
-              const enabled = form.skills.includes(skill.name);
-              return (
-                <button
-                  type="button"
-                  key={skill.name}
-                  className={`editor__tool-item${enabled ? ' editor__tool-item--active' : ''}`}
-                  aria-pressed={enabled}
-                  onClick={() => {
-                    setForm((f: any) => ({
-                      ...f,
-                      skills: enabled
-                        ? f.skills.filter((s: string) => s !== skill.name)
-                        : [...f.skills, skill.name],
-                    }));
-                  }}
-                >
-                  <CheckboxGlyph checked={enabled} />
-                  <div className="editor__tool-info">
-                    <div className="editor__tool-name">{skill.name}</div>
-                    {skill.description && (
-                      <div className="editor__tool-desc">
-                        {skill.description}
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-      </div>
+      <input
+        type="text"
+        className="editor-input"
+        placeholder={`Search ${noun.toLowerCase()}…`}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {isLoading && (
+        <SkeletonList count={4} label={`Loading ${noun.toLowerCase()}`} />
+      )}
+      {type === 'skills' &&
+        availableSkills
+          .filter(
+            (s: any) =>
+              !q ||
+              s.name.toLowerCase().includes(q) ||
+              s.description?.toLowerCase().includes(q),
+          )
+          .map((skill: any) => {
+            const enabled = form.skills.includes(skill.name);
+            return (
+              <button
+                type="button"
+                key={skill.name}
+                className={`editor__tool-item${enabled ? ' editor__tool-item--active' : ''}`}
+                aria-pressed={enabled}
+                onClick={() => {
+                  setForm((f: any) => ({
+                    ...f,
+                    skills: enabled
+                      ? f.skills.filter((s: string) => s !== skill.name)
+                      : [...f.skills, skill.name],
+                  }));
+                }}
+              >
+                <CheckboxGlyph checked={enabled} />
+                <div className="editor__tool-info">
+                  <div className="editor__tool-name">{skill.name}</div>
+                  {skill.description && (
+                    <div className="editor__tool-desc">{skill.description}</div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
     </Dialog>
   );
 }

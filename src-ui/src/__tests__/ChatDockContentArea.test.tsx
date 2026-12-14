@@ -53,24 +53,10 @@ describe('ChatDockContentArea', () => {
     expect(onNewChat).toHaveBeenCalledOnce();
   });
 
-  test('says there are no Agents when none exist', () => {
-    renderContentArea(vi.fn(), vi.fn(), false, null, true);
-    expect(screen.getByText('No Agents yet')).toBeTruthy();
-    expect(screen.getByText('Create an Agent to start a chat.')).toBeTruthy();
+  test('leaves an idle pane to the shared draft without a second start action', () => {
+    renderContentArea(vi.fn(), vi.fn(), false);
     expect(screen.queryByText('No chat open')).toBeNull();
-  });
-
-  test('starts a chat through the empty dock action', () => {
-    const onNewChat = vi.fn();
-    renderContentArea(vi.fn(), onNewChat, false);
-
-    expect(screen.getByText('No chat open')).toBeTruthy();
-    // The one New chat action, not a second "Start a chat" wording.
-    expect(screen.queryByText('Start a chat')).toBeNull();
-    const action = screen.getByRole('button', { name: 'New chat' });
-    expect(action.className).toContain('new-chat-action');
-    fireEvent.click(action);
-    expect(onNewChat).toHaveBeenCalledExactlyOnceWith();
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
   test('closes by pointer through a named non-tabbable semantic control', async () => {
@@ -146,7 +132,7 @@ describe('ChatDockContentArea', () => {
       'conversation-history',
     );
     expect(failure.textContent).toContain("Couldn't load History.");
-    expect(screen.getByText('No chat open')).toBeTruthy();
+    expect(screen.queryByText('No chat open')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close history' }));
     expect(onCloseHistory).toHaveBeenCalledOnce();
 
@@ -162,12 +148,10 @@ function renderContentArea(
   onNewChat = vi.fn(),
   isHistoryOpen = true,
   activeSession: ChatSession | null = null,
-  noAgentReady = false,
 ) {
   return render(
     <ChatDockContentArea
       activeSession={activeSession}
-      noAgentReady={noAgentReady}
       activeOrchestrationSession={null}
       activeOrchestrationSessionRead="present"
       onRetryOrchestrationSessions={() => {}}

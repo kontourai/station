@@ -648,6 +648,13 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
+
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
 
@@ -1247,6 +1254,14 @@ route answers `feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 
+When the view has `answerProposals: true`, use
+`proposeProjectRoomAnswer(scope, slug, guard, input)` or
+`useProposeProjectRoomAnswer(scope, slug, guard)`. Pass the published
+`requestId`, its `messageId` and the reviewed `title` and `prompt`. The SDK
+sends that same `requestId` as the HTTP `requestKey` on every attempt.
+It checks that the returned card matches the message and text before updating
+the Project's coordinator query. Saving never sends a Start request.
+
 ### Task room agent requests
 
 `@kontourai/station-sdk/client` exports `fetchTaskRoomAgentRequests`,
@@ -1305,10 +1320,17 @@ omitting config still use the ambient API base; other room read/edit hooks
 retain their existing contracts. An old receiver that rejects the additive
 message field cannot silently accept it for a different Task.
 
-While the recipient reads Chat, `watchProjectSharedTaskHistory` requests an
-event stream from the selected publication’s history endpoint. A change frame
-contains only `{}`. The client re-reads the authorized human history for text.
-Older hosts can still serve the ordinary history read and manual refresh.
+`watchProjectSharedTaskHistory` watches one publication while the recipient
+reads its Brief or Chat. Pass a history callback and, optionally,
+`options.onDocumentChanged` for saved Brief edits. The host sends an initial
+notification for each on connection and reconnection, then coalesces changes
+to each independently. Each notification carries only `{}`. Read the relevant
+projection again with the same `expectedShareId`. Close the watch on exit or
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
+See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`
 accepts `expectedMember: { principalId, shareId }` alongside
@@ -2107,9 +2129,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`
@@ -3851,6 +3873,16 @@ rotated share, or changed request authority refuses the command. Refresh after
 any refusal instead of retrying stale review data. Older operator integrations
 may still issue the original bodyless PUT; UI management uses the review-bound
 form.
+
+To review the audience before publishing, read `getProjectAccess` under the
+same authority and verify its full Project scope. Show the active viewers,
+pending invitation count and Task title. Pass `review: projectTaskShareReview(title, access)`
+from `@kontourai/station-contracts/project-shared-task` alongside the Project
+and Task identities to `shareProjectTask`. The host checks the actor, title,
+active viewer IDs and revisions and pending invitation IDs before writing.
+This requires member administration access as well as operator authority.
+An older host can refuse this form. Never retry by dropping the review.
+The share still follows future Project membership and Task updates.
 
 `@kontourai/station-sdk/relay-management` exposes
 `getRelayManagementCapabilities`, `getRelayManagement`, `approveRelaySetup`,
@@ -8117,8 +8149,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 

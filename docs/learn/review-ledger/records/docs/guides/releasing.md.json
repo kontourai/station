@@ -82,7 +82,13 @@
 
     "scripts/__tests__/promotion-full-regression-workflow.test.ts",
 
-    "scripts/__tests__/native-release-promotion.test.ts"
+    "scripts/__tests__/native-release-promotion.test.ts",
+
+    ".github/workflows/nightly-native-cohort.yml",
+
+    "scripts/nightly-ledger-window.mjs",
+
+    "scripts/__tests__/nightly-ledger-window.test.ts"
   ],
 
   "checks": [

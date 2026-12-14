@@ -448,7 +448,6 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       'fast-checks',
       'diff',
       'merge-queue-regression',
-      'source-policy',
       'pr-title',
     ])
       expect(state.results.get(id), id).toBe('success');
@@ -456,6 +455,26 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     for (const id of ['full-regression', 'manual-completion-diagnostics'])
       expect(state.results.get(id), id).toBe('skipped');
   });
+
+  test.each([
+    ['true', '', 1],
+    ['true', 'false', 1],
+    ['true', 'true', 0],
+    ['', '', 0],
+    ['false', '', 0],
+  ] as const)(
+    'the PR aggregate enforces confirmed first paint growth (%s) with approval (%s)',
+    (regression, approval, status) => {
+      const state = simulate(jobs, sameRepositoryPr, {
+        outputs: {
+          'fast-checks-plan': { legacy: 'false' },
+          'pr-admission': { 'paint-approved': approval },
+          'ui-bundle-delta': { regression },
+        },
+      });
+      expect(aggregatorPartResults(jobs, state)).toBe(status);
+    },
+  );
 
   test('pushes and dispatches still run classify', () => {
     for (const event of ['push', 'workflow_dispatch'])
@@ -642,35 +661,30 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
         },
       );
       expect(state.results.get('fast-checks')).toBe(outcome);
-      expect(state.results.get('source-policy')).toBe('success');
-      const call = jobs['source-policy'] as Job & {
-        with?: Record<string, string>;
+      expect(state.results.get('source-policy')).toBe('skipped');
+      const aggregate = jobs['merge-queue-regression'] as Job & {
+        steps: Array<Record<string, unknown>>;
       };
-      expect(call.uses).toBe(
-        './.github/workflows/source-verification-policy.yml',
-      );
-      const queueHead = 'd'.repeat(40);
-      const github: Record<string, unknown> = {
-        sha: queueHead,
-        event: {
-          merge_group: { head_sha: queueHead, base_sha: 'e'.repeat(40) },
-        },
-      };
-      expect(
-        evaluate(
-          String(call.with?.source_sha)
-            .replace(/^\$\{\{\s*/, '')
-            .replace(/\s*\}\}$/, ''),
-          ([head, ...rest]) => {
-            if (head !== 'github') throw new Error(`unmodelled ${head}`);
-            let value: unknown = github;
-            for (const key of rest)
-              value = (value as Record<string, unknown>)?.[key];
-            return value;
+      expect(aggregate.steps.slice(1)).toMatchObject([
+        {
+          if: `\${{ !cancelled() }}`,
+          with: {
+            ref: `\${{ github.event.merge_group.base_sha }}`,
+            'persist-credentials': false,
           },
-          {},
-        ),
-      ).toBe(queueHead);
+        },
+        {
+          id: 'runtime',
+          if: `\${{ !cancelled() && steps.policy.outcome == 'success' }}`,
+        },
+        {
+          if: `\${{ !cancelled() && steps.runtime.outcome == 'success' }}`,
+          env: { SOURCE_SHA: `\${{ github.event.merge_group.head_sha }}` },
+          run: expect.stringMatching(
+            /^node scripts\/source-verification-policy\.mjs/,
+          ),
+        },
+      ]);
     },
   );
 
@@ -2345,7 +2359,7 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
    * then; delete this case once ci.yml's admission changes for another
    * reason, since it pins that revision rather than a lasting rule.
    */
-  test('switch unset: every event plans the same jobs as the pre-switch ci.yml', () => {
+  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher', () => {
     const baseline = spawnSync(
       'git',
       ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
@@ -2381,7 +2395,13 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
         Object.fromEntries(
           Object.keys(before).map((id) => [id, state.results.get(id)]),
         );
-      expect(pick(now), name).toEqual(pick(then));
+      const expected = pick(then);
+      if (context.event === 'merge_group') {
+        // The regression job now publishes source status on the same runner.
+        expect(expected['source-policy']).toBe('success');
+        expected['source-policy'] = 'skipped';
+      }
+      expect(pick(now), name).toEqual(expected);
       expect(now.shards.get('fast-checks-shard'), name).toEqual(
         then.shards.get('fast-checks-shard'),
       );

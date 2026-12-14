@@ -1941,6 +1941,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     // folds to its toolbar rather than reopening the same draft. A draft
     // someone asked for returns to the dock as it was (its text kept).
     if (restingDraft.current) {
+      // A full-screen layout has no toolbar to fold to. Keep its draft,
+      // including unsent text, without changing the ambient dock.
+      if (isFullscreenPlacement) return;
       restingDraft.current = false;
       restingSuppressed.current = true;
       dockBeforeDraft.current = null;
@@ -1964,6 +1967,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     closeNewChatDraft();
   }, [
     closeNewChatDraft,
+    isFullscreenPlacement,
     setDockState,
     collapseMaximizedDock,
     lastDockMaximized,
@@ -4083,14 +4087,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // chat the URL names, a session it names (opening the draft clears the
   // reader that session is about to take), one opening, a child reader, the
   // phone inbox, or a recovery prompt each keep the pane.
-  // Agents exist to start one with; with none the card says so instead.
-  const hasAgents = agentsLoaded && agents.length > 0;
-  // The desktop dock only: a phone shows the Chats list or a full-height
-  // draft someone asked for, and a full-screen layout keeps its own card.
+  // Only the visible pane owns a resting draft. A hidden Coding tab
+  // must not claim a draft or take focus from the selected pane.
   const paneHasNoChat =
-    !isMobile &&
-    !isFullscreenPlacement &&
-    isDockOpen &&
+    (isFullscreenPlacement ? fullscreenOnScreen : isDockOpen) &&
+    !coveringStaleChat &&
     showChatContent &&
     !isCollapsedDragPreview &&
     !showNewChatModal &&
@@ -4101,8 +4102,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !readerIntentPending &&
     !mobileInboxShown &&
     !isChildReaderOpen &&
-    !isHistoryOpen &&
-    hasAgents;
+    !isHistoryOpen;
   // Any other way the draft closes (it started, or a chat opened over it)
   // ends its resting role; a later empty pane opens a fresh one. Declared
   // before the effect below, which marks the next one as resting.
@@ -4133,10 +4133,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     }
     if (!paneHasNoChat) return;
+    // Escape from the phone list or closing History can uncover a reader
+    // with no destination. Keep Chats and its New chat action available.
+    if (isMobile) {
+      setMobileInboxOpen(true);
+      return;
+    }
     restingDraft.current = true;
     inboxDraftReturnFocus.current = null;
     setShowNewChatModal(true);
-  }, [paneHasNoChat, isPaneOpen, setShowNewChatModal]);
+  }, [
+    paneHasNoChat,
+    isPaneOpen,
+    isMobile,
+    setMobileInboxOpen,
+    setShowNewChatModal,
+  ]);
 
   useEffect(() => {
     const openProjectChats = (event: Event) => {
@@ -7158,8 +7170,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onLeave: closeNewChatDraft,
                                   canFocusDraft,
                                   returnFocusOverride: inboxDraftReturnFocus,
+                                  holdBackEntry: !(
+                                    isFullscreenPlacement &&
+                                    restingDraft.current
+                                  ),
                                   historyActive:
                                     workspaceShown &&
+                                    (!isFullscreenPlacement ||
+                                      fullscreenOnScreen) &&
                                     !mobileInboxShown &&
                                     (!inChatsRoute || Boolean(chatsRouteId)),
                                   onReturnFromSetup: revealDockForDraft,
@@ -7274,9 +7292,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 inert={showNewChatModal || coveringStaleChat}
                               >
                                 <ChatDockContentArea
-                                  noAgentReady={
-                                    agentsLoaded && agents.length === 0
-                                  }
                                   connection={conversationConnection}
                                   onLatestForkSource={
                                     chatWorkspace ? setLatestFork : undefined

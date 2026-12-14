@@ -54,6 +54,7 @@ interface Slot {
   queue: { project: string; until: number }[];
   day: string;
   spent: number;
+  requested?: Array<{ project: string; minutes: number }>;
   lease?: Allocation;
   gateway: string;
 }
@@ -195,7 +196,18 @@ export class DeviceLab {
     }
     return shares;
   }
-  view(actor: LabActor, projects: string[]): DeviceLabView {
+  view(
+    actor: LabActor,
+    projects: Array<{ id: string; slug: string }>,
+  ): DeviceLabView {
+    const today = day();
+    const visibleSlugs = new Map(
+      projects
+        .filter(({ id }) =>
+          actor.project ? id === actor.project : actor.operator,
+        )
+        .map(({ id, slug }) => [id, slug]),
+    );
     const slots: DeviceLabView['slots'] = [];
     for (const slot of this.slots.values()) {
       const granted =
@@ -220,7 +232,17 @@ export class DeviceLab {
           slot.account.provider !== 'local' &&
           lease?.state === 'blocked',
         remainingMinutes:
-          account.dailyMinutes - (slot.day === day() ? slot.spent : 0),
+          account.dailyMinutes - (slot.day === today ? slot.spent : 0),
+        usage: {
+          dailyMinutes: account.dailyMinutes,
+          projects:
+            slot.day !== today
+              ? []
+              : (slot.requested ?? []).flatMap(({ project, minutes }) => {
+                  const slug = visibleSlugs.get(project);
+                  return slug ? [{ slug, minutes }] : [];
+                }),
+        },
         state: lease?.state ?? 'available',
         waiting: slot.queue.length,
         position: slot.queue.findIndex((q) => q.project === actor.project) + 1,
@@ -240,7 +262,7 @@ export class DeviceLab {
     }
     return {
       operator: actor.operator,
-      projects: actor.operator ? projects : [],
+      projects: actor.operator ? projects.map(({ slug }) => slug) : [],
       enabled: [...this.policy.enabled],
       slots,
     };
@@ -470,8 +492,10 @@ export class DeviceLab {
         slot.account.provider === 'local' || command.confirmCharge,
         'confirm',
       );
-      if (slot.day !== day()) {
-        slot.day = day();
+      const today = day();
+      if (slot.day !== today) {
+        slot.day = today;
+        slot.requested = [];
         slot.spent = 0;
       }
       requireLab(
@@ -479,6 +503,10 @@ export class DeviceLab {
         'limit',
       );
       slot.spent += command.minutes;
+      slot.requested ??= [];
+      const row = slot.requested.find((entry) => entry.project === project);
+      if (row) row.minutes += command.minutes;
+      else slot.requested.push({ project, minutes: command.minutes });
       if (position === 0) slot.queue.shift();
       const lease: Allocation = {
         id: randomUUID(),

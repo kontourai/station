@@ -220,8 +220,9 @@ export const PAIRING_SCOPE_CONSENT_DECIDE = 'consent:decide' as const;
  * pairing/device access. It is deliberately absent from
  * {@link DEFAULT_GRANT_PAIRING_SCOPE}; it must be granted explicitly. The dedicated
  * `home-transfer` preset supplies exactly this permission. The current runtime
- * exposes identity/checkpoint observations and authorized metadata-decision
- * participation. It still grants no execution, target activation, or home move.
+ * exposes identity and checkpoint observations and transfer decisions.
+ * Room replication additionally requires explicit operator authorization.
+ * This scope alone cannot activate a target, move a home or start execution.
  */
 export const PAIRING_SCOPE_HOME_TRANSFER = 'home:transfer' as const;
 /**

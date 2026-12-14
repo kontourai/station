@@ -70,7 +70,6 @@ import {
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
-import { StationExtensionsAccess } from './registry/StationExtensionsAccess';
 
 type ConnectionModalMode =
   | 'list'
@@ -80,6 +79,11 @@ type ConnectionModalMode =
   | 'request-access'
   | 'devices'
   | 'pair-host';
+
+const loadStationExtensionsAccess = () =>
+  import('./registry/StationExtensionsAccess').then((module) => ({
+    default: module.StationExtensionsAccess,
+  }));
 
 const loadNativeRelayRouteProfiles = () =>
   import('../views/connections-hub/RelayRouteProfiles').then((module) => ({
@@ -548,7 +552,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
-    if (!pendingApprovalMessage) {
+    if (!pendingApprovalMessage || !effectivePendingExchange) {
       bannerStore.dismiss(PAIRING_APPROVAL_BANNER_ID);
       return;
     }
@@ -560,28 +564,24 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       message: pendingApprovalMessage,
       actions: [
         {
-          label: effectivePendingExchange?.exchangeAttempt
+          label: effectivePendingExchange.exchangeAttempt
             ? 'Connect again'
             : 'Cancel request',
           variant: 'secondary',
           onClick: () => {
-            if (effectivePendingExchange?.exchangeAttempt) {
+            if (effectivePendingExchange.exchangeAttempt) {
               setConnectionModalMode('request-access');
               setShowModal(true);
               return;
             }
             clearPendingExchange(
-              effectivePendingExchange?.endpoint ??
-                activeConnection?.url ??
-                apiBase,
-              pendingApproval?.requestKind ??
-                effectivePendingExchange?.requestKind ??
-                'direct',
+              effectivePendingExchange.endpoint,
+              effectivePendingExchange.requestKind,
+              undefined,
+              effectivePendingExchange.requestId,
             );
             setPendingExchange(null);
-            setIgnoredPendingRequestId(
-              effectivePendingExchange?.requestId ?? null,
-            );
+            setIgnoredPendingRequestId(effectivePendingExchange.requestId);
             setWaitingForTransport(false);
           },
         },
@@ -590,16 +590,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     return () => {
       bannerStore.dismiss(PAIRING_APPROVAL_BANNER_ID);
     };
-  }, [
-    activeConnection?.url,
-    apiBase,
-    pendingApproval?.requestKind,
-    pendingApprovalMessage,
-    effectivePendingExchange?.endpoint,
-    effectivePendingExchange?.requestId,
-    effectivePendingExchange?.requestKind,
-    effectivePendingExchange?.exchangeAttempt,
-  ]);
+  }, [pendingApprovalMessage, effectivePendingExchange]);
 
   // Credential repair remains available in Station details.
   // Plain reachability while the shell is up is ConnectionBannerSource
@@ -917,7 +908,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         }
         renderConnectionDetails={(connection) =>
           connection.id === activeConnection?.id ? (
-            <StationExtensionsAccess />
+            <LazyBoundary
+              load={loadStationExtensionsAccess}
+              componentProps={{}}
+              pending={null}
+              surface={{ id: 'station-extensions', label: 'extension access' }}
+            />
           ) : null
         }
         listFooterContent={

@@ -1,37 +1,52 @@
+import './ProjectTaskSharingControl.css';
 import type {
   ProjectSharedTaskPublication,
   ProjectSharedTaskPublicationExpectation,
+  ProjectSharedTaskSummary,
+  ProjectTaskShareExpectation,
+  ProjectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
 import {
   StationHttpError,
   StationRequestAuthorityError,
 } from '@kontourai/station-sdk/client';
 import {
+  useProjectAccess,
+  useProjectSharingEnablement,
+} from '@kontourai/station-sdk/project-access';
+import {
   getProjectSharedTaskPublication,
   shareProjectTask,
   unshareProjectTask,
 } from '@kontourai/station-sdk/project-shared-tasks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { ErrorState } from '../../components/state';
+import { CopyGlyph, PeopleGlyph } from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { AccessSection } from '../project-settings/AccessSection';
+import {
+  AccessSection,
+  SharingAddressAction,
+} from '../project-settings/AccessSection';
+import type { TaskAudienceProps } from './TaskAudienceDialog';
 
-export function ProjectTaskSharingControl({
-  slug,
-  projectId,
-  task,
-  compact = false,
-}: {
+interface SharingProps {
   slug: string;
   compact?: boolean;
   projectId?: string;
-  task: { id: string; createdAt: string };
-}) {
+  task: { id: string; createdAt: string; title: string };
+}
+
+export function ProjectTaskSharingControl(props: SharingProps) {
+  const { slug, projectId, task } = props;
   const authority = useHostRequestAuthorityScope();
   const identity = [
     authority?.apiBase ?? 'unavailable',
@@ -43,12 +58,9 @@ export function ProjectTaskSharingControl({
   ].join('\u0000');
   return (
     <ProjectTaskSharingControlInner
+      {...props}
       key={identity}
       authority={authority}
-      slug={slug}
-      projectId={projectId}
-      task={task}
-      compact={compact}
     />
   );
 }
@@ -58,16 +70,15 @@ function ProjectTaskSharingControlInner({
   slug,
   projectId,
   task,
-  compact,
-}: {
+  compact = false,
+}: SharingProps & {
   authority: ReturnType<typeof useHostRequestAuthorityScope>;
-  compact: boolean;
-  slug: string;
-  projectId?: string;
-  task: { id: string; createdAt: string };
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
+  const reviewAudience = useSurfaceVisibilityFlags().has('task-collaboration');
+  const sharingTrigger = useRef<HTMLButtonElement>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [invitingShare, setInvitingShare] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const key = [
@@ -93,11 +104,14 @@ function ProjectTaskSharingControlInner({
     },
   });
   const mutation = useMutation({
+    // A confirmation must not turn into a queued share after reconnect.
+    networkMode: 'always',
+    retry: false,
     mutationFn: async (input: {
       authority: NonNullable<typeof authority>;
       slug: string;
       queryKey: typeof key;
-      expected: ProjectSharedTaskPublicationExpectation;
+      expected: ProjectTaskShareExpectation;
       shareId?: string;
     }) =>
       input.shareId
@@ -130,6 +144,62 @@ function ProjectTaskSharingControlInner({
     query.error instanceof StationRequestAuthorityError ||
     (query.error instanceof StationHttpError &&
       [401, 403, 404].includes(query.error.status));
+  // A missing publication alone says nothing about Project access. Ask only
+  // about the caller here. Opening Share separately verifies the Project.
+  const checkSetup = Boolean(
+    compact &&
+      authority &&
+      projectId &&
+      query.error instanceof StationHttpError &&
+      query.error.status === 404,
+  );
+  const setup = useProjectSharingEnablement(slug, authority, checkSetup);
+  function surface(trigger: string, body: ReactNode) {
+    if (!compact) return body;
+    return (
+      <>
+        <Button
+          ref={sharingTrigger}
+          aria-haspopup="dialog"
+          onClick={() => setReviewing(true)}
+        >
+          {trigger}
+        </Button>
+        {reviewing && (
+          <Dialog
+            title="Task sharing"
+            closeLabel="Close Task sharing"
+            onClose={() => {
+              setReviewing(false);
+              setNotice(undefined);
+            }}
+          >
+            {body}
+          </Dialog>
+        )}
+      </>
+    );
+  }
+  if (
+    checkSetup &&
+    authority?.isCurrent() &&
+    projectId &&
+    setup.isSuccess &&
+    (setup.data.enable === 'direct' || setup.data.enable === 'operator-passkey')
+  ) {
+    return surface(
+      'Share',
+      <div className="task-sharing">
+        <AccessSection
+          slug={slug}
+          projectId={projectId}
+          onSharingEnabled={query.refetch}
+        />
+      </div>,
+    );
+  }
+  if (compact && reviewing && query.isPending)
+    return surface('Share', <SkeletonBlock label="Checking Task sharing" />);
   if (authority && projectId && query.isError && !readDenied) {
     const failure = (
       <ErrorState
@@ -146,14 +216,7 @@ function ProjectTaskSharingControlInner({
         }
       />
     );
-    return compact ? (
-      <details className="task-room-share">
-        <summary>Sharing unavailable</summary>
-        {failure}
-      </details>
-    ) : (
-      failure
-    );
+    return surface('Sharing unavailable', failure);
   }
   if (
     !authority ||
@@ -188,14 +251,14 @@ function ProjectTaskSharingControlInner({
   const capturedAuthority = authority;
   const capturedPublication = publication;
 
-  async function change() {
+  async function change(review?: ProjectTaskShareReview) {
     setNotice(undefined);
     try {
       await mutation.mutateAsync({
         authority: { ...capturedAuthority },
         slug,
         queryKey: key,
-        expected: structuredClone(expected),
+        expected: structuredClone(review ? { ...expected, review } : expected),
         ...(capturedPublication.kind === 'shared'
           ? { shareId: capturedPublication.publication.shareId }
           : {}),
@@ -205,70 +268,169 @@ function ProjectTaskSharingControlInner({
       );
     } catch (cause) {
       setNotice(
-        `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
+        review
+          ? 'Couldn’t confirm sharing. Check the Task and review the audience again before retrying.'
+          : `Sharing state changed or could not be updated. ${userFacingErrorMessage(cause)}`,
       );
     }
   }
 
   const content = (
-    <div className="project-page__task-sharing" aria-live="polite">
-      <strong>
-        {shared
-          ? 'Shared with Project viewers'
-          : 'Not shared with Project viewers'}
-      </strong>
-      <p>
-        Project members can read the brief and all past and future messages from
-        people. Check for sensitive text before sharing.
-      </p>
-      <details>
-        <summary>What stays private?</summary>
+    <div className="task-sharing" aria-live="polite">
+      <div className="task-sharing__scope">
+        <strong>
+          {shared
+            ? 'Shared with Project viewers'
+            : 'Not shared with Project viewers'}
+        </strong>
         <p>
-          Your private Sessions, tool events and attachment details stay hidden.
+          Project members can read the brief and all past and future messages
+          from people. {!shared && 'Check for sensitive text before sharing.'}
         </p>
-      </details>
+        <details>
+          <summary>What stays private?</summary>
+          <p>
+            Your private Sessions, tool events and attachment details stay
+            hidden.
+          </p>
+        </details>
+      </div>
       {publication.kind === 'shared' && (
         <>
+          {compact && (
+            <MemberLink
+              key={publication.publication.shareId}
+              publication={publication.publication}
+            />
+          )}
           <Button
             variant="primary"
-            onClick={() => setInvitingShare(publication.publication.shareId)}
+            onClick={() => {
+              setReviewing(false);
+              setInvitingShare(publication.publication.shareId);
+            }}
           >
-            Invite a teammate
+            <PeopleGlyph /> Invite a teammate
           </Button>
-          {invitingShare === publication.publication.shareId && (
-            <Dialog
-              title={publication.publication.task.title}
-              subtitle="The link opens this Task. Access covers the Project."
-              closeLabel="Close invitation"
-              onClose={() => setInvitingShare(undefined)}
-            >
-              <AccessSection
-                slug={slug}
-                projectId={publication.publication.project.localProjectId}
-                allowEnableSharing={false}
-                invitationShareId={invitingShare}
-              />
-            </Dialog>
-          )}
         </>
       )}
-      <Button
-        variant={shared ? 'secondary' : 'primary'}
-        pending={mutation.isPending}
-        onClick={() => void change()}
-      >
-        {shared ? 'Revoke sharing' : 'Share Task'}
-      </Button>
+      {shared && (
+        <p className="task-sharing__removal">
+          Revoking stops access to this Task. Project membership stays the same.
+        </p>
+      )}
+      {!shared && reviewAudience ? (
+        <ReviewTaskAudience
+          key={JSON.stringify([expected.project, task.title])}
+          authority={authority}
+          expected={expected}
+          title={task.title}
+          pending={mutation.isPending}
+          publish={change}
+        />
+      ) : (
+        <Button
+          variant={shared ? 'secondary' : 'primary'}
+          pending={mutation.isPending}
+          onClick={() => void change()}
+        >
+          {shared ? 'Revoke sharing' : 'Share Task'}
+        </Button>
+      )}
       {notice ? <p>{notice}</p> : null}
     </div>
   );
-  return compact ? (
-    <details className="task-room-share">
-      <summary>{shared ? 'Shared with Project' : 'Share · Private'}</summary>
-      {content}
-    </details>
-  ) : (
-    content
+  return (
+    <>
+      {surface(shared ? 'Shared with Project' : 'Share · Private', content)}
+      {publication.kind === 'shared' &&
+        invitingShare === publication.publication.shareId && (
+          <Dialog
+            title={publication.publication.task.title}
+            subtitle="The link opens this Task. Access covers the Project."
+            returnFocusTarget={sharingTrigger.current}
+            closeLabel="Close invitation"
+            onClose={() => setInvitingShare(undefined)}
+          >
+            <AccessSection
+              slug={slug}
+              projectId={publication.publication.project.localProjectId}
+              allowEnableSharing={false}
+              invitationShareId={invitingShare}
+            />
+          </Dialog>
+        )}
+    </>
+  );
+}
+
+// Only mounted in the open review. Personal Tasks and the closed header
+// never request an administration view just to construct a link.
+function MemberLink({
+  publication,
+}: {
+  publication: ProjectSharedTaskSummary;
+}) {
+  const authority = useHostRequestAuthorityScope();
+  const { project, shareId } = publication;
+  const { query } = useProjectAccess(project.localProjectSlug, authority);
+  const [copied, setCopied] = useState<{ href: string; ok: boolean }>();
+  if (!authority?.isCurrent() || !query.isSuccess) return null;
+  const { scope, invitationOrigin } = query.data;
+  if (
+    !invitationOrigin ||
+    !URL.canParse('/account', invitationOrigin) ||
+    scope.stationId !== project.stationId ||
+    scope.localProjectId !== project.localProjectId ||
+    scope.localProjectSlug !== project.localProjectSlug ||
+    scope.portableProjectId !== project.portableProjectId
+  )
+    return null;
+  const url = new URL('/account', invitationOrigin);
+  if (
+    url.origin !== invitationOrigin ||
+    !['http:', 'https:'].includes(url.protocol)
+  )
+    return null;
+  url.hash = new URLSearchParams({
+    project: project.localProjectId,
+    share: shareId,
+  }).toString();
+  const href = url.href;
+  const local = isLoopbackOrigin(url.origin);
+  return (
+    <div className="task-sharing__member-link">
+      <Button
+        onClick={async () => {
+          if (!authority.isCurrent()) return;
+          const ok = await copyToClipboard(href);
+          if (authority.isCurrent()) setCopied({ href, ok });
+        }}
+      >
+        <CopyGlyph />{' '}
+        {local ? 'Copy link for this computer' : 'Copy member link'}
+      </Button>
+      <p>
+        For existing members only.{' '}
+        {local
+          ? 'This address works only on this computer.'
+          : 'Grants no new access.'}
+      </p>
+      {local && <SharingAddressAction />}
+      {copied?.href === href &&
+        (copied.ok ? (
+          <p role="status">Member link copied.</p>
+        ) : (
+          <label>
+            Copy member link manually
+            <input
+              readOnly
+              value={href}
+              onFocus={(event) => event.target.select()}
+            />
+          </label>
+        ))}
+    </div>
   );
 }
 
@@ -307,4 +469,28 @@ function expectation(
         },
       }
     : { project: publication.project, task: publication.task };
+}
+
+const loadTaskAudienceDialog = () => import('./TaskAudienceDialog');
+
+function ReviewTaskAudience(props: TaskAudienceProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="primary"
+        pending={props.pending}
+        onClick={() => setOpen(true)}
+      >
+        Review audience
+      </Button>
+      {open && (
+        <LazyBoundary
+          load={loadTaskAudienceDialog}
+          componentProps={{ ...props, close: () => setOpen(false) }}
+          pending={<SkeletonBlock label="Loading audience review" />}
+        />
+      )}
+    </>
+  );
 }
