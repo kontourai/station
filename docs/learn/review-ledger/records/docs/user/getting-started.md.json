@@ -366,7 +366,15 @@
 
     "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
 
-    "tests/station-conversation-handoff.spec.ts"
+    "tests/station-conversation-handoff.spec.ts",
+
+    "src-ui/src/components/chat-dock/InboxGroupList.tsx",
+
+    "src-ui/src/components/chat-dock/TaskInboxAttention.tsx",
+
+    "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx",
+
+    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"
   ],
 
   "checks": [
