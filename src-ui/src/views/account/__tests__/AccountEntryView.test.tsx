@@ -593,7 +593,7 @@ describe('invitation entry through real account SDK requests', () => {
           expect(screen.getByText('Example Project')).toBeTruthy();
         } else {
           await screen.findByRole('button', {
-            name: 'Request access for this browser',
+            name: 'Set up browser',
           });
           expect(screen.queryByText('Example Project')).toBeNull();
         }
@@ -741,9 +741,11 @@ describe('invitation entry through real account SDK requests', () => {
         target: { value: 'a local test password' },
       });
       expect(screen.queryByLabelText('Email address')).toBeNull();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Create account and sign in' }),
-      );
+      const create = screen.getByRole('button', {
+        name: 'Create account and sign in',
+      });
+      expect(create.textContent).toBe('Create account');
+      fireEvent.click(create);
       if (fails) {
         await screen.findByRole('alert');
         expect(
@@ -821,6 +823,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect((await screen.findByRole('status')).textContent).toMatch(
       /approval|waiting/i,
     );
+    expect(screen.getByText('482 913')).toBeTruthy();
+    expect(screen.getByText(/only with the Station owner/)).toBeTruthy();
+    expect(screen.queryByText('Approve using a terminal')).toBeNull();
+    expect(screen.queryByText('Where to approve it')).toBeNull();
     expect(
       await screen.findByRole(
         'button',
@@ -841,7 +847,7 @@ describe('invitation entry through real account SDK requests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Project' }));
     expect(
       await screen.findByRole('button', {
-        name: 'Request access for this browser',
+        name: 'Set up browser',
       }),
     ).toBeTruthy();
     const request = calls.find((call) =>
@@ -875,8 +881,16 @@ describe('invitation entry through real account SDK requests', () => {
     mount({});
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Request access for this browser',
+        name: 'Set up browser',
       }),
+    );
+    await screen.findByLabelText('Browser name');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(
+      calls.some(({ path }) => path.endsWith('/pairing/access-request')),
+    ).toBe(false);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set up browser' }),
     );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Request access' }),
@@ -894,9 +908,7 @@ describe('invitation entry through real account SDK requests', () => {
     projectFailureStatus = 503;
     mount({});
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Request access for this browser' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set up browser' })).toBeNull();
   });
 
   test('keeps denied guest Device approval separate from accepted membership', async () => {
@@ -931,7 +943,7 @@ describe('invitation entry through real account SDK requests', () => {
     mount({});
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Request access for this browser',
+        name: 'Set up browser',
       }),
     );
     fireEvent.click(
