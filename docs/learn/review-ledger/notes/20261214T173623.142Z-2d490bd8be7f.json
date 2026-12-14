@@ -1,0 +1,7 @@
+{
+  "revision": "e293ce1c4d75430def0aa9056a09ab687141bab7",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the full guest spec and presence helper against the two-account run at 664a8890a9. The online Viewer sees the alias expire at the same publication after simulated network loss. Return requires fresh consent. Recorded the missing cold answer and the separate preloaded result with role and publication withdrawal.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/guest-task-presence.ts","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}
