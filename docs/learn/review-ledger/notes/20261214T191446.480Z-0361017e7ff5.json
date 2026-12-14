@@ -1,0 +1,17 @@
+{
+  "revision": "5fabd158fbe945313fdcff42812b26c2b28b1158",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Compared the font defaults with the motion tokens and reduced-motion overrides in tokens.css. The duration, easing and iteration rules are unchanged.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the white-label branding section and its theming link. The new interface and code defaults leave the accepted brand colors, contrast checks and fallback order intact.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed mobile sheet typography, field zoom protection and touch targets against the font roles. The family defaults change. The density rules, size floors and mobile layout policy still apply.","inputs":["docs/guides/responsive-ui.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the startup label and ActionControl with the default family cascade, startup-theme.js and font-preferences.ts. Interface and code choices are independent. Both Station and kit tokens now resolve to the same defaults on reset.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css","src-ui/src/lib/font-preferences.ts","src-ui/src/__tests__/text-size-fonts.browser.test.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the server, service and contract boundaries. Moving the two default font stacks into the Station stylesheet changes no server or contract interface. No inline preference is persisted on reset.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared action and theme alias guidance. ActionControl still reads the kit UI family. Existing Station aliases now follow the same roles at startup and after a reset.","inputs":["docs/patterns/frontend.md","src-ui/src/tokens.css"]}
+  ]
+}
