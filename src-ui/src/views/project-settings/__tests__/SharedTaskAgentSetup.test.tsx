@@ -239,7 +239,12 @@ test('Project Agents requires an explicit local provider and model and creates o
   expect(create()).toHaveProperty('disabled', true);
   pick('Instructions', ' Read the Brief first. ');
   const save = create();
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close shared Task agent setup' });
+  expect(close()).toBeTruthy();
   fireEvent.click(save);
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(close()).toBeNull();
   fireEvent.click(save);
   expect(await screen.findByText('Saved')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Set up' })).toBeNull();
