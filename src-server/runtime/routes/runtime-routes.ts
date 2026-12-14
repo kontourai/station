@@ -13295,6 +13295,13 @@ export function configureRuntimeRoutes(
           orchestrationService: context.orchestrationService,
           eventStore: context.orchestrationEventStore,
           settlements: projectWorktreeSettlements,
+          taskCheckoutDirectories: () =>
+            context.taskGraphService.listTasks().flatMap((task) => {
+              const path = task.workspaceBinding?.workingDirectory;
+              return !task.sessionId && path
+                ? [resolve(expandTilde(path))]
+                : [];
+            }),
           otherProjectDirectories: (projectId) =>
             context.storageAdapter
               .listProjects()

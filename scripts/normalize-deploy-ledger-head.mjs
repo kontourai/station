@@ -13,6 +13,7 @@
 import {
   DEPLOY_LEDGER_JSON_PATH,
   DEPLOY_LEDGER_MD_PATH,
+  WHATS_NEW_MD_PATH,
 } from './deploy-ledger.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -27,10 +28,22 @@ const SHA_PATTERN = /^[0-9a-f]{40}$/;
  */
 export const GENERATED_LEDGER_SUBJECT =
   /^docs\(ledger\): record (?:nightly-android|nightly-npm|nightly-desktop|stable-desktop|stable-npm) .+ from run [1-9][0-9]*$/;
-const GENERATED_LEDGER_PATHS = new Set([
+const HISTORICAL_LEDGER_PATHS = Object.freeze([
   DEPLOY_LEDGER_JSON_PATH,
   DEPLOY_LEDGER_MD_PATH,
 ]);
+const GENERATED_LEDGER_PATHS = Object.freeze([
+  ...HISTORICAL_LEDGER_PATHS,
+  WHATS_NEW_MD_PATH,
+]);
+
+function sameGeneratedPathSet(paths, expected) {
+  return (
+    paths.length === expected.length &&
+    new Set(paths).size === expected.length &&
+    paths.every((path) => expected.includes(path))
+  );
+}
 
 function assertSha(sha, name) {
   if (typeof sha !== 'string' || !SHA_PATTERN.test(sha)) {
@@ -39,9 +52,11 @@ function assertSha(sha, name) {
 }
 
 /**
- * A generated ledger commit has one direct parent and modifies precisely the
- * pair that deploy-ledger-commit.mjs stages. We refuse to peel a merge rather
- * than silently following one parent past an unrelated merged change.
+ * A generated ledger commit has one direct parent and modifies precisely one
+ * generated set: the historical ledger pair, or that pair plus the What's new
+ * page. Commit-backs already on main predate the page, and an in-flight
+ * workflow checked out before the page still writes the pair. A merge, a
+ * mixed change, or any other path stays a new candidate.
  */
 export function isGeneratedDeployLedgerCommit(commit) {
   if (
@@ -50,14 +65,13 @@ export function isGeneratedDeployLedgerCommit(commit) {
     commit.parents.length !== 1 ||
     typeof commit.subject !== 'string' ||
     !GENERATED_LEDGER_SUBJECT.test(commit.subject) ||
-    !Array.isArray(commit.changedPaths) ||
-    commit.changedPaths.length !== GENERATED_LEDGER_PATHS.size
+    !Array.isArray(commit.changedPaths)
   ) {
     return false;
   }
   return (
-    new Set(commit.changedPaths).size === GENERATED_LEDGER_PATHS.size &&
-    commit.changedPaths.every((path) => GENERATED_LEDGER_PATHS.has(path))
+    sameGeneratedPathSet(commit.changedPaths, HISTORICAL_LEDGER_PATHS) ||
+    sameGeneratedPathSet(commit.changedPaths, GENERATED_LEDGER_PATHS)
   );
 }
 
