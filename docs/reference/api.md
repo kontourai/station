@@ -10584,7 +10584,18 @@ required. The disabled route answers 404 with
 command. Only the operator can change provider policy, grant operator
 accounts or reconcile a blocked remote reservation. Returns, screen actions
 and AWS launches identify both the slot and reservation. A remote start
-requires `confirmCharge: true`. A screen read or tap returns PNG data.
+requires `confirmCharge: true`. Operator-only `physical` connections require
+`confirmPersistent: true` on grants and reservations. For cloud accounts
+`connect.storage` accepts `keyring` or `file` (the compatibility default).
+An account administrator can send `protect` with a slot ID to move an idle
+account to the OS keychain.
+`expo` uses the EAS project UUID as `app` and `auto` as `model`.
+
+A `screen` read returns a base64 PNG. A normalized `tap` returns an updated
+image for Appium or a null image for Expo and Simlock. A `stream` request
+with `slot` and `reservation` returns a no-store binary AVCC stream for
+Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
+authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
 See [provider requirements](browser-and-devices.md#device-lab-preview).
 

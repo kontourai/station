@@ -14,7 +14,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setClientCredentialResolver();
 });
-function setup() {
+function setup(active = false) {
+  const expiresAt = Date.now() + 60000;
   authorizeScope(scope);
   const writes: unknown[] = [];
   vi.stubGlobal(
@@ -27,6 +28,14 @@ function setup() {
       )
         return new Response(null, { status: 404 });
       if (init?.method === 'POST') writes.push(JSON.parse(String(init.body)));
+      if (
+        init?.method === 'POST' &&
+        JSON.parse(String(init.body)).kind === 'screen'
+      )
+        return Response.json({
+          success: true,
+          data: { image: 'iVBORw0KGgoAAA==' },
+        });
       return Response.json({
         success: true,
         data: {
@@ -46,7 +55,8 @@ function setup() {
                 dailyMinutes: 60,
                 projects: [{ slug: 'alpha', minutes: 10 }],
               },
-              state: 'available',
+              state: active ? 'active' : 'available',
+              ...(active ? { reservation: { id: 'lease-1', expiresAt } } : {}),
               waiting: 0,
               position: 0,
             },
@@ -94,6 +104,7 @@ test('a Project admin can save a separate key without operator controls or an au
       expect.objectContaining({
         kind: 'connect',
         owner: 'project',
+        storage: 'keyring',
         account: expect.objectContaining({
           secret: 'fixture',
           provider: 'browserstack',
@@ -120,4 +131,18 @@ test('Usage separates this Project from the shared allowance without starting a 
   );
   expect(screen.queryByRole('button', { name: 'Reserve' })).toBeNull();
   expect(writes).toEqual([]);
+});
+test('closing the viewer stops refresh without returning the reservation', async () => {
+  const writes = setup(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'View screen' }));
+  await screen.findByAltText('Remote device screenshot');
+  expect(writes).toEqual([
+    { kind: 'screen', slot: 'shared', reservation: 'lease-1' },
+  ]);
+  await waitFor(() => expect(writes).toHaveLength(2), { timeout: 3000 });
+  fireEvent.click(screen.getByRole('button', { name: 'Close screen' }));
+  expect(screen.queryByAltText('Remote device screenshot')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Return device' })).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  expect(writes).toHaveLength(2);
 });
