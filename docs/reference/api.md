@@ -10017,6 +10017,19 @@ saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
 
+For a Project invitation, `GET /api/system/routes?purpose=invitation`
+uses the same scope and returns `Cache-Control: no-store`. Only a current
+human operator on a Station serving built-in accounts and allowing remote
+clients can receive an additional `invitation` object. Its `defaultOrigin`
+is the configured HTTPS sign-in origin. Its `passwordOrigins` list contains
+other HTTPS origins allowed by both browser and account policy, excluding
+loopback, wildcard, consent and API listener addresses. The object is absent
+when no alternative qualifies. Match the default and Station identity, intersect
+the list with saved or reported routes, and require a fresh `same-station`
+result from `POST /api/pairing/endpoint-check` before using an alternate.
+The [invitation route](../design/station-routes.md#choosing-an-invitation-route)
+is a link choice. There is no route parameter in the Project access mutation.
+
 Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
 stays available while it is off), three pairing leaves explain and fix a
 missing HTTPS route

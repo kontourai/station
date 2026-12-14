@@ -41,6 +41,23 @@ which addresses exist, how each was found, and which one is in use.
   admission below adds temporary authority for specific alternate HTTPS origins;
   it does not replace the canonical endpoint or copy credentials.
 
+## Choosing an invitation route
+
+**Guest sign-in address** uses the same two preview switches as the Routes
+panel. The [operator invitation form](../../src-ui/src/components/people/InvitationRoutes.tsx)
+intersects saved endpoints for this Station and its current advertisements
+with the [host’s approved password origins](../../src-server/services/identity/account-sharing-origins.ts).
+The configured address remains the default. The host omits alternate
+sign-in origins from ordinary route discovery. A paired Device, a working
+connection or a successful handshake alone grants no account access.
+
+On **Create link**, the client refreshes the list and asks the host to check
+the selected alternate using the credential-free handshake. A missing check,
+changed Station or withdrawn route stops creation. The Project command carries
+the same recipient, role, scope and expiry on every route. Only the origin
+of the resulting URL changes. The invitation and optional Task destination
+remain in the fragment. See [setup and limits](../guides/deployment-authentication.md#choose-an-address-for-one-invitation).
+
 ## Model
 
 A **route** is one address a saved Station is reached on. It is an

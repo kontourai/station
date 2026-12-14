@@ -801,7 +801,7 @@ Under **Project members**, choose **Sharing setup** to open **Accounts and sign-
 Opening either shortcut leaves settings unchanged. **Show setup** enables the
 setup preview. Applying the change requires separate operator confirmation.
 
-The invitation form uses the configured HTTPS address. LAN and VPN addresses
+The invitation form starts with the configured HTTPS address. LAN and VPN addresses
 work when the recipient can reach them and trusts the certificate. With only
 a loopback or wildcard address, Station replaces link creation and member
 copying with address setup. Guest admins see a request to contact the operator.
@@ -811,6 +811,29 @@ links are available only in a browser using a shareable HTTPS address.
 The [address check](../../packages/contracts/src/station-routes.ts) uses the same
 host rules as device pairing. It does not probe the network, publish Station or
 change the server API for local development.
+
+### Choose an address for one invitation
+
+With [Station routes](../design/station-routes.md) or **Dynamic HTTPS routes**
+enabled, an operator can choose **Guest sign-in address**. From a Task, open
+**Link settings** first. For example, choose an office address for a teammate
+on the LAN or a private VPN address for someone working remotely. **Invite
+another** starts again at the default. The choice leaves the Station settings,
+your connection and existing links alone.
+
+The picker appears only when there is an eligible alternative. For built-in
+accounts, serve the Station UI at a second HTTPS origin, allow that exact
+origin in both `STATION_AUTHENTICATION_BROWSER_ORIGINS` and `ALLOWED_ORIGINS`,
+and restart. Use a route advertised by this Station or saved for the same
+Station on your Device. Adding a pairing address alone does not enable sign-in.
+Use the default address for verified email, provider sign-in or passkeys.
+Alternates support username and password.
+
+Before creating the link, Station checks the chosen alternate again and reads
+its public handshake. If it cannot confirm the same Station, choose a different
+route or retry. The guest still needs network access and a trusted certificate.
+
+### Share the invitation
 
 Choose the Project role and create the invitation. **Share this invitation**
 shows its actual expiry and **Copy link**, with the link available behind

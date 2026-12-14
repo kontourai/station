@@ -1,5 +1,5 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
-import { Popover } from '@kontourai/ui/react';
+import { Popover, Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type Ref,
@@ -102,17 +102,18 @@ export function InviteFlow({
   const linkSettings = (
     <>
       {route || routes?.origins.length ? (
-        <label className="invite-flow__route">
+        <label className="invite-flow__route" htmlFor={addressId}>
           <span className="invite-flow__caption">
-            <span id={addressId}>Guest sign-in address</span>
+            <span id={`${addressId}-label`}>Guest sign-in address</span>
             {route && !removed && (
               <span className="invite-flow__method" role="status">
                 Password only
               </span>
             )}
           </span>
-          <select
-            aria-labelledby={addressId}
+          <Select
+            id={addressId}
+            aria-labelledby={`${addressId}-label`}
             value={route ?? invitationOrigin}
             disabled={unavailable}
             onChange={(event) => {
@@ -134,7 +135,7 @@ export function InviteFlow({
                 {origin}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : (
         <div className="invite-flow__address">

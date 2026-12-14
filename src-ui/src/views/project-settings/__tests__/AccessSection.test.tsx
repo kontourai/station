@@ -878,7 +878,7 @@ test.each([undefined, share])(
     expect(link.value).toBe(
       'https://lan.example/account/join#invitation=' +
         'x'.repeat(43) +
-        (id ? '&share=' + id : ''),
+        (id ? `&share=${id}` : ''),
     );
     expect(state.checks).toEqual(['https://lan.example']);
     expect(state.invites).toHaveLength(1);
@@ -939,12 +939,13 @@ test('older Stations keep the default invitation without an endpoint check', asy
 
 test('leaving during the route handshake cancels the invite', async () => {
   const state = inviteViaRoutes();
-  const pending = Promise.withResolvers<Response>();
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
   const original = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation((url, init) =>
-    String(url).endsWith('/endpoint-check')
-      ? pending.promise
-      : original(url, init),
+    String(url).endsWith('/endpoint-check') ? pending : original(url, init),
   );
   const section = mount();
   const picker = await screen.findByRole('combobox', {
@@ -961,7 +962,7 @@ test('leaving during the route handshake cancels the invite', async () => {
   );
   section.unmount();
   await act(async () => {
-    pending.resolve(
+    finish(
       Response.json({
         endpoint: 'https://lan.example',
         result: 'same-station',
