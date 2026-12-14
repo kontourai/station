@@ -12,6 +12,7 @@ guide](../guides/deployment-authentication.md) owns current configuration.
 | Work privately or continue on a phone | Use personal work and [pair a personal Device](../user/getting-started.md#connect-your-phone) if needed | Sharing stays optional. A teammate needs their own account. |
 | Send a single result for reading | Create an [answer link](../user/sharing-answers.md) when available | Anyone with the link can read the selected answer until expiry or revocation. No membership or replies. |
 | Let a teammate read published work | Invite a Viewer and approve the browser | A Task link opens one publication. Membership covers the Project, including other and future published Tasks. |
+| Return to a Task someone can already read | **Shared with Project → Copy member link** | The address names the current publication and contains no invitation. It grants nothing, even when forwarded. |
 | Ask for feedback | Invite a Commenter and explicitly allow **Participate in shared Projects** on their approved browser | New browsers start read-only. The Device choice applies across that browser's Projects, subject to each role. |
 | Delegate people management | Use Project admin only when the person should manage membership | They can invite another admin and change other non-owner roles. A participating browser may do more than send replies. |
 | Let someone refine an answer with an agent | Keep the shared Task pilot closed until the checks below pass | Contributor alone cannot start a shared Task run. Never give out a personal Device or operator session to fill the gap. |
@@ -61,6 +62,29 @@ and checks the chosen actions. The [form](../../src-ui/src/components/people/Inv
 rechecks its selection on submit. Server checks remain authoritative for
 another client or a change made while the form is open.
 
+**Withdrawal.** The [publication service](../../src-server/services/projects/project-shared-task-service.ts)
+wakes readers of the exact withdrawn publication after the store succeeds.
+Each [stream](../../src-server/routes/projects/shared-task-change-stream.ts)
+closes without sending a final message. Connected clients recheck the
+original publication, including when a Task was opened from the list.
+The Task ID alone cannot select a later publication. This is a delivery
+safeguard. Offline copies and other Project grants remain separate.
+
+The [guest reply control](../../src-ui/src/views/account/GuestTaskReply.tsx)
+checks the Task room’s current write permission. TaskGraph may store the
+Project slug or the local ID. The room must match one of those keys on the
+publication. A guest can see the Project role from **My access**
+when the account, Project ID and slug all match. This role tells the guest
+whom to ask. It cannot enable the composer. The open Task checks again
+when the tab returns to the foreground and while a Commenter or higher
+waits for participation. An unavailable check offers a retry.
+
+The Project catalogue shows only `view` to every invited member. **My access**
+identifies the admin or owner for this account, Project ID and slug. Only
+then does the Project request **People and access**. Its own server read
+determines whether to show the list. Changes additionally require the
+browser grant, current actor, membership, scope and revision.
+
 ### Other paths that matter for a team
 
 - [Project Rooms](../../src-server/runtime/routes/project-room-access.ts)
@@ -87,7 +111,7 @@ another client or a change made while the form is open.
 | Remove participation from one Device | Keep reads if otherwise allowed. Stop replies and membership changes there. | Show the change with an unsent draft and a second Device for the same person. |
 | Revoke a Device or end a session | That credential or session stops working. Membership remains a separate record. | Repeat with physical devices, a disconnected client and reconnect. |
 | Demote a member | The new action set applies across their clients. Old decisions cannot authorize later writes. | Observe the same change in a second open browser, an active job and a queued request. |
-| Withdraw a Task | Remove that publication. Old bookmarks cannot open a later republication. | Exercise an idle Brief, a suspended phone and republishing the same Task. |
+| Withdraw a Task | Remove that publication. Old bookmarks cannot open a later republication. | The idle Windows Brief cleared in the [three-computer check](multiplayer-validation.md#three-computer-checks-on-december-12-2026). Test a suspended phone and republication on a live host. |
 | Revoke membership | Stop Project access across the person's Devices. Keep their account, other Projects and authorship. | Show the other Project and another active member still working on a second host. |
 
 Already read or downloaded copies cannot be recalled. Separate a live
@@ -151,6 +175,14 @@ Contributor or higher, an eligible agent and an explicit host, model and
 budget grant. Keep tools, private history, memory and filesystem access off.
 Record the human requester separately from the agent, approver, host, payer
 and external account. No personal fallback when a grant is missing.
+
+The [direct account session check](../design/project-membership.md)
+compares the original sign-in after a host restart. It refuses replacement
+sessions and unsupported continuation grants. The private Agent check
+also verifies Project execution rights, audience and selected local model
+policy. Neither check starts a turn. A fresh check of the original Device,
+durable configuration changes, actual model isolation, effect tracking
+and authorized result delivery still need to work together.
 
 Before release, remove each grant independently before acceptance, while
 queued, during execution and before publication. Require a visible outcome

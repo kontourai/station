@@ -648,6 +648,13 @@ This source addition requires a published version that exports `/agent`.
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
+
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
 
@@ -1305,10 +1312,17 @@ omitting config still use the ambient API base; other room read/edit hooks
 retain their existing contracts. An old receiver that rejects the additive
 message field cannot silently accept it for a different Task.
 
-While the recipient reads Chat, `watchProjectSharedTaskHistory` requests an
-event stream from the selected publication’s history endpoint. A change frame
-contains only `{}`. The client re-reads the authorized human history for text.
-Older hosts can still serve the ordinary history read and manual refresh.
+`watchProjectSharedTaskHistory` watches one publication while the recipient
+reads its Brief or Chat. Pass a history callback and, optionally,
+`options.onDocumentChanged` for saved Brief edits. The host sends an initial
+notification for each on connection and reconnection, then coalesces changes
+to each independently. Each notification carries only `{}`. Read the relevant
+projection again with the same `expectedShareId`. Close the watch on exit or
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
+See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`
 accepts `expectedMember: { principalId, shareId }` alongside
@@ -8090,8 +8104,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 

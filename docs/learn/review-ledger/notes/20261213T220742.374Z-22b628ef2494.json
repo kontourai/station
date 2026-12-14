@@ -1,0 +1,17 @@
+{
+  "revision": "3eb63f9fa6c0028bc70e3b86330558417ff240dd",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The Main Health trigger list now includes the weekly UI run. The promotion, Nightly and focused verification responsibilities remain accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the testing guide change against the Gallery, host pressure, transfer and verification references. Only the Main Health workflow inventory changed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The Main Health name list matches the workflow contract. The lane registry, heavy check slots and fixture guidance are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The Main Health inventory correction leaves the linked fixture and caller verification guidance intact.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The new Main Health entry names the scheduled workflow for combined previews. The preview, Gallery and fixture instructions still match the guide.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The Main Health correction changes no test lane selection, fixture ownership or escalation guidance.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

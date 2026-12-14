@@ -104,6 +104,12 @@ child that grows by its own state while the capped box keeps its size.
   inside it can take a layer above it (see [Action rows](#action-rows)).
 - the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
 
+Keep `initialFocusPolicy` stable while resizing. Switching between a dialog
+and a sheet preserves the selected control. Change the policy when a new
+step needs a different focus target. For example, device approval uses
+`always` for number entry and `panel` when a mismatch replaces the form.
+Closing still returns focus to the original opener when it remains available.
+
 Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
 and Escape dismisses it from the draft. A keyboard-focused trigger opens the

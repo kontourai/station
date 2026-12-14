@@ -16,7 +16,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
 }
 
 .skill-import__preview-title {
@@ -31,6 +32,9 @@
 }
 
 .skill-import__preview-item {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
   padding: var(--k-space-3);
 }
 
@@ -45,5 +49,5 @@
 .skill-import__file-label {
   font-size: var(--st-body);
   color: var(--text-muted);
-  margin-left: auto;
+  overflow-wrap: anywhere;
 }

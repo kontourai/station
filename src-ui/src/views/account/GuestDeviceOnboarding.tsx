@@ -5,15 +5,22 @@ import {
   listProjectViews,
   StationHttpError,
 } from '@kontourai/station-sdk';
+import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import { ArrowLeftGlyph, RefreshGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { PageRow } from '../../components/PageRow';
+import { PageFrameActions, useIsPageFramed } from '../../components/page-frame';
 import { MyAccessPanel } from '../../components/profile/MyAccessPanel';
 import { Empty, SkeletonList } from '../../components/state';
-import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
-import { ProjectAgentsPanel } from '../project-settings/ProjectAgentsPanel';
+import {
+  ToolLibraryClientContext,
+  useToolLibraryClient,
+} from '../agent-editor/ToolLibraryContext';
 import {
   rememberSharedWork,
   type SharedWorkDestination,
@@ -25,6 +32,8 @@ import {
   GuestApprovalRequired,
   requireGuestAccount,
 } from './guest-account-authority';
+
+import '../page-layout.css';
 
 const loadSharedTasks = () =>
   import('./GuestSharedTaskView').then(({ GuestSharedTaskView }) => ({
@@ -50,7 +59,9 @@ function member(value: unknown): MemberProjectView {
     !('version' in value) ||
     value.version !== 'station.member-project/v1' ||
     !('kind' in value) ||
-    value.kind !== 'member-project'
+    value.kind !== 'member-project' ||
+    !('actions' in value) ||
+    !Array.isArray(value.actions)
   )
     throw new Error('Station returned a personal Project view to guest entry.');
   return value as MemberProjectView;
@@ -70,14 +81,20 @@ export function GuestDeviceOnboarding({
   onAccountRequired: () => void;
 }) {
   const client = useQueryClient();
+  const framed = useIsPageFramed();
   const [request, setRequest] = useState<{ clientInstanceId: string }>();
-  const [taskBrowserRequest] = useState(() => ({
+  const [invitedBrowserRequest] = useState(() => ({
     clientInstanceId: randomCorrelationId(),
   }));
   const [pairingDismissed, setPairingDismissed] = useState(false);
+  const projectRows = useRef(new Map<string, HTMLLIElement>());
   const [work, setWork] = useState(destination);
+  // Keep only the Project identity for a return link in a fresh catalogue.
+  const [previousProject, setPreviousProject] =
+    useState<Pick<MemberProjectView, 'id' | 'slug'>>();
   const openWork = useCallback(
     (next?: SharedWorkDestination) => {
+      setPreviousProject(undefined);
       setWork(next);
       rememberSharedWork(next);
       onWorkChange?.(next);
@@ -129,7 +146,10 @@ export function GuestDeviceOnboarding({
         return classifyGuestReadFailure(cause, apiBase, principalId, signal);
       }
     },
-    enabled: !!selectedProject,
+    // Each shared read checks the current account and exact publication.
+    // Opening a Task needs only its verified catalogue Project. Load the
+    // administration view when the guest actually visits the Project.
+    enabled: !!selectedProject && !work?.shareId,
     retry: false,
     gcTime: 0,
   });
@@ -184,8 +204,8 @@ export function GuestDeviceOnboarding({
 
   const pairingRequest =
     request ??
-    (approvalRequired && destination?.shareId && !pairingDismissed
-      ? taskBrowserRequest
+    (approvalRequired && destination?.projectId && !pairingDismissed
+      ? invitedBrowserRequest
       : undefined);
   if (pairingRequest && !accountRequired)
     return (
@@ -227,15 +247,16 @@ export function GuestDeviceOnboarding({
   if (approvalRequired || projects.error) {
     return (
       <section className="account-entry__guest-access">
-        <p>
-          Ask the Station owner to approve this browser to open your shared
-          work.
-        </p>
-        {projects.error instanceof GuestAccountUnavailable ? (
+        {approvalRequired ? (
+          <p>
+            Ask the Station owner to approve this browser to open your shared
+            work.
+          </p>
+        ) : projects.error instanceof GuestAccountUnavailable ? (
           <p role="alert">Station could not verify the current account.</p>
-        ) : !approvalRequired ? (
+        ) : (
           <p role="alert">Shared Projects are unavailable.</p>
-        ) : null}
+        )}
         {approvalRequired ? (
           <Button
             variant="primary"
@@ -253,7 +274,30 @@ export function GuestDeviceOnboarding({
     );
   }
 
+  const visibleProjects = projects.data.filter(
+    (project) => project.slug !== hiddenProject,
+  );
+  const returnProject =
+    previousProject &&
+    visibleProjects.find(
+      (project) =>
+        project.id === previousProject.id &&
+        project.slug === previousProject.slug,
+    );
+  const choices = returnProject
+    ? [
+        returnProject,
+        ...visibleProjects.filter((project) => project !== returnProject),
+      ]
+    : visibleProjects;
   const focusedTask = Boolean(selected && work?.shareId);
+  const backToProjects = () => {
+    openWork();
+    if (selected)
+      requestAnimationFrame(() =>
+        projectRows.current.get(selected.id)?.querySelector('button')?.focus(),
+      );
+  };
   return (
     <section
       className={
@@ -261,94 +305,154 @@ export function GuestDeviceOnboarding({
           ? 'account-entry__guest-home account-entry__guest-home--task'
           : 'account-entry__guest-home'
       }
-      aria-label={focusedTask ? selected?.name : undefined}
-      aria-labelledby={focusedTask ? undefined : 'shared-projects-title'}
+      aria-label={selected?.name}
+      aria-labelledby={selected ? undefined : 'shared-projects-title'}
     >
-      {focusedTask ? (
-        <Button variant="ghost" tone="link" onClick={() => openWork()}>
-          All shared Projects
-        </Button>
-      ) : (
+      {!focusedTask && selected && (
+        <div className="account-entry__guest-heading">
+          <Button variant="ghost" tone="link" onClick={backToProjects}>
+            <ArrowLeftGlyph /> All shared Projects
+          </Button>
+          <IconButton
+            aria-label="Refresh Project"
+            onClick={() => {
+              void projects.refetch();
+              void detail.refetch();
+              for (const queryKey of [
+                [
+                  'guest-shared-tasks',
+                  apiBase,
+                  principalId,
+                  selected.id,
+                  selected.slug,
+                ],
+                [
+                  'guest-project-access',
+                  apiBase,
+                  principalId,
+                  selected.id,
+                  selected.slug,
+                ],
+                ['guest-authority', apiBase, principalId, selected.slug],
+                ['tool-library', apiBase],
+              ])
+                void client.invalidateQueries({ queryKey });
+            }}
+          >
+            <RefreshGlyph />
+          </IconButton>
+        </div>
+      )}
+      {!selected && (
         <>
-          <div className="account-entry__guest-heading">
-            <div>
-              <h2 id="shared-projects-title">Available Projects</h2>
-            </div>
-            <Button
+          <h2
+            id="shared-projects-title"
+            className={framed ? 'sr-only' : undefined}
+          >
+            Available Projects
+          </h2>
+          <PageFrameActions>
+            <IconButton
+              aria-label="Refresh"
               onClick={() => {
                 openWork();
                 void projects.refetch();
               }}
             >
-              Refresh
-            </Button>
-          </div>
+              <RefreshGlyph />
+            </IconButton>
+          </PageFrameActions>
           {notice && <p role="alert">{notice}</p>}
+          {previousProject && <p role="status">This Task is unavailable.</p>}
           {work && !selected && (
             <p role="status">This Project is unavailable to this account.</p>
           )}
-          {projects.data.length === 0 ? (
+          {choices.length === 0 ? (
             <Empty
               variant="compact"
               label="Projects are not currently shared with this account."
             />
           ) : (
             <ul className="account-entry__project-list">
-              {projects.data
-                .filter((project) => project.slug !== hiddenProject)
-                .map((project) => (
-                  <li key={project.id}>
-                    <div>
-                      <strong>{project.name}</strong>
-                      {project.description && <p>{project.description}</p>}
-                    </div>
-                    <Button onClick={() => openWork({ projectId: project.id })}>
-                      Read Project details
-                    </Button>
-                  </li>
-                ))}
+              {choices.map((project) => (
+                <li
+                  key={project.id}
+                  ref={(element) => {
+                    if (element) projectRows.current.set(project.id, element);
+                    else projectRows.current.delete(project.id);
+                  }}
+                >
+                  <PageRow
+                    className={
+                      project === returnProject
+                        ? 'account-entry__choice account-entry__choice--return'
+                        : 'account-entry__choice'
+                    }
+                    title={
+                      project === returnProject
+                        ? `Browse shared Tasks · ${project.name}`
+                        : project.name
+                    }
+                    description={
+                      project === returnProject
+                        ? undefined
+                        : project.description
+                    }
+                    onSelect={() => openWork({ projectId: project.id })}
+                  />
+                </li>
+              ))}
             </ul>
           )}
         </>
       )}
-      {detail.isPending && selectedProject && (
-        <SkeletonList count={1} label="Reading Project details" />
-      )}
       {detail.isError && !accountRequired && !approvalRequired && (
         <section className="account-entry__project-detail" role="alert">
           <p>Project details are unavailable.</p>
-          <Button onClick={() => openWork()}>Close</Button>
+          <Button onClick={backToProjects}>Close</Button>
         </section>
       )}
-      {detail.isSuccess && selectedProject && (
+      {selected && !detail.isError && (
         <section
-          className="account-entry__project-detail"
-          aria-label={`${detail.data.name} details`}
+          className="account-entry__project-detail account-entry__project-detail--open"
+          aria-label={`${selected.name} details`}
         >
-          {!focusedTask && <h3>{detail.data.name}</h3>}
+          {!focusedTask && !framed && <h3>{selected.name}</h3>}
           <LazyBoundary
-            key={`${principalId}:${detail.data.id}:${detail.data.slug}`}
+            key={`${principalId}:${selected.id}:${selected.slug}`}
             load={loadSharedTasks}
             componentProps={{
               apiBase,
               principalId,
               initialShareId: work?.shareId,
               onSelectShare: (shareId?: string) =>
-                openWork({ projectId: detail.data.id, shareId }),
+                openWork({ projectId: selected.id, shareId }),
               project: {
-                name: detail.data.name,
-                id: detail.data.id,
-                slug: detail.data.slug,
+                name: selected.name,
+                id: selected.id,
+                slug: selected.slug,
               },
               onScopeLost: () => {
                 openWork();
-                setNotice('Shared Project access changed. Projects refreshed.');
-                void projects.refetch();
+                setNotice(
+                  work?.shareId ? undefined : 'Project access changed.',
+                );
+                if (work?.shareId)
+                  setPreviousProject({ id: selected.id, slug: selected.slug });
+                // Drop the previous list before fetching so a revoked or
+                // replaced Project cannot appear during the account check.
+                void client.resetQueries({
+                  queryKey: ['guest-projects', apiBase, principalId],
+                  exact: true,
+                });
               },
             }}
             pending={<SkeletonList count={1} label="Opening shared Tasks" />}
           />
-          {!focusedTask && (
+          {!focusedTask && detail.isPending && (
+            <SkeletonList count={1} label="Reading Project details" />
+          )}
+          {!focusedTask && detail.isSuccess && (
             <>
               <ToolLibraryClientContext.Provider
                 value={{
@@ -361,44 +465,92 @@ export function GuestDeviceOnboarding({
                   <summary>My access</summary>
                   <MyAccessPanel />
                 </details>
-                <ProjectAgentsPanel project={detail.data} />
-              </ToolLibraryClientContext.Provider>
-              {detail.data.description && <p>{detail.data.description}</p>}
-
-              <LazyBoundary
-                key={`access:${principalId}:${detail.data.id}:${detail.data.slug}`}
-                load={loadProjectAccess}
-                componentProps={{
-                  apiBase,
-                  principalId,
-                  project: {
-                    id: detail.data.id,
-                    slug: detail.data.slug,
-                  },
-                  onAccountRequired: () => {
-                    void client.resetQueries({
-                      queryKey: ['account', apiBase, 'session'],
-                    });
-                  },
-                  onAccessLost: () => {
+                {detail.data.description && <p>{detail.data.description}</p>}
+                <GuestAdministration
+                  key={JSON.stringify([
+                    apiBase,
+                    principalId,
+                    detail.data.id,
+                    detail.data.slug,
+                  ])}
+                  project={detail.data}
+                  principalId={principalId}
+                  onAccessLost={() => {
                     openWork();
                     setNotice(
                       'Shared Project access changed. Projects refreshed.',
                     );
                     void projects.refetch();
-                  },
-                }}
-                pending={
-                  <SkeletonList
-                    count={1}
-                    label="Checking Project administration"
-                  />
-                }
-              />
+                  }}
+                />
+              </ToolLibraryClientContext.Provider>
             </>
           )}
         </section>
       )}
     </section>
+  );
+}
+
+// Catalogue actions are restricted to view for every guest. Observe My access
+// without starting another poll. The server independently authorizes the list
+// and every change, including the separate browser grant.
+function GuestAdministration({
+  project,
+  principalId,
+  onAccessLost,
+}: {
+  project: MemberProjectView;
+  principalId: string;
+  onAccessLost(): void;
+}) {
+  const client = useQueryClient();
+  const connection = useToolLibraryClient();
+  const { apiBase } = connection;
+  const access = useOwnToolAccess(connection, false);
+  const role =
+    access.isSuccess &&
+    access.data.principalId === principalId &&
+    !access.data.station.operator
+      ? access.data.projects.find(
+          (p) => p.id === project.id && p.slug === project.slug,
+        )?.role
+      : undefined;
+  const admin = role === 'admin' || role === 'owner';
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (admin) setOpened(true);
+    else if (opened) {
+      // Keep the server's self-demotion acknowledgement in this Project.
+      void client.invalidateQueries({
+        queryKey: [
+          'guest-project-access',
+          apiBase,
+          principalId,
+          project.id,
+          project.slug,
+        ],
+      });
+    }
+  }, [admin, opened, apiBase, principalId, project.id, project.slug, client]);
+  if (!opened && !admin) return null;
+  return (
+    <LazyBoundary
+      load={loadProjectAccess}
+      componentProps={{
+        apiBase,
+        principalId,
+        project: { id: project.id, slug: project.slug },
+        onAccountRequired: () => {
+          void client.resetQueries({
+            queryKey: ['account', apiBase, 'session'],
+          });
+        },
+        onAccessLost,
+      }}
+      pending={
+        <SkeletonList count={1} label="Checking Project administration" />
+      }
+    />
   );
 }
