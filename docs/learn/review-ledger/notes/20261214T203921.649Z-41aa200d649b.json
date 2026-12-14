@@ -1,0 +1,7 @@
+{
+  "revision": "ced1858393bb8be52defc62873a049291b3d4bf2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the four Station Overview references from hosted Gallery run 49363730323. The partial update only adds 390 and 1440 light and dark entries and PNGs. Local comparison matched all four decoded pixel buffers. The documented partial capture and comparison behavior is unchanged.","inputs":["docs/guides/testing.md","tests/screenshots.baseline.json"]}
+  ]
+}
