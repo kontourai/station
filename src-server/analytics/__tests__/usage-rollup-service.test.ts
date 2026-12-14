@@ -89,18 +89,23 @@ describe('UsageRollupService (station#4135)', () => {
       return {
         ...source,
         read: async (input, authority, signal) => {
-          const result = await source.read(input, authority, signal);
+          const result = await source.read(
+            { ...input, cursor: undefined },
+            authority,
+            signal,
+          );
+          const cursor = stationId.repeat(1024);
           return {
             ...result,
-            nextCursor: input.cursor ? undefined : stationId.repeat(1024),
-            receipts: input.cursor ? result.receipts : [],
+            nextCursor: input.cursor ? undefined : cursor,
+            receipts: input.cursor === cursor ? result.receipts : [],
           };
         },
       } satisfies UsageReceiptSource;
     });
     const service = new UsageRollupService(sources);
     const first = await service.read(request, authority);
-    expect(first.nextCursor).toBeTruthy();
+    expect(first.nextCursor?.length).toBeGreaterThan(4096);
     const last = await service.read(
       { ...request, cursor: first.nextCursor },
       authority,

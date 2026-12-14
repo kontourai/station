@@ -35,6 +35,8 @@ describe('openChatsStore', () => {
   test('partial remote identities cannot overwrite pending local navigation or fall through to local focus', () => {
     const focus = vi.fn();
     const focusRemote = vi.fn();
+    addChat('local', 1);
+    addChat('collision', 2);
     openChatsStore.focus({ conversationId: 'local' });
     openChatsStore.focus({
       conversationId: 'collision',
