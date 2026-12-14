@@ -115,6 +115,7 @@ import {
 } from './ProjectRoomChannels';
 import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
+import { RoomFollow } from './RoomFollow';
 
 export interface ProjectRoomProps {
   slug: string;
@@ -1317,6 +1318,27 @@ function ProjectRoomSession({
         <Empty variant="compact" label="This Project isn't on this Station." />
       </section>
     );
+  const followControl = view && variant === 'full' && !room.stopped && (
+    <RoomFollow
+      key="room-follow"
+      view={view}
+      requestScope={requestScope}
+      channelId={channelId}
+      threadId={threadRoot}
+      busy={
+        !!(
+          proposal ||
+          noteDraft ||
+          editing ||
+          trackedRequest ||
+          room.send.isPending ||
+          room.note.isPending ||
+          files.files.length ||
+          !PROJECT_DRAFT_CODEC.isEmpty(draft)
+        )
+      }
+    />
+  );
   if (room.discovery.isError)
     return (
       <section className={roomClass} aria-label="Project room">
@@ -1326,6 +1348,7 @@ function ProjectRoomSession({
           title="Room unavailable. Check your connection and Project access."
           action={<Button onClick={room.recover}>Retry</Button>}
         />
+        {followControl}
       </section>
     );
   if (!view)
@@ -1953,6 +1976,7 @@ function ProjectRoomSession({
           )}
         </header>
       )}
+      {followControl}
       {room.streamError && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}

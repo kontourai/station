@@ -175,6 +175,13 @@ export interface PeerConversationHandoffRequestV1 {
   targetAgent: string;
   /** A Project of the paired Station, chosen from its own list. */
   projectSlug?: string;
+  /** Exact reviewed source, peer and patch. Omit for the ordinary text copy. */
+  checkpointDigest?: string;
+}
+
+export interface PeerHandoffCheckpointV1 {
+  digest: string;
+  patch: string;
 }
 
 export interface ConversationImportMessageV1 {
@@ -203,6 +210,8 @@ export interface ConversationImportRequestV1 {
     agent: string;
   };
   projectSlug?: string;
+  /** Included only with explicit approval. Never applied to the receiver's files. */
+  checkpoint?: PeerHandoffCheckpointV1 & { revision: string };
   messages: ConversationImportMessageV1[];
   /** Older text messages the source left out to stay inside the bounds. */
   omittedMessages: number;
@@ -224,6 +233,7 @@ export interface PeerConversationHandoffReceiptV1 {
   carriedMessages: number;
   omittedMessages: number;
   nonTextMessages: number;
+  checkpointDigest?: string;
   /** The receiver already held this key's conversation. */
   idempotent: boolean;
 }
@@ -244,6 +254,9 @@ export function parsePeerConversationHandoffReceipt(
     !count(body.carriedMessages) ||
     !count(body.omittedMessages) ||
     !count(body.nonTextMessages) ||
+    (body.checkpointDigest !== undefined &&
+      (typeof body.checkpointDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(body.checkpointDigest))) ||
     typeof body.idempotent !== 'boolean'
   )
     return null;
@@ -254,6 +267,9 @@ export function parsePeerConversationHandoffReceipt(
     carriedMessages: body.carriedMessages,
     omittedMessages: body.omittedMessages,
     nonTextMessages: body.nonTextMessages,
+    ...(body.checkpointDigest
+      ? { checkpointDigest: body.checkpointDigest }
+      : {}),
     idempotent: body.idempotent,
   };
 }

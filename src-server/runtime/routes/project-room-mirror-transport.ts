@@ -13,33 +13,55 @@ import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { homeTransferPeerFingerprint } from '../../services/orchestration/home-transfer-room-binding.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import {
-  type MirrorCommand,
   mirrorCommand,
   roomTransfer,
 } from '../../services/projects/project-room-continuity.js';
 import { unavailable } from '../../services/projects/project-room-mirror-journal.js';
+import { witnessCommand } from '../../services/projects/project-room-mirror-witness.js';
 import { assertPrivateDirectory } from '../../utils/private-sqlite.js';
 
 export const MIRROR_ENDPOINT = '/api/home-authority/project-rooms/mirror';
+const secret = z.string().regex(/^[a-f0-9]{64}$/);
+const id = z.string().min(1).max(256);
+const origin = z
+  .string()
+  .url()
+  .refine((value) => {
+    const url = new URL(value);
+    return (
+      url.origin === value &&
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' &&
+          ['127.0.0.1', '[::1]'].includes(url.hostname)))
+    );
+  });
+const witness = z
+  .object({
+    stationId: id,
+    sourceDeviceId: id,
+    targetDeviceId: id,
+    origin,
+  })
+  .strict();
 const declaration = z
   .object({
     transfer: roomTransfer,
     slug: z.string().min(1).max(256),
+    targetSlug: z.string().min(1).max(256).optional(),
     deviceId: z.string().min(1).max(256),
-    targetOrigin: z.string().url(),
-    secret: z.string().regex(/^[a-f0-9]{64}$/),
+    targetOrigin: origin,
+    secret,
+    witness: witness.extend({ secret }).optional(),
   })
   .strict();
 type Deployment = z.infer<typeof declaration>;
-const envelope = z
-  .object({
-    nonce: z.string().uuid(),
-    transfer: roomTransfer,
-    command: mirrorCommand,
-  })
-  .strict();
+const deployment = z.union([
+  declaration,
+  z.object({ transfer: roomTransfer, witness }).strict(),
+]);
+type Witness = Required<Deployment>['witness'];
 
-export function readMirrorDeployment(home: string, path: string): Deployment {
+export function readMirrorDeployment(home: string, path: string) {
   try {
     const filename = realpathSync(path);
     const location = relative(realpathSync(home), filename);
@@ -60,20 +82,19 @@ export function readMirrorDeployment(home: string, path: string): Deployment {
       stat.mode & 0o077
     )
       unavailable();
-    const config = declaration.parse(
-      JSON.parse(readFileSync(filename, 'utf8')),
-    );
-    const url = new URL(config.targetOrigin);
+    const config = deployment.parse(JSON.parse(readFileSync(filename, 'utf8')));
+    const { sourceStationId, targetStationId } = config.transfer;
+    const w = config.witness;
     if (
-      url.origin !== config.targetOrigin ||
-      (url.protocol !== 'https:' &&
-        !(
-          url.protocol === 'http:' &&
-          ['127.0.0.1', '[::1]'].includes(url.hostname)
-        ))
+      sourceStationId === targetStationId ||
+      (w &&
+        (w.stationId === sourceStationId ||
+          w.stationId === targetStationId ||
+          w.sourceDeviceId === w.targetDeviceId ||
+          ('targetOrigin' in config &&
+            (config.targetOrigin === w.origin ||
+              config.secret === config.witness?.secret))))
     )
-      unavailable();
-    if (config.transfer.sourceStationId === config.transfer.targetStationId)
       unavailable();
     return config;
   } catch {
@@ -89,25 +110,89 @@ export function createMirrorTransport(
   peers: Pick<PeerCredentialStore, 'get'>,
   fetcher: typeof fetch,
 ) {
-  const { transfer, deviceId, secret, targetOrigin } = config;
+  const { transfer, deviceId, secret, targetOrigin, witness } = config;
+  return createChannel({
+    transfer,
+    deviceId,
+    secret,
+    targetOrigin,
+    stationId: transfer.targetStationId,
+    domain: witness
+      ? JSON.stringify(['station-room/witnessed/v1', witness])
+      : 'station-room/v1',
+    command: mirrorCommand,
+    limit: 2 * 1024 * 1024 + 16384,
+    peers,
+    fetcher,
+  });
+}
+
+export function createWitnessTransport(
+  transfer: Deployment['transfer'],
+  witness: Witness,
+  source: boolean,
+  peers: Pick<PeerCredentialStore, 'get'>,
+  fetcher: typeof fetch,
+) {
+  return createChannel({
+    transfer,
+    deviceId: source ? witness.sourceDeviceId : witness.targetDeviceId,
+    secret: witness.secret,
+    targetOrigin: witness.origin,
+    stationId: witness.stationId,
+    domain: JSON.stringify([
+      'station-room/witness/v1',
+      witness.stationId,
+      witness.sourceDeviceId,
+      witness.targetDeviceId,
+    ]),
+    command: witnessCommand,
+    limit: 16 * 1024,
+    peers,
+    fetcher,
+  });
+}
+
+function createChannel<T>({
+  transfer,
+  deviceId,
+  secret,
+  targetOrigin,
+  stationId,
+  domain,
+  command,
+  limit,
+  peers,
+  fetcher,
+}: {
+  transfer: Deployment['transfer'];
+  deviceId: string;
+  secret: string;
+  targetOrigin: string;
+  stationId: string;
+  domain: string;
+  command: z.ZodType<T>;
+  limit: number;
+  peers: Pick<PeerCredentialStore, 'get'>;
+  fetcher: typeof fetch;
+}) {
+  const envelope = z
+    .object({
+      nonce: z.string().uuid(),
+      transfer: roomTransfer,
+      command: z.unknown(),
+    })
+    .strict();
   const mac = (purpose: string, value: string) =>
     createHmac('sha256', Buffer.from(secret, 'hex'))
-      .update(
-        JSON.stringify([
-          'station-room/v1',
-          deviceId,
-          targetOrigin,
-          purpose,
-          value,
-        ]),
-      )
+      .update(JSON.stringify([domain, deviceId, targetOrigin, purpose, value]))
       .digest('hex');
   const matches = (a: string, b: string | null) =>
     !!b &&
     /^[a-f0-9]{64}$/.test(b) &&
     timingSafeEqual(Buffer.from(a), Buffer.from(b));
   function peer() {
-    const saved = peers.get(transfer.targetStationId);
+    const saved = peers.get(stationId);
     if (
       !saved ||
       saved.apiBase !== targetOrigin ||
@@ -116,7 +201,7 @@ export function createMirrorTransport(
       unavailable();
     return saved;
   }
-  async function send(command: MirrorCommand, current: () => void) {
+  async function send(command: T, current: () => void) {
     current();
     const saved = peer();
     const signal = AbortSignal.timeout(8000);
@@ -142,7 +227,7 @@ export function createMirrorTransport(
     if (identityBody.status !== 'ok') unavailable();
     const identity = parsePublicStationHandshake(JSON.parse(identityBody.body));
     if (
-      identity?.environmentId !== transfer.targetStationId ||
+      identity?.environmentId !== stationId ||
       identity.compatibility.minClientProtocol >
         STATION_COMPAT_PROTOCOL_VERSION ||
       homeTransferPeerFingerprint(peer()) !== homeTransferPeerFingerprint(saved)
@@ -175,14 +260,17 @@ export function createMirrorTransport(
     }
   }
   async function decode(request: Request) {
-    const read = await readBoundedRequestBody(request, 2 * 1024 * 1024 + 16384);
+    const read = await readBoundedRequestBody(request, limit);
     if (read.status !== 'ok') unavailable();
     const proof = mac('request', read.body);
     if (!matches(proof, request.headers.get('X-Station-Mirror'))) unavailable();
     const value = envelope.parse(JSON.parse(read.body));
     if (JSON.stringify(value.transfer) !== JSON.stringify(transfer))
       unavailable();
-    return { command: value.command, acknowledgement: mac('ack', proof) };
+    return {
+      command: command.parse(value.command),
+      acknowledgement: mac('ack', proof),
+    };
   }
   return { send, decode, binding: mac('binding', JSON.stringify(transfer)) };
 }

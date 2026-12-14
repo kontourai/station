@@ -11718,143 +11718,149 @@ export function configureRuntimeRoutes(
   });
   context.app.route(
     '/api/projects',
-    createProjectRoomRoutes(projectRoomService, {
-      module: roomAgentRuntime.module,
-      ...(roomCoordinator
-        ? {
-            coordinator: {
-              enabled: roomCoordinator.enabled,
-              service: roomCoordinator.coordinator,
-              roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
-              // A sweep is a new message each time, under the asking
-              // person's current room authority.
-              post: (authority, text) =>
-                roomStore.store.append(
-                  authority.scope,
-                  COORDINATOR_ACTOR,
-                  { intentId: randomUUID(), text },
-                  authority.assertCurrent,
-                ).messageId,
-            },
-          }
-        : {}),
-      observe: (authority, handle) =>
-        roomPublication!.watch(authority, handle.requestId),
-      withAuthority: async (
-        request,
-        slug,
-        action,
-        guard,
-        operation,
-        channelId,
-      ) => {
-        const result = await roomAccess.withAction(
+    createProjectRoomRoutes(
+      projectRoomService,
+      {
+        module: roomAgentRuntime.module,
+        ...(roomCoordinator
+          ? {
+              coordinator: {
+                enabled: roomCoordinator.enabled,
+                service: roomCoordinator.coordinator,
+                roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
+                // A sweep is a new message each time, under the asking
+                // person's current room authority.
+                post: (authority, text) =>
+                  roomStore.store.append(
+                    authority.scope,
+                    COORDINATOR_ACTOR,
+                    { intentId: randomUUID(), text },
+                    authority.assertCurrent,
+                  ).messageId,
+              },
+            }
+          : {}),
+        observe: (authority, handle) =>
+          roomPublication!.watch(authority, handle.requestId),
+        withAuthority: async (
           request,
           slug,
           action,
-          guard?.expectedActorId,
-          async (scope, requester, _caps, assertCurrent) => {
-            try {
-              if (
-                guard &&
-                (scope.localProjectId !== guard.expectedProjectId ||
-                  roomStore.store.lookupRoom(scope, channelId)?.roomId !==
-                    guard.expectedRoomId)
-              )
-                throw new ProjectRoomRefusal('conflict');
-              const snapshot = () =>
-                JSON.stringify([
-                  context.storageAdapter.getProject(slug),
-                  (
-                    contributionResolution.manifests as ProjectManifestStore
-                  ).readRecord(slug),
-                  (
-                    contributionResolution.bindings as ProjectBindingsStore
-                  ).read(),
-                ]);
-              const before = snapshot();
-              const executionRoot =
-                action === 'execute' ? await roomRoot(slug) : '';
-              const current = () => {
-                assertCurrent();
+          guard,
+          operation,
+          channelId,
+        ) => {
+          const result = await roomAccess.withAction(
+            request,
+            slug,
+            action,
+            guard?.expectedActorId,
+            async (scope, requester, _caps, assertCurrent) => {
+              try {
                 if (
-                  snapshot() !== before ||
-                  (executionRoot &&
-                    canonicalPath(executionRoot) !== executionRoot)
+                  guard &&
+                  (scope.localProjectId !== guard.expectedProjectId ||
+                    roomStore.store.lookupRoom(scope, channelId)?.roomId !==
+                      guard.expectedRoomId)
                 )
-                  throw new ProjectMembershipRefusal('forbidden');
-              };
-              current();
-              return {
-                ok: true as const,
-                value: await operation({
-                  scope,
-                  ...(channelId === undefined ? {} : { channelId }),
-                  requester,
-                  executionRoot,
-                  assertCurrent: current,
-                  taskContext: createProjectRoomTaskContext({
-                    request,
+                  throw new ProjectRoomRefusal('conflict');
+                const snapshot = () =>
+                  JSON.stringify([
+                    context.storageAdapter.getProject(slug),
+                    (
+                      contributionResolution.manifests as ProjectManifestStore
+                    ).readRecord(slug),
+                    (
+                      contributionResolution.bindings as ProjectBindingsStore
+                    ).read(),
+                  ]);
+                const before = snapshot();
+                const executionRoot =
+                  action === 'execute' ? await roomRoot(slug) : '';
+                const current = () => {
+                  assertCurrent();
+                  if (
+                    snapshot() !== before ||
+                    (executionRoot &&
+                      canonicalPath(executionRoot) !== executionRoot)
+                  )
+                    throw new ProjectMembershipRefusal('forbidden');
+                };
+                current();
+                return {
+                  ok: true as const,
+                  value: await operation({
                     scope,
-                    requesterId: requester.id,
-                    requireView: async () => {
-                      const member = await authenticatedProjectMember(request);
-                      return () => {
-                        current();
-                        if (
-                          !_caps.view ||
-                          !runtimeRequestPrincipalMayAccessHttpRoute(
-                            request,
-                            context.environmentSecurityService,
-                            {
-                              method: 'GET',
-                              path: `/api/projects/${slug}/room`,
-                            },
-                          )
-                        )
-                          throw new ProjectMembershipRefusal('forbidden');
-                        if (
-                          member &&
-                          !context.projectMembership
-                            ?.admissionsForResolvedPrincipal(requester.id)
-                            .some(
-                              (admission) =>
-                                Object.entries(scope).every(
-                                  ([key, value]) =>
-                                    admission.scope[
-                                      key as keyof typeof scope
-                                    ] === value,
-                                ) && admission.member.actions.includes('view'),
+                    ...(channelId === undefined ? {} : { channelId }),
+                    requester,
+                    executionRoot,
+                    assertCurrent: current,
+                    taskContext: createProjectRoomTaskContext({
+                      request,
+                      scope,
+                      requesterId: requester.id,
+                      requireView: async () => {
+                        const member =
+                          await authenticatedProjectMember(request);
+                        return () => {
+                          current();
+                          if (
+                            !_caps.view ||
+                            !runtimeRequestPrincipalMayAccessHttpRoute(
+                              request,
+                              context.environmentSecurityService,
+                              {
+                                method: 'GET',
+                                path: `/api/projects/${slug}/room`,
+                              },
                             )
-                        )
-                          throw new ProjectMembershipRefusal('forbidden');
-                      };
+                          )
+                            throw new ProjectMembershipRefusal('forbidden');
+                          if (
+                            member &&
+                            !context.projectMembership
+                              ?.admissionsForResolvedPrincipal(requester.id)
+                              .some(
+                                (admission) =>
+                                  Object.entries(scope).every(
+                                    ([key, value]) =>
+                                      admission.scope[
+                                        key as keyof typeof scope
+                                      ] === value,
+                                  ) &&
+                                  admission.member.actions.includes('view'),
+                              )
+                          )
+                            throw new ProjectMembershipRefusal('forbidden');
+                        };
+                      },
+                      service: sharedTasks,
+                      principalId: async () =>
+                        (await projectMembershipAuthority(request).current())
+                          .principal.id,
+                    }),
+                    refresh: async () => {
+                      const actor =
+                        await projectMembershipAuthority(request).current();
+                      if (actor.principal.id !== requester.id)
+                        throw new ProjectMembershipRefusal('forbidden');
+                      current();
                     },
-                    service: sharedTasks,
-                    principalId: async () =>
-                      (await projectMembershipAuthority(request).current())
-                        .principal.id,
                   }),
-                  refresh: async () => {
-                    const actor =
-                      await projectMembershipAuthority(request).current();
-                    if (actor.principal.id !== requester.id)
-                      throw new ProjectMembershipRefusal('forbidden');
-                    current();
-                  },
-                }),
-              };
-            } catch (error) {
-              if (error instanceof ProjectRoomRefusal)
-                return { ok: false as const, error };
-              throw error;
-            }
-          },
-        );
-        if (!result.ok) throw result.error;
-        return result.value;
+                };
+              } catch (error) {
+                if (error instanceof ProjectRoomRefusal)
+                  return { ok: false as const, error };
+                throw error;
+              }
+            },
+          );
+          if (!result.ok) throw result.error;
+          return result.value;
+        },
       },
-    }),
+      roomMirror?.follow,
+    ),
   );
   // Epic #2323 S3: plugin draft preview. Personal hosts only — the draft runs
   // in-process in a viewer's tab, which is the loopback plugin runtime, and a
@@ -13246,6 +13252,30 @@ export function configureRuntimeRoutes(
       previewGeneration: () =>
         context.featurePreviews.generation('paired-station-chats'),
       handoff: {
+        patchPreview: parallelWorktreePreview,
+        readPatch: async (c, input) => {
+          const generation =
+            context.featurePreviews.generation('parallel-worktree');
+          const current = () => {
+            const authority = conversationReadAuthorityForContext(c);
+            return (
+              generation ===
+                context.featurePreviews.generation('parallel-worktree') &&
+              parallelWorktreePreview.select({
+                enabled: () => true,
+                disabled: () => false,
+              }) &&
+              context.orchestrationService.canUserMutateSession(
+                input.threadId,
+                authority.userId,
+                authority.tenantExecutionContext,
+              )
+            );
+          };
+          if (!current()) return undefined;
+          const patch = await checkpointRestoreService.readTurnPatch(input);
+          return current() ? { ...patch, current } : undefined;
+        },
         readSource: (c, conversationId) =>
           context.orchestrationService.readConversationCarriedHistory(
             conversationId,
@@ -15059,6 +15089,7 @@ export function configureRuntimeRoutes(
       isCurrentConversationPerson,
       sideChatsPreview,
       isRequestPrincipalCurrent,
+      peerChatPreview,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

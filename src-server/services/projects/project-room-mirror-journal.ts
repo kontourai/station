@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
+import { realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod/v3';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import { roomDatabaseBinding } from './project-room-replica.js';
 import { ProjectRoomRefusal } from './project-room-store.js';
 
 const count = z.number().int().nonnegative().safe();
@@ -17,6 +21,7 @@ const record = z
     ]),
     version: count,
     heartbeat: count,
+    standbyVersion: count.optional(),
     digest: roomDigest,
     ticket: z.string().uuid().nullable(),
     updated: count,
@@ -41,11 +46,67 @@ export function createMirrorJournal(
     join(home, 'security', 'project-rooms.sqlite'),
     'Project rooms',
   );
+  return openJournal(db, localProjectId, binding);
+}
+
+// A new or copied witness database must never authorize an existing pair.
+// Its signing key is minted here, bound to this file and enrollment, and
+// delivered to the operator outside Station homes exactly once.
+export function createWitnessJournal(path: string, enrollment: string) {
+  const base = realpathSync(path);
+  const db = openPrivateSqlite(`${base}.sqlite`, 'Project room witness');
+  let secret: string;
+  let binding: string;
+  try {
+    binding = roomDatabaseBinding(db);
+    db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE IF NOT EXISTS witness (
+        id INTEGER PRIMARY KEY CHECK(id=1), binding TEXT NOT NULL,
+        enrollment TEXT NOT NULL, secret TEXT NOT NULL
+      ) STRICT`);
+    const row = db.prepare('SELECT * FROM witness').get();
+    if (row) {
+      if (row.binding !== binding || row.enrollment !== enrollment)
+        unavailable();
+      secret = roomDigest.parse(row.secret);
+    } else {
+      secret = randomBytes(32).toString('hex');
+      db.prepare('INSERT INTO witness VALUES(1,?,?,?)').run(
+        binding,
+        enrollment,
+        secret,
+      );
+      writeFileSync(`${base}.key`, secret, {
+        flag: 'wx',
+        mode: 0o600,
+        flush: true,
+      });
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return {
+    secret,
+    journal: openJournal(db, 'witness', binding, () => {
+      if (roomDatabaseBinding(db) !== binding) unavailable();
+    }),
+  };
+}
+
+function openJournal(
+  db: DatabaseSync,
+  localProjectId: string,
+  binding: string,
+  check?: () => void,
+) {
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS project_room_mirrors (
       project TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL
     ) STRICT`);
     const read = () => {
+      check?.();
       const row = db
         .prepare(
           'SELECT binding,state FROM project_room_mirrors WHERE project=?',

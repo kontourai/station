@@ -73,6 +73,15 @@ const note = z.strictObject({
 const presence = z
   .array(z.strictObject({ clientId: uuid, actor, expiresAt: z.iso.datetime() }))
   .max(100);
+const continuity = z.strictObject({
+  operationId: uuid,
+  sourceStationId: id,
+  targetStationId: id,
+  targetLocalProjectId: id,
+  targetSlug: id,
+  version: seq,
+  role: z.enum(['source', 'active']),
+});
 const view = z.strictObject({
   scope,
   roomId: uuid,
@@ -103,6 +112,7 @@ export interface ProjectRoomPresence {
 export interface ProjectRoomBrowserView extends ProjectRoomView {
   actor: ProjectRoomActor;
   presence: ProjectRoomPresence[];
+  continuity?: z.infer<typeof continuity>;
 }
 export interface ProjectRoomGuards {
   expectedRoomId: string;
@@ -201,12 +211,15 @@ export async function discoverProjectRoom(
   projectId: string,
   signal?: AbortSignal,
   channelId?: string,
+  includeContinuity = false,
 ): Promise<ProjectRoomBrowserView> {
-  const value = parse(
-    view,
+  const value: ProjectRoomBrowserView = parse(
+    includeContinuity
+      ? view.extend({ continuity: continuity.optional() })
+      : view,
     await envelope(
       await getJson(
-        `${requestScope.apiBase}${path(slug, '', channelId)}`,
+        `${requestScope.apiBase}${path(slug, includeContinuity ? '?continuity=1' : '', channelId)}`,
         options(requestScope, signal),
       ),
     ),

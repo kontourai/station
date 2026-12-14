@@ -14,6 +14,7 @@ import { readE2EOperatorCredential } from './e2e-operator-credential';
 import { test as auditedTest } from './fixture-audit';
 import {
   allocateLiveStation,
+  createRepository,
   type LiveStation,
   pairBrowserDevice,
   prepareLiveStationBuild,
@@ -245,9 +246,11 @@ async function provisionAgent(live: LiveStation) {
 export const test = mergeTests(authenticatedTest, auditedTest).extend<{
   stations: PeerChatStations;
   hostModel: boolean;
+  hostCheckpoints: boolean;
 }>({
   hostModel: [false, { option: true }],
-  stations: async ({ page, hostModel }, use, testInfo) => {
+  hostCheckpoints: [false, { option: true }],
+  stations: async ({ page, hostModel, hostCheckpoints }, use, testInfo) => {
     await installConnectionFaults(page);
     const source = await allocateLiveStation(
       'station-chat-source-',
@@ -307,6 +310,32 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
           environment: stationEnvironment,
           logFile: testInfo.outputPath(`${station}.log`),
         });
+        if (station === 'source' && hostCheckpoints) {
+          await stationJson(source, '/config/app', 'PUT', {
+            workspaceCheckpoints: true,
+          });
+          await stopStation(source, { environment: stationEnvironment });
+          await startStation(source, false, {
+            environment: stationEnvironment,
+            logFile: testInfo.outputPath('source-checkpoints.log'),
+          });
+          await stationJson(
+            source,
+            '/api/feature-previews/parallel-worktree',
+            'PUT',
+            { enabled: true },
+          );
+          const workingDirectory = join(
+            stationRootForLiveHome(source.home),
+            'source-work',
+          );
+          await createRepository(workingDirectory, 'main');
+          await stationJson(source, '/api/projects', 'POST', {
+            name: 'Source work',
+            slug: 'source-work',
+            workingDirectory,
+          });
+        }
         if (station === 'receiver' || hostModel) {
           const model = await startOllamaFixture(
             CONNECTION_MODEL,
@@ -348,6 +377,13 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
         'PUT',
         { enabled: true },
       );
+      if (hostCheckpoints)
+        await stationJson(
+          receiver,
+          '/api/feature-previews/paired-station-chats',
+          'PUT',
+          { enabled: true },
+        );
       const scope = pairingScopePresetString('delegation');
       const offer = await stationJson<{ offerId: string; challenge: string }>(
         receiver,
@@ -465,7 +501,7 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
 
 export async function startConnectionChat(
   page: Page,
-  route: 'host' | 'relay',
+  route: 'host' | 'host-project' | 'relay',
   text: string,
 ) {
   await ensureChatDockOpen(page);
@@ -487,6 +523,13 @@ export async function startConnectionChat(
   ).click();
   await page.locator(`[data-agent-slug="${CONNECTION_AGENT}"]`).click();
   await closeRunSetup(page);
+  if (route === 'host-project') {
+    await form.getByRole('button', { name: /^Project:/ }).click();
+    await page
+      .getByRole('dialog', { name: 'Choose project', exact: true })
+      .getByRole('button', { name: /^Source work/ })
+      .click();
+  }
   if (route === 'relay') {
     await form.getByRole('button', { name: /Runs on .*Choose where/ }).click();
     await page

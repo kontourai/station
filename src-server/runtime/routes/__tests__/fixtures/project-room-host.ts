@@ -1,4 +1,5 @@
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { createProjectRoomRoutes } from '../../../../routes/projects/project-room-routes.js';
 import { ProjectRoomService } from '../../../../services/projects/project-room-service.js';
 import { createProjectRoomRuntime } from '../../../../services/projects/project-room-store.js';
 import { createProjectRoomAccess } from '../../project-room-access.js';
@@ -52,6 +53,15 @@ export function startRoomHost(
   };
   return {
     mirror,
+    discover: async (follow = true) => {
+      const app = createProjectRoomRoutes(service, undefined, mirror.follow);
+      const response = await app.request(
+        `/${host.project.slug}/room${follow ? '?continuity=1' : ''}`,
+      );
+      if (!response.ok)
+        throw new Error(`Room discovery failed (${response.status})`);
+      return (await response.json()).data;
+    },
     close,
     store: runtime.store,
     open: () => service.open(request, host.project.slug),

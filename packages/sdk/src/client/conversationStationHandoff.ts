@@ -9,9 +9,12 @@ import { fetchPublicStationCapabilities } from './publicStationCapabilities.js';
  */
 export async function readConversationStationHandoffCapability(
   apiBase: string,
+  feature: 'history' | 'checkpoint' = 'history',
 ): Promise<boolean> {
   const handshake = await fetchPublicStationCapabilities(apiBase);
   return handshake
-    ? hasCapability(handshake, 'conversationStationHandoff')
+    ? hasCapability(handshake, 'conversationStationHandoff') &&
+        (feature === 'history' ||
+          hasCapability(handshake, 'conversationStationCheckpoint'))
     : false;
 }

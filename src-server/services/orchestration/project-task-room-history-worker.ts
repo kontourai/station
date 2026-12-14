@@ -36,11 +36,20 @@ import {
 } from './project-task-room-append-receipt.js';
 import {
   exportReplica,
+  matchesReplica,
+  REPLICA_BYTES,
   type ReplicaAction,
   receiveReplica,
+  recordReplica,
+  replicaDigest,
+  replicaReceipt,
   roomWorkingStateDigest,
   validReplicaAction,
 } from './project-task-room-replica.js';
+import {
+  fileFields,
+  installReplicaFiles,
+} from './project-task-room-replica-files.js';
 import {
   hasPendingProjectTaskRoomExecution,
   initializeProjectTaskRoomSourceSeals,
@@ -134,6 +143,9 @@ type Request =
   | {
       type: 'seal-source';
       replica?: ReplicaAction;
+      taskCreatedAt?: string;
+      taskDigest?: string;
+      capturedFiles?: string;
       scope: ProjectTaskRoomScope;
       channelId: string;
       policyRevision: string;
@@ -381,7 +393,27 @@ function validRequest(value: unknown): value is Request {
     value.type === 'seal-source' &&
     Object.hasOwn(value, 'replica')
   ) {
-    const { replica, ...intent } = value;
+    const { replica, taskCreatedAt, taskDigest, capturedFiles, ...intent } =
+      value;
+    if (
+      capturedFiles !== undefined &&
+      (!taskCreatedAt ||
+        typeof capturedFiles !== 'string' ||
+        Buffer.byteLength(capturedFiles) > REPLICA_BYTES ||
+        !plainDataObject(replica) ||
+        replica.action !== 'export')
+    )
+      return false;
+    if (taskCreatedAt !== undefined || taskDigest !== undefined) {
+      if (
+        typeof taskCreatedAt !== 'string' ||
+        !taskCreatedAt.length ||
+        taskCreatedAt.length > 256 ||
+        typeof taskDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(taskDigest)
+      )
+        return false;
+    }
     return validReplicaAction(replica) && validRequest(intent);
   }
   if (
@@ -656,11 +688,38 @@ function inspectSourceSeal(
     )
       return { kind: 'unavailable' };
     const sealedCheckpoint = JSON.parse(row.checkpointJson);
+    const receipt = replicaReceipt(db, request.scope);
+    let digest = roomWorkingStateDigest(db, request.scope);
+    if (receipt && digest) {
+      if (
+        receipt.operation_id !== row.operationId ||
+        receipt.source_home_ref !== row.sourceHomeRef ||
+        receipt.target_home_ref !== row.targetHomeRef ||
+        receipt.packet_digest !== row.workingStateDigest
+      )
+        return { kind: 'unavailable' };
+      digest = replicaDigest(
+        exportReplica(
+          db,
+          {
+            scope: request.scope,
+            channelId: request.channelId,
+            policyRevision: room.policy_revision,
+            operationId: receipt.operation_id,
+            sourceHomeRef: receipt.source_home_ref,
+            targetHomeRef: receipt.target_home_ref,
+            taskCreatedAt: receipt.task_created_at ?? undefined,
+            taskDigest: receipt.task_digest ?? undefined,
+          },
+          digest,
+        ),
+      );
+    }
     if (
       canonical(sealedCheckpoint) !== canonical(checkpoint(room)) ||
       typeof row.workingStateDigest !== 'string' ||
       !/^[a-f0-9]{64}$/.test(row.workingStateDigest) ||
-      row.workingStateDigest !== roomWorkingStateDigest(db, request.scope)
+      row.workingStateDigest !== digest
     )
       return { kind: 'unavailable' };
     return {
@@ -683,9 +742,14 @@ async function sealSource(
   requestId: number,
 ) {
   db.exec('BEGIN IMMEDIATE');
+  let freshArchive = false;
   try {
     const replica = request.replica;
     if (replica && replica.action !== 'export') {
+      freshArchive =
+        replica.action === 'import' &&
+        !readProjectTaskRoomSourceSeal(db, request.scope) &&
+        !replicaReceipt(db, request.scope);
       const result = receiveReplica(db, request, replica, () => {
         const current = head(request.scope);
         if (
@@ -704,7 +768,12 @@ async function sealSource(
           .iterate(request.channelId) as IterableIterator<Row>;
         return validateHistory(current, rows) ? checkpoint(current) : undefined;
       });
-      if (result.kind !== 'ready' && result.kind !== 'imported') {
+      freshArchive = false;
+      if (
+        result.kind !== 'ready' &&
+        result.kind !== 'imported' &&
+        result.kind !== 'activated'
+      ) {
         db.exec('ROLLBACK');
         return result;
       }
@@ -751,6 +820,19 @@ async function sealSource(
           workingStateDigest: string | null;
         }
       | undefined;
+    const receipt = replicaReceipt(db, request.scope);
+    // Activation removes the old barrier, never the receipt. A copied or
+    // legacy seal cannot authorize a new export under the opposite role.
+    if (
+      (receipt &&
+        (!existing ||
+          receipt.role !== 'source' ||
+          !matchesReplica(receipt, request))) ||
+      (replica && existing && !receipt)
+    ) {
+      db.exec('ROLLBACK');
+      return { kind: 'conflict' };
+    }
     if (existing) {
       const documentDigest = roomWorkingStateDigest(db, request.scope);
       const packet =
@@ -768,7 +850,9 @@ async function sealSource(
       if (
         canonical(priorCheckpoint) !== canonical(checkpoint(room)) ||
         !documentDigest ||
-        existing.workingStateDigest !== documentDigest
+        existing.workingStateDigest !==
+          (packet ? replicaDigest(packet) : documentDigest) ||
+        (receipt && receipt.packet_digest !== existing.workingStateDigest)
       )
         return { kind: 'unavailable' };
       if (packet) return { kind: 'exported', packet };
@@ -821,7 +905,7 @@ async function sealSource(
     const workingStateDigest = roomWorkingStateDigest(db, request.scope);
     if (!workingStateDigest) {
       db.exec('ROLLBACK');
-      return { kind: 'unavailable' };
+      return { kind: replica ? 'conflict' : 'unavailable' };
     }
     const seal = {
       workingStateDigest,
@@ -830,9 +914,30 @@ async function sealSource(
       targetHomeRef: request.targetHomeRef,
       checkpoint: checkpoint(room),
     };
+    freshArchive = replica?.action === 'export';
+    if (request.capturedFiles) {
+      const files: unknown = JSON.parse(request.capturedFiles);
+      if (!Array.isArray(files)) throw new Error('Invalid captured files');
+      if (files.length) {
+        db.exec(installReplicaFiles);
+        const insert = db.prepare(
+          `INSERT INTO project_task_room_replica_files(project_id,task_id,${fileFields}) VALUES(?,?,?,?,?,?)`,
+        );
+        for (const row of files) {
+          if (
+            !Array.isArray(row) ||
+            row.length !== 4 ||
+            !row.every((v) => typeof v === 'string')
+          )
+            throw new Error('Invalid captured file');
+          insert.run(request.scope.projectId, request.scope.taskId, ...row);
+        }
+      }
+    }
     const packet = replica
       ? exportReplica(db, request, workingStateDigest)
       : undefined;
+    freshArchive = false;
     if (packet) {
       const current = await authorizeCommit(requestId, request.authorizationId);
       if (current !== 'admitted') {
@@ -840,12 +945,17 @@ async function sealSource(
         return refused(current);
       }
     }
+    if (packet) {
+      recordReplica(db, request, 'source', packet);
+      seal.workingStateDigest = replicaDigest(packet);
+    }
     persistProjectTaskRoomSourceSeal(db, request.scope, seal);
     db.exec('COMMIT');
     return packet ? { kind: 'exported', packet } : { kind: 'sealed', seal };
   } catch {
     try {
       db.exec('ROLLBACK');
+      if (freshArchive) return { kind: 'conflict' };
     } catch {}
     return { kind: 'unavailable' };
   }

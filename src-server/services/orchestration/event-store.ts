@@ -4321,6 +4321,7 @@ export class EventStore {
     const history = createProjectTaskRoomHistory({
       databasePath: this.databasePath,
       ...input,
+      replicaFiles: this.db,
     });
     this.projectTaskRoomHistories.add(history);
     return history;

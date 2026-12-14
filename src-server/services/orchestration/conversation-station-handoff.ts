@@ -75,7 +75,21 @@ export async function readStationHandoffSource(
     authority,
   );
   if (!isCurrent()) busy();
+  const last = detail.events.findLast(
+    (event) =>
+      event.method === 'turn.started' ||
+      event.method === 'turn.completed' ||
+      event.method === 'turn.aborted' ||
+      event.method === 'runtime.error',
+  );
   return {
+    ...(last?.method === 'turn.completed' &&
+    last.finishReason !== 'cancelled' &&
+    last.turnId === detail.session.lastTurnTerminalTurnId &&
+    last.invocationId === detail.session.lastTurnTerminalInvocationId &&
+    !detail.session.pendingReview
+      ? { completedTurn: { threadId: tail, turnId: last.turnId, checkpoint } }
+      : {}),
     agentSlug: conversation.agentSlug,
     title: conversation.title,
     ...(conversation.projectSlug

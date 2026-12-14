@@ -36,6 +36,7 @@ import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { importedSourceConversationId } from '../../../services/peers/peer-conversation-handoff.js';
+import { checkpointDigest } from '../../../services/peers/peer-handoff-checkpoint.js';
 import type { StationControlCaller } from '../../../tools/station-control-shared.js';
 import type { Logger } from '../../../utils/logger.js';
 import { createConversationRoutes } from '../../chat/conversations.js';
@@ -97,6 +98,7 @@ describe('a conversation imported from a paired Station', () => {
 
   async function fixture(
     options: {
+      checkpointEnabled?: boolean;
       readAuthority?: () => typeof authority;
       /** The authenticated paired Station; `null` for any other caller. */
       sender?: { deviceId: string; stationName: string } | null;
@@ -168,6 +170,12 @@ describe('a conversation imported from a paired Station', () => {
       options.stationControl?.scope,
       undefined,
       () => sender ?? undefined,
+      undefined,
+      undefined,
+      () => true,
+      options.checkpointEnabled
+        ? { select: (branches) => branches.enabled() }
+        : undefined,
     );
     const host = new Hono();
     if (options.stationControl) {
@@ -378,6 +386,66 @@ describe('a conversation imported from a paired Station', () => {
     await f.execute('claude', 'Continue on the other engine.', 'switch-key');
     await vi.waitFor(() => expect(f.claude.turns).toHaveLength(1));
     expect(f.claude.turns[0]?.ambientContext).toContain(CARRIED_ONLY);
+  });
+
+  test('a reviewed checkpoint seeds the first fresh turn once without becoming a message carried to another Station', async () => {
+    const request = importBody();
+    const patch =
+      'diff --git a/one b/one\n--- a/one\n+++ b/one\n@@ -1 +1 @@\n-old\n+WORKSPACE-TEXT\n';
+    const revision = 'b'.repeat(64);
+    const digest = checkpointDigest(request, revision, patch);
+    request.checkpoint = { digest, patch, revision };
+    const disabled = await fixture();
+    const refused = await disabled.importConversation(request);
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'paired-station-chats',
+    });
+    const f = await imported({ checkpointEnabled: true }, request);
+    const lookup = {
+      version: 1,
+      idempotencyKey: request.idempotencyKey,
+      source: {
+        conversationId: request.source.conversationId,
+        agent: request.source.agent,
+      },
+      lookupCheckpointDigest: digest,
+    };
+    expect(
+      (await f.importConversation({ ...lookup, idempotencyKey: 'unknown' }))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await f.importConversation({
+          ...request,
+          checkpoint: { digest, patch: `${patch}+MUTATED`, revision },
+        })
+      ).status,
+    ).toBe(400);
+    expect((await f.importConversation(importBody())).status).toBe(409);
+    const replay = await f.importConversation(lookup);
+    expect(await replay.json()).toMatchObject({
+      data: {
+        conversationId: f.conversationId,
+        idempotent: true,
+        checkpointDigest: digest,
+      },
+    });
+    expect(f.codex.turns).toHaveLength(0);
+    await f.execute('codex', FIRST_MESSAGE);
+    await vi.waitFor(() => expect(f.codex.turns).toHaveLength(1));
+    expect(f.codex.turns[0]?.ambientContext).toContain('> +WORKSPACE-TEXT');
+    expect(f.codex.turns[0]?.input).not.toContain('WORKSPACE-TEXT');
+    await vi.waitFor(async () => {
+      const history = await f.service.readConversationCarriedHistory(
+        f.conversationId,
+        authority,
+      );
+      expect(history?.completedTurn?.threadId).toBe(f.conversationId);
+      expect(JSON.stringify(history?.messages)).not.toContain('WORKSPACE-TEXT');
+    });
   });
 
   test('a same-key retry answers with the same conversation; another request under that key is refused', async () => {

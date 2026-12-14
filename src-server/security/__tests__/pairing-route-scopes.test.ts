@@ -287,12 +287,15 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
         '/api/home-authority/rooms/task/replica-approval',
       ),
     ).toBe('access:manage');
-    expect(
-      requiredPairingScope(
-        'POST',
-        '/api/home-authority/rooms/task/replica-import',
-      ),
-    ).toBe('home:transfer');
+    for (const path of [
+      'rooms/task/replica-import',
+      'rooms/task/replica-activate',
+      'transfers/operation/activate',
+    ]) {
+      expect(requiredPairingScope('POST', `/api/home-authority/${path}`)).toBe(
+        'home:transfer',
+      );
+    }
   });
 
   test('reserves the entire home-authority family for explicit home-transfer grants', () => {

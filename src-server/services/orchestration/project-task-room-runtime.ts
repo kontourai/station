@@ -3,7 +3,7 @@
  * this module derives the Project scope and every opaque room grant from the
  * authenticated request on each operation.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, hash, randomUUID } from 'node:crypto';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type { HomeTransferClosingSeal } from '@kontourai/station-contracts/cloud-move';
 import {
@@ -25,6 +25,7 @@ import type {
   ProjectTaskRoomScope,
   TaskRoomAttachment,
 } from '@kontourai/station-contracts/project-task-room';
+import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
 import type {
   TaskDispatchResult,
   TaskRecord,
@@ -58,6 +59,7 @@ import {
 } from '../../domain/shared-working-state-editing.js';
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import type { TaskGraphService } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
 import { ProjectTaskLiveWorkHistoryAdapter } from './project-task-live-work-history-adapter.js';
 import {
@@ -97,7 +99,10 @@ type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Partial<
     Pick<
       ProjectTaskRoomHistory,
-      'findByProposal' | 'readSourceSeal' | 'transferReplica'
+      | 'findByProposal'
+      | 'readSourceSeal'
+      | 'transferReplica'
+      | 'readReplicaAttachment'
     >
   >;
 type BrowserCapability = 'discover' | 'history-read' | 'message-write';
@@ -187,7 +192,8 @@ interface ProjectTaskRoomRuntimeDeps {
   readonly taskGraph: Pick<
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
-  >;
+  > &
+    Partial<Pick<TaskGraphService, 'transferRoom'>>;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -1696,6 +1702,8 @@ export class ProjectTaskRoomRuntime {
       channelId: string;
       request: Request;
       replica: ReplicaAction;
+      controllerDeviceId: string;
+      environmentId: string;
       current: () => boolean;
     },
   ): Promise<ReplicaOutcome> {
@@ -1713,7 +1721,9 @@ export class ProjectTaskRoomRuntime {
       );
     };
     if (!current()) return { kind: 'denied' };
-    if (!this.#history.transferReplica) return { kind: 'unavailable' };
+    const transfer = this.#history.transferReplica?.bind(this.#history);
+    if (!transfer || !this.#deps.taskGraph.transferRoom)
+      return { kind: 'unavailable' };
     const grant = await this.#issue(
       input.taskId,
       input.request,
@@ -1721,14 +1731,43 @@ export class ProjectTaskRoomRuntime {
     );
     if (!grant) return { kind: 'denied' };
     try {
-      return await this.#history.transferReplica({
-        grant,
-        current,
-        replica: input.replica,
-        operationId: input.operationId,
-        sourceHomeRef: input.sourceHomeRef,
-        targetHomeRef: input.targetHomeRef,
-      });
+      return await this.#deps.taskGraph.transferRoom(
+        {
+          taskId: input.taskId,
+          current,
+          action: input.replica.action,
+          operation: hash(
+            'sha256',
+            JSON.stringify([
+              input.environmentId,
+              input.controllerDeviceId,
+              input.channelId,
+              input.operationId,
+              input.sourceHomeRef,
+              input.targetHomeRef,
+            ]),
+          ),
+        },
+        (identity) =>
+          transfer({
+            ...identity,
+            ...(this.#deps.attachments
+              ? {
+                  readLocalFile: (id: string) =>
+                    this.#deps.attachments!.read(
+                      { ...scope, taskCreatedAt: identity.taskCreatedAt },
+                      id,
+                    ),
+                }
+              : {}),
+            grant,
+            current,
+            replica: input.replica,
+            operationId: input.operationId,
+            sourceHomeRef: input.sourceHomeRef,
+            targetHomeRef: input.targetHomeRef,
+          }),
+      );
     } finally {
       this.#issued.delete(grant.opaqueToken);
     }
@@ -1959,10 +1998,38 @@ export class ProjectTaskRoomRuntime {
     if (!grant || !this.#deps.attachments) return undefined;
     const admission = await this.#resolveGrant(grant, 'message-write');
     if (admission.kind !== 'granted') return undefined;
-    return this.#deps.attachments.resolve(
-      { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
-      input.attachments,
-    );
+    const scope = {
+      ...admission.receipt.scope,
+      taskCreatedAt: input.taskCreatedAt,
+    };
+    if (!isTaskRoomAttachments(input.attachments))
+      throw new Error('Invalid Task attachments.');
+    const files: ChatAttachmentInput[] = [];
+    for (const descriptor of input.attachments) {
+      const { id, ...metadata } = descriptor;
+      const stored =
+        this.#deps.attachments.read(scope, id) ??
+        (await this.#history.readReplicaAttachment?.({
+          grant,
+          taskCreatedAt: input.taskCreatedAt,
+          id,
+        }));
+      if (
+        !stored ||
+        stored.attachment.id !== id ||
+        stored.attachment.name !== metadata.name ||
+        stored.attachment.kind !== metadata.kind ||
+        stored.attachment.mimeType !== metadata.mimeType ||
+        stored.attachment.size !== metadata.size
+      )
+        throw new Error(
+          `${metadata.name} is unavailable. Choose the file again.`,
+        );
+      files.push({ ...metadata, dataUrl: stored.dataUrl });
+    }
+    return (await this.#resolveGrant(grant, 'message-write')).kind === 'granted'
+      ? files
+      : undefined;
   }
   async readAttachment(input: {
     taskId: string;
@@ -1980,9 +2047,16 @@ export class ProjectTaskRoomRuntime {
     if (!grant || !this.#deps.attachments) return undefined;
     const admission = await this.#resolveGrant(grant, 'history-read');
     if (admission.kind !== 'granted') return undefined;
-    return this.#deps.attachments.read(
-      { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
-      input.id,
+    return (
+      this.#deps.attachments.read(
+        { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
+        input.id,
+      ) ??
+      this.#history.readReplicaAttachment?.({
+        grant,
+        taskCreatedAt: input.taskCreatedAt,
+        id: input.id,
+      })
     );
   }
   // Only committed changes to public projections reach this channel. Each

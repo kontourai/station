@@ -77,6 +77,7 @@ export function buildForkTranscript(input: {
    */
   imported?: {
     stationName: string;
+    checkpointContext?: string;
     upstream: TranscriptSeedUpstreamOmission;
   };
 }) {
@@ -86,6 +87,7 @@ export function buildForkTranscript(input: {
       ...transcriptSeedSource(input.messages),
       upstream: input.imported.upstream,
       quoteBodies: true,
+      recordedWork: input.imported.checkpointContext,
     });
   return buildTranscriptSeed({
     // Titles and Agent slugs are caller-supplied and unbounded; bound them so

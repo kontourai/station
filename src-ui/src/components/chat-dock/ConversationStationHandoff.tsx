@@ -14,9 +14,10 @@ import {
 import {
   handoffConversationToStation,
   readConversationStationHandoffCapability,
+  reviewConversationStationCheckpoint,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field, Select, Textarea } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
@@ -64,6 +65,7 @@ export interface ContinuedOnStation {
  * answers a repeated key with the conversation it already created.
  */
 export interface PendingStationHandoff {
+  checkpointDigest?: string;
   idempotencyKey: string;
   environmentId: string;
   projectSlug?: string;
@@ -93,13 +95,17 @@ export function readPendingStationHandoff(
       !parsed ||
       typeof parsed.idempotencyKey !== 'string' ||
       typeof parsed.environmentId !== 'string' ||
-      typeof parsed.message !== 'string'
+      typeof parsed.message !== 'string' ||
+      (parsed.checkpointDigest !== undefined &&
+        (typeof parsed.checkpointDigest !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(parsed.checkpointDigest)))
     )
       return null;
     const optional = (value: unknown) =>
       typeof value === 'string' && value ? value : undefined;
     return {
       idempotencyKey: parsed.idempotencyKey,
+      checkpointDigest: parsed.checkpointDigest,
       environmentId: parsed.environmentId,
       message: parsed.message,
       projectSlug: optional(parsed.projectSlug),
@@ -245,6 +251,58 @@ export function ConversationStationHandoff({
     : target.context && target.context !== GLOBAL_CONTEXT
       ? target.context
       : undefined;
+  const previews = useFeaturePreviewsQuery();
+  const patchPreview = previews.data?.some(
+    (preview) => preview.id === 'parallel-worktree' && preview.enabled,
+  );
+  const patchSupport = useQuery({
+    queryKey: ['conversation-checkpoint-capability', apiBase],
+    enabled: patchPreview === true,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: () =>
+      readConversationStationHandoffCapability(apiBase, 'checkpoint'),
+  });
+  const reviewOffered = patchPreview && patchSupport.data;
+  const [reviewing, setReviewing] = useState(false);
+  const [approved, setApproved] = useState<string>();
+  const reviewKey = idempotencyKey.current;
+  const review = useQuery({
+    queryKey: [
+      'station-patch-review',
+      apiBase,
+      environmentId,
+      conversationId,
+      agent.slug,
+      projectSlug,
+      reviewKey,
+    ],
+    enabled: Boolean(reviewOffered && reviewing && !locked),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: ({ signal }) =>
+      reviewConversationStationCheckpoint(
+        apiBase,
+        environmentId,
+        {
+          idempotencyKey: reviewKey,
+          conversationId,
+          targetAgent: agent.slug,
+          ...(projectSlug ? { projectSlug } : {}),
+        },
+        { signal },
+      ),
+  });
+  const checkpointDigest =
+    reviewOffered &&
+    reviewing &&
+    review.isSuccess &&
+    !review.isFetching &&
+    review.data.digest === approved
+      ? approved
+      : undefined;
   const available = catalog.models.filter((model) => model.available !== false);
   const model: SelectableModel | undefined =
     available.find((entry) => entry.id === modelId) ??
@@ -329,6 +387,7 @@ export function ConversationStationHandoff({
     }
     const intent: PendingStationHandoff = earlier ?? {
       idempotencyKey: idempotencyKey.current,
+      ...(checkpointDigest ? { checkpointDigest } : {}),
       environmentId,
       message: firstMessage,
       ...(firstDraft !== undefined ? { draft: firstDraft } : {}),
@@ -359,6 +418,9 @@ export function ConversationStationHandoff({
         environmentId,
         {
           idempotencyKey: intent.idempotencyKey,
+          ...(intent.checkpointDigest
+            ? { checkpointDigest: intent.checkpointDigest }
+            : {}),
           conversationId,
           targetAgent: agent.slug,
           ...(intent.projectSlug ? { projectSlug: intent.projectSlug } : {}),
@@ -415,6 +477,8 @@ export function ConversationStationHandoff({
         clearPendingStationHandoff(apiBase, conversationId);
         retained.current = null;
         idempotencyKey.current = randomCorrelationId();
+        setApproved(undefined);
+        setReviewing(false);
         setState('error');
         setFeedback(
           code === CONVERSATION_IMPORT_DELETED_CODE
@@ -424,7 +488,9 @@ export function ConversationStationHandoff({
               : code === PEER_CONVERSATION_HANDOFF_ACCESS_CODE
                 ? `${stationName} didn't let this Station continue chats there. Check the pairing's access in the Station menu.`
                 : code === PEER_CONVERSATION_HANDOFF_REFUSAL_CODE
-                  ? `${stationName} didn't take this chat. Check that it has this Agent and the chosen project.`
+                  ? intent.checkpointDigest
+                    ? 'Review the latest patch again or continue without it.'
+                    : `${stationName} didn't take this chat. Check that it has this Agent and the chosen project.`
                   : userFacingErrorMessage(error),
         );
       } else {
@@ -503,7 +569,11 @@ export function ConversationStationHandoff({
           id={`${fieldId}-project`}
           value={projectSlug ?? GLOBAL_CONTEXT}
           disabled={locked || !target.projects.isSuccess}
-          onChange={(event) => target.choose(event.target.value)}
+          onChange={(event) => {
+            setApproved(undefined);
+            setReviewing(false);
+            target.choose(event.target.value);
+          }}
         >
           {target.options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -523,7 +593,70 @@ export function ConversationStationHandoff({
           }
         />
       )}
-      {notice && (
+      {retained.current?.checkpointDigest ? (
+        <p className="conversation-handoff-dialog__precondition">
+          Includes the reviewed patch as context.
+        </p>
+      ) : reviewOffered && !locked ? (
+        <>
+          <DisclosureToggle
+            expanded={reviewing}
+            controls={`${fieldId}-patch`}
+            onToggle={() => {
+              setApproved(undefined);
+              setReviewing(!reviewing);
+            }}
+          >
+            Review last turn’s patch
+          </DisclosureToggle>
+          {reviewing && (
+            <div
+              className="conversation-handoff-dialog__checkpoint"
+              id={`${fieldId}-patch`}
+            >
+              {review.isFetching ? (
+                <SkeletonBlock label="Reading last patch" />
+              ) : review.isError || !review.data ? (
+                <ErrorState
+                  variant="compact"
+                  title="No shareable patch"
+                  description="Check that both snapshots exist and the patch is small and free of credentials."
+                  action={
+                    <Button onClick={() => void review.refetch()}>Retry</Button>
+                  }
+                />
+              ) : (
+                <>
+                  <Textarea
+                    readOnly
+                    rows={8}
+                    aria-label="Last turn patch"
+                    value={review.data.patch}
+                  />
+                  <label className="conversation-handoff-dialog__agent">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(checkpointDigest)}
+                      onChange={(event) =>
+                        setApproved(
+                          event.target.checked
+                            ? review.data?.digest
+                            : undefined,
+                        )
+                      }
+                    />
+                    Include patch as context on {stationName}
+                  </label>
+                  <p className="conversation-handoff-dialog__precondition">
+                    Check for private data. Files there stay unchanged.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      ) : null}
+      {notice && !checkpointDigest && !retained.current?.checkpointDigest && (
         <p role="status" className="conversation-handoff-dialog__precondition">
           {notice}
         </p>
@@ -558,6 +691,8 @@ export function ConversationStationHandoff({
               Station's own record, not in this tab. */}
           <dt>Shown there</dt>
           <dd>Messages from this handoff on</dd>
+          <dt>Starts there</dt>
+          <dd>A fresh engine session</dd>
           <dt>Stays here</dt>
           <dd>Files · Tool output · Attachments · This chat</dd>
         </dl>

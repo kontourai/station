@@ -17,8 +17,10 @@ import {
 } from '../../services/projects/project-room-continuity.js';
 import {
   createMirrorJournal,
+  createWitnessJournal,
   unavailable,
 } from '../../services/projects/project-room-mirror-journal.js';
+import { applyWitnessCommand } from '../../services/projects/project-room-mirror-witness.js';
 import {
   ProjectRoomRefusal,
   type ProjectRoomStore,
@@ -30,6 +32,7 @@ import {
 } from '../bootstrap/runtime-tenant-context.js';
 import {
   createMirrorTransport,
+  createWitnessTransport,
   MIRROR_ENDPOINT,
   readMirrorDeployment,
 } from './project-room-mirror-transport.js';
@@ -48,35 +51,130 @@ export function createProjectRoomContinuity(deps: {
 }) {
   const { home, path, security, rooms, preview, now = Date.now } = deps;
   const config = readMirrorDeployment(home, path);
-  const { transfer, slug, deviceId } = config;
+  const { transfer } = config;
   const stationId = security.devicePairing.environmentId();
+  let closed = false;
+  const personal = createPersonalRuntimeRequestGuard();
+  const enabled = () =>
+    !closed &&
+    security.devicePairing.environmentId() === stationId &&
+    !isHostedTenantExecutionRequired() &&
+    preview.select({ enabled: () => true, disabled: () => false });
+  const operator = (request: Request) => {
+    const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+    return (
+      personal(request) &&
+      principal?.authority === 'operator-credential' &&
+      security.verifyOperatorCredential(principal.credential)
+    );
+  };
+  const fetcher = deps.fetcher ?? fetch;
+  if (!('slug' in config)) {
+    const { witness } = config;
+    if (witness.stationId !== stationId) unavailable();
+    const { journal, secret } = createWitnessJournal(
+      path,
+      JSON.stringify(config),
+    );
+    const channel = (source: boolean) =>
+      createWitnessTransport(
+        transfer,
+        { ...witness, secret },
+        source,
+        deps.peers,
+        fetcher,
+      );
+    const source = channel(true);
+    const target = channel(false);
+    const receive: Handler = async (c) => {
+      c.header('Cache-Control', 'no-store');
+      if (!enabled()) return c.body(null, 404);
+      const request = c.req.raw;
+      const device = currentHomeTransferDevice(request, security)?.id;
+      if (
+        !personal(request) ||
+        (device !== witness.sourceDeviceId && device !== witness.targetDeviceId)
+      )
+        return c.body(null, 403);
+      try {
+        const fromSource = device === witness.sourceDeviceId;
+        const { command, acknowledgement } = await (fromSource
+          ? source
+          : target
+        ).decode(request);
+        if (
+          !enabled() ||
+          request.signal.aborted ||
+          !personal(request) ||
+          currentHomeTransferDevice(request, security)?.id !== device ||
+          (command.kind !== 'probe' &&
+            (command.kind === 'promote') === fromSource)
+        )
+          unavailable();
+        applyWitnessCommand(journal, command, now());
+        c.header('X-Station-Mirror', acknowledgement);
+        return c.body(null, 204);
+      } catch {
+        return c.body(null, 409);
+      }
+    };
+    const status: Handler = (c) => {
+      c.header('Cache-Control', 'no-store');
+      if (!operator(c.req.raw)) return c.body(null, 403);
+      if (!enabled()) return c.body(null, 404);
+      try {
+        const state = journal.read();
+        return c.json({
+          role: 'witness',
+          phase: state?.phase ?? 'waiting',
+          version: state?.version ?? 0,
+          updatedAt: state?.updated ?? null,
+        });
+      } catch {
+        return c.body(null, 409);
+      }
+    };
+    return {
+      receive,
+      status,
+      follow: undefined,
+      async tick() {},
+      async write<T>(_scope: Scope, _check: () => void, operation: () => T) {
+        return operation();
+      },
+      close() {
+        if (closed) return;
+        closed = true;
+        journal.close();
+      },
+    };
+  }
+  const { slug, deviceId } = config;
   const source = stationId === transfer.sourceStationId;
   if (!source && stationId !== transfer.targetStationId) unavailable();
   const localProjectId = source
     ? transfer.sourceLocalProjectId
     : transfer.targetLocalProjectId;
-  const transport = createMirrorTransport(
-    config,
-    deps.peers,
-    deps.fetcher ?? fetch,
-  );
+  const transport = createMirrorTransport(config, deps.peers, fetcher);
   const journal = createMirrorJournal(home, localProjectId, transport.binding);
-  const common = { rooms, journal, transfer, now };
+  const witness = config.witness
+    ? createWitnessTransport(
+        transfer,
+        config.witness,
+        source,
+        deps.peers,
+        fetcher,
+      ).send
+    : undefined;
+  const common = { rooms, journal, transfer, now, witness };
   const sender = source
     ? createRoomSource({ ...common, send: transport.send })
     : undefined;
   const standby = source ? undefined : createRoomStandby(common);
-  let closed = false;
   let running = false;
   let lastAttemptFailed = false;
-  const personal = createPersonalRuntimeRequestGuard();
-  const enabled = () =>
-    !closed &&
-    !isHostedTenantExecutionRequired() &&
-    preview.select({ enabled: () => true, disabled: () => false });
   function current() {
-    if (!enabled() || security.devicePairing.environmentId() !== stationId)
-      unavailable();
+    if (!enabled()) unavailable();
     if (
       standby &&
       !security.devicePairing
@@ -140,19 +238,21 @@ export function createProjectRoomContinuity(deps: {
   const status: Handler = (c) => {
     c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
-    const principal = getRuntimeAuthenticatedRequestPrincipal(request);
-    if (
-      !personal(request) ||
-      principal?.authority !== 'operator-credential' ||
-      !security.verifyOperatorCredential(principal.credential)
-    )
-      return c.body(null, 403);
+    if (!operator(request)) return c.body(null, 403);
     if (!enabled()) return c.body(null, 404);
     try {
       const state = journal.read();
       return c.json({
         slug,
         role: source ? 'source' : 'standby',
+        ...(witness
+          ? {
+              witnessed: true,
+              ...(source
+                ? { standbyVersion: state?.standbyVersion ?? null }
+                : {}),
+            }
+          : {}),
         phase: state?.phase ?? 'waiting',
         version: state?.version ?? 0,
         updatedAt: state?.updated ?? null,
@@ -168,7 +268,7 @@ export function createProjectRoomContinuity(deps: {
     try {
       await admitted(async (scope) => {
         if (sender) await sender.tick(scope, current);
-        else standby?.tick(scope, current);
+        else await standby?.tick(scope, current);
       });
       lastAttemptFailed = false;
     } catch {
@@ -212,6 +312,42 @@ export function createProjectRoomContinuity(deps: {
   return {
     receive,
     status,
+    follow(scope: Scope) {
+      if (
+        !enabled() ||
+        scope.stationId !== stationId ||
+        scope.localProjectId !== localProjectId ||
+        scope.portableProjectId !== transfer.portableProjectId ||
+        scope.localProjectSlug !== slug
+      )
+        return;
+      try {
+        current();
+        const state = journal.read();
+        if (
+          !state ||
+          (source
+            ? state.phase === 'arming' ||
+              rooms.readReplicaProtection(scope, current)?.operationId !==
+                transfer.operationId
+            : state.phase !== 'active' ||
+              rooms.readReplicaActivation(scope, transfer, current) !==
+                state.digest)
+        )
+          return;
+        return {
+          operationId: transfer.operationId,
+          sourceStationId: transfer.sourceStationId,
+          targetStationId: transfer.targetStationId,
+          targetLocalProjectId: transfer.targetLocalProjectId,
+          targetSlug: source ? (config.targetSlug ?? slug) : slug,
+          version: state.version,
+          role: source ? ('source' as const) : ('active' as const),
+        };
+      } catch {
+        return;
+      }
+    },
     tick,
     write,
     close() {
