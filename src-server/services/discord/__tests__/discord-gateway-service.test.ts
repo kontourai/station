@@ -861,7 +861,8 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     .fn(async () => ({ providerTurnId: 'reached-turn' }))
     .mockResolvedValueOnce({
       providerTurnId: 'turn-with-unavailable-admission',
-    });
+    })
+    .mockResolvedValueOnce({ providerTurnId: 'turn-in-original-project' });
   const deliverMessage = vi.fn(async () => ({
     externalMessageId: 'discord-reply',
   }));
@@ -880,13 +881,15 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     label: 'Standing Agents',
     description: 'Standing Agent test.',
   });
+  let projectId = 'original-project';
   const service = new StandingAgentsService({
     homeDir: directory,
     enabled: () =>
       preview.select({ enabled: () => true, disabled: () => false }),
     scheduler: () => undefined,
     peers: () => [],
-    ownsHome: (chat, owner) => chat === conversationId && owner === userId,
+    homeProject: (chat, owner) =>
+      chat === conversationId && owner === userId ? projectId : undefined,
     chatHasFullAccess: () => false,
     channels: (chat, owner) => gateway.standingAgentChannels(chat, owner),
     start: async () => {
@@ -1008,6 +1011,22 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
       { outcome: { state: 'delivered' } },
       { outcome: { state: 'delivered' } },
     ]);
+    projectId = 'replacement-project';
+    bus.emitTurnCompleted(
+      'turn-in-original-project',
+      conversationId,
+      'The requested summary.',
+    );
+    emitMessage(socket, { id: 'after-project-changes' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(deliverMessage).not.toHaveBeenCalled();
+    expect(logged()).toHaveLength(2);
+
+    projectId = 'original-project';
+    emitMessage(socket, { id: 'original-project-restored' });
+    await settle();
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(3);
     expect((await change(path, 'DELETE', channel)).status).toBe(200);
     bus.emitTurnCompleted(
       'reached-turn',
@@ -1016,9 +1035,9 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     );
     emitMessage(socket, { id: 'after-unbind' });
     await settle();
-    expect(executeForegroundMessage).toHaveBeenCalledTimes(2);
+    expect(executeForegroundMessage).toHaveBeenCalledTimes(3);
     expect(deliverMessage).not.toHaveBeenCalled();
-    expect(logged()).toHaveLength(2);
+    expect(logged()).toHaveLength(3);
   } finally {
     await gateway.stop();
   }

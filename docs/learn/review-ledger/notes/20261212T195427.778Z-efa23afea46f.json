@@ -1,0 +1,13 @@
+{
+  "revision": "ea87880417ed893f1979d394a7128af2a579ae2c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Moved the two-process test into the test directory, checked the child import and reran takeover and the repository boundary scan. Room ownership semantics are unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/project-room-writer.process.test.ts","src-server/services/projects/__tests__/project-room-writer.process.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The test still owns one child process and stays in the process-heavy group. Only its path changed. Verified manifest selection.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The test still owns one child process and stays in the process-heavy group. Only its path changed. Verified manifest selection.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the ProjectRoom topic to link the moved takeover test. No public operation or runtime behavior changed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

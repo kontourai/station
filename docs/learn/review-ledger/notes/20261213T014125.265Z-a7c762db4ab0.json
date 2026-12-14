@@ -1,0 +1,7 @@
+{
+  "revision": "3d1ecbb2009b2cec315f9ecd67827a2cb8b8b712",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Decoded the generated Windows installer and compared the complete bundle with its predecessor. Only the temporary file cleanup after an update request changed. The PowerShell wrapper, signed Nightly verification, install paths, launcher command and upgrade steps in Getting Started remain accurate.","inputs":["install.ps1"]}
+  ]
+}

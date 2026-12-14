@@ -1429,8 +1429,8 @@ aborted. Two aborts count, and they settle different sets
   `turn.completed` with `finishReason: 'cancelled'` an engine publishes to
   confirm a stop. This settles only a request whose `request.opened` names
   that turn in `turnId`. Claude Code stamps it on the main thread's requests,
-  and Muse and Station's own engine on their turn's; a request with no
-  `turnId` (Codex and ACP today, and a subagent's on Claude Code or Muse) is
+  and Muse and Station's own engine on their turn's. A request with no
+  `turnId` (native Codex and ACP prompts, or a subagent's on Claude Code or Muse) is
   left open by this rule, because work that outlives the turn may still be
   waiting on it. Separately, the adapters read for this change (Claude Code,
   Codex, ACP) resolve the requests they hold `cancelled` when they stop a
@@ -1440,9 +1440,17 @@ aborted. Two aborts count, and they settle different sets
   outside any turn, such as an MCP reconnect's consent link, stays open until
   it is answered or the session stops.
 
-A turn that fails without being aborted (`runtime.error` or `session.exited`
-alone) settles nothing, and neither does an ordinary `turn.completed` or a
-request opened before the turn started.
+The shared abort rule leaves requests open on an ordinary `turn.completed`,
+`runtime.error` or `session.exited` alone. Work can outlive the turn.
+
+Codex's [bound dynamic tools](../decisions/browser-agent-actions-and-bound-channel.md)
+require the current turn. When Codex closes a dynamic call or ends its turn,
+the adapter publishes `request.resolved` with status `cancelled` and reason
+`closed-by-engine` for each matching pending approval. An error that Codex
+will retry keeps the approval open. If the channel has been retired when a
+decision arrives, Station refuses the decision and cancels the stale request.
+The [simulated Codex stream tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+also cover a separate request that remains answerable.
 
 A settled request is refused by Station itself: `respondToRequest` returns
 `409` with code `request_event_changed`, with or without
@@ -1638,9 +1646,18 @@ timestamp among those records, normally when its first prompt was queued.
 Station imports a Claude background task notice as a transcript marker
 followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
 tool calls, reply and usage after the notice belong to that turn. Consecutive
-notices reuse the same provider turn while it is waiting for content. Older
+notices reuse the same provider turn while it is waiting for content. A marker
+immediately before a provider start appears with that start when history is
+paged, even if the marker carries the previous turn ID. A person prompt displaces an empty provider turn without adding a reply row. Replay
+also ignores a late terminal for an older empty provider turn when the history
+window includes the start and its displacement. A late duration record for
+an earlier reply completes that reply in place. If the reply is outside the
+history window, the record adds no row and leaves the following turn open.
+Older
 Station imports that stored a notice as prompt text show the corresponding
-marker when replayed. Stored notice origin takes precedence. For rows without
+marker when replayed. Stored notice origin takes precedence, including for truncated notices. When
+a truncated notice body is stored out of line, its bounded preview can supply
+the status label. Truncation alone does not establish notice origin. For rows without
 origin or prompt provenance, replay recognizes standalone Claude notices with
 task ID, status, and summary fields, or Monitor notices with task ID, summary,
 and event fields in that order, optionally followed by Claude's notification
@@ -2723,6 +2740,17 @@ project counts from that predicate.
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
 kinds such as `proposed-change` and `gate-review` still refuse acknowledgement.
+
+When `currentSessionId` identifies a readable current Session, only that
+Session can contribute a `session-failed` item for the conversation. If it
+failed too, `earlierFailureCount` counts the earlier failure rows it replaces
+and `earlierFailureThreadIds` identifies their stored turn notifications by
+thread. The current Session supplies the item's id, version, link and cause.
+A Session without a readable successor keeps its own item.
+
+The optional `failure` carries the terminal error's classified `kind` and any
+provider-supplied ISO `retryAfter` instant. The readable reason stays in
+`body`. Older hosts can omit all three new fields.
 
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:

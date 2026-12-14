@@ -401,6 +401,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     ollamaServer = ollama.server;
 
     await page.setViewportSize({ width: 390, height: 844 });
+    const journeyStart = performance.now();
     await recordSurfaceTiming(page, 'phone-first-home', async () => {
       await page.goto(baseURL);
       await assertFirstRunEngineChoice(page, {
@@ -702,6 +703,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(page.getByText(REPLY, { exact: true })).toBeVisible({
       timeout: STREAMED_REPLY_TIMEOUT_MS,
     });
+    const firstReplyMs = performance.now() - journeyStart;
     expect(chatRequests).toHaveLength(1);
     expect(chatRequests[0]).toMatchObject({
       model: MODEL,
@@ -715,6 +717,15 @@ test('phone first run recovers from no provider to a real streamed reply', async
 
     const currentChat = new URL(page.url()).searchParams.get('chat');
     expect(currentChat).toBeTruthy();
+    console.log(
+      '[first-run-journey]',
+      JSON.stringify({
+        sourceRevision,
+        trackedFilesDirty,
+        surface: 'phone-home-to-fixture-reply',
+        firstReplyMs,
+      }),
+    );
     const taskSwitcher = page.getByRole('button', {
       name: 'Chats',
       exact: true,

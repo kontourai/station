@@ -10,7 +10,6 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { RefreshGlyph } from '../../components/icons/Glyph';
 import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { SkeletonList } from '../../components/state';
 import { AccessPanelView } from '../project-settings/AccessPanelView';
@@ -277,6 +276,21 @@ export function GuestProjectAccessView({
 
   if (access.isPending || accountRequired)
     return <SkeletonList count={1} label="Checking Project administration" />;
+  const refreshing = access.isFetching || observation.isFetching;
+  const refreshAction = (
+    <div className="account-entry__actions">
+      <Button
+        aria-label="Refresh people and access"
+        pending={refreshing}
+        onClick={() => {
+          setBanner(undefined);
+          void refreshReads();
+        }}
+      >
+        Refresh
+      </Button>
+    </div>
+  );
   if (access.error) {
     if (access.error instanceof StationHttpError) {
       if (access.error.status === 403)
@@ -296,17 +310,7 @@ export function GuestProjectAccessView({
                 ? ' Admins also need “Participate in shared Projects” on this browser.'
                 : ''}
             </p>
-            <div className="account-entry__actions">
-              <Button
-                aria-label="Refresh people and access"
-                onClick={() => {
-                  setBanner(undefined);
-                  void refreshReads();
-                }}
-              >
-                <RefreshGlyph /> Refresh
-              </Button>
-            </div>
+            {refreshAction}
           </section>
         );
       if (access.error.status === 404) return null;
@@ -404,22 +408,12 @@ export function GuestProjectAccessView({
       <AccessPanelView
         key={panelKey}
         view={view}
-        busy={access.isFetching || observation.isFetching}
+        busy={refreshing}
         apply={apply}
         writeDisabledReason={writeDisabledReason}
         expectedActor={view.actingPrincipal.id}
       />
-      <div className="account-entry__actions">
-        <Button
-          aria-label="Refresh people and access"
-          onClick={() => {
-            setBanner(undefined);
-            void refreshReads();
-          }}
-        >
-          <RefreshGlyph /> Refresh
-        </Button>
-      </div>
+      {refreshAction}
     </section>
   );
 }

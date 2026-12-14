@@ -1,0 +1,23 @@
+{
+  "revision": "2b997388a27096ec6e7207411f148e6462af37ee",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared conversation body, composer queue and terminal notes against the shell and connection guides. The queue stays with the chat across execution changes. Separate React keys preserve the single queue even when chat and conversation IDs match. Host authority, terminal approval, dispatch and draft ownership are unchanged. The Daily Driver stress case exercises the held follow-up and its handoff.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared conversation body, composer queue and terminal notes against the shell and connection guides. The queue stays with the chat across execution changes. Separate React keys preserve the single queue even when chat and conversation IDs match. Host authority, terminal approval, dispatch and draft ownership are unchanged. The Daily Driver stress case exercises the held follow-up and its handoff.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the shared conversation body, composer queue and terminal notes against the shell and connection guides. The queue stays with the chat across execution changes. Separate React keys preserve the single queue even when chat and conversation IDs match. Host authority, terminal approval, dispatch and draft ownership are unchanged. The Daily Driver stress case exercises the held follow-up and its handoff.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the shared conversation body, composer queue and terminal notes against the shell and connection guides. The queue stays with the chat across execution changes. Separate React keys preserve the single queue even when chat and conversation IDs match. Host authority, terminal approval, dispatch and draft ownership are unchanged. The Daily Driver stress case exercises the held follow-up and its handoff.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared conversation body, composer queue and terminal notes against the shell and connection guides. The queue stays with the chat across execution changes. Separate React keys preserve the single queue even when chat and conversation IDs match. Host authority, terminal approval, dispatch and draft ownership are unchanged. The Daily Driver stress case exercises the held follow-up and its handoff.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the inline browser guide and module map against live and settled rows. Rows read the same turn, session and call identities through browser-turn-context. They still show tool results when scope or identity is unavailable. Browser access and controls are unchanged.","inputs":["src-ui/src/components/chat/BrowserActivityRun.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the inline browser guide and module map against live and settled rows. Rows read the same turn, session and call identities through browser-turn-context. They still show tool results when scope or identity is unavailable. Browser access and controls are unchanged.","inputs":["src-ui/src/components/chat/BrowserActivityRun.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the browser activity provider from the transcript to its shared turn context. The transcript still groups calls by thread, turn and browser session and keeps one live viewer. Standalone message rows can now read the context without loading the stream subscriber. No setting or authority changed.","inputs":["src-ui/src/components/chat/BrowserTurnActivity.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced the browser activity provider from the transcript to its shared turn context. The transcript still groups calls by thread, turn and browser session and keeps one live viewer. Standalone message rows can now read the context without loading the stream subscriber. No setting or authority changed.","inputs":["src-ui/src/components/chat/BrowserTurnActivity.tsx"]}
+  ]
+}

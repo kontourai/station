@@ -289,7 +289,8 @@ export type LearningReviewSourceSelection =
       ratingId: string;
     };
 export interface LearningReviewProposalInput {
-  expectedSourceRef?: LearningReviewRevisionRef;
+  /** Exact reference returned by preparing the source in this Project. */
+  expectedSourceRef: LearningReviewRevisionRef;
   intentId: string;
   learningId: string;
   source: LearningReviewSourceSelection;

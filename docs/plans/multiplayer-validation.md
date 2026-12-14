@@ -42,22 +42,22 @@ release claims until each is measured.
 
 ## Evidence by journey
 
-Read each row independently. The evidence column covers December 11 and
-12, 2026 source review and development builds. Check the candidate build
+Read each row independently. The evidence column covers December 11–14,
+2026 source review and development builds. Check the candidate build
 again before changing release copy. **No journey here has independent
 first-time user evidence.**
 
 | Journey | Strongest evidence in this assessment | Next observation needed |
 | --- | --- | --- |
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
-| Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
+| Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
-| See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
+| See who is here | [Separate Linux and Windows browsers](#three-computer-recheck-on-december-14-2026) checked per-tab consent, hiding, expiry after simulated network loss, fresh consent on return and disabling the preview. | Ask first-time guests who can see them. Repeat on a suspended phone and with two tabs for the same person. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | The [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) used a real local model. Both accounts read the same published revision. After model removal the remaining Contributor could still open both answers. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
-| Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-and-typing-on-december-12-2026) and opened the resulting revision with keyboard and emulated touch. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
+| Hand off to an agent | [Two automated guests](#combined-guest-journey-on-december-14-2026) refined one answer with a preloaded model and checked access after model removal. The [earlier run](#three-computer-recheck-on-december-14-2026) exposed a cold-start failure. | Have two people set up the Agent and refine the same answer unaided. Check how they handle a request with no confirmed answer. |
+| Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-on-december-14-2026) and opened the revision with keyboard and emulated touch. | Check whether first-time readers can choose the right note and find the original discussion again. |
 | Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
@@ -337,7 +337,117 @@ link with a Task bookmark. The passing run checks both destinations separately.
 The local HTTP suite also refused a new request after removal without starting
 model work. Browser visibility alone cannot prove that refusal.
 
+## Three-computer recheck on December 14, 2026
+
+On `425533c427` the first model request never left the guest browser.
+Five session checks returned 429. The Brief disappeared, and narrowing
+the window clipped the question. The [account limits](../guides/deployment-authentication.md)
+now allow the checks before and after protected reads while retaining the
+peer limit for pending, failed and excess attempts.
+
+At `19a0c1dde8` the same automated journey passed in 10.6 minutes without
+retries. The Mac hosted Station, Linux and Windows ran the two guest
+browsers, and the Windows computer served `qwen3.6:27b` over loopback.
+The test checked the full draft and send button at 390 and 1440 pixels.
+Both guests saw the same revision in the original thread. Demotion removed
+answer access from one browser while the other retained it. Withdrawing the
+Task cleared both views.
+
+The operator created the Agent in Settings. The test still used the API
+for roles, provider and preview, and the CLI for approval. Window widths
+do not qualify a physical phone. This run predates the audience review
+step added in [#6413](https://github.com/kontourai/station/pull/6413).
+
+At `664a8890a9`, both guests completed the [presence check](../reference/project-task-room-collaboration-acceptance.md#guest-presence)
+after the operator reviewed the Task audience. The Linux Commenter went
+offline through Playwright with the tab open. The Windows Viewer received
+the same guest label and then an empty roster from the same publication.
+The list closed while the Brief stayed available. Reconnecting left the
+Commenter hidden until they gave fresh consent. The host used its normal
+clock. A sleeping device and loss of the physical network remain untested.
+
+The first model request in that run was accepted and marked dispatched.
+The second browser still had no published answer after 315 seconds. The
+host retained the uncertain request. A separate load of the Windows model
+without a prompt exceeded two minutes. This makes startup time worth
+measuring separately but does not establish why the answer was missing.
+
+In a fresh home at the same revision, the isolated Windows Ollama server
+loaded `qwen3.6:27b` with an 8,192-token context in 181 seconds before the
+test. The guest journey then passed in 6.5 minutes without retries. Both
+guests read the original and revised answers, checked attribution and saw
+the effect of demotion and Task withdrawal. The operator used the CLI for
+browser approval and the API for roles, preview and provider setup. These
+are automated accounts. Cold loading within the normal request deadline
+and independent human onboarding remain open.
+
+## Selected feedback on December 14, 2026
+
+At `3ded00cc9c` both automated guests followed one review comment to
+the revision it requested. Demotion removed the answer and discussion.
+The last reload failed while the first browser was still reading the Brief.
+The five-second assertion expired with the document request outstanding.
+The [handoff check](../../tests/helpers/guest-agent-handoff.ts) now allows
+15 seconds for that specific publication read after reload. It checks the
+HTTP status, Project, Task and text before verifying the visible Brief.
+
+At `f0da0b257f` the complete journey passed in 6.9 minutes without retries.
+The Mac hosted Station. Linux and Windows ran separate Chromium accounts.
+The isolated Windows Ollama process loaded `qwen3.6:27b` before the trial.
+
+1. Both guests read Answer 1. One posted a comment asking for the opening
+   words “Support confirmed”. The other replied with a different note.
+   Both saw the thread resolve and reopen.
+2. The second guest selected only the first comment. The preview included
+   the saved Brief and original answer, and excluded the reply. The Agent
+   produced Answer 2 beginning with the requested words. Both guests
+   followed the link from the original discussion to the same new turn.
+3. After demotion the Viewer could still read the Brief but lost the answer
+   and discussion. Both browsers reopened the same Brief with the previews
+   off. Withdrawing the Task then cleared both pages.
+
+The host CLI approved browsers and the operator API changed roles, provider
+and previews. Touch input was emulated. This verifies the automated path
+with synthetic content. Independent human use remains untested.
+
+## Combined guest journey on December 14, 2026
+
+At `79433f5db8`, the [full guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+passed in 6.8 minutes without retries. The Mac hosted Station. Automated
+Chromium guests ran on Linux and Windows over private port forwards.
+Loading `qwen3.6:27b` in Windows Ollama without a prompt took 177 seconds
+before the run.
+
+- The Viewer saw the other browser’s visit expire after a simulated
+  disconnect. On return the writer had to choose visibility and typing
+  again. The Viewer saw the typing indicator without receiving the draft.
+- Both Agent submissions used the definition offered to their sender. Only
+  the chosen comment went to the Agent. Both guests followed the revision
+  back to the original discussion. The copied link stopped opening that
+  discussion after the reader was demoted.
+- Turning off shared requests preserved the operator’s model and the
+  Contributor’s access to both past answers. After both previews were off,
+  each browser reopened the saved Brief. Withdrawing the Task cleared both
+  views.
+
+A separate mounted Chromium check used controlled responses to exercise
+reordered requests, keyboard withdrawal and an interrupted send at nine
+widths from 320 to 1440 pixels in both themes. Only rows marked **Answer
+unconfirmed** shared the no-resend description. A failed status check
+followed by an empty result did not enable another send.
+
+This evidence covers one Station with a preloaded model. Independent human
+onboarding, public HTTPS, cold model loading during a request and a second
+execution runner remain unverified.
+
 ## Check independent reading
+
+At `020ad4eb5e`, the local Chromium journey passed in 4.3 minutes with
+two guest accounts and no retries. In a separate test with an 80-item
+checklist, the reader pressed **End** before Markdown loaded. At
+`857a800c93`, formatting left the reader 35 pixels above the bottom at
+390 pixels wide and 1,168 pixels above it at 1440. At `020ad4eb5e`,
+both readers stayed at the bottom in light and dark themes.
 
 Use the [guest journey](../../tests/project-guest-shared-task-live.spec.ts)
 below. Inspect the matching `reading-<width>-<theme>` and
@@ -373,6 +483,7 @@ npm run test:fixtures:check
 npm run lab:collaboration -- --check=security
 npm run lab:collaboration -- --check=accounts
 npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
 npm run test:e2e:smoke-live -- --spec=tests/project-guest-shared-task-live.spec.ts --spec=tests/project-task-room-collaboration.spec.ts --spec=tests/project-guest-admin-live.spec.ts
 ```
 
@@ -384,7 +495,7 @@ running that case again.
 
 For screenshots, set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR` to a fresh,
 private absolute directory before running the guest suite. Inspect the
-invitation, sign-in preview, read-only and reply states and the operator's
+audience review, invitation, sign-in preview, read-only and reply states and the operator's
 saved Device setting at 390 and 1440 pixels in both themes. Compare the
 published list to the guest's actual reads. Use the keyboard and check the actual
 control after a permission change. Keep

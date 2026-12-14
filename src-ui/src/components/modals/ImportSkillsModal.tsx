@@ -20,6 +20,7 @@ interface ImportSkillsModalProps {
    */
   results: SkillImportResultRow[] | null;
   error: string | null;
+  onChooseFiles: () => void;
   onImport: (files: SkillImportFile[]) => void;
   onCancel: () => void;
   onOpenSkill?: (name: string) => void;
@@ -38,22 +39,43 @@ export function ImportSkillsModal({
   pending,
   results,
   error,
+  onChooseFiles,
   onImport,
   onCancel,
   onOpenSkill,
 }: ImportSkillsModalProps) {
   const [files, setFiles] = useState<SkillImportFile[]>([]);
   const [isReading, setIsReading] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
-    const chosen = Array.from(event.target.files || []).filter((file) =>
-      file.name.endsWith('.md'),
+    const input = event.currentTarget;
+    const selection = Array.from(input.files ?? []);
+    if (!selection.length) return;
+    const chosen = selection.filter((file) => /\.md$/i.test(file.name));
+    input.value = '';
+    onChooseFiles();
+    setFiles([]);
+    setReadError(
+      chosen.length === selection.length
+        ? null
+        : 'Choose files that end in .md.',
     );
+    if (!chosen.length) return;
     setIsReading(true);
     const read: SkillImportFile[] = [];
     for (const file of chosen) {
-      read.push({ filename: file.name, content: await file.text() });
+      try {
+        read.push({ filename: file.name, content: await file.text() });
+      } catch {
+        if (fileInputRef.current === input) {
+          setReadError(`Could not read ${file.name}. Choose your files again.`);
+          setIsReading(false);
+        }
+        return;
+      }
+      if (fileInputRef.current !== input) return;
     }
     setFiles(read);
     setIsReading(false);
@@ -61,6 +83,8 @@ export function ImportSkillsModal({
 
   function handleCancel() {
     setFiles([]);
+    setIsReading(false);
+    setReadError(null);
     onCancel();
   }
 
@@ -88,20 +112,36 @@ export function ImportSkillsModal({
       size="lg"
       panelClassName="import-modal__dialog"
       footer={
-        <>
-          <Button variant="secondary" onClick={handleCancel}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => onImport(files)}
-            pending={pending}
-            pendingLabel="Importing…"
-            disabled={isReading || files.length === 0}
-          >
-            Import {files.length > 0 ? files.length : ''}
-          </Button>
-        </>
+        results ? (
+          <>
+            {results.some((row) => !row.success) && (
+              <Button
+                variant="secondary"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Choose different files
+              </Button>
+            )}
+            <Button variant="primary" onClick={handleCancel}>
+              Done
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={handleCancel}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => onImport(files)}
+              pending={pending}
+              pendingLabel="Importing…"
+              disabled={isReading || files.length === 0}
+            >
+              Import {files.length > 0 ? files.length : ''}
+            </Button>
+          </>
+        )
       }
     >
       <div className="import-modal__body">
@@ -113,7 +153,7 @@ export function ImportSkillsModal({
           onChange={handleFileSelect}
           hidden
         />
-        {files.length === 0 && !isReading && (
+        {!results && files.length === 0 && !isReading && (
           <Button
             variant="secondary"
             className="import-modal__file-btn"
@@ -125,32 +165,31 @@ export function ImportSkillsModal({
 
         {isReading && <SkeletonBlock count={2} label="Reading files" />}
 
-        {files.length > 0 && !isReading && (
-          <div className="import-modal__preview-header">
-            <strong className="import-modal__preview-title">
-              {files.length} file{files.length !== 1 ? 's' : ''} to import
-            </strong>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={pending}
-            >
-              Choose different files
-            </Button>
-          </div>
-        )}
-
-        {files.length > 0 && !isReading && (
-          <div className="import-modal__preview-list">
-            {files.map((file) => (
-              <div key={file.filename} className="import-modal__preview-item">
-                <span className="import-modal__file-label">
-                  {file.filename}
-                </span>
-              </div>
-            ))}
-          </div>
+        {!results && files.length > 0 && !isReading && (
+          <>
+            <div className="import-modal__preview-header">
+              <strong className="import-modal__preview-title">
+                {files.length} file{files.length !== 1 ? 's' : ''} to import
+              </strong>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={pending}
+              >
+                Choose different files
+              </Button>
+            </div>
+            <div className="import-modal__preview-list">
+              {files.map((file) => (
+                <div key={file.filename} className="import-modal__preview-item">
+                  <span className="import-modal__file-label">
+                    {file.filename}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {results && (
@@ -166,22 +205,23 @@ export function ImportSkillsModal({
                 {row.success && row.name && onOpenSkill && (
                   <Button
                     size="sm"
+                    aria-label={`Open ${row.name}`}
                     variant="secondary"
                     onClick={() => {
                       handleCancel();
                       if (row.name) onOpenSkill(row.name);
                     }}
                   >
-                    Open {row.name}
+                    Open
                   </Button>
                 )}
               </div>
             ))}
           </div>
         )}
-        {error && (
+        {!results && (readError || error) && (
           <p className="editor-error" role="alert">
-            {error}
+            {error ?? readError}
           </p>
         )}
       </div>

@@ -120,6 +120,21 @@ describe('useSectionNavigation', () => {
     }
   });
 
+  test('leaves the destination section intact when navigating away from Settings', () => {
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    renderHook(() =>
+      useSectionNavigation(['appearance'], 'appearance', {
+        queryKey: 'view',
+        legacyQueryKey: 'section',
+      }),
+    );
+    act(() => {
+      window.history.pushState({}, '', '/appearance?section=accent');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(window.location.search).toBe('?section=accent');
+  });
+
   test('tracks browser back and forward popstate changes', () => {
     const { result } = renderHook(() =>
       useSectionNavigation(sections, 'models'),

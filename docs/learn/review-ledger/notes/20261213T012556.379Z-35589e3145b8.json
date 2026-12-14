@@ -1,0 +1,7 @@
+{
+  "revision": "d46aed3d5cb23db821182a1f2cbb2f8e6f5d6cdd",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked ChatInputArea reply measurement against the draft, Return shortcuts, mention chips and short-dock Discard instructions. The mirror reads the field without editing its value, and the reservation still responds to size and notice changes. Input, saved drafts and send handlers are unchanged. No live send or device claim.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

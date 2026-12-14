@@ -194,13 +194,19 @@ export function tabStops(
 ): HTMLElement[] {
   if (!container) return [];
   const root = container instanceof Node ? container : null;
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter((element) => {
-    const hidden = element.closest(HIDDEN_SELECTOR);
-    if (hidden && hidden !== root && root?.contains(hidden)) return false;
-    return !requireLayout || element.getClientRects().length > 0;
-  });
+  const selector = requireLayout
+    ? `${FOCUSABLE_SELECTOR}, details > summary:first-of-type, [contenteditable="true"]`
+    : FOCUSABLE_SELECTOR;
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
+    (element) => {
+      const hidden = element.closest(HIDDEN_SELECTOR);
+      if (hidden && hidden !== root && root?.contains(hidden)) return false;
+      return (
+        !requireLayout ||
+        (element.tabIndex >= 0 && element.getClientRects().length > 0)
+      );
+    },
+  );
 }
 
 /**
@@ -298,11 +304,19 @@ export function handleSurfaceKey(
     surface.onEscape();
     return true;
   }
-  if (event.key !== 'Tab') return false;
-  return wrapTabFocus(
-    event,
-    tabStops(surface.container, { requireLayout: surface.requireLayout }),
-  );
+  const { container } = surface;
+  if (event.key !== 'Tab' || !container) return false;
+  const stops = tabStops(container, surface);
+  const active = document.activeElement;
+  if (stops.length && active !== container && container.contains(active)) {
+    return wrapTabFocus(event, stops);
+  }
+  event.preventDefault();
+  (event.shiftKey
+    ? (stops[stops.length - 1] ?? container)
+    : (stops[0] ?? container)
+  ).focus();
+  return true;
 }
 
 /**

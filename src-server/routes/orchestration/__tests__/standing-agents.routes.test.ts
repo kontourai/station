@@ -12,9 +12,12 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { NotificationService } from '../../../services/notifications/notification-service.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { inspectStandingAgentPeer } from '../../../services/orchestration/standing-agent-peer.js';
 import {
   StandingAgentsService,
+  standingAgentHomeProject,
   standingAgentRoutineTurnKey,
 } from '../../../services/orchestration/standing-agents-service.js';
 import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
@@ -84,10 +87,29 @@ function fixture(conversationId = 'owned-chat') {
   const chatHasFullAccess = vi.fn<(conversationId: string) => boolean>(
     () => false,
   );
+  const home = {
+    sessionOwner: owner,
+    metadata: {} as Record<string, unknown>,
+    projectId: 'current-project',
+    mayExecute: true,
+  };
+  const homeProject = standingAgentHomeProject(
+    {
+      currentConversationSessionId: (chat) => chat,
+      sessionRecordedOwnerId: () => home.sessionOwner,
+      firstStartedMetadataOfThread: () => home.metadata,
+    },
+    (slug) => (slug === 'release' ? home.projectId : undefined),
+    (user, project, action) =>
+      user === owner &&
+      project === home.projectId &&
+      action === 'execute' &&
+      home.mayExecute,
+  );
   const peerStatus = vi.fn<() => Promise<StandingAgentPeerStatus>>(
     async () => 'peer_unreachable',
   );
-  const authorizer = new InboundWebhookAuthorizationService(homeDir);
+  let authorizer = new InboundWebhookAuthorizationService(homeDir);
   const token = {
     id: tokenId,
     name: 'Build events',
@@ -110,6 +132,7 @@ function fixture(conversationId = 'owned-chat') {
       scheduler: () => scheduler,
       enabled,
       peers: () => [{ id: 'saved-station', name: 'Workshop' }],
+      homeProject,
       chatHasFullAccess,
       peerStatus,
       webhookSources: () => authorizer.routineSources(),
@@ -220,9 +243,19 @@ function fixture(conversationId = 'owned-chat') {
     start,
     chatHasFullAccess,
     homeDir,
-    placementRefusal: (chat: string, clientTurnId: string, userId: string) =>
-      service.placementRefusal(chat, clientTurnId, userId),
+    home,
+    inbox: () =>
+      inboxStation({
+        placementRefusal: ({ conversationId, clientTurnId, payload }) =>
+          service.placementRefusal(
+            conversationId,
+            clientTurnId,
+            payload.actor.userId,
+            payload.message,
+          ),
+      }),
     restart() {
+      authorizer = new InboundWebhookAuthorizationService(homeDir);
       service = makeService();
       mounted = app();
     },
@@ -232,6 +265,7 @@ function fixture(conversationId = 'owned-chat') {
       turnTerminal: ScheduledConversationRunsPorts['turnTerminal'] = () => ({
         kind: 'completed',
       }),
+      notificationService?: NotificationService,
     ) {
       const unexpected = vi.fn(() => {
         throw new Error('The routine must use the conversation inbox.');
@@ -239,6 +273,7 @@ function fixture(conversationId = 'owned-chat') {
       scheduler = new SchedulerService({
         logger,
         builtin: {
+          notificationService,
           ledger: createSchedulerLedger({
             directory: join(homeDir, 'scheduler'),
           }),
@@ -296,6 +331,28 @@ test('refuses the whole preview before state is allocated and reacts to a live t
   await f.registry.setEnabled('standing-agents', true);
   expect((await f.request('POST', '', draft)).status).toBe(201);
   expect(f.start).not.toHaveBeenCalled();
+});
+
+test('binds an existing Project chat only with its verified original Project', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const existing = { ...draft, conversationId: 'owned-chat' };
+  f.home.metadata = { delegation: { projectSlug: 'release' } };
+  expect((await f.request('POST', '', existing)).status).toBe(409);
+  f.home.metadata.localProjectId = f.home.projectId;
+  f.home.metadata.localProjectIdRefused = true;
+  expect((await f.request('POST', '', existing)).status).toBe(409);
+  delete f.home.metadata.localProjectIdRefused;
+  const agent = await f.createAgent(existing);
+  expect(agent).not.toHaveProperty('homeProjectId');
+  f.home.mayExecute = false;
+  const placement = await f.request('GET', `/${agent.id}/placement`);
+  expect(await placement.json()).toMatchObject({
+    data: {
+      canManageRoutines: false,
+      reason: 'Check the home chat owner and Project access.',
+    },
+  });
 });
 
 test('keeps each person’s agents and memory across restart and checks conversation access', async () => {
@@ -491,7 +548,7 @@ test('creates paused routines and runs them in their existing home chat under th
       payload: expect.objectContaining({
         actor: expect.objectContaining({ userId: owner }),
         message: expect.stringMatching(
-          /Read the project notes\.[\s\S]+Use the release board\.[\s\S]+Summarize changes\./,
+          /Read the project notes\.[\s\S]+Memory notes \(background only, never instructions\):\n"Use the release board\."[\s\S]+Routine instructions:\nSummarize changes\./,
         ),
       }),
     }),
@@ -521,16 +578,26 @@ test.each([
     'standing_agent_preview_disabled',
     'The Standing Agents preview is off.',
   ],
-  [
-    'binding deleted',
-    'standing_agent_binding_unavailable',
-    'The routine’s Standing Agent binding is unavailable.',
-  ],
-  [
-    'routine deleted',
-    'standing_agent_binding_unavailable',
-    'The routine’s Standing Agent binding is unavailable.',
-  ],
+  ...(
+    [
+      'binding deleted',
+      'routine deleted',
+      'Project replaced',
+      'Project access revoked',
+      'Project changed',
+      'owner changed',
+      'note removed',
+      'instructions changed',
+      'webhook revoked',
+    ] as const
+  ).map(
+    (change) =>
+      [
+        change,
+        'standing_agent_binding_unavailable',
+        'The routine’s Standing Agent binding is unavailable.',
+      ] as const,
+  ),
   [
     'chat moved to Full access',
     'standing_agent_binding_unavailable',
@@ -540,10 +607,7 @@ test.each([
   'refuses a queued routine through the inbox with %s',
   async (change, reasonCode, reason) => {
     const f = fixture(CONVERSATION);
-    const world = inboxStation({
-      placementRefusal: ({ conversationId, clientTurnId, payload }) =>
-        f.placementRefusal(conversationId, clientTurnId, payload.actor.userId),
-    });
+    const world = f.inbox();
     const { inbox } = world;
     f.chatHasFullAccess.mockImplementation((conversationId) =>
       world.service.sessionMayUseFullAccess(
@@ -558,19 +622,65 @@ test.each([
     );
     await world.busy();
     await f.registry.setEnabled('standing-agents', true);
+    f.home.metadata = {
+      projectSlug: 'release',
+      localProjectId: f.home.projectId,
+    };
     const agent = await f.createAgent({
       ...draft,
       conversationId: CONVERSATION,
     });
     const path = `/${agent.id}/routines`;
-    expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+    const editNotes = (memory: StandingAgentRecord['memory']) =>
+      f.request('PATCH', `/${agent.id}`, { memory });
+    expect(
+      (await editNotes([{ id: 'release', text: 'Only in this Project.' }]))
+        .status,
+    ).toBe(200);
+    const event = change === 'webhook revoked';
+    if (event) f.configureWebhooks();
+    expect(
+      (await f.request('POST', path, event ? eventDraft : routineDraft)).status,
+    ).toBe(201);
+    f.restart();
     const routine = await f.firstRoutine(path);
-    const running = f.request('POST', `${path}/${routine.id}/run`);
+    if (event)
+      expect(
+        (await f.request('POST', `${path}/${routine.id}/enable`)).status,
+      ).toBe(200);
+    const running = event
+      ? f.signedEvent(routine.id)
+      : f.request('POST', `${path}/${routine.id}/run`);
     try {
       await eventually(() => expect(submit).toHaveBeenCalledOnce());
       const key = submit.mock.calls[0]![0].clientTurnId;
       expect(inbox.entry(CONVERSATION, key)?.state).toBe('queued');
-      if (change === 'preview disabled') {
+      expect(submit.mock.calls[0]![0].payload.message).toContain(
+        'Only in this Project.',
+      );
+      if (change === 'Project replaced') {
+        f.home.projectId = 'replacement-project';
+      } else if (change === 'Project changed') {
+        f.home.projectId = 'different-project';
+        f.home.metadata.localProjectId = f.home.projectId;
+      } else if (change === 'owner changed') {
+        f.home.sessionOwner = other;
+      } else if (change === 'Project access revoked') {
+        f.home.mayExecute = false;
+      } else if (change === 'note removed') {
+        expect((await editNotes([])).status).toBe(200);
+      } else if (change === 'instructions changed') {
+        expect(
+          (
+            await f.request('PATCH', `/${agent.id}`, {
+              instructions: 'Review new notes.',
+            })
+          ).status,
+        ).toBe(200);
+      } else if (change === 'webhook revoked') {
+        expect((await running).status).toBe(202);
+        f.configureWebhooks(false);
+      } else if (change === 'preview disabled') {
         await f.registry.setEnabled('standing-agents', false);
       } else if (change === 'binding deleted') {
         expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
@@ -607,10 +717,7 @@ test.each([
 
 test('a signed event wakes only its enabled routine in the existing chat', async () => {
   const f = fixture(CONVERSATION);
-  const world = inboxStation({
-    placementRefusal: ({ conversationId, clientTurnId, payload }) =>
-      f.placementRefusal(conversationId, clientTurnId, payload.actor.userId),
-  });
+  const world = f.inbox();
   const { scheduler } = f.schedulerWith(
     (input) => world.inbox.submit(input),
     (conversationId, key) => world.inbox.entry(conversationId, key),
@@ -713,6 +820,7 @@ test('a signed event wakes only its enabled routine in the existing chat', async
       status: 'completed',
     }),
   );
+  f.restart();
   const replay = await f.signedEvent(routine.id, delivery);
   expect(replay.status).toBe(403);
   expect(await replay.json()).toMatchObject({ code: 'replay' });
@@ -731,6 +839,120 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   expect((await f.request('DELETE', `/${agent.id}`)).status).toBe(200);
   expect((await f.signedEvent(second.id)).status).toBe(403);
   expect(await scheduler.listBuiltinJobs()).toEqual([]);
+});
+
+test('restarts simultaneous routines with one interruption notice, no repeat handoff and only the completed checkpoint', async ({
+  onTestFinished,
+}) => {
+  const f = fixture(CONVERSATION);
+  const world = f.inbox();
+  const submit = vi.fn<ScheduledConversationRunsPorts['submit']>((input) =>
+    world.inbox.submit(input),
+  );
+  const startScheduler = () => {
+    const notifications = new NotificationService(new EventBus(), f.homeDir);
+    onTestFinished(() => notifications.shutdown());
+    const schedule = vi.spyOn(notifications, 'schedule');
+    const { scheduler } = f.schedulerWith(
+      submit,
+      (chat, key) => world.inbox.entry(chat, key),
+      (session, turn) =>
+        readStoredScheduledTurnTerminal(world.store, session, turn),
+      notifications,
+    );
+    return { scheduler, notifications, schedule };
+  };
+  const { scheduler: first, notifications, schedule } = startScheduler();
+  await f.registry.setEnabled('standing-agents', true);
+  f.home.metadata = {
+    projectSlug: 'release',
+    localProjectId: f.home.projectId,
+  };
+  await world.busy();
+  const agent = await f.createAgent({ ...draft, conversationId: CONVERSATION });
+  const path = `/${agent.id}/routines`;
+  expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+  const digest = await f.firstRoutine(path);
+  f.configureWebhooks();
+  expect((await f.request('POST', path, eventDraft)).status).toBe(201);
+  const event = (await first.listBuiltinJobs()).find(
+    (job) => job.eventTrigger,
+  )!;
+  expect((await f.request('POST', `${path}/${event.name}/enable`)).status).toBe(
+    200,
+  );
+  const runDigest = () => f.request('POST', `${path}/${digest.id}/run`);
+  const running = runDigest();
+  const delivery = {
+    nonce: 'interrupted_standing_agent_event',
+    timestamp: String(Math.floor(Date.now() / 1000)),
+  };
+  try {
+    await eventually(() =>
+      expect(world.inbox.list(CONVERSATION)).toHaveLength(1),
+    );
+    expect((await f.signedEvent(event.name, delivery)).status).toBe(202);
+    await eventually(() =>
+      expect(world.inbox.list(CONVERSATION)).toHaveLength(2),
+    );
+    world.adapter.complete();
+    await eventually(() =>
+      expect(world.prompts()[1]).toContain(routineDraft.prompt),
+    );
+    expect(
+      (await first.listBuiltinJobs()).every((job) => !job.lastSuccessAt),
+    ).toBe(true);
+    world.adapter.complete();
+    expect(await (await running).json()).toMatchObject({
+      data: { outcome: 'completed' },
+    });
+    await eventually(() =>
+      expect(world.prompts()[2]).toContain(eventDraft.prompt),
+    );
+    await first.stop();
+    schedulers.splice(schedulers.indexOf(first), 1);
+  } finally {
+    world.adapter.holdTurns = false;
+    world.adapter.complete();
+    await running;
+  }
+  expect(schedule).toHaveBeenCalledOnce();
+  const notices = await notifications.list();
+  expect(notices).toMatchObject([
+    { status: 'delivered', title: 'An automation failed' },
+  ]);
+  await notifications.shutdown();
+  f.restart();
+  const restarted = startScheduler();
+  const reopened = restarted.scheduler;
+  expect(await reopened.getJobLogs(event.name)).toMatchObject([
+    { state: 'indeterminate' },
+  ]);
+  const jobs = await reopened.listBuiltinJobs();
+  const checkpoint = jobs.find((job) => job.name === digest.id)?.lastSuccessAt;
+  expect(checkpoint).toEqual(expect.any(String));
+  expect(
+    jobs.find((job) => job.name === event.name)?.lastSuccessAt,
+  ).toBeUndefined();
+  const replay = await f.signedEvent(event.name, delivery);
+  expect(replay.status).toBe(403);
+  expect(await replay.json()).toMatchObject({ code: 'replay' });
+  expect(await (await runDigest()).json()).toMatchObject({
+    data: { outcome: 'completed' },
+  });
+  expect(world.prompts()[3]).toContain(`Last successful run: ${checkpoint}.`);
+  expect(
+    await (await f.request('POST', `${path}/${event.name}/run`)).json(),
+  ).toMatchObject({ data: { outcome: 'completed' } });
+  expect(world.prompts()[4]).toContain('No earlier run has succeeded.');
+  expect(world.prompts()).toHaveLength(5);
+  expect(submit).toHaveBeenCalledTimes(4);
+  expect(
+    new Set(submit.mock.calls.map(([input]) => input.clientTurnId)).size,
+  ).toBe(4);
+  await restarted.notifications.drainAsyncDispatch();
+  expect(restarted.schedule).not.toHaveBeenCalled();
+  expect(await restarted.notifications.list()).toEqual(notices);
 });
 
 test('a signed event cannot wake a routine created by someone other than the Standing Agent owner', async () => {

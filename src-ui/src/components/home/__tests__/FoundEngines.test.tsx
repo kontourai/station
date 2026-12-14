@@ -366,7 +366,7 @@ describe('Home — what Station found', () => {
     expect(screen.queryByRole('button', { name: /^Sign in to/ })).toBeNull();
   });
 
-  test('needs sign-in: an engine with a sign-in sheet offers Sign in, opens that sheet, and the lede says one needs you', () => {
+  test('can cancel while sign-in loads and reopen the selected engine’s panel', async () => {
     sdk.connections = [CLAUDE_SIGNED_IN, GOOSE_SIGNED_OUT, OPENCODE_UNCHECKED];
     render(<Harness />);
 
@@ -374,13 +374,28 @@ describe('Home — what Station found', () => {
       'Station found three coding engines on Studio Mac. One needs you to sign in.',
     );
     expect(screen.queryByTestId('sign-in-sheet')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Goose' }));
-    expect(screen.getByTestId('sign-in-sheet').textContent).toBe(
-      'Sign-in sheet for goose',
-    );
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'Sign in to Goose',
-    );
+    const open = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in to Goose' }));
+      return screen.getByRole('dialog', { name: 'Sign in to Goose' });
+    };
+    const loading = open();
+    expect(
+      within(loading).getByRole('status', { name: 'Loading sign-in' }),
+    ).toBeTruthy();
+    fireEvent.click(within(loading).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(screen.queryByTestId('sign-in-sheet')).toBeNull();
+
+    const dialog = open();
+    expect(
+      (await within(dialog).findByTestId('sign-in-sheet')).textContent,
+    ).toBe('Sign-in sheet for goose');
+    expect(
+      within(dialog).queryByRole('status', { name: 'Loading sign-in' }),
+    ).toBeNull();
   });
 
   test('needs sign-in, Claude Code or Codex: the row offers Sign in, which opens Station’s sign-in for that engine, and no longer shows the engine’s command', () => {
@@ -390,7 +405,7 @@ describe('Home — what Station found', () => {
     const row = screen.getByRole('listitem');
     expect(row.textContent).toContain('Codex');
     expect(row.textContent).toContain(
-      'Installed. Not signed in yet, so it can’t run chats.',
+      'This engine needs a sign-in to start chats.',
     );
     expect(row.textContent).not.toContain('To sign in, run');
     expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
@@ -728,20 +743,25 @@ describe('Home — Change default', () => {
       .getAllByRole('listitem')
       .find((row) => row.textContent?.includes('Default for new chats'));
 
-  test('the third link sits first, in the links row, and opens the chooser in place under the links', () => {
+  test('keeps setup actions together and opens the default chooser beneath its trigger', () => {
     twoReadyEngines();
     render(<Harness />);
     const links = screen.getByRole('navigation', { name: 'Next steps' });
     expect(
       Array.from(links.querySelectorAll('button')).map((b) => b.textContent),
-    ).toEqual(['Change default', 'Add a project', 'Connect something else']);
+    ).toEqual(['Add a project', 'Connect something else']);
     expect(screen.queryByLabelText('New chats start on')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change default' }));
-    const select = screen.getByLabelText('New chats start on');
-    // In place: the chooser follows the links in the same section.
+    const change = screen.getByRole('button', { name: 'Change default' });
     expect(
-      links.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING,
+      links.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(change.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(change);
+    expect(change.getAttribute('aria-expanded')).toBe('true');
+    const select = screen.getByLabelText('New chats start on');
+    expect(
+      change.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(links.closest('section')?.contains(select)).toBe(true);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();

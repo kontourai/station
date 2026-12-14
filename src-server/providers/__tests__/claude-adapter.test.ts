@@ -2743,14 +2743,14 @@ describe('ClaudeAdapter', () => {
 
     await adapter.sendTurn({
       threadId: 'thread-model-change',
-      input: 'Use model defaults',
-      modelId: 'claude-opus-4-6',
-      modelOptions: { approvalMode: 'ask' },
+      input: 'Turn Fast mode off and use default effort',
+      modelOptions: { fastMode: false, approvalMode: 'ask' },
     });
+    expect(sdkQuery.setModel).toHaveBeenCalledTimes(1);
     expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
       effortLevel: null,
       alwaysThinkingEnabled: null,
-      fastMode: null,
+      fastMode: false,
       disableAutoMode: null,
     });
     let resetTurn = await iterator.next();
@@ -2761,8 +2761,26 @@ describe('ClaudeAdapter', () => {
       method: 'turn.started',
       metadata: { effectiveModel: 'claude-opus-4-6' },
     });
-    expect(resetTurn.value.metadata.effectiveModelOptions).toEqual({});
+    expect(resetTurn.value.metadata.effectiveModelOptions).toEqual({
+      fastMode: false,
+    });
+    await completeClaudeTurn(sdkQuery, 'thread-model-change', iterator);
 
+    await adapter.sendTurn({
+      threadId: 'thread-model-change',
+      input: 'Use model defaults',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
+      fastMode: null,
+    });
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: {
+        effectiveModel: 'claude-opus-4-6',
+        effectiveModelOptions: {},
+      },
+    });
     await adapter.stopSession('thread-model-change');
   });
 

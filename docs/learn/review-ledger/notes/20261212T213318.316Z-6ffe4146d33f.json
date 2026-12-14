@@ -1,0 +1,9 @@
+{
+  "revision": "878d7854287727f2cda0cf32ba035fa3cc4c0b54",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked groupMobileActivity and the shared snooze store against HomeSurface. A snoozed row leaves Continue, and an otherwise empty Recent work section still carries loading and remote status.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/mobile-activity-groups.ts","src-ui/src/utils/activity-snooze-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Wake button in HomeRecentWorkSection and Wake now in InboxRow. The storage fallback uses the same item identity on both surfaces.","inputs":["docs/user/getting-started.md","src-ui/src/utils/activity-snooze-store.ts"]}
+  ]
+}

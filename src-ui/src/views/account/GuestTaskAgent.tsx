@@ -279,14 +279,6 @@ function GuestAgentEntry({
   );
 }
 
-const states: Record<SharedWorkState, string> = {
-  waiting: 'Waiting to start',
-  placing: 'Starting',
-  placed: 'Request processed',
-  refused: 'Request declined',
-  withdrawn: 'Request withdrawn',
-  unconfirmed: 'Awaiting confirmation',
-};
 type Pending = {
   intent: SharedAgentRequest;
   status?: SharedWorkState;
@@ -317,6 +309,7 @@ function AgentPanel({
     taskCreatedAt: shared.task.createdAt,
   };
   const [draft, setDraft] = useState('');
+  const [closedThreads, setClosedThreads] = useState<readonly string[]>([]);
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
   const history = useRef<HTMLFieldSetElement>(null);
@@ -327,6 +320,10 @@ function AgentPanel({
   }>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
+  const [returnedFeedback, setReturnedFeedback] = useState<{
+    answer: string;
+    request: ReviewRequest;
+  }>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -342,6 +339,7 @@ function AgentPanel({
       ]),
       agentId: agent.agentId,
       modelId,
+      expectedDefinitionFingerprint: agent.definitionFingerprint,
     })),
   );
   // A refreshed offer must never redirect a draft to a different model or
@@ -376,6 +374,11 @@ function AgentPanel({
         .map((item) => ({ ...item, key: keyOf(item.reference) }))
         .sort((a, b) => a.reference.sequence - b.reference.sequence)
     : [];
+  const answerNumber = (reference: SharedResultRef) => {
+    const key = keyOf(reference);
+    const index = answers.findIndex((answer) => answer.key === key);
+    return index < 0 ? undefined : index + 1;
+  };
   const following = !!entry.discussion && !manual;
   const linked = useQuery({
     ...localQuery,
@@ -395,6 +398,8 @@ function AgentPanel({
     ? answers.findIndex((item) => item.key === origin.key)
     : -1;
   const selected = source?.reference;
+  const threadClosed =
+    !!selected && closedThreads.includes(selected.conversationId);
   const versions = answers.filter(
     ({ reference }) =>
       reference.conversationId === selected?.conversationId &&
@@ -420,6 +425,7 @@ function AgentPanel({
   const refining =
     refine &&
     refine === selection &&
+    !threadClosed &&
     selected &&
     answer.isSuccess &&
     originalModel &&
@@ -436,19 +442,25 @@ function AgentPanel({
       pending?.status,
     ],
     enabled: !!offer && open && !!pending && !terminal(pending.status),
-    queryFn: ({ signal }) =>
-      read(
+    queryFn: async ({ signal, client, queryKey }) => {
+      const records = await read(
         signal,
         (options) =>
           fetchSharedTaskRoomRequests(apiBase, task, pending!.intent, options),
         true,
-      ),
+      );
+      // An empty read after acceptance cannot authorize another send. Keep
+      // only the known state in this visit's operation-scoped status cache.
+      return (
+        records[0]?.state ??
+        client.getQueryData<SharedWorkState>(queryKey) ??
+        null
+      );
+    },
     refetchInterval: (query) =>
-      terminal(query.state.data?.[0]?.state) ? false : refreshMs,
+      terminal(query.state.data ?? undefined) ? false : refreshMs,
   });
-  const state = status.isSuccess
-    ? (status.data[0]?.state ?? pending?.status)
-    : pending?.status;
+  const state = status.data ?? pending?.status;
   const recoveryAction =
     state === 'waiting'
       ? 'withdraw'
@@ -493,6 +505,47 @@ function AgentPanel({
         command(apiBase, task, intent, options),
       );
       if (response.kind === 'not-sent') {
+        // A local preflight failure cannot resolve a previous lost reply.
+        if (
+          action === 'send' &&
+          (response.reason === 'context' ||
+            response.reason === 'capacity' ||
+            response.reason === 'thread' ||
+            response.reason === 'definition')
+        ) {
+          if (pending?.intent.operationId === intent.operationId) {
+            const [answer] = intent.context.results;
+            if (intent.review) {
+              if (answer)
+                setReturnedFeedback({
+                  answer: keyOf(answer),
+                  request: { prompt: intent.prompt, review: intent.review },
+                });
+            } else {
+              setDraft(intent.prompt);
+              if (answer) {
+                const key = keyOf(answer);
+                setManual({ key });
+                setRefine(key);
+              }
+            }
+          }
+          setPending(undefined);
+          if (response.reason === 'thread' && intent.target.kind === 'thread') {
+            const { conversationId } = intent.target.thread;
+            setClosedThreads((previous) => [...previous, conversationId]);
+          } else if (response.reason === 'definition') {
+            setModel('');
+          } else {
+            setNotice(
+              response.reason === 'context'
+                ? 'Review the latest Brief and answers before sending again.'
+                : 'Request limit reached. Try a shorter question or ask the host.',
+            );
+          }
+          recheck();
+          return false;
+        }
         setNotice(
           action === 'withdraw'
             ? 'Check the request. It may have started.'
@@ -530,7 +583,9 @@ function AgentPanel({
       !chosen ||
       !prompt ||
       locked ||
-      (request ? !answerRef || !answer.isSuccess : refine && !refining)
+      (request
+        ? !answerRef || !answer.isSuccess || threadClosed
+        : refine && !refining)
     )
       return false;
     const intent: SharedAgentRequest = {
@@ -540,6 +595,7 @@ function AgentPanel({
       taskCreatedAt: task.taskCreatedAt,
       agentId: chosen.agentId,
       modelId: chosen.modelId,
+      expectedDefinitionFingerprint: chosen.expectedDefinitionFingerprint,
       prompt,
       ...(request ? { review: request.review } : {}),
       context: {
@@ -582,6 +638,7 @@ function AgentPanel({
                   value={selectedModel?.key ?? ''}
                   onChange={(event) => {
                     setModel(event.target.value);
+                    setNotice('');
                     if (models.length === 1) field.current?.focus();
                   }}
                 >
@@ -674,7 +731,21 @@ function AgentPanel({
               readOnly={!offer}
               agent={
                 originalModel && brief
-                  ? { ...originalModel, brief, locked, send }
+                  ? {
+                      ...originalModel,
+                      brief,
+                      locked,
+                      threadClosed,
+                      send,
+                      recovery:
+                        returnedFeedback &&
+                        returnedFeedback.answer === selection
+                          ? {
+                              request: returnedFeedback.request,
+                              clear: () => setReturnedFeedback(undefined),
+                            }
+                          : undefined,
+                    }
                   : undefined
               }
               locate={({ reference, agentId, requesterId }) => {
@@ -697,7 +768,9 @@ function AgentPanel({
                     };
               }}
             >
-              {originalModel ? (
+              {offer && threadClosed ? (
+                <p role="status">This answer can no longer be refined.</p>
+              ) : originalModel ? (
                 <Button
                   variant="ghost"
                   tone="link"
@@ -724,9 +797,11 @@ function AgentPanel({
             {refine && !refining && (
               <div className="guest-agent__row guest-agent__actions">
                 <span role="status">
-                  {attached < 0
-                    ? 'Attached answer unavailable'
-                    : `Draft for answer ${attached + 1}`}
+                  {threadClosed && refine === selection
+                    ? 'Detach to ask a new question.'
+                    : attached < 0
+                      ? 'Attached answer unavailable'
+                      : `Draft for answer ${attached + 1}`}
                 </span>
                 <Button onClick={() => setRefine(undefined)}>
                   Detach answer
@@ -739,39 +814,46 @@ function AgentPanel({
               apiBase={apiBase}
               task={task}
               principalId={principalId}
-              localOperation={pending?.intent.operationId}
+              answerNumber={answerNumber}
               read={read}
+              local={
+                pending && {
+                  operationId: pending.intent.operationId,
+                  agentId: pending.intent.agentId,
+                  modelId: pending.intent.modelId,
+                  target:
+                    pending.intent.target.kind === 'thread'
+                      ? (pending.intent.context.results[0] ?? 'thread')
+                      : 'new-thread',
+                  state,
+                  uncertain: pending.uncertain,
+                  check: !terminal(state) && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => void status.refetch()}
+                      disabled={busy || status.isFetching}
+                    >
+                      Check status
+                    </Button>
+                  ),
+                  action: recoveryAction
+                    ? () => (
+                        <Button
+                          disabled={
+                            busy ||
+                            (recoveryAction === 'send' && status.isFetching)
+                          }
+                          onClick={() =>
+                            void dispatch(pending.intent, recoveryAction)
+                          }
+                        >
+                          {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
+                        </Button>
+                      )
+                    : undefined,
+                }
+              }
             />
-            {pending && (
-              <div className="guest-agent__row guest-agent__actions">
-                <StatusChip role="status" running={!terminal(state)}>
-                  {state
-                    ? states[state]
-                    : pending.uncertain === 'withdraw'
-                      ? 'Withdrawal unconfirmed'
-                      : 'Request unconfirmed'}
-                </StatusChip>
-                {!terminal(state) && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => void status.refetch()}
-                    disabled={busy || status.isFetching}
-                  >
-                    Check status
-                  </Button>
-                )}
-                {recoveryAction && (
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      void dispatch(pending.intent, recoveryAction)
-                    }
-                  >
-                    {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
-                  </Button>
-                )}
-              </div>
-            )}
             {!locked && (
               <RoomComposer
                 id={fieldId}

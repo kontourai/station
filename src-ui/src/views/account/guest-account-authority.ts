@@ -5,52 +5,20 @@ export class GuestApprovalRequired extends Error {}
 export class GuestAccountRequired extends Error {}
 export class GuestAccountUnavailable extends Error {}
 
-// The Brief, history and reply controls often need the same check together.
-// Seal the group before starting the read. A later check (especially after a
-// response) must never join an in-flight request or reuse a previous result.
-const queued = new Map<
-  string,
-  {
-    read: ReturnType<typeof getAccountSession>;
-    controller: AbortController;
-    waiting: number;
-  }
->();
+// Chat, Brief and reply access start together. Only join checks queued
+// before the request starts. A later account check, including the one
+// after each protected read, must never reuse an earlier observation.
+const queued = new Map<string, ReturnType<typeof queueCheck>>();
 
-async function freshAccount(
-  apiBase: string,
-  principalId: string,
-  signal: AbortSignal,
-) {
-  signal.throwIfAborted();
-  const key = JSON.stringify([apiBase, principalId]);
-  let batch = queued.get(key);
-  if (!batch) {
-    const controller = new AbortController();
-    const read = Promise.resolve().then(() => {
-      controller.signal.throwIfAborted();
-      queued.delete(key);
-      return getAccountSession(apiBase, { signal: controller.signal });
-    });
-    batch = { read, controller, waiting: 0 };
-    queued.set(key, batch);
-  }
-  const group = batch;
-  group.waiting++;
-  function cancel() {
-    if (--group.waiting === 0) {
-      if (queued.get(key) === group) queued.delete(key);
-      group.controller.abort();
-    }
-  }
-  signal.addEventListener('abort', cancel, { once: true });
-  try {
-    const session = await group.read;
-    signal.throwIfAborted();
-    return session;
-  } finally {
-    signal.removeEventListener('abort', cancel);
-  }
+function queueCheck(key: string, apiBase: string) {
+  const controller = new AbortController();
+  const result = Promise.resolve().then(() => {
+    queued.delete(key);
+    if (!check.readers) return null;
+    return getAccountSession(apiBase, { signal: controller.signal });
+  });
+  const check = { controller, result, readers: 0 };
+  return check;
 }
 
 export async function requireGuestAccount(
@@ -58,8 +26,22 @@ export async function requireGuestAccount(
   principalId: string,
   signal: AbortSignal,
 ) {
+  signal.throwIfAborted();
+  const key = JSON.stringify([apiBase, principalId]);
+  let check = queued.get(key);
+  if (!check) {
+    check = queueCheck(key, apiBase);
+    queued.set(key, check);
+  }
+  check.readers++;
+  const cancel = () => {
+    if (--check.readers === 0 && queued.get(key) !== check)
+      check.controller.abort();
+  };
+  signal.addEventListener('abort', cancel, { once: true });
   try {
-    const account = await freshAccount(apiBase, principalId, signal);
+    const account = await check.result;
+    signal.throwIfAborted();
     if (!account || account.principal.id !== principalId)
       throw new GuestAccountRequired();
   } catch (cause) {
@@ -69,6 +51,8 @@ export async function requireGuestAccount(
     )
       throw cause;
     throw new GuestAccountUnavailable();
+  } finally {
+    signal.removeEventListener('abort', cancel);
   }
 }
 
@@ -79,19 +63,6 @@ export async function classifyGuestReadFailure(
   signal: AbortSignal,
 ): Promise<never> {
   if (!(cause instanceof StationHttpError) || cause.status !== 401) throw cause;
-  try {
-    const account = await getAccountSession(apiBase, { signal });
-    if (!account || account.principal.id !== principalId)
-      throw new GuestAccountRequired();
-    throw new GuestApprovalRequired();
-  } catch (accountFailure) {
-    if (
-      accountFailure instanceof GuestAccountRequired ||
-      accountFailure instanceof GuestApprovalRequired ||
-      (accountFailure instanceof DOMException &&
-        accountFailure.name === 'AbortError')
-    )
-      throw accountFailure;
-    throw new GuestAccountUnavailable();
-  }
+  await requireGuestAccount(apiBase, principalId, signal);
+  throw new GuestApprovalRequired();
 }

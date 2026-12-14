@@ -1,0 +1,17 @@
+{
+  "revision": "c5b986111fb3ff4b990bff2f736d1b380378ab47",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the lazy composer-file-selection helper, its hook and the chat file receiver. The visible composer still owns the commit and the existing staging queue owns uploads. Moving selection checks behind file interaction leaves the workspace and conversation boundaries unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useChatInput.ts","src-ui/src/hooks/useComposerAttachments.ts","src-ui/src/lib/conversation-file-intake.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The chat hook still registers only a visible, resolved receiver. File selection retains the refusal list and error callback for the chip and notice, with no change to send or composer controls.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The deferred receiver rechecks scope, writable session and capabilities. Image-only intake still adds labeled text to the existing draft and commits files before staging. Selection refuses a failed or oversized draft without partial attachment. The Browser intake and composer suites cover these paths.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts","src-ui/src/hooks/useComposerAttachments.ts","src-ui/src/lib/conversation-file-intake.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The deferred chat receiver continues to check the original Station request scope. File selection and upload still use the composer’s existing authority and staging callbacks. No SDK entry point, transport or public request type changed.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The moved chat receiver and selection helper preserve attachment IDs, stage ordering and the existing draft. Skill role assignment and mapping to outgoing staged references remain in the sender, unchanged.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the chat intake effect and deferred receiver. They require a current visible writable target before attaching. Existing draft text, Project selection, draft restoration and the explicit send action remain unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

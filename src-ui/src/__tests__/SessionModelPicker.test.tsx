@@ -491,6 +491,8 @@ describe('SessionModelPicker', () => {
       ).value,
     ).toBe('5.5');
     expect(modelChoices()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(props.onClose).toHaveBeenCalledOnce();
   });
 
   test('renders one provider-reported Auto mode control', () => {
@@ -654,7 +656,7 @@ describe('SessionModelPicker', () => {
     const picker = screen.getByRole('dialog', {
       name: 'Agent & model',
     });
-    const close = screen.getByRole('button', { name: 'Close model picker' });
+    const close = screen.getByRole('button', { name: 'Done' });
     const search = screen.getByPlaceholderText('Search all models…');
     const focusable = Array.from(
       picker.querySelectorAll<HTMLElement>(
