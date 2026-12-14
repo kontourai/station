@@ -1086,6 +1086,7 @@ describe('ChatMessageList', () => {
             id: 'after-switch',
             conversationId: 'conversation',
             agentSlug: agentId('builder'),
+            agentName: 'Builder',
             projectSlug: 'store',
             title: 'Store',
             input: '',
