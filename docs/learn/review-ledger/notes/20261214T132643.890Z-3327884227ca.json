@@ -1,0 +1,7 @@
+{
+  "revision": "32a8bab9b19a7fc327c426f3152ab68fefe6071a",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the guest browser checks against immediate same-account batching, the two independent verified session allowances and failed-attempt behavior. Pending and excess requests still count against the peer even with two signed-in people.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}
