@@ -2113,9 +2113,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`
@@ -3857,6 +3857,16 @@ rotated share, or changed request authority refuses the command. Refresh after
 any refusal instead of retrying stale review data. Older operator integrations
 may still issue the original bodyless PUT; UI management uses the review-bound
 form.
+
+To review the audience before publishing, read `getProjectAccess` under the
+same authority and verify its full Project scope. Show the active viewers,
+pending invitation count and Task title. Pass `review: projectTaskShareReview(title, access)`
+from `@kontourai/station-contracts/project-shared-task` alongside the Project
+and Task identities to `shareProjectTask`. The host checks the actor, title,
+active viewer IDs and revisions and pending invitation IDs before writing.
+This requires member administration access as well as operator authority.
+An older host can refuse this form. Never retry by dropping the review.
+The share still follows future Project membership and Task updates.
 
 `@kontourai/station-sdk/relay-management` exposes
 `getRelayManagementCapabilities`, `getRelayManagement`, `approveRelaySetup`,

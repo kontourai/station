@@ -1,0 +1,7 @@
+{
+  "revision": "0c227381b35b00efbbc7bddcd3664b413c4b712e",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced Review audience from the private Task control through on-demand loading of TaskAudienceDialog. The same Project check and member list are shared with InvitationScope. Publishing still requires the displayed snapshot, and inviting and revoking remain separate actions. The guide remains accurate.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InvitationScope.tsx","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]}
+  ]
+}

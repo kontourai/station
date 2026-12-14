@@ -124,7 +124,9 @@
 
     "packages/shared/src/tool-server-credential-store.ts",
 
-    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331"
+    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331",
+
+    "src-ui/src/utils/approvalModeDescription.ts"
   ],
 
   "checks": [

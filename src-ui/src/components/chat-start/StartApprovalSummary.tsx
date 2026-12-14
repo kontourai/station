@@ -10,10 +10,10 @@ import {
   acpApprovalFor,
   approvalChoiceIndicators,
   approvalModeChipLabel,
-  approvalModeDescription,
   approvalModeKnobSupported,
   approvalModeLabel,
   approvalModeSourceNote,
+  CODEX_DEFAULT_APPROVAL_DESCRIPTION,
   nonAcpApprovalEngine,
   resolveEffectiveApprovalMode,
 } from '../../utils/approvalMode';
@@ -140,7 +140,7 @@ export function StartApprovalSummary({
         ? "This project's new-chat settings could not be read here; Station applies them when the chat starts."
         : resolved.mode === 'connection-default'
           ? engine === 'codex'
-            ? approvalModeDescription('connection-default', 'codex')
+            ? CODEX_DEFAULT_APPROVAL_DESCRIPTION
             : 'The engine has not reported its active approval mode yet.'
           : lowered && managed.summary
             ? `Requested at startup, from ${resolved.source}, lowered by ${managed.summary.organization}'s policy.`

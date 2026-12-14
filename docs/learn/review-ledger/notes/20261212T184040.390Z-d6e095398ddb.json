@@ -1,0 +1,7 @@
+{
+  "revision": "05f4db5cc3eb0ffe97b85141e55f26b6d3d3b5ac",
+
+  "notes": [
+    {"path":"docs/patterns/backend.md","note":"Traced the Review form submission through the existing SDK mutation and request payload. The dialog changes affect presentation only. The backend patterns and request ownership described in this guide still apply.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/index.css"]}
+  ]
+}
