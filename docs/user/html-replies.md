@@ -68,7 +68,7 @@ brief or propose how to divide the work. You decide when to send it.
   keeps an existing draft intact. Check the Agent and new worktree selection
   before starting. References identify outputs without copying their files.
 
-For feedback on a running page, [annotate it in the Browser](../guides/browser-workspace.md)
+For feedback on a running page, [annotate it in the Browser](https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md)
 and add what should change. Agent responses depend on their tools and permissions.
 
 ## Images saved on the host
