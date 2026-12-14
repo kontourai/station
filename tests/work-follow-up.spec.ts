@@ -19,13 +19,20 @@ test.beforeAll(async () => {
  import {openChatsStore} from './src-ui/src/contexts/open-chats-store';
  openChatsStore.registerNavigation({focus:target=>document.body.dataset.chat=JSON.stringify(target)});
  import {ToastProvider} from './src-ui/src/contexts/ToastContext';
+ import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
  import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
  import {LazyWorkMap} from './src-ui/src/views/work-follow-up/LazyWorkMap';
  import './src-ui/src/index.css';
  window.scope={apiBase:'http://station.test',authorityKey:'owner',isCurrent:()=>true};
  _setApiBase(window.scope.apiBase);
  setClientCredentialResolver(()=>({origin:window.scope.apiBase,requestAuthority:window.scope}));
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><ToastProvider><main><LazyWorkMap slug="app"/></main><NotificationContainer/></ToastProvider></QueryClientProvider>);
+ createRoot(document.getElementById('root')).render(
+   <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+     <AuthorityPersistenceContext.Provider value={{status:'verified',namespace:'station:owner',observation:null}}>
+       <ToastProvider><main><LazyWorkMap slug="app"/></main><NotificationContainer/></ToastProvider>
+     </AuthorityPersistenceContext.Provider>
+   </QueryClientProvider>
+ );
  `,
     },
     bundle: true,
@@ -372,6 +379,9 @@ for (const width of [390, 1440])
         list.getByRole('button', { name: /Repair iOS session restore/ }),
       ).toBeVisible();
       await page.getByLabel('Group by').selectOption('tracker');
+      await expect(list.getByText('Add biometric fallback')).toBeVisible();
+      await mount();
+      await expect(page.getByLabel('Group by')).toHaveValue('tracker');
       await expect(list.getByText('Add biometric fallback')).toBeVisible();
       expect(starts).toHaveLength(0);
       await list.getByRole('button', { name: 'Start Task' }).click();
