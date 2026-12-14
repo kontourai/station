@@ -637,10 +637,44 @@ describe('a conversation imported from a paired Station', () => {
     expect(rule?.scope).not.toBe(PAIRING_SCOPE_ORCHESTRATION_READ);
   });
 
+  test('a possible provider invocation blocks another Station even before a new turn is visible', async () => {
+    const f = await imported();
+    await f.execute('codex', FIRST_MESSAGE);
+    await vi.waitFor(async () => {
+      const session = await f.service.readCurrentConversationSession(
+        f.conversationId,
+        authority,
+      );
+      expect(session?.session.hasActiveTurn).toBe(false);
+    });
+    const read = () =>
+      f.service.readConversationCarriedHistory(f.conversationId, authority);
+    const checkpoint = await read();
+    expect(checkpoint?.agentSlug).toBe('codex');
+    const now = new Date().toISOString();
+    const turn = f.store
+      .sessionTurnBoundaryAuthority()
+      .claim(f.conversationId, now);
+    if (turn.kind !== 'owner') throw new Error('Expected a free turn boundary');
+    expect(turn.claim.beginInvocation(now).kind).toBe('applied');
+    expect(turn.claim.indeterminate(now).kind).toBe('applied');
+    await expect(read()).rejects.toMatchObject({
+      code: 'conversation_handoff_predecessor_busy',
+    });
+    expect(checkpoint?.isCurrent()).toBe(false);
+    expect(f.codex.turns).toHaveLength(1);
+  });
+
   test("the source's history read is the caller's own, and refuses a portable conversation", async () => {
     const f = await imported();
     await f.execute('codex', FIRST_MESSAGE);
-    await vi.waitFor(() => expect(f.codex.turns).toHaveLength(1));
+    await vi.waitFor(async () => {
+      const detail = await f.service.readCurrentConversationSession(
+        f.conversationId,
+        authority,
+      );
+      expect(detail?.session.hasActiveTurn).toBe(false);
+    });
     const history = await f.service.readConversationCarriedHistory(
       f.conversationId,
       authority,
@@ -651,6 +685,23 @@ describe('a conversation imported from a paired Station', () => {
         JSON.stringify(message).includes(CARRIED_ONLY),
       ),
     ).toBe(true);
+    expect(history?.isCurrent()).toBe(true);
+    await f.execute('codex', 'A later settled turn.');
+    await vi.waitFor(async () => {
+      expect(f.codex.turns).toHaveLength(2);
+      const detail = await f.service.readCurrentConversationSession(
+        f.conversationId,
+        authority,
+      );
+      expect(detail?.session.hasActiveTurn).toBe(false);
+    });
+    expect(history?.isCurrent()).toBe(false);
+    const fresh = await f.service.readConversationCarriedHistory(
+      f.conversationId,
+      authority,
+    );
+    expect(fresh?.isCurrent()).toBe(true);
+    expect(JSON.stringify(fresh?.messages)).toContain('A later settled turn.');
     const stranger = sessionReadAuthorityFromRequest(
       'someone-else',
       undefined,

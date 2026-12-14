@@ -1,0 +1,29 @@
+{
+  "revision": "406516be8b2355cd15905d0f01fbb47ade8bb21a",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the open request projection against the approval and session grant rules. Input turn hints only select a form layout. Approval retirement, call binding and tool grants are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/hooks/orchestration/pendingRequestRows.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the dock through the workspace, pending strip and approval review consumers. The existing body still owns the composer and request controls across skill modes. No new send or approval path.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Updated shortcut behavior for grouped questions after checking requestSubmit, validation and the editable review. Focused tests cover custom answers, private drafts and exact request replies. No live provider run.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat/InputRequestCard.tsx","src-ui/src/components/chat/InputRequestRequest.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the new settings row with the preview and access statements. Adaptive questions change presentation without adding model calls or altering tool or Project access.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked constructor registration, lifecycle, guide entry and visibility consumption. The default-off question preview persists independently across registry restarts and the disabled form stays available.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The shortcut clarification changes when the existing form submits. The requester label comes from the engine form and the answer still identifies the original thread, request and event. Agent identity and registry defaults are unchanged.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the extension and chat journeys and preview classification. Installed visual skills remain graduated. Only the new guided question layout is opt-in. Chromium fixture coverage does not qualify a deployed journey.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the shared default message through the provider adapter and legacy reader. Form schema, event identities, decisions and content validation are unchanged. Checked the focused adapter and request suites.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/harness-questions.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Documented stage, turn and declared question constraints. Checked the workspace, projection, card and existing answer owner. Tests exercise successive prompts, mode changes, sensitive and unrelated forms and grouped review. Chromium fixtures use a simulated request and recorded response.","inputs":["docs/reference/skill-experiences.md","src-ui/src/components/skill-experiences/SkillExperiencePanel.tsx","packages/shared/src/input-request.ts","src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx","src-ui/src/components/skill-experiences/SkillQuestionContext.ts","src-ui/src/components/skill-experiences/skill-experiences.css","src-ui/src/components/skill-experiences/__tests__/SkillQuestions.browser.test.tsx","src-ui/src/components/chat/InputRequestCard.tsx","src-ui/src/components/chat/InputRequestCard.css","src-ui/src/components/chat/InputRequestRequest.tsx","src-ui/src/hooks/orchestration/pendingRequestRows.ts","src-ui/src/__tests__/InputRequestCard.test.tsx","src-ui/src/__tests__/RichExperiencePane.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the title disclosure, mode picker, single questions, Back, review and Send against the mounted workspace and form. Inspected Chromium at 390 and 1440 pixels in both themes with long answers. No physical device or live engine claim.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"Matched the preview label and extra review step to the runtime consumer. Verified default-off and independent persisted toggles with a temporary registry home. No change to installation or access.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","config/feature-previews/adaptive-skill-questions.json","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx"]},
+
+    {"path":"examples/visual-skill-experience/README.md","note":"Compared the interview example with its definition and rendered its declared text and choice kinds against fixture requests. Author validation still needs no engine and cannot guarantee runtime questions or outputs.","inputs":["examples/visual-skill-experience/README.md","docs/reference/skill-experiences.md"]}
+  ]
+}
