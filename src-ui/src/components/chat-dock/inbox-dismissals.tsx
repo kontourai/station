@@ -13,11 +13,9 @@ import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
   dismissInboxItem,
-  dropInboxDismissals,
   hasInboxDismissal,
   inboxDismissalsVersion,
   isInboxDismissed,
-  readHostThirdPartyDismissals,
   readInboxDismissals,
   restoreInboxItems,
   subscribeInboxDismissals,
@@ -34,9 +32,6 @@ import {
   useConversationWorkState,
 } from './useConversationWorkState';
 import { useHeldLifecycles } from './useHeldLifecycles';
-
-/** Migrations in flight, by namespace and host authority. */
-const migrating = new Set<string>();
 
 export function useInboxDismissals(
   items: HomeWorkItem[],
@@ -55,7 +50,7 @@ export function useInboxDismissals(
   );
   const heldItems = useHeldLifecycles(items);
   const workState = useConversationWorkState();
-  const { hidden, hideSupported } = workState;
+  const { hidden } = workState;
   const { visible, dismissed, woken, adopted } = useMemo(() => {
     const visible: HomeWorkItem[] = [];
     const dismissed: HomeWorkItem[] = [];
@@ -100,36 +95,6 @@ export function useInboxDismissals(
     for (const sessionId of adopted)
       unhideAdopted({ sessionId, hidden: false });
   }, [adopted, unhideAdopted]);
-  // Local third-party dismissals move to the host, then leave this browser;
-  // another Station's rows stay local. Moved entries are gone, so this runs
-  // again only when local dismissals or host support change.
-  const migrateHidden = useRef(workState.migrateHidden);
-  migrateHidden.current = workState.migrateHidden;
-  const { scopeKey } = workState;
-  useEffect(() => {
-    void version;
-    if (!hideSupported) return;
-    const marker = JSON.stringify([namespace, scopeKey]);
-    if (migrating.has(marker)) return;
-    let local: string[];
-    try {
-      local = readHostThirdPartyDismissals(namespace);
-    } catch {
-      return;
-    }
-    if (!local.length) return;
-    migrating.add(marker);
-    void migrateHidden
-      .current(local)
-      .then((done) => {
-        try {
-          dropInboxDismissals(done, namespace);
-        } catch {
-          // A later change retries what this one could not drop.
-        }
-      })
-      .finally(() => migrating.delete(marker));
-  }, [hideSupported, namespace, scopeKey, version]);
   return { visible, dismissed };
 }
 

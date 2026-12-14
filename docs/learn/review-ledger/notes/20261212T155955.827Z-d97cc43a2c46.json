@@ -1,0 +1,9 @@
+{
+  "revision": "391972fd7b98175fcc4dbc057d67b516270b60fc",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed locator changes for the preview row status preceding its title. The browser suite reached the old selector and timed out. Follow-up execution is queued.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed locator changes for the preview row status preceding its title. The browser suite reached the old selector and timed out. Follow-up execution is queued.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]}
+  ]
+}

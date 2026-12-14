@@ -1,0 +1,21 @@
+{
+  "revision": "1703386c1778cfd806056d70df46e9ac0dd2947c",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Compared the boot import section with the server bundle guard and traced the built server through an authenticated Home boot. The Flow root and gate reader are deferred while the reference contract remains available. Desktop packaging and device startup were not exercised.","inputs":["docs/guides/desktop-build.md","scripts/lib/server-static-imports.mjs"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced Project definitions, run creation, command evidence, exceptions, gate evaluation and reports through FlowRunService. Loading Flow at the operation preserves the CLI routes and Flow-owned verdicts described in the architecture, context guides and superseded ADR 0011. Discovery skips loading for an empty workspace. An import failure propagates outside per-file validation.","inputs":["src-server/services/flow/flow-run-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Session groups in the orchestration module map. Creation still validates before publication, records the plan before starting Flow, and reads only ready runs. Completion evidence still follows a matching terminal turn and Flow retains claim ownership.","inputs":["src-server/services/orchestration/cli-session-group.ts"]}
+  ]
+}

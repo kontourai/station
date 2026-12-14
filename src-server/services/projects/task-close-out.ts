@@ -17,10 +17,7 @@
  */
 import type { TaskKeptDeclaredPullRequest } from '@kontourai/station-contracts';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
-// Flow Agents 6.5.1 has no public read-only ChangeProvider operation for an
-// arbitrary kept PR (kontourai/flow-agents#1509). Keep exact-identity reads until
-// it ships; createOrRecover can create PRs. See docs/plans/task-tracker-sync-upstream-gaps.md.
-import { readPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
+import { readMergedPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
 import type { TaskGraphService } from './task-graph-service.js';
 
 /** More kept pull requests than this are not reconciled: the Task stays open. */
@@ -97,17 +94,16 @@ export function createTaskCloseOut(deps: {
     for (let at = 0; at < plan.keeps.length; at += READ_CONCURRENCY) {
       const batch = plan.keeps.slice(at, at + READ_CONCURRENCY);
       const reads = await Promise.all(
-        batch.map((keep) => readPullRequestByIdentity(deps.providers, keep)),
+        batch.map((keep) =>
+          readMergedPullRequestByIdentity(deps.providers, keep),
+        ),
       );
       batch.forEach((keep, index) => {
-        const read = reads[index];
+        const observed = reads[index];
         if (
-          read?.kind === 'current' &&
-          // The provider's own word, and exactly MERGED: a pull request that
-          // is CLOSED, OPEN, LOCKED or in any state we have not named is not
-          // merged.
-          read.pullRequest.state === 'MERGED' &&
-          sameKeptPullRequest(keep, read.pullRequest)
+          observed &&
+          observed.nativeId !== undefined &&
+          sameKeptPullRequest(keep, observed)
         )
           merged.push(keep);
       });

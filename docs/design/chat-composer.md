@@ -440,6 +440,9 @@ support.
 With **Chat workspace** enabled, **Model** in the reply composer’s **Run settings**
 panel opens the searchable **Agent & model** picker. The picker uses the current engine's catalog
 for changes within this chat and shows thinking effort on the selected model.
+On phones, the sheet counts chat-ready Agents for the named engine, points out
+favorites on other engines and names the next message as the first to use the
+updated settings.
 To change engines, choose **Agent** in the same panel and select an Agent that uses the engine you want.
 
 New chat, the default reply composer and the handoff dialog use the shared model picker.
@@ -745,7 +748,7 @@ and Mark done puts any conversation away without stopping work or deleting
 history. Undo reverses it; inbox search reveals work marked done with Reopen.
 A hold opens Details on touch Home rows. In the mobile Inbox it selects a conversation, with Details available for a single selection. One action definition supplies the desktop shortcuts, Details sheet and
 swipe tray, including availability, labels and pending state.
-With the Swipe actions preview enabled, mobile rows follow the finger on a left
+With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
 Swiping only reveals; Snooze still opens its duration picker. With Inbox row
 actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
@@ -766,11 +769,20 @@ tray. A server Draft remains present for an eight-second Undo window before
 discard is sent. Unmounting the discard control or changing authority cancels
 that pending deletion; success is published only after the server confirms it.
 Snooze retains a session copy when browser storage cannot be written, and
-storage events refresh snoozes in other tabs of the same browser.
+storage events refresh local snoozes in other tabs of the same browser.
+With Open and Settled inbox enabled on a supporting host, a verified
+person's owned conversations use the same work-state snapshot in Home,
+Chats and plugin work lanes. It refreshes on reconnect, focus and every
+15 seconds in the foreground. The client keeps offline changes by verified
+authority and sends the last observed chat revision. Newer Station records
+win. Requests, failures and stops clear snoozes through the resolution
+observer. Tasks, unbound chats, third-party sessions and other Stations'
+rows continue to use this browser's storage.
 The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
-When Continue holds Home's only item of work, Recent work is not shown and
-Recent work and the inbox provide the work list.
+Home lists a chat once. A snoozed chat moves out of Continue and into
+**Recent work → Snoozed**. When Continue holds the only item, Home hides
+Recent work unless it needs to show loading, errors or a remote status.
 Home's Recent work rows use a recorded Directory label when no Project label
 is available and a working folder is known. For a Project, the decorative mark
 before its name is its chosen icon, or, without one, a dot in its sidebar colour
@@ -930,6 +942,7 @@ chooses which approvals to include. **For this session** also offers
 the selection belongs to a single session. New approvals appear unchecked
 with a **New** label. Decisions in progress are excluded from bulk actions.
 Questions and requests with separately loaded content keep individual controls.
+On phones, expand a question by its title and choose **Send** to answer it individually.
 An in-flight decision shows on its chosen button (Allowing…, Denying…) with no
 status sentence. Background work keeps the pill visible after the
 main turn ends, using the server count and oldest reported start. Failed history or
@@ -1125,14 +1138,14 @@ running call shows it too. Such a row shows what is running ("npm run build")
 without the "Running" its highlight already says; the full label is its
 tooltip and what a screen reader hears. The batch fills the answer's column for its whole
 life, so its running calls changing never resize the card, and the elapsed time
-holds its column from the start, so its appearing never widens it. A call is shown running only inside
-the turn the server reports open, or, once settled, while this Station's live tool record still
-holds it open (`tool.started` seen, no `tool.completed`, not closed by the turn's end): the record the
-Agents pane lists as running. Batches, inline call rows and browser activity summaries all read it.
-A reconnect snapshot keeps such a call running while the conversation still reports running child
-work; with none, it settles `unresolved` everywhere at once. A settled call with neither reads
-"no result". A chat reopened while a call runs reads "no result" until the call's next event, since
-the live record is not seeded from history. Reduced motion disables the highlight and
+holds its column from the start, so its appearing never widens it. When a reader opens a transcript mid-turn, Station's activity record identifies
+which calls in that turn are running, even before the reader gets another tool
+event. A call without terminal or per-call running evidence in that open turn
+shows **Outcome unknown**. Batches and inline rows can also read the Station's
+live tool record for background calls that stay open after the turn settles.
+A settled call with no terminal result or running record shows **No result
+recorded**.
+Reduced motion disables the highlight and
 makes pill size changes immediate.
 
 On desktop and mobile, a settled answer folds its tool activity into a summary. Every call from
@@ -1180,10 +1193,12 @@ In the summary, a failure is counted as **retried** rather than
 **failed** when a later call in the same summary ran the same tool with
 identical, recorded arguments and succeeded. A steer inside a turn does not
 start a new exchange. With the Chat workspace preview enabled, a settled
-reply shows the model, tokens, cost and duration available for that turn
-beside Copy and More. Desktop also shows the time the turn settled. Cost
-comes from the engine report, including the turn's share of a cumulative
-report, or from the recorded price snapshot, marked **est.**. Exchanges are
+reply shows model, cost and duration by default beside Copy and More. The
+device's reply signature settings can show or hide fields, including tokens
+and settle time. Cost comes from the engine report, including the turn's share
+of a cumulative report, or from the recorded price snapshot, marked **est.**.
+The cost tooltip explains that API estimates and flat-rate subscription bills
+are separate. Exchanges are
 divided by a thin rule.
 
 On every screen size, a failed command, read or search row keeps the
@@ -1869,12 +1884,13 @@ simple per-device preference rather than claiming to detect an attached keyboard
   blocked only by the attachments, that line carries **Remove attachments**,
   so the fix stays reachable in a short dock where the chat error may be out
   of view. The composer reserves room for a two-line draft; in a short dock
-  the failure banner and the transcript yield first (down to zero; in a dock
-  too short even for their padding the banner steps aside, the transcript
-  gives up its padding and the composer repeats the latest send-failure notice
-  as one line: a refused or failed send or steer, a dropped queued message or a
-  blocked send; slash-command output and status notices are not repeated, and
-  a later accepted send clears it). A queued retry keeps its notice in the
+  expanded failure details and the transcript can scroll in the space left
+  above it. The collapsed **Details** control keeps its height while it and
+  the composer fit, even if the transcript must give up its padding. In a
+  smaller dock the failure banner steps aside and the composer repeats the
+  latest send-failure notice as one line. This covers refused, failed or
+  blocked sends, failed steering and dropped queued messages. A later accepted
+  send clears the notice. A queued retry keeps its notice in the
   transcript. If the plain layout cannot leave 44px of transcript content
   height for its action, the controls row offers the same labelled **Discard**
   as a 44px target without adding another row or hiding transcript scrolling.

@@ -99,7 +99,20 @@ describe('a conversation that needs someone reopens for everyone who settled it'
       { method: 'session.stop-settled', outcome: 'cooperative' } as never,
     ],
   ])('%s', (_label, event) => {
+    const until = Date.now() + 60_000;
+    store.setSnooze(OWNER, 'conversation-1', until, 0);
+    store.setSnooze(CAROL, 'thread-1', until, 0);
+    store.setSnooze(OWNER, 'conversation-2', until, 0);
     publish(event);
+    expect(store.readSnoozes(OWNER)).toEqual({
+      'conversation-1': { until: null, revision: 2 },
+      'conversation-2': { until, revision: 1 },
+    });
+    expect(store.readSnoozes(CAROL)['thread-1']).toEqual({
+      until: null,
+      revision: 2,
+    });
+    expect(store.setSnooze(OWNER, 'conversation-1', until, 1)).toBe(false);
     expect(settledFor(OWNER)).toEqual(['conversation-2']);
     expect(settledFor(CAROL)).toEqual([]);
   });
@@ -145,10 +158,35 @@ describe('quiet activity keeps it settled', () => {
       } as never,
     ],
   ])('%s', (_label, event) => {
+    const until = Date.now() + 60_000;
+    store.setSnooze(OWNER, 'conversation-1', until, 0);
     publish(event);
+    expect(store.readSnoozes(OWNER)['conversation-1']).toEqual({
+      until,
+      revision: 1,
+    });
     expect(settledFor(OWNER)).toEqual(['conversation-1', 'conversation-2']);
     expect(settledFor(CAROL)).toEqual(['conversation-1']);
   });
+});
+
+test('a first snooze made offline cannot hide a new request, even without a prior record', () => {
+  const snapshot = store.snoozeSnapshot();
+  const until = Date.now() + 60_000;
+  publish({
+    method: 'request.opened',
+    requestId: 'question',
+    requestType: 'input',
+  } as never);
+  expect(store.setSnooze(OWNER, 'conversation-1', until, 0, snapshot)).toBe(
+    false,
+  );
+  expect(store.setSnooze(OWNER, 'conversation-2', until, 0, snapshot)).toBe(
+    true,
+  );
+  expect(
+    store.setSnooze(OWNER, 'conversation-1', until, 0, store.snoozeSnapshot()),
+  ).toBe(true);
 });
 
 test('a failure reopens a conversation settled under its thread id too', () => {

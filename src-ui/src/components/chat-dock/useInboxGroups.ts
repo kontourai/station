@@ -1,11 +1,5 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useMemo } from 'react';
 import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
-import {
-  readSnoozes,
-  snoozesVersion,
-  subscribeSnoozes,
-} from '../../utils/activity-snooze-store';
 import {
   finishedAtOf,
   workAttentionCount,
@@ -22,6 +16,7 @@ import {
   type MobileActivityGroup,
 } from './mobile-activity-groups';
 import { useConversationWorkState } from './useConversationWorkState';
+import { useWorkSnoozes } from './useWorkSnoozes';
 
 /**
  * THE inbox's groups, from its live sources: the items with brief lifecycle
@@ -37,7 +32,6 @@ export function useInboxGroups(
   workFacts?: WorkFactsById,
   query = '',
 ): MobileActivityGroup[] {
-  const { namespace } = useAuthorityPersistence();
   const { pins } = useInboxPins();
   const term = query.trim().toLocaleLowerCase();
   // Linked pull requests preview: `5593`, `#5593`, `owner/repo#5593`, a pull
@@ -71,17 +65,7 @@ export function useInboxGroups(
     () => (state.supported ? new Set(Object.keys(state.settled)) : undefined),
     [state.supported, state.settled],
   );
-  const version = useSyncExternalStore(
-    subscribeSnoozes,
-    snoozesVersion,
-    snoozesVersion,
-  );
-  // `version` is the dependency that re-reads the map after a write.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the change signal for readSnoozes
-  const snoozed = useMemo(
-    () => readSnoozes(now, namespace),
-    [now, version, namespace],
-  );
+  const snoozed = useWorkSnoozes(items, now, workFacts);
   const windowed = Boolean(resolution) && !term;
   const settledAt = state.settled;
   return useMemo(

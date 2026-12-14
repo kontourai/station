@@ -30,6 +30,8 @@ describe('assertNoBootDeniedStaticImports', () => {
       '@kontourai/veritas',
     ]);
     expect(BOOT_DENIED_EXACT_STATIC_IMPORTS).toEqual([
+      '@kontourai/flow',
+      '@kontourai/flow/gate-evaluation-reader',
       '@kontourai/flow-agents',
     ]);
   });
@@ -89,6 +91,26 @@ describe('assertNoBootDeniedStaticImports', () => {
     await expect(assertNoBootDeniedStaticImports(file)).rejects.toThrow(
       /statically imports @kontourai\/flow-agents, @kontourai\/veritas\/engine, which/,
     );
+  });
+
+  it('allows the Flow contract at boot and defers both run engine entry points', async () => {
+    const contract = 'import"@kontourai/flow/gate-evaluation-contract";';
+    await expect(
+      assertNoBootDeniedStaticImports(
+        bundle(
+          contract +
+            'export const read=()=>import("@kontourai/flow/gate-evaluation-reader");',
+        ),
+      ),
+    ).resolves.toBeUndefined();
+    for (const entry of [
+      '@kontourai/flow',
+      '@kontourai/flow/gate-evaluation-reader',
+    ]) {
+      await expect(
+        assertNoBootDeniedStaticImports(bundle(`${contract}import"${entry}";`)),
+      ).rejects.toThrow(`statically imports ${entry}, which`);
+    }
   });
 
   it('fails closed on a bundle esbuild cannot parse', async () => {

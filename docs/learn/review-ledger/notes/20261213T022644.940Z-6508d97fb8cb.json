@@ -1,0 +1,11 @@
+{
+  "revision": "9ae7c83017b6a015eff631ac52d5c86026beb3d2",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings preview table link. Changing the CLI reference URL leaves agent preview defaults and tool permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the settings table entry for security-posture still documents operator access, verification cost and the effect of turning reads off.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the GitHub CLI reference has the security heading and documents all three operator reads. Public documentation hygiene passed with the absolute URL.","inputs":["docs/user/settings.md"]}
+  ]
+}
