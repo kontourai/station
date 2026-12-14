@@ -119,7 +119,7 @@ export function HomeCardSlot({
         id: kind,
         label: offerCodex ? 'the Codex import offer' : 'the apps tip',
       }}
-      pending={<SkeletonBlock count={1} label="Loading Home suggestion" />}
+      pending={<SkeletonBlock count={1} label="Loading suggestion" />}
       componentProps={{ kind, onNavigate, onSettled: () => settle(kind) }}
     />
   );
