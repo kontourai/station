@@ -141,6 +141,8 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     pluginRegistry.getLoadStatus,
   );
   const component = activeTab?.component;
+  const pluginTab =
+    typeof component === 'string' || component?.kind === 'plugin-component';
 
   // The extension registry is deliberately lazy. On a fresh document the
   // project layout can resolve before that chunk has fetched the installed
@@ -148,7 +150,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
   // not evidence that the declared component is unsupported. Keep the pane in
   // a real loading state; the registry subscription above re-renders this slot
   // as soon as the component map is populated (or the load settles degraded).
-  if (typeof component === 'string' && loadStatus.state === 'loading') {
+  if (pluginTab && loadStatus.state === 'loading') {
     return <SkeletonBlock count={3} label="Loading extension layout" />;
   }
 
@@ -156,10 +158,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
   // "missing" — naming installation as the cause would send the user to
   // reinstall a plugin the server already has. Name the real refusal and
   // offer the same path the chrome banner does (archive#2539).
-  if (
-    typeof component === 'string' &&
-    loadStatus.failure === 'remote-isolation'
-  ) {
+  if (pluginTab && loadStatus.failure === 'remote-isolation') {
     return (
       <div className="workspace-default" role="status">
         <Empty
@@ -172,18 +171,25 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     );
   }
 
-  // The registry never learned which plugins are installed, so it cannot say
-  // this component is missing; name the real cause and offer another read.
+  // A failed inventory read affects every plugin. For a typed pane we can
+  // also offer a retry after a partial load, without guessing which plugin
+  // owns the renderer from its component name.
   if (
-    typeof component === 'string' &&
+    pluginTab &&
     loadStatus.state === 'degraded' &&
-    loadStatus.failure === 'registry-unavailable'
+    (loadStatus.failure === 'registry-unavailable' ||
+      (typeof component !== 'string' &&
+        loadStatus.failure === 'bundle-load-failure'))
   ) {
     return (
       <div className="workspace-default">
         <ErrorState
           title="Couldn't load extensions"
-          description={PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE}
+          description={
+            loadStatus.failure === 'registry-unavailable'
+              ? PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE
+              : 'Retry loading extensions. If this keeps happening, check for a Station update.'
+          }
           action={
             <Button onClick={() => void pluginRegistry.reload()}>Retry</Button>
           }
@@ -194,8 +200,9 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
 
   let detail = 'This layout tab references a component Station cannot render.';
 
-  if (typeof component === 'string') {
-    detail = `Plugin layout component "${component}" is not installed or registered.`;
+  if (pluginTab) {
+    const name = typeof component === 'string' ? component : component.name;
+    detail = `Plugin layout component "${name}" is not installed or registered.`;
   } else if (component?.kind === 'builtin-component') {
     detail = `Builtin layout component "${component.name}" is not supported.`;
   } else if (component?.kind === 'mcp-tool-ui') {

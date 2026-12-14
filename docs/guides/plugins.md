@@ -1571,6 +1571,33 @@ an independently installed dependency merely by referencing it.
 
 ## Installation Flow
 
+### Diagnose a missing plugin screen
+
+Start with the [pane check](build-your-first-plugin.md#verify-the-pane-in-station)
+on the affected device. An Agent helping with setup should give the person
+the package path, intended Station, requested permissions, where to open the
+pane and one safe action with an expected result. Use `validate_plugin` and
+`propose_plugin_install` when available. Keep approvals with the person.
+Report package readiness, visible controls and any Chat handoff separately.
+
+| What you see | What to check |
+| --- | --- |
+| The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
+| **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
+| **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
+| Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
+| The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
+
+For a supervised local desktop app, check the authenticated responses from
+`GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
+HTTP 200 with `application/javascript` and `text/css` respectively. A plugin
+without styles can return empty CSS. Desktop refuses JavaScript served as
+`text/plain`, even with a successful status. Record the status and media type
+only. Keep credentials, signed URLs and private input out of diagnostics.
+If the host serves the wrong type, update it and retest the same package.
+Keep the [desktop asset checks](#bundle-origins-and-csp) in place.
+
 ### CLI
 
 ```bash
