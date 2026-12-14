@@ -1,7 +1,4 @@
 import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
-import { isTaskSessionIdShape } from '@kontourai/station-contracts/task-graph';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useAutomationChatHold } from './conversation/ConversationConnectionContext';
 import { StatusChip } from './StatusChip';
 import './AutomationChatMarker.css';
 
@@ -39,30 +36,4 @@ export function AutomationChatChip() {
       <span className="sr-only">{AUTOMATION_CHAT_HELD_REASON}</span>
     </span>
   );
-}
-
-/**
- * #5869: the marker for an approval answered away from its chat, read from
- * that chat's own Station through the request's connection.
- */
-export function AutomationRequestMarker({
-  threadId,
-  authority,
-}: {
-  threadId: string;
-  authority:
-    | (ApiRequestScope & { apiBase: string; isCurrent(): boolean })
-    | null
-    | undefined;
-}) {
-  // Avoid a read for each unrelated approval row. Continuations retain
-  // the dispatched Task Session ID before their :session: segment.
-  const taskSession = isTaskSessionIdShape(
-    threadId.split(':session:')[0] ?? threadId,
-  );
-  const heldReason = useAutomationChatHold(
-    taskSession && authority?.isCurrent() ? threadId : undefined,
-    authority ? { apiBase: authority.apiBase, requestScope: authority } : {},
-  );
-  return <AutomationChatMarker held={Boolean(heldReason)} />;
 }

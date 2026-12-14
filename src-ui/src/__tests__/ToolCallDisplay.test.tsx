@@ -526,7 +526,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(footer?.textContent).not.toContain('Success');
   });
 
-  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', () => {
+  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', async () => {
     const onApprove = vi.fn();
     render(
       <ToolCallDisplay
@@ -549,7 +549,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // The marker says what the status pill says (#3312).
     expect(screen.getByRole('img', { name: 'Needs approval' })).toBeTruthy();
     expect(screen.queryByText('Edited approved.txt')).toBe(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
     expect(onApprove).toHaveBeenCalledWith('once');
   });
 
@@ -580,7 +580,9 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
           />
         </AutomationChatHeldContext.Provider>,
       );
-      expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+      expect(
+        await screen.findByRole('button', { name: 'Allow once' }),
+      ).toBeTruthy();
       const markers = held
         ? await screen.findAllByTestId('automation-chat-marker')
         : screen.queryAllByTestId('automation-chat-marker');
@@ -853,7 +855,7 @@ describe('ToolCallDisplay — a pending multi-line command is shown whole (#3382
       'Why: List the txt.exe files',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Allow for this session' }),
+      await screen.findByRole('button', { name: 'Allow for this session' }),
     );
     expect(
       await screen.findByRole('menuitem', {
@@ -1423,15 +1425,15 @@ describe('ToolCallDisplay — multi-line text arguments show as text', () => {
 describe('ToolCallDisplay — a session grant the adapter would refuse is not offered', () => {
   const MORE = 'Allow for this session';
 
-  test('an older request without published choices offers only Open', () => {
+  test('an older request without published choices offers only Open', async () => {
     pendingBash({ command: 'ls' }, { approvalThreadId: 'thread-1' });
-    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
     for (const name of ['Allow once', 'Deny', MORE]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
 
-  test('a published one-call Bash approval omits a session grant', () => {
+  test('a published one-call Bash approval omits a session grant', async () => {
     pendingBash(
       { command: 'cat /outside/f' },
       {
@@ -1440,7 +1442,9 @@ describe('ToolCallDisplay — a session grant the adapter would refuse is not of
         allowedDecisions: approvalDecisions({ includeCancel: true }),
       },
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: MORE })).toBeNull();
   });
 });

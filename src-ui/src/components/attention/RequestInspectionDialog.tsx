@@ -25,15 +25,10 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 
-const loadAutomationRequestMarker = () =>
-  import('../AutomationChatMarker').then(({ AutomationRequestMarker }) => ({
-    default: AutomationRequestMarker,
-  }));
+const loadAutomationRequestMarker = () => import('../AutomationRequestMarker');
 
 export function AutomationRequestMarker(
-  props: Parameters<
-    typeof import('../AutomationChatMarker').AutomationRequestMarker
-  >[0],
+  props: Parameters<typeof import('../AutomationRequestMarker').default>[0],
 ) {
   return (
     <LazyBoundary

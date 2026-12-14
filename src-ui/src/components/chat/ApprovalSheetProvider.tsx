@@ -32,6 +32,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 import { ArrowDownGlyph } from '../icons/Glyph';
+import { LazyAutomationChatMarker } from '../LazyAutomationChatMarker';
 import { LazyBoundary } from '../LazyBoundary';
 import {
   REVEAL_APPROVAL_EVENT,
@@ -44,21 +45,6 @@ import {
 import { RequestSheet } from './RequestSheet';
 import { type ToolApprovalOutcome, ToolCallDisplay } from './ToolCallDisplay';
 import './ApprovalReviewActions.css';
-
-const loadAutomationChatMarker = () =>
-  import('../AutomationChatMarker').then(({ AutomationChatMarker }) => ({
-    default: AutomationChatMarker,
-  }));
-
-function AutomationChatMarker(props: { held: boolean }) {
-  return props.held ? (
-    <LazyBoundary
-      load={loadAutomationChatMarker}
-      componentProps={props}
-      pending={null}
-    />
-  ) : null;
-}
 
 type SheetAction =
   | 'once'
@@ -619,7 +605,7 @@ export function ApprovalSheetProvider({
               actions={bulkActions}
             >
               {/* #5869: a held chat's approvals say so where they are answered. */}
-              <AutomationChatMarker held={automationChatHeld} />
+              <LazyAutomationChatMarker held={automationChatHeld} />
               {rows}
               {reviewInPlace &&
                 bulkActions &&
@@ -645,7 +631,7 @@ export function ApprovalSheetProvider({
               footer={bulkActions}
             >
               {/* #5869: a held chat's approvals say so where they are answered. */}
-              <AutomationChatMarker held={automationChatHeld} />
+              <LazyAutomationChatMarker held={automationChatHeld} />
               {rows}
             </Dialog>
           )}
