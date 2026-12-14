@@ -279,10 +279,8 @@
 [data-result] .session-outline__scale > span {
   background: var(--k-caution);
 }
-@media (max-width: 640px) {
-  .session-outline__controls .button {
-    min-block-size: 44px;
-  }
+.session-outline__controls .button {
+  min-block-size: 44px;
 }
 
 .session-outline__step {
