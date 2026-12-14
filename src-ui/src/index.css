@@ -8623,9 +8623,24 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     );
   }
 
-  .app__main .chat-dock--bottom .chat-input__capsule {
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    .chat-input__capsule {
     flex-direction: row;
     align-items: flex-end;
+  }
+
+  .app__main .chat-dock--bottom .chat-input[data-stack-actions] textarea {
+    max-height: none;
+  }
+
+  /* The single-row cap can be shorter than the measured draft. */
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    textarea:focus {
+    overflow-y: auto !important;
   }
 
   .app__main .chat-dock--bottom .chat-input textarea {
@@ -8725,33 +8740,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   .app__main .chat-dock--bottom .chat-stream-status:not(:has(button)) {
     pointer-events: none;
-  }
-
-  /* A sideways cover has little room for text beside the action row. Measure
-   the open sheet, whose height already accounts for the software keyboard,
-   so a full-width draft gives way to the single row when space runs out. */
-  @media (max-height: 540px) and (pointer: coarse) {
-    .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging) {
-      container: short-chat / size;
-    }
-
-    /* The inline draft height assumes more room than this one-row cap. */
-    @container short-chat (height < 260px) {
-      .app__main .chat-dock--bottom .chat-input textarea:focus {
-        overflow-y: auto !important;
-      }
-    }
-
-    @container short-chat (min-height: 260px) {
-      .app__main .chat-dock--bottom .chat-input__capsule {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .app__main .chat-dock--bottom .chat-input textarea {
-        max-height: none;
-      }
-    }
   }
 }
 

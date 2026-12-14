@@ -1288,6 +1288,13 @@ export function ChatInputArea({
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
     const reserve = () => {
+      // A sideways cover leaves little room beside Send. Stack actions when
+      // the visible chat body can fit the draft, controls and a few lines
+      // of transcript. The body already excludes the keyboard and header.
+      root.toggleAttribute(
+        'data-stack-actions',
+        !!body && body.clientWidth <= 600 && body.clientHeight >= 215,
+      );
       // Sized while hidden: measure the draft now that a resize says it shows.
       const width = textarea.clientWidth;
       const shouldRest = draftIsResting(root, textarea);
@@ -1483,6 +1490,7 @@ export function ChatInputArea({
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
       body?.removeAttribute('data-laptop-blocked');
+      root.removeAttribute('data-stack-actions');
       root.style.minHeight = '';
       textarea.style.minHeight = '';
     };
