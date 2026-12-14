@@ -15894,7 +15894,7 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  context.app.use(
+  context.app.post(
     '/automations/runs/:target/answer',
     primeRoomRequestPrincipal,
   );
