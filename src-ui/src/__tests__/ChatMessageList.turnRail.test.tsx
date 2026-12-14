@@ -376,13 +376,13 @@ describe('jumping to a turn in a virtualized transcript', () => {
 
   test('a tail edit leaves earlier prompts unread and updates the last turn preview', () => {
     const chat = session(30);
-    const prompt = vi.fn(() => 'First question');
+    const readPrompt = vi.fn(() => 'First question');
     const messages = chat.messages.map((message, index) =>
       index === 0
         ? {
             ...message,
             get content() {
-              return prompt();
+              return readPrompt();
             },
           }
         : message,
@@ -391,7 +391,7 @@ describe('jumping to a turn in a virtualized transcript', () => {
     expect(tick(0).getAttribute('aria-label')).toContain('First question');
     const keys = virtualizerProps.at(-1)!.rowIndex.keys;
     expect(keys[58]).toBe(rowId(29));
-    prompt.mockClear();
+    readPrompt.mockClear();
     view.rerender({
       ...chat,
       messages: [
@@ -399,7 +399,7 @@ describe('jumping to a turn in a virtualized transcript', () => {
         { ...messages.at(-1)!, content: 'Updated reply' },
       ],
     });
-    expect(prompt).not.toHaveBeenCalled();
+    expect(readPrompt).not.toHaveBeenCalled();
     expect(virtualizerProps.at(-1)!.rowIndex.keys).toBe(keys);
     act(() => tick(29).focus());
     expect(screen.getByRole('tooltip').textContent).toContain('Updated reply');
