@@ -82,7 +82,7 @@ function LessonReader({
     >
       {member && <h4>Project lessons</h4>}
       {lessons.length === 0 ? (
-        <Empty label="No published lessons available" />
+        <Empty variant="compact" label="Nothing here yet" />
       ) : (
         <ul>
           {lessons.map(({ ref, title }) => (
