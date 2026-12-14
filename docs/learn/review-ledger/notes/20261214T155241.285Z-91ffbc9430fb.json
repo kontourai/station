@@ -1,0 +1,9 @@
+{
+  "revision": "b652c3ae4d01cd6bfb2df46ef77b5464cc290324",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the two upload responses against the installed plugin flow and the SDK. The fixture checks WebM bytes and the live path checks separate recognized content in the stored transcript. The documented distinction between simulated input and real speech, Library recall, and the requirement for separate live hardware checks still hold.","inputs":["tests/meeting-notes.spec.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the two upload responses against the installed plugin flow and the SDK. The fixture checks WebM bytes and the live path checks separate recognized content in the stored transcript. The documented distinction between simulated input and real speech, Library recall, and the requirement for separate live hardware checks still hold.","inputs":["tests/meeting-notes.spec.ts"]}
+  ]
+}
