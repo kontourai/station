@@ -1,0 +1,13 @@
+{
+  "revision": "bc2d5882bc268be3392c5084b610d1b8b6e24315",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the chat composer, placement and AI UI bridge against the streaming row and smooth reveal toggle. The comment no longer promises a fixed flush delay. The control still applies at the next stream update. Reader anchors, host and form ownership, settlement and draft behavior are unchanged. The timing change is in useStreamingContent. Focused transcript, stream, and chat list tests passed.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat composer, placement and AI UI bridge against the streaming row and smooth reveal toggle. The comment no longer promises a fixed flush delay. The control still applies at the next stream update. Reader anchors, host and form ownership, settlement and draft behavior are unchanged. The timing change is in useStreamingContent. Focused transcript, stream, and chat list tests passed.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the chat composer, placement and AI UI bridge against the streaming row and smooth reveal toggle. The comment no longer promises a fixed flush delay. The control still applies at the next stream update. Reader anchors, host and form ownership, settlement and draft behavior are unchanged. The timing change is in useStreamingContent. Focused transcript, stream, and chat list tests passed.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the replay observer and its guide. The 120 ms minimum still exceeds both the 50 ms first window and the 80 ms sustained window. Only the comment about the maximum batch delay changed. The quiet interval, animation checks, deadline and DOM measurement contract did not change.","inputs":["src-ui/src/hooks/orchestration/replay/render-observation.ts"]}
+  ]
+}

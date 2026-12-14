@@ -360,7 +360,21 @@
 
     "src-ui/src/components/chat/ConversationTimeline.tsx",
 
-    "src-ui/src/__tests__/ConversationTimeline.test.tsx"
+    "src-ui/src/__tests__/ConversationTimeline.test.tsx",
+
+    "src-ui/src/components/chat/ChatWork.tsx",
+
+    "src-ui/src/components/chat-dock/chatHeaderActions.ts",
+
+    "src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx",
+
+    "src-ui/src/components/home/found-engines.ts",
+
+    "src-ui/src/components/home/__tests__/found-engines.test.ts",
+
+    "src-ui/src/components/home/__tests__/FoundEngines.test.tsx",
+
+    "src-ui/src/components/home/first-run-start.tsx"
   ],
 
   "checks": [
