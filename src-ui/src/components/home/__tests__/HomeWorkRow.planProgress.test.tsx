@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   buildHomeWorkItems,
@@ -66,7 +66,7 @@ function planWindow(
   };
 }
 
-function renderRow(
+async function renderRow(
   summary: OrchestrationSessionSummary,
   size: 'card' | 'slim' = 'card',
   itemOverrides: Partial<HomeWorkItem> = {},
@@ -74,7 +74,7 @@ function renderRow(
   const sessions = [summary];
   const items = buildHomeWorkItems({ chats: {}, agents: [], sessions });
   const item = { ...items[0], ...itemOverrides };
-  return render(
+  const view = render(
     <ul>
       {renderHomeWorkRow({
         task: { ...item, stableId: item.id },
@@ -92,6 +92,11 @@ function renderRow(
       })}
     </ul>,
   );
+  // Let the optional plan finish loading before checking either its text or its absence.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  return view.container;
 }
 
 describe("Home rows show the Session's agent-reported plan (#4695)", () => {
@@ -105,14 +110,14 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
   });
   afterEach(cleanup);
 
-  test('a running row shows the fraction under the row, named in words, and keeps refreshing', () => {
+  test('a running row shows the fraction under the row, named in words, and keeps refreshing', async () => {
     windows['thread-1'] = planWindow('running', [
       'completed',
       'completed',
       'in_progress',
       'pending',
     ]);
-    const { container } = renderRow(session({}));
+    const container = await renderRow(session({}));
     const line = screen.getByRole('img', {
       name: 'Agent-reported plan: 2 of 4 steps done',
     });
@@ -129,9 +134,11 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     );
   });
 
-  test('a row waiting on the person reads Waiting; a plan from an earlier turn says so', () => {
+  test('a row waiting on the person reads Waiting; a plan from an earlier turn says so', async () => {
     windows['thread-1'] = planWindow('needs_input', ['completed', 'pending']);
-    renderRow(session({ lifecycleState: 'needs_input', hasActiveTurn: false }));
+    await renderRow(
+      session({ lifecycleState: 'needs_input', hasActiveTurn: false }),
+    );
     expect(
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, Needs you',
@@ -142,7 +149,7 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     windows['thread-1'] = planWindow('running', ['completed', 'pending'], {
       staleTurn: true,
     });
-    renderRow(session({}));
+    await renderRow(session({}));
     expect(
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, from an earlier turn',
@@ -150,9 +157,11 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     ).toBe('Agent plan 1/2 · Earlier turn');
   });
 
-  test('an ended Session still shows how far its plan got, read once without refreshing', () => {
+  test('an ended Session still shows how far its plan got, read once without refreshing', async () => {
     windows['thread-1'] = planWindow('failed', ['completed', 'in_progress']);
-    renderRow(session({ lifecycleState: 'failed', hasActiveTurn: false }));
+    await renderRow(
+      session({ lifecycleState: 'failed', hasActiveTurn: false }),
+    );
     expect(
       screen.getByRole('img', {
         name: 'Agent-reported plan: 1 of 2 steps done, Failed',
@@ -165,49 +174,37 @@ describe("Home rows show the Session's agent-reported plan (#4695)", () => {
     );
   });
 
-  test('no plan, an empty plan, a Draft, a one-line row and another Station show nothing', () => {
-    windows['thread-1'] = {
-      session: { lifecycleState: 'running' },
-      events: [],
-    };
-    const { container } = renderRow(session({}));
-    expect(container.querySelector('.task-plan-progress')).toBeNull();
-    cleanup();
-
-    windows['thread-1'] = planWindow('running', []);
-    expect(
-      renderRow(session({})).container.querySelector('.task-plan-progress'),
-    ).toBeNull();
-    cleanup();
+  test('no plan, an empty plan, a Draft, a one-line row and another Station show nothing', async () => {
+    for (const data of [
+      { session: { lifecycleState: 'running' }, events: [] },
+      planWindow('running', []),
+    ]) {
+      windows['thread-1'] = data;
+      useOrchestrationSessionActivityQuery.mockClear();
+      const container = await renderRow(session({}));
+      expect(useOrchestrationSessionActivityQuery).toHaveBeenCalled();
+      expect(container.querySelector('.task-plan-progress')).toBeNull();
+      cleanup();
+    }
 
     useOrchestrationSessionActivityQuery.mockClear();
     windows['thread-1'] = planWindow('queued', ['completed', 'pending']);
-    expect(
-      renderRow(
-        session({
-          lifecycleState: 'queued',
-          hasActiveTurn: false,
-          draft: true,
-        }),
-      ).container.querySelector('.task-plan-progress'),
-    ).toBeNull();
+    const draft = await renderRow(
+      session({ lifecycleState: 'queued', hasActiveTurn: false, draft: true }),
+    );
+    expect(draft.querySelector('.task-plan-progress')).toBeNull();
     cleanup();
 
     windows['thread-1'] = planWindow('running', ['completed', 'pending']);
-    expect(
-      renderRow(session({}), 'slim').container.querySelector(
-        '.task-plan-progress',
-      ),
-    ).toBeNull();
+    const slim = await renderRow(session({}), 'slim');
+    expect(slim.querySelector('.task-plan-progress')).toBeNull();
     cleanup();
 
-    // A row from another Station names a Session this Station cannot read.
-    expect(
-      renderRow(session({}), 'card', {
-        kind: 'remote-session',
-        environmentLabel: 'Build box',
-      }).container.querySelector('.task-plan-progress'),
-    ).toBeNull();
+    const remote = await renderRow(session({}), 'card', {
+      kind: 'remote-session',
+      environmentLabel: 'Build box',
+    });
+    expect(remote.querySelector('.task-plan-progress')).toBeNull();
     // The Draft, one-line and remote rows never read the Session at all.
     expect(useOrchestrationSessionActivityQuery).not.toHaveBeenCalled();
   });
