@@ -15,7 +15,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -271,9 +271,8 @@ function refusedAccess(error: unknown): error is PrivateMemoryRequestError {
 function MemoryReviewAccess({ scope }: { scope: ReviewScope }) {
   const cache = useQueryClient();
   const [blocked, setBlocked] = useState(false);
-  // A refusal invalidates the whole review, including inactive searches.
-  // Unmount the editor before evicting its queries so Retry starts clean.
-  useEffect(() => {
+  // Evict even inactive searches after the editor unmounts, before Retry paints.
+  useLayoutEffect(() => {
     if (!blocked) return;
     for (const resource of ['queue', 'recall'])
       cache.removeQueries({

@@ -10,6 +10,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { MemoryReview } from '../MemoryReview';
@@ -123,15 +124,13 @@ const reply = (data: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   });
 
-function mount() {
+function mount(review = <MemoryReview />) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
   return render(
-    <QueryClientProvider client={client}>
-      <MemoryReview />
-    </QueryClientProvider>,
+    <QueryClientProvider client={client}>{review}</QueryClientProvider>,
   );
 }
 
@@ -369,7 +368,23 @@ test.each([
       queue: () => (resource === 'queue' ? read(queue) : queue()),
       recall: () => (resource === 'recall' ? read(recalled) : recalled()),
     });
-    mount();
+    const cachedResources = () =>
+      ['queue', 'recall'].filter(
+        (key) =>
+          clients[0]!.getQueriesData({ queryKey: ['memory', key] }).length,
+      );
+    let cachedAtRefusal: string[] | undefined;
+    mount(
+      <Profiler
+        id="memory-review"
+        onRender={() => {
+          if (screen.queryByText('Private memory is unavailable'))
+            cachedAtRefusal ??= cachedResources();
+        }}
+      >
+        <MemoryReview />
+      </Profiler>,
+    );
     const client = clients[0]!;
     await screen.findByText(/3 more memories/);
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
@@ -388,14 +403,14 @@ test.each([
         : 'Couldn’t search memory',
     );
     expect(screen.getByDisplayValue('Private edit')).toBeTruthy();
+    expect(cachedResources()).toEqual(['queue', 'recall']);
     await refresh(status);
     await screen.findByText('Private memory is unavailable');
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
     expect(screen.queryByText(/Postgres|MySQL|3 more memories/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add memory' })).toBeNull();
-    for (const key of ['queue', 'recall']) {
-      expect(client.getQueriesData({ queryKey: ['memory', key] })).toEqual([]);
-    }
+    expect(cachedAtRefusal).toEqual([]);
+    expect(cachedResources()).toEqual([]);
     response = 200;
     restored = true;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
