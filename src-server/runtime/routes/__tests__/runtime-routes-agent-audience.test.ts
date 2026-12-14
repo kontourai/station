@@ -89,9 +89,10 @@ const support = vi.hoisted(() => ({
   notifications: undefined as Record<string, unknown> | undefined,
 }));
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...(await importOriginal<typeof import('../runtime-route-support.js')>()),
     configureRuntimeSupportServices: () => ({
       schedulerService: stub,
       notificationService: stub,
@@ -100,7 +101,6 @@ vi.mock('../runtime-route-support.js', () => {
       webPushEnabled: false,
       ...support.notifications,
     }),
-    createRuntimeSystemRouteDeps: () => stub,
   };
 });
 
@@ -1038,6 +1038,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(boot.body.sections.agents).toEqual({
       data: { success: true, data: [memberConcierge] },
     });
+    // A failed capabilities read would leave part of this disclosure check empty.
+    expect(boot.body.sections.capabilities.data?.runtime).toEqual(
+      expect.any(String),
+    );
     // No hidden Agent's name, and no Agent's prompt or tools, anywhere in it.
     expect(JSON.stringify(boot.body)).not.toMatch(
       /PRIVATE-PROMPT|private-crm|Ops only|Viewers desk|Elsewhere/,
