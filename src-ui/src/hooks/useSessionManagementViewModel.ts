@@ -42,9 +42,9 @@ interface EnrichedConversation extends Conversation {
 }
 
 // Older inventories sometimes stored the first message as the title.
-function conversationTitle(title: unknown): string | undefined {
+function conversationTitle(title: unknown): string {
   if (typeof title === 'string') return title;
-  if (!Array.isArray(title)) return title ? String(title) : undefined;
+  if (!Array.isArray(title)) return 'Untitled';
   const message: unknown = title[0];
   if (!message || typeof message !== 'object' || !('content' in message))
     return 'Untitled';

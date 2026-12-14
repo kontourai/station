@@ -57,6 +57,12 @@ describe('useSessionManagementViewModel — MED-2/round-3: every resolved agent 
     },
   );
 
+  test('shows a fallback when an inventory row lacks a title', () => {
+    INVENTORY = [{ ...conversation('untitled'), title: null }];
+    const { result } = renderViewModel([]);
+    expect(result.current.conversations[0]?.title).toBe('Untitled');
+  });
+
   test('orders History newest-first, puts invalid timestamps last, and breaks equal timestamps by id', async () => {
     INVENTORY = [
       conversation('older', '2026-08-08T12:00:00.000Z'),
