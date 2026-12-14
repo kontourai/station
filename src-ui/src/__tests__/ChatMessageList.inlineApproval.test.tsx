@@ -1177,7 +1177,9 @@ describe('#2316 inline approval card', () => {
     const strip = within(
       await screen.findByRole('region', { name: 'Approvals waiting on you' }),
     );
-    expect(strip.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await strip.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(strip.getByRole('button', { name: 'Deny' })).toBeTruthy();
     expect(strip.queryByRole('button', { name: MORE })).toBeNull();
   });
@@ -1498,7 +1500,7 @@ describe('#2316 inline approval card', () => {
           name: 'Approvals waiting on you',
         });
         expect(
-          within(strip).getByRole('button', { name: 'Deny' }),
+          await within(strip).findByRole('button', { name: 'Deny' }),
         ).toBeTruthy();
       },
     );
@@ -1543,7 +1545,7 @@ describe('#2316 inline approval card', () => {
         name: 'Approvals waiting on you',
       });
       expect(
-        within(strip).getByRole('button', { name: 'Allow once' }),
+        await within(strip).findByRole('button', { name: 'Allow once' }),
       ).toBeTruthy();
       // Not a message row: no message anchor holds it, and no transcript row
       // was invented for it.
@@ -1704,10 +1706,12 @@ describe('#2316 inline approval card', () => {
       });
       // One card in the strip: the subagent's. The parent's card stays on
       // its own row, the last one, with its buttons.
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: 'Deny' })).toHaveLength(2),
+      );
       expect(
         within(strip).getAllByRole('button', { name: 'Deny' }),
       ).toHaveLength(1);
-      expect(screen.getAllByRole('button', { name: 'Deny' })).toHaveLength(2);
       const rowDeny = screen
         .getAllByRole('button', { name: 'Deny' })
         .find((button) => !strip.contains(button));
@@ -1809,7 +1813,7 @@ describe('#2316 inline approval card', () => {
     expect(
       screen.queryByRole('region', { name: 'Approvals waiting on you' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.body).toMatchObject({
       requestId: 'req-claude-b',
@@ -1889,7 +1893,9 @@ describe('#2316 inline approval card', () => {
     const strip = await screen.findByRole('region', {
       name: 'Approvals waiting on you',
     });
-    fireEvent.click(within(strip).getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(
+      await within(strip).findByRole('button', { name: 'Allow once' }),
+    );
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]?.body).toMatchObject({
       threadId: 'claude-child-b',
