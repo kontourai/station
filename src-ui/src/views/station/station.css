@@ -85,11 +85,19 @@
 
 /* Devices with access. */
 .page__header:has(.station-devices__connect) {
+  container: station-devices-header / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--k-space-1) var(--k-space-3);
   margin-block-end: var(--k-space-4);
+}
+
+@container station-devices-header (max-width: 26rem) {
+  .page__title {
+    font-size: var(--st-title);
+    text-wrap: balance;
+  }
 }
 
 .page__header:has(.station-devices__connect) .page__header-text {
