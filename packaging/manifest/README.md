@@ -30,8 +30,13 @@ public-manifest path is opt-in, not evidence of a live public distribution.
 
 [ecosystem-manifest.mjs](../../scripts/ecosystem-manifest.mjs) owns manifest
 creation/verification and cask rendering. Its `create` command reads an explicit
-private-key file; production key custody is an operator responsibility, not a
-property proved by this directory. See
+private-key file. For a pinned key ID it checks the channel grant and verifies
+each signature with the pinned public key before writing the envelope.
+Local fixtures can supply a temporary verification key with
+`--test-public-key <pem>` only when `STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS=1`.
+The channel grant still applies. This option leaves installer trust unchanged.
+
+Operators are responsible for production key custody. See
 [ecosystem packaging](../../docs/guides/ecosystem-packaging.md) and the
 [publish boundary](../../scripts/ecosystem-publish-boundary.sh) before any
 separately authorized publication. No workflow execution, published artifact or

@@ -2096,8 +2096,6 @@ describe.skipIf(process.platform === 'win32')(
       const manifest = join(dir, 'station-portable-stable-manifest.json');
       // Exercise the release key ID with a fixture pin. The same ID alone
       // never lets this temporary private key sign for the real table.
-      const fixtureKeys = join(dir, 'release-keys.json');
-      writeFileSync(fixtureKeys, JSON.stringify(keyTable));
       const create = [
         'create',
         '--payload',
@@ -2119,7 +2117,7 @@ describe.skipIf(process.platform === 'win32')(
       expect(refused.stderr).toContain('manifest signature did not verify');
       const signed = runNode(
         'scripts/ecosystem-manifest.mjs',
-        [...create, '--test-keys', fixtureKeys],
+        [...create, '--test-public-key', publicKey],
         testEnv,
       );
       expect(signed.status, signed.stderr).toBe(0);

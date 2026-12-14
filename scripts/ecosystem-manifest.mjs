@@ -498,20 +498,25 @@ try {
     if (!KEY_ID.test(keyId)) throw new Error('invalid signing key id');
     // A pinned key id may only sign the channels it is pinned for; refuse to
     // emit an envelope every installer would reject.
-    const testKeys = optionalOption('--test-keys');
-    if (testKeys && !allowInsecureTestUrls)
-      throw new Error('a test signing table requires the test URL flag');
-    const pinned = parseKeyTable(readJson(testKeys ?? DEFAULT_KEY_TABLE));
-    if (pinned.has(keyId)) pinnedKeyFor(pinned, keyId, payload.channel);
+    const testPublicKey = optionalOption('--test-public-key');
+    if (testPublicKey && !allowInsecureTestUrls)
+      throw new Error('a test signing key requires the test URL flag');
+    const pinned = parseKeyTable(readJson(DEFAULT_KEY_TABLE));
+    const channelKey = pinned.has(keyId)
+      ? pinnedKeyFor(pinned, keyId, payload.channel)
+      : undefined;
     // No installer trusts an unpinned key id, so emitting one is only useful
     // for fixtures and dry-runs; make that an explicit choice.
-    else if (!process.argv.includes('--allow-unpinned-key'))
+    if (!channelKey && !process.argv.includes('--allow-unpinned-key'))
       throw new Error(
         `signing key id ${keyId} is not pinned; pass --allow-unpinned-key for a test or dry-run manifest`,
       );
     const privateKey = createPrivateKey(
       readFileSync(resolve(option('--private-key')), 'utf8'),
     );
+    const verificationKey = testPublicKey
+      ? createPublicKey(readFileSync(resolve(testPublicKey), 'utf8'))
+      : (channelKey ?? createPublicKey(privateKey));
     function writeSigned(output, value) {
       const envelope = {
         schemaVersion: 1,
@@ -524,12 +529,7 @@ try {
           privateKey,
         ).toString('base64'),
       };
-      assertEnvelopeSignature(
-        envelope,
-        pinned.has(keyId)
-          ? pinnedKeyFor(pinned, keyId, value.channel)
-          : createPublicKey(privateKey),
-      );
+      assertEnvelopeSignature(envelope, verificationKey);
       writeFileSync(resolve(output), `${JSON.stringify(envelope, null, 2)}\n`);
     }
     const output = option('--output');
