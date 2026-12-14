@@ -188,7 +188,11 @@
 
     "scripts/knowledge-retrieval-kiro.py",
 
-    "tests/chat-multi-turn-context.spec.ts"
+    "tests/chat-multi-turn-context.spec.ts",
+
+    "src-ui/src/views/settings/MemoryErasurePreview.tsx",
+
+    "src-ui/src/components/KnowledgeSourceSearch.css"
   ],
 
   "checks": [

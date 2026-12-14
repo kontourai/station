@@ -1,0 +1,7 @@
+{
+  "revision": "484cec4d428d324112d39fc22c4d952e37d989a2",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Reviewed source selection, collapsed and expanded excerpts, source IDs and citation controls, private and project indicators from turn receipts, and the account-scoped memory lookup opened on demand. The guide retains the limits on model use, erasure and agent access.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/components/chat/ContextInjectionDisclosure.tsx","src-ui/src/views/KnowledgeSearchPanel.tsx","src-ui/src/views/settings/MemoryErasurePreview.tsx","src-ui/src/components/KnowledgeSourceSearch.css"]}
+  ]
+}
