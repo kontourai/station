@@ -200,7 +200,7 @@ in Project settings and checks the saved audience, connection and model.
 | Preview one note | The reviewer opens **Select feedback** and selects only “Begin with the exact words Support confirmed.” **Preview** includes that note and omits the reply. Expand **Task brief and selected answer**. Only one answer exists. |
 | Send feedback | Add instructions and choose **Send feedback**. Only the selected note supplies the opening words. Verify the submission contains ordinal 1 alone. Require a new acceptance and a revision starting with “Support confirmed” that omits “Pineapple”. |
 | Follow the result | Both readers see the Agent and requester on the open source thread. **View answer 2** opens the same revised answer with a new turn in the original conversation. Its comments are empty. **Answer 1** restores the original note and reply. |
-| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. Both can still read the Brief after both previews are disabled. |
+| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. After both previews are disabled, each browser reloads and receives a successful Brief snapshot for the same Project, Task and publication. It displays the saved text without **Ask agent**. |
 
 Separate controlled tests check boundaries the browser journey cannot establish.
 
