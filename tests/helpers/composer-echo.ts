@@ -2,6 +2,14 @@ import { PNG } from 'pngjs';
 export type Frame = { time: number; data: string };
 type Box = { x: number; y: number; width: number; height: number };
 
+// Frames buffered by CDP can arrive after dispatch with a pre-key timestamp.
+// Select by browser time so these frames do not consume the echo window.
+export function keyFrames(frames: Frame[], start: number) {
+  const first = frames.findIndex((frame) => frame.time >= start);
+  if (first < 1) throw new Error('Missing frame on either side of keydown');
+  return frames.slice(first - 1, first + 6);
+}
+
 // Inspect only the text area. A blinking caret can change one or two columns.
 function glyphChanged(before: PNG, after: PNG, box: Box) {
   if (

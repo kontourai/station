@@ -1,7 +1,7 @@
 import { setTimeout as pause } from 'node:timers/promises';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { buildLongSessionTurns } from '../fixtures/long-session';
-import { echoTimes, type Frame } from './composer-echo';
+import { echoTimes, type Frame, keyFrames } from './composer-echo';
 import { rejectUnexpectedFixtureRequest } from './fixture-audit';
 import { installJourneyProfile, profileJourney } from './journey-profile';
 import {
@@ -188,17 +188,22 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
   if (!box) throw new Error('Missing draft');
   // Decode after CPU and heap sampling. Never retain a recording on disk.
   const windows: Frame[][] = [];
-  let latest: Frame | undefined;
+  let pending: Frame[] = [];
   const captureLimit = 192 * 1024 * 1024;
-  let encodedBytes = 0;
+  let retainedBytes = 0;
+  let pendingBytes = 0;
   let captureError: unknown;
-  function retain(window: Frame[], frame: Frame) {
-    encodedBytes += frame.data.length;
-    if (encodedBytes > captureLimit) {
-      captureError = new Error('Composer captures exceeded 192 MiB');
-      return;
-    }
-    window.push(frame);
+  function finishKey(start: number) {
+    if (captureError) throw captureError;
+    const window = keyFrames(pending, start);
+    windows.push(window);
+    for (const frame of window) retainedBytes += frame.data.length;
+    // Keep a prior frame even if the next key lands on a frame boundary.
+    pending = pending.slice(-2);
+    pendingBytes = pending.reduce(
+      (total, frame) => total + frame.data.length,
+      0,
+    );
   }
   const client = await page.context().newCDPSession(page);
   client.on('Page.screencastFrame', ({ metadata, data, sessionId }) => {
@@ -211,15 +216,18 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
       captureError = new Error('Missing screencast timestamp');
       return;
     }
-    latest = { time: metadata.timestamp * 1000, data };
-    const current = windows.at(-1);
-    if (current && current.length < 7) retain(current, latest);
+    pendingBytes += data.length;
+    if (retainedBytes + pendingBytes > captureLimit) {
+      captureError = new Error('Composer captures exceeded 192 MiB');
+      return;
+    }
+    pending.push({ time: metadata.timestamp * 1000, data });
   });
   const workload = { streams: replayThreads.length, probes, rounds: 0 };
   let times: number[] = [];
   try {
     await client.send('Page.startScreencast', { format: 'png' });
-    await expect.poll(() => latest).toBeDefined();
+    await expect.poll(() => pending.length).toBeGreaterThan(0);
     await profileJourney(
       page,
       info,
@@ -248,11 +256,8 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
             );
             if (round === 1) await expect(log).toContainText('replay-1.1');
             if (batch === 1) {
-              if (!latest) throw new Error('Missing pre-key frame');
-              const window: Frame[] = [];
-              retain(window, latest);
-              if (captureError) throw captureError;
-              windows.push(window);
+              if (i > 0)
+                finishKey(await keys.evaluate((list, n) => list[n], i - 1));
               await page.keyboard.press('x');
             }
             await pause(
@@ -265,6 +270,7 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
         expect(times).toHaveLength(probes);
         expect(await input.boundingBox()).toEqual(box);
         await client.send('Page.stopScreencast');
+        finishKey(times[probes - 1]);
       },
       () => {
         if (captureError) throw captureError;

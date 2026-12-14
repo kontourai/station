@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
-import { echoTimes } from '../../tests/helpers/composer-echo';
+import { echoTimes, keyFrames } from '../../tests/helpers/composer-echo';
 import {
   main,
   summarizeJourneyProfiles,
@@ -412,4 +412,11 @@ test('composer echo ignores the caret and other panes and never credits a later 
     'outside frame',
   );
   expect(() => echoTimes([10], [frames.reverse()], box)).toThrow('frame order');
+});
+
+test('queued pre-key frames do not consume the six post-key frames', () => {
+  const frames = Array.from({ length: 20 }, (_, time) => ({ time, data: '' }));
+  expect(keyFrames(frames, 10)).toEqual(frames.slice(9, 16));
+  expect(() => keyFrames(frames, 0)).toThrow('Missing frame');
+  expect(() => keyFrames(frames, 20)).toThrow('Missing frame');
 });
