@@ -598,7 +598,6 @@ function SharingControls({
           primary={
             accountSharingConsentReviewMode() === 'native' ? (
               <Button
-                variant="primary"
                 disabled={reviewing}
                 onClick={() => void reviewConfirmation()}
               >
