@@ -1,0 +1,9 @@
+{
+  "revision": "06dddb63d8ba1607465e63b43f911dc996674fa3",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Reviewed the two macOS narration child processes. Only their console visibility option changed. The audio inputs, provider paths, graph assertions and external plugin setup are unchanged.","inputs":["tests/meeting-notes.spec.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the two macOS narration child processes. Only their console visibility option changed. The audio inputs, provider paths, graph assertions and external plugin setup are unchanged.","inputs":["tests/meeting-notes.spec.ts"]}
+  ]
+}
