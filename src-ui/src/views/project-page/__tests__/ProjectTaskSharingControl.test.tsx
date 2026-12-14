@@ -12,20 +12,28 @@ import {
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { getPublication, share, unshare } = vi.hoisted(() => ({
-  getPublication: vi.fn(),
-  share: vi.fn(),
-  unshare: vi.fn(),
-}));
+const { getPublication, share, unshare, access, enablement, copy } = vi.hoisted(
+  () => ({
+    access: vi.fn(),
+    enablement: vi.fn(),
+    copy: vi.fn(),
+    getPublication: vi.fn(),
+    share: vi.fn(),
+    unshare: vi.fn(),
+  }),
+);
 const preview = vi.hoisted(() => ({ enabled: false, access: vi.fn() }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set(preview.enabled ? ['task-collaboration'] : []),
 }));
-vi.mock('@kontourai/station-sdk/project-access', async (original) => ({
-  ...(await original<typeof import('@kontourai/station-sdk/project-access')>()),
+vi.mock('@kontourai/station-sdk/project-access', async (actual) => ({
+  ...(await actual<typeof import('@kontourai/station-sdk/project-access')>()),
   getProjectAccess: preview.access,
+  useProjectAccess: access,
+  useProjectSharingEnablement: enablement,
 }));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
 const authority = {
   apiBase: 'http://station.test',
@@ -67,6 +75,11 @@ describe('ProjectTaskSharingControl', () => {
     preview.enabled = false;
     preview.access.mockReset();
     getPublication.mockReset();
+    access.mockReset();
+    enablement
+      .mockReset()
+      .mockReturnValue({ isSuccess: true, data: { enable: 'unavailable' } });
+    copy.mockReset();
     share.mockReset();
     unshare.mockReset();
     authorityState.current = authority;
@@ -288,7 +301,7 @@ describe('ProjectTaskSharingControl', () => {
     expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
   });
 
-  test('the room Share control stays disabled with a reason when sharing is off', async () => {
+  test('an opaque 404 with no operator enablement keeps Share disabled', async () => {
     getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
     render(
       <ProjectTaskSharingControl
@@ -309,9 +322,78 @@ describe('ProjectTaskSharingControl', () => {
     const control = screen.getByRole('button', { name: 'Share' });
     expect(control.hasAttribute('disabled')).toBe(true);
     fireEvent.click(control);
+    expect(enablement).toHaveBeenCalledWith('example', authority, true);
+    expect(access).not.toHaveBeenCalled();
     expect(screen.queryByText('Not shared with Project viewers')).toBeNull();
     expect(share).not.toHaveBeenCalled();
   });
+
+  test.each([false, true])(
+    'enabling Project sharing keeps the Task private (audience review=%s)',
+    async (review) => {
+      preview.enabled = review;
+      getPublication
+        .mockRejectedValueOnce(new StationHttpError(404, 'not found'))
+        .mockResolvedValue(unshared);
+      enablement.mockReturnValue({
+        isSuccess: true,
+        data: { enable: 'direct' },
+      });
+      const change = vi
+        .fn()
+        .mockResolvedValue({ kind: 'enabled', view: { scope: project } });
+      access.mockReturnValue({
+        query: {
+          isError: true,
+          error: new StationHttpError(403, 'forbidden', {
+            code: 'project_access_forbidden',
+            details: { sharing: 'off', canEnable: true },
+          }),
+        },
+        mutation: { isPending: false },
+        change,
+      });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      const trigger = await waitFor(() => {
+        const button = screen.getByRole('button', { name: 'Share' });
+        expect(button.hasAttribute('disabled')).toBe(false);
+        return button;
+      });
+      expect(access).not.toHaveBeenCalled();
+      fireEvent.click(trigger);
+      expect(await screen.findByText(/This Task stays private/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+      expect(change).not.toHaveBeenCalled();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Enable Project sharing' }),
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: review ? 'Review audience' : 'Share Task',
+        }),
+      ).toBeTruthy();
+      if (review)
+        expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+      expect(preview.access).not.toHaveBeenCalled();
+      expect(change).toHaveBeenCalledWith({
+        kind: 'enable',
+        localProjectId: 'project-1',
+      });
+      expect(getPublication).toHaveBeenCalledTimes(2);
+      expect(share).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: 'Create invitation' }),
+      ).toBeNull();
+    },
+  );
 
   test.each([false, true])(
     'recovers a temporary sharing read failure (compact=%s)',
@@ -332,9 +414,7 @@ describe('ProjectTaskSharingControl', () => {
       );
       if (compact)
         fireEvent.click(
-          await screen.findByText('Sharing unavailable', {
-            selector: 'summary',
-          }),
+          await screen.findByRole('button', { name: 'Sharing unavailable' }),
         );
       expect(
         await screen.findByText('Unable to check Task sharing'),
@@ -342,10 +422,6 @@ describe('ProjectTaskSharingControl', () => {
       expect(screen.queryByText('Task sharing is unavailable here')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      if (compact)
-        fireEvent.click(
-          await screen.findByText('Share · Private', { selector: 'summary' }),
-        );
       expect(
         await screen.findByRole('button', { name: 'Share Task' }),
       ).toBeTruthy();
@@ -353,6 +429,119 @@ describe('ProjectTaskSharingControl', () => {
       expect(share).not.toHaveBeenCalled();
     },
   );
+
+  test('copies just the published destination for members, with no invitation or personal URL', async () => {
+    const shareId = '11111111-1111-4111-8111-111111111111';
+    getPublication.mockResolvedValue({
+      kind: 'shared',
+      publication: { project, task: { ...task, title: 'Task' }, shareId },
+    });
+    access.mockReturnValue({
+      query: {
+        isSuccess: true,
+        data: { scope: project, invitationOrigin: 'https://guest.example' },
+      },
+    });
+    copy.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Shared with Project',
+    });
+    expect(access).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    const button = await screen.findByRole('button', {
+      name: 'Copy member link',
+    });
+    fireEvent.click(button);
+    expect(await screen.findByText('Member link copied.')).toBeTruthy();
+    const href = `https://guest.example/account#project=project-1&share=${shareId}`;
+    expect(copy).toHaveBeenCalledWith(href);
+    fireEvent.click(button);
+    const manual = await screen.findByRole('textbox', {
+      name: 'Copy member link manually',
+    });
+    expect((manual as HTMLInputElement).value).toBe(href);
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      scope: { ...project, stationId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    {
+      scope: { ...project, localProjectId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    { scope: project, invitationOrigin: undefined },
+    { scope: project, invitationOrigin: 'https://user@guest.example/path' },
+  ])(
+    'omits the member link when the current Project or configured origin is unavailable (%#)',
+    async (data) => {
+      getPublication.mockResolvedValue({
+        kind: 'shared',
+        publication: {
+          project,
+          task: { ...task, title: 'Task' },
+          shareId: '11111111-1111-4111-8111-111111111111',
+        },
+      });
+      access.mockReturnValue({ query: { isSuccess: true, data } });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Shared with Project' }),
+      );
+      expect(
+        await screen.findByRole('button', { name: 'Invite a teammate' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Copy member link' }),
+      ).toBeNull();
+      expect(copy).not.toHaveBeenCalled();
+    },
+  );
+
+  test('closing the sharing review returns to the Task without publishing', async () => {
+    getPublication.mockResolvedValue(unshared);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Share · Private',
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const review = await screen.findByRole('dialog', { name: 'Task sharing' });
+    expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
+    fireEvent.keyDown(review, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
 
   test('missing request authority cannot read or mutate through an ambient target', () => {
     authorityState.current = undefined;

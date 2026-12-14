@@ -97,7 +97,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+In Chats with **Chat workspace** on, choose **More → Work** for an editable
+chat on this Station. The inspector shows recorded outputs and observed file
+changes. In the classic header, choose **⋯ → Chat inventory** on desktop and
 phone. On desktop, the **This chat** card's footer opens the compact inventory
 beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
@@ -2078,7 +2080,8 @@ description gives the source and explains when selection is unavailable.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode
-toggle instead, it is available with either preview setting.
+toggle instead, it is available with either preview setting. Choices apply to
+the next reply even when the engine keeps its current model.
 
 ## Inbox shelves and conversation resolution
 

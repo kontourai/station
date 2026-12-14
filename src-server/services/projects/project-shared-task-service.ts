@@ -31,6 +31,20 @@ export type ProjectSharedTaskReference = Pick<
   task: Pick<ProjectSharedTaskSummary['task'], 'id' | 'createdAt'>;
 };
 export class ProjectSharedTaskService {
+  readonly #withdrawals = new Map<string, Set<() => void>>();
+
+  // Closing the exact publication wakes idle readers without publishing any
+  // content after withdrawal. The response guard still checks every delivery.
+  watchWithdrawal(shareId: string, close: () => void) {
+    const readers = this.#withdrawals.get(shareId) ?? new Set<() => void>();
+    readers.add(close);
+    this.#withdrawals.set(shareId, readers);
+    return () => {
+      readers.delete(close);
+      if (!readers.size) this.#withdrawals.delete(shareId);
+    };
+  }
+
   constructor(
     private readonly deps: {
       store: ProjectSharedTaskStore;
@@ -120,6 +134,9 @@ export class ProjectSharedTaskService {
     if (stored.shareId !== shareId)
       throw new ProjectSharedTaskRefusal('conflict');
     this.deps.store.unshare(taskId, shareId);
+    const readers = this.#withdrawals.get(shareId);
+    this.#withdrawals.delete(shareId);
+    readers?.forEach((close) => close());
     return { unshared: true as const };
   }
   async list(

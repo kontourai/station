@@ -848,19 +848,6 @@
    (`MOBILE_MEDIA_QUERY`, #4795). The thread summary's floor lives with it
    (RoomThreadSummary.css). */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  /* Align the menu with the stacked action row so it stays on screen. */
-  .page__actions:has(> .task-room-share) {
-    position: relative;
-  }
-  .page__actions > .task-room-share {
-    position: static;
-  }
-  .page__actions > .task-room-share > div {
-    left: 0;
-    right: auto;
-    max-width: calc(100vw - 2 * var(--k-space-4));
-  }
-
   .task-room-message-actions > .button,
   .task-room-running__actions .button,
   .task-room-expand {
@@ -1673,46 +1660,6 @@
 .task-workspace :is(button, select, input, textarea):focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
-}
-.task-room-share {
-  position: relative;
-  font-size: var(--k-text-sm);
-}
-.task-room-share > summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-}
-.task-room-share > div {
-  display: grid;
-  gap: var(--k-space-2);
-  position: absolute;
-  right: 0;
-  top: 100%;
-  z-index: var(--k-z-popover);
-  width: 300px;
-  max-width: calc(100vw - var(--k-space-5));
-  padding: var(--k-space-4);
-  background: var(--k-panel-raised);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--st-radius-card);
-  box-shadow: var(--st-elev-2);
-}
-.task-room-share > div p {
-  margin: 0;
-  color: var(--k-text-muted);
-}
-.task-room-share > div summary {
-  cursor: pointer;
-  padding-block: var(--k-space-2);
-}
-.task-room-share > div .button {
-  min-height: 44px;
 }
 .task-room-count {
   margin-left: var(--k-space-2);

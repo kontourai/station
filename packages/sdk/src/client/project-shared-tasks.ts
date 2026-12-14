@@ -274,19 +274,20 @@ export const readProjectSharedTaskDocument = (
     options,
   );
 
-/** Watch for content-free invalidations of one publication’s human messages. */
+/** Watch content-free invalidations of one publication’s human messages and optional Brief. */
 export function watchProjectSharedTaskHistory(
   apiBase: string,
   shared: ProjectSharedTaskSummary,
   changed: () => void,
-  options: ClientRequestOptions,
+  options: ClientRequestOptions & { onDocumentChanged?: () => void },
 ) {
+  const { onDocumentChanged, ...request } = options;
   const project = encodeURIComponent(shared.project.localProjectSlug);
   const task = encodeURIComponent(shared.task.id);
   const stream = fetchSSE(
     `${apiBase}/api/projects/${project}/shared-work/${task}/history?share=${encodeURIComponent(shared.shareId)}`,
     {
-      ...options,
+      ...request,
       onOpen: (response) => {
         if (
           !response.headers.get('content-type')?.startsWith('text/event-stream')
@@ -295,6 +296,7 @@ export function watchProjectSharedTaskHistory(
       },
       onMessage: (frame) => {
         if (frame.event === 'changed') changed();
+        else if (frame.event === 'document-changed') onDocumentChanged?.();
         return true;
       },
       onError: changed,

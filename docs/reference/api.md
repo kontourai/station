@@ -912,6 +912,37 @@ grant; mutation routes enforce their own policy. Account-bound readers may query
 it and receive false for these operator capabilities. Missing or failed reads
 keep management controls unavailable until a successful refresh.
 
+### Scoped recall
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
+either `localRegistrationId` for direct file search or `indexedRegistrationId`
+for the agent index. Supply the root’s current registration ID. A changed
+or inaccessible selection returns 409 before the query is embedded. Setting
+both options returns 400. Pinned indexed search requires an embedding
+connection (503 if unavailable). It reports `index.mode` as `indexed` and
+sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
+provider, the preview also uses local search for unpinned queries. A local
+response includes `index.mode` set to `local`, `skippedRoots` and
+`scanLimitReached` in the index report. An empty selection searches no roots.
+
+For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
+`POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
+`expectedFolderIdentity` with that path to `POST /api/knowledge/roots`.
+A missing or changed identity returns 409. The server pins the opaque
+`folderIdentity` and rechecks it when serving file content. Keep this field in
+the observed registration for disconnect. Folder records are read-only.
+Use `localRegistrationId` for pinned search. An indexed folder query or a
+folder-specific rebuild returns 400. Rebuilding all roots skips folders.
+Unpinned mixed queries combine live text matches with indexed results.
+`index.incompleteRoots` identifies partially readable sources. A search
+limited to an unavailable folder returns 503. See [live folder limits](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault).
+
+`POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
+A mismatch or a registry unable to pin that registration returns 409 before
+creation. Older hosts may ignore the field. Check preview availability
+before relying on this behavior.
+
 ## Private memory preview
 
 With the default-off `private-memory` Feature Preview enabled on a personal
@@ -1344,6 +1375,22 @@ Room permissions stay the same. These are personal runtime routes;
 local route and fixture-render evidence does not establish hosted or real
 two-person/device acceptance.
 
+### Shared Task updates
+
+`GET /api/projects/:slug/shared-work/:taskId/history?share=<publication-id>`
+with `Accept: text/event-stream` watches a single publication. Station checks
+current Project access and the exact published Task before releasing each
+frame. The stream sends `changed` for human discussion and `document-changed`
+for a saved Brief, including one of each when the stream opens. Both carry
+only `{}`. Use the same publication ID to read `history` or `document` again.
+An edit plan, a duplicate submission or a cursor movement triggers no Brief
+update. Refresh manually on older hosts.
+
+After withdrawing a publication, the host closes its open streams without
+waiting for a heartbeat. No final content or reason is sent. On disconnect,
+read again against that publication before treating it as current. Network
+loss can also end a stream.
+
 ## Task room attachments
 
 Personal Task rooms expose these authenticated routes:
@@ -1464,8 +1511,14 @@ routes, so an agent's request is refused (`403`,
   `POST /api/knowledge/roots/:rootId/records` refuses (`400`) a
   `provenance.agent` of `station-task-learning`, which is reserved.
 
-A promoted record is searchable once its store is reindexed
-(`POST /api/knowledge/index/rebuild`); promotion does not index it.
+A destination must match both the Project slug and its durable ID. Reattach
+an unbound legacy store before promoting into it. Station checks the selected
+registration again before writing on file-backed hosts.
+
+Promotion does not rebuild the embedding index. Run
+`POST /api/knowledge/index/rebuild` to include the record in semantic search.
+[Scoped recall](../guides/knowledge.md#scoped-recall-preview) can find the
+saved record directly in a supported store before a rebuild.
 
 ## Legacy Project conversation list
 

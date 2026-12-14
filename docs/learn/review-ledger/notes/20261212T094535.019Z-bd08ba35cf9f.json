@@ -1,0 +1,27 @@
+{
+  "revision": "485cee27f91cc94cc765fd8a9da78b38835d16fa",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked indexed search against the Knowledge route tests. The guide now distinguishes filtering retired and expired results with Scoped recall from the unchanged preview-off behavior. Both tool profiles report partial coverage.","inputs":["docs/guides/knowledge.md","src-server/tools/station-control-operations-tools.ts","src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the indexed lifecycle clarification against ADR 0009. The canonical store, derived index decision and registration model are unchanged.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the shared search description and shorter parameter help against the control tool tests. Arguments, result delivery, authority, configuration, connections and CLI behavior are unchanged. The configuration and self-configuring agent guidance still applies.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the shared description against search results in both tool profiles. It retains partial coverage and unknown health guidance. No S3 environment setting, authorization rule, tool schema or agent configuration changed in this fix.","inputs":["src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the shared description against search results in both tool profiles. It retains partial coverage and unknown health guidance. No S3 environment setting, authorization rule, tool schema or agent configuration changed in this fix.","inputs":["src-server/tools/station-knowledge-tools.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the shared description against search results in both tool profiles. It retains partial coverage and unknown health guidance. No S3 environment setting, authorization rule, tool schema or agent configuration changed in this fix.","inputs":["src-server/tools/station-knowledge-tools.ts"]}
+  ]
+}

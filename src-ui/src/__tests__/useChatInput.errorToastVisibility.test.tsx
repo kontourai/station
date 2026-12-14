@@ -54,36 +54,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   };
 });
 
-// archive#1294: forwards into the REAL activeChatsStore singleton (imported
-// below) so the hook's own direct `activeChatsStore.getSnapshot[sessionId]`
-// read (the hasSessionContext check under test) and these context-hook
-// forwards stay consistent — mirrors the established pattern in
-// useActiveChatSessionMessaging.test.ts.
-vi.mock('../contexts/ActiveChatsContext', async () => {
-  const { activeChatsStore } = await import('../contexts/active-chats-store');
-  const { chatDraftsStore } = await import('../contexts/chat-drafts-store');
-  const actions = {
-    updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
-    clearInput: activeChatsStore.clearInput.bind(activeChatsStore),
-    addEphemeralMessage:
-      activeChatsStore.addEphemeralMessage.bind(activeChatsStore),
-    addToInputHistory:
-      activeChatsStore.addToInputHistory.bind(activeChatsStore),
-    navigateHistoryUp:
-      activeChatsStore.navigateHistoryUp.bind(activeChatsStore),
-    navigateHistoryDown:
-      activeChatsStore.navigateHistoryDown.bind(activeChatsStore),
-    setDraft: chatDraftsStore.set.bind(chatDraftsStore),
-    getDraft: chatDraftsStore.get.bind(chatDraftsStore),
-    clearDraft: chatDraftsStore.clear.bind(chatDraftsStore),
-  };
-  return {
-    useActiveChatActions: () => actions,
-    useActiveChatSelector: (sessionId: string, selector: (s: any) => any) =>
-      selector(activeChatsStore.getSnapshot()[sessionId] || null),
-  };
-});
-
 let capturedOnError: ((error: Error) => void) | undefined;
 const { sendMessageMock, cancelMessageMock } = vi.hoisted(() => ({
   sendMessageMock: vi.fn().mockResolvedValue(true),
@@ -119,6 +89,7 @@ import {
   mentionToken,
   sessionReferenceToken,
 } from '../components/chat/composer-mentions';
+import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { useChatInput } from '../hooks/useChatInput';
@@ -130,7 +101,9 @@ function wrapper({ children }: { children: ReactNode }) {
     defaultOptions: { queries: { retry: false } },
   });
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <ActiveChatsProvider>{children}</ActiveChatsProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -139,7 +112,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     vi.useRealTimers();
     localStorage.clear();
     showToastMock.mockClear();
-    sendMessageMock.mockClear();
+    sendMessageMock.mockReset().mockResolvedValue(true);
     cancelMessageMock.mockClear();
     interruptOrchestrationTurnMock.mockReset();
     capturedOnError = undefined;
@@ -564,6 +537,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
       { wrapper },
     );
     act(() => result.current.handleInputChange('typed just now'));
+    expect(result.current.input).toBe('typed just now');
     // No 500ms debounce has passed: the draft is not saved yet.
     expect(chatDraftsStore.get(SESSION_ID)).toBe('');
     await act(() => result.current.handleSend());
