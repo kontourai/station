@@ -146,7 +146,7 @@ importers:
         version: 0.4.0
       '@kontourai/console-server':
         specifier: ^1.1.0
-        version: 1.1.0(@kontourai/flow-agents@11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
+        version: 1.1.0(@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
       '@kontourai/console-ui':
         specifier: ^0.3.0
         version: 0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -154,8 +154,8 @@ importers:
         specifier: 0.8.1
         version: 0.8.1
       '@kontourai/corpus-store':
-        specifier: 0.1.0-next.5
-        version: 0.1.0-next.5
+        specifier: 0.1.0-next.7
+        version: 0.1.0-next.7
       '@kontourai/dispatch':
         specifier: 0.8.1
         version: 0.8.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.65.1))(@kontourai/datum@0.8.1(playwright@1.65.1))
@@ -172,8 +172,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.2.1
-        version: 11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.3.0
+        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/monument':
         specifier: ^0.1.0
         version: link:packages/monument
@@ -608,8 +608,8 @@ importers:
   examples/builder-delivery-viewer:
     dependencies:
       '@kontourai/flow-agents':
-        specifier: 11.2.1
-        version: 11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.3.0
+        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-sdk':
         specifier: '*'
         version: link:../../packages/sdk
@@ -845,8 +845,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.2.1
-        version: 11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.3.0
+        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/surface':
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
@@ -865,8 +865,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.2.1
-        version: 11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.3.0
+        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-contracts':
         specifier: ^0.15.0
         version: link:../contracts
@@ -2280,8 +2280,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/corpus-store@0.1.0-next.5':
-    resolution: {integrity: sha512-d9S5M0CG8+xeg8zi6GGvu77ImeB8ygfQmaU0aFZDQdZXFxfa0wLgvLiezmXClnGNU0KOBocYYVO6B1jtTbxlnA==}
+  '@kontourai/corpus-store@0.1.0-next.7':
+    resolution: {integrity: sha512-oShsIBP0p5Y8m4MSdbtIy1WSUk7zvOv+enE6LBD4ax9mX/A4TVyKs5jE8fBN/8ncqU6dkysFindngg89/oeCqg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2357,8 +2357,8 @@ packages:
       '@anthropic-ai/sdk':
         optional: true
 
-  '@kontourai/flow-agents@11.2.1':
-    resolution: {integrity: sha512-sh9Bt0V6C1eOCcds2SlvRRhchn5URrTjjz7pcgW4s1LtJEiJaLefSUyKx5V5YH54QmhSpcl6oawUqHuDmCVHjg==}
+  '@kontourai/flow-agents@11.3.0':
+    resolution: {integrity: sha512-zOjw7HSXjHHLcUEov93S2GpYkFTNqFwXJM1uBm93wW2ifjhqx+9v5Z7QfY2jbQJLV8TZ+h2i8QmBw9b6uPEAcA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -10293,7 +10293,7 @@ snapshots:
 
   '@kontourai/console-core@0.4.0': {}
 
-  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
+  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
       '@kontourai/console-core': 0.4.0
       '@kontourai/flow': 1.4.1(supports-color@7.2.0)
@@ -10301,7 +10301,7 @@ snapshots:
       '@kontourai/telemetry': 0.1.0
       jose: 6.2.19
     optionalDependencies:
-      '@kontourai/flow-agents': 11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+      '@kontourai/flow-agents': 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -10321,7 +10321,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@kontourai/corpus-store@0.1.0-next.5':
+  '@kontourai/corpus-store@0.1.0-next.7':
     dependencies:
       js-yaml: 5.4.2
 
@@ -10416,7 +10416,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@kontourai/flow-agents@11.2.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
+  '@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@kontourai/conduit': 0.8.0
       '@kontourai/datum': 0.8.1(playwright@1.65.1)

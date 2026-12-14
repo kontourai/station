@@ -423,6 +423,7 @@ const CORE_COMMANDS = [
   'activity',
   'milestones',
   'approvals',
+  'security',
   'operate',
   'delegate',
   'group',

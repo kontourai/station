@@ -29,10 +29,12 @@ release: it is a preview, and the page that will show it is not built.
 **Works** requires a computed probe; **Unverified** means the observation did
 not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
-The GitHub check observes the host's `gh` sign-in, not repository permissions.
+The GitHub check sees the host's `gh` sign-in. It cannot verify repository
+permissions. Changing a Task does not update or close the GitHub issue.
 Discord gateway state and webhook configuration do not prove delivery. Slack,
-Linear and Jira actions are not available yet. Status is not an authorization
-grant. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
+Linear and Jira actions are unavailable. Station cannot yet connect your
+Linear or Jira account to a Project. A pasted URL gives Station no access
+to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
 
 ## S3 source profiles
 

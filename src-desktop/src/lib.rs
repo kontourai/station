@@ -20275,7 +20275,8 @@ mod tests {
             "the sidecar's only bind address is loopback"
         );
         assert!(
-            !env.iter().any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            !env.iter()
+                .any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
             "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
         );
     }

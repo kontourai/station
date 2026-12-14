@@ -1,21 +1,13 @@
 /**
  * Shared "not now" storage for Home work items (archive#1099).
  *
- * One localStorage-backed map, keyed by `HomeWorkItem.id`, so snoozing an
- * item from the mobile chat-dock inbox (`mobile-activity-groups.ts`, which
- * re-exports these primitives for compatibility) and snoozing the same item
- * from the desktop Home view (`home-lane-model.ts`) observe the same state —
- * there is exactly one snooze, not two surfaces disagreeing about it.
+ * Home and the inbox key local snoozes by HomeWorkItem.id. A new chat
+ * uses its store key until assignConversationId migrates the entry. The
+ * conversation ID survives reopening the chat in another session.
  *
- * OD1 (archive#1099): this stays client-local/per-browser rather than a
- * server-side Task field. Home's work list merges three item kinds (Task,
- * chat, orchestration session) and only Tasks have durable server identity;
- * a server field would only cover one of the three kinds, producing
- * inconsistent snooze semantics by item kind for the majority (chat/session)
- * of what gets triaged live. `SnoozeStore` below is the seam: every read/
- * write goes through this module, so the localStorage body can be swapped
- * for a server-backed one (Task-only, falling back to local for
- * chat/session) without touching call sites.
+ * This is also the fallback when a row lacks a host conversation or
+ * Station cannot sync snoozes. The Open and Settled preview overlays the
+ * personal conversation records through useWorkSnoozes.
  */
 
 const SNOOZE_STORAGE_KEY = 'station.activity.snoozed';
