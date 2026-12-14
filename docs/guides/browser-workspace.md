@@ -143,7 +143,10 @@ view without zooming the page. See
   the active chat.
 - **Annotate** lets you select an element or draw boxes and marks, then
   attach an image and a JSON description to the chat. Attaching shares what
-  is on the page.
+  is on the page. With [Build guide](../user/html-replies.md#build-guide) on,
+  **What should change?** appears after you mark the page. An optional note
+  travels in the JSON attachment with a request to revisit the same state
+  after the change. Review the attachments before sending the chat message.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and

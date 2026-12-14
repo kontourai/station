@@ -1,0 +1,23 @@
+.build-guide {
+  overflow-wrap: anywhere;
+}
+.build-guide .control {
+  width: 100%;
+  min-width: 0;
+}
+.build-guide__choice {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: var(--k-space-2);
+  display: flex;
+  align-items: baseline;
+  gap: var(--k-space-2);
+}
+.build-guide__comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--k-space-3);
+}
+.build-guide__comparison > section {
+  min-width: 0;
+}

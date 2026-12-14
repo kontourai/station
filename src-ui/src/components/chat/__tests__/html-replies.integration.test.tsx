@@ -171,6 +171,19 @@ test('the frame stays loaded through composer changes and only trusted controls 
       choice,
       expect.objectContaining({ reference }),
     );
+    expect(
+      screen.queryByRole('button', { name: 'More visual reply actions' }),
+    ).toBeNull();
+    view.rerender(content(Object.assign({}, draft, { buildGuide: true })));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More visual reply actions' }),
+    );
+    fireEvent.click(await screen.findByText('Use this design'));
+    expect(prefill).toHaveBeenLastCalledWith(
+      expect.stringContaining(reference.pageId),
+      expect.objectContaining({ reference }),
+    );
+    expect(screen.getByTitle('Visual reply')).toBe(frame);
     fireEvent.click(screen.getByRole('button', { name: 'Pin to Board' }));
     await screen.findByRole('button', { name: 'Pinned to Board' });
     expect((await boards.read(board)).widgets).toMatchObject([

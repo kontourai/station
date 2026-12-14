@@ -1283,6 +1283,19 @@ describe('the start composer in the dock', () => {
     }) as HTMLTextAreaElement;
   const startButton = () =>
     screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
+  test('Build guide keeps the idea editable and starts only on the normal Start action', async () => {
+    featurePreviews.current.push({ id: 'build-guide', enabled: true });
+    const onSelect = start(vi.fn(), { initialPrompt: 'Appointment calendar' });
+    fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
+    fireEvent.click(await screen.findByText('Make a prototype'));
+    expect(message().value).toMatch(
+      /^Appointment calendar[\s\S]*clickable HTML/,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Build guide' })).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(startButton());
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+  });
   async function chooseInMenu(chip: string, slug: string) {
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: chip }));

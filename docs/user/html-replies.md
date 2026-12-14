@@ -39,6 +39,38 @@ that does not resolve inside the Project gets the same answer whether or not
 anything exists there. These file previews follow
 the current file bytes and are not retained published pages.
 
+## Build guide
+
+Turn on **Build guide** under **Settings → Advanced → Feature previews**.
+In **New chat** or **New Task** on this Station, open **More start options**.
+Choose **Interview me**, **Explore ideas**, **Make a prototype** or **Plan first**.
+Station adds a request to your draft. Edit it before **Start**. The Agent needs
+the publishing tools above to return a clickable prototype.
+
+With **Visual reply actions** on, open **More visual reply actions** in an
+editable chat to explore, refine or build from that page. **Use this design**
+adds a request for a Task proposal. Review the proposal before creating a Task.
+
+In a Task conversation, choose **Ask an agent**, pick an Agent and open
+**Build guide**. You can draft a request to build the next step, update the
+brief or propose how to divide the work. You decide when to send it.
+
+- **Compare designs** shows up to two visual replies you kept in the Task.
+  Viewing them requires access to the original pages. Choose one to ask for a
+  revision or save your choice as a decision in Task memory.
+- **Check a requirement** uses the checklist under **Done when** or **Checklist**
+  in the Task brief. Optionally choose a kept output. **Save review reference**
+  records the plan revision and output identity in Task memory. A reference
+  leaves the checklist and Task status unchanged. Ask the Agent to run the
+  check and review the evidence it returns.
+- **Start fresh** needs **Chat workspace choice**. Choose which goal, checklist
+  items and Task memory entries to include in a new Project chat draft. Station
+  keeps an existing draft intact. Check the Agent and new worktree selection
+  before starting. References identify outputs without copying their files.
+
+For feedback on a running page, [annotate it in the Browser](../guides/browser-workspace.md)
+and add what should change. Agent responses depend on their tools and permissions.
+
 ## Images saved on the host
 
 With the **Chat images from the host** Feature Preview on by default (**Settings →

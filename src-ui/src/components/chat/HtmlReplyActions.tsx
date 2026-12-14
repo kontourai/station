@@ -25,16 +25,18 @@ import {
   rememberVisualReplyPlacement,
   visualReplyPaneInstance,
 } from '../../workspace-panes/visual-reply-pane';
-import { ActionRow } from '../ActionRow';
+import { ActionRow, type OverflowAction } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export function HtmlReplyActions({
+  designActions = [],
   reference,
   targets,
   apiBase,
   authority,
 }: {
+  designActions?: OverflowAction[];
   reference: HtmlReplyReference;
   targets?: HtmlReplyActionTargets;
   apiBase: string;
@@ -147,8 +149,8 @@ export function HtmlReplyActions({
             ? pinButton
             : (openButton || pinButton) && keepButton
         }
-        overflow={
-          canOpen && board && taskId
+        overflow={[
+          ...(canOpen && board && taskId
             ? [
                 {
                   key: 'keep',
@@ -157,8 +159,9 @@ export function HtmlReplyActions({
                   disabled: keep.isPending || keep.isSuccess,
                 },
               ]
-            : []
-        }
+            : []),
+          ...designActions,
+        ]}
         primaryFirst
       />
       {openNotice && <span role="status">{openNotice}</span>}

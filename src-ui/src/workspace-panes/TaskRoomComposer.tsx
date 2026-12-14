@@ -15,7 +15,15 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
@@ -24,8 +32,10 @@ import {
   RoomMentionPicker,
   useRoomMention,
 } from '../components/room/RoomMentionPicker';
+import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -37,6 +47,10 @@ import {
   type TaskRoomDraftRecovery,
 } from './task-room-draft-recovery';
 import './TaskRoomComposer.css';
+
+const TaskGuideActions = lazy(
+  () => import('../components/build-guide/TaskGuideActions'),
+);
 
 /** What a recorded saved request means for retrying it, in the user's words. */
 export function savedRequestStateNotice(
@@ -141,6 +155,7 @@ export function TaskRoomComposer({
     taskCreatedAt,
   });
   const [draft, setDraft] = useState('');
+  const flags = useSurfaceVisibilityFlags();
   const [recipient, setRecipient] = useState<{ id: string; name: string }>();
   const [leadingPerson, setLeadingPerson] = useState<string>();
   const [composing, setComposing] = useState(false);
@@ -309,6 +324,13 @@ export function TaskRoomComposer({
     !!unconfirmedMessage ||
     connectionChanged ||
     recoveryHeld;
+  const canGuide =
+    flags.has('build-guide') &&
+    readable &&
+    writable &&
+    !locked &&
+    recipient &&
+    scope?.isCurrent();
   useLayoutEffect(() => {
     if (!returnToMessage) return;
     if (
@@ -924,6 +946,31 @@ export function TaskRoomComposer({
               >
                 Ask an agent
               </Button>
+            )}
+            {canGuide && (
+              <Suspense
+                fallback={<SkeletonBlock label="Loading build guide" />}
+              >
+                <TaskGuideActions
+                  key={owner}
+                  taskId={taskId}
+                  taskCreatedAt={taskCreatedAt}
+                  projectSlug={projectSlug}
+                  context={
+                    !requests.isError ? requests.data?.context : undefined
+                  }
+                  draft={draft}
+                  onAdd={(request) => {
+                    if (!scope?.isCurrent() || currentOwner.current !== owner)
+                      return;
+                    setDraftOwner(owner);
+                    setDraft((current) =>
+                      current ? `${current}\n\n${request}` : request,
+                    );
+                    textarea.current?.focus();
+                  }}
+                />
+              </Suspense>
             )}
             <label className="task-room-brief-choice">
               <input

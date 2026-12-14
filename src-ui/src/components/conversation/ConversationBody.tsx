@@ -1703,6 +1703,9 @@ function LiveConversationBody({
     return {
       conversationId: activeSession.conversationId ?? activeSession.id,
       sessionId: activeSession.currentSessionId ?? activeSession.id,
+      buildGuide:
+        visibilityFlags.has('build-guide') &&
+        (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
@@ -1714,7 +1717,10 @@ function LiveConversationBody({
           !chatInput.textareaRef.current
         )
           return false;
-        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const selection =
+          typeof choice === 'string'
+            ? choice
+            : `I choose ${choice.label} (${choice.id}).`;
         const draft = inputRef.current;
         chatInput.handleInputChange(
           draft ? `${draft}\n\n${selection}` : selection,
@@ -1727,6 +1733,7 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    visibilityFlags,
     sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,

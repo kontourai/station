@@ -42,6 +42,10 @@ function moveFocusToBody(expected: HTMLElement) {
   input.disabled = disabled;
 }
 
+const previews = vi.hoisted(() => new Set<string>());
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previews,
+}));
 const mocks = vi.hoisted(() => ({
   brief: {
     version: 'station.task-room-context/v1' as const,
@@ -147,6 +151,7 @@ const props = {
   readable: true,
 };
 beforeEach(() => {
+  previews.clear();
   window.sessionStorage.clear();
   mocks.upload.mockReset().mockResolvedValue([
     {
@@ -194,6 +199,7 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
   expect(
     screen.getByRole('group', { name: 'Agent recipient' }).textContent,
   ).toContain('Researcher');
+  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
   expect(mocks.agent).not.toHaveBeenCalled();
   fireEvent.change(textbox, {
     target: { value: 'Explore the backlog', selectionStart: 19 },
@@ -206,6 +212,33 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
     operationId: expect.any(String),
   });
   expect(mocks.message).not.toHaveBeenCalled();
+});
+
+test('the guide appends to an agent draft and waits for the user to send it', async () => {
+  previews.add('build-guide');
+  render(<TaskRoomComposer {...props} />);
+  const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message the Task',
+  });
+  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
+  fireEvent.change(textbox, { target: { value: '@res', selectionStart: 4 } });
+  fireEvent.keyDown(textbox, { key: 'Enter' });
+  fireEvent.change(textbox, { target: { value: 'Keep the calendar.' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Build guide' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Coordinate work' }));
+  const prompt = textbox.value;
+  expect(prompt).toMatch(
+    /^Keep the calendar\.\n\nPropose independent assignments/,
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
+  expect(mocks.message).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    agentId: 'researcher',
+    prompt,
+    context: { digest: mocks.brief.digest },
+  });
 });
 
 test('Escape and composing input retain the draft and an incomplete agent mention shows a picker hint', async () => {
