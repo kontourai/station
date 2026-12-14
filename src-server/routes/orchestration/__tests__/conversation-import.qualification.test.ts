@@ -412,10 +412,15 @@ describe('a conversation imported from a paired Station', () => {
       },
       lookupCheckpointDigest: digest,
     };
-    expect(
-      (await f.importConversation({ ...lookup, idempotencyKey: 'unknown' }))
-        .status,
-    ).toBe(404);
+    const missing = await f.importConversation({
+      ...lookup,
+      idempotencyKey: 'unknown',
+    });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      success: false,
+      code: 'conversation_checkpoint_missing',
+    });
     expect(
       (
         await f.importConversation({

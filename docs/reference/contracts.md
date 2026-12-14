@@ -25,7 +25,9 @@ A metadata commit alone leaves that field absent. Both execution flags stay
 false. The [peer chat contract](../../packages/contracts/src/peer-chat.ts)
 uses `conversationStationCheckpoint` for reviewed patch context. A receipt
 must echo the requested digest. A lookup after uncertain delivery cannot
-create a new conversation. See [paired chat handoff](../design/chat-composer.md#continuing-a-chat-on-a-paired-station).
+create a new conversation. If the receiver confirms there is no saved import,
+`conversation_checkpoint_missing` ends the retry. Review the current patch
+again or continue without it. See [paired chat handoff](../design/chat-composer.md#continuing-a-chat-on-a-paired-station).
 
 `@kontourai/station-contracts/delegation-group` defines the
 [CLI Session group view](../../packages/contracts/src/delegation-group.ts)
@@ -1317,6 +1319,7 @@ non-retryable.
 | `continuation_workspace_unbound` | `input_unsupported` | `false` |
 | `continuation_workspace_worktree_gone` | `input_unsupported` | `false` |
 | `continuation_workspace_worktree_moved` | `input_unsupported` | `false` |
+| `conversation_checkpoint_missing` | `conflict` | `false` |
 | `conversation_fork_caller_unresolved` | `auth` | `false` |
 | `conversation_fork_history_too_large` | `input_unsupported` | `false` |
 | `conversation_fork_history_unavailable` | `unavailable` | `true` |
