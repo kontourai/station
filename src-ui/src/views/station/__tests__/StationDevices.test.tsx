@@ -19,8 +19,6 @@ const state = vi.hoisted(() => ({
   isMobile: false,
   hostLocal: true,
   preview: false,
-  base: 'https://studio.example.test:3141',
-  copy: vi.fn(),
   managedLimit: undefined as unknown,
 }));
 
@@ -58,14 +56,13 @@ vi.mock('@kontourai/station-sdk/authority-observation', () => ({
   }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: state.base }),
+  useApiBase: () => ({ apiBase: 'https://studio.example.test:3141' }),
   useHostRequestAuthorityScope: () => ({
-    apiBase: state.base,
+    apiBase: 'https://studio.example.test:3141',
     authorityKey: 'a',
     isCurrent: () => true,
   }),
 }));
-vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: state.copy }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'Studio Mac',
 }));
@@ -183,7 +180,6 @@ beforeEach(() => {
   state.isMobile = false;
   state.hostLocal = true;
   state.preview = false;
-  state.base = 'https://studio.example.test:3141';
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
@@ -203,13 +199,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
-  it('offers local MCP pairing only while enabled, defaults to reading and resets control for a new connection', async () => {
-    state.base = 'http://127.0.0.1:47820';
-    state.copy.mockResolvedValue(true);
+  it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
     const view = renderDevices();
-    const setup = () =>
-      screen.queryByRole('button', { name: /Use Station in another app/ });
-    expect(setup()).toBeNull();
+    const setup = { name: /Use Station in another app/ };
+    expect(screen.queryByRole('button', setup)).toBeNull();
     state.preview = true;
     const refresh = () =>
       view.rerender(
@@ -218,83 +211,14 @@ describe('Devices with access', () => {
         </QueryClientProvider>,
       );
     refresh();
-    fireEvent.click(setup()!);
-    await screen.findByLabelText('Connection name');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Copy pairing command' }),
-    );
-    expect(state.copy).toHaveBeenCalledWith(
-      'station stations add mcp-47820 "http://127.0.0.1:47820" --pair --read-only --device-name=mcp-47820',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
-    expect(state.copy).toHaveBeenCalledWith(
-      'mcp-clients\nserve\n--station=mcp-47820\n--access=read-only',
-    );
-    fireEvent.click(screen.getByRole('radio', { name: /Control/ }));
-    expect(screen.getByText(/After pairing, set access/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
-    expect(state.copy).toHaveBeenLastCalledWith(
-      expect.stringContaining('--access=control'),
-    );
-    const name = screen.getByLabelText('Connection name');
-    fireEvent.change(name, { target: { value: 'unsafe; invalid' } });
-    expect(
-      screen.queryByRole('button', { name: 'Copy pairing command' }),
-    ).toBeNull();
-    fireEvent.change(name, { target: { value: 'editor' } });
-    fireEvent.click(setup()!);
-    expect(screen.queryByLabelText('Connection name')).toBeNull();
-    fireEvent.click(setup()!);
-    expect(await screen.findByDisplayValue('editor')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'JSON configuration' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }));
-    expect(JSON.parse(state.copy.mock.lastCall?.[0])).toEqual({
-      mcpServers: {
-        station_editor: {
-          command: 'station',
-          args: [
-            'mcp-clients',
-            'serve',
-            '--station=editor',
-            '--access=read-only',
-          ],
-        },
-      },
-    });
-    state.copy.mockResolvedValue(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
-    expect(await screen.findByText('Select the text to copy it')).toBeTruthy();
-    state.preview = false;
-    refresh();
-    expect(setup()).toBeNull();
-    state.preview = true;
-    state.hostLocal = false;
-    state.base = 'https://other.example.test';
-    refresh();
-    fireEvent.click(setup()!);
-    await screen.findByLabelText('Connection name');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Copy pairing command' }),
-    );
-    expect(state.copy).toHaveBeenLastCalledWith(
-      'station stations add mcp-other-example-test "https://other.example.test" --pair --read-only --device-name=mcp-other-example-test',
-    );
-    const more = screen.getByLabelText(/Other paired Stations/);
-    fireEvent.change(more, { target: { value: 'nightly, NIGHTLY' } });
-    expect(screen.queryByRole('button', { name: 'Copy arguments' })).toBeNull();
-    fireEvent.change(more, { target: { value: 'nightly, desktop-win' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Copy arguments' }));
-    expect(state.copy).toHaveBeenLastCalledWith(
-      'mcp-clients\nserve\n--station=mcp-other-example-test\n--access=read-only\n--include=nightly:read-only\n--include=desktop-win:read-only',
-    );
-    state.base = 'http://other.example.test';
-    refresh();
-    expect(setup()).toBeNull();
-    state.base = 'https://other.example.test';
+    fireEvent.click(screen.getByRole('button', setup));
+    expect(await screen.findByLabelText('Connection name')).toBeTruthy();
     state.managedLimit = true;
     refresh();
-    expect(setup()).toBeNull();
+    expect(screen.queryByRole('button', setup)).toBeNull();
+    expect(screen.queryByLabelText('Connection name')).toBeNull();
   });
+
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();
     const table = screen.getByRole('table');

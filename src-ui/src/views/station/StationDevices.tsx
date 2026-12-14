@@ -19,26 +19,12 @@ import {
   STATION_GROUP_LABELS,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
-import {
-  useFeaturePreviewsQuery,
-  useStationPeopleQuery,
-} from '@kontourai/station-sdk';
+import { useStationPeopleQuery } from '@kontourai/station-sdk';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
-import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
-import {
-  Empty,
-  ErrorState,
-  SkeletonBlock,
-  SkeletonList,
-} from '../../components/state';
-import {
-  useApiBase,
-  useHostRequestAuthorityScope,
-} from '../../contexts/ApiBaseContext';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -49,6 +35,7 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AllowedAddresses } from './AllowedAddresses';
 import { ConfirmWithPasskey } from './ConfirmWithPasskey';
+import { ConversationMcpAccess } from './ConversationMcpAccess';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
@@ -717,75 +704,5 @@ export function StationDevices() {
         />
       ) : null}
     </div>
-  );
-}
-
-const loadConversationMcpSetup = () => import('./ConversationMcpSetup');
-const mcpSurface = { id: 'conversation-mcp', label: 'Station in other apps' };
-
-function ConversationMcpAccess({ local }: { local: boolean }) {
-  const { apiBase } = useApiBase();
-  const scope = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery(
-    apiBase,
-    { enabled: !!scope },
-    scope,
-  );
-  if (
-    !scope ||
-    scope.apiBase !== apiBase ||
-    previews.isError ||
-    !previews.data?.some((p) => p.id === 'conversation-mcp' && p.enabled)
-  )
-    return null;
-  let url: URL;
-  try {
-    url = new URL(apiBase);
-  } catch {
-    return null;
-  }
-  if (
-    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
-    ((!local || !['127.0.0.1', '[::1]'].includes(url.hostname)) &&
-      (url.protocol !== 'https:' ||
-        !/^[a-z0-9.-]+$/i.test(url.hostname) ||
-        /^(localhost|127\.)/.test(url.hostname))) ||
-    url.pathname !== '/' ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash
-  )
-    return null;
-  return (
-    <McpDisclosure
-      key={JSON.stringify([scope.authorityKey, url.origin])}
-      origin={url.origin}
-    />
-  );
-}
-
-function McpDisclosure({ origin }: { origin: string }) {
-  // Defer the form until the first expansion and keep its draft on collapse.
-  const [open, setOpen] = useState<boolean>();
-  return (
-    <section className="station-access-editor">
-      <DisclosureToggle
-        className="station-mcp__toggle"
-        expanded={open === true}
-        onToggle={() => setOpen(!open)}
-      >
-        Use Station in another app (MCP)
-      </DisclosureToggle>
-      {open !== undefined && (
-        <LazyBoundary
-          load={loadConversationMcpSetup}
-          componentProps={{ origin, open }}
-          surface={mcpSurface}
-          pending={open ? <SkeletonBlock label="Loading MCP setup" /> : null}
-          shareAcrossMounts
-        />
-      )}
-    </section>
   );
 }
