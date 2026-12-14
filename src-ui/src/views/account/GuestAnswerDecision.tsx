@@ -88,8 +88,14 @@ export function GuestAnswerDecision({
         <p>
           {agentId} · {modelId} · Local Ollama on this Station
         </p>
-        <p>Text only · Funding details unavailable</p>
-        <p>No independent checks attached.</p>
+        <dl>
+          <dt>Model access</dt>
+          <dd>Text only</dd>
+          <dt>Funding</dt>
+          <dd>Details unavailable</dd>
+          <dt>Independent checks</dt>
+          <dd>None attached</dd>
+        </dl>
         {exact && (
           <p>
             Accepted by {accepted.approverId} ·{' '}

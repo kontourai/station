@@ -341,7 +341,13 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(answer.textContent).toContain('Notes');
   expect(answer.textContent).toContain('Image omitted');
   expect(answer.querySelector('img,iframe,a')).toBeNull();
-  await screen.findByText('Answer details');
+  fireEvent.click(await screen.findByText('Answer details'));
+  expect(
+    screen.getByText('Independent checks').nextElementSibling?.textContent,
+  ).toBe('None attached');
+  expect(screen.getByText('Funding').nextElementSibling?.textContent).toBe(
+    'Details unavailable',
+  );
   expect(screen.queryByText('Accept this answer')).toBeNull();
   fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);

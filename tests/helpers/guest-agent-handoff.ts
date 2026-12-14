@@ -338,8 +338,11 @@ export async function exerciseGuestAgentHandoff(input: {
     await ask(viewer).click({ timeout: 20000 });
     expect(await inspect(viewer, 2)).toEqual(revision);
     await viewer.getByText('Answer details', { exact: true }).click();
+    const details = viewer
+      .locator('dl')
+      .filter({ hasText: 'Independent checks' });
     await expect(
-      viewer.getByText(/No independent checks attached/),
+      details.getByText('None attached', { exact: true }),
     ).toBeVisible();
     for (const width of [390, 1440]) {
       await viewer.setViewportSize({
