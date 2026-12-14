@@ -37,9 +37,7 @@ const sessionId = z
   .string()
   .min(1)
   .max(512)
-  .describe(
-    'The Session to act on: a sessionId or conversationId from another Station Control tool (send_message, delegate_task, list_conversations).',
-  );
+  .describe('Use a sessionId or conversationId returned by Station Control.');
 
 const requestKey = z
   .string()
@@ -47,7 +45,7 @@ const requestKey = z
   .max(128)
   .regex(/^[A-Za-z0-9._:-]+$/)
   .describe(
-    'A fresh unique string (a UUID is fine) naming THIS request. Reuse it only to retry the same call: Station then returns the first answer instead of acting twice. The same key with different arguments is refused (request_key_conflict).',
+    'Use a unique key per request (e.g. UUID). Reuse it only for identical retries to get the first result. Different arguments cause request_key_conflict.',
   );
 
 export const sendToSessionInputSchema = z
@@ -186,7 +184,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'watch_pull_request_status',
-    'Watch a linked Project PR with agent feedback preview enabled. Choose until checks settle, a review arrives, ready for review handoff, or merged. notifyOn selects additional changes. Read the baseline, then end your turn while waiting. Cancel by subscription id. No permission to merge or fix.',
+    'Watch a linked Project PR with agent feedback preview enabled. Set until for checks to settle, review activity, readiness for handoff or merge. notifyOn selects extra changes. Read the baseline and end your turn while waiting. Cancel by subscription id. No authority to fix or merge.',
     z
       .object({
         sessionId,

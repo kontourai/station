@@ -113,7 +113,7 @@ function orchestrationSection(
   if (!has('delegate_task')) return undefined;
   const lines: string[] = [
     'Use Station tools when asked or when work crosses Agents, engines, models, Projects or Stations.',
-    'Use `delegate_task` for tracked child work. Use native subagents only when requested.',
+    'Use `delegate_task` for tracked child work. Native subagents only on request.',
   ];
   if (has('list_delegation_targets')) {
     lines.push(
@@ -127,17 +127,16 @@ function orchestrationSection(
     lines.push('Delegate only to an Agent the user named.');
   }
   lines.push(
-    'Report unavailable targets with catalog options. Change Agent or model only with user approval. Never delegate through a shell.',
+    'Report unavailable targets and alternatives. Get approval to switch Agent or model. Never delegate via shell.',
     'Brief one outcome. Pass `appearanceProposal: true` for local appearance handoffs.',
-    'Use a fresh `clientTurnId` except for identical retries. Start a new task for re-review.',
+    'Fresh `clientTurnId` except for identical retries. New task per re-review.',
   );
   const follow: string[] = [];
-  if (has('continue_task'))
-    follow.push('Send follow-ups with `continue_task`.');
+  if (has('continue_task')) follow.push('`continue_task` for follow-ups.');
   if (has('get_task')) {
     follow.push(
       has('get_task_events')
-        ? 'Read status with `get_task`; inspect `get_task_events` only for missing details.'
+        ? '`get_task` for status. `get_task_events` only for gaps.'
         : 'Read state with `get_task`.',
     );
   } else if (has('get_task_events')) {
@@ -148,11 +147,11 @@ function orchestrationSection(
   if (follow.length > 0) lines.push(follow.join(' '));
   if (has('wait_session')) {
     lines.push(
-      'Use `wait_session` until turn-settled; repeat on timeout. Report the result or blocker.',
+      'Repeat `wait_session` on timeout. Report the result or blocker.',
     );
   }
   if (has('interrupt_task')) {
-    lines.push('Use `interrupt_task` for replaced or unneeded tasks.');
+    lines.push('`interrupt_task` for replaced or unneeded tasks.');
   }
   return {
     id: 'orchestration',
@@ -182,30 +181,28 @@ function sessionsSection(
   const lines: string[] = [];
   if (has('send_to_session')) {
     lines.push(
-      "`send_to_session` uses the Project Session's Agent settings. Fresh `requestKey` per message; reuse only to retry. `session_busy`: unsent. `indeterminate`: may have arrived; never resend with a new key.",
-      'Set `notifyOnSettle` and `notifyOnAttention` when coordinating across turns. Continue when Station delivers a wake.',
+      "`send_to_session` uses the target Agent's settings. New `requestKey` per message. Retry with the same key. `session_busy` means unsent. `indeterminate` may have arrived. Never retry with a new key.",
+      'Across turns set `notifyOnSettle` and `notifyOnAttention`. Resume on wake.',
     );
   }
   if (has('watch_pull_request_status')) {
     lines.push(
       delegated
         ? 'Report the PR URL, head, checks and reviews to the parent. The parent owns the wait.'
-        : 'When asked to monitor a linked Project PR or blocked on its checks or reviews, finish pushes, then call `watch_pull_request_status` with until checks, review, ready or merged. Inspect the baseline. Handle settled immediately. If armed and waiting, end your turn. Station wakes you across pushes. Do not poll or sleep. Recheck before acting. A wake grants no merge authority.',
+        : 'To monitor a linked Project PR or await checks/review, finish pushes then call `watch_pull_request_status` with until=checks|review|ready|merged. Read the baseline. Act now if settled. If armed and waiting, end your turn. Do not poll or sleep. Station wakes you across pushes. Recheck the head. A wake grants no merge authority.',
     );
   }
   if (has('cancel_coordination_subscription')) {
-    lines.push(
-      'Use `cancel_coordination_subscription` when a subscription is no longer needed.',
-    );
+    lines.push('`cancel_coordination_subscription` when done.');
   }
   if (has('wait_session')) {
     lines.push(
-      `${has('send_to_session') ? 'For a bounded wait, call' : 'Call'} \`wait_session\` with \`sessionId\`, \`afterEventCursor\` = \`eventCursor\`, \`until: "turn-settled"\`; on \`superseded\`, wait on \`currentSessionId\`.`,
+      '`wait_session` with `sessionId`, `afterEventCursor`=`eventCursor`, `until: "turn-settled"`. On `superseded`, wait on `currentSessionId`.',
     );
   }
   if (has('interrupt_session')) {
     lines.push(
-      'Use `interrupt_session` only on a Session you started or the user named.',
+      '`interrupt_session` only for Sessions you started or the user named.',
     );
   }
   const activity: string[] = [];
@@ -214,7 +211,7 @@ function sessionsSection(
   }
   if (has('claim_work', 'release_claim')) {
     activity.push(
-      'For an issue you take on, use `claim_work` with workItemRef owner/repo#number. Skip references. Call `release_claim` when done.',
+      '`claim_work` only for issues you take on (workItemRef owner/repo#number). `release_claim` when done.',
     );
   }
   if (activity.length > 0) lines.push(activity.join(' '));
@@ -234,18 +231,16 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
   }
   if (has('schedule_wake_up')) {
     lines.push(
-      'Prefer event subscriptions when coordinating child work. Use `schedule_wake_up` for timed work or a long fallback heartbeat.',
+      'Prefer subscriptions for child work. Use `schedule_wake_up` for timed work or a long fallback.',
     );
   }
   if (has('declare_pull_request')) {
     lines.push(
-      'After you open a pull request, record it with `declare_pull_request`. Declare every layer you own. Skip references and review-only PRs. A declaration needs a link before status watching.',
+      '`declare_pull_request` for each PR you open or own in a stack. Skip reviews and references. Link before watching.',
     );
   }
   if (has('notify_user')) {
-    lines.push(
-      'Use `notify_user` only when the user must act or asked to be told.',
-    );
+    lines.push('`notify_user` only for requested alerts or needed action.');
   }
   if (lines.length === 0) return undefined;
   return {
@@ -379,7 +374,7 @@ export function composeStationInstructions(
     ];
     if (selects.length > 0) {
       loadingLines.push(
-        `Station tools load on demand. Load the ones named above with ToolSearch \`select:${selects.join(',')}\`.`,
+        `Station tools load on demand via ToolSearch \`select:${selects.join(',')}\`.`,
       );
     }
   }
