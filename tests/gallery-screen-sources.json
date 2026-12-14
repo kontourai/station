@@ -449,7 +449,10 @@
     "command-palette-empty": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-navigation": ["src-ui/src/views/AgentsView.tsx"],
     "motion-reduced-schedule-loading": ["src-ui/src/views/ScheduleView.tsx"],
-    "motion-reduced-schedule-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "motion-reduced-schedule-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "motion-reduced-notification": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-mobile-chat": [
       "src-ui/src/views/HomeView.tsx",
@@ -470,7 +473,10 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/modals/NewProjectModal.tsx"
     ],
-    "overlay-add-job-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "overlay-add-job-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "overlay-confirm-dialog": ["src-ui/src/views/ScheduleView.tsx"],
     "overlay-mobile-sheet": [
       "src-ui/src/views/HomeView.tsx",

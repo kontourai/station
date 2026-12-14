@@ -187,10 +187,11 @@ not a candidate.
 
 ## Review and use a learning
 
-In **Project settings → Sources → Learning review**, choose an exact standing
-record from a done Task, or a rated response whose canonical turn belongs to
-this Project. Edit the candidate's wording and expected effect, inspect its
-supporting and conflicting evidence, then submit an evaluation and decision.
+Choose **Review as learning** on a standing record in a done Task or on a
+rated response whose turn belongs to this Project. Edit the wording and expected
+effect, then [review the source revision and audience](knowledge.md#reviewed-learning-lifecycle)
+before submitting. In **Project settings → Sources → Learning review**, inspect
+the supporting and conflicting evidence, then submit an evaluation and decision.
 Knowledge Kit owns the revisioned lifecycle through its published API. Station
 stores no parallel candidate index or activation state.
 
@@ -325,8 +326,8 @@ or causal cost savings. Those remain separate acceptance observations.
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. They predate
-the formatted source time and the shared dialog layout: the Learning source dialog
-in them shows the raw timestamp.
+the formatted source time, shared dialog layout and **Review proposal** step.
+Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 

@@ -7,6 +7,7 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   useContext,
@@ -75,8 +76,6 @@ export interface ResponsiveDialogSurfaceProps {
   onPanelKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => boolean | void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
-  /** Respect focus a child already took while mounting. */
-  preserveInitialFocus?: boolean;
   returnFocusTarget?: HTMLElement | null;
   /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
@@ -242,7 +241,6 @@ function ResponsiveDialogFrame({
   onPanelKeyDown,
   initialFocusRef,
   initialFocusPolicy = 'panel',
-  preserveInitialFocus = false,
   returnFocusTarget,
   restoreFocusOnClose = true,
   preserveComposerFocus = false,
@@ -305,8 +303,8 @@ function ResponsiveDialogFrame({
     if (!open || !yieldingParent) return;
     return yieldingParent.hide();
   }, [open, yieldingParent]);
-  const returnFocusRef = useRef<HTMLElement[]>([]);
-  const capturedReturnFocus = useRef(false);
+  const returnFocusRef = useRef<HTMLElement[] | null>(null);
+  const appliedFocusPolicy = useRef(initialFocusPolicy);
   const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
   const dialogHistoryHost = useDialogHistoryHost();
@@ -325,14 +323,7 @@ function ResponsiveDialogFrame({
   });
 
   useEffect(() => {
-    if (
-      !open ||
-      !dismissible ||
-      historyMode !== 'entry' ||
-      typeof window === 'undefined'
-    ) {
-      return;
-    }
+    if (!open || !dismissible || historyMode !== 'entry') return;
     return registerDialogHistory(
       dialogHistoryId,
       () => onCloseRef.current(),
@@ -427,31 +418,25 @@ function ResponsiveDialogFrame({
 
   useLayoutEffect(() => {
     if (!open) {
-      capturedReturnFocus.current = false;
+      returnFocusRef.current = null;
       setPreservedTextarea(null);
       return;
     }
-    if (!capturedReturnFocus.current) {
-      const textarea = textareaRef?.current;
-      if (
-        preserveComposerFocus &&
-        textarea &&
-        textarea === document.activeElement
-      ) {
-        capturedReturnFocus.current = true;
-        returnFocusRef.current = captureReturnFocus(textarea);
-        setPreservedTextarea(textarea);
-        return;
-      }
-      returnFocusRef.current = captureReturnFocus(returnFocusTarget);
-      capturedReturnFocus.current = true;
-    }
+    // A new step can explicitly move focus (number entry → refusal panel).
+    // Resizing into a sheet keeps the chosen control and the original opener.
     if (
-      preservedTextarea ||
-      (preserveInitialFocus &&
-        panelRef.current?.contains(document.activeElement))
+      returnFocusRef.current &&
+      appliedFocusPolicy.current === initialFocusPolicy
     )
       return;
+    appliedFocusPolicy.current = initialFocusPolicy;
+    const textarea = preserveComposerFocus ? textareaRef?.current : null;
+    const draft = textarea === document.activeElement ? textarea : null;
+    returnFocusRef.current ??= captureReturnFocus(draft ?? returnFocusTarget);
+    if (draft) {
+      setPreservedTextarea(draft);
+      return;
+    }
     const focusInitial =
       initialFocusPolicy === 'always' ||
       (initialFocusPolicy === 'desktop' && !isMobile);
@@ -465,8 +450,6 @@ function ResponsiveDialogFrame({
     isMobile,
     returnFocusTarget,
     open,
-    preservedTextarea,
-    preserveInitialFocus,
     preserveComposerFocus,
     textareaRef,
   ]);
@@ -501,8 +484,9 @@ function ResponsiveDialogFrame({
     if (restoreFrame.current !== null)
       cancelAnimationFrame(restoreFrame.current);
     const panel = panelRef.current;
+    const targets = returnFocusRef.current ?? [];
     return () => {
-      restoreFrame.current = restoreReturnFocus(returnFocusRef.current, panel);
+      restoreFrame.current = restoreReturnFocus(targets, panel);
     };
   }, [open, restoreFocusOnClose]);
 
@@ -516,10 +500,10 @@ function ResponsiveDialogFrame({
     if (!open || preservedTextarea) return;
     const panel = panelRef.current;
     if (!panel) return;
-    let focusWithin = panel.contains(document.activeElement);
-    let lastFocused: Element | null = null;
+    let lastFocused = panel.contains(document.activeElement)
+      ? document.activeElement
+      : null;
     const onFocusIn = (event: FocusEvent) => {
-      focusWithin = true;
       lastFocused = event.target instanceof Element ? event.target : null;
     };
     const onFocusOut = (event: FocusEvent) => {
@@ -527,10 +511,11 @@ function ResponsiveDialogFrame({
         event.relatedTarget instanceof Node &&
         !panel.contains(event.relatedTarget)
       ) {
-        focusWithin = false;
+        lastFocused = null;
       }
     };
     const keepFocusInside = () => {
+      if (!lastFocused) return;
       const active = document.activeElement;
       const stranded =
         !active ||
@@ -540,9 +525,9 @@ function ResponsiveDialogFrame({
       // (a model picker, a menu): it returns focus to its own opener when it
       // closes, so this one leaves it be. `closest` still walks a removed
       // subtree, so a nested dialog that just unmounted is recognised.
-      const nested = lastFocused?.closest('[data-surface], [role="dialog"]');
+      const nested = lastFocused.closest('[data-surface], [role="dialog"]');
       if (nested && nested !== panel) return;
-      if (stranded && focusWithin) panel.focus();
+      if (stranded) panel.focus();
     };
     panel.addEventListener('focusin', onFocusIn);
     panel.addEventListener('focusout', onFocusOut);
@@ -604,6 +589,11 @@ function ResponsiveDialogFrame({
     } else {
       wrapTabFocus(event, controls);
     }
+  };
+
+  const keepDraftFocus = (event: MouseEvent) => {
+    if (event.button === 0 && preservedTextarea === document.activeElement)
+      event.preventDefault();
   };
 
   const panelProps = open
@@ -715,14 +705,10 @@ function ResponsiveDialogFrame({
       data-anchor-side={anchorVars ? anchorSide : undefined}
       role="presentation"
       data-yielded={yieldedTo > 0 && open ? '' : undefined}
-      onMouseDown={(event) => {
-        if (event.button === 0 && preservedTextarea === document.activeElement)
-          event.preventDefault();
-      }}
+      onMouseDown={keepDraftFocus}
       data-preserved-draft-focus={preservedTextarea ? '' : undefined}
       onPointerDown={(event) => {
-        if (event.button === 0 && preservedTextarea === document.activeElement)
-          event.preventDefault();
+        keepDraftFocus(event);
         if (
           dismissible &&
           dismissOnBackdrop &&

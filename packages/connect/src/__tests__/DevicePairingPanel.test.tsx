@@ -27,6 +27,7 @@ import {
 import {
   claimPendingPairingExchange,
   restoreHeldPairingExchanges,
+  settlePendingPairingExchange,
 } from '../core/pendingPairingExchangeJournal';
 import {
   HostDevicePairingPanel,
@@ -580,9 +581,21 @@ describe('device pairing panels', () => {
         requestId: pending.requestId,
         exchangeAttempt: true,
       });
-      expect((await restoreHeldPairingExchanges()).held).toEqual([
-        { ...pending, exchangeAttempt: true },
-      ]);
+      expect(await restoreHeldPairingExchanges()).toEqual({
+        status: 'available',
+        held: [{ ...pending, exchangeAttempt: true }],
+      });
+
+      // A late poll must not revive a cancelled request or hide its replacement.
+      expect(await settlePendingPairingExchange(pending, 'unconsumed')).toBe(
+        true,
+      );
+      expect(approval()?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
+      expect(loadPendingExchange(endpoint, 'direct')?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
     },
   );
 
@@ -4591,6 +4604,42 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     expect(created).toEqual([]);
     expect(screen.queryByTestId('pairing-qr')).toBeNull();
   });
+});
+
+test('Stop waiting preserves a newer request before polling starts', async () => {
+  const endpoint = 'https://station.example.test';
+  mockRequesterFetch().mockResolvedValueOnce(
+    response(
+      {
+        environmentId: 'environment-direct',
+        offerId: 'offer-direct',
+        proof: 'proof-direct',
+        requestId: 'request-direct',
+        expiresAt: Date.now() + 60_000,
+      },
+      202,
+    ),
+  );
+  render(
+    <JoinDevicePairingPanel
+      initialMode="direct"
+      directEndpoint={endpoint}
+      directLabel="Kontour"
+      onApprovalPending={(request) => request}
+      onPaired={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+  const stop = await screen.findByRole('button', { name: 'Stop waiting' });
+  const pending = loadPendingExchange(endpoint, 'direct');
+  if (!pending) throw new Error('Expected the direct request to be stored');
+  const approval = () => observePendingPairingApproval(endpoint, Date.now());
+  expect(approval()?.requestId).toBe(pending.requestId);
+
+  savePendingExchange({ ...pending, requestId: 'replacement' });
+  fireEvent.click(stop);
+  expect(approval()?.requestId).toBe('replacement');
 });
 
 test('a pairing code connects, and an approval wait stays in place while the caller owns completion', async () => {

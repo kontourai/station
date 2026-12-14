@@ -375,6 +375,7 @@ describe('input', () => {
     h.mjpeg!.enqueue(part(jpeg(400, 800)));
     await until(() => h.frames.length === 1, 'frame');
     expect(h.frames[0]!.header.rotation).toBe(90);
+    expect(h.producer.inputViewport()).toEqual({ width: 800, height: 400 });
     // Shown frame is 800x400; (200,100) on it is raw (0.25, 0.75).
     await h.producer.dispatch({
       kind: 'pointer',

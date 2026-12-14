@@ -594,19 +594,18 @@ function removePendingExchangeRecord(
   expectedRequestId: string | undefined,
 ): void {
   try {
-    // Stop waiting can race a poll. Remove only the matching waiting
-    // record. The separate journal keeps the in-flight attempt for review.
+    // Stop waiting may race a poll. Remove only its matching approval
+    // notice, leaving the separate journal hold intact for recovery.
     const held = heldPendingPairingExchange(endpoint, requestKind, storage);
     if (held && held.requestId !== expectedRequestId) return;
     const selectedStorage = storage ?? globalThis.localStorage;
     const key = pendingExchangeStorageKey(endpoint, requestKind);
     const current = selectedStorage?.getItem(key);
-    if (
-      expectedRequestId &&
-      current &&
-      JSON.parse(current).requestId !== expectedRequestId
-    )
-      return;
+    if (expectedRequestId && current) {
+      const record = JSON.parse(current) as PendingPairingExchange;
+      if (record.requestId !== expectedRequestId) return;
+      if (held && record.exchangeAttempt) return;
+    }
     selectedStorage?.removeItem?.(key);
     notifyPendingExchangeChanged();
   } catch {

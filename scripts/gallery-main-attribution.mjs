@@ -5,13 +5,13 @@
 // every gallery-relevant pull request composes it; this is how they say so
 // instead of each going red for someone else's change.
 //
-//   node scripts/gallery-main-attribution.mjs plan    --gallery=<dir> --allowlist=<file> --base-root=<dir> --out=<plan.json> [--max=<n>]
+//   node scripts/gallery-main-attribution.mjs plan    --gallery=<dir> --allowlist=<file> --base-root=<dir> --out=<plan.json> [--screens=a,b] [--max=<n>]
 //   node scripts/gallery-main-attribution.mjs compare --plan=<plan.json> --base-root=<dir> --base-sha=<sha> [--summary=<file>]
 //
 // `plan` judges the composed capture and prints `screens=<a,b>`: the failing
 // screens to capture again on the bare base. It prints
 // `unattributable=<reason>` when that cannot settle it: a capture that is
-// not complete (a targeted selection, or fewer screens than it expected), no
+// missing any of the requested screens or has unexpected screens, no
 // screen-level failure (a crash, or a test-level assertion), a failing
 // screen main does not have, or more than --max failing screens (default 40,
 // about four minutes of capture). The plan file also lists the screens that
@@ -47,6 +47,16 @@ const SCREEN_MAP = 'tests/gallery-screen-sources.json';
 const ALLOWLIST = 'tests/gallery-ui-findings.allowlist.json';
 const SHA = /^[0-9a-f]{40}$/;
 
+function parseSelection(options, value) {
+  if (
+    options.mode !== 'plan' ||
+    options.screens ||
+    !/^[a-z0-9-]+(,[a-z0-9-]+)*$/.test(value)
+  )
+    throw new Error('Invalid --screens');
+  return value.split(',');
+}
+
 function parseArgs(argv) {
   const [mode, ...flags] = argv;
   if (mode !== 'plan' && mode !== 'compare')
@@ -56,7 +66,8 @@ function parseArgs(argv) {
     const match = /^--([a-z-]+)=(.*)$/.exec(flag);
     if (!match) throw new Error(`unknown argument ${flag}`);
     const [, key, value] = match;
-    if (key === 'max') {
+    if (key === 'screens') options.screens = parseSelection(options, value);
+    else if (key === 'max') {
       if (!/^[1-9][0-9]*$/.test(value))
         throw new Error('--max must be a positive integer');
       options.max = Number(value);
@@ -202,17 +213,42 @@ const key = ({ screen, identity, signature }) =>
     ? null
     : `${screen}\u0000${identity}\u0000${signature ?? ''}`;
 
-/**
- * Why a composed capture cannot support an excuse, or null when it is a
- * complete full run: every declared screen recorded, no targeted selection.
- */
-function incompleteCapture(capture) {
+// A targeted capture still reports the *whole* catalog as expected. Match
+// both its stated selection and its actual records to the workflow request.
+function exactSelection(capture, requested) {
+  const wanted = new Set(requested);
+  const matches = (names) =>
+    Array.isArray(names) &&
+    names.length === wanted.size &&
+    new Set(names).size === wanted.size &&
+    names.every((name) => wanted.has(name));
+  return (
+    wanted.size > 0 &&
+    wanted.size === requested.length &&
+    matches(capture.selection) &&
+    matches(capture.screens.map(({ name }) => name))
+  );
+}
+
+function incompleteCapture(capture, requested, known) {
+  if (requested)
+    return exactSelection(capture, requested) &&
+      requested.every((name) => Object.hasOwn(known, name)) &&
+      Number.isInteger(capture.expected) &&
+      capture.expected >= requested.length
+      ? null
+      : 'the capture does not match the requested Gallery screens';
+  return incompleteFullCapture(capture);
+}
+
+function incompleteFullCapture(capture) {
   if (capture.selection !== null)
-    return `the capture is a targeted run (selection: ${JSON.stringify(capture.selection)})`;
+    return 'the capture is a targeted run without a workflow selection';
   if (
     !Number.isInteger(capture.expected) ||
     capture.expected < 1 ||
-    capture.screens.length !== capture.expected
+    capture.screens.length !== capture.expected ||
+    new Set(capture.screens.map(({ name }) => name)).size !== capture.expected
   )
     return `the capture recorded ${capture.screens.length} of ${JSON.stringify(capture.expected)} expected screens`;
   return null;
@@ -317,13 +353,21 @@ function describeIntroduced(failure, baseFailures) {
 
 function runPlan(options) {
   const capture = readCapture(options.gallery);
-  const verdict = judge(capture, readAllowlist(options.allowlist));
+  const verdict = judge(
+    capture,
+    readAllowlist(options.allowlist),
+    options.screens,
+  );
   const root = resolve(dirname(options.gallery));
   const failures = verdict.failures.map((failure) => failureKey(failure, root));
   const map = JSON.parse(
     readFileSync(join(options['base-root'], SCREEN_MAP), 'utf8'),
   );
-  const incomplete = incompleteCapture(capture);
+  const incomplete = incompleteCapture(
+    capture,
+    options.screens,
+    map?.screens ?? {},
+  );
   const plan = incomplete
     ? { reason: incomplete }
     : planAttribution(failures, Object.keys(map?.screens ?? {}), options.max);
@@ -351,10 +395,7 @@ function runCompare(options) {
   const base = readCapture(join(options['base-root'], 'gallery'));
   // The base capture must be exactly the requested subset: a full or
   // different capture is not evidence about these screens.
-  const selection = Array.isArray(base.selection)
-    ? [...base.selection].sort()
-    : null;
-  if (JSON.stringify(selection) !== JSON.stringify([...plan.screens].sort()))
+  if (!exactSelection(base, plan.screens))
     throw new Error(
       `the base capture's selection ${JSON.stringify(base.selection)} is not the requested ${plan.screens.join(',')}`,
     );

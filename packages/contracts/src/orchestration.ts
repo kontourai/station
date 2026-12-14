@@ -22,6 +22,7 @@ import type {
   ProviderSessionStartInput,
   SessionControlMode,
 } from './provider.js';
+import type { SessionFailureClassification } from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
 import type {
@@ -1540,6 +1541,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
   blockedReason?: string;
+  /**
+   * The engine's classification of the `runtime.error` that supplied
+   * `blockedReason`, when it carried one. Absent for unclassified errors,
+   * exits and older records.
+   */
+  terminalFailure?: SessionFailureClassification;
   /**
    * Compact attribution for the current failed/stopped outcome. This is
    * absent for clean completion and for terminal sessions with no known cause.
