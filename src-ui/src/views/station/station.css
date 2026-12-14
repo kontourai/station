@@ -135,6 +135,7 @@
 }
 
 .station-devices__table th {
+  white-space: nowrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: var(--st-w-medium);
@@ -162,9 +163,12 @@
 
 .station-device-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--k-space-2);
   justify-content: flex-end;
+}
+
+.station-device-card .station-device-actions {
+  flex-wrap: wrap;
 }
 
 .station-device-actions .button {
