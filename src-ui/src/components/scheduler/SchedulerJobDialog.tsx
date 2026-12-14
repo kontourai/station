@@ -13,6 +13,25 @@ import { useNewChatSetupReturn } from '../modals/useNewChatSetupReturn';
 import { JobFormModal } from './JobFormModal';
 
 const SETUP_PATHS = ['/agents', '/customize'];
+
+function useAutomationProject(request: SchedulerJobDialogRequest) {
+  const { projects } = useProjects();
+  const preview = useSurfaceVisibilityFlags();
+  const projectId =
+    request.job?.projectId ?? request.prefill?.proposal?.record.job.projectId;
+  const project = projectId
+    ? {
+        id: projectId,
+        name:
+          projects.find(({ id }) => id === projectId)?.name ?? 'its project',
+      }
+    : undefined;
+  const projectProposalOff = Boolean(
+    request.prefill?.proposal && projectId && !preview.has('project-schedules'),
+  );
+  return { project, projectProposalOff };
+}
+
 export default function SchedulerJobDialog({
   request,
 }: {
@@ -49,20 +68,7 @@ export default function SchedulerJobDialog({
     readyToResume: ready && !checkingSetup && !agents.isError,
     allowedPaths: SETUP_PATHS,
   });
-  const { projects } = useProjects();
-  const preview = useSurfaceVisibilityFlags();
-  const projectId =
-    request.job?.projectId ?? request.prefill?.proposal?.record.job.projectId;
-  const project = projectId
-    ? {
-        id: projectId,
-        name:
-          projects.find(({ id }) => id === projectId)?.name ?? 'its project',
-      }
-    : undefined;
-  const projectProposalOff = Boolean(
-    request.prefill?.proposal && projectId && !preview.has('project-schedules'),
-  );
+  const { project, projectProposalOff } = useAutomationProject(request);
   return (
     <JobFormModal
       job={request.job}

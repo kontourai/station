@@ -64,13 +64,17 @@ export function PageRow({
   const rich = Boolean(icon || tag || linked);
   const classes = [
     'page-row',
-    linked ? 'page-row--linked' : '',
-    onSelect && control ? 'page-row--separate-action' : '',
-    className ?? '',
+    linked && 'page-row--linked',
+    onSelect && control && 'page-row--separate-action',
+    className,
   ]
     .filter(Boolean)
     .join(' ');
   const chevron = linked && !control;
+  const statusElement = status && (
+    <div className="page-row__status">{status}</div>
+  );
+  const asideStatus = statusPlacement === 'aside' && statusElement;
   return (
     <div
       id={id}
@@ -107,23 +111,16 @@ export function PageRow({
             )}
             {tag}
           </div>
-          {statusPlacement === 'label' && status && (
-            <div className="page-row__status">{status}</div>
-          )}
+          {statusPlacement === 'label' && statusElement}
         </div>
         {description && (
           <div className="page-row__description">{description}</div>
         )}
         {children}
       </div>
-      {((statusPlacement === 'aside' && status) ||
-        control ||
-        outcome ||
-        chevron) && (
+      {(asideStatus || control || outcome || chevron) && (
         <div className="page-row__aside">
-          {statusPlacement === 'aside' && status && (
-            <div className="page-row__status">{status}</div>
-          )}
+          {asideStatus}
           {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
