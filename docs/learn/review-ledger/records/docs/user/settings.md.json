@@ -188,13 +188,11 @@
 
     "docs/user/html-replies.md",
 
-    "src-ui/src/components/build-guide/guide-requests.ts",
+    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
 
-    "src-ui/src/components/build-guide/TaskGuideActions.tsx",
+    "src-ui/src/components/task-references/TaskReferences.tsx",
 
-    "src-ui/src/components/build-guide/TaskBuildGuide.tsx",
-
-    "src-ui/src/components/build-guide/__tests__/TaskBuildGuide.test.tsx"
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"
   ],
 
   "checks": [
