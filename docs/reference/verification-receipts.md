@@ -294,10 +294,12 @@ consumer re-applies it. A value neither condition can reach is refused rather
 than recorded.
 
 Verification uses the [shared credential field rules](../../packages/shared/src/redaction.ts)
-for structured data and log assignments. It masks quoted values containing
-spaces, connection credentials and capability query parameters. An unfinished
-quoted assignment loses the rest of that line. Unknown credential formats can
-still appear in receipts. The #1835 regression cases cover nested and encoded
+for structured data and log assignments. It masks quoted values, shell-escaped
+spaces in assignments, connection credentials and capability query parameters.
+In embedded JSON, a credential field containing an object or array loses the
+whole value. If the capture ends before the container closes, masking extends
+to the end of the capture. An unfinished quoted assignment loses the rest of
+that line. Unknown credential formats can still appear in receipts. The #1835 regression cases cover nested and encoded
 objects at different offsets. Persistence tests check the redacted bytes,
 truncation metadata and digest on disk.
 
