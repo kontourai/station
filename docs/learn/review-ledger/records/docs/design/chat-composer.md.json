@@ -418,7 +418,9 @@
 
     "src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx",
 
-    "src-ui/src/__tests__/MessageBubble.basisChip.test.tsx"
+    "src-ui/src/__tests__/MessageBubble.basisChip.test.tsx",
+
+    "src-ui/src/components/conversation/ChatAutopilot.tsx"
   ],
 
   "checks": [
