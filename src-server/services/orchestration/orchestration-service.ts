@@ -6332,7 +6332,11 @@ export class OrchestrationService {
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return this.buildSessionReadModel(authority, options, sample);
+      return await this.withListedSessions(
+        (sessions) =>
+          this.buildSessionReadModel(authority, options, sample, sessions),
+        options.signal,
+      );
     } finally {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
@@ -6367,11 +6371,8 @@ export class OrchestrationService {
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     },
+    persistedSessions: ProviderSession[],
   ): OrchestrationSessionSummary[] {
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
     this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -6556,10 +6557,15 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
+    return this.withListedSessions((sessions) =>
+      this.buildAgentRuns(authority, sessions),
+    );
+  }
+
+  private buildAgentRuns(
+    authority: SessionReadScope,
+    persistedSessions: ProviderSession[],
+  ): AgentRunSummary[] {
     this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -21540,10 +21546,27 @@ export class OrchestrationService {
     return metadata ? stripReservedOrchestrationMetadata(metadata) : undefined;
   }
 
-  private evictCollidingAttachedAliases(): ProviderSession[] | undefined {
+  private async withListedSessions<T>(
+    build: (sessions: ProviderSession[]) => T,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const store = this.options.eventStore;
+    if (!store) return build([]);
+    // Deleting an alias can change other rows via a commit observer. Read the
+    // resulting inventory again before composing any response.
+    const result = await store.withSessionInventory((sessions) => {
+      const current = this.evictCollidingAttachedAliases(sessions);
+      return current ? { value: build(current) } : undefined;
+    }, signal);
+    return result ? result.value : store.withSessionInventory(build, signal);
+  }
+
+  private evictCollidingAttachedAliases(
+    inventory?: ProviderSession[],
+  ): ProviderSession[] | undefined {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
-    const persisted = eventStore.readSessions();
+    const persisted = inventory ?? eventStore.readSessions();
     const ownedIdentities = new Map<
       string,
       NonNullable<ReturnType<typeof providerNativeSessionIdentity>>[]

@@ -447,6 +447,11 @@ import type {
   RecoveryLedgerCoordinator,
 } from './recovery-ledger-binding.js';
 import {
+  inventoryRevision,
+  SESSION_INVENTORY_SQL,
+} from './session-inventory.js';
+import { SessionInventoryReader } from './session-inventory-reader.js';
+import {
   activeTurnIdForEvents,
   projectSessionLifecycle,
 } from './session-lifecycle-service.js';
@@ -15320,16 +15325,34 @@ export class EventStore {
     }
   }
 
-  readSessions(): ProviderSession[] {
-    const rows = this.db
-      .prepare(
-        `SELECT thread_id, provider, status, model, cwd, resume_cursor, control_mode, attached_source, continuation_source_thread_id, adoption_idempotency_key, persist_session, ephemeral, tenant_execution_context, created_at, updated_at
-         FROM provider_session_state
-         ORDER BY created_at ASC`,
-      )
-      .all();
+  private sessionInventory?: SessionInventoryReader;
 
-    return rows.map(mapPersistedSessionRow);
+  readSessions(): ProviderSession[] {
+    return this.db
+      .prepare(SESSION_INVENTORY_SQL)
+      .all()
+      .map(mapPersistedSessionRow);
+  }
+
+  /** Validate the reader snapshot on the owning connection immediately before
+   * applying live authorization. A separate await here could reopen the race. */
+  async withSessionInventory<T>(
+    consume: (sessions: ProviderSession[]) => T,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    signal?.throwIfAborted();
+    if (this.isClosed) throw new Error('Session inventory reader closed');
+    if (this.databasePath === ':memory:') return consume(this.readSessions());
+    this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
+    const deadline = performance.now() + 10_000;
+    do {
+      const snapshot = await this.sessionInventory.read(signal);
+      signal?.throwIfAborted();
+      if (this.isClosed) throw new Error('Session inventory reader closed');
+      if (snapshot.revision === inventoryRevision(this.db))
+        return consume(snapshot.rows.map(mapPersistedSessionRow));
+    } while (performance.now() < deadline);
+    throw new Error('Session inventory changed throughout the read');
   }
 
   /**
@@ -20747,6 +20770,7 @@ export class EventStore {
   }
 
   close(): OperationalEventSubscriptionCloseOutcome {
+    void this.sessionInventory?.close();
     this.messageSearchBackfillClosed = true;
     for (const listener of this.closingListeners) listener();
     this.closingListeners.clear();

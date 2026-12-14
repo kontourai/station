@@ -1,0 +1,37 @@
+import { DatabaseSync } from 'node:sqlite';
+import { parentPort, workerData } from 'node:worker_threads';
+import {
+  corruptionMarkerFromError,
+  recordCorruptionObserved,
+} from '@kontourai/station-shared/sqlite-corruption-marker';
+import { watchForSqliteCorruption } from '@kontourai/station-shared/sqlite-corruption-watch';
+import {
+  type InventorySnapshot,
+  inventoryRevision,
+  SESSION_INVENTORY_SQL,
+} from './session-inventory.js';
+
+const path: string = workerData.databasePath;
+const port = parentPort;
+if (!port) throw new Error('Session inventory requires a worker port');
+
+port.on('message', () => {
+  // Release the read snapshot before IPC. An idle worker must never keep
+  // SQLite files open across restore, shutdown or a WAL checkpoint.
+  const db = watchForSqliteCorruption(
+    new DatabaseSync(path, { readOnly: true, timeout: 1000 }),
+    {
+      onCorruptionObserved: (error) =>
+        recordCorruptionObserved(corruptionMarkerFromError(path, error)),
+    },
+  );
+  let snapshot: InventorySnapshot;
+  try {
+    db.exec('BEGIN');
+    const revision = inventoryRevision(db);
+    snapshot = { revision, rows: db.prepare(SESSION_INVENTORY_SQL).all() };
+  } finally {
+    db.close();
+  }
+  port.postMessage(snapshot);
+});

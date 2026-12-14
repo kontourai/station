@@ -22976,7 +22976,7 @@ describe('OrchestrationService', () => {
       updatedAt: '2026-07-22T00:00:01.000Z',
     });
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
     vi.spyOn(eventStore, 'deleteThread').mockImplementationOnce(() => {
       throw new Error('fixture deletion failed');
     });
@@ -23035,7 +23035,7 @@ describe('OrchestrationService', () => {
     service.initialize();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
     expect(
       (await service.listSessionReadModel()).map((item) => item.threadId),
     ).toContain(aliasThreadId);
