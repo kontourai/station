@@ -16,6 +16,7 @@ import {
   mirrorCommand,
   roomTransfer,
 } from '../../services/projects/project-room-continuity.js';
+import { copyCommand } from '../../services/projects/project-room-copy.js';
 import { unavailable } from '../../services/projects/project-room-mirror-journal.js';
 import { witnessCommand } from '../../services/projects/project-room-mirror-witness.js';
 import { assertPrivateDirectory } from '../../utils/private-sqlite.js';
@@ -47,6 +48,7 @@ const declaration = z
   .object({
     transfer: roomTransfer,
     slug: z.string().min(1).max(256),
+    manualMove: z.literal(true).optional(),
     setupPeerFingerprint: secret.optional(),
     targetSlug: z.string().min(1).max(256).optional(),
     deviceId: z.string().min(1).max(256),
@@ -122,6 +124,29 @@ export function createMirrorTransport(
       ? JSON.stringify(['station-room/witnessed/v1', witness])
       : 'station-room/v1',
     command: mirrorCommand,
+    limit: 2 * 1024 * 1024 + 16384,
+    peers,
+    fetcher,
+  });
+}
+
+// A separate MAC domain prevents an automatic mirror from accepting
+// background snapshots or a copy from interpreting a heartbeat as authority.
+export function createCopyTransport(
+  config: Deployment,
+  peers: Pick<PeerCredentialStore, 'get'>,
+  fetcher: typeof fetch,
+) {
+  const { transfer, deviceId, secret, targetOrigin } = config;
+  if (!config.manualMove || config.witness) unavailable();
+  return createChannel({
+    transfer,
+    deviceId,
+    secret,
+    targetOrigin,
+    stationId: transfer.targetStationId,
+    domain: 'station-room/manual-move/v1',
+    command: copyCommand,
     limit: 2 * 1024 * 1024 + 16384,
     peers,
     fetcher,

@@ -633,7 +633,7 @@ export function ConversationStationHandoff({
               ) : review.isError || !review.data ? (
                 <ErrorState
                   variant="compact"
-                  title="No shareable patch"
+                  title="Couldn’t share this patch"
                   description="Check that both snapshots exist and the patch is small and free of credentials."
                   action={
                     <Button onClick={() => void review.refetch()}>Retry</Button>

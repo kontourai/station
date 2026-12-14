@@ -48,10 +48,11 @@ export function createProjectRoomContinuity(deps: {
   preview: FeaturePreviewSelector;
   now?: () => number;
   fetcher?: typeof fetch;
-  beforePrepare?: (current: () => void) => Promise<void>;
 }) {
   const { home, path, security, rooms, preview, now = Date.now } = deps;
   const config = readMirrorDeployment(home, path);
+  // A passive copy must never enter the automatic promotion protocol.
+  if ('slug' in config && config.manualMove) unavailable();
   const { transfer } = config;
   const stationId = security.devicePairing.environmentId();
   let closed = false;
@@ -139,7 +140,6 @@ export function createProjectRoomContinuity(deps: {
       receive,
       status,
       follow: undefined,
-      progress: undefined,
       async tick() {},
       async write<T>(_scope: Scope, _check: () => void, operation: () => T) {
         return operation();
@@ -269,12 +269,6 @@ export function createProjectRoomContinuity(deps: {
     running = true;
     try {
       await admitted(async (scope) => {
-        if (sender && deps.beforePrepare && !journal.read()) {
-          rooms.exportReplica(scope, transfer, current);
-          await deps.beforePrepare(current);
-          current();
-          journal.requireState(undefined);
-        }
         if (sender) await sender.tick(scope, current);
         else await standby?.tick(scope, current);
       });
@@ -320,14 +314,6 @@ export function createProjectRoomContinuity(deps: {
   return {
     receive,
     status,
-    progress() {
-      const state = journal.read();
-      return {
-        phase: state?.phase,
-        version: state?.version ?? 0,
-        failed: lastAttemptFailed,
-      };
-    },
     follow(scope: Scope) {
       if (
         !enabled() ||
@@ -375,12 +361,10 @@ export function createProjectRoomContinuity(deps: {
   };
 }
 
-export function createProjectRoomContinuityRoutes(
-  mirror: Pick<
-    ReturnType<typeof createProjectRoomContinuity>,
-    'receive' | 'status'
-  >,
-) {
+export function createProjectRoomContinuityRoutes(mirror: {
+  receive: Handler;
+  status: Handler;
+}) {
   const app = new Hono();
   app.post(MIRROR_ENDPOINT, mirror.receive);
   app.get('/api/home-authority/project-rooms/status', mirror.status);

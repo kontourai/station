@@ -12,6 +12,9 @@ export const roomDigest = z.string().regex(/^[a-f0-9]{64}$/);
 const record = z
   .object({
     phase: z.enum([
+      'copying',
+      'moving',
+      'moved',
       'arming',
       'ready',
       'granted',

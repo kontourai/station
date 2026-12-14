@@ -81,6 +81,7 @@ const continuity = z.strictObject({
   targetSlug: id,
   version: seq,
   role: z.enum(['source', 'active']),
+  manualMove: z.literal(true).optional(),
 });
 const view = z.strictObject({
   scope,
@@ -765,7 +766,17 @@ const setup = z.union([
     expiresAt: deadline,
   }),
   z.strictObject({
-    phase: z.enum(['waiting', 'ready', 'active', 'interrupted']),
+    phase: z.enum([
+      'waiting',
+      'ready',
+      'active',
+      'interrupted',
+      'moving',
+      'moved',
+      'behind',
+    ]),
+    updatedAt: seq.nullable(),
+    moveTicket: uuid.optional(),
     role: z.enum(['source', 'standby']),
     name: id,
     version: seq,
@@ -776,7 +787,8 @@ export type RoomStandbySetupAction =
   | { kind: 'allow'; deviceId: string }
   | { kind: 'cancel' }
   | { kind: 'check'; peerId: string }
-  | { kind: 'start'; ticket: string };
+  | { kind: 'start'; ticket: string }
+  | { kind: 'move'; ticket: string };
 
 function setupUrl(scope: ApiRequestScope, slug: string, projectId: string) {
   return `${scope.apiBase}/api/home-authority/project-rooms/setup/${encodeURIComponent(parse(id, slug))}/${encodeURIComponent(parse(id, projectId))}`;

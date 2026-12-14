@@ -107,25 +107,31 @@ test('a source checks the selected peer and starts only on confirmation of its l
     { ...review, expiresAt },
     choose,
     { ...review, expiresAt, ticket: newerTicket },
-    { phase: 'waiting', role: 'source', name: 'Studio', version: 0 },
+    {
+      phase: 'waiting',
+      role: 'source',
+      name: 'Studio',
+      version: 0,
+      updatedAt: null,
+    },
   );
-  fireEvent.click(await button('Set up room standby'));
-  const check = await button('Check standby');
+  fireEvent.click(await button('Keep a copy'));
+  const check = await button('Check destination');
   expect(check.hasAttribute('disabled')).toBe(true);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Standby Station' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Destination' }), {
     target: { value: 'outbound' },
   });
   expect(requests).toEqual([[endpoint, 'read']]);
   fireEvent.click(check);
-  await screen.findByText(/both Stations online/);
+  await screen.findByText(/writing here when the destination is offline/);
   expect(screen.getByText('Studio')).toBeTruthy();
   expect(requests.at(-1)).toEqual([
     endpoint,
     { kind: 'check', peerId: 'outbound' },
   ]);
   fireEvent.click(await button('Back'));
-  fireEvent.click(await button('Check standby'));
-  fireEvent.click(await button('Start mirroring'));
+  fireEvent.click(await button('Check destination'));
+  fireEvent.click(await button('Start copying'));
   await screen.findByText('Connecting');
   expect(requests).toEqual([
     [endpoint, 'read'],
@@ -143,7 +149,7 @@ test('an unopened room grants and withdraws approval for the inbound device', as
     { phase: 'allowing', name: 'Laptop', expiresAt: Date.now() + 300000 },
     choose,
   );
-  fireEvent.click(await button('Use this room as standby'));
+  fireEvent.click(await button('Receive a copy'));
   fireEvent.change(screen.getByRole('combobox', { name: 'Source Station' }), {
     target: { value: 'inbound' },
   });
@@ -167,16 +173,22 @@ test('a failed start rechecks durable status without repeating the write', async
     choose,
     { ...review, expiresAt: Date.now() + 60000 },
     503,
-    { phase: 'ready', role: 'source', name: 'Studio', version: 3 },
+    {
+      phase: 'ready',
+      role: 'source',
+      name: 'Studio',
+      version: 3,
+      updatedAt: 1234,
+    },
   );
-  fireEvent.click(await button('Set up room standby'));
+  fireEvent.click(await button('Keep a copy'));
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'outbound' },
   });
-  fireEvent.click(await button('Check standby'));
-  fireEvent.click(await button('Start mirroring'));
+  fireEvent.click(await button('Check destination'));
+  fireEvent.click(await button('Start copying'));
   fireEvent.click(await button('Check status'));
-  await screen.findByText('Standby ready');
+  await screen.findByText('Copy ready');
   expect(requests.slice(2)).toEqual([
     [endpoint, { kind: 'start', ticket }],
     [endpoint, 'read'],
@@ -199,21 +211,26 @@ test('empty pairing options guide the operator and refresh without a write', asy
     { phase: 'choose', peers: [], devices: [] },
     choose,
   );
-  fireEvent.click(await button('Set up room standby'));
+  fireEvent.click(await button('Keep a copy'));
   fireEvent.click(await button('Pairing guide'));
   expect(open).toHaveBeenCalledWith(
     expect.stringContaining('home-transfer-controller.md#set-up-the-pair'),
   );
   fireEvent.click(await button('Refresh'));
-  await button('Check standby');
+  await button('Check destination');
   expect(requests).toEqual([
     [endpoint, 'read'],
     [endpoint, 'read'],
   ]);
 });
 
-test('an interrupted standby rediscovers the room after takeover and allows another read if it is still missing', async () => {
-  const standby = { role: 'standby', name: 'Laptop', version: 2 } as const;
+test('an interrupted standby rediscovers the room after a move and allows another read if it is still missing', async () => {
+  const standby = {
+    role: 'standby',
+    name: 'Laptop',
+    version: 2,
+    updatedAt: 1234,
+  } as const;
   const { requests, fetch } = openRoom(
     true,
     { ...standby, phase: 'interrupted' },
@@ -250,16 +267,46 @@ test.each([
         { status: 409 },
       ),
     );
-    fireEvent.click(await button('Set up room standby'));
+    fireEvent.click(await button('Keep a copy'));
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'outbound' },
     });
-    fireEvent.click(await button('Check standby'));
+    fireEvent.click(await button('Check destination'));
     const failure = await screen.findByRole('alert');
     expect(failure.textContent).toMatch(message);
     expect(failure.textContent).not.toMatch(/Allow this Station/);
-    expect(
-      screen.queryByRole('button', { name: 'Start mirroring' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start copying' })).toBeNull();
+  },
+);
+
+test.each(['ready', 'behind'] as const)(
+  'a %s copy stays local until a separate one-way move is confirmed',
+  async (phase) => {
+    const copy = {
+      role: 'source',
+      name: 'Studio',
+      version: 7,
+      updatedAt: Date.parse('2026-12-14T07:30:00Z'),
+    } as const;
+    const { requests } = openRoom(
+      false,
+      { ...copy, phase, moveTicket: ticket },
+      { ...copy, phase: 'moving' },
+    );
+    fireEvent.click(await button('Move room'));
+    await screen.findByText(/one-way/);
+    expect(screen.getByText(/Copy 7/)).toBeTruthy();
+    fireEvent.click(await button('Back'));
+    expect(requests).toEqual([[endpoint, 'read']]);
+    fireEvent.click(await button('Move room'));
+    fireEvent.click(await button('Confirm move'));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('Moving…'),
+    );
+    expect(requests).toEqual([
+      [endpoint, 'read'],
+      [endpoint, { kind: 'move', ticket }],
+    ]);
+    expect(screen.queryByRole('button', { name: 'Move room' })).toBeNull();
   },
 );

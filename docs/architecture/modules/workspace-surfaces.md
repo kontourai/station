@@ -535,8 +535,19 @@ An empty destination reserves one existing transfer grant for five minutes.
 The source checks the portable identity and current peer before accepting
 a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
 and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
-A lost installation reply resumes by operation ID. Manual witness enrollment
-continues through the existing file reader.
+A lost installation reply resumes by operation ID.
+
+The [copy worker](../../../src-server/runtime/routes/project-room-copy-runtime.ts)
+runs outside the source Project lock. Ordinary sends commit locally even if
+the destination is offline. The [copy protocol](../../../src-server/services/projects/project-room-copy.ts)
+reserves a version before sending a snapshot. Acknowledged versions can lag
+local messages. Moving requires a fresh acknowledgement and an atomic check
+that the source still matches the copy. A durable seal ends local writes
+before the activation request. Recovery retries that exact move. No timeout
+promotes a passive copy.
+
+**Operator-configured automatic failover** uses a separate authenticated
+protocol. An optional witness can be selected at enrollment.
 
 The target stages a validated snapshot before the source protects every
 channel. Once protected, the source requires a fresh grant per write.

@@ -1096,7 +1096,10 @@ or expands one. The protocol rechecks the remote Station identity over HTTPS
 (IP loopback is allowed for local tests) before transmitting the initial
 shared key to the approved receiver. Both hosts retain that key outside their
 Station homes. The approval expires after five minutes. Enrolled copies and
-writer fences survive a restart.
+writer fences survive a restart. Setup creates a passive copy. Only an explicit
+move after a fresh acknowledgement and a durable source seal allows activation.
+Separate message authentication domains isolate this protocol from automatic
+failover.
 
 The pairing UI offers two presets when creating an offer: **Read-only**
 (`orchestration:read` alone) and **Standard** (`orchestration:read

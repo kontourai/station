@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,7 +11,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../../../../packages/sdk/src/client/http';
 import { RoomFollow } from './RoomFollow';
-import { RoomStandbySetup } from './RoomStandbySetup';
+import { RoomStandbySetup, roomStandbySetupKey } from './RoomStandbySetup';
 
 const ui = vi.hoisted(() => ({
   switch: vi.fn(),
@@ -197,7 +198,7 @@ test.each(['missing', 'ambiguous'] as const)(
   },
 );
 
-test('starting a mirror replaces a pending pre-enrollment read and offers Follow without a reload', async () => {
+test('starting a copy replaces a pending pre-enrollment read and offers Follow without a reload', async () => {
   const success = (data: unknown) => Response.json({ success: true, data });
   let started = false;
   let pending: AbortSignal | null | undefined;
@@ -214,6 +215,7 @@ test('starting a mirror replaces a pending pre-enrollment read and offers Follow
       return success({
         phase: 'ready',
         role: 'source',
+        updatedAt: Date.now(),
         version: 4,
         name: 'Studio',
       });
@@ -222,7 +224,7 @@ test('starting a mirror replaces a pending pre-enrollment read and offers Follow
     if (started)
       return success({
         ...view,
-        continuity: { ...continuity, role: 'source' },
+        continuity: { ...continuity, role: 'source', manualMove: true },
       });
     pending = init?.signal;
     return new Promise<Response>((resolve) => {
@@ -242,12 +244,12 @@ test('starting a mirror replaces a pending pre-enrollment read and offers Follow
       <RoomFollow requestScope={source} view={view} lastSeq={5} busy={false} />
     </QueryClientProvider>,
   );
-  const start = await screen.findByRole('button', { name: 'Start mirroring' });
+  const start = await screen.findByRole('button', { name: 'Start copying' });
   await waitFor(() => expect(pending?.aborted).toBe(false));
   expect(screen.queryByRole('switch')).toBeNull();
   fireEvent.click(start);
   await screen.findByRole('switch', {
-    name: 'Follow takeover',
+    name: 'Follow move',
     checked: false,
   });
   expect(pending?.aborted).toBe(true);
@@ -287,6 +289,12 @@ test('a different saved sign-in cannot inherit a pending Follow or its destinati
 
 test.each([
   'promoted',
+  'moved',
+  'waiting for move',
+  'confirmed move',
+  'behind confirmed version',
+  'missing target project',
+  'move behind',
   'cancelled',
   'standby',
   'locked',
@@ -299,6 +307,13 @@ test.each([
 ] as const)(
   'only follows the authorized destination when idle — %s',
   async (scenario) => {
+    const manual =
+      scenario === 'moved' ||
+      scenario === 'confirmed move' ||
+      scenario === 'behind confirmed version' ||
+      scenario === 'waiting for move' ||
+      scenario === 'missing target project' ||
+      scenario === 'move behind';
     if (scenario === 'cancelled')
       ui.guard.mockImplementationOnce(
         (_commit: () => void, cancel: () => void) => cancel(),
@@ -320,11 +335,34 @@ test.each([
         },
       },
     });
+    const confirmed =
+      scenario === 'confirmed move' || scenario === 'behind confirmed version';
     const requests: string[] = [];
     vi.stubGlobal('fetch', async (input: string) => {
       const url = new URL(input);
       requests.push(url.href);
       const destination = url.origin === target.apiBase;
+      if (destination && confirmed && requests.length === 2)
+        return Response.json(
+          { error: { code: 'project_room_not_found' } },
+          { status: 404 },
+        );
+      if (
+        destination &&
+        (scenario === 'waiting for move' ||
+          scenario === 'missing target project')
+      )
+        return Response.json(
+          {
+            error: {
+              code:
+                scenario === 'waiting for move'
+                  ? 'project_room_not_found'
+                  : 'project_room_project_not_found',
+            },
+          },
+          { status: 404 },
+        );
       if (destination && scenario === 'locked')
         return Response.json(
           { error: { code: 'project_room_writer_unavailable' } },
@@ -349,6 +387,7 @@ test.each([
                   : {
                       ...continuity,
                       role: 'active',
+                      manualMove: manual || undefined,
                       version: scenario === 'stale copy' ? 3 : 5,
                       operationId:
                         scenario === 'different operation'
@@ -362,7 +401,11 @@ test.each([
                 roomId,
                 lastSeq: scenario === 'behind source probe' ? 6 : 5,
               },
-              continuity: { ...continuity, role: 'source' },
+              continuity: {
+                ...continuity,
+                role: 'source',
+                manualMove: manual || undefined,
+              },
             },
       });
     });
@@ -372,7 +415,9 @@ test.each([
         <RoomFollow
           requestScope={source}
           view={view}
-          lastSeq={scenario === 'behind stream' ? 6 : 5}
+          lastSeq={
+            scenario === 'behind stream' || scenario === 'move behind' ? 6 : 5
+          }
           busy={busy}
           channelId={roomId}
           threadId={roomId}
@@ -380,9 +425,14 @@ test.each([
       </QueryClientProvider>
     );
     const mounted = render(control(true));
-    fireEvent.click(
-      await screen.findByRole('switch', { name: 'Follow takeover' }),
+    const toggle = await screen.findByRole('switch', {
+      name: manual ? 'Follow move' : 'Follow takeover',
+      checked: false,
+    });
+    expect(screen.getByRole('status').textContent).toBe(
+      manual ? 'Staying here' : 'Standby',
     );
+    fireEvent.click(toggle);
     expect(screen.getByText('Paused while you edit')).toBeTruthy();
     expect(ui.resolve).not.toHaveBeenCalled();
     mounted.rerender(control(false));
@@ -391,7 +441,26 @@ test.each([
       `${source.apiBase}/api/projects/old-project/channels/${roomId}?continuity=1`,
       `${target.apiBase}/api/projects/new-project/channels/${roomId}?continuity=1`,
     ]);
-    if (scenario === 'promoted') {
+    if (confirmed) {
+      expect(screen.getByText('Waiting for move')).toBeTruthy();
+      expect(ui.switch).not.toHaveBeenCalled();
+      act(() => {
+        client.setQueryData(roomStandbySetupKey(source, 'a', 'old-project'), {
+          phase: 'moved',
+          role: 'source',
+          name: 'Studio',
+          updatedAt: Date.now(),
+          version: scenario === 'confirmed move' ? 5 : 6,
+        });
+      });
+      await waitFor(() => expect(ui.release).toHaveBeenCalledTimes(2));
+      expect(requests[2]).toBe(requests[1]);
+    }
+    if (
+      scenario === 'promoted' ||
+      scenario === 'moved' ||
+      scenario === 'confirmed move'
+    ) {
       expect(ui.switch).toHaveBeenCalledWith('second-device');
       expect(ui.navigate).toHaveBeenCalledWith('/projects/new-project', {
         section: 'room',
@@ -407,6 +476,10 @@ test.each([
         overtaken: 'Couldn’t switch',
         'stale copy': 'Copy behind',
         'behind stream': 'Copy behind',
+        'move behind': 'Copy behind',
+        'behind confirmed version': 'Copy behind',
+        'waiting for move': 'Waiting for move',
+        'missing target project': 'Can’t verify copy',
         'behind source probe': 'Copy behind',
         cancelled: 'Standby',
         standby: 'Waiting for takeover',

@@ -24,9 +24,10 @@ import {
   isHostedTenantExecutionRequired,
 } from '../bootstrap/runtime-tenant-context.js';
 import {
-  createProjectRoomContinuity,
+  type createProjectRoomContinuity,
   createProjectRoomContinuityRoutes,
 } from './project-room-continuity.js';
+import { createRoomCopyRuntime } from './project-room-copy-runtime.js';
 import {
   type Deployment,
   mirrorOrigin,
@@ -42,7 +43,7 @@ import {
   setupChannel,
 } from './project-room-setup-transport.js';
 
-type Mirror = ReturnType<typeof createProjectRoomContinuity>;
+type Mirror = ReturnType<typeof createRoomCopyRuntime>;
 type Dependencies = Omit<
   Parameters<typeof createProjectRoomContinuity>[0],
   'path' | 'peers'
@@ -56,6 +57,7 @@ const action = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cancel') }).strict(),
   z.object({ kind: z.literal('check'), peerId: id }).strict(),
   z.object({ kind: z.literal('start'), ticket: z.string().uuid() }).strict(),
+  z.object({ kind: z.literal('move'), ticket: z.string().uuid() }).strict(),
 ]);
 async function body(request: Request) {
   const read = await readBoundedRequestBody(request, 8192);
@@ -85,6 +87,9 @@ export function createRoomStandbySetup(deps: Dependencies) {
   let closed = false;
   let mirror: Mirror | undefined;
   let config: Deployment | undefined;
+  let moveReview:
+    | { ticket: string; generation: number; expiresAt: number }
+    | undefined;
   let permit:
     | {
         scope: Scope;
@@ -144,20 +149,14 @@ export function createRoomStandbySetup(deps: Dependencies) {
   }
   function open(path: string) {
     const stored = readMirrorDeployment(home, path);
-    if (!('slug' in stored) || stored.witness) unavailable();
-    const source = stored.transfer.sourceStationId === stationId;
-    const instance = createProjectRoomContinuity({
-      ...deps,
-      path,
-      beforePrepare: source
-        ? (current) =>
-            setupChannel(
-              peers,
-              fetcher,
-              stored.transfer.targetStationId,
-              stored.targetOrigin,
-            ).enroll(stored, current)
-        : undefined,
+    if (!('slug' in stored) || stored.witness || !stored.manualMove)
+      unavailable();
+    const instance = createRoomCopyRuntime(deps, stored, {
+      enabled,
+      operator,
+      personal,
+      generation: deps.generation,
+      currentDevice: () => devices().some((d) => d.id === stored.deviceId),
     });
     config = stored;
     mirror = instance;
@@ -190,18 +189,28 @@ export function createRoomStandbySetup(deps: Dependencies) {
     assertSafeLayoutPathSegment('project slug', slug);
     const revision = deps.storage.projectRevision(slug);
     if (!revision.withCurrentRead) unavailable();
-    return revision.withCurrentRead(async (project) => {
+    const result = await revision.withCurrentRead(async (project) => {
       if (project.id !== projectId) unavailable();
       const portableProjectId = parseProjectPortableIdentity(
         deps.manifests.readRecord(slug),
       ).id;
-      return run({
-        localProjectId: project.id,
-        localProjectSlug: slug,
-        stationId,
-        portableProjectId,
-      });
+      try {
+        const value = await run({
+          localProjectId: project.id,
+          localProjectSlug: slug,
+          stationId,
+          portableProjectId,
+        });
+        return { ok: true as const, value };
+      } catch (error) {
+        // Preserve actionable room refusals across the storage boundary.
+        if (error instanceof ProjectRoomRefusal)
+          return { ok: false as const, error };
+        throw error;
+      }
     });
+    if (!result.ok) throw result.error;
+    return result.value;
   }
   function currentPermit() {
     if (
@@ -225,23 +234,37 @@ export function createRoomStandbySetup(deps: Dependencies) {
             : config.transfer.targetLocalProjectId)
       )
         return null;
-      const status = mirror.progress?.();
+      const status = mirror.progress();
       const peer = source ? peers.get(config.transfer.targetStationId) : null;
       const name = source
         ? peer?.label || config.targetOrigin
         : (devices().find((d) => d.id === config?.deviceId)?.name ??
           'Source Station');
+      const phase = status.failed
+        ? 'interrupted'
+        : status.phase === 'copying' || !status.phase
+          ? 'waiting'
+          : status.phase;
+      const canMove = source && (phase === 'ready' || phase === 'behind');
+      if (
+        canMove &&
+        (!moveReview ||
+          moveReview.generation !== deps.generation() ||
+          moveReview.expiresAt <= now())
+      ) {
+        moveReview = {
+          ticket: randomUUID(),
+          generation: deps.generation(),
+          expiresAt: now() + lifetime,
+        };
+      }
       return {
-        phase: status?.failed
-          ? 'interrupted'
-          : status?.phase === 'active'
-            ? 'active'
-            : status?.phase === 'ready'
-              ? 'ready'
-              : 'waiting',
+        phase,
         role: source ? 'source' : 'standby',
         name,
-        version: status?.version ?? 0,
+        version: status.version,
+        updatedAt: status.updatedAt,
+        ...(canMove ? { moveTicket: moveReview?.ticket } : {}),
       };
     }
     const approval = currentPermit();
@@ -279,66 +302,89 @@ export function createRoomStandbySetup(deps: Dependencies) {
     try {
       const input =
         req.method === 'GET' ? undefined : action.parse(await body(req));
-      const response = await within(
-        c.req.param('slug')!,
-        c.req.param('projectId')!,
-        async (scope) => {
+      const slug = c.req.param('slug')!,
+        projectId = c.req.param('projectId')!;
+      // Release the Project lock before checking a remote copy. Any new
+      // message invalidates the digest checked inside the seal transaction.
+      if (input?.kind === 'move') {
+        const scope = await within(slug, projectId, async (value) => value);
+        const approved = moveReview;
+        const active = mirror;
+        const check = () => {
           current();
-          if (!input || mirror) return { data: view(scope) };
-          const pending = currentPermit();
-          if (input.kind === 'cancel') {
-            if (pending && same(pending.scope, scope)) permit = undefined;
-            return { data: view(scope) };
-          }
-          if (pending) unavailable();
-          if (input.kind === 'allow') {
+          if (
+            !approved ||
+            !active ||
+            active !== mirror ||
+            moveReview !== approved ||
+            input.ticket !== approved.ticket ||
+            approved.generation !== generation ||
+            approved.expiresAt <= now() ||
+            !config ||
+            config.transfer.sourceStationId !== scope.stationId ||
+            config.slug !== scope.localProjectSlug ||
+            config.transfer.sourceLocalProjectId !== scope.localProjectId ||
+            config.transfer.portableProjectId !== scope.portableProjectId
+          )
+            unavailable();
+        };
+        check();
+        if (!active) unavailable();
+        try {
+          await active.move(check);
+        } finally {
+          if (approved === moveReview) moveReview = undefined;
+        }
+        current();
+        return c.json({ success: true, data: view(scope) });
+      }
+      if (input?.kind === 'check' || input?.kind === 'start') {
+        const scope = await within(slug, projectId, async (value) => value);
+        current();
+        if (mirror || currentPermit()) unavailable();
+        if (input.kind === 'check') {
+          const peer = peers.get(input.peerId);
+          if (!peer || input.peerId === stationId) unavailable();
+          const channel = setupChannel(
+            peers,
+            fetcher,
+            input.peerId,
+            peer.apiBase,
+          );
+          const operationId = randomUUID();
+          const requestedAt = now();
+          const target = await channel.check(
+            scope.portableProjectId,
+            operationId,
+            current,
+          );
+          if (target.phase !== 'allowed' || mirror || currentPermit())
+            unavailable();
+          const transfer = {
+            operationId,
+            sourceStationId: stationId,
+            targetStationId: peer.environmentId,
+            sourceLocalProjectId: scope.localProjectId,
+            targetLocalProjectId: target.projectId,
+            portableProjectId: scope.portableProjectId,
+          };
+          const data = await within(slug, projectId, async (live) => {
+            current();
+            channel.requirePeer();
             if (
-              rooms.lookupRoom(scope) ||
-              !devices().some((d) => d.id === input.deviceId)
+              !same(live, scope) ||
+              mirror ||
+              currentPermit() ||
+              requestedAt + target.remainingMs <= now()
             )
               unavailable();
-            review = undefined;
-            permit = {
-              scope,
-              deviceId: input.deviceId,
-              token: randomUUID(),
-              expiresAt: now() + lifetime,
-              generation,
-            };
-            return { data: view(scope) };
-          }
-          if (input.kind === 'check') {
-            const peer = peers.get(input.peerId);
-            if (!peer || input.peerId === stationId) unavailable();
-            const channel = setupChannel(
-              peers,
-              fetcher,
-              input.peerId,
-              peer.apiBase,
-            );
-            const operationId = randomUUID();
-            const requestedAt = now();
-            const target = await channel.check(
-              scope.portableProjectId,
-              operationId,
-              current,
-            );
-            if (target.phase !== 'allowed' || mirror || currentPermit())
-              unavailable();
-            const transfer = {
-              operationId,
-              sourceStationId: stationId,
-              targetStationId: peer.environmentId,
-              sourceLocalProjectId: scope.localProjectId,
-              targetLocalProjectId: target.projectId,
-              portableProjectId: scope.portableProjectId,
-            };
             rooms.exportReplica(scope, transfer, current);
             review = {
               scope,
               config: {
                 slug: scope.localProjectSlug,
                 targetSlug: target.slug,
+                manualMove: true,
                 setupPeerFingerprint: channel.fingerprint,
                 transfer,
                 targetOrigin: peer.apiBase,
@@ -354,53 +400,84 @@ export function createRoomStandbySetup(deps: Dependencies) {
               generation,
             };
             return {
-              data: {
-                phase: 'review',
-                name: peer.label || peer.apiBase,
-                ticket: review.ticket,
-                expiresAt: review.expiresAt,
-              },
+              phase: 'review',
+              name: peer.label || peer.apiBase,
+              ticket: review.ticket,
+              expiresAt: review.expiresAt,
             };
-          }
-          const selected = review;
+          });
+          current();
+          return c.json({ success: true, data });
+        }
+        const selected = review;
+        if (
+          !selected ||
+          input.ticket !== selected.ticket ||
+          !same(scope, selected.scope)
+        )
+          unavailable();
+        const check = () => {
+          current();
           if (
-            !selected ||
-            input.ticket !== selected.ticket ||
-            !same(scope, selected.scope)
+            review !== selected ||
+            mirror ||
+            permit ||
+            generation !== selected.generation ||
+            selected.expiresAt <= now()
           )
             unavailable();
-          const check = () => {
-            current();
-            if (
-              review !== selected ||
-              mirror ||
-              permit ||
-              generation !== selected.generation ||
-              selected.expiresAt <= now()
-            )
-              unavailable();
-            selected.channel.requirePeer();
-          };
+          selected.channel.requirePeer();
+        };
+        check();
+        const next = selected.config;
+        const target = await selected.channel.check(
+          scope.portableProjectId,
+          next.transfer.operationId,
+          check,
+        );
+        if (
+          target.phase !== 'allowed' ||
+          target.permit !== selected.permit ||
+          target.deviceId !== next.deviceId ||
+          target.projectId !== next.transfer.targetLocalProjectId ||
+          target.slug !== next.targetSlug
+        )
+          unavailable();
+        const data = await within(slug, projectId, async (live) => {
           check();
-          const next = selected.config;
-          const target = await selected.channel.check(
-            scope.portableProjectId,
-            next.transfer.operationId,
-            check,
-          );
-          if (
-            target.phase !== 'allowed' ||
-            target.permit !== selected.permit ||
-            target.deviceId !== next.deviceId ||
-            target.projectId !== next.transfer.targetLocalProjectId ||
-            target.slug !== next.targetSlug
-          )
-            unavailable();
+          if (!same(live, scope)) unavailable();
           rooms.exportReplica(scope, next.transfer, check);
           install(next, check);
+          return view(scope);
+        });
+        current();
+        return c.json({ success: true, data });
+      }
+      const response = await within(slug, projectId, async (scope) => {
+        current();
+        if (!input || mirror) return { data: view(scope) };
+        const pending = currentPermit();
+        if (input.kind === 'cancel') {
+          if (pending && same(pending.scope, scope)) permit = undefined;
           return { data: view(scope) };
-        },
-      );
+        }
+        if (pending || input.kind !== 'allow') unavailable();
+
+        if (
+          rooms.lookupRoom(scope) ||
+          !devices().some((d) => d.id === input.deviceId)
+        )
+          unavailable();
+        review = undefined;
+        permit = {
+          scope,
+          deviceId: input.deviceId,
+          token: randomUUID(),
+          expiresAt: now() + lifetime,
+          generation,
+        };
+        return { data: view(scope) };
+      });
       current();
       if (!response.data) return c.body(null, 404);
       return c.json({ success: true, data: response.data });
@@ -517,6 +594,7 @@ export function createRoomStandbySetup(deps: Dependencies) {
             {
               slug: scope.localProjectSlug,
               transfer,
+              manualMove: true,
               secret: input.secret,
               targetOrigin: input.targetOrigin,
               deviceId: device.id,
@@ -560,15 +638,18 @@ export function createRoomStandbySetup(deps: Dependencies) {
       (pending && same(pending.scope, scope)) ||
       (config?.transfer.targetStationId === stationId &&
         config.transfer.targetLocalProjectId === scope.localProjectId &&
-        mirror?.progress?.().phase !== 'active')
+        mirror?.progress().phase !== 'active')
     )
       throw new ProjectRoomRefusal('writer_unavailable');
-    return mirror ? mirror.write(scope, current, operation) : operation();
+    // Never contact a peer on a write. The store's durable seal rejects
+    // stale writers even if this optional setup layer is absent on restart.
+    current();
+    return operation();
   }
   return {
     app,
     write,
-    follow: (scope: Scope) => mirror?.follow?.(scope),
+    follow: (scope: Scope) => mirror?.follow(scope),
     close() {
       closed = true;
       mirror?.close();

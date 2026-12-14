@@ -1737,7 +1737,15 @@ path using the local Project ID on that host.
 | Empty standby | `{"kind":"allow","deviceId":"…"}` | Reserve for the selected source for five minutes |
 | Empty standby | `{"kind":"cancel"}` | Release a pending approval |
 | Source | `{"kind":"check","peerId":"…"}` | Verify the partner and get an expiring review ticket |
-| Source | `{"kind":"start","ticket":"…"}` | Recheck the approved destination and start one-way mirroring |
+| Source | `{"kind":"start","ticket":"…"}` | Start background copying, leaving writes local |
+| Source | `{"kind":"move","ticket":"…"}` | Verify the latest copy, seal the source and open only the destination |
+
+Use the current `moveTicket` from a `ready` or `behind` source after explicit
+confirmation. The initial check ticket cannot authorize a move. `version` and
+`updatedAt` describe the last confirmed copy. An interrupted copy can be
+stale. After an uncertain move, read the state again. The source reports
+`moving` until activation is acknowledged and `moved` afterward. The destination
+reports `active` when writable. A passive copy cannot promote on timeout.
 
 For a 409, check `room_standby_files` (linked files), `room_standby_capacity`
 (snapshot over 1 MiB) or `room_standby_conflict` (check pending Agent requests).
@@ -1747,7 +1755,8 @@ The paired `standby` and `mirror` exchanges are private server protocols.
 
 `GET /api/home-authority/project-rooms/status` returns the operator's local
 `slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
-null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+null) and `lastAttemptFailed`. A background copy adds `manualMove: true`.
+The paired mirror POST is a private replication
 protocol. Clients continue using the normal room routes. An unconfirmed send
 can have committed on the source. Check status before retrying it and never
 repost it as a new message on another Station without checking history.

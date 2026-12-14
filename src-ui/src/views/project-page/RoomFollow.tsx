@@ -4,9 +4,17 @@ import {
   type ApiRequestScope,
   discoverProjectRoom,
   type ProjectRoomBrowserView,
+  type RoomStandbySetupView,
 } from '@kontourai/station-sdk/project-rooms';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button } from '../../components/Button';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Toggle } from '../../components/Toggle';
@@ -16,6 +24,7 @@ import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { projectPath } from './project-room-navigation';
+import { roomStandbySetupKey } from './RoomStandbySetup';
 import './RoomFollow.css';
 
 interface Props {
@@ -105,6 +114,7 @@ function EnrolledRoom(props: Props & { resolver: Resolver }) {
         requestScope.authorityKey,
         roomId,
         hint.operationId,
+        hint.manualMove,
         hint.targetStationId,
         hint.targetLocalProjectId,
         hint.targetSlug,
@@ -122,7 +132,7 @@ const badges = {
   off: { label: 'Standby', tone: 'neutral' },
   missing: { label: 'Sign-in needed', tone: 'caution' },
   ambiguous: { label: 'Multiple sign-ins', tone: 'caution' },
-  checking: { label: 'Checking…', tone: 'active' },
+  checking: { label: 'Verifying destination', tone: 'active' },
   waiting: { label: 'Waiting for takeover', tone: 'active' },
   paused: { label: 'Paused while you edit', tone: 'neutral' },
   disconnected: { label: 'Connection lost', tone: 'caution' },
@@ -132,7 +142,44 @@ const badges = {
   failed: { label: 'Couldn’t switch', tone: 'negative' },
 } as const;
 
+const moveBadges = {
+  ...badges,
+  off: { label: 'Staying here', tone: 'neutral' },
+  waiting: { label: 'Waiting for move', tone: 'active' },
+} as const;
+
+// Observe a completed move without starting another setup request. Its final
+// version triggers a fresh destination check and raises the minimum copy version.
+function useMovedVersion(
+  requestScope: ApiRequestScope,
+  scope: ProjectRoomBrowserView['scope'],
+) {
+  const cache = useQueryClient().getQueryCache();
+  const hash = hashKey(
+    roomStandbySetupKey(
+      requestScope,
+      scope.localProjectId,
+      scope.localProjectSlug,
+    ),
+  );
+  const subscribe = useCallback(
+    (notify: () => void) =>
+      cache.subscribe((event) => {
+        if (event.query.queryHash === hash) notify();
+      }),
+    [cache, hash],
+  );
+  const read = () => {
+    const data = cache.get<RoomStandbySetupView | null>(hash)?.state.data;
+    return data?.phase === 'moved' && data.role === 'source'
+      ? data.version
+      : undefined;
+  };
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 function FollowControl({
+  requestScope,
   view,
   channelId,
   threadId,
@@ -150,7 +197,11 @@ function FollowControl({
 }) {
   const { setActiveConnection, captureCredentialEvidence } = useConnections();
   const sourceName = useActiveStationName() || 'This Station';
-  const targetName = profile?.name || 'Standby';
+  const manual = hint.manualMove === true;
+  const movedVersion = useMovedVersion(requestScope, view.scope);
+  const finalVersion = manual ? movedVersion : undefined;
+  const targetName = profile?.name || (manual ? 'Destination' : 'Standby');
+  const followLabel = manual ? 'Follow move' : 'Follow takeover';
   const toggleId = useId();
   const { stationId, portableProjectId } = view.scope;
   const { roomId } = view;
@@ -215,7 +266,7 @@ function FollowControl({
             return;
           }
           if (!active) {
-            setPhase('waiting');
+            setPhase(finalVersion === undefined ? 'waiting' : 'unverified');
             return;
           }
           if (
@@ -230,7 +281,7 @@ function FollowControl({
             return;
           }
           if (
-            active.version < hint.version ||
+            active.version < Math.max(hint.version, finalVersion ?? 0) ||
             target.checkpoint.lastSeq < through
           ) {
             setPhase('behind');
@@ -267,13 +318,21 @@ function FollowControl({
           lease.release();
         }
       } catch (error) {
-        if (current())
-          setPhase(
-            error instanceof StationHttpError &&
-              error.code === 'project_room_writer_unavailable'
-              ? 'waiting'
-              : 'disconnected',
-          );
+        if (!current()) return;
+        // A background copy stays unopened until the source moves the room.
+        if (
+          error instanceof StationHttpError &&
+          (error.code === 'project_room_writer_unavailable' ||
+            (hint.manualMove &&
+              error.status === 404 &&
+              error.code === 'project_room_not_found'))
+        ) {
+          setPhase(finalVersion === undefined ? 'waiting' : 'unverified');
+        } else if (error instanceof StationHttpError && error.status === 404) {
+          setPhase('unverified');
+        } else {
+          setPhase('disconnected');
+        }
       } finally {
         if (claimedSwitch) switching.current = false;
         else if (current()) timer = setTimeout(check, 15000);
@@ -289,6 +348,7 @@ function FollowControl({
     follow,
     busy,
     hint,
+    finalVersion,
     profileId,
     resolver,
     stationId,
@@ -312,7 +372,10 @@ function FollowControl({
         ? 'paused'
         : phase;
   return (
-    <section className="room-follow" aria-label="Room takeover">
+    <section
+      className={manual ? 'room-follow room-follow--manual' : 'room-follow'}
+      aria-label={manual ? 'Room move' : 'Room takeover'}
+    >
       <StatusSummary
         compact
         title={
@@ -323,7 +386,7 @@ function FollowControl({
             <bdi title={targetName}>{targetName}</bdi>
           </span>
         }
-        badge={badges[status]}
+        badge={manual ? moveBadges[status] : badges[status]}
         action={
           <div className="room-follow__actions">
             {(!profile || status === 'disconnected') && (
@@ -347,11 +410,11 @@ function FollowControl({
             )}
             {profile && (
               <label htmlFor={toggleId} className="room-follow__switch">
-                Follow takeover
+                {followLabel}
                 <Toggle
                   id={toggleId}
                   checked={follow}
-                  label="Follow takeover"
+                  label={followLabel}
                   disabled={status === 'switching'}
                   onChange={(checked) => {
                     setPhase('checking');

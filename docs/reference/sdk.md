@@ -1015,6 +1015,9 @@ For [personal standby setup](../guides/home-transfer-controller.md#start-from-th
 or `null` when unavailable or refused. `changeRoomStandbySetup(scope, slug, projectId, action)`
 accepts `allow` or `cancel` on the standby and `check` or `start` on the source.
 Show the reviewed destination and obtain confirmation before using its ticket.
+Background copying leaves the current server writable while disconnected.
+Only an explicit `move` with a fresh `moveTicket` can transfer writes. A
+`manualMove: true` discovery hint identifies this mode.
 After an uncertain response read status again before offering another action.
 
 Pass `true` as the last argument to

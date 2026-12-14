@@ -23,6 +23,13 @@
   justify-self: start;
 }
 
+.room-standby__sync {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+}
+
 .room-standby__route {
   display: inline-flex;
   align-items: center;

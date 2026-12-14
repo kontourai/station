@@ -493,42 +493,98 @@ hosts or live Agent continuation.
 
 ## Mirror a Project room
 
-**Preview for a disposable personal Project.** Use this when two Stations
-should keep one discussion history and the standby should accept new messages
-if the source disappears. Enrollment is one-way. Choose the write policy **before** enrolling.
-Disabling the preview does not undo enrollment.
+For a phone and laptop, sign in to **one Station** from both. It owns the
+room, orders messages and keeps history. No second server is needed.
 
-| Setup | Needed to send a message | If the source fails |
-| --- | --- | --- |
-| Source and standby | Both Stations | A synchronized standby can take over after 90 seconds |
-| Add an independent witness | Source and witness | The standby also needs the witness and the latest confirmed copy |
+For a planned change of computer, use **Keep a copy** on a disposable personal
+Project with the **Station Fleet** preview. Sends complete on the current
+Station. The other Station can sleep. Only **Move room** changes where people
+write. The destination never opens the copy just because the source disappears.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant L as Laptop
+  participant S as Studio
+  C->>L: Send message
+  L-->>C: Saved locally
+  opt Studio is reachable
+    L->>S: Copy changed channels together
+    S-->>L: Copy verified
+  end
+  C->>L: Confirm move
+  L->>S: Check the latest copy
+  S-->>L: Exact version saved
+  L->>L: Stop writes if unchanged
+  L->>S: Open this version
+  S-->>C: Continue here
+```
 
 ### Start from the Project room
 
-Use **Station Fleet** on two personal POSIX Stations with the same portable
-Project. An operator must [pair the servers](#set-up-the-pair) first. A
-saved sign-in on your device alone cannot copy a discussion.
+[Pair the servers](#set-up-the-pair) first. A saved sign-in on your device
+alone cannot copy a discussion. Use the desktop connected to its own server
+on each computer or [the operator API](../reference/api.md).
 
-| Step | Studio · standby | Laptop · source |
-| --- | --- | --- |
-| 1 | In the empty Project, select **Use this room as standby** → **Laptop** → **Allow for 5 minutes**. Leave the room unopened. | |
-| 2 | | In the full room, select **Set up room standby** → **Studio** → **Check standby**. |
-| 3 | | Check the arrow points to Studio. Select **Start mirroring** to copy all channels. |
-| 4 | Wait for **Standby ready**. | Send a test message. Turn on **Follow takeover** to switch this device when Studio takes over. |
+| On Studio · destination | On Laptop · current home |
+| --- | --- |
+| **Receive a copy** → **Laptop** → **Allow for 5 minutes** | |
+| | **Keep a copy** → **Studio** → **Check destination** |
+| | Check the arrow points to Studio. Select **Start copying**. |
+| **Copy ready** | Send a message. Check the copy time after Studio reconnects. |
 
-Use the desktop connected to its own server for each approval, or use
-[the operator API](../reference/api.md). **Cancel approval** releases an
-empty room. If approval expires before setup finishes, allow the same source
-again. Once enrolled, both servers must be reachable for writes. A promoted
-standby stays the writer even if the old server returns.
+**Cancel approval** releases the empty room. If approval expires before the
+first copy starts, allow the same source again. Station checks for changes
+every ten seconds. Linked files, unfinished Agent requests or a snapshot over
+1 MiB can block the copy. Local messages still save. The version and time
+show the last confirmed copy, which may be behind.
+
+**Ready to switch?** Bring both Stations online. On Laptop choose **Move room**
+→ **Confirm move**. A failed final copy leaves Laptop writable. After Laptop
+seals its history, only Studio can accept new writes. If the reply goes missing,
+keep both Stations and their original storage intact. They retry the same
+move. Check for **Active here** on Studio before sending there. There is no
+automatic switch back. If Laptop is lost before the move, recover Laptop.
+A passive copy cannot replace a backup.
 
 The servers generate the key and install one private configuration per home.
 Keep the hidden sibling directory `.station-project-room-<hash>` beside each
 home on persistent local storage. The server user needs permission to create
-it. Never share or move it with a copied home. Use the manual path below if
-you need an independent witness. Choose one setup method before enrolling.
+it. Never share or move it with a copied home. Disabling the preview pauses
+copying and cannot undo a completed move.
 
-### How a write is confirmed
+### Set up the pair
+
+1. Use two personal POSIX Stations on the same build with distinct homes,
+   Station identities and local disks. Keep hosted tenancy, accounts and
+   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   This path uses no third controller or external authority database.
+2. Use the same portable Project on both Stations. Check the portable `id`
+   in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
+   and empty**. Check the source has no linked files or unsettled Agent
+   requests. All channels together must fit in a 1 MiB snapshot.
+3. On the target, issue a dedicated `home:transfer` pairing to the source.
+   Follow [Register outbound peers](#register-outbound-peers) on the source.
+   Use the target's environment ID and bare HTTPS origin. Plain HTTP is
+   limited to IP loopback for tests. The target's paired device ID identifies
+   this grant. Record both environment IDs from `/.well-known/station/v1`.
+   Use a test pair with no other outbound credential for that target, since
+   the peer store has one slot per Station.
+
+For two Stations, [continue in the Project room](#start-from-the-project-room).
+For automatic failover, choose the separate manual configuration below
+**before** enrolling. Never switch protocols on an enrolled pair.
+
+### Manual enrollment
+
+**Advanced automatic failover only.** Use this when the loss of a source
+must allow a new writer without a planned move. Each send then needs an
+independent vote to prevent two writers during a network partition.
+
+| Setup | Required for writes | If the source fails |
+| --- | --- | --- |
+| Automatic failover | Source and standby | A synchronized standby can take over after 90 seconds |
+| Independent witness | Source and witness | The standby needs the witness and the latest confirmed copy |
 
 ```mermaid
 sequenceDiagram
@@ -550,29 +606,6 @@ sequenceDiagram
     T->>T: Wait for original source to recover
   end
 ```
-
-### Set up the pair
-
-1. Use two personal POSIX Stations on the same build with distinct homes,
-   Station identities and local disks. Keep hosted tenancy, accounts and
-   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
-   This path uses no third controller or external authority database.
-2. Use the same portable Project on both Stations. Check the portable `id`
-   in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
-   and empty**. Check the source has no linked files or unsettled Agent
-   requests. All channels together must fit in a 1 MiB snapshot.
-3. On the target, issue a dedicated `home:transfer` pairing to the source.
-   Follow [Register outbound peers](#register-outbound-peers) on the source.
-   Use the target's environment ID and bare HTTPS origin. Plain HTTP is
-   limited to IP loopback for tests. The target's paired device ID identifies
-   this grant. Record both environment IDs from `/.well-known/station/v1`.
-   Use a test pair with no other outbound credential for that target, since
-   the peer store has one slot per Station.
-
-For two Stations, [continue in the Project room](#start-from-the-project-room).
-The following alternative uses operator-managed files.
-
-### Manual enrollment
 
 1. Record each local `id` from its `project.json`.
    Generate a fresh UUID and a random 32-byte key for this pair. Store the
@@ -674,10 +707,11 @@ Sessions and credentials stay local. Accounts and actors retain their original i
 Save a direct sign-in to the standby and enable **Paired Station chats** on
 the source. Setup records the destination slug. For manual enrollment with
 different slugs, set `targetSlug` in the source file. Open the full room and
-select **Follow takeover**. While that room stays open, Station checks the saved destination every 15 seconds. It
+select **Follow move** (**Follow takeover** for automatic failover). While
+that room stays open, Station checks the saved destination every 15 seconds. It
 keeps the channel and thread when the verified copy becomes active. It pauses
 while you edit or a send is pending. Drafts and pending sends stay on their
-original Station. Turn off **Follow takeover** to cancel.
+original Station. Turn off the switch to cancel.
 
 Use **Connect** to add the missing sign-in or **Manage stations** to resolve
 duplicate sign-ins. If the original Station is already offline when you open

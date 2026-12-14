@@ -23,7 +23,6 @@ import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
-import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openExternalLink } from '../../platform/openExternalLink';
@@ -41,9 +40,9 @@ function setupGuidance(error: unknown, action?: RoomStandbySetupAction) {
   if (error instanceof StationHttpError) {
     switch (error.code) {
       case 'room_standby_files':
-        return 'Mirroring is unavailable for rooms with linked files.';
+        return 'Rooms with linked files can’t be copied.';
       case 'room_standby_capacity':
-        return 'This room exceeds the 1 MiB limit for mirroring.';
+        return 'This room exceeds the 1 MiB limit for copies.';
       case 'room_standby_conflict':
         return 'Check for pending Agent requests before trying again.';
     }
@@ -52,17 +51,25 @@ function setupGuidance(error: unknown, action?: RoomStandbySetupAction) {
     return 'Allow this Station in the other Project room and check again.';
 }
 
-export function RoomStandbySetup(props: Props) {
-  const flags = useSurfaceVisibilityFlags();
-  if (!flags.has('station-fleet-dashboard')) return null;
-  const { requestScope, projectId, slug, empty } = props;
-  const key = [
+export function roomStandbySetupKey(
+  requestScope: ApiRequestScope,
+  projectId: string,
+  slug: string,
+) {
+  return [
+    'room-standby',
     requestScope.apiBase,
     requestScope.authorityKey,
     projectId,
     slug,
-    empty,
-  ];
+  ] as const;
+}
+
+export function RoomStandbySetup(props: Props) {
+  const flags = useSurfaceVisibilityFlags();
+  if (!flags.has('station-fleet-dashboard')) return null;
+  const { requestScope, projectId, slug, empty } = props;
+  const key = [...roomStandbySetupKey(requestScope, projectId, slug), empty];
   return <Setup key={JSON.stringify(key)} {...props} />;
 }
 
@@ -74,16 +81,11 @@ function Setup({
   onReservedChange,
 }: Props) {
   const client = useQueryClient();
-  const queryKey = [
-    'room-standby',
-    requestScope.apiBase,
-    requestScope.authorityKey,
-    projectId,
-    slug,
-  ];
+  const queryKey = roomStandbySetupKey(requestScope, projectId, slug);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState('');
   const field = useId();
+  const [move, setMove] = useState<string>();
   const change = useMutation({
     mutationFn: (action: RoomStandbySetupAction) =>
       changeRoomStandbySetup(requestScope, slug, projectId, action),
@@ -101,14 +103,16 @@ function Setup({
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
     refetchInterval: ({ state }) => {
-      if (change.isPending || change.isError) return false;
+      if (change.isPending || change.isError || move) return false;
       switch (state.data?.phase) {
         case 'allowing':
         case 'waiting':
         case 'interrupted':
+        case 'moving':
+        case 'behind':
           return 5000;
         case 'ready':
-          return 30000;
+          return 15000;
         default:
           return false;
       }
@@ -140,7 +144,12 @@ function Setup({
   const wasSettingUp = useRef(false);
   useEffect(() => {
     if (!view) return;
-    if (view.phase !== 'ready' && view.phase !== 'active') {
+    if (
+      view.phase !== 'ready' &&
+      view.phase !== 'behind' &&
+      view.phase !== 'active' &&
+      view.phase !== 'moved'
+    ) {
       wasSettingUp.current = true;
       return;
     }
@@ -160,6 +169,7 @@ function Setup({
   const pending = change.isPending;
   function apply(action: RoomStandbySetupAction) {
     change.mutate(action, {
+      onSettled: () => setMove(undefined),
       onSuccess: (next) => {
         client.setQueryData(queryKey, next);
         if (next?.phase === 'choose') setSelected('');
@@ -167,6 +177,7 @@ function Setup({
     });
   }
   function refresh() {
+    setMove(undefined);
     void setup.refetch().then(() => change.reset());
   }
   if (view === null) return null;
@@ -175,9 +186,11 @@ function Setup({
       <ErrorState
         variant="compact"
         title={
-          change.isError
-            ? 'Couldn’t confirm room setup'
-            : "Couldn't load room standby"
+          change.variables?.kind === 'move' && change.isError
+            ? 'Couldn’t confirm the move'
+            : change.isError
+              ? 'Couldn’t confirm room setup'
+              : "Couldn't load room copy"
         }
         description={setupGuidance(change.error, change.variables)}
         action={
@@ -187,13 +200,29 @@ function Setup({
         }
       />
     );
-  if (!view) return <SkeletonBlock count={1} label="Checking room standby" />;
-  if ('role' in view)
+  if (!view) return <SkeletonBlock count={1} label="Checking room copy" />;
+  if ('role' in view) {
+    const ticket =
+      view.role === 'source' &&
+      (view.phase === 'ready' || view.phase === 'behind')
+        ? view.moveTicket
+        : undefined;
+    const reviewing = ticket !== undefined && move === ticket;
     return (
       <MirrorStatus
         view={view}
         action={
-          empty && view.role === 'standby' && view.phase === 'active' ? (
+          ticket ? (
+            reviewing ? undefined : (
+              <Button
+                size="sm"
+                disabled={setup.isFetching}
+                onClick={() => setMove(ticket)}
+              >
+                Move room
+              </Button>
+            )
+          ) : empty && view.role === 'standby' && view.phase === 'active' ? (
             <Button size="sm" onClick={rediscoverRoom}>
               Refresh room
             </Button>
@@ -203,15 +232,49 @@ function Setup({
             </Button>
           ) : undefined
         }
-      />
+      >
+        {reviewing && (
+          <>
+            <p>
+              This move is one-way. Only <bdi>{view.name}</bdi> will accept new
+              messages.
+            </p>
+            <p>Confirm the latest copy with both Stations online.</p>
+            <ActionRow
+              overflowLabel="Room move actions"
+              secondary={
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setMove(undefined)}
+                >
+                  Back
+                </Button>
+              }
+              primary={
+                <Button
+                  size="sm"
+                  variant="primary"
+                  pending={pending}
+                  pendingLabel="Moving…"
+                  onClick={() => apply({ kind: 'move', ticket })}
+                >
+                  Confirm move
+                </Button>
+              }
+            />
+          </>
+        )}
+      </MirrorStatus>
     );
+  }
   if (view.phase === 'choose') {
     const options = empty ? view.devices : view.peers;
     const choice = options.find((item) => item.id === selected);
     return (
       <div className="room-standby">
         <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
-          {empty ? 'Use this room as standby' : 'Set up room standby'}
+          {empty ? 'Receive a copy' : 'Keep a copy'}
         </DisclosureToggle>
         {open && (
           <div className="content-stack room-standby__options">
@@ -249,11 +312,11 @@ function Setup({
               <>
                 <Field
                   htmlFor={field}
-                  label={empty ? 'Source Station' : 'Standby Station'}
+                  label={empty ? 'Source Station' : 'Destination'}
                   hint={
                     empty
-                      ? 'Allow all channels to be copied here. The copy opens here after takeover.'
-                      : 'In the other Project, choose “Use this room as standby” and allow this Station.'
+                      ? 'Allow all channels to be copied here. The room stays on the source until you move it.'
+                      : 'In the other Project, choose “Receive a copy” and allow this Station.'
                   }
                 >
                   <Select
@@ -290,7 +353,7 @@ function Setup({
                     )
                   }
                 >
-                  {empty ? 'Allow for 5 minutes' : 'Check standby'}
+                  {empty ? 'Allow for 5 minutes' : 'Check destination'}
                 </Button>
               </>
             )}
@@ -321,15 +384,12 @@ function Setup({
       ) : review ? (
         <>
           <p>
-            Mirror every channel. Sending messages requires both Stations
-            online.
+            Copy every channel in the background. Keep writing here when the
+            destination is offline.
           </p>
-          <p>
-            The standby can take over after 90 seconds without the source. This
-            move is one-way.
-          </p>
+          <p>The room stays here until you choose to move it.</p>
           <ActionRow
-            overflowLabel="Room standby actions"
+            overflowLabel="Room copy actions"
             secondary={
               <Button
                 size="sm"
@@ -349,7 +409,7 @@ function Setup({
                 disabled={setup.isFetching}
                 onClick={() => apply({ kind: 'start', ticket: view.ticket })}
               >
-                Start mirroring
+                Start copying
               </Button>
             }
           />
@@ -357,7 +417,7 @@ function Setup({
       ) : (
         <>
           <p role="status">
-            Check the standby on {view.name} before{' '}
+            On <bdi>{view.name}</bdi>, check the destination before{' '}
             {new Date(view.expiresAt).toLocaleTimeString()}.
           </p>
           <Button
@@ -387,40 +447,56 @@ function Route({ name, source }: { name: string; source: boolean }) {
 function MirrorStatus({
   view,
   action,
+  children,
 }: {
   action?: ReactNode;
+  children?: ReactNode;
   view: Extract<RoomStandbySetupView, { role: string }>;
 }) {
-  const connections = useStationConnectionsOptional();
   const source = view.role === 'source';
-  if (
-    source &&
-    view.phase === 'ready' &&
-    connections?.remoteEnabled &&
-    connections.ready
-  )
-    return null;
+  const updated =
+    view.updatedAt !== null ? new Date(view.updatedAt) : undefined;
   const badges = {
-    ready: { tone: 'positive', label: 'Standby ready' },
-    active: {
-      tone: 'positive',
-      label: source ? 'Standby took over' : 'Active here',
-    },
+    ready: { tone: 'positive', label: 'Copy ready' },
+    active: { tone: 'positive', label: 'Active here' },
+    moved: { tone: 'positive', label: 'Moved' },
+    moving: { tone: 'active', label: 'Moving…' },
+    behind: { tone: 'caution', label: 'Copy behind' },
     waiting: { tone: 'active', label: 'Connecting' },
     interrupted: { tone: 'caution', label: 'Interrupted' },
   } as const;
   return (
-    <div className="room-standby content-stack">
+    <div
+      className={`room-standby content-stack${source ? ' room-standby--source' : ''}`}
+    >
       <StatusSummary
         compact
-        title={<Route name={view.name} source={source} />}
+        title={
+          <>
+            <Route name={view.name} source={source} />
+            {updated && Number.isFinite(updated.getTime()) && (
+              <span className="room-standby__sync">
+                Copy {view.version} ·{' '}
+                <time dateTime={updated.toISOString()}>
+                  {updated.toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </time>
+              </span>
+            )}
+          </>
+        }
         action={action}
         badge={badges[view.phase]}
       />
+      {children}
       {view.phase === 'interrupted' && (
         <p>
           {source
-            ? 'Check the standby. If setup never finished, allow this Station there again.'
+            ? 'Before a move, messages stay here until the copy catches up.'
             : 'Check the connection to the source Station.'}
         </p>
       )}
