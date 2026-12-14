@@ -2303,9 +2303,9 @@ function deepCloneFreeze<T>(value: T): T {
       for (const child of Object.values(item)) freeze(child);
       Object.freeze(item);
     }
-    return item;
   };
-  return freeze(clone);
+  freeze(clone);
+  return clone;
 }
 function observe(
   operation: string,

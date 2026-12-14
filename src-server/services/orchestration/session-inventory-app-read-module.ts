@@ -10,6 +10,7 @@ import {
   type SessionInventoryGroup,
   type SessionInventoryGroupPage,
   type SessionInventoryProjection,
+  type SessionInventoryRow,
   type SessionInventoryScope,
   type SessionInventoryV2GroupId,
 } from '@kontourai/station-contracts/session-inventory';
@@ -111,7 +112,10 @@ function asV1Group({
   return {
     ...group,
     id,
-    items: items.filter((row) => row.kind !== 'station-session-work-item'),
+    items: items.filter(
+      (row): row is SessionInventoryRow =>
+        row.kind !== 'station-session-work-item',
+    ),
   };
 }
 function asV1(
