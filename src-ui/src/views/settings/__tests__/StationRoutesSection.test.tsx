@@ -141,6 +141,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   addRoute.mockClear();
   removeRoute.mockClear();
   recheck.mockClear();
@@ -222,6 +223,66 @@ describe('StationRoutesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('alert').textContent).toMatch(/http:\/\//);
   });
+
+  it.each(['different Station', 'duplicate profile'] as const)(
+    'refuses to bind the fresh browser profile to a %s when adding a route',
+    async (scenario) => {
+      const current = station({
+        url: window.location.origin,
+        environmentId: null,
+        credentialState: 'device-session',
+      });
+      const reconcileHandshake = vi.fn();
+      state.connections = {
+        ...state.connections,
+        apiBase: current.url,
+        connections:
+          scenario === 'duplicate profile'
+            ? [current, station({ id: 'already-saved' })]
+            : [current],
+        reconcileHandshake,
+      };
+      const handshake = vi.fn(async () =>
+        Response.json({
+          schemaVersion: 1,
+          environmentId: 'env-other',
+          authentication: { scheme: 'bearer', protocolVersion: 1 },
+          transports: { http: 1, sse: 1, websocket: 1 },
+          compatibility: {
+            serverVersion: '1.0.0',
+            protocolVersion: 1,
+            minClientProtocol: 1,
+          },
+        }),
+      );
+      vi.stubGlobal('fetch', handshake);
+      renderPanel(current);
+      await waitFor(() =>
+        expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
+      );
+      expect(handshake).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '+ Add route' }));
+      fireEvent.change(screen.getByLabelText('Route address'), {
+        target: { value: 'https://office.example.com' },
+      });
+      const alert = await screen.findByRole('alert');
+      if (scenario === 'duplicate profile') {
+        expect(alert.textContent).toContain('Saved Stations');
+        expect(handshake).not.toHaveBeenCalled();
+      } else {
+        expect(alert.textContent).toContain('Couldn’t verify this Station');
+        expect(handshake).toHaveBeenCalledWith(
+          '/.well-known/station/v1',
+          expect.objectContaining({ credentials: 'omit', redirect: 'error' }),
+        );
+      }
+      const add = screen.getByRole('button', { name: 'Add' });
+      expect(add.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(add);
+      expect(reconcileHandshake).not.toHaveBeenCalled();
+      expect(addRoute).not.toHaveBeenCalled();
+    },
+  );
 
   it('renders nothing while the preview is off', () => {
     state.preview = false;

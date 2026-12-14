@@ -210,8 +210,13 @@ the connection manager, which keeps one compact card per saved Station:
   automatically" for advertised routes, and only the notes that differ from the
   obvious ("unreachable", "different Station", "can't use here"). A route not
   checked carries no note;
-- **+ Add route**: opens an address field inline; the route is saved, then
-  checked on the next probe;
+- **+ Add route** opens an address field inline. For a fresh browser profile
+  on the Station’s own page, the [editor](../../src-ui/src/views/settings/StationRoutesSection.tsx)
+  checks the current Station’s public handshake against its authenticated route
+  report. **Add** saves the matching identity and address together so the
+  [invitation picker](#choosing-an-invitation-route) recognizes the route after
+  reload. A mismatch or duplicate profile stops that first save. The address
+  you type is checked on the next probe.
 - **Edit**, on the section header, shown only when a route can be removed;
   reveals **Remove** on routes the user added. Advertised routes have no
   remove: the Station would report them again. The last remaining route cannot

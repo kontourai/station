@@ -153,20 +153,6 @@ test.describe
         },
       );
       expect(preview.ok).toBe(true);
-      // Opening Saved Stations learns this profile's identity by handshake.
-      // A matching URL alone cannot authorize saved routes for invitations.
-      await operator.goto(`${live.ui}/station/saved`);
-      await expect
-        .poll(() =>
-          operator.evaluate(() => {
-            const saved = JSON.parse(
-              localStorage.getItem('station-connect-connections') ?? '[]',
-            ) as Array<{ url: string; environmentId?: string }>;
-            return saved.find(({ url }) => url === location.origin)
-              ?.environmentId;
-          }),
-        )
-        .toBe(enabled.view.scope.stationId);
       await operator.goto(`${live.ui}/settings?view=devices`);
       await operator.getByRole('button', { name: '+ Add route' }).click();
       await operator.getByLabel('Route address').fill(https.alternate);
@@ -175,6 +161,29 @@ test.describe
         operator.getByRole('listitem').filter({ hasText: https.alternate }),
       ).toBeVisible();
 
+      // Saving uses a Web Lock. Wait for the saved profile, not its optimistic
+      // list row, before navigating away from the editor.
+      await expect
+        .poll(() =>
+          operator.evaluate(() => {
+            const saved = JSON.parse(
+              localStorage.getItem('station-connect-connections') ?? '[]',
+            ) as Array<{
+              url: string;
+              environmentId: string | null;
+              endpoints: { url: string }[];
+            }>;
+            const profile = saved.find(({ url }) => url === location.origin);
+            return {
+              station: profile?.environmentId,
+              routes: profile?.endpoints.map(({ url }) => url),
+            };
+          }),
+        )
+        .toMatchObject({
+          station: enabled.view.scope.stationId,
+          routes: expect.arrayContaining([https.alternate]),
+        });
       await operator.goto(
         `${live.ui}/projects/${shared.slug}/edit?section=access`,
       );

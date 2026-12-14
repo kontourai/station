@@ -11,6 +11,10 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import {
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parsePublicStationHandshake,
+} from '@kontourai/station-contracts/environment-security';
+import {
   isTrustedConsentOrigin,
   type StationRoutePublication,
 } from '@kontourai/station-contracts/station-routes';
@@ -19,6 +23,7 @@ import {
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
 import { Field } from '@kontourai/ui/react';
+import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -61,11 +66,20 @@ function routeNote(result: ConnectionRouteResult | undefined): string | null {
 export function StationRoutesSection() {
   const { activeConnection } = useConnections();
   if (!useStationRoutesPreview() || !activeConnection) return null;
-  return <StationRoutes connection={activeConnection} />;
+  return (
+    <StationRoutes key={activeConnection.id} connection={activeConnection} />
+  );
 }
 
 function StationRoutes({ connection }: { connection: SavedConnection }) {
-  const { addRoute, removeRoute } = useConnections();
+  const {
+    addRoute,
+    removeRoute,
+    apiBase,
+    nativeShell,
+    connections,
+    reconcileHandshake,
+  } = useConnections();
   const health = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -77,6 +91,47 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
   const [adding, setAdding] = useState(false);
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  // A fresh browser's default profile starts without a Station ID. Only
+  // identify the page we're on, never the address someone is typing.
+  const identify =
+    adding &&
+    editable &&
+    !nativeShell &&
+    !connection.environmentId &&
+    !connection.endpointCandidate &&
+    connection.credentialState !== 'saved' &&
+    connection.url === window.location.origin &&
+    apiBase === connection.url;
+  const stationId = identify ? reported.data?.environmentId : undefined;
+  const duplicate =
+    !!stationId && connections.some((item) => item.environmentId === stationId);
+  const identity = useQuery({
+    queryKey: ['route-editor-identity', connection.id, apiBase, stationId],
+    enabled: !!stationId && !duplicate,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(PUBLIC_STATION_HANDSHAKE_PATH, {
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      });
+      const handshake =
+        response.ok && parsePublicStationHandshake(await response.json());
+      if (!handshake || handshake.environmentId !== stationId)
+        throw new Error('Station identity mismatch');
+      return handshake;
+    },
+  });
+  const checking = identify && (reported.isFetching || identity.isFetching);
+  const identityError = duplicate
+    ? 'Open this Station from Saved Stations to add a route.'
+    : stationId && identity.isError
+      ? 'Couldn’t verify this Station.'
+      : null;
 
   const host = connection.name || connection.url;
   const results = new Map(
@@ -104,8 +159,17 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (checking || identityError) return;
     setError(null);
     try {
+      if (stationId) {
+        if (!identity.data) return;
+        const bound = reconcileHandshake(connection.id, identity.data);
+        if (bound?.id !== connection.id || bound.environmentId !== stationId) {
+          setError('This Station changed. Reopen Routes and try again.');
+          return;
+        }
+      }
       addRoute?.(connection.id, address);
       setAddress('');
       setAdding(false);
@@ -244,7 +308,9 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
                 type="submit"
                 variant="link"
                 size="sm"
-                disabled={!address.trim()}
+                pending={checking}
+                pendingLabel="Checking…"
+                disabled={!address.trim() || !!identityError || checking}
               >
                 Add
               </Button>
@@ -259,10 +325,20 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               >
                 Cancel
               </Button>
-              {error && (
-                <p className="station-routes__error" role="alert">
-                  {error}
-                </p>
+              {(identityError || error) && (
+                <div className="station-routes__error" role="alert">
+                  {identityError || error}
+                  {stationId && identity.isError && !duplicate && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      onClick={() => void identity.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                </div>
               )}
             </form>
           ) : (
