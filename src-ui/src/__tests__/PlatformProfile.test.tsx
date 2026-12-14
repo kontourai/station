@@ -192,15 +192,8 @@ async function resolveProfileWithFakeTimers(adapter: typeof state.adapter) {
       <Probe />
     </mod.PlatformBootstrap>,
   );
-  // Avoid `findBy*` here: its retry timer deliberately does not advance while
-  // this test owns fake clock time. The native Platform Profile promise resolves in the
-  // microtask queue, which `act` flushes directly.
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(1);
-  });
+  // Settle the native modules before advancing the polling clock.
+  await act(async () => vi.dynamicImportSettled());
   expect(screen.getByTestId('profile')).toBeTruthy();
   return mod;
 }
