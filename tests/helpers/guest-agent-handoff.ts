@@ -132,9 +132,7 @@ export async function exerciseGuestAgentHandoff(input: {
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === '/agents',
     );
-    await dialog
-      .getByRole('button', { name: 'Create for contributors' })
-      .click();
+    await dialog.getByRole('button', { name: 'Create agent' }).click();
     const response = await saved;
     expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({
