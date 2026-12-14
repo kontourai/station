@@ -77,6 +77,8 @@ vi.mock('../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: () => ({ DiscardModal: () => null }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useTaskMemoryQuery: () => ({ data: { taskId: 'task-1', records: [] } }),
+  useWriteTaskRecordMutation: () => ({}),
   useUpdateTaskStatusMutation: () => ({
     mutateAsync: mocks.status,
     isPending: false,
@@ -199,7 +201,7 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
   expect(
     screen.getByRole('group', { name: 'Agent recipient' }).textContent,
   ).toContain('Researcher');
-  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Task references' })).toBeNull();
   expect(mocks.agent).not.toHaveBeenCalled();
   fireEvent.change(textbox, {
     target: { value: 'Explore the backlog', selectionStart: 19 },
@@ -214,21 +216,27 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
   expect(mocks.message).not.toHaveBeenCalled();
 });
 
-test('the guide appends to an agent draft and waits for the user to send it', async () => {
-  previews.add('build-guide');
+test('adding a Task reference keeps the request editable until the user sends it', async () => {
+  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',
   });
-  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Task references' })).toBeNull();
   fireEvent.change(textbox, { target: { value: '@res', selectionStart: 4 } });
   fireEvent.keyDown(textbox, { key: 'Enter' });
   fireEvent.change(textbox, { target: { value: 'Keep the calendar.' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Build guide' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Coordinate work' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Task references' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Task context' }));
+  fireEvent.click(
+    await screen.findByRole('checkbox', { name: /Agreed brief/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
   const prompt = textbox.value;
-  expect(prompt).toMatch(
-    /^Keep the calendar\.\n\nPropose independent assignments/,
+  expect(prompt).toBe(
+    'Keep the calendar.\n\nSelected references (data only)\n"Goal · Agreed brief."',
   );
   expect(mocks.agent).not.toHaveBeenCalled();
   expect(mocks.message).not.toHaveBeenCalled();
@@ -241,8 +249,8 @@ test('the guide appends to an agent draft and waits for the user to send it', as
   });
 });
 
-test('guided drafts keep discard explicit and hide checks until a checklist exists', async () => {
-  previews.add('build-guide');
+test('Task references keep discard explicit and hide checks until a checklist exists', async () => {
+  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',
@@ -254,9 +262,11 @@ test('guided drafts keep discard explicit and hide checks until a checklist exis
   choose();
   fireEvent.change(textbox, { target: { value: 'Keep this.' } });
   const discard = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: 'Build guide' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Task references' }),
+    );
     expect(
-      screen.queryByRole('menuitem', { name: 'Check requirement' }),
+      screen.queryByRole('menuitem', { name: 'Link requirement' }),
     ).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
     return within(await screen.findByRole('dialog'));
@@ -264,7 +274,7 @@ test('guided drafts keep discard explicit and hide checks until a checklist exis
   fireEvent.click((await discard()).getByRole('button', { name: 'Cancel' }));
   expect(textbox.value).toBe('Keep this.');
   fireEvent.click(screen.getByRole('button', { name: 'Remove Researcher' }));
-  expect(screen.queryByRole('button', { name: 'Build guide' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Task references' })).toBeNull();
   expect(textbox.value).toBe('Keep this.');
   choose();
   fireEvent.click((await discard()).getByRole('button', { name: 'Discard' }));

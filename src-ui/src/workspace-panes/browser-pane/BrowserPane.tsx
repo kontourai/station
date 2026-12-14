@@ -2090,7 +2090,7 @@ function BrowserSessionPane({
         record &&
         generation !== undefined ? (
           <BrowserAnnotationFlow
-            feedbackEnabled={artifactsEnabled && flags.has('build-guide')}
+            feedbackEnabled={artifactsEnabled && flags.has('draft-references')}
             key={`${browserSessionId}:${generation}:${record.url}:${record.viewport.width}:${record.viewport.height}:${record.zoomFactor ?? 1}`}
             stageRef={stageRef}
             record={record}

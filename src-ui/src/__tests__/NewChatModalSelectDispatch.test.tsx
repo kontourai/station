@@ -1148,20 +1148,17 @@ describe('intent-first preparation', () => {
 });
 
 describe('visual skill selection through the New Chat picker', () => {
-  function installedExperience(): InstalledSkillExperienceV1 {
+  function installedExperience(
+    source = '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+    pluginId = 'example',
+  ): InstalledSkillExperienceV1 {
     const definition: SkillExperienceDefinitionV1 = JSON.parse(
-      readFileSync(
-        new NodeURL(
-          '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
+      readFileSync(new NodeURL(source, import.meta.url), 'utf8'),
     );
     return {
       definition,
       identity: {
-        pluginId: 'example',
+        pluginId,
         pluginVersion: '1.0.0',
         experienceId: definition.id,
         incarnation: 'installation-1',
@@ -1176,12 +1173,14 @@ describe('visual skill selection through the New Chat picker', () => {
     authorityKey: 'authority-1',
     isCurrent: () => true,
   };
-  test('browsing installed visual skills leaves the idea intact and hides draft shortcuts', async () => {
-    featurePreviews.current.push({ id: 'build-guide', enabled: true });
-    const experience = installedExperience();
+  test('the installed workshop supplies the focus picker and keeps the original idea for explicit Start', async () => {
+    const { definition, identity } = installedExperience(
+      '../../../examples/product-workshop/io.kontourai.station/experiences/product-workshop.json',
+      'product-workshop',
+    );
     experienceInventory.current = {
       executionContract: '1.0',
-      experiences: [experience],
+      experiences: [{ definition, identity }],
       diagnostics: [],
     };
     const onSelect = vi.fn();
@@ -1197,28 +1196,25 @@ describe('visual skill selection through the New Chat picker', () => {
         requestAuthority={authority}
       />,
     );
-    const more = screen.getByRole('button', { name: 'More start options' });
-    fireEvent.click(more);
-    const skills = await screen.findByText('Use a visual skill');
+    fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
+    fireEvent.click(await screen.findByText('Use a visual skill'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Product workshop/ }),
+    );
+    const focus = screen.getByRole('combobox', { name: /Focus/ });
     expect(
-      skills.compareDocumentPosition(screen.getByText('Interview me')) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    fireEvent.click(skills);
-    await screen.findByRole('button', {
-      name: new RegExp(experience.definition.title),
-    });
-    fireEvent.click(more);
-    const close = await screen.findByText('Use a visual skill');
-    expect(screen.queryByText('Interview me')).toBeNull();
-    fireEvent.click(close);
-    fireEvent.click(more);
-    expect(await screen.findByText('Interview me')).toBeTruthy();
-    expect(
-      screen.getByRole('textbox', { name: 'What would you like done?' }),
-    ).toHaveProperty('value', 'Appointment calendar');
+      screen.getByRole('option', { name: 'Prototype an interaction' }),
+    ).toHaveProperty('value', 'prototype');
+    fireEvent.change(focus, { target: { value: 'prototype' } });
     expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+    expect(onSelect.mock.calls[0][3]).toBe('Appointment calendar');
+    expect(onSelect.mock.calls[0].at(-1)).toMatchObject({
+      start: { identity, inputs: { focus: 'prototype' } },
+    });
   });
+
   test('prepares edited source-bound intent without dispatching until an Agent is chosen', () => {
     const experience = installedExperience();
     experienceInventory.current = {
@@ -1326,19 +1322,6 @@ describe('the start composer in the dock', () => {
     }) as HTMLTextAreaElement;
   const startButton = () =>
     screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
-  test('Build guide keeps the idea editable and starts only on the normal Start action', async () => {
-    featurePreviews.current.push({ id: 'build-guide', enabled: true });
-    const onSelect = start(vi.fn(), { initialPrompt: 'Appointment calendar' });
-    fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
-    fireEvent.click(await screen.findByText('Make a prototype'));
-    expect(message().value).toMatch(
-      /^Appointment calendar[\s\S]*clickable HTML/,
-    );
-    expect(screen.queryByRole('dialog', { name: 'Build guide' })).toBeNull();
-    expect(onSelect).not.toHaveBeenCalled();
-    fireEvent.click(startButton());
-    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
-  });
   async function chooseInMenu(chip: string, slug: string) {
     fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: chip }));

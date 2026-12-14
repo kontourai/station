@@ -1,7 +1,6 @@
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
-import { starts as guidedStarts } from '../build-guide/guide-requests';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
@@ -875,11 +874,6 @@ export function NewChatModal({
       environmentId,
       selectedProject?.defaultEnvironment,
     );
-  const guideAvailable =
-    previewFlags.has('build-guide') &&
-    !skillsOpen &&
-    !experience &&
-    !targetStart.active;
   const workspaceEnabled = previewFlags.has('start-workspace-choice');
   const workspace = useStartWorkspaceChoice(
     JSON.stringify([namespace, selectedContext]),
@@ -2718,18 +2712,6 @@ export function NewChatModal({
                       onSelect: () => setSkillsOpen((open) => !open),
                     },
                   ]
-                : []),
-              ...(guideAvailable
-                ? guidedStarts.map(({ label, request }, index) => ({
-                    key: label,
-                    label,
-                    heading: index === 0 ? 'Add to draft' : undefined,
-                    disabled: submitting || unconfirmedPrompt === prompt,
-                    onSelect: () =>
-                      setPrompt((current) =>
-                        [current, request].filter(Boolean).join('\n\n'),
-                      ),
-                  }))
                 : []),
               ...promptLinkActions,
             ]}

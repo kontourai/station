@@ -25,18 +25,18 @@ import {
   rememberVisualReplyPlacement,
   visualReplyPaneInstance,
 } from '../../workspace-panes/visual-reply-pane';
-import { ActionRow, type OverflowAction } from '../ActionRow';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export function HtmlReplyActions({
-  designActions = [],
+  onReference,
   reference,
   targets,
   apiBase,
   authority,
 }: {
-  designActions?: OverflowAction[];
+  onReference?: () => void;
   reference: HtmlReplyReference;
   targets?: HtmlReplyActionTargets;
   apiBase: string;
@@ -160,7 +160,15 @@ export function HtmlReplyActions({
                 },
               ]
             : []),
-          ...designActions,
+          ...(onReference
+            ? [
+                {
+                  key: 'page-reference',
+                  label: 'Add page to draft',
+                  onSelect: onReference,
+                },
+              ]
+            : []),
         ]}
         primaryFirst
       />

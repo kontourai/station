@@ -4,35 +4,25 @@ import { taskPlan } from '../../views/task-workspace/task-plan';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { IconButton } from '../IconButton';
 import {
-  BranchGlyph,
   ChecklistGlyph,
-  CodeGlyph,
   DiffGlyph,
-  EditGlyph,
-  NewChatGlyph,
-  SparkleGlyph,
+  DocumentGlyph,
+  MoreGlyph,
   TrashGlyph,
 } from '../icons/Glyph';
 import { SkeletonBlock } from '../state';
-import {
-  fitsTaskDraft,
-  type TaskChoice,
-  taskChoices,
-  taskRequests,
-} from './guide-requests';
-import './BuildGuide.css';
+import './TaskReferences.css';
 
-const TaskBuildGuide = lazy(() => import('./TaskBuildGuide'));
-const actions = [
-  ['build', CodeGlyph],
-  ['verify', ChecklistGlyph],
-  ['brief', EditGlyph],
-  ['refine', DiffGlyph],
-  ['split', BranchGlyph],
-  ['fresh', NewChatGlyph],
+const TaskReferences = lazy(() => import('./TaskReferences'));
+const sources = [
+  { kind: 'context', title: 'Task context', glyph: DocumentGlyph },
+  { kind: 'requirement', title: 'Link requirement', glyph: ChecklistGlyph },
+  { kind: 'pages', title: 'Compare pages', glyph: DiffGlyph },
 ] as const;
+type Source = (typeof sources)[number];
+export type ReferenceKind = Source['kind'];
 
-export default function TaskGuideActions({
+export default function TaskReferenceMenu({
   onAdd,
   onDiscard,
   disabled = false,
@@ -49,7 +39,7 @@ export default function TaskGuideActions({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [choice, setChoice] = useState<TaskChoice>();
+  const [choice, setChoice] = useState<Source>();
   const open = !!anchor && !disabled;
   const plan = open
     ? taskPlan(task.context?.text || task.context?.description || '')
@@ -58,8 +48,8 @@ export default function TaskGuideActions({
     <>
       <IconButton
         ref={trigger}
-        aria-label="Build guide"
-        className="room-composer__tool build-guide-trigger"
+        aria-label="Task references"
+        className="room-composer__tool task-references-trigger"
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
@@ -72,51 +62,43 @@ export default function TaskGuideActions({
           )
         }
       >
-        <SparkleGlyph />
+        <MoreGlyph />
       </IconButton>
       {open && (
         <AnchoredMenu
-          label="Build guide"
+          label="Task references"
           anchorRef={trigger}
           anchor={anchor}
           placement="start"
-          className="menu-surface build-guide-menu"
+          className="menu-surface task-references-menu"
           onClose={() => setAnchor(null)}
         >
-          {actions.map(([key, Glyph]) => {
-            if (key === 'verify' && !plan?.checklist.length) return null;
-            const dialog =
-              key === 'verify' || key === 'refine' || key === 'fresh';
-            const item = dialog ? taskChoices[key] : taskRequests[key];
-            const full = !dialog && !fitsTaskDraft(task.draft, item.request);
+          {sources.map((source) => {
+            if (source.kind === 'requirement' && !plan?.checklist.length)
+              return null;
             return (
               <button
                 type="button"
-                key={key}
+                key={source.kind}
                 role="menuitem"
                 className="menu-row"
-                disabled={full}
-                title={
-                  full ? 'Shorten the draft to add this request.' : undefined
-                }
-                aria-haspopup={dialog ? 'dialog' : undefined}
+                aria-haspopup="dialog"
                 onClick={() => {
                   setAnchor(null);
-                  if (dialog) setChoice(key);
-                  else onAdd(item.request);
+                  setChoice(source);
                 }}
               >
                 <span className="menu-row__glyph">
-                  <Glyph />
+                  <source.glyph />
                 </span>
-                {item.label}
+                {source.title}
               </button>
             );
           })}
           <button
             type="button"
             role="menuitem"
-            className="menu-row build-guide-menu__discard"
+            className="menu-row task-references-menu__discard"
             aria-haspopup="dialog"
             onClick={() => {
               setAnchor(null);
@@ -131,10 +113,11 @@ export default function TaskGuideActions({
         </AnchoredMenu>
       )}
       {choice && !disabled && (
-        <Suspense fallback={<SkeletonBlock label="Loading build guide" />}>
-          <TaskBuildGuide
+        <Suspense fallback={<SkeletonBlock label="Loading Task references" />}>
+          <TaskReferences
             {...task}
-            step={choice}
+            kind={choice.kind}
+            title={choice.title}
             onClose={() => setChoice(undefined)}
             onAdd={(request) => {
               setChoice(undefined);

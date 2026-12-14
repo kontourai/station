@@ -1703,8 +1703,8 @@ function LiveConversationBody({
     return {
       conversationId: activeSession.conversationId ?? activeSession.id,
       sessionId: activeSession.currentSessionId ?? activeSession.id,
-      buildGuide:
-        visibilityFlags.has('build-guide') &&
+      draftReferences:
+        visibilityFlags.has('draft-references') &&
         (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (

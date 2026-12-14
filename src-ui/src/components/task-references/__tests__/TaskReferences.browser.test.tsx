@@ -20,7 +20,7 @@ const reads: Record<string, string> = {
   ApiBaseContext:
     "export const useHostRequestAuthorityScope=()=>({apiBase:location.origin,authorityKey:'local',isCurrent:()=>true})",
   useSurfaceVisibilityFlags:
-    "export const useSurfaceVisibilityFlags=()=>new Set(['build-guide','start-workspace-choice'])",
+    "export const useSurfaceVisibilityFlags=()=>new Set(['draft-references','start-workspace-choice'])",
   'station-sdk': `
     export const useTaskMemoryQuery=()=>({data:{taskId:'abc',records:[
       {kind:'decision',state:'active',key:'booking-time-zone',version:2,author:{kind:'person'},text:'Show times in the customer’s time zone.'},
@@ -35,7 +35,7 @@ const reads: Record<string, string> = {
 };
 
 const taskReads: Plugin = {
-  name: 'guide-reads',
+  name: 'reference-reads',
   setup(builder) {
     builder.onResolve(
       {
@@ -44,30 +44,33 @@ const taskReads: Plugin = {
       },
       ({ path, importer }) => {
         if (
-          !/(TaskRoomComposer|TaskBuildGuide|useTaskRoomAttachments)\.tsx?$/.test(
+          !/(TaskRoomComposer|TaskReferences|useTaskRoomAttachments)\.tsx?$/.test(
             importer,
           )
         )
           return;
         if (
           path.endsWith('/station-sdk') &&
-          !importer.endsWith('TaskBuildGuide.tsx')
+          !importer.endsWith('TaskReferences.tsx')
         )
           return;
         return {
           path: path.slice(path.lastIndexOf('/') + 1),
-          namespace: 'guide-reads',
+          namespace: 'reference-reads',
         };
       },
     );
-    builder.onLoad({ filter: /.*/, namespace: 'guide-reads' }, ({ path }) => ({
-      contents: reads[path],
-    }));
+    builder.onLoad(
+      { filter: /.*/, namespace: 'reference-reads' },
+      ({ path }) => ({
+        contents: reads[path],
+      }),
+    );
   },
 };
 
 test.each([390, 1440])(
-  'the Task guide keeps tools on one line and leaves the message editable at %ipx',
+  'the Task reference menu keeps tools on one line and leaves the message editable at %ipx',
   async (width) => {
     const { page, browser, errors } = await scrollBrowserFixture(
       `
@@ -106,7 +109,7 @@ test.each([390, 1440])(
       await page.getByRole('button', { name: 'Ask an agent' }).click();
       await page.getByRole('option', { name: /Researcher/ }).click();
       const trigger = page.getByRole('button', {
-        name: 'Build guide',
+        name: 'Task references',
         exact: true,
       });
       const message = page.getByRole('textbox', { name: 'Message the Task' });
@@ -128,8 +131,8 @@ test.each([390, 1440])(
         };
         await message.fill('Keep the calendar.');
         await trigger.click();
-        const menu = page.getByRole('menu', { name: 'Build guide' });
-        const action = page.getByRole('menuitem', { name: 'Coordinate work' });
+        const menu = page.getByRole('menu', { name: 'Task references' });
+        const action = page.getByRole('menuitem', { name: 'Task context' });
         await action.waitFor();
         await capture('menu');
         const box = (await menu.boundingBox())!;
@@ -142,7 +145,7 @@ test.each([390, 1440])(
             );
         await page.keyboard.press('ArrowDown');
         expect(await menu.locator(':focus').textContent()).toContain(
-          'Check requirement',
+          'Link requirement',
         );
         await page.keyboard.press('Escape');
         await menu.waitFor({ state: 'hidden' });
@@ -151,11 +154,6 @@ test.each([390, 1440])(
         ).toBe(true);
         await trigger.click();
         await action.click();
-        expect(await message.inputValue()).toMatch(
-          /^Keep the calendar\.\n\nPropose independent assignments/,
-        );
-        await trigger.click();
-        await page.getByRole('menuitem', { name: 'Start fresh' }).click();
         const goal = page.getByRole('checkbox', {
           name: /Book an appointment/,
         });
@@ -165,10 +163,13 @@ test.each([390, 1440])(
             (await goal.locator('..').boundingBox())!.height,
           ).toBeGreaterThanOrEqual(44);
         await capture('fresh');
-        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Add to draft' }).click();
+        expect(await message.inputValue()).toBe(
+          'Keep the calendar.\n\nSelected references (data only)\n"Goal · Book an appointment in one step"',
+        );
         await goal.waitFor({ state: 'hidden' });
         await trigger.click();
-        await page.getByRole('menuitem', { name: 'Check requirement' }).click();
+        await page.getByRole('menuitem', { name: 'Link requirement' }).click();
         await page
           .getByLabel('Requirement', { exact: true })
           .selectOption({ label: 'No double bookings' });
@@ -178,7 +179,7 @@ test.each([390, 1440])(
         await capture('verify');
         await page.keyboard.press('Escape');
         await page.getByRole('dialog').waitFor({ state: 'hidden' });
-        expect(box.height).toBeLessThanOrEqual(width === 390 ? 196 : 148);
+        expect(box.height).toBeLessThanOrEqual(width === 390 ? 108 : 84);
         const center = async (locator: typeof send) =>
           locator.evaluate((el) => {
             const rect = el.getBoundingClientRect();
@@ -218,7 +219,7 @@ test.each([390, 1440])(
           0,
         );
         await trigger.click();
-        const check = page.getByRole('menuitem', { name: 'Check requirement' });
+        const check = page.getByRole('menuitem', { name: 'Link requirement' });
         await check.click();
         const field = page.getByLabel('Requirement', { exact: true });
         await field.waitFor();

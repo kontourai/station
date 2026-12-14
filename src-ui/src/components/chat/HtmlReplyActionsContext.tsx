@@ -7,6 +7,6 @@ import { createContext } from 'react';
 export const HtmlReplyChoiceDraftContext = createContext<{
   conversationId: string;
   sessionId: string;
-  buildGuide?: boolean;
+  draftReferences?: boolean;
   prefill(choice: HtmlReplyChoice | string, page: PublishedHtmlReply): boolean;
 } | null>(null);

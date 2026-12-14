@@ -49,8 +49,8 @@ import {
 } from './task-room-draft-recovery';
 import './TaskRoomComposer.css';
 
-const TaskGuideActions = lazy(
-  () => import('../components/build-guide/TaskGuideActions'),
+const TaskReferenceMenu = lazy(
+  () => import('../components/task-references/TaskReferenceMenu'),
 );
 
 /** What a recorded saved request means for retrying it, in the user's words. */
@@ -322,8 +322,8 @@ export function TaskRoomComposer({
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || recoveryLocked;
-  const guided =
-    flags.has('build-guide') &&
+  const showReferences =
+    flags.has('draft-references') &&
     readable &&
     writable &&
     !!recipient &&
@@ -912,7 +912,7 @@ export function TaskRoomComposer({
           onKeyDown: mention.onKeyDown,
         }}
         above={
-          recipient && !guided ? (
+          recipient && !showReferences ? (
             <fieldset
               className="room-composer__chip"
               aria-label="Agent recipient"
@@ -946,7 +946,7 @@ export function TaskRoomComposer({
                 Ask an agent
               </Button>
             )}
-            {guided && recipient && (
+            {showReferences && recipient && (
               <fieldset
                 className="task-room-recipient"
                 aria-label="Agent recipient"
@@ -964,11 +964,11 @@ export function TaskRoomComposer({
                 </Button>
               </fieldset>
             )}
-            {guided && (
+            {showReferences && (
               <Suspense
-                fallback={<SkeletonBlock label="Loading build guide" />}
+                fallback={<SkeletonBlock label="Loading Task references" />}
               >
-                <TaskGuideActions
+                <TaskReferenceMenu
                   key={owner}
                   disabled={pending}
                   onDiscard={() => setShowDiscardRecovery(true)}
@@ -1001,7 +1001,7 @@ export function TaskRoomComposer({
                   setIncludeBrief(event.currentTarget.checked)
                 }
               />
-              {guided ? (
+              {showReferences ? (
                 'Brief'
               ) : (
                 <>
@@ -1055,7 +1055,7 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {!guided &&
+      {!showReferences &&
         (draft || recipient || unconfirmed || unconfirmedMessage) &&
         !recoveryHeld && (
           <Button

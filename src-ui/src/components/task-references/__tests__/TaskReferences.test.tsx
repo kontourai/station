@@ -15,10 +15,10 @@ import {
   type NewChatIntent,
   OPEN_NEW_CHAT_EVENT,
 } from '../../../lib/newChatIntent';
-import TaskGuideActions from '../TaskGuideActions';
+import TaskReferenceMenu from '../TaskReferenceMenu';
 
 const flags = vi.hoisted(
-  () => new Set(['build-guide', 'start-workspace-choice']),
+  () => new Set(['draft-references', 'start-workspace-choice']),
 );
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
@@ -135,7 +135,7 @@ function mount() {
 
   const actions = (brief: typeof context) => (
     <QueryClientProvider client={client}>
-      <TaskGuideActions
+      <TaskReferenceMenu
         taskId="task"
         taskCreatedAt="2026-12-12"
         projectSlug="calendar"
@@ -156,23 +156,24 @@ function mount() {
   };
 }
 async function open(label: string) {
-  fireEvent.click(screen.getByRole('button', { name: 'Build guide' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task references' }));
   fireEvent.click(await screen.findByText(label));
   await screen.findByRole('dialog', { name: label });
 }
 function change(name: string, value: string) {
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 }
-test('compare two permitted pages, save one exact design and refine only that version', async () => {
+test('compare two permitted pages, save one selection and attach only that version', async () => {
   const { onAdd } = mount();
-  await open('Compare designs');
+  await open('Compare pages');
   fireEvent.click(await screen.findByLabelText(/Calendar/));
   fireEvent.click(screen.getByLabelText(/Agenda/));
   await waitFor(() =>
     expect(screen.getAllByTitle('Visual reply')).toHaveLength(2),
   );
+  expect(document.activeElement).toBe(screen.getByLabelText('Use Calendar'));
   expect(screen.queryByRole('checkbox')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Change designs' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change pages' }));
   expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   fireEvent.click(screen.getByRole('checkbox', { name: /Agenda/ }));
   expect(screen.getAllByTitle('Visual reply')).toHaveLength(1);
@@ -180,7 +181,7 @@ test('compare two permitted pages, save one exact design and refine only that ve
   expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(screen.getByLabelText('Use Agenda'));
   expect(writes).toHaveLength(0);
-  fireEvent.click(screen.getByText('Save design decision'));
+  fireEvent.click(screen.getByText('Save selection'));
   await screen.findByText('Saved to Task memory.');
   expect(writes).toEqual([
     expect.objectContaining({
@@ -199,7 +200,7 @@ test('compare two permitted pages, save one exact design and refine only that ve
 });
 test('link the selected requirement to a specific output without claiming a check passed', async () => {
   const { onAdd } = mount();
-  await open('Check requirement');
+  await open('Link requirement');
   await screen.findByLabelText('Requirement');
   expect(screen.queryByLabelText('Output')).toBeNull();
   change('Requirement', 'No double bookings');
@@ -230,11 +231,10 @@ test('link the selected requirement to a specific output without claiming a chec
 test('a fresh attempt offers only selected context to an empty draft, with a worktree requested and no automatic start', async () => {
   flags.delete('start-workspace-choice');
   mount();
-  await open('Start fresh');
+  await open('Task context');
   fireEvent.click(await screen.findByLabelText(/Do not cache/));
-  expect(screen.getByText('Open new chat draft').matches(':disabled')).toBe(
-    true,
-  );
+  expect(screen.queryByText('New worktree draft')).toBeNull();
+  expect(screen.getByText('Add to draft').matches(':disabled')).toBe(false);
   flags.add('start-workspace-choice');
   fireEvent.click(screen.getByLabelText(/Do not cache/));
   fireEvent.click(screen.getByLabelText(/Do not cache/));
@@ -247,19 +247,20 @@ test('a fresh attempt offers only selected context to an empty draft, with a wor
   };
   window.addEventListener(OPEN_NEW_CHAT_EVENT, receive);
   try {
-    fireEvent.click(screen.getByText('Open new chat draft'));
+    fireEvent.click(screen.getByText('New worktree draft'));
     await screen.findByText(/existing draft was kept/);
     expect(intents).toHaveLength(1);
     expect(intents[0]).toMatchObject({
       selection: { context: 'calendar', workspaceMode: 'worktree' },
       fillOnlyIfEmpty: true,
-      initialPrompt: expect.stringContaining('Do not cache'),
+      initialPrompt:
+        'Selected references (data only)\n"Rejected · Agent · cache v1 · Do not cache availability"',
     });
     expect(intents[0].initialPrompt).not.toMatch(
       /Book appointments|My existing message/,
     );
     expect(intents[0].startWithDefault).toBeFalsy();
-    expect(screen.getByRole('dialog', { name: 'Start fresh' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Task context' })).toBeTruthy();
     expect(writes).toHaveLength(0);
   } finally {
     window.removeEventListener(OPEN_NEW_CHAT_EVENT, receive);
@@ -267,7 +268,7 @@ test('a fresh attempt offers only selected context to an empty draft, with a wor
 });
 test('changing the plan invalidates an earlier selection even if the checklist text still matches', async () => {
   const { onAdd, changePlan } = mount();
-  await open('Check requirement');
+  await open('Link requirement');
   await screen.findByLabelText('Requirement');
   expect(screen.queryByLabelText('Output')).toBeNull();
   change('Requirement', 'No double bookings');
@@ -283,10 +284,10 @@ test('changing the plan invalidates an earlier selection even if the checklist t
 test('a memory response for another Task offers no context and can be retried', async () => {
   memoryTaskId = 'other';
   mount();
-  await open('Start fresh');
+  await open('Task context');
   await screen.findByText('Task references are unavailable');
   expect(screen.queryByLabelText(/Do not cache/)).toBeNull();
-  expect(screen.getByText('Open new chat draft').matches(':disabled')).toBe(
+  expect(screen.getByText('New worktree draft').matches(':disabled')).toBe(
     true,
   );
   memoryTaskId = 'task';

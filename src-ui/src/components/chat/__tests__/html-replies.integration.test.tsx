@@ -174,13 +174,13 @@ test('the frame stays loaded through composer changes and only trusted controls 
     expect(
       screen.queryByRole('button', { name: 'More visual reply actions' }),
     ).toBeNull();
-    view.rerender(content(Object.assign({}, draft, { buildGuide: true })));
+    view.rerender(content(Object.assign({}, draft, { draftReferences: true })));
     fireEvent.click(
       screen.getByRole('button', { name: 'More visual reply actions' }),
     );
-    fireEvent.click(await screen.findByText('Use this design'));
+    fireEvent.click(await screen.findByText('Add page to draft'));
     expect(prefill).toHaveBeenLastCalledWith(
-      expect.stringContaining(reference.pageId),
+      `Visual reply ${reference.pageId} from Session ${reference.sessionId}`,
       expect.objectContaining({ reference }),
     );
     expect(screen.getByTitle('Visual reply')).toBe(frame);

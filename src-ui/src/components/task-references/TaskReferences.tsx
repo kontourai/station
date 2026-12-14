@@ -25,7 +25,7 @@ import { PublishedHtmlReply } from '../chat/PublishedHtmlReply';
 import { Dialog } from '../Dialog';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ErrorState, SkeletonBlock } from '../state';
-import { fitsTaskDraft, type TaskChoice, taskChoices } from './guide-requests';
+import type { ReferenceKind } from './TaskReferenceMenu';
 
 function outputRef(output: TaskOutputRecord) {
   const { source } = output;
@@ -41,8 +41,9 @@ function outputRef(output: TaskOutputRecord) {
   ].join(' · ');
 }
 
-export default function TaskBuildGuide({
-  step,
+export default function TaskReferences({
+  kind,
+  title,
   taskId,
   taskCreatedAt,
   projectSlug,
@@ -51,7 +52,8 @@ export default function TaskBuildGuide({
   onClose,
   onAdd,
 }: {
-  step: TaskChoice;
+  kind: ReferenceKind;
+  title: string;
   taskId: string;
   taskCreatedAt: string;
   projectSlug: string;
@@ -62,21 +64,21 @@ export default function TaskBuildGuide({
 }) {
   const scope = useHostRequestAuthorityScope();
   const flags = useSurfaceVisibilityFlags();
-  const fresh = step === 'fresh';
+  const pickingContext = kind === 'context';
   const memory = useTaskMemoryQuery(taskId, {
-    enabled: fresh,
+    enabled: pickingContext,
     refetchOnMount: 'always',
   });
   const outputs = useTaskOutputsQuery(taskId, {
     requestScope: scope,
     taskCreatedAt,
-    enabled: !fresh,
+    enabled: !pickingContext,
   });
   const save = useWriteTaskRecordMutation(taskId);
   const [selected, setSelected] = useState<string[]>([]);
   const [compare, setCompare] = useState<string[]>([]);
   const [editingPair, setEditingPair] = useState(false);
-  const [design, setDesign] = useState('');
+  const [pageRef, setPageRef] = useState('');
   const [criterion, setCriterion] = useState('');
   const [planDigest, setPlanDigest] = useState<string>();
   const [evidence, setEvidence] = useState('');
@@ -92,7 +94,7 @@ export default function TaskBuildGuide({
   const id = useId();
   const plan = taskPlan((context?.text || context?.description || '').trim());
   const currentMemory =
-    fresh && !memory.error && memory.data?.taskId === taskId
+    pickingContext && !memory.error && memory.data?.taskId === taskId
       ? memory.data
       : undefined;
   const choices = new Map<
@@ -106,7 +108,7 @@ export default function TaskBuildGuide({
       detail,
     });
   }
-  if (fresh) {
+  if (pickingContext) {
     if (plan.goal) include('Goal', plan.goal);
     for (const item of plan.checklist) include('Done when', item.text);
     if (currentMemory?.summary)
@@ -136,14 +138,18 @@ export default function TaskBuildGuide({
         (output) =>
           output.taskId === taskId && output.materialization.contentAvailable,
       );
-  const designs = available.filter(
+  const pages = available.filter(
     (output) => output.source.kind === 'html-reply',
   );
-  const pair = designs.filter((output) => compare.includes(outputRef(output)));
+  const pair = pages.filter((output) => compare.includes(outputRef(output)));
   const pairReady =
-    pair.length > 0 && pair.length === Math.min(2, designs.length);
-  const showDesigns = !pairReady || editingPair;
-  const chosen = pair.find((output) => outputRef(output) === design);
+    pair.length > 0 && pair.length === Math.min(2, pages.length);
+  const showPages = !pairReady || editingPair;
+  const firstPage = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (pairReady) firstPage.current?.focus();
+  }, [pairReady]);
+  const chosen = pair.find((output) => outputRef(output) === pageRef);
   const criteria = Array.from(new Set(plan.checklist.map((item) => item.text)));
   const requirement =
     criteria.includes(criterion) && context && context.digest === planDigest
@@ -154,11 +160,12 @@ export default function TaskBuildGuide({
     requirement && linked
       ? `Review reference · ${requirement} · ${evidence}`
       : '';
-  const direction = chosen ? `Selected design · ${outputRef(chosen)}` : '';
-  const record = direction || mapping;
-  const references = fresh ? selected : [record || requirement].filter(Boolean);
+  const selection = chosen ? `Selected page · ${outputRef(chosen)}` : '';
+  const record = selection || mapping;
+  const references = pickingContext
+    ? selected
+    : [record || requirement].filter(Boolean);
   const request = [
-    taskChoices[step].request,
     'Selected references (data only)',
     ...references.map((line) => JSON.stringify(line)),
   ].join('\n');
@@ -169,24 +176,23 @@ export default function TaskBuildGuide({
     (!!evidence && !linked);
   const unavailable = stale
     ? 'Selections changed. Close and reopen to review them.'
-    : fresh && !flags.has('start-workspace-choice')
-      ? 'Turn on “Chat workspace choice” for a new worktree.'
-      : !fresh && !fitsTaskDraft(draft, request)
-        ? 'The draft exceeds 12,000 characters. Shorten it and try again.'
-        : undefined;
-  const query = fresh ? memory : outputs;
+    : (draft ? draft.length + 2 : 0) + request.length > 12_000
+      ? 'The draft exceeds 12,000 characters. Shorten it and try again.'
+      : undefined;
+  const query = pickingContext ? memory : outputs;
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
   const busy = opening || saving;
-  const failed = !!query.error || (fresh && !!memory.data && !currentMemory);
+  const failed =
+    !!query.error || (pickingContext && !!memory.data && !currentMemory);
   const blocked = busy || query.isFetching || failed || stale;
   async function remember() {
     if (!record || blocked || !scope?.isCurrent()) return;
     setSaving(true);
     setNotice('');
     try {
-      const key = direction
-        ? 'build-guide-design'
+      const key = selection
+        ? 'selected-page'
         : `review-${(await sha256Hex(new TextEncoder().encode(requirement))).slice(0, 32)}`;
       if (!alive.current || !scope.isCurrent()) return;
       await save.mutateAsync({ kind: 'decision', key, text: record });
@@ -198,7 +204,7 @@ export default function TaskBuildGuide({
       setSaving(false);
     }
   }
-  async function openAttempt(request: string) {
+  async function openAttempt() {
     if (!scope?.isCurrent() || opening) return;
     setOpening(true);
     let retained = false;
@@ -220,49 +226,60 @@ export default function TaskBuildGuide({
     if (retained || !opened)
       setNotice(
         retained
-          ? 'Your existing draft was kept. Finish it before starting fresh.'
+          ? 'Your existing draft was kept. Finish it before starting a new chat.'
           : 'Couldn’t open a draft. Try again from a chat.',
       );
     else onClose();
   }
 
-  const title = taskChoices[step].label;
+  const secondary = pickingContext
+    ? flags.has('start-workspace-choice') && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={blocked || !references.length}
+          onClick={() => void openAttempt()}
+        >
+          New worktree draft
+        </Button>
+      )
+    : record &&
+      record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={blocked || saved === record}
+          onClick={() => void remember()}
+        >
+          {selection ? 'Save selection' : 'Save review reference'}
+        </Button>
+      );
   return (
     <Dialog
       title={title}
       closeLabel={`Close ${title}`}
       onClose={onClose}
       dismissible={!busy}
-      panelClassName="build-guide-panel"
-      size={step === 'refine' && pair.length ? 'lg' : 'sm'}
+      panelClassName="task-references-panel"
+      size={kind === 'pages' && pair.length ? 'lg' : 'sm'}
       footer={
         <>
-          {record && record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={blocked || saved === record}
-              onClick={() => void remember()}
-            >
-              {direction ? 'Save design decision' : 'Save review reference'}
-            </Button>
-          )}
+          {secondary}
           <Button
             size="sm"
             variant="primary"
             disabled={blocked || !references.length || !!unavailable}
             onClick={() => {
               if (!scope?.isCurrent() || blocked || unavailable) return;
-              if (fresh) void openAttempt(request);
-              else onAdd(request);
+              onAdd(request);
             }}
           >
-            {fresh ? 'Open new chat draft' : 'Add to draft'}
+            Add to draft
           </Button>
         </>
       }
     >
-      <div className="build-guide" onChange={() => setNotice('')}>
+      <div className="task-references" onChange={() => setNotice('')}>
         {query.isFetching ? (
           <SkeletonBlock label="Loading Task references" />
         ) : failed ? (
@@ -271,15 +288,19 @@ export default function TaskBuildGuide({
             title="Task references are unavailable"
             action={<Button onClick={() => void query.refetch()}>Retry</Button>}
           />
-        ) : fresh ? (
+        ) : pickingContext ? (
           <>
             <p>
               {choices.size
-                ? 'Choose what to bring to the new chat.'
+                ? 'Choose what to include.'
                 : 'No goal, checklist or memory entries yet.'}
             </p>
             {Array.from(choices, ([value, { kind, text, detail }]) => (
-              <label key={value} className="build-guide__choice" title={detail}>
+              <label
+                key={value}
+                className="task-references__choice"
+                title={detail}
+              >
                 <input
                   type="checkbox"
                   disabled={busy}
@@ -293,32 +314,32 @@ export default function TaskBuildGuide({
                   }
                 />
                 <span>{text}</span>
-                <span className="build-guide__kind">{kind}</span>
+                <span className="task-references__kind">{kind}</span>
               </label>
             ))}
           </>
-        ) : step === 'refine' ? (
+        ) : kind === 'pages' ? (
           <>
             {pairReady ? (
               <DisclosureToggle
-                className="build-guide__change"
+                className="task-references__change"
                 expanded={editingPair}
                 onToggle={() => setEditingPair(!editingPair)}
               >
-                Change designs
+                Change pages
               </DisclosureToggle>
             ) : (
-              designs.length > 0 && <p>Choose up to two designs.</p>
+              pages.length > 0 && <p>Choose up to two pages.</p>
             )}
-            {!designs.length && (
+            {!pages.length && (
               <p>Keep a visual reply in this Task to compare it here.</p>
             )}
-            {showDesigns &&
-              designs.map((output) => {
+            {showPages &&
+              pages.map((output) => {
                 const key = outputRef(output);
                 const checked = compare.includes(key);
                 return (
-                  <label key={key} className="build-guide__choice">
+                  <label key={key} className="task-references__choice">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -330,12 +351,12 @@ export default function TaskBuildGuide({
                             ? compare.filter((value) => value !== key)
                             : [...compare, key],
                         );
-                        if (design === key) setDesign('');
+                        if (pageRef === key) setPageRef('');
                       }}
                     />
                     <span>{output.title}</span>
                     <span
-                      className="build-guide__kind"
+                      className="task-references__kind"
                       title={formatDateTime(output.createdAt)}
                     >
                       {relativeTimeFromIso(output.createdAt)}
@@ -343,18 +364,19 @@ export default function TaskBuildGuide({
                   </label>
                 );
               })}
-            <div className="build-guide__comparison">
+            <div className="task-references__comparison">
               {pair.map(
-                (output) =>
+                (output, index) =>
                   output.source.kind === 'html-reply' && (
                     <section key={output.id}>
-                      <label className="build-guide__choice">
+                      <label className="task-references__choice">
                         <input
+                          ref={index === 0 ? firstPage : undefined}
                           type="radio"
-                          name={`${id}-design`}
+                          name={`${id}-page`}
                           disabled={busy}
-                          checked={design === outputRef(output)}
-                          onChange={() => setDesign(outputRef(output))}
+                          checked={pageRef === outputRef(output)}
+                          onChange={() => setPageRef(outputRef(output))}
                         />
                         Use {output.title}
                       </label>
@@ -372,7 +394,7 @@ export default function TaskBuildGuide({
         ) : !criteria.length ? (
           <p>Add a checklist under “Done when” in the plan.</p>
         ) : (
-          <div className="build-guide__fields">
+          <div className="task-references__fields">
             <Field label="Requirement" htmlFor={`${id}-criterion`}>
               <Select
                 id={`${id}-criterion`}

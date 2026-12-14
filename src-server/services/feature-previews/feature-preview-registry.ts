@@ -104,10 +104,10 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
-      id: 'build-guide',
-      label: 'Build guide',
+      id: 'draft-references',
+      label: 'Draft references',
       description:
-        'Draft requests, compare designs and record Task decisions. Sending a request can use model credits.',
+        'Add Task context, visual replies and Browser notes to drafts. Save selected references to Task memory.',
     });
     this.rememberConsumer({
       id: 'task-capabilities',

@@ -165,11 +165,7 @@ export function BrowserAnnotationFlow({
             coordinateSpace: 'viewport',
             marks: annotation.marks,
             ...(feedbackEnabled && annotation.feedback
-              ? {
-                  requestedChange: annotation.feedback,
-                  verification:
-                    'Revisit this state after the change and report the observed result.',
-                }
+              ? { requestedChange: annotation.feedback }
               : {}),
             images: descriptions,
             cropOrigin:

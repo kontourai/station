@@ -13,7 +13,6 @@ import {
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
 import { useResolvedThemeMode } from '../../hooks/useResolvedThemeMode';
-import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { describeReadFailure, SkeletonBlock } from '../state';
@@ -106,25 +105,6 @@ export function PublishedHtmlReply({
     );
   return <HtmlReply page={page} frameOrigin={frameOrigin} theme={theme} />;
 }
-
-const designRequests = [
-  [
-    'Explore another direction',
-    'Show an alternative for the same flow. Compare the trade-offs and keep both versions.',
-  ],
-  [
-    'Refine this design',
-    'Ask what I want to change, then publish a revised clickable version. Keep the original.',
-  ],
-  [
-    'Use this design',
-    `Use this design as the reference. Include its page ID and core interactions in the goal.\n${TASK_SHAPING_INSTRUCTION}`,
-  ],
-  [
-    'Build a working version',
-    'Build the smallest working flow based on this design. Compare the result with the reference and report any differences.',
-  ],
-] as const;
 
 function InteractiveHtmlReply({
   page,
@@ -221,24 +201,20 @@ function InteractiveHtmlReply({
       )}
       {notice && <p role="status">{notice}</p>}
       <HtmlReplyActions
-        designActions={
-          draftTarget?.buildGuide
-            ? designRequests.map(([label, request]) => ({
-                key: label,
-                label,
-                onSelect: () => {
-                  const { pageId, sessionId } = page.reference;
-                  const added = draftTarget.prefill(
-                    `${request}\nVisual reply ${pageId} from Session ${sessionId}`,
-                    page,
-                  );
-                  setNotice(
-                    added
-                      ? 'Request added to the reply draft.'
-                      : 'Couldn’t update the draft.',
-                  );
-                },
-              }))
+        onReference={
+          draftTarget?.draftReferences
+            ? () => {
+                const { pageId, sessionId } = page.reference;
+                const added = draftTarget.prefill(
+                  `Visual reply ${pageId} from Session ${sessionId}`,
+                  page,
+                );
+                setNotice(
+                  added
+                    ? 'Page added to the reply draft.'
+                    : 'Couldn’t update the draft.',
+                );
+              }
             : undefined
         }
         reference={page.reference}
