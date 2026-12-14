@@ -2470,9 +2470,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
       throw new Error(PROJECT_JOB_EXCLUSIVE_MESSAGE);
   }
 
-  containsClaimedJob(runId: string, jobNamePrefix: string): boolean {
-    const found = this.ledger.containsClaimedJob(runId, jobNamePrefix);
-    return found.kind === 'available' && found.value;
+  claimedConversationRun(runId: string) {
+    const found = this.ledger.claimedConversationRun(runId);
+    return found.kind === 'available' ? found.value : undefined;
   }
 
   /** #5069: why a manual run of this job is refused now, if it is. */

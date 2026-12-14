@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import type { ExistingSetupImportPreview } from '@kontourai/station-sdk/setup-imports';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -30,6 +31,23 @@ const bridge = vi.hoisted(() => ({
   config: {} as AppConfig,
 }));
 const imports = vi.hoisted(() => ({
+  preview: vi.fn(),
+  prompts: {
+    id: 'codex-preview',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: '2026-12-01T00:15:00.000Z',
+    entries: ['review', 'ship'].map((skillName) => ({
+      id: skillName,
+      name: `${skillName}.md`,
+      size: 32,
+      digest: 'a'.repeat(64),
+      skillName,
+      collision: false,
+      warnings: [],
+    })),
+    excluded: {},
+    warnings: [],
+  } satisfies ExistingSetupImportPreview,
   result: { data: undefined, isLoading: false } as {
     data: Array<{ id: string; available: boolean }> | undefined;
     isLoading: boolean;
@@ -56,6 +74,13 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 vi.mock('@kontourai/station-sdk/setup-imports-query', () => ({
   useSetupImportSourcesQuery: () => imports.result,
+  useCreateSetupImportPreviewMutation: () => ({
+    mutate: imports.preview,
+    data: imports.prompts,
+  }),
+  useReviewSetupImportTargetsMutation: () => ({ isPending: false }),
+  useApplySetupImportMutation: () => ({ isPending: false }),
+  useRollbackSetupImportMutation: () => ({ isPending: false }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -74,25 +99,6 @@ vi.mock('../../../../../src-server/telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
   usageTelemetryOutcomes: { add: vi.fn() },
 }));
-// The dialog has its own tests; here it only has to open and close.
-const importDialog = {
-  CodexPromptImportDialog: ({
-    open,
-    onClose,
-    existingSkillNames,
-  }: {
-    open: boolean;
-    onClose: () => void;
-    existingSkillNames: readonly string[];
-  }) =>
-    open ? (
-      <div role="dialog" aria-label="Import" data-names={existingSkillNames}>
-        <button type="button" onClick={onClose}>
-          Close Codex import
-        </button>
-      </div>
-    ) : null,
-};
 
 // Server owners compile in their own lane; load the real fixture without
 // adding the server-only dependency graph to the browser typecheck.
@@ -335,6 +341,7 @@ const available = (codexPrompts: boolean) => {
 beforeEach(() => {
   mobile.mockReturnValue(true);
   bridge.request.mockClear();
+  imports.preview.mockClear();
   resetHomeCardDismissals();
   build.endpoint = '';
   available(true);
@@ -679,7 +686,9 @@ test('a paired device that cannot choose is not asked, and sees the next card', 
 test.each(['directly', 'after retry'])(
   'the Codex offer opens %s and ends when the dialog closes',
   async (path) => {
-    const load = vi.fn(() => importDialog);
+    const load = vi.fn(() =>
+      vi.importActual('../../setup/CodexPromptImportDialog'),
+    );
     if (path === 'after retry') {
       load.mockImplementationOnce(() => {
         throw new Error('Codex import chunk unavailable');
@@ -703,9 +712,11 @@ test.each(['directly', 'after retry'])(
       );
 
       expect(load).not.toHaveBeenCalled();
+      expect(imports.preview).not.toHaveBeenCalled();
       fireEvent.click(within(offer).getByRole('button', { name: 'Import…' }));
       if (path === 'after retry') {
         const alert = await within(offer).findByRole('alert');
+        expect(imports.preview).not.toHaveBeenCalled();
         expect(alert.textContent).toContain(
           "Couldn't load the Codex import dialog.",
         );
@@ -715,9 +726,20 @@ test.each(['directly', 'after retry'])(
         vi.doMock('../../setup/CodexPromptImportDialog', load);
         fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
       }
-      const dialog = await screen.findByRole('dialog', { name: 'Import' });
-      // The dialog plans skill names against the ones that exist.
-      expect(dialog.getAttribute('data-names')).toBe('Review,ship');
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Import your Codex prompts as skills',
+      });
+      expect(imports.preview).toHaveBeenCalledWith('codex-prompts');
+      // Both a saved skill name and a skill with only an id are reserved.
+      await waitFor(() => {
+        for (const name of ['review', 'ship']) {
+          expect(
+            within(dialog).getByRole('textbox', {
+              name: `New name for ${name}`,
+            }),
+          ).toHaveProperty('value', `${name}-codex`);
+        }
+      });
 
       fireEvent.click(
         within(dialog).getByRole('button', { name: 'Close Codex import' }),

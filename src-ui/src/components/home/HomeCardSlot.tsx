@@ -20,6 +20,11 @@ import {
 } from '../UsageTelemetryDisclosure';
 import { HomeCard } from './HomeCard';
 
+const loadCodexImport = () =>
+  import('../setup/CodexPromptImportDialog').then((module) => ({
+    default: module.CodexPromptImportDialog,
+  }));
+
 /**
  * Home's one card under the composer, and never more than one. In order:
  * the usage-sharing choice, the offer to import Codex prompts (only when
@@ -155,21 +160,11 @@ function UsageSharingCard({
   );
 }
 
-const loadCodexImport = () =>
-  import('../setup/CodexPromptImportDialog').then(
-    ({ CodexPromptImportDialog }) => ({
-      default: CodexPromptImportDialog,
-    }),
-  );
-
 function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   const [importing, setImporting] = useState(false);
   const hostName = hostLabel(useDevicePresentation());
   // Read ahead of the dialog, which plans names against what already exists.
   const skills = useSkillsQuery();
-  const existing = (skills.data ?? []).map(
-    (skill: { name?: string; id: string }) => skill.name || skill.id,
-  );
   return (
     <HomeCard
       testId="codex-import-offer"
@@ -189,11 +184,17 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
         importing && (
           <LazyBoundary
             load={loadCodexImport}
-            surface={{ id: 'codex-import', label: 'the Codex import dialog' }}
-            pending={<SkeletonBlock count={1} label="Loading Codex import" />}
+            surface={{
+              id: 'codex-prompt-import',
+              label: 'the Codex import dialog',
+            }}
+            pending={<SkeletonBlock count={1} label="Opening Codex import" />}
             componentProps={{
               open: true,
-              existingSkillNames: existing,
+              existingSkillNames: (skills.data ?? []).map(
+                (skill: { name?: string; id: string }) =>
+                  skill.name || skill.id,
+              ),
               // Only closing the dialog or dismissing the card ends the offer.
               onClose: onSettled,
             }}

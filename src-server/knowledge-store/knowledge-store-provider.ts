@@ -17,6 +17,7 @@ import type {
   CreateInput,
   KitLink,
   KnowledgeAdapterDescriptor,
+  KnowledgeRootValidation,
   KnowledgeStoreAdapter,
   KnowledgeStoreProvider as KnowledgeStoreProviderContract,
   KnowledgeStoreRoot,
@@ -261,7 +262,7 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
   async validateRootForAdapter(
     adapterId: string,
     storeRoot: string,
-  ): Promise<{ ok: boolean; reason?: string }> {
+  ): Promise<KnowledgeRootValidation> {
     observeRootOperation({ op: 'validate', adapterId });
     const descriptor = this.registry.get(adapterId);
     if (!descriptor) {
@@ -441,7 +442,10 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
 
     descriptor.validateRegistration?.(root);
     if (cached?.rootKey === rootKey) return cached.adapter;
-    const rawAdapter = await descriptor.create({ storeRoot: root.storeRoot });
+    const rawAdapter = await descriptor.create({
+      storeRoot: root.storeRoot,
+      ...(root.folderIdentity && { folderIdentity: root.folderIdentity }),
+    });
     const wrapped = this.wrapWithChangeEvents(
       rawAdapter,
       rootId,
@@ -498,6 +502,7 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
     };
 
     return {
+      ...(adapter.supportsIndexing === false && { supportsIndexing: false }),
       create: async (record: CreateInput) => {
         const id = await adapter.create(record);
         notify([id], 'create');
@@ -563,6 +568,9 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
       getLinks: (idOrHandle: string) => adapter.getLinks(idOrHandle),
       listByCategory: (category, options) =>
         adapter.listByCategory(category, options),
+      ...(adapter.readRecordBatch && {
+        readRecordBatch: adapter.readRecordBatch.bind(adapter),
+      }),
       listByType: (type, options) => adapter.listByType(type, options),
     };
   }

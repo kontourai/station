@@ -66,9 +66,13 @@ built-in default-file and Obsidian adapters implement the checked-in Kit record
 contract; the conversation adapter is a read-only projection of Session history.
 Personal and Project are scope tags, not a universal uniqueness or authorization proof:
 the registry can allocate suffixed personal IDs, and the conversation root also has
-personal scope. The Settings card shows the first ordinary personal root the
-operator can read, excluding author-private memory and read-only conversation
-history. The Settings catalog calls this row `personal`; it uses the
+personal scope. Settings shows the first writable personal store alongside connected
+[Markdown folders](../../../src-server/knowledge-store/adapters/markdown-folder.ts).
+The folder adapter checks the selected directory identity at registration
+and each read. It projects ordinary text files into read-only records.
+[Scoped recall](../../../src-server/services/knowledge/local-recall.ts) can
+search them without sending their contents to a vector or graph index.
+Settings keeps private memory and conversation history separate. The Settings catalog calls this row `personal`; it uses the
 operator-owned root registry through the Knowledge API. Root removal clears
 the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
