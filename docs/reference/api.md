@@ -1367,7 +1367,7 @@ effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
 Account-bound Devices cannot settle `/room/batches` or reach attachments,
-memory, review or personal agent requests. Discovery omits document writing.
+memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate
 preview, publication check and execute permission. General member history
 and live history updates exclude these answers. The default-off
