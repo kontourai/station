@@ -111,7 +111,17 @@ async function seedReplay(page: Page) {
         })
       : rejectUnexpectedFixtureRequest(route),
   );
-  await page.goto(`/?dock=open&maximize=true&chat=${replayThreads[0]}`);
+  // Start the reader assertion only after the fixture delivers its history.
+  const [history] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+        `/api/orchestration/conversations/${replayThreads[0]}/event-window`,
+    ),
+    page.goto(`/?dock=open&maximize=true&chat=${replayThreads[0]}`),
+  ]);
+  expect(history.ok()).toBe(true);
+  expect(await history.finished()).toBeNull();
   const log = page.getByRole('log', { name: 'Conversation transcript' });
   await expect(log).toContainText('Ready for replay-1');
   await waitForMockOrchestrationSse(page);
@@ -270,7 +280,7 @@ export async function profileFiveStreams(page: Page, info: TestInfo) {
     if (threadId !== replayThreads[0]) {
       await page
         .getByRole('complementary', { name: 'Chats', exact: true })
-        .getByRole('button', { name: new RegExp('^' + title(threadId) + ' ') })
+        .getByRole('button', { name: new RegExp(`^${title(threadId)} `) })
         .click();
     }
     await expect(log).toContainText(
