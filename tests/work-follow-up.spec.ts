@@ -365,8 +365,8 @@ for (const width of [390, 1440])
       await expect(list.getByText('No matching work')).toBeVisible();
       expect(requests.filter((r) => r === 'POST')).toHaveLength(1);
       const search = page.getByLabel('Find work');
-      await search.press('ControlOrMeta+a');
-      await search.press('Backspace');
+      await expect(search).toBeFocused();
+      await search.clear();
       await expect(search).toHaveValue('');
       await expect(
         list.getByRole('button', { name: /Repair iOS session restore/ }),

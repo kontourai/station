@@ -7,7 +7,7 @@ import {
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { GraphToggle } from '../../components/ConnectionGraph';
 import { SplitPaneCompanion } from '../../components/SplitPaneLayout';
@@ -127,23 +127,27 @@ export default function WorkFollowUp({ slug, task }: WorkScope) {
     setGroup(next);
     search(q);
   };
-  function select(key: string) {
-    choose(key);
-
-    requestAnimationFrame(() => {
+  const pendingFocus = useRef<'list' | 'detail' | null>(null);
+  useLayoutEffect(() => {
+    if (pendingFocus.current === 'detail' && row) {
       back.current?.focus({ preventScroll: true });
       back.current?.closest('.work-reader')?.scrollTo(0, 0);
-    });
+    } else if (pendingFocus.current === 'list' && !row) {
+      (source.current?.isConnected ? source.current : list.current)?.focus();
+    }
+    pendingFocus.current = null;
+  }, [row]);
+  function select(key: string) {
+    pendingFocus.current = 'detail';
+    choose(key);
   }
   function jump(i: WorkItem) {
     pivot('task', '');
     select(i.key);
   }
   function returnToList() {
+    pendingFocus.current = 'list';
     choose('');
-    requestAnimationFrame(() => {
-      (source.current?.isConnected ? source.current : list.current)?.focus();
-    });
   }
   async function launch(workItemRef: string) {
     if (!slug || !scope?.isCurrent() || start.isPending) return;
