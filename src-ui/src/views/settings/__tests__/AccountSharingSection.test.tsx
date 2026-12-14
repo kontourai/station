@@ -145,7 +145,7 @@ test('an existing local-only Station stays recoverable without offering its addr
   await screen.findByText(/This computer only/);
   expect(screen.queryByText(/localhost/)).toBeNull();
   expect(screen.queryByRole('radio')).toBeNull();
-  expect(screen.getByText(/Open Settings through an HTTPS/)).toBeTruthy();
+  expect(screen.getByText(/Open this page through an allowed HTTPS/)).toBeTruthy();
   fireEvent.click(screen.getByRole('switch'));
   expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
     'disabled',

@@ -374,7 +374,7 @@ function SharingControls({
               ))}
               {selectable.length === 0 && (
                 <p className="settings__field-hint" role="status">
-                  Open Settings through an HTTPS address in ALLOWED_ORIGINS.
+                  Open this page through an allowed HTTPS address.
                 </p>
               )}
             </fieldset>
