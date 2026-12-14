@@ -19,6 +19,14 @@ usage records carry their own serving evidence.
 
 Use `@kontourai/station-contracts/*` when you need stable API/domain shapes shared across `src-server`, `packages/sdk`, `packages/cli`, plugins, or tests. New code should import these modules directly instead of reaching through `@kontourai/station-shared`.
 
+The [personal transfer contract](../../packages/contracts/src/cloud-move.ts)
+allows `roomActivated: true` only on an explicit, confirmed target activation.
+A metadata commit alone leaves that field absent. Both execution flags stay
+false. The [peer chat contract](../../packages/contracts/src/peer-chat.ts)
+uses `conversationStationCheckpoint` for reviewed patch context. A receipt
+must echo the requested digest. A lookup after uncertain delivery cannot
+create a new conversation. See [paired chat handoff](../design/chat-composer.md#continuing-a-chat-on-a-paired-station).
+
 `@kontourai/station-contracts/delegation-group` defines the
 [CLI Session group view](../../packages/contracts/src/delegation-group.ts)
 for the personal Session groups preview. It describes reserved member starts,

@@ -992,6 +992,16 @@ The root `dispatchTask({ taskId, dispatch?, apiBase?, requestScope? })` and
 resume confirmation passes the same scope as resume: a changed account or
 connection refuses dispatch rather than adopting the new ambient credential.
 
+## Review a paired chat checkpoint
+
+Check `readConversationStationHandoffCapability(apiBase, 'checkpoint')`
+before calling `reviewConversationStationCheckpoint`. Use the same
+idempotency key and target selection for review and handoff. Show the patch
+locally. Only after approval pass its digest as `checkpointDigest` to
+`handoffConversationToStation`. Preserve that key and digest across an
+uncertain response. The [picker](../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+keeps raw patch text out of its retry record.
+
 ## Shared Project room
 
 `@kontourai/station-sdk/project-rooms` provides `useProjectRoom` and the
@@ -999,6 +1009,14 @@ React-free clients in `packages/sdk/src/client/project-rooms.ts`. Every call
 requires an explicit `ApiRequestScope`; discovery also requires the local
 Project ID. These calls use the SDK's authenticated HTTP and fetch-SSE
 transport. They never select an ambient operator connection.
+
+Pass `true` as the last argument to
+`discoverProjectRoom(scope, slug, projectId, signal, channelId, true)` to ask
+for optional `continuity` metadata. An older server or a room without a
+personal mirror omits it. A source reports its intended destination. An active
+target reports its own identity. Verify both ends using separate, current
+device authorities before switching. A response supplies neither a URL nor
+a credential. See [Follow a room](../guides/home-transfer-controller.md#follow-a-room-on-this-device).
 
 Discovery reads an existing shared room, authenticated actor, capabilities,
 note, and presence. It does not create a room. `room.unprovisioned` identifies

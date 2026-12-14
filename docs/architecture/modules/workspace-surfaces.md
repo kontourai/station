@@ -530,13 +530,18 @@ The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-p
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
 and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
 The target stages a validated snapshot before the source protects every
-channel. Once protected, the source requires a fresh standby grant per write.
+channel. Once protected, the source requires a fresh grant per write.
 The [journal](../../../src-server/services/projects/project-room-mirror-journal.ts)
 and channel records share one SQLite file per Station. Admission checks that
 the exact ticket is still outstanding inside the room mutation transaction.
 Recovery consumes an ambiguous grant before republishing stored bytes. It
 never reruns the mutation. Promotion and grant issuance compete for the same
 ready version. Only the promoted target can accept subsequent writes.
+An optional [witness](../../../src-server/services/projects/project-room-mirror-witness.ts)
+owns the grant instead of the standby. The source can then send the standby
+a later checkpoint. The witness refuses promotion until its settled version
+and digest match the standby. A client can opt into [following that room](../../../src-ui/src/views/project-page/RoomFollow.tsx)
+through a saved direct sign-in after the target proves activation.
 
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at

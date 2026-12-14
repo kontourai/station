@@ -618,10 +618,23 @@ conversation it created. The dock then opens a tab bound to that Station's
 connection under the imported id. The first turn goes through the tab's own
 durable sender and relay `chat` leaf, like any paired chat message.
 
-No files cross. The picker names uncommitted changes and unpushed commits in the
-chat's Project folder, read with `git status`, that stay on this machine, and
-asks for a commit and push first. It does not read a worktree-isolated chat's
-own folder. SSH environments are not offered; they have no relay connection.
+With **Parallel worktree changes** enabled on the source and **Paired Station
+chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
+check for private data and select **Include patch as context**. Review reads
+the captured baseline and settle snapshots for the latest completed turn.
+Changes between snapshots can include somebody else's edits. The preview
+does not capture later changes or prove which process edited a file.
+
+Station binds approval to the displayed patch, conversation, selected Project
+and peer. A changed source requires fresh review unless the receiver already
+accepted that exact request. An older receiver gets no patch bytes.
+The [shareability check](../../src-server/services/peers/peer-handoff-checkpoint.ts)
+limits quoted text to 12 KiB and rejects binary changes, special file modes
+and recognized secrets. Inspect the text yourself because detection is
+incomplete. The destination Agent receives quoted context on a fresh turn.
+Neither checkout changes. No credentials, provider process or native resume
+token are part of the protocol. Push commits separately for a complete
+checkout. SSH environments have no relay connection.
 
 Dock, attached records and coding tabs use the same conversation body.
 Attached records retain their read-only access and explicit **Continue in Station**
