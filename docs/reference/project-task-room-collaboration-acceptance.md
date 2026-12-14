@@ -5,9 +5,13 @@
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
 **Share** opens setup. **Enable sharing** must leave the Project’s invitation
-and publication lists empty. The operator reviews the audience, chooses
-**Share Task** and opens **Invite**. They compare roles by keyboard and
-check which of two published Tasks the link opens. An unpublished Task in the same Project
+and publication lists empty. With Task collaboration enabled, the operator
+reviews the Task title and current members at 390 and 1440 pixels in both
+themes. The test closes one review and checks that the Task remains private.
+It then confirms by keyboard, checks the review sent to the host and
+verifies that only this Task was published. The operator opens **Invite**,
+compares roles by keyboard and invites a Commenter. They check which of two
+published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,

@@ -51,6 +51,15 @@ async function expectEndAction(button: Locator) {
     expect(box!.height).toBeGreaterThanOrEqual(44);
 }
 
+async function settleSharingDialog(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  await dialog.evaluate(async (panel) => {
+    await Promise.all(
+      panel.getAnimations().map((animation) => animation.finished),
+    );
+  });
+}
+
 async function expectGuestChoice(button: Locator) {
   await expect(button).toBeVisible();
   const row = button.page().getByRole('listitem').filter({ has: button });
@@ -306,6 +315,15 @@ test.describe
         'Content-Type': 'application/json',
         Origin: live.ui,
       };
+      const preview = await fetch(
+        `${live.api}/api/feature-previews/task-collaboration`,
+        {
+          method: 'PUT',
+          headers: operatorHeaders,
+          body: JSON.stringify({ enabled: true }),
+        },
+      );
+      expect(preview.ok).toBe(true);
       const createTask = async (projectId: string, title: string) => {
         const response = await fetch(`${live.api}/api/tasks`, {
           method: 'POST',
@@ -428,6 +446,7 @@ test.describe
         ).toHaveCount(0);
         for (const width of [390, 1440]) {
           await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(setup);
           await expect(enable).toBeInViewport();
           await enable.focus();
           await expect(enable).toBeFocused();
@@ -458,9 +477,104 @@ test.describe
       );
       expect(enabled.scope.localProjectId).toBe(shared.id);
       expect(enabled.invitations).toHaveLength(0);
-      await setup
-        .getByRole('button', { name: 'Share Task', exact: true })
-        .click();
+      const audience = operator.getByRole('dialog', {
+        name: 'Review audience',
+      });
+      const publish = audience.getByRole('button', {
+        name: 'Share Task',
+        exact: true,
+      });
+      const review = setup.getByRole('button', { name: 'Review audience' });
+      await expect(review).toBeVisible();
+      await expect(
+        setup.getByRole('button', { name: 'Share Task', exact: true }),
+      ).toHaveCount(0);
+      await setup.getByRole('button', { name: 'Close Task sharing' }).click();
+      for (const theme of ['light', 'dark'] as const) {
+        await setOperatorTheme(operator, theme);
+        await operator.goto(taskUrl);
+        await operator
+          .getByRole('button', { name: 'Share', exact: true })
+          .click();
+        await expect(operator.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        await expect(
+          setup.getByRole('button', { name: 'Share Task', exact: true }),
+        ).toHaveCount(0);
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(setup);
+          await expect(review).toBeInViewport();
+          await expectEndAction(review);
+          expect(
+            await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
+          ).toBeLessThanOrEqual(1);
+          await capture(`share-menu-${width}-${theme}.png`, operator);
+        }
+        await review.click();
+        await expect(
+          audience.getByText('Review the launch checklist', { exact: true }),
+        ).toBeVisible();
+        const viewers = audience.getByRole('list', {
+          name: 'Current Project members',
+        });
+        await expect(viewers.getByRole('listitem')).toHaveCount(1);
+        await expect(viewers).toContainText(enabled.actingPrincipal.display);
+        await expect(
+          audience.getByText(/including people who join later/),
+        ).toBeVisible();
+        await expect(publish).toBeEnabled();
+        for (const width of [390, 1440]) {
+          await operator.setViewportSize({ width, height: 900 });
+          await settleSharingDialog(audience);
+          await expect(publish).toBeInViewport();
+          expect(
+            await audience.evaluate(
+              (node) => node.scrollWidth - node.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(1);
+          await expectEndAction(publish);
+          await capture(`audience-${width}-${theme}.png`, operator);
+        }
+        if (theme === 'light') {
+          await audience
+            .getByRole('button', { name: 'Close audience review' })
+            .click();
+          await expect(review).toBeVisible();
+          expect(
+            await listProjectSharedTasks(
+              live.api,
+              shared.slug,
+              operatorOptions,
+            ),
+          ).toEqual([]);
+          await setup
+            .getByRole('button', { name: 'Close Task sharing' })
+            .click();
+        }
+      }
+      const shareRequest = operator.waitForRequest(
+        (request) =>
+          request.method() === 'PUT' &&
+          new URL(request.url()).pathname ===
+            `/api/projects/${shared.slug}/shared-work/${sharedTask.id}`,
+      );
+      await publish.press('Enter');
+      expect((await shareRequest).postDataJSON()).toMatchObject({
+        review: {
+          actorId: enabled.actingPrincipal.id,
+          title: 'Review the launch checklist',
+          viewers: [
+            {
+              id: enabled.actingPrincipal.id,
+              revision: enabled.members[0]!.revision,
+            },
+          ],
+          pendingInvitationIds: [],
+        },
+      });
       await expect(
         setup.getByRole('button', { name: 'Invite', exact: true }),
       ).toBeVisible();
