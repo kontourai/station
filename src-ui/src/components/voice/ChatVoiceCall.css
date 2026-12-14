@@ -13,9 +13,9 @@
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-lg);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-lg);
+  background: var(--k-panel);
+  color: var(--k-text);
+  box-shadow: var(--st-elev-2);
 }
 .chat-voice-call p {
   margin: 0;
