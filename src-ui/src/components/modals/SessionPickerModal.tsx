@@ -4,7 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
-import { ErrorState } from '../state/ErrorState';
+import { HeldReadNote, ReadFailure, useRetainedReadFailure } from '../state';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
 
 interface SessionPickerModalProps {
@@ -31,6 +31,8 @@ export function SessionPickerModal({
     enabled: isOpen,
     retry: false,
   });
+  const failure = useRetainedReadFailure(inventoryQuery, { held: true });
+  const refresh = () => void inventoryQuery.refetch();
   const conversations = useMemo(
     () =>
       [...(inventoryQuery.data ?? [])]
@@ -70,21 +72,20 @@ export function SessionPickerModal({
       title="Open chat"
       placeholder="Search chats…"
       items={items}
-      loading={inventoryQuery.isLoading}
+      loading={inventoryQuery.isLoading && !failure}
       emptyMessage="No conversations found"
       error={
-        inventoryQuery.isError && (
-          <ErrorState
-            variant="compact"
-            title={
-              conversations.length
-                ? "Couldn't refresh chats"
-                : "Couldn't load chats"
-            }
-            onRetry={() => void inventoryQuery.refetch()}
-            retrying={inventoryQuery.isFetching}
+        failure &&
+        (conversations.length ? (
+          <HeldReadNote
+            since={inventoryQuery.dataUpdatedAt}
+            failed
+            retrying={failure.retrying}
+            onRefresh={failure.retryable ? refresh : undefined}
           />
-        )
+        ) : (
+          <ReadFailure thing="chats" failure={failure} onRetry={refresh} />
+        ))
       }
       onSelect={async (item) => {
         const conversation = item.metadata!;

@@ -111,7 +111,7 @@ describe('SessionPickerModal', () => {
     const { client, onSelect } = openPicker(inventory(), unavailable());
     await screen.findByText(conversation.title);
     await client.invalidateQueries();
-    await screen.findByRole('alert');
+    await screen.findByRole('button', { name: 'Refresh' });
     fireEvent.click(screen.getByRole('button', { name: /Codex Beta history/ }));
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining(conversation),
