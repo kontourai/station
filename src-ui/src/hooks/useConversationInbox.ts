@@ -167,12 +167,7 @@ export function useConversationInbox(
         )
           return;
         void client.invalidateQueries({
-          queryKey: [
-            'conversation-inbox',
-            apiBase,
-            scope.authorityKey,
-            conversationId,
-          ],
+          queryKey: inboxQueryKey(scope, conversationId, apiBase),
           exact: true,
         });
       },

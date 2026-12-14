@@ -1622,18 +1622,16 @@ function validReadInput(cursor: unknown, limit: unknown) {
       'afterEnvelopeDigest',
       'afterCheckpointDigest',
     ]) &&
-    (cursor as any).schemaVersion === 'station.project-task-room-cursor/v1' &&
+    cursor.schemaVersion === 'station.project-task-room-cursor/v1' &&
     ['epoch', 'throughSeq', 'retainedAnchorSeq', 'afterSeq'].every(
-      (key) =>
-        Number.isSafeInteger((cursor as any)[key]) && (cursor as any)[key] >= 0,
+      (key) => Number.isSafeInteger(cursor[key]) && cursor[key] >= 0,
     ) &&
-    (cursor as any).retainedAnchorSeq <= (cursor as any).throughSeq &&
+    cursor.retainedAnchorSeq <= cursor.throughSeq &&
     ['channelId', 'checkpointDigest', 'retainedAnchorDigest'].every((key) =>
-      id((cursor as any)[key]),
+      id(cursor[key]),
     ) &&
-    ((cursor as any).afterEnvelopeDigest === null ||
-      id((cursor as any).afterEnvelopeDigest)) &&
-    id((cursor as any).afterCheckpointDigest)
+    (cursor.afterEnvelopeDigest === null || id(cursor.afterEnvelopeDigest)) &&
+    id(cursor.afterCheckpointDigest)
   );
 }
 function validCapabilityResult(
@@ -1686,9 +1684,9 @@ function validCapabilityReceipt(
 function validScope(value: unknown): value is ProjectTaskRoomScope {
   return (
     isPlainOwn(value, ['projectId', 'projectSlug', 'taskId']) &&
-    id((value as any).projectId) &&
-    id((value as any).projectSlug) &&
-    id((value as any).taskId)
+    id(value.projectId) &&
+    id(value.projectSlug) &&
+    id(value.taskId)
   );
 }
 function validPrincipal(value: unknown): value is ProjectTaskRoomPrincipal {
@@ -1746,7 +1744,8 @@ function isGrant(
     return (
       Object.isFrozen(value) &&
       isPlainOwn(value, ['schemaVersion', 'capability', 'opaqueToken']) &&
-      (value as any).schemaVersion === 'station.project-task-room-grant/v1' &&
+      value.schemaVersion === 'station.project-task-room-grant/v1' &&
+      typeof value.capability === 'string' &&
       [
         'discover',
         'history-read',
@@ -1755,15 +1754,15 @@ function isGrant(
         'revision-link',
         'home-transfer',
         'agent-publish',
-      ].includes((value as any).capability) &&
-      id((value as any).opaqueToken)
+      ].includes(value.capability) &&
+      id(value.opaqueToken)
     );
   } catch {
     return false;
   }
 }
 function isKind(value: unknown, kind: string): value is { kind: string } {
-  return isPlainOwn(value, ['kind']) && (value as any).kind === kind;
+  return isPlainOwn(value, ['kind']) && value.kind === kind;
 }
 function isCloseOutcome(value: unknown): value is ProjectTaskRoomCloseOutcome {
   return (
@@ -2291,15 +2290,15 @@ function sort(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sort);
   if (value && typeof value === 'object')
     return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, sort((value as any)[key])]),
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, child]) => [key, sort(child)]),
     );
   return value;
 }
 function deepCloneFreeze<T>(value: T): T {
   const clone = structuredClone(value);
-  const freeze = (item: any) => {
+  const freeze = (item: unknown) => {
     if (item && typeof item === 'object') {
       for (const child of Object.values(item)) freeze(child);
       Object.freeze(item);

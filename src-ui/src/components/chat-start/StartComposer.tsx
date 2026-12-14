@@ -250,21 +250,6 @@ export interface StartContextItem {
   selected: boolean;
 }
 
-/** The project chip's words for No project. */
-export const NO_PROJECT_PHRASE = 'Without a project';
-
-/**
- * Where a start runs, as the project chip words it: "in <Project>", or
- * "without a project". The dock draft's line reads the same words.
- */
-export function startProjectPhrase(
-  project: Extract<StartProjectChip, { status: 'ready' }>,
-): string {
-  return project.isGlobal
-    ? NO_PROJECT_PHRASE.toLowerCase()
-    : `in ${project.label}`;
-}
-
 /** The compact text box grows with its text up to this many lines. */
 const COMPACT_MAX_LINES = 5;
 

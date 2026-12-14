@@ -8,7 +8,7 @@
 //   node scripts/type-laundering-gate.mjs --inventory        # JSON dump of current findings
 //   node scripts/type-laundering-gate.mjs --update           # drop resolved entries from the baseline
 //
-// The scan is line-based and deliberately simple: it sees textual casts, not
+// The scan is deliberately simple: it sees textual casts, not
 // every way to launder a type. It is a ratchet, not a type system.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -56,22 +56,37 @@ function isSkippableLine(trimmed) {
 export function scanSource(text) {
   if (!RULES.some(({ pattern }) => pattern.test(text))) return [];
   const findings = [];
-  const lines = text.split(/\r?\n/);
-  for (const [index, line] of lines.entries()) {
-    const trimmed = line.trim();
-    if (isSkippableLine(trimmed)) continue;
-    for (const { rule, pattern } of RULES) {
-      if (pattern.test(line)) {
-        findings.push({
-          rule,
-          line: index + 1,
-          text: trimmed,
-          fingerprint: fingerprintFor(rule, trimmed),
-        });
+  // Scan the whole source so wrapping a cast does not hide it. Keep the
+  // original per-line fingerprint for baseline compatibility and count
+  // every occurrence, including repeated casts on the same line.
+  const lines = text.split('\n');
+  for (const { rule, pattern } of RULES) {
+    let index = 0;
+    let start = 0;
+    for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {
+      while (match.index >= start + lines[index].length + 1) {
+        start += lines[index].length + 1;
+        index++;
       }
+      const trimmed = lines[index].trim();
+      if (isSkippableLine(trimmed)) continue;
+      const last = index + match[0].split('\n').length - 1;
+      const source =
+        last === index
+          ? trimmed
+          : lines
+              .slice(index, last + 1)
+              .map((line) => line.trim())
+              .join(' ');
+      findings.push({
+        rule,
+        line: index + 1,
+        text: source,
+        fingerprint: fingerprintFor(rule, source),
+      });
     }
   }
-  return findings;
+  return findings.sort((left, right) => left.line - right.line);
 }
 
 function isScannedFile(name) {

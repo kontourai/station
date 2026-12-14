@@ -360,13 +360,5 @@ export function useActiveChatIds(): readonly string[] {
   return useMemo<string[]>(() => JSON.parse(signature), [signature]);
 }
 
-export function useAllActiveChats(): ActiveChatsMap {
-  return useSyncExternalStore(
-    activeChatsStore.subscribe,
-    activeChatsStore.getSnapshot,
-    activeChatsStore.getSnapshot,
-  );
-}
-
 export type { ChatUIState };
 export { activeChatsStore };

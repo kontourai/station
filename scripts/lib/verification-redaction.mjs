@@ -1,4 +1,7 @@
-import { isSecretField } from '../../packages/shared/src/redaction.ts';
+import {
+  isSecretField,
+  redactJsonSecretFields,
+} from '../../packages/shared/src/redaction.ts';
 
 export const REDACTED = '[REDACTED]';
 const MAX_ENCODED_JSON_DEPTH = 5;
@@ -49,13 +52,7 @@ function redactTrailingCanonicalPrefix(text) {
 
 // Advance past a value only when its key is secret. A harmless container or
 // assignment must not hide another key inside its value from the scan.
-function redactKeyValues(
-  text,
-  keys,
-  values,
-  render,
-  key = (match) => match[1],
-) {
+function redactKeyValues(text, keys, values, render, key) {
   let output = '';
   let copied = 0;
   for (let match = keys.exec(text); match !== null; match = keys.exec(text)) {
@@ -76,18 +73,13 @@ function redactPlainText(text) {
   const credentials = text
     .replace(/:\/\/[^\s"/:@]+:[^\s"/]+@/g, '://[REDACTED]@')
     .replace(/([?&]capability=)[^&;\s"'#]+/g, '$1[REDACTED]');
-  const json = redactKeyValues(
-    redactCanonicalTokens(credentials),
-    /"([^"\\]+)"(\s*:\s*)/g,
-    /\[REDACTED\]|"(?:\\.|[^"\\])*"|[^,\r\n}\]]+/y,
-    (match, value) => `"${match[1]}"${match[2]}${redactValue(value.trim())}`,
-  );
+  const json = redactJsonSecretFields(redactCanonicalTokens(credentials));
   // Match the entire quoted value before replacing anything. A capture
   // ending inside a quote must also hide the remainder of that line.
   const output = redactKeyValues(
     json,
     /(?:\b([A-Za-z][A-Za-z0-9_-]*)|"([^"\r\n]+)"(?=\s*=)|'([^'\r\n]+)')\s*([=:])\s*/g,
-    /"(?:\\.|[^"\\\r\n])*"?|'(?:\\.|[^'\\\r\n])*'?|(?:(?![&;][\w.-]+=)\S)+/y,
+    /(?:"(?:\\.|[^"\\\r\n])*(?:"|\\?(?=\r|\n|$))|'(?:\\.|[^'\\\r\n])*(?:'|\\?(?=\r|\n|$))|(?!(?:[&;][\w.-]+=))[^\s"'])+/y,
     (match, raw) => match[0] + redactValue(raw),
     assignmentKey,
   );

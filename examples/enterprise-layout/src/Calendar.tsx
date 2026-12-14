@@ -129,7 +129,6 @@ export function Calendar(_props: CalendarProps) {
   const [contentExpanded, setContentExpanded] = useState(false);
   const [calendarCollapsed, setCalendarCollapsed] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
-  const [tasksCursor, setTasksCursor] = useState<string | undefined>();
   const [hidePastEvents, setHidePastEvents] = useState(false);
   const [hideCanceledEvents, setHideCanceledEvents] = useState(false);
   const [isNowLineVisible, setIsNowLineVisible] = useState(true);
@@ -600,7 +599,7 @@ export function Calendar(_props: CalendarProps) {
         return;
       }
       const result = await provider('crm').getUserTasks(userId, filters);
-      const mappedTasks = result.tasks.map((t: any) => ({
+      const mappedTasks = result.tasks.map((t) => ({
         id: t.id,
         subject: t.subject,
         status: t.status,
@@ -617,9 +616,6 @@ export function Calendar(_props: CalendarProps) {
         whatId: t.relatedTo?.id,
       }));
       setSfdcContext((prev) => ({ ...prev, tasks: mappedTasks }));
-      setTasksCursor(
-        (result as any).hasNextPage ? (result as any).cursor : undefined,
-      );
     } catch (err) {
       log('Failed to fetch tasks:', err);
     } finally {
@@ -3044,59 +3040,6 @@ export function Calendar(_props: CalendarProps) {
                                 {showAllTasks
                                   ? 'Show Less'
                                   : `Show ${sfdcContext.tasks.length - 5} More`}
-                              </button>
-                            )}
-                            {showAllTasks && tasksCursor && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const userId = salesContext.myDetails?.id;
-                                  if (!userId || !selectedSfdcItem) return;
-                                  const filters: any = {
-                                    limit: 25,
-                                    after: tasksCursor,
-                                  };
-                                  if (selectedSfdcItem.type === 'opportunity')
-                                    filters.opportunityId =
-                                      selectedSfdcItem.data.id;
-                                  else if (selectedSfdcItem.type === 'account')
-                                    filters.accountId =
-                                      selectedSfdcItem.data.id;
-                                  const result = await provider(
-                                    'crm',
-                                  ).getUserTasks(userId, filters);
-                                  const mapped = result.tasks.map((t: any) => ({
-                                    id: t.id,
-                                    subject: t.subject,
-                                    status: t.status,
-                                    activityDate:
-                                      t.dueDate instanceof Date
-                                        ? t.dueDate.toISOString().split('T')[0]
-                                        : t.dueDate,
-                                    description: t.description,
-                                    priority: t.priority,
-                                    activityType: t.activityType,
-                                    what: t.relatedTo
-                                      ? {
-                                          __typename: t.relatedTo.type,
-                                          name: t.relatedTo.name,
-                                        }
-                                      : undefined,
-                                    whatId: t.relatedTo?.id,
-                                  }));
-                                  setSfdcContext((prev) => ({
-                                    ...prev,
-                                    tasks: [...(prev?.tasks || []), ...mapped],
-                                  }));
-                                  setTasksCursor(
-                                    (result as any).hasNextPage
-                                      ? (result as any).cursor
-                                      : undefined,
-                                  );
-                                }}
-                                className="log-activity__load-more-btn"
-                              >
-                                Load More…
                               </button>
                             )}
                           </div>

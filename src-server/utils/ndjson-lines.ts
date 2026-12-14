@@ -11,46 +11,53 @@ import { StringDecoder } from 'node:string_decoder';
  * A trailing `\r` is dropped so `\r\n` input frames the same way. Buffer
  * chunks decode through one `StringDecoder`, so a UTF-8 sequence split across
  * chunks is reassembled. A final line without a newline is emitted at end of
- * input when it is non-empty, as readline does. Like readline, there is no
- * per-line cap: callers that need a bound enforce it on the stream's total
- * bytes (see the Codex stdout ingress limit).
+ * input when it is non-empty. A bounded reader discards the entire oversized
+ * frame through its newline, even if its suffix looks like another record.
  */
-function createNdjsonLineSplitter(onLine: (line: string) => void): {
+export function createNdjsonLineSplitter(
+  onLine: (line: string) => void,
+  limit?: { maxChars: number; onOverflow: () => void },
+): {
   write(chunk: Buffer | string): void;
   end(): void;
 } {
   const decoder = new StringDecoder('utf8');
   let pending = '';
-  const emit = (line: string) =>
-    onLine(line.endsWith('\r') ? line.slice(0, -1) : line);
+  let dropping = false;
+  function accept(text: string, final: boolean) {
+    // Scan each chunk once and commit its tail before invoking callbacks.
+    // A throwing handler must never prefix an already delivered frame to the next one.
+    const ready: (string | null)[] = [];
+    let start = 0;
+    for (;;) {
+      const newline = text.indexOf('\n', start);
+      const end = newline < 0 ? text.length : newline;
+      if (!dropping) {
+        if (limit && pending.length + end - start > limit.maxChars) {
+          pending = '';
+          dropping = true;
+          ready.push(null);
+        } else pending += text.slice(start, end);
+      }
+      if (newline < 0 && !final) break;
+      if (!dropping && (newline >= 0 || pending.length > 0))
+        ready.push(pending);
+      pending = '';
+      dropping = false;
+      if (newline < 0) break;
+      start = newline + 1;
+    }
+    for (const line of ready) {
+      if (line === null) limit?.onOverflow();
+      else onLine(line.endsWith('\r') ? line.slice(0, -1) : line);
+    }
+  }
   return {
     write(chunk) {
-      const text = typeof chunk === 'string' ? chunk : decoder.write(chunk);
-      // Scan only the new text so a long line arriving in many chunks stays
-      // linear rather than rescanning the whole pending buffer each time.
-      // The unconsumed remainder is stored before any callback runs, so a
-      // throwing `onLine` drops only the rest of this chunk's lines and never
-      // prefixes an already-delivered line onto the next one.
-      let newline = text.indexOf('\n');
-      if (newline === -1) {
-        pending += text;
-        return;
-      }
-      const lines = [pending + text.slice(0, newline)];
-      let start = newline + 1;
-      for (;;) {
-        newline = text.indexOf('\n', start);
-        if (newline === -1) break;
-        lines.push(text.slice(start, newline));
-        start = newline + 1;
-      }
-      pending = text.slice(start);
-      for (const line of lines) emit(line);
+      accept(typeof chunk === 'string' ? chunk : decoder.write(chunk), false);
     },
     end() {
-      const rest = pending + decoder.end();
-      pending = '';
-      if (rest.length > 0) emit(rest);
+      accept(decoder.end(), true);
     },
   };
 }

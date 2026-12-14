@@ -10,7 +10,10 @@ import type {
 export class LocalUsageReceiptSource implements UsageReceiptSource {
   constructor(
     readonly stationId: string,
-    private readonly usageAggregator: UsageAggregator,
+    private readonly usageAggregator: Pick<
+      UsageAggregator,
+      'readUsageReceipts'
+    >,
   ) {}
 
   async read(
@@ -31,11 +34,13 @@ export class LocalUsageReceiptSource implements UsageReceiptSource {
         ? { modelConnectionId: request.modelConnectionId }
         : {}),
     };
-    const page = this.usageAggregator.readUsageReceipts(
-      this.stationId,
-      authority,
-      { ...request, filter },
-    );
+    const page =
+      request.drilldown === false
+        ? undefined
+        : this.usageAggregator.readUsageReceipts(this.stationId, authority, {
+            ...request,
+            filter,
+          });
     const aggregate = this.usageAggregator.readUsageReceipts(
       this.stationId,
       authority,
@@ -47,7 +52,7 @@ export class LocalUsageReceiptSource implements UsageReceiptSource {
         filter,
       },
     );
-    const receipts = page?.receipts;
+    const receipts = page?.receipts ?? aggregate?.receipts;
     const fallbackCoverage: UsageCoverage =
       receipts === undefined
         ? {
@@ -95,7 +100,7 @@ export class LocalUsageReceiptSource implements UsageReceiptSource {
           }
         : baseCoverage;
     return {
-      receipts: receipts ?? [],
+      receipts: page?.receipts ?? [],
       ...(aggregate ? { aggregateReceipts: aggregate.receipts } : {}),
       coverage,
       ...(page?.nextCursor ? { nextCursor: page.nextCursor } : {}),

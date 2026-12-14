@@ -1,6 +1,10 @@
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { isRecord } from './isRecord';
+import {
+  moveWorkItemEntries,
+  type WorkItemPromotions,
+} from './work-item-promotion';
 
 const STORAGE_KEY = 'station.inbox.dismissed.v1';
 const MAX_DISMISSALS = 500;
@@ -188,17 +192,14 @@ export function isInboxDismissed(
   );
 }
 
-export function migrateInboxDismissal(
-  oldId: string,
-  newId: string,
+export function migrateInboxDismissals(
+  pairs: WorkItemPromotions,
   namespace?: string | null,
 ) {
+  if (!pairs.length) return;
   const entries = readInboxDismissals(namespace);
-  if (oldId === newId || !Object.hasOwn(entries, oldId)) return;
-  const old = entries[oldId];
-  delete entries[oldId];
-  if (!Object.hasOwn(entries, newId)) entries[newId] = old;
-  write(entries, namespace);
+  if (moveWorkItemEntries(entries, pairs, 'existing'))
+    write(entries, namespace);
 }
 
 /**

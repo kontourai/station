@@ -48,7 +48,7 @@ const SECRET_PATTERNS: ReadonlyArray<{
 // inside a password (#1922). Passwords may contain `@`; the greedy password
 // group uses the last `@` before a path/quote/whitespace boundary (#1896).
 const CONNECTION_STRING_CREDENTIAL_PATTERN =
-  /([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s'"/:@]+:[^\s'"/]+@/gi;
+  /([a-z][a-z0-9+.-]{1,20}:\/\/)[^\s"/:@]+:[^\s"/]+@/gi;
 
 // Native asset URLs can contain a launch secret. Keep the plugin identity
 // and source coordinates useful to a bug report, never the query or fragment.
@@ -208,14 +208,31 @@ function redactContextValue(value: string): string {
   return isQuoted ? `${quote}${redacted}${quote}` : redacted;
 }
 
+/** Mask JSON fragments embedded in text, including captures ending mid-string. */
+export function redactJsonSecretFields(text: string): string {
+  // Consume a value only after recognizing a secret key. Matching a benign
+  // container's value first would skip the first property of a nested object.
+  const jsonKeys = /"([^"\\]+)"\s*:\s*/g;
+  const jsonValues =
+    /\[REDACTED\]|"(?:\\.|[^"\\\r\n])*(?:"|\\?(?=\r|\n|$))|[^,\r\n}\]]+/y;
+  let jsonRedacted = '';
+  let offset = 0;
+  for (let match = jsonKeys.exec(text); match; match = jsonKeys.exec(text)) {
+    if (!isSecretField(match[1])) continue;
+    jsonValues.lastIndex = jsonKeys.lastIndex;
+    const value = jsonValues.exec(text);
+    if (!value) continue;
+    jsonRedacted +=
+      text.slice(offset, jsonKeys.lastIndex) +
+      redactContextValue(value[0].trim());
+    offset = jsonValues.lastIndex;
+    jsonKeys.lastIndex = offset;
+  }
+  return jsonRedacted + text.slice(offset);
+}
+
 function redactContextualFields(text: string): string {
-  const jsonRedacted = text.replace(
-    /"([^"\\]+)"(\s*:\s*)("(?:\\.|[^"\\])*"|[^,\r\n}\]]+)/g,
-    (match, key: string, separator: string, value: string) =>
-      isSecretField(key)
-        ? `"${key}"${separator}${redactContextValue(value.trim())}`
-        : match,
-  );
+  const jsonRedacted = redactJsonSecretFields(text);
 
   const keys =
     /((?:^|[?&;:\s])--?|^|[?&;:\s])(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([A-Za-z][A-Za-z0-9_-]*))(\s*(?:=|:)\s*)/gim;

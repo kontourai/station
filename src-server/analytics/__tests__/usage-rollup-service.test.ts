@@ -19,6 +19,158 @@ const authority = sessionReadAuthorityFromRequest(
 
 describe('UsageRollupService (station#4135)', () => {
   afterEach(() => vi.useRealTimers());
+  function pagedSource(stationId: string, ids: string[]): UsageReceiptSource {
+    const aggregateReceipts = ids.map((id) => ({
+      id,
+      stationId,
+      observedAt: '2026-08-02T00:00:00Z',
+      provider: 'codex',
+      pricing: { status: 'unpriced' as const },
+    }));
+    return {
+      stationId,
+      read: async ({ cursor, pageSize }) => {
+        const start = Number(cursor ?? 0);
+        const end = start + (pageSize ?? 50);
+        return {
+          receipts: aggregateReceipts.slice(start, end),
+          aggregateReceipts,
+          coverage: { stationId, state: 'complete', window: request },
+          nextCursor: end < ids.length ? String(end) : undefined,
+        };
+      },
+    };
+  }
+  test.each([1, 2])(
+    'preserves unconsumed rows when merging source pages of size %i',
+    async (pageSize) => {
+      const service = new UsageRollupService([
+        pagedSource('local', ['a', 'c', 'e']),
+        pagedSource('peer', ['b', 'd', 'f']),
+      ]);
+      const ids: string[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 7; page++) {
+        const result = await service.read(
+          { ...request, cursor, pageSize },
+          authority,
+        );
+        expect(result.rows[0]?.receiptCount).toBe(6);
+        ids.push(...result.receipts.map((row) => row.id));
+        cursor = result.nextCursor;
+        if (!cursor) break;
+      }
+      expect(ids).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+      expect(cursor).toBeUndefined();
+    },
+  );
+  test('changing page size never moves a peer past unseen earlier receipts', async () => {
+    const service = new UsageRollupService([
+      pagedSource('local', ['a', 'c', 'd']),
+      pagedSource('peer', ['b', 'y', 'z']),
+    ]);
+    let cursor: string | undefined;
+    const ids: string[] = [];
+    for (const pageSize of [2, 4, 4, 4]) {
+      const result = await service.read(
+        { ...request, cursor, pageSize },
+        authority,
+      );
+      ids.push(...result.receipts.map((row) => row.id));
+      cursor = result.nextCursor;
+      if (!cursor) break;
+    }
+    expect(ids).toEqual(['a', 'b', 'c', 'd', 'y', 'z']);
+    expect(cursor).toBeUndefined();
+  });
+  test('resumes all three sources even when their combined cursor exceeds 4 KiB', async () => {
+    const sources = ['a', 'b', 'c'].map((stationId) => {
+      const source = pagedSource(stationId, [stationId]);
+      return {
+        ...source,
+        read: async (input, authority, signal) => {
+          const result = await source.read(input, authority, signal);
+          return {
+            ...result,
+            nextCursor: input.cursor ? undefined : stationId.repeat(1024),
+            receipts: input.cursor ? result.receipts : [],
+          };
+        },
+      } satisfies UsageReceiptSource;
+    });
+    const service = new UsageRollupService(sources);
+    const first = await service.read(request, authority);
+    expect(first.nextCursor).toBeTruthy();
+    const last = await service.read(
+      { ...request, cursor: first.nextCursor },
+      authority,
+    );
+    expect(last.receipts.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+    expect(last.nextCursor).toBeUndefined();
+  });
+  test('an empty filtered source page defers other Stations until its next match is known', async () => {
+    const source = pagedSource('local', ['hidden', 'a']);
+    const service = new UsageRollupService([
+      {
+        ...source,
+        read: async (input, authority, signal) => {
+          const result = await source.read(input, authority, signal);
+          return {
+            ...result,
+            receipts: result.receipts.map((row) =>
+              row.id === 'hidden' ? { ...row, provider: 'claude' } : row,
+            ),
+          };
+        },
+      },
+      pagedSource('peer', ['z']),
+    ]);
+    const input = { ...request, pageSize: 1, provider: 'codex' };
+    const first = await service.read(input, authority);
+    expect(first.receipts).toEqual([]);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await service.read(
+      { ...input, cursor: first.nextCursor },
+      authority,
+    );
+    expect(second.receipts.map((row) => row.id)).toEqual(['a']);
+    const last = await service.read(
+      { ...input, cursor: second.nextCursor },
+      authority,
+    );
+    expect(last.receipts.map((row) => row.id)).toEqual(['z']);
+    expect(last.nextCursor).toBeUndefined();
+  });
+  test('aggregate-only requests skip drilldown and never issue a cursor', async () => {
+    const source = pagedSource('local', ['a', 'b']);
+    const read = vi.spyOn(source, 'read');
+    const result = await new UsageRollupService([source]).read(
+      { ...request, drilldown: false, pageSize: 1 },
+      authority,
+    );
+    expect(read.mock.calls[0]?.[0].drilldown).toBe(false);
+    expect(result.receipts).toEqual([]);
+    expect(result.nextCursor).toBeUndefined();
+    expect(result.rows[0]?.receiptCount).toBe(2);
+  });
+  test('sanitizes failure details before publishing coverage', async () => {
+    const service = new UsageRollupService([
+      {
+        stationId: 'local',
+        read: async () => {
+          throw new Error(
+            'failed https://example.test/private password=fixture-value',
+          );
+        },
+      },
+    ]);
+    const result = await service.read(request, authority);
+    expect(result.coverage[0]?.reason).toContain('failed');
+    expect(result.coverage[0]?.reason).not.toMatch(
+      /example|private|fixture-value/,
+    );
+  });
+
   test('an engine filter excludes other provider receipts and aggregate costs', async () => {
     const receipts = [
       {
@@ -209,6 +361,9 @@ describe('UsageRollupService (station#4135)', () => {
               receipts: [
                 {
                   id: 'same-receipt',
+                  privateDebug: 'fixture-only',
+                  pricing: { status: 'unpriced', privateDebug: 'fixture-only' },
+                  connectionId: 'peer-connection',
                   stationId: 'peer-a',
                   provider: 'claude',
                   inputTokens: 9,
@@ -217,6 +372,9 @@ describe('UsageRollupService (station#4135)', () => {
                 },
                 {
                   id: 'same-receipt',
+                  privateDebug: 'fixture-only',
+                  pricing: { status: 'unpriced', privateDebug: 'fixture-only' },
+                  connectionId: 'peer-connection',
                   stationId: 'peer-a',
                   provider: 'claude',
                   inputTokens: 9,
@@ -225,7 +383,20 @@ describe('UsageRollupService (station#4135)', () => {
                 },
               ],
               coverage: [
-                { stationId: 'peer-a', state: 'complete', window: request },
+                {
+                  stationId: 'peer-a',
+                  state: 'complete',
+                  window: request,
+                  privateDebug: 'fixture-only',
+                  providers: [
+                    {
+                      provider: 'claude',
+                      state: 'complete',
+                      window: request,
+                      reason: 'password=fixture-only',
+                    },
+                  ],
+                },
               ],
             },
           }),
@@ -243,6 +414,8 @@ describe('UsageRollupService (station#4135)', () => {
     });
     expect(calls[1]?.url).toContain('localOnly=1');
     expect(result.receipts[0]?.accountKey).toBe(accountKey);
+    expect(JSON.stringify(result)).not.toMatch(/fixture-only|peer-connection/);
+    expect(result.coverage[0]?.providers?.[0]?.reason).toContain('[REDACTED]');
     accountKey = null;
     const malformed = await new UsageRollupService([source]).read(
       request,

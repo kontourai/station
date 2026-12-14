@@ -119,9 +119,12 @@ export function foldLineageUsageEvents(
   const perEngine = [...engines.values()];
   // A Session can continue an earlier run that is not the last one (a Codex
   // resume of an older thread), so runs are ordered by their newest Session.
-  const aggregate = latestFigures(
-    [...folds].sort((a, b) => a.newestSession - b.newestSession),
-  );
+  folds.sort((a, b) => a.newestSession - b.newestSession);
+  for (const { provider, usage } of folds) {
+    if (usage.lastModelId)
+      engines.get(provider)!.lastModelId = usage.lastModelId;
+  }
+  const aggregate = latestFigures(folds);
   for (const engine of perEngine) addEngineToConversation(aggregate, engine);
   const counted = perEngine.filter(reportsEngineTokens);
   if (counted.length === 1)
@@ -146,46 +149,41 @@ function groupRuns(
   sessions: readonly (readonly CanonicalRuntimeEvent[])[],
 ): UsageRun[] {
   const runs: UsageRun[] = [];
+  const byProvider = new Map<string, Map<string, UsageRun>>();
+  let previous: UsageRun | undefined;
   for (const [position, events] of sessions.entries()) {
     // The Session's engine as its own fold names it: the newest event's.
     let provider: string | undefined;
     for (const event of events) if (event.provider) provider = event.provider;
     if (!provider) continue;
-    let run: UsageRun | undefined;
-    let threads: string[] = [];
-    if (CUMULATIVE_USAGE_PROVIDERS.has(provider)) {
-      // Thread ids come from NATIVE_THREAD_METADATA_KEY; a cumulative
-      // provider with no key there records none, so each of its Sessions
-      // starts a run and every Session sums (the fail-safe direction).
-      threads = nativeThreads(events, provider);
-      run = runOnThread(runs, provider, threads[0]);
-    } else if (runs[runs.length - 1]?.provider === provider) {
-      run = runs[runs.length - 1];
-    }
+    const cumulative = CUMULATIVE_USAGE_PROVIDERS.has(provider);
+    const threads = cumulative ? nativeThreads(events, provider) : [];
+    const index = byProvider.get(provider);
+    let run = cumulative
+      ? threads[0]
+        ? index?.get(threads[0])
+        : undefined
+      : previous?.provider === provider
+        ? previous
+        : undefined;
     if (run) {
-      run.events.push(...events);
+      for (const event of events) run.events.push(event);
       run.newestSession = position;
     } else {
       run = { provider, events: [...events], newestSession: position };
       runs.push(run);
     }
-    if (threads.length > 0) run.lastThread = threads[threads.length - 1];
+    const last = threads.at(-1);
+    if (last) {
+      const active = index ?? new Map<string, UsageRun>();
+      if (run.lastThread) active.delete(run.lastThread);
+      run.lastThread = last;
+      active.set(last, run);
+      if (!index) byProvider.set(provider, active);
+    }
+    previous = run;
   }
   return runs;
-}
-
-/** The newest earlier run of this engine whose last thread is `thread`. */
-function runOnThread(
-  runs: readonly UsageRun[],
-  provider: string,
-  thread: string | undefined,
-): UsageRun | undefined {
-  if (thread === undefined) return undefined;
-  for (let index = runs.length - 1; index >= 0; index -= 1) {
-    const run = runs[index]!;
-    if (run.provider === provider && run.lastThread === thread) return run;
-  }
-  return undefined;
 }
 
 /**
@@ -304,7 +302,6 @@ function addRunUsage(
       engine.reportedCosts,
       usage.reportedCosts,
     );
-  if (usage.lastModelId) next.lastModelId = usage.lastModelId;
   return next;
 }
 

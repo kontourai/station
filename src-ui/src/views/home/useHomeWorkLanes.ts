@@ -3,10 +3,10 @@ import {
   useChangeWorkSnooze,
   useWorkSnoozes,
 } from '../../components/chat-dock/useWorkSnoozes';
-import { conversationStateKey } from '../../connections/station-state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
+import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
+import { workItemPromotions } from '../../utils/work-item-promotion';
 import {
   computeStableActiveOrder,
   type HomeLaneItem,
@@ -74,18 +74,8 @@ export function useHomeWorkLanes(
     if (item) changeSnooze(item, until, workFacts?.get(id));
   };
   useLayoutEffect(() => {
-    for (const item of items) {
-      if (!item.chatSessionId || !item.conversationId) continue;
-      migrateSnoozeKey(
-        conversationStateKey(
-          workFacts?.get(item.id)?.chatBinding,
-          item.chatSessionId,
-        ),
-        item.id,
-        now,
-        namespace,
-      );
-    }
+    const pairs = workItemPromotions(items, workFacts);
+    migrateSnoozeKeys(pairs, now, namespace);
   }, [items, workFacts, now, namespace]);
   const identityAliasRef = useRef(new Map<string, string>());
   const orderRef = useRef<string[]>([]);

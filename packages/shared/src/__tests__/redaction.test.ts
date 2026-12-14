@@ -14,6 +14,30 @@ const FAKE_AKIA = `${'AKIA'}ABCDEFGHIJKLMNOP`;
 const FAKE_ASIA = `${'ASIA'}ABCDEFGHIJKLMNOP`;
 
 describe('redactSecrets', () => {
+  test.each([',', '}', ']'])(
+    'redacts JSON cut off after %s inside a quoted secret',
+    (separator) => {
+      const input =
+        'prefix {"password":"first' + separator + 'last\\\nsafe=keep';
+      expect(redactSecrets(input)).toBe(
+        'prefix {"password":[REDACTED]\nsafe=keep',
+      );
+    },
+  );
+
+  test('scans the first key of nested JSON in otherwise plain text', () => {
+    expect(
+      redactSecrets(
+        'prefix {"context":{"password":"first last","safe":"keep"}} suffix',
+      ),
+    ).toBe('prefix {"context":{"password":"[REDACTED]","safe":"keep"}} suffix');
+  });
+  test('removes apostrophes within URL userinfo', () => {
+    expect(redactSecrets("https://user:pass'word@example.test")).toBe(
+      'https://[REDACTED]@example.test',
+    );
+  });
+
   test.each([
     [
       `bundle.js?port=43123&capability=${'C'.repeat(43)}:12:7`,

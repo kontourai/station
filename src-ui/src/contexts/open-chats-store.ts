@@ -28,6 +28,20 @@ export interface ChatFocusTarget {
   sourceInstanceName?: string;
 }
 
+// A missing label is recoverable. A missing Station id cannot select a route.
+export function chatFocusSource({
+  sourceInstanceId,
+  sourceInstanceName,
+}: ChatFocusTarget) {
+  if (sourceInstanceId === undefined && sourceInstanceName === undefined)
+    return undefined;
+  if (!sourceInstanceId?.trim()) return null;
+  return {
+    sourceInstanceId,
+    sourceInstanceName: sourceInstanceName?.trim() || sourceInstanceId,
+  };
+}
+
 export interface OpenChatsNavigation {
   /** Canonical Conversation resolution/hydration, without inventing an Agent. */
   openConversation?: (
@@ -66,16 +80,9 @@ class OpenChatsStore {
   }
 
   focus(target: ChatFocusTarget) {
-    if (target.sourceInstanceId && target.sourceInstanceName) {
-      // A remote ID may collide with a local conversation ID. Never queue it
-      // for the local navigator; a missing remote handler is intentionally a
-      // no-op rather than a silently wrong local open.
-      void this.navigation?.focusRemote?.(
-        target as Required<
-          Pick<ChatFocusTarget, 'sourceInstanceId' | 'sourceInstanceName'>
-        > &
-          ChatFocusTarget,
-      );
+    const source = chatFocusSource(target);
+    if (source !== undefined) {
+      if (source) void this.navigation?.focusRemote?.({ ...target, ...source });
       return;
     }
     if (!this.navigation) {
@@ -204,11 +211,6 @@ export function openChatIdentitiesSnapshot(): readonly OpenChatIdentity[] {
  * work may name. A chat created and never typed into produced a Continue card
  * naming "New chat" that a reload erased; the store never writes such a chat,
  * so it was never work.
- *
- * Deliberately a second hook rather than a filter inside `useOpenChats`: the
- * dock inbox and the sidebar's mini-inbox list the chats OPEN IN THIS TAB, and
- * a chat the user is looking at belongs in both whatever its contents. Two
- * questions, two selectors, one shared predicate.
  */
 export function useOpenWorkChats(
   agents: AgentSummary[],
@@ -260,30 +262,6 @@ export function useOpenChatInbox(
         ),
       ),
     }),
-    [agents, chats, sessions, resolveModelLabel],
-  );
-}
-
-export function useOpenChats(
-  agents: AgentSummary[],
-  sessions: OrchestrationSessionSummary[] = [],
-  /**
-   * archive#3391: supplied by a caller that holds the model catalog, so the
-   * rows it renders name a model the same way the New Chat surfaces do.
-   * Omitted by callers with no catalog (the store's own `select`), which then
-   * take `buildActiveChatTaskItems`'s catalog-free default.
-   */
-  resolveModelLabel?: ResolveModelLabel,
-): HomeWorkItem[] {
-  const chats = useOpenChatStatus();
-  return useMemo(
-    () =>
-      buildActiveChatTaskItems({
-        chats,
-        agents,
-        sessions,
-        ...(resolveModelLabel ? { resolveModelLabel } : {}),
-      }),
     [agents, chats, sessions, resolveModelLabel],
   );
 }

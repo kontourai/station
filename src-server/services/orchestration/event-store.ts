@@ -7444,9 +7444,7 @@ export class EventStore {
       commit.configuredEvent,
       commit.forkEvent,
     ]) {
-      const stored = this.listEvents(expected.threadId).find(
-        (event) => event.id === expected.eventId,
-      );
+      const stored = this.eventById(expected.threadId, expected.eventId);
       if (
         !stored ||
         nativeForkJson(stored.payload) !== nativeForkJson(expected)
@@ -7606,8 +7604,9 @@ export class EventStore {
         return reference.state !== 'ready';
       }
       if (reference.state === 'ready') {
-        const persisted = this.listEvents(event.sourceConversationId).find(
-          (row) => row.id === event.eventId,
+        const persisted = this.eventById(
+          event.sourceConversationId,
+          event.eventId,
         );
         if (
           !persisted ||
@@ -8882,9 +8881,6 @@ export class EventStore {
    * still be scoped to a Project by its folder; the caller decides each
    * Session's scope with `stationControlScopeRefusal`, not from this.
    */
-  // Called by the Project activity route through a `Pick<EventStore>`
-  // parameter, which the dead-code audit cannot trace to this class.
-  // fallow-ignore-next-line unused-class-member
   listThreadIdsStartedIn(projectId: string | undefined): string[] {
     const rows = this.db
       .prepare(
@@ -8901,7 +8897,6 @@ export class EventStore {
   }
 
   /** One candidate per owning conversation. The activity reader checks authority. */
-  // fallow-ignore-next-line unused-class-member
   listWorktreeStartRecords(projectId?: string) {
     const limit = 1024;
     const projectScope =
@@ -8966,7 +8961,6 @@ export class EventStore {
   }
 
   /** Recorded directories protect the checkout containing each Session's cwd. */
-  // fallow-ignore-next-line unused-class-member
   listWorktreeCheckoutDirectories(): string[] | undefined {
     const limit = 4096;
     const folders = this.readStatement(
@@ -9172,9 +9166,6 @@ export class EventStore {
    * turn of the previous page. One turn past `turnLimit` is read to say
    * whether older turns remain.
    */
-  // Called by the Project activity route through a `Pick<EventStore>`
-  // parameter, which the dead-code audit cannot trace to this class.
-  // fallow-ignore-next-line unused-class-member
   readTurnDigestFacts(
     threadIds: readonly string[],
     options: { beforeGlobalSequence?: number; turnLimit: number },
@@ -12740,7 +12731,7 @@ export class EventStore {
          WHERE thread_id = ? AND id = ?
          LIMIT 1`,
       )
-      .get(threadId, eventId) as any;
+      .get(threadId, eventId);
     return row ? this.mapEventRow(row, false).payload : undefined;
   }
 
@@ -12799,14 +12790,15 @@ export class EventStore {
     threadId: string,
     eventId: string,
   ): PersistedRuntimeEvent | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
-         FROM orchestration_events
-         WHERE thread_id = ? AND id = ?
-         LIMIT 1`,
-      )
-      .get(threadId, eventId) as any;
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
+           FROM orchestration_events
+           WHERE thread_id = ? AND id = ? LIMIT 1`,
+        )
+        .get(threadId, eventId),
+    );
     return row ? this.mapEventRow(row) : undefined;
   }
 

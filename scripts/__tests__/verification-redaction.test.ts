@@ -10,6 +10,16 @@ function privateKeyMarker(position: 'BEGIN' | 'END', kind: string): string {
 }
 
 describe('verification output redaction', () => {
+  test.each([
+    'password="first"last',
+    'password="first last"suffix',
+    "password='first last'suffix",
+  ])('removes the complete compound assignment %s', (input) => {
+    expect(redactVerificationOutput(input + ' safe=keep')).toBe(
+      'password=[REDACTED] safe=keep',
+    );
+  });
+
   test('redacts canonical provider and GitHub token forms without changing safe text', () => {
     const output = redactVerificationOutput(
       'safe=keep ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD sk-abcdefghijklmnopqrstuvwxyz012345 Bearer top-secret',
@@ -85,6 +95,8 @@ describe('verification output redaction', () => {
     "apiKey='first last'",
     String.raw`password="first \" last"`,
     'password="first last',
+    'password="first last\\',
+    "password='first last\\",
     'token=first/last',
     'PGPASSWORD=first-last',
     'MYSQL_PWD=first-last',
@@ -98,7 +110,8 @@ describe('verification output redaction', () => {
     expect(output).toContain('before');
     expect(output).toContain(REDACTED);
     expect(output).not.toMatch(/first|last/);
-    if (field !== 'password="first last') expect(output).toContain('safe=keep');
+    if (!field.endsWith('\\') && field !== 'password="first last')
+      expect(output).toContain('safe=keep');
     expect(redactVerificationOutput(output)).toBe(output);
   });
 

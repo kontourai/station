@@ -1,13 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  type AnySessionInventoryGroup,
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
   SESSION_INVENTORY_V1,
   SESSION_INVENTORY_V1_GROUP_IDS,
+  SESSION_INVENTORY_V2,
+  SESSION_INVENTORY_V2_GROUP_IDS,
+  type SessionInventoryGroup,
+  type SessionInventoryGroupPage,
+  type SessionInventoryProjection,
   type SessionInventoryScope,
   type SessionInventoryV2GroupId,
-  type SessionInventoryV2GroupPage,
-  type SessionInventoryV2Projection,
 } from '@kontourai/station-contracts/session-inventory';
 import {
   buildStationSessionInventoryMcpEnvelope,
@@ -98,41 +102,32 @@ type State = {
 };
 
 /** v1 callers never observe v2's added owner group or v2 version marker. */
+function asV1Group({
+  id,
+  items,
+  ...group
+}: AnySessionInventoryGroup): SessionInventoryGroup | null {
+  if (id === 'work-items') return null;
+  return {
+    ...group,
+    id,
+    items: items.filter((row) => row.kind !== 'station-session-work-item'),
+  };
+}
 function asV1(
   projection: AnySessionInventoryProjection,
-): import('@kontourai/station-contracts/session-inventory').SessionInventoryProjection {
+): SessionInventoryProjection {
   return {
     ...projection,
     version: SESSION_INVENTORY_V1,
-    groups: projection.groups
-      .filter((group) =>
-        SESSION_INVENTORY_V1_GROUP_IDS.includes(group.id as any),
-      )
-      .map((group) => ({
-        ...group,
-        items: group.items.filter(
-          (row) => row.kind !== 'station-session-work-item',
-        ),
-      })) as any,
+    groups: projection.groups.map(asV1Group).filter((group) => group !== null),
   };
 }
 function asV1Page(
   page: AnySessionInventoryGroupPage,
-):
-  | import('@kontourai/station-contracts/session-inventory').SessionInventoryGroupPage
-  | null {
-  if (!SESSION_INVENTORY_V1_GROUP_IDS.includes(page.group.id as any))
-    return null;
-  return {
-    ...page,
-    version: SESSION_INVENTORY_V1,
-    group: {
-      ...page.group,
-      items: page.group.items.filter(
-        (row) => row.kind !== 'station-session-work-item',
-      ),
-    } as any,
-  };
+): SessionInventoryGroupPage | null {
+  const group = asV1Group(page.group);
+  return group && { ...page, version: SESSION_INVENTORY_V1, group };
 }
 
 /**
@@ -287,6 +282,7 @@ export function createSessionInventoryAppReadModule(input: {
       });
       if (
         second.status !== 'found' ||
+        !(await input.isEnabled()) ||
         !current(state, authority, request) ||
         JSON.stringify(second.projection.scope) !== state.scopeKey ||
         fingerprintProjection(first.projection) !==
@@ -297,11 +293,10 @@ export function createSessionInventoryAppReadModule(input: {
       }
       const v1 = state.version === STATION_SESSION_INVENTORY_MCP_VERSION;
       const projected = v1 ? asV1(second.projection) : second.projection;
-      const envelope = v1
-        ? buildStationSessionInventoryMcpEnvelope(projected)
-        : buildStationSessionInventoryMcpV2Envelope(
-            projected as SessionInventoryV2Projection,
-          );
+      const envelope =
+        projected.version === SESSION_INVENTORY_V2
+          ? buildStationSessionInventoryMcpV2Envelope(projected)
+          : v1 && buildStationSessionInventoryMcpEnvelope(projected);
       if (
         !envelope ||
         !(v1
@@ -378,6 +373,7 @@ export function createSessionInventoryAppReadModule(input: {
       });
       if (
         second.status !== 'found' ||
+        !(await input.isEnabled()) ||
         !current(state, authority, request) ||
         fingerprintPage(first.page) !== fingerprintPage(second.page)
       ) {
@@ -389,9 +385,8 @@ export function createSessionInventoryAppReadModule(input: {
       const v1Page = v1 ? asV1Page(page) : null;
       const envelope = v1
         ? v1Page && buildStationSessionInventoryMcpGroupPageEnvelope(v1Page)
-        : buildStationSessionInventoryMcpV2GroupPageEnvelope(
-            page as SessionInventoryV2GroupPage,
-          );
+        : page.version === SESSION_INVENTORY_V2 &&
+          buildStationSessionInventoryMcpV2GroupPageEnvelope(page);
       if (
         !envelope ||
         !(v1
@@ -463,6 +458,7 @@ export function createSessionInventoryAppReadModule(input: {
       return renderOpen(state, authority, request);
     },
     async page({
+      version = STATION_SESSION_INVENTORY_MCP_VERSION,
       scope,
       routeFamily,
       occurrenceId,
@@ -474,30 +470,18 @@ export function createSessionInventoryAppReadModule(input: {
     }) {
       purge();
       const state = sessions.get(occurrenceId);
+      const groups: readonly string[] =
+        version === STATION_SESSION_INVENTORY_MCP_VERSION
+          ? SESSION_INVENTORY_V1_GROUP_IDS
+          : SESSION_INVENTORY_V2_GROUP_IDS;
       if (
         !validScope(scope) ||
         !validBinding(callerBinding) ||
         !validToken(occurrenceId) ||
         !validToken(continuationToken) ||
-        !(
-          state?.version === STATION_SESSION_INVENTORY_MCP_VERSION
-            ? (SESSION_INVENTORY_V1_GROUP_IDS as readonly string[])
-            : [
-                'inputs',
-                'sources',
-                'work-items',
-                'execution',
-                'decisions',
-                'outputs',
-                'verification-delivery',
-                'live-now',
-                'kept',
-                'attention',
-                'resources',
-              ]
-        ).includes(groupId) ||
+        !groups.includes(groupId) ||
+        state?.version !== version ||
         !takeRate(callerBinding) ||
-        !state ||
         state.revoked ||
         state.inFlight ||
         state.scopeKey !== JSON.stringify(scope) ||
