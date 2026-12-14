@@ -8104,8 +8104,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 
