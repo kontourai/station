@@ -14,7 +14,6 @@ import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
-  ChartGlyph,
   GlobeGlyph,
   LockGlyph,
   PhoneGlyph,
@@ -122,12 +121,12 @@ export default function DeviceLab({ scope, projectSlug, onClose }: Props) {
     </Dialog>
   );
 }
-const views = {
-  Reservations: TimeGlyph,
-  Usage: ChartGlyph,
-  Accounts: LockGlyph,
-  Providers: SettingsGlyph,
-};
+const views = [
+  ['Reservations', PhoneGlyph],
+  ['Usage', TimeGlyph],
+  ['Accounts', LockGlyph],
+  ['Providers', SettingsGlyph],
+] as const;
 function LabPanel({
   scope,
   project,
@@ -140,7 +139,7 @@ function LabPanel({
   onClose: () => void;
 }) {
   const inputId = useId();
-  const [page, setPage] = useState<keyof typeof views>('Reservations');
+  const [page, setPage] = useState<(typeof views)[number][0]>('Reservations');
   const [confirm, setConfirm] = useState<{
     title: string;
     message: string;
@@ -228,7 +227,7 @@ function LabPanel({
         </Button>
       </div>
       <fieldset className="device-lab__tabs" aria-label="Device lab views">
-        {(Object.keys(views) as Array<keyof typeof views>).map((view) => {
+        {views.map(([view, Icon]) => {
           if (view === 'Providers' && !operator) return null;
           if (
             view === 'Usage' &&
@@ -236,7 +235,6 @@ function LabPanel({
             !slots.some((slot) => slot.usage)
           )
             return null;
-          const Icon = views[view];
           return (
             <Button
               key={view}
