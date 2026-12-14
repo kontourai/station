@@ -710,7 +710,9 @@
 
     "src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts",
 
-    "src-server/capabilities/__tests__/consumed-capability-flags.test.ts"
+    "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
+
+    "src-server/services/installation-analytics.ts"
   ],
 
   "checks": [
