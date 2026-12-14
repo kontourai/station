@@ -1,0 +1,19 @@
+{
+  "revision": "8ac921156d3af967433641be10d5e612468d2324",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Meeting assistant now uses plugin settings. Its store writes still use the existing Knowledge SDK, leaving canonical and derived storage unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The plugin settings query supplies optional summary instructions. The original root and transcript revision guards still own record identity.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the Library action against the shared settings hook. The isolated installed journey builds from an external source copy, still using the same record selection and literal quote check.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"The Meeting Notes setting controls plugin UI only. The existing Station-wide speech gate, shared queue and Walkthroughs controls are unchanged.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Verified the Apps Library manifest toggle, the separate Local speech requirement, team template selection, and manual compile fallback. Root selection, provenance and indexing instructions still match their SDK callers.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified that the plugin reads its own settings and consumes the Station Local speech preview and public transcribeAudio client. No plugin-specific server registration is needed.","inputs":["docs/guides/local-speech.md"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed the standalone build and public package boundaries, the two manifest settings and fail-closed preference reads, and the external-source installation test. The host supplies the speech client and registered root metadata. Public npm 0.8.0 lacks those declarations.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/plugin.json","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/MeetingQuestions.tsx","examples/meeting-notes/src/__tests__/CaptureModal.test.tsx","examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx","tests/meeting-notes.spec.ts","examples/meeting-notes/src/preferences.ts","examples/meeting-notes/build.ts","examples/meeting-notes/package.json","examples/meeting-notes/vitest.config.ts"]}
+  ]
+}

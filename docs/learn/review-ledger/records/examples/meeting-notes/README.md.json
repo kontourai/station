@@ -82,7 +82,15 @@
 
     "examples/meeting-notes/src/__tests__/compile.test.ts",
 
-    "examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx"
+    "examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx",
+
+    "examples/meeting-notes/src/preferences.ts",
+
+    "examples/meeting-notes/build.ts",
+
+    "examples/meeting-notes/package.json",
+
+    "examples/meeting-notes/vitest.config.ts"
   ],
 
   "checks": [
