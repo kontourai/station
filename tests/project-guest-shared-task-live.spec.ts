@@ -964,6 +964,27 @@ test.describe
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await cancelAccess.click();
+
+            // A direct Devices visit must lay out the rows before Settings opens.
+            const addresses = devices.getByRole('region', {
+              name: /Allowed addresses/,
+            });
+            const add = addresses.getByRole('button', {
+              name: 'Add',
+              exact: true,
+            });
+            await expectEndAction(add);
+            const firstNote = addresses
+              .getByText('This computer', { exact: true })
+              .first();
+            const nextAddress = addresses.getByRole('code').nth(1);
+            await expect(nextAddress).toBeVisible();
+            const note = (await firstNote.boundingBox())!;
+            expect(
+              (await nextAddress.boundingBox())!.y - note.y - note.height,
+            ).toBeGreaterThanOrEqual(8);
+            await add.scrollIntoViewIfNeeded();
+            await capture(`operator-addresses-${width}-${theme}.png`, devices);
           }
         }
         await devices.close();

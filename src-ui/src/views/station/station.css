@@ -365,17 +365,6 @@
   padding-top: var(--k-space-3);
 }
 
-.station-address-add {
-  display: flex;
-  gap: var(--k-space-2);
-  align-items: center;
-}
-
-.station-address-add > input {
-  flex: 1;
-  min-width: 0;
-}
-
 .station-nearby {
   display: flex;
   flex-direction: column;

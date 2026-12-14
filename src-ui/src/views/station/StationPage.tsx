@@ -23,6 +23,7 @@ import {
   STATION_PATH,
   stationSectionLabel,
 } from './station-sections';
+import '../page-layout.css';
 import './station.css';
 
 const loadStationFleet = () => import('./StationFleet');
