@@ -2174,15 +2174,19 @@ revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.
 
 For a worked example, run the [offline Buzz thread experiment](integrating-station.md#offline-buzz-thread-experiment).
-The [version 1 adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
-receives only the workspace, channel, optional thread and text. The host must
-verify identity, membership and the exact reviewed thread separately. A
-channel binding can otherwise cover a thread without its own binding. Review
-changed package bytes, renew `chat.channels.register` and configure the host
-with the new digest before resuming. To disconnect a person, revoke the link
-and have the host check it on each send. To stop the entire adapter, set its
-kill switch or withdraw the grant. Installing a manifest alone cannot send
-a Buzz message.
+A reviewed-only [version 1 host adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+supplies `readBuzzThread()` in place of the ordinary text sender. The host
+must verify the live viewer, complete audience and thread root and provide
+fresh, authorized Task facts to `runtime.chatApps.reviewBuzzTask`. Show the
+returned review before explicit confirmation. The core requires the linked
+operator's exact Project thread binding, rechecks the selection, and waits
+for acceptance or a verified echo. An enqueue ID alone leaves delivery
+unconfirmed. Ordinary custom adapters still own their receipt validation.
+
+Revoke the person’s link to disconnect them. Use the kill switch or withdraw
+the grant to stop the adapter. Review changed package bytes, renew
+`chat.channels.register` and configure the host with the new digest before
+resuming. Installing a manifest alone cannot send a Buzz message.
 
 See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
