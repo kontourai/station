@@ -73,6 +73,28 @@ fieldset.guest-agent__row {
   margin-inline-end: auto;
 }
 
+.guest-agent__request {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--st-line);
+  padding-block-start: var(--k-space-2);
+}
+.guest-agent__request .status-summary__action {
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+}
+.guest-agent__code,
+.guest-agent__model {
+  font-size: var(--k-text-sm);
+  font-weight: var(--st-w-medium);
+  color: var(--st-text-muted);
+}
+.guest-agent__model {
+  display: block;
+}
+
 .guest-agent__row .button[aria-pressed="true"] {
   border-color: var(--st-accent);
 }

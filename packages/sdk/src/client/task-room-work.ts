@@ -927,6 +927,21 @@ export interface PendingSharedTaskRoomRequest extends SharedWithdrawalCommand {
   agentId: string;
   modelId: string;
   state: 'waiting' | 'placing' | 'unconfirmed';
+  /** A single verified source in the target thread, or just the destination kind. */
+  target: 'new-thread' | 'thread' | SharedResultRef;
+}
+
+function pendingTarget(
+  record: SharedWorkRecord,
+): PendingSharedTaskRoomRequest['target'] {
+  if (record.target.kind === 'new-thread') return 'new-thread';
+  const { results } = record.context;
+  const source = results.length === 1 ? results[0].reference : undefined;
+  return source &&
+    source.conversationId === record.thread.conversationId &&
+    source.originSessionId === record.thread.originSessionId
+    ? source
+    : 'thread';
 }
 
 async function pendingSharedRequests(
@@ -974,6 +989,7 @@ async function pendingSharedRequests(
         agentId,
         modelId,
         state,
+        target: pendingTarget(record),
       },
       record,
     });

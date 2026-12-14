@@ -37,13 +37,6 @@ const command = {
   operationId: 'one/two',
   inputDigest: 'c'.repeat(64),
 } as const;
-const waiting: PendingSharedTaskRoomRequest = {
-  ...command,
-  shareId,
-  agentId: 'agent',
-  modelId: 'model',
-  state: 'waiting',
-};
 const thread = {
   ...task,
   conversationId: 'conversation',
@@ -77,6 +70,14 @@ const context = {
     },
   ],
 } as const;
+const waiting: PendingSharedTaskRoomRequest = {
+  ...command,
+  shareId,
+  agentId: 'agent',
+  modelId: 'model',
+  state: 'waiting',
+  target: context.results[0].reference,
+};
 const record: SharedWorkRecord = {
   ...command,
   requesterId: actor,
@@ -132,6 +133,7 @@ test('reopening a guest Task returns only incomplete statuses without the Brief,
   await expect(read()).resolves.toEqual(
     ['waiting', 'placing', 'unconfirmed'].map((state) => ({
       ...waiting,
+      target: 'new-thread',
       state,
       operationId: state,
     })),
@@ -141,6 +143,46 @@ test('reopening a guest Task returns only incomplete statuses without the Brief,
     `${base}/api/tasks/task/room/agent-requests/shared?share=${shareId}`,
   );
   expect(fetcher.mock.calls[0][1]?.redirect).toBe('error');
+});
+
+test('only one verified source in the target thread identifies a follow-up', async () => {
+  const other = { ...thread, conversationId: 'other' };
+  const { version, brief, results } = context;
+  const multiple = {
+    version,
+    brief,
+    results: [
+      results[0],
+      {
+        ...results[0],
+        reference: { ...results[0].reference, turnId: 'second', sequence: 2 },
+      },
+    ],
+  };
+  fetcher.mockResolvedValueOnce(
+    list(
+      record,
+      {
+        ...record,
+        operationId: 'elsewhere',
+        thread: other,
+        target: { kind: 'thread', thread: other },
+      },
+      {
+        ...record,
+        operationId: 'many',
+        context: {
+          ...multiple,
+          digest: await taskRoomModelOptionsDigest(multiple),
+        },
+      },
+    ),
+  );
+  await expect(read()).resolves.toStrictEqual([
+    waiting,
+    { ...waiting, operationId: 'elsewhere', target: 'thread' },
+    { ...waiting, operationId: 'many', target: 'thread' },
+  ]);
 });
 
 test.each([
@@ -286,6 +328,7 @@ test('only a waiting selection for this actor, publication and Task can start a 
 test.each([
   { state: 'placing' },
   { state: 'placed' },
+  { target: { kind: 'new-thread' } },
   { inputDigest: 'e'.repeat(64) },
   { modelId: 'other' },
   { operationId: 'other' },

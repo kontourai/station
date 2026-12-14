@@ -121,6 +121,7 @@ function mount({
   holdAnswer,
   availableModels = [modelId],
   loseAck = false,
+  loseWithdrawal = false,
   review,
   revision = false,
   latestPublished = false,
@@ -138,6 +139,7 @@ function mount({
   holdAnswer?: Promise<void>;
   availableModels?: string[];
   loseAck?: boolean;
+  loseWithdrawal?: boolean;
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
   latestPublished?: boolean;
@@ -151,6 +153,7 @@ function mount({
   let session = reader;
   let fingerprint = `sha256:${'a'.repeat(64)}`;
   let accepted: SharedWorkRecord | undefined;
+  const earlier: SharedWorkRecord[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -327,7 +330,7 @@ function mount({
       }
       return ok({
         version: TASK_ROOM_SHARED_WORK_VERSION,
-        records: accepted ? [accepted] : [],
+        records: accepted ? [...earlier, accepted] : earlier,
       });
     }
     if (
@@ -341,6 +344,10 @@ function mount({
         command.inputDigest !== accepted.inputDigest
       )
         violations.push('withdraw');
+      if (loseWithdrawal) {
+        accepted = undefined;
+        throw new Error('connection closed');
+      }
       accepted = { ...accepted, state: 'withdrawn' };
       return ok({ kind: 'accepted', record: accepted, replayed: false });
     }
@@ -367,6 +374,14 @@ function mount({
     auth,
     violations,
     client,
+    earlier,
+    accepted: () => {
+      if (!accepted) throw new Error('No accepted request');
+      return accepted;
+    },
+    setAccepted: (record?: SharedWorkRecord) => {
+      accepted = record;
+    },
     reopen: () => {
       rendered.rerender(<div />);
       rendered.rerender(view(reader));
@@ -540,23 +555,134 @@ test('a removed model leaves its published answer readable without a misleading 
   expect(result.commands).toEqual([]);
 });
 
-test('recovers and withdraws waiting work on return without restoring or replaying the prompt', async () => {
+test('distinguishes same-agent requests and withdraws only the selected follow-up after reopening', async () => {
   const result = mount();
   fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
   fireEvent.change(field(), { target: { value: 'First private request' } });
   fireEvent.click(await button('Send to agent'));
   await button('Withdraw');
+  const accepted = result.accepted();
+  const code = accepted.operationId.slice(0, 8).toUpperCase();
+  const name = `Answer 1 · #${code}`;
+  const local = screen.getByRole('group', { name });
+  expect(local.textContent).toContain('editor · local-model');
+  const hidden = { ...reference, proposalDigest: 'd'.repeat(64) };
+  const context = {
+    version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+    brief,
+    results: [{ reference: hidden, markdown }],
+  } as const;
+  result.earlier.push(
+    {
+      ...accepted,
+      operationId: 'private-operation',
+      context: {
+        ...context,
+        digest: await taskRoomModelOptionsDigest(context),
+      },
+    },
+    {
+      ...accepted,
+      operationId: '12345678-5555-4555-8555-555555555555',
+      target: { kind: 'new-thread' },
+      state: 'unconfirmed',
+    },
+  );
   result.reopen();
   expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
   fireEvent.click(await button('Ask agent'));
-  const withdraw = await button('Withdraw earlier request 1 for editor');
+  const row = await screen.findByRole('group', { name });
+  const withdraw = within(row).getByRole('button', {
+    name: `Withdraw ${name}`,
+  });
+  const held = screen.getByRole('group', { name: 'New question · #12345678' });
+  expect(held.textContent).toContain('On hold');
+  expect(within(held).queryByRole('button')).toBeNull();
+  const other = screen.getByRole('group', { name: 'Follow-up · #1' });
+  expect(within(other).getByRole('button', { name: /Withdraw/ })).toBeTruthy();
+  result.earlier.reverse();
+  await act(async () => {
+    await result.client.refetchQueries({
+      queryKey: ['guest-agent-incomplete'],
+    });
+  });
+  expect(screen.getByRole('group', { name: 'Follow-up · #1' })).toBe(other);
+  for (const secret of [
+    accepted.operationId,
+    'private-operation',
+    hidden.proposalDigest,
+    reference.contentDigest,
+    accepted.inputDigest,
+    'First private request',
+    principalId,
+  ]) {
+    expect(document.body.innerHTML).not.toContain(secret);
+  }
   expect(field()).toHaveProperty('value', '');
   expect(screen.queryByText('First private request')).toBeNull();
   fireEvent.click(withdraw);
-  await screen.findByText('Request withdrawn');
+  await screen.findByText(`Request withdrawn · #${code}`);
+  await waitFor(() => expect(row.isConnected).toBe(false));
+  expect(other.isConnected).toBe(true);
   expect(result.commands).toHaveLength(1);
   expect(result.violations).toEqual([]);
   expect(result.auth).toEqual([]);
+});
+
+test('never offers replay after a lost reply resolves to a held dispatch, even when a later read is empty', async () => {
+  const result = mount({ loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Retry');
+  const [intent] = result.commands;
+  const context = {
+    version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+    brief,
+    results: [],
+  } as const;
+  result.setAccepted({
+    ...task,
+    version: intent.version,
+    operationId: intent.operationId,
+    requesterId: principalId,
+    expectedActorId: principalId,
+    agentId,
+    modelId,
+    thread,
+    target: intent.target,
+    inputDigest: await taskRoomModelOptionsDigest(intent),
+    context: { ...context, digest: await taskRoomModelOptionsDigest(context) },
+    state: 'unconfirmed',
+  });
+  fireEvent.click(await button('Check status'));
+  await screen.findByText('On hold');
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  result.setAccepted();
+  await act(async () => {
+    await result.client.refetchQueries({ queryKey: ['guest-agent-status'] });
+  });
+  expect(screen.getByText('On hold')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Withdraw|Retry/ })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+});
+
+test('a lost withdrawal stays distinct from a lost send and cannot resend the request', async () => {
+  const result = mount({ loseWithdrawal: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Withdraw'));
+  await screen.findByText('Withdrawal unconfirmed');
+  await act(async () => {
+    await result.client.refetchQueries({ queryKey: ['guest-agent-status'] });
+  });
+  expect(screen.getByText('Withdrawal unconfirmed')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Retry|Withdraw/ })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
 });
 
 test('checks an unknown request before reusing exactly the same intent', async () => {

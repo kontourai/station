@@ -573,8 +573,14 @@ Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
 and thread-reply fragments. A returning guest can withdraw a waiting
-shared request from **Ask agent** without restoring its prompt. Shared
-answers are available through the checked publication reader. Losing
+shared request from **Ask agent** without restoring its prompt. Each row
+shows the original Agent and model. A short code distinguishes requests
+but only the full operation and checked selection authorize withdrawal.
+A follow-up names a numbered answer only when its entire reference matches
+a visible publication. Once Station reports an uncertain dispatch, even
+an empty refresh keeps retry unavailable for that operation.
+
+Shared answers are available through the checked publication reader. Losing
 execute access removes them from the member view, including room history.
 Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer

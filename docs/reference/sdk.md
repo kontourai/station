@@ -1260,7 +1260,12 @@ redirects and a separate request scope. Other callers must supply a matching
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
 Task identity, current actor ID and publication options. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
-Agent, model and status. It omits prompts, Brief text and selected answers.
+Agent, model, status and `target`. It omits prompts, Brief text and answer
+text. A new question has target `'new-thread'`. A follow-up has a
+`SharedResultRef` when its single verified source belongs to the destination
+thread, otherwise `'thread'`. Match the entire reference against the current
+publication list before displaying an answer number. Pass the original
+status back unchanged for withdrawal.
 
 | Status | Available action |
 | --- | --- |

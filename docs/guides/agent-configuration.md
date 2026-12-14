@@ -53,6 +53,12 @@ instructions. Keep secrets out of them.
    Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
 
+To check a request, reopen **Ask agent**. Match its short code, Agent and
+model. A follow-up shows the answer number when that answer is still
+available. Choose **Withdraw** while the request is waiting. **On hold**
+means Station can't confirm whether the Agent started. Check for a
+published answer before sending another question.
+
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.

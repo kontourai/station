@@ -40,7 +40,7 @@ import { Empty, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { AnswerHistory, PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
-import { GuestPendingRequests } from './GuestPendingRequests';
+import { GuestPendingRequests, GuestRequestRow } from './GuestPendingRequests';
 import type { ReviewRequest } from './GuestReviewSelection';
 import {
   GuestAccountRequired,
@@ -279,14 +279,6 @@ function GuestAgentEntry({
   );
 }
 
-const states: Record<SharedWorkState, string> = {
-  waiting: 'Waiting to start',
-  placing: 'Starting',
-  placed: 'Request processed',
-  refused: 'Request declined',
-  withdrawn: 'Request withdrawn',
-  unconfirmed: 'Awaiting confirmation',
-};
 type Pending = {
   intent: SharedAgentRequest;
   status?: SharedWorkState;
@@ -376,6 +368,11 @@ function AgentPanel({
         .map((item) => ({ ...item, key: keyOf(item.reference) }))
         .sort((a, b) => a.reference.sequence - b.reference.sequence)
     : [];
+  const answerNumber = (reference: SharedResultRef) => {
+    const key = keyOf(reference);
+    const index = answers.findIndex((answer) => answer.key === key);
+    return index < 0 ? undefined : index + 1;
+  };
   const following = !!entry.discussion && !manual;
   const linked = useQuery({
     ...localQuery,
@@ -436,19 +433,25 @@ function AgentPanel({
       pending?.status,
     ],
     enabled: !!offer && open && !!pending && !terminal(pending.status),
-    queryFn: ({ signal }) =>
-      read(
+    queryFn: async ({ signal, client, queryKey }) => {
+      const records = await read(
         signal,
         (options) =>
           fetchSharedTaskRoomRequests(apiBase, task, pending!.intent, options),
         true,
-      ),
+      );
+      // An empty read after acceptance cannot authorize another send. Keep
+      // only the known state in this visit's operation-scoped status cache.
+      return (
+        records[0]?.state ??
+        client.getQueryData<SharedWorkState>(queryKey) ??
+        null
+      );
+    },
     refetchInterval: (query) =>
-      terminal(query.state.data?.[0]?.state) ? false : refreshMs,
+      terminal(query.state.data ?? undefined) ? false : refreshMs,
   });
-  const state = status.isSuccess
-    ? (status.data[0]?.state ?? pending?.status)
-    : pending?.status;
+  const state = status.data ?? pending?.status;
   const recoveryAction =
     state === 'waiting'
       ? 'withdraw'
@@ -740,37 +743,51 @@ function AgentPanel({
               task={task}
               principalId={principalId}
               localOperation={pending?.intent.operationId}
+              answerNumber={answerNumber}
               read={read}
             />
             {pending && (
-              <div className="guest-agent__row guest-agent__actions">
-                <StatusChip role="status" running={!terminal(state)}>
-                  {state
-                    ? states[state]
-                    : pending.uncertain === 'withdraw'
-                      ? 'Withdrawal unconfirmed'
-                      : 'Request unconfirmed'}
-                </StatusChip>
-                {!terminal(state) && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => void status.refetch()}
-                    disabled={busy || status.isFetching}
-                  >
-                    Check status
-                  </Button>
-                )}
-                {recoveryAction && (
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      void dispatch(pending.intent, recoveryAction)
-                    }
-                  >
-                    {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
-                  </Button>
-                )}
-              </div>
+              <GuestRequestRow
+                operationId={pending.intent.operationId}
+                agentId={pending.intent.agentId}
+                modelId={pending.intent.modelId}
+                target={
+                  pending.intent.target.kind === 'thread'
+                    ? (pending.intent.context.results[0] ?? 'thread')
+                    : 'new-thread'
+                }
+                answerNumber={answerNumber}
+                state={state}
+                uncertain={pending.uncertain}
+                check={
+                  !terminal(state) && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => void status.refetch()}
+                      disabled={busy || status.isFetching}
+                    >
+                      Check status
+                    </Button>
+                  )
+                }
+                action={
+                  recoveryAction
+                    ? () => (
+                        <Button
+                          disabled={
+                            busy ||
+                            (recoveryAction === 'send' && status.isFetching)
+                          }
+                          onClick={() =>
+                            void dispatch(pending.intent, recoveryAction)
+                          }
+                        >
+                          {recoveryAction === 'withdraw' ? 'Withdraw' : 'Retry'}
+                        </Button>
+                      )
+                    : undefined
+                }
+              />
             )}
             {!locked && (
               <RoomComposer
