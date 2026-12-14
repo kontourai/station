@@ -76,7 +76,29 @@
 
     "src-ui/src/lib/skill-experience-draft.ts",
 
-    "src-ui/src/lib/skill-experience-preview.ts"
+    "src-ui/src/lib/skill-experience-preview.ts",
+
+    "packages/shared/src/input-request.ts",
+
+    "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
+
+    "src-ui/src/components/skill-experiences/SkillQuestionContext.ts",
+
+    "src-ui/src/components/skill-experiences/skill-experiences.css",
+
+    "src-ui/src/components/skill-experiences/__tests__/SkillQuestions.browser.test.tsx",
+
+    "src-ui/src/components/chat/InputRequestCard.tsx",
+
+    "src-ui/src/components/chat/InputRequestCard.css",
+
+    "src-ui/src/components/chat/InputRequestRequest.tsx",
+
+    "src-ui/src/hooks/orchestration/pendingRequestRows.ts",
+
+    "src-ui/src/__tests__/InputRequestCard.test.tsx",
+
+    "src-ui/src/__tests__/RichExperiencePane.test.tsx"
   ],
 
   "checks": [
