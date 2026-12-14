@@ -4,7 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { CloseGlyph, PlusGlyph } from '../../components/icons/Glyph';
-import { useOptionalKeyboardShortcuts } from '../../contexts/KeyboardShortcutsContext';
+import {
+  type KeyboardShortcut,
+  useOptionalKeyboardShortcuts,
+} from '../../contexts/KeyboardShortcutsContext';
+import { useSessionEnd } from '../../float-over-chat/EndSession';
 import { nextTabIndex } from '../../utils/tab-navigation';
 import {
   type BrowserPaneApi,
@@ -84,6 +88,7 @@ export function BrowserTabs({
     },
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
+  const end = useSessionEnd();
   const close = useMutation({
     mutationFn: (id: string) => api.close(id),
     onSuccess: (result, id) => {
@@ -104,14 +109,15 @@ export function BrowserTabs({
     },
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
-  const actions = useRef<Record<string, () => void>>({});
+  const actions = useRef<Record<string, KeyboardShortcut['handler']>>({});
   actions.current = {
     newTab: () => {
       if (!readOnly && ids.length < BROWSER_PANE_TAB_LIMIT && !create.isPending)
         create.mutate('about:blank');
     },
     closeTab: () => {
-      if (!readOnly && !close.isPending) close.mutate(selected);
+      if (readOnly || !experienceEnabled) return false;
+      if (!close.isPending) end.ask('browser', () => close.mutate(selected));
     },
     reopenTab: () => {
       if (
@@ -152,7 +158,8 @@ export function BrowserTabs({
         modifiers: [...entry.modifiers],
         when: 'browserFocused',
         handler: () => {
-          if (experienceEnabled) actions.current[entry.id]?.();
+          if (experienceEnabled || entry.id === 'closeTab')
+            return actions.current[entry.id]?.();
         },
       }),
     );
@@ -162,6 +169,7 @@ export function BrowserTabs({
   }, [shortcutStore, browserFocused, experienceEnabled]);
   return (
     <>
+      {end.dialog}
       <section className="browser-tabs" aria-label="Browser tabs">
         <div className="browser-tabs__list" role="tablist" aria-label="Pages">
           {ids.map((id, index) => {
@@ -244,7 +252,7 @@ export function BrowserTabs({
                   className="browser-tabs__close"
                   aria-label={`Close ${label}`}
                   disabled={readOnly || close.isPending}
-                  onClick={() => close.mutate(id)}
+                  onClick={() => end.ask('browser', () => close.mutate(id))}
                 >
                   <CloseGlyph />
                 </IconButton>

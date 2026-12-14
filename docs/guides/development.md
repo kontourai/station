@@ -497,7 +497,10 @@ preference applies.
 The idle sweep checks every five minutes by default. A resumable Session with
 no turn, running child work, or open request can park before its usual
 30-minute idle timeout when its engine scope's working set exceeds the recycle
-threshold. The next turn resumes the Session in place. Invalid threshold
+threshold. On a personal Station, the same sweep can also
+[park older interactive Claude chats](../architecture/modules/orchestration.md#conversationsessionlineage)
+after two idle minutes, keeping the four most recently active eligible
+chats warm. The next turn resumes the Session in place. Invalid threshold
 values use the default. On macOS the sweep can sample the resident memory of an
 attributed engine process on a best-effort basis. See the
 [macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).
@@ -1151,6 +1154,9 @@ prose that drifts:
 gh api repos/kontourai/station/rules/branches/main
 ```
 
+- Check open PRs for overlapping files and fixes before starting another lane.
+  Batch related changes that share one review and rollback. Keep unrelated work
+  independent so a single failure does not hold the rest.
 - **Iterate as a draft; mark it ready once, to land.** While a PR is a draft,
   and for the automation app's `changeset-release/main` PR, the heavy platform
   jobs (`build-ios-verification`, `Windows PR portable floor`, and the Gallery
@@ -1169,6 +1175,20 @@ gh api repos/kontourai/station/rules/branches/main
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **Check the two common queue failures before arming.** For changes that
+  can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
+  the current head. For overlapping work, fetch main and run
+  `git merge-tree --write-tree --name-only origin/main HEAD` from a clean
+  worktree. A conflict needs a merge of main and focused verification of
+  the resolution. Do not refresh a clean branch just because main moved.
+  Coordinate edits to the same UI components and review-ledger records.
+- **After a removal**, read the timeline reason and the failed candidate's
+  job annotations. A group can contain earlier PRs. Attribute the first
+  failing check to the composed diff before changing your branch. A stopped
+  shard, missing receipt or failed aggregate can be a consequence. For a
+  conflict, check the current main again before resolving it. For a failed
+  test, reproduce the named case with the relevant changes together.
+  Do not re-arm an unchanged failing candidate on speculation.
 - **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
@@ -1325,7 +1345,8 @@ verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants plus browser/performance smoke and the entry CSS budget.
+the fixed invariants and performance smoke. [Browser smoke](../testing/browser-smoke.md)
+enforces the entry CSS budget on runtime PRs and viable queue candidates.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1340,6 +1361,18 @@ Do not run `npm run full:regression`
 locally merely because `main` moved.
 
 ### Cold Home first paint
+
+For a same-repository UI build change, check the **UI entry bundle delta
+(report only)** summary in `PR: CI`. It also runs the cold Home probe on
+the PR head and its merge base using the two existing builds. Look for the
+request and normalized byte deltas, including growth outside the entry chunk.
+For a failure, inspect the per-asset changes in the log. Defer unnecessary
+startup imports or use the approval path below for intentional growth.
+The entry bundle report stays advisory. A confirmed cold Home regression
+fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
+A missing or failed measurement gives no evidence and leaves the decision to
+the queue. Leave headroom on both budgets where possible. Chunk boundaries
+and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
 base and composed candidate. Against the base, the candidate may start zero
@@ -1380,7 +1413,9 @@ in its PR and get the owner's approval. A designated maintainer applies
 `first-paint-approved`, and a designated maintainer submits an approving
 review on the current PR head. The single-PR queue check verifies that head
 against GitHub's queue entry and checks the latest review state per reviewer.
-A new head needs a fresh approval. The check records the increase and
+If approval arrived after a failed PR check, rerun the complete PR CI run
+once so its trusted admission job can read the updated review and label.
+A new head needs a fresh approval. The queue check records the increase and
 approval together. Set the designated GitHub logins in the repository
 variable `STATION_FIRST_PAINT_APPROVERS`.
 

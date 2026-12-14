@@ -2,13 +2,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import {
-  attachEvidence,
-  definitionIdentity,
-  loadRun,
-  startRun,
-  validateDefinition,
-} from '@kontourai/flow';
 import type {
   FlowMultiCursorExecution,
   FlowScheduleEvent,
@@ -390,6 +383,7 @@ export class CliSessionGroups<T> {
         throw new CliSessionGroupUnavailable('group_invalid');
       for (const seat of record.seats) this.parseInput(seat.input);
       const cwd = join(this.root, groupId);
+      const { validateDefinition, startRun } = await import('@kontourai/flow');
       const definition = validateDefinition({
         id: groupId,
         version: '1',
@@ -504,9 +498,16 @@ export class CliSessionGroups<T> {
           );
     if (replayOperationId !== undefined && !contextSync)
       throw new CliSessionGroupUnavailable('group_sync_unavailable');
-    const flow = record.flowReady
-      ? await loadRun(groupId, join(this.root, groupId))
-      : null;
+    let flow: CliSessionGroupView['flow'] = null;
+    if (record.flowReady) {
+      const { loadRun, definitionIdentity } = await import('@kontourai/flow');
+      const run = await loadRun(groupId, join(this.root, groupId));
+      flow = {
+        runId: groupId,
+        definition: definitionIdentity(run.definition),
+        status: run.state.status,
+      };
+    }
     const supervising =
       replayOperationId === undefined && this.active.has(groupId);
     return {
@@ -539,13 +540,7 @@ export class CliSessionGroups<T> {
         physicalAttemptCap: 'unavailable',
         deadline: 'stop-admission-and-request-interruption',
       },
-      flow: flow
-        ? {
-            runId: groupId,
-            definition: definitionIdentity(flow.definition),
-            status: flow.state.status,
-          }
-        : null,
+      flow,
       acceptance: 'unassessed',
       members: record.seats.map(
         ({
@@ -1002,6 +997,7 @@ ${content}`;
     const cwd = join(this.root, groupId);
     const gate = `${seatId}-returned`;
     const producer = `station-session-group:${seatId}`;
+    const { loadRun, attachEvidence } = await import('@kontourai/flow');
     const run = await loadRun(groupId, cwd);
     if (
       run.manifest.evidence.some(

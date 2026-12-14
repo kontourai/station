@@ -36,7 +36,7 @@
  * fails loud, honestly: the ship is already recorded). The record argv is
  * the same on every attempt, so a successful attempt always appends
  * exactly this run's entry to exactly `origin/main`'s current ledger, and
- * the pushed commit carries ledger files only.
+ * the pushed commit carries the generated ledger files and the What's new page.
  *
  * ## The ancestry guard
  *
@@ -45,7 +45,7 @@
  * ancestor of `origin/main`. Without the guard, a tag cut off-main would make
  * `git rebase origin/main` replay EVERY commit in `origin/main..HEAD` — the
  * whole off-main release history — onto main as a ledger side effect. A
- * ledger commit may carry ledger files only, never another ref's commits.
+ * ledger commit may carry the generated ledger files and the What's new page, never another ref's commits.
  *
  * ## Standing constraints inherited from the workflows' own commit-backs
  *
@@ -106,12 +106,18 @@ import {
   DEPLOY_LEDGER_JSON_PATH,
   DEPLOY_LEDGER_MD_PATH,
   entryIdentityKey,
+  WHATS_NEW_MD_PATH,
 } from '../deploy-ledger.mjs';
 import { GENERATED_LEDGER_SUBJECT } from '../normalize-deploy-ledger-head.mjs';
 import { execFileSyncBounded } from './bounded-capture.mjs';
 import { invokedDirectly } from './module-entry.mjs';
 
 export const LEDGER_COMMIT_MAX_ATTEMPTS = 3;
+const LEDGER_COMMIT_PATHS = [
+  DEPLOY_LEDGER_JSON_PATH,
+  DEPLOY_LEDGER_MD_PATH,
+  WHATS_NEW_MD_PATH,
+];
 const REMOTE = 'origin';
 const BRANCH = 'main';
 
@@ -295,33 +301,28 @@ export function commitLedgerWithRetry({
     // so the working tree IS main's tree and the appender derives from
     // main's current ledger. The commit's parent is then origin/main itself
     // — no rebase, and the push below is a fast-forward by construction.
-    // Safety against a dirty tree comes from the explicit two-path `git add`
-    // below (only the ledger files can enter the commit) — NOT from this
-    // checkout: git carries non-conflicting local modifications forward
-    // silently and refuses only when the checkout would overwrite them
-
-    // earlier workflow steps leaving tracked modifications is exactly the
+    // Safety against a dirty tree comes from the explicit `git add` of
+    // LEDGER_COMMIT_PATHS below (only those generated files can enter the
+    // commit). git carries non-conflicting local modifications forward
+    // silently and refuses only when the checkout would overwrite them.
+    // Earlier workflow steps leaving tracked modifications is exactly the
     // kind of state this commit must not silently absorb.
     // A record that failed part-way (an earlier call's later group refused)
-    // leaves rows appended to the two ledger files but never committed.
-    // Discard exactly those two files first: if main has since moved them,
-    // the detach below would otherwise refuse to overwrite the edits and
-    // lose this call's row. Nothing else in the tree is touched.
-    for (const path of [DEPLOY_LEDGER_JSON_PATH, DEPLOY_LEDGER_MD_PATH]) {
-      if (
-        git(['cat-file', '-e', `HEAD:${path}`], { allowFailure: true }) !== null
-      )
+    // leaves the generated files edited but never committed. Discard exactly
+    // those files first: if main has since moved them, the detach below
+    // would otherwise refuse to overwrite the edits and lose this call's
+    // row. Nothing else in the tree is touched.
+    for (const path of LEDGER_COMMIT_PATHS) {
+      // ls-tree is quiet when the path is absent. cat-file -e would
+      // report a missing What's new page on every fixture that predates it.
+      if (git(['ls-tree', '--name-only', 'HEAD', '--', path]).trim() !== '')
         git(['checkout', 'HEAD', '--', path]);
     }
     git(['checkout', '--detach', remoteHead]);
     // Then take main's copies, so every attempt derives from main's ledger
     // alone even where HEAD had no copy to reset to.
-    for (const path of [DEPLOY_LEDGER_JSON_PATH, DEPLOY_LEDGER_MD_PATH]) {
-      if (
-        git(['cat-file', '-e', `${remoteHead}:${path}`], {
-          allowFailure: true,
-        }) !== null
-      )
+    for (const path of LEDGER_COMMIT_PATHS) {
+      if (git(['ls-tree', '--name-only', remoteHead, '--', path]).trim() !== '')
         git(['checkout', remoteHead, '--', path]);
     }
     const before = readLedgerEntries(repoRoot);
@@ -345,8 +346,7 @@ export function commitLedgerWithRetry({
       'status',
       '--porcelain',
       '--',
-      DEPLOY_LEDGER_JSON_PATH,
-      DEPLOY_LEDGER_MD_PATH,
+      ...LEDGER_COMMIT_PATHS,
     ]).trim();
     // Only an `--if-absent` group can succeed without writing; when every
     // group did, main already holds every offered row and there is nothing
@@ -368,7 +368,7 @@ export function commitLedgerWithRetry({
       summaryWritten = true;
     }
 
-    git(['add', DEPLOY_LEDGER_JSON_PATH, DEPLOY_LEDGER_MD_PATH]);
+    git(['add', ...LEDGER_COMMIT_PATHS]);
     git(['commit', '-m', subject]);
 
     if (onBeforePush !== null) onBeforePush(attempt);

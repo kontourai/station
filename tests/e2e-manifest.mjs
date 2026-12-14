@@ -2030,6 +2030,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/answer-share-live.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Share answer',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      'An isolated Station shares a local model answer with an unpaired browser. The reader sees plain text and limited provenance, loses access after revocation in Settings, and sees a distinct expiry notice for a short-lived link.',
+    exceptions: [],
+  },
+  {
     path: 'tests/basis-answer-lifecycle.spec.ts',
     bucket: 'extended',
     surface: 'Basis / exact answer retention',
@@ -2126,7 +2136,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station and synthetic one-host operator/guest browsers prove invitation registration and acceptance, account-bound Device approval and promotion through the operator API, landing on the exact shared brief, two-way Task discussion, draft preservation, return after reload, private and management denial, unshare, and independent membership revocation. This is diagnostic one-host evidence, not two-human, two-machine, provider, mail, model, or native acceptance.',
+      'An isolated Station hosts an operator, a Commenter and a Viewer in separate browsers. The default run uses one host. Optional Playwright endpoints put the guests on other computers. Covers invitation sign-up, host number matching, Device grants through the editor and API, exact member links, discussion and live Brief updates, draft preservation, withdrawal and independent membership removal. Automated browsers cannot establish human usability, native access or shared Agent execution.',
     exceptions: [],
   },
   {

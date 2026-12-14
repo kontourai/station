@@ -140,7 +140,11 @@
 
     "src-ui/src/hooks/useTaskConnectionAccess.ts",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts",
+
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
+    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts"
   ],
 
   "checks": [

@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  ConversationWorkStateProvider,
+  useConversationWorkState,
+} from '../components/chat-dock/useConversationWorkState';
+import { useInboxGroups } from '../components/chat-dock/useInboxGroups';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import type { HomeWorkItem } from '../views/home/home-view-model';
+import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
+import type { WorkFactsById } from '../views/home/work-facts';
+
+const host = vi.hoisted(() => ({
+  enabled: true,
+  scope: {
+    apiBase: 'https://station.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  },
+}));
+vi.mock('../contexts/ApiBaseContext', async (original) => ({
+  ...(await original<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => host.scope,
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(host.enabled ? ['conversation-resolution'] : []),
+}));
+
+const chat: HomeWorkItem = {
+  id: 'row',
+  conversationId: 'conversation',
+  kind: 'chat',
+  title: 'Review changes',
+  kindLabel: 'Direct chat',
+  projectLabel: 'Station',
+  agentLabel: 'Codex',
+  modelLabel: 'GPT',
+  lifecycleLabel: 'Running',
+  updatedAt: Date.now(),
+};
+let records: Record<string, { until: number | null; revision: number }>;
+let online: boolean;
+let supportsSnoozes: boolean;
+let writes: string[];
+beforeEach(() => {
+  localStorage.clear();
+  records = {};
+  online = true;
+  host.enabled = supportsSnoozes = true;
+  writes = [];
+  vi.spyOn(globalThis, 'setInterval');
+  vi.spyOn(globalThis, 'clearInterval');
+  setClientCredentialResolver(() => ({
+    origin: host.scope.apiBase,
+    requestAuthority: host.scope,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/api/conversations/work-state' && request.method === 'GET')
+        return Response.json({
+          success: true,
+          data: {
+            settled: {},
+            hidden: {},
+            ...(supportsSnoozes && { snoozes: records, snoozeSnapshot: 12345 }),
+          },
+        });
+      if (
+        path === '/api/conversations/conversation/work-state' &&
+        request.method === 'PUT'
+      ) {
+        const { snoozeUntil, expectedRevision, snapshot } =
+          (await request.json()) as {
+            snapshot: number;
+            snoozeUntil: number | null;
+            expectedRevision: number;
+          };
+        writes.push(path);
+        if (!online) throw new TypeError('Disconnected');
+        if (
+          snapshot !== 12345 ||
+          (records.conversation?.revision ?? 0) !== expectedRevision
+        )
+          return Response.json(
+            { success: false, error: 'Snooze changed' },
+            { status: 409 },
+          );
+        records.conversation = {
+          until: snoozeUntil,
+          revision: expectedRevision + 1,
+        };
+        return Response.json({ success: true });
+      }
+      throw new Error(`Unexpected request ${request.method} ${path}`);
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  setClientCredentialResolver(undefined);
+});
+
+function mount(namespace: string, item = chat, facts?: WorkFactsById) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderHook(
+    (row: HomeWorkItem) => {
+      const work = useConversationWorkState();
+      const home = useHomeWorkLanes([row], facts);
+      const inbox = useInboxGroups([row], Date.now(), facts);
+      return {
+        work,
+        home,
+        shelf: inbox.find((group) => group.items.length)?.id,
+      };
+    },
+    {
+      initialProps: item,
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>
+          <AuthorityPersistenceContext.Provider
+            value={{ status: 'verified', namespace, observation: null }}
+          >
+            <ConversationWorkStateProvider>
+              {children}
+            </ConversationWorkStateProvider>
+          </AuthorityPersistenceContext.Provider>
+        </QueryClientProvider>
+      ),
+    },
+  );
+}
+
+// Exercise the registered foreground refetch without a real 15 second sleep.
+function tickInboxes() {
+  const timers = vi.mocked(globalThis.setInterval).mock;
+  const cleared = vi.mocked(globalThis.clearInterval).mock.calls;
+  const active = timers.calls.filter(
+    ([, ms], index) =>
+      ms === 15_000 &&
+      !cleared.some(([id]) => id === timers.results[index].value),
+  );
+  expect(active).toHaveLength(2);
+  act(() => {
+    for (const [tick] of active) if (typeof tick === 'function') tick();
+  });
+}
+
+test('a snooze follows a chat to a second live inbox and an approval wakes both devices', async () => {
+  const desktop = mount('desktop');
+  const phone = mount('phone');
+  for (const device of [desktop, phone])
+    await waitFor(() =>
+      expect(device.result.current.work.snoozes).toBeDefined(),
+    );
+  const until = Date.now() + 60_000;
+  act(() => desktop.result.current.home.snooze(chat.id, until));
+  await waitFor(() =>
+    expect(records.conversation).toEqual({ until, revision: 1 }),
+  );
+  tickInboxes();
+  for (const device of [desktop, phone]) {
+    await waitFor(() => expect(device.result.current.shelf).toBe('snoozed'));
+    expect(device.result.current.home.snoozedUntil.get(chat.id)).toBe(until);
+  }
+  // The request.opened observer clears the record on the host.
+  records.conversation = { until: null, revision: 2 };
+  for (const device of [desktop, phone])
+    device.rerender({ ...chat, lifecycleLabel: 'Needs attention' });
+  tickInboxes();
+  for (const device of [desktop, phone]) {
+    await waitFor(() => expect(device.result.current.shelf).toBe('needsYou'));
+    expect(device.result.current.home.needsYou[0].id).toBe(chat.id);
+  }
+});
+
+test.each([true, false])(
+  'an offline change survives a remount and yields to newer Station state (%s)',
+  async (newer) => {
+    const desktop = mount('desktop');
+    await waitFor(() =>
+      expect(desktop.result.current.work.snoozes).toBeDefined(),
+    );
+    online = false;
+    const until = Date.now() + 60_000;
+    act(() => desktop.result.current.home.snooze(chat.id, until));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(desktop.result.current.shelf).toBe('snoozed');
+    desktop.unmount();
+    online = true;
+    if (newer) records.conversation = { until: null, revision: 2 };
+    const restored = mount('desktop');
+    await waitFor(() =>
+      expect(restored.result.current.work.snoozes).toBeDefined(),
+    );
+    await waitFor(() =>
+      expect(records.conversation).toEqual(
+        newer ? { until: null, revision: 2 } : { until, revision: 1 },
+      ),
+    );
+    expect(restored.result.current.shelf).toBe(newer ? 'running' : 'snoozed');
+    expect(writes).toHaveLength(newer ? 1 : 2);
+  },
+);
+
+test('Wake now clears the personal record without waiting for expiry', async () => {
+  records.conversation = { until: Date.now() + 60_000, revision: 4 };
+  const phone = mount('phone');
+  await waitFor(() => expect(phone.result.current.shelf).toBe('snoozed'));
+  act(() => phone.result.current.home.wake(chat.id));
+  await waitFor(() =>
+    expect(records.conversation).toEqual({ until: null, revision: 5 }),
+  );
+  expect(phone.result.current.shelf).toBe('running');
+});
+
+test('an unseen change on the host wins a race with a write', async () => {
+  const phone = mount('phone');
+  await waitFor(() => expect(phone.result.current.work.snoozes).toBeDefined());
+  const until = Date.now() + 60_000;
+  records.conversation = { until, revision: 3 };
+  act(() => phone.result.current.home.snooze(chat.id, until + 60_000));
+  await waitFor(() =>
+    expect(phone.result.current.home.snoozedUntil.get(chat.id)).toBe(until),
+  );
+  expect(writes).toHaveLength(1);
+});
+
+test('a network failure retries on reconnect while the same page stays mounted', async () => {
+  const phone = mount('phone');
+  await waitFor(() => expect(phone.result.current.work.snoozes).toBeDefined());
+  online = false;
+  const until = Date.now() + 60_000;
+  act(() => phone.result.current.home.snooze(chat.id, until));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(phone.result.current.shelf).toBe('snoozed');
+  online = true;
+  act(() => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+  });
+  await waitFor(() =>
+    expect(records.conversation).toEqual({ until, revision: 1 }),
+  );
+});
+
+test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
+  '%s keeps snoozes local',
+  async (kind) => {
+    host.enabled = kind !== 'disabled';
+    supportsSnoozes = kind !== 'older';
+    const row = { ...chat };
+    if (kind === 'task') row.kind = 'task';
+    if (kind === 'third-party') row.controlMode = 'read-only-attached';
+    const view = mount(
+      'desktop',
+      row,
+      new Map([[row.id, { hostDetails: kind !== 'peer' }]]),
+    );
+    if (host.enabled)
+      await waitFor(() =>
+        expect(view.result.current.work.supported).toBe(true),
+      );
+    act(() => view.result.current.home.snooze(chat.id, Date.now() + 60_000));
+    expect(view.result.current.shelf).toBe('snoozed');
+    expect(writes).toEqual([]);
+  },
+);

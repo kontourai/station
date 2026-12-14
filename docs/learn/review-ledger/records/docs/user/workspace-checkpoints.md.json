@@ -36,7 +36,11 @@
 
     "src-server/services/checkpoints/turn-patch-comments.ts",
 
-    "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"
+    "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx",
+
+    "src-ui/src/components/chat/TurnWork.tsx",
+
+    "src-ui/src/components/chat/turnWorkModel.ts"
   ],
 
   "checks": [

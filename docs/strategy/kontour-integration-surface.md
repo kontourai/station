@@ -215,6 +215,11 @@ server's host-invoked `dispose()` lifecycle.
 
 *Version note (2026-12-01): Station pins exact `@kontourai/flow-agents@11.2.1`, a patch with the same dependencies (still Flow 6.0.0) whose only code change is in the knowledge kit's Dream proposal path; Station's subpath imports are unchanged.*
 
+*Version note (2026-12-13). Station pins `@kontourai/flow-agents@11.3.0`
+with Flow 6.0.0. The GitHub provider loads the package root on demand to
+check a kept pull request through `supportsChangeObservation` and
+`observeChange`. Existing startup paths retain their narrow imports.*
+
 - Four policy classes as canonical scripts under `scripts/hooks/`: `workflow-steering.js` (non-blocking context injection), `quality-gate.js` (post-write lint/format), `stop-goal-fit.js` (blocking with `FLOW_AGENTS_GOAL_FIT_STRICT=true`), `config-protection.js` (blocking on protected config writes).
 - Two invocation forms; **Form 2 (native import) is Station's path**: `const {run} = require('.../config-protection.js'); run(rawJson, {truncated, maxStdin})` → string or `{exitCode, stderr?, stdout?}`. The Strands TS adapter (`integrations/strands-ts/src/policy.ts`, `PolicyGate.checkToolCall`) is the reference for native embedding with fail-open fallback.
 - Adapter contract: event wiring (host events → hooks), adapter wrapper (host payload → canonical payload, exit code → host response), telemetry wrapper, install script. Env contract: `FLOW_AGENTS_HOOK_RUNTIME`, `SA_HOOK_PROFILE` (`minimal|standard|strict`), `SA_DISABLED_HOOKS`.

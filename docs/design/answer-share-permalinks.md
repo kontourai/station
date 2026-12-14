@@ -88,9 +88,12 @@ logs, proxy logs, and `Referer` headers on any outbound click. The standalone
 page reads it client-side, immediately `history.replaceState`s it out of the
 address bar, retains it in page-lifetime memory, and presents it in the body of
 `POST /.well-known/station/v1/share/view`.
-The page's explicit Reload action restores the fragment before reloading;
-ordinary browser refresh after scrubbing loses the token. Scrubbing reduces
-exposure; it is not a guarantee about browser history, caches or earlier captures.
+Opening a link in the same tab replaces the previous token and clears the
+answer while Station checks access again. The reader ignores late responses
+for the previous link. An incomplete fragment clears the previous token too.
+The page's explicit Reload action restores the fragment before reloading.
+An ordinary browser refresh after scrubbing loses the token. Browser history,
+caches and earlier captures may still contain sensitive data.
 
 **The origin is composed by the CLIENT, never the server** (security review
 H-2). The first cut had the mint route build the permalink from
@@ -252,28 +255,20 @@ view inside the app shell. Two concrete reasons:
   memory without the persisted query cache or Web Storage. This does not
   control the browser's own caching or prevent a recipient saving the answer.
 
-It is `lazy()`-loaded, so neither it nor its CSS is in the entry chunk every
-operator downloads; the entry pays only the pathname predicate, the lazy
-wrapper, and `SharedAnswerBoundary`.
+The account and shared-answer pages use the same lazy loading component.
+`SharedAnswerBoundary` loads the answer and its stylesheet only on demand.
+Its **Reload** action restores the captured link fragment before refreshing.
 
-That boundary is eager on purpose (security review L-1): it has to exist to
-catch the share page's own chunk failing to load. Without it, a failed chunk
-fetch and a throw inside the page both rendered the same blank document, and
-those mean opposite things to a recipient. It carries no stylesheet and styles
-its fallback inline — the one place in this change that departs from the
-repo's CSS-class preference, because the failure it reports is precisely the
-one where the page's stylesheet may not have loaded either.
+The recovery boundary ships in the entry bundle (security review L-1). Its
+inline layout keeps **Reload** usable even if the reader's stylesheet fails
+to load. A display failure alone tells the reader nothing about expiry or
+revocation. Station checks the link again on reload.
 
-**Correction to what "standalone" buys** (security review L-2): the share page
-does not avoid downloading the operator's application. Only
-`SharedAnswerView` is lazy — `main.tsx` still statically imports `App` and the
-whole provider tree, so a share recipient's browser downloads and executes the
-entire operator bundle and merely does not *render* it. What the standalone
-mount does buy is real and narrower: no `OnboardingGate` credential
-requirement, and no `PersistQueryClientProvider`, so nothing of the operator's
-data is fetched or written to the recipient's IndexedDB. Making the recipient's
-download proportional to what they are shown needs the app tree behind its own
-lazy boundary; recorded below.
+The browser still downloads the operator application because `main.tsx`
+statically imports `App` (security review L-2). On `/share`, React mounts
+the reader outside `OnboardingGate` and `PersistQueryClientProvider`. The
+reader can open a single answer without signing in or adding that answer to
+the operator's persisted query cache.
 
 ## 7. Revocation and the operator's surfaces
 
@@ -288,14 +283,18 @@ idempotent and does not move the recorded moment.
   is reported **inline and stays on screen** — not in a toast, because the token
   exists exactly once and a self-dismissing notification could take the only
   copy of a capability with it. A failed clipboard write is never reported as a
-  copy.
+  copy. **Copy link** retries the same URL while the disclosure is open. The
+  sender sees who can read the answer even on loopback. The local address
+  affects reachability. The token remains a bearer credential.
 - **Request pairing**: when sharing requires this browser to pair, request
   access from the Provenance dialog. The status points to **Devices with
   access** for approval and asks the person to share again afterwards. The
   six-digit number sits below that status for whoever approves to enter.
-- **Manage**: Settings → Privacy & sharing → *Shared answers*, listing every share with
-  its live/revoked/expired state in a sentence, and a two-click inline revoke
-  (`PairedDeviceList`'s idiom). The list never shows a token or its digest.
+- **Manage** links in Settings → Privacy & sharing → *Shared answers*.
+  Match the link by its short record ID. Settings checks server state again
+  at the next expiry. Each row shows Live, Revoked or Expired. Expand the turn to check its
+  full identifier. Only live links offer **Revoke**, then **Confirm**.
+  The list never shows a token or its digest.
 
 ## 8. Out of scope for v1, and recorded residuals
 

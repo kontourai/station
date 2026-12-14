@@ -1,0 +1,17 @@
+{
+  "revision": "08699121d300151183aa84e822ed755c306035c1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The example 4+ matches the Work status strip. Incomplete history still shows a dash for a group with no visible events.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatWork.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked reader placement after sharing the existing portal between the dock control and Work inspector slots. The same owning reader and action contexts stay active, with no change to composer, bridge or placement commands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked reader placement after sharing the existing portal between the dock control and Work inspector slots. The same owning reader and action contexts stay active, with no change to composer, bridge or placement commands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked reader placement after sharing the existing portal between the dock control and Work inspector slots. The same owning reader and action contexts stay active, with no change to composer, bridge or placement commands.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the partial count display now uses the inventory reader’s plus suffix because the bundled font does not supply the original glyph. Updated the guide and Chromium assertion together.","inputs":["src-ui/src/components/chat/ChatWork.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the count under Changed files with incomplete history or missing checkpoints. It shows a lower bound with the same plus suffix as other Work counts.","inputs":["src-ui/src/components/chat/TurnWork.tsx"]}
+  ]
+}

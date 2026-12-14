@@ -52,6 +52,30 @@ function setup() {
       },
       body: JSON.stringify({ settled }),
     });
+  const snooze = (
+    snoozeUntil: number | null,
+    expectedRevision: number,
+    person = 'human:local:operator',
+    id = 'conversation',
+  ) =>
+    app.request(`/${id}/work-state`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-person': person },
+      body: JSON.stringify({
+        snoozeUntil,
+        expectedRevision,
+        snapshot: store.snoozeSnapshot(),
+      }),
+    });
+  const snoozes = async (person: string) => {
+    const response = await app.request('/work-state', {
+      headers: { 'x-person': person },
+    });
+    expect(response.status).toBe(200);
+    return (
+      (await response.json()) as { data: { snoozes: Record<string, unknown> } }
+    ).data.snoozes;
+  };
   const putHidden = (
     hidden: unknown,
     person?: string,
@@ -75,6 +99,8 @@ function setup() {
     directory,
     put,
     putHidden,
+    snooze,
+    snoozes,
     enable: () => {
       enabled = true;
     },
@@ -94,6 +120,48 @@ describe('personal conversation resolution through its routes', () => {
     expect(h.canRead).not.toHaveBeenCalled();
     expect(h.canReadSession).not.toHaveBeenCalled();
     expect((await h.app.request('/unrelated')).status).toBe(200);
+  });
+  test('snoozing and waking survive restarts and reject stale changes across owner devices', async () => {
+    const h = setup();
+    const until = Date.now() + 60_000;
+    const phone = 'human:device:phone';
+    expect((await h.snooze(until, 0)).status).toBe(404);
+    h.enable();
+    expect((await h.snooze(until, 0)).status).toBe(200);
+    await h.put(true);
+    const state = { conversation: { until, revision: 1 } };
+    expect(await h.snoozes(phone)).toEqual(state);
+    expect(
+      new ConversationWorkStateStore(h.directory).readSnoozes('personal:owner'),
+    ).toEqual(state);
+    expect(await h.snoozes('human:tailnet:other')).toEqual({});
+    expect((await h.snooze(null, 1, phone)).status).toBe(200);
+    expect((await h.snooze(until, 1)).status).toBe(409);
+    expect((await h.snooze(until, 0)).status).toBe(409);
+    expect(await h.snoozes(phone)).toEqual({
+      conversation: { until: null, revision: 2 },
+    });
+    expect(h.store.read('personal:owner')).toHaveProperty('conversation');
+    h.store.forget(['conversation']);
+    expect(await h.snoozes(phone)).toEqual({});
+  });
+  test('invalid snoozes, unreadable conversations and a lost authority cannot write', async () => {
+    const h = setup();
+    h.enable();
+    const until = Date.now() + 60_000;
+    expect((await h.snooze(Date.now() - 1, 0)).status).toBe(400);
+    expect((await h.snooze(Date.now() + 31 * 86_400_000, 0)).status).toBe(400);
+    expect((await h.snooze(until, -1)).status).toBe(400);
+    expect((await h.snooze(until, 0, 'service:automation')).status).toBe(403);
+    expect((await h.snooze(until, 0, undefined, 'unreadable')).status).toBe(
+      404,
+    );
+    h.canRead.mockImplementationOnce(async () => {
+      h.expire();
+      return true;
+    });
+    expect((await h.snooze(until, 0)).status).toBe(403);
+    expect(h.store.readSnoozes('personal:owner')).toEqual({});
   });
   test('settlement survives restart, syncs owner devices, stays personal and can be reopened', async () => {
     const h = setup();

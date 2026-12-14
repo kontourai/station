@@ -198,7 +198,11 @@
 
     "package.json#/dependencies/@opentelemetry~1instrumentation-http",
 
-    "package.json#/dependencies/@opentelemetry~1instrumentation-aws-sdk"
+    "package.json#/dependencies/@opentelemetry~1instrumentation-aws-sdk",
+
+    "src-ui/src/components/usage-stats/UsageViews.tsx",
+
+    "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx"
   ],
 
   "checks": [

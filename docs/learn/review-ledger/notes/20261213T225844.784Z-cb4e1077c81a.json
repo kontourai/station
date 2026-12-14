@@ -1,0 +1,13 @@
+{
+  "revision": "199665fb1afc762baa4aa6ac4cd6337a433edc8b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed call ownership and settlement in the inline browser guide and module map. The turn still groups calls within one browser session. Tests confirm that matching open calls and results count once in both arrival orders and distinct results remain visible.","inputs":["src-ui/src/components/chat/BrowserTurnActivity.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed call ownership and settlement in the inline browser guide and module map. The turn still groups calls within one browser session. Tests confirm that matching open calls and results count once in both arrival orders and distinct results remain visible.","inputs":["src-ui/src/components/chat/BrowserTurnActivity.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked how browser activity matches a result to a tool call against the stream producer. The shared comparison uses the call id, event id and state. Authority and the requirement for an explicit browser session still apply. The mounted transcript tests passed.","inputs":["src-ui/src/components/chat/browser-activity-calls.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked how browser activity matches a result to a tool call against the stream producer. The shared comparison uses the call id, event id and state. Authority and the requirement for an explicit browser session still apply. The mounted transcript tests passed.","inputs":["src-ui/src/components/chat/browser-activity-calls.ts"]}
+  ]
+}

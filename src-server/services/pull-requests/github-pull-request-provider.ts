@@ -31,7 +31,7 @@ type PullRequestProviderRequestContext =
 
 /**
  * gh runs in a fresh empty directory, never the checkout (#2363): every
- * call names `--repo`, and `pr create` names `--head`, so gh has nothing to
+ * repository read names its target, and `pr create` names `--head`, so gh has nothing to
  * read from a Project folder, whose config a member can write.
  */
 const defaultGitHubTransport = (
@@ -837,6 +837,36 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
       '--json',
       GITHUB_PULL_REQUEST_DETAIL_FIELDS,
     ]);
+  }
+  /** Use the host's bounded, signed-in transport. The published observer
+   * validates the base repository, canonical URL, number and merge facts. */
+  async observeMergeByIdentity(
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ): ReturnType<NonNullable<IPullRequestProvider['observeMergeByIdentity']>> {
+    const { observeChange, supportsChangeObservation } = await import(
+      '@kontourai/flow-agents'
+    );
+    const target = {
+      provider: this.id,
+      host: context.host,
+      repository: context.repository,
+      ref,
+    };
+    if (!supportsChangeObservation(target)) return { state: 'unsupported' };
+    const result = await observeChange(target, async ({ path }) => {
+      const { stdout } = await this.gh(
+        ['api', '--hostname', 'github.com', '--method', 'GET', path],
+        context,
+      );
+      return JSON.parse(stdout);
+    });
+    if (result.state !== 'merged') return { state: result.state };
+    // GitHub's provider-native id in Station is the observed PR number.
+    return {
+      state: 'merged',
+      identity: { ...result.identity, nativeId: result.identity.ref },
+    };
   }
   getPullRequestByIdentity(
     c: PullRequestRepositoryIdentityContext,

@@ -106,8 +106,9 @@ Run every check with `npm run hygiene:report`, or one with its own script.
 What counts as text: comments in code (strings are skipped) and Markdown
 prose. Fenced code blocks and inline code spans are skipped, so a documented
 example of a pattern is not reported as an instance of it. Release records
-(`CHANGELOG.md` and `docs/reference/deploy-ledger.md`) quote titles as they
-were written and are not scanned for issue references or labels. Dated
+(`CHANGELOG.md`, `docs/reference/deploy-ledger.md`, and
+`docs/user/whats-new.md`) quote titles as they were written and are not
+scanned for issue references or labels. Dated
 records under `docs/reviews/`, `docs/strategy/`, `docs/adr/` and
 `.changeset/` keep their original labels.
 

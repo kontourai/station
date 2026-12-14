@@ -26,7 +26,10 @@ import {
   AutopilotGrantSettings,
   useAutopilotStatus,
 } from './AutopilotGrantSettings';
-import { DelegationGrantSettings } from './DelegationGrantSettings';
+import {
+  DelegationGrantSettings,
+  useDelegationStatus,
+} from './DelegationGrantSettings';
 import {
   type PermissionException,
   PermissionExceptions,
@@ -42,7 +45,7 @@ const MODE_SOURCES = [
     'engines with approvals',
     'The selected agent’s default on supported engines.',
   ],
-  ['Project', 'new chats only', 'The project’s default for new chats.'],
+  ['Project', 'new chats only', 'The Project’s default for new chats.'],
   [
     'Your defaults',
     'per engine, then all',
@@ -75,7 +78,8 @@ export function PermissionsSettings({
   const account = useAccountPreferences();
   const { ceiling } = useManagedApprovalCeiling();
   const { devices } = useDevicesWithAccess();
-  const autopilot = useAutopilotStatus();
+  const autopilot = useAutopilotStatus(!readOnly);
+  const delegation = useDelegationStatus(!readOnly);
   const preview = useSurfaceVisibilityFlags().has('permissions-preview');
   const stationDefault =
     savedConfig.defaultApprovalMode ?? 'connection-default';
@@ -89,7 +93,7 @@ export function PermissionsSettings({
         level: 'Engine',
         name: engineDisplayLabel(id) ?? id,
         mode: approvalModeLabel(mode),
-        editor: 'Your defaults',
+        editor: 'Account preferences',
         to: `/settings?view=account-preferences&highlight=personal-${id}-approval`,
       });
   }
@@ -132,15 +136,14 @@ export function PermissionsSettings({
     },
     {
       name: 'Exceptions',
-      value: exceptions.length,
+      value:
+        agentQuery.isError || account.status === 'error'
+          ? 'Partial'
+          : agentQuery.isPending || account.status === 'loading'
+            ? 'Loading'
+            : exceptions.length,
       to: '#permission-exceptions',
     },
-    {
-      name: 'Approval guardian',
-      value: savedConfig.approvalGuardian?.enabled ? 'On' : 'Off',
-      to: '#approval-guardian',
-    },
-    { name: 'Autopilot', value: autopilot, to: '#permissions-safety' },
     {
       name: 'Devices with access',
       value: devices?.length ?? 'Unavailable',
@@ -165,18 +168,13 @@ export function PermissionsSettings({
     <PageSection
       id="section-permissions"
       title="Permissions and safety"
-      description={
-        <>
-          What agents on {stationName} may do without asking. For: All projects.
-        </>
-      }
+      description={`What agents can do without asking across all projects on ${stationName}.`}
     >
-      <p>Each Station keeps its own.</p>
       <PageSection
         className="permissions-settings__summary"
         headingAs="h3"
         title="How it is set up now"
-        description="Read only. Click any item to jump to its setting"
+        description="Select a summary item to open its setting."
         region
       >
         <dl className="permissions-settings__facts" aria-label="At a glance">
@@ -198,12 +196,48 @@ export function PermissionsSettings({
                     {name}
                   </Button>
                 ) : (
-                  <InlineLink to={to}>{name}</InlineLink>
+                  <InlineLink
+                    className="permissions-settings__fact-action"
+                    to={to}
+                  >
+                    {name}
+                  </InlineLink>
                 )}
               </dt>
               <dd>{value}</dd>
             </div>
           ))}
+        </dl>
+        <dl className="permissions-settings__safety" aria-label="Safety status">
+          <div>
+            <dt>
+              Approval guardian{' '}
+              <InfoTip label="Saved approval guardian">
+                Checks supported approval requests using the Station’s saved
+                guardian setting.
+              </InfoTip>
+            </dt>
+            <dd>{savedConfig.approvalGuardian?.enabled ? 'On' : 'Off'}</dd>
+          </div>
+          <div>
+            <dt>
+              Autopilot{' '}
+              <InfoTip label="Autopilot">
+                Grants full access for a set time, within managed limits.
+              </InfoTip>
+            </dt>
+            <dd>{autopilot}</dd>
+          </div>
+          <div>
+            <dt>
+              Delegation{' '}
+              <InfoTip label="Delegation">
+                Grants specify what delegated work can do and when that access
+                ends.
+              </InfoTip>
+            </dt>
+            <dd>{delegation}</dd>
+          </div>
         </dl>
         <h4>
           Where a chat's mode comes from{' '}
@@ -213,10 +247,8 @@ export function PermissionsSettings({
         </h4>
         <p id="permissions-managed-limit" tabIndex={-1}>
           <strong>Managed limit:</strong>{' '}
-          {ceiling ? approvalModeLabel(ceiling) : 'none set.'}{' '}
-          <InfoTip label="Managed limit">
-            An organisation policy can cap every level below.
-          </InfoTip>
+          {ceiling ? approvalModeLabel(ceiling) : 'None'}. An organization
+          policy can cap every level below.
         </p>
         <ol className="permissions-settings__sources">
           {MODE_SOURCES.map(([level, hint, explanation]) => (
@@ -247,7 +279,11 @@ export function PermissionsSettings({
       <PageSection
         headingAs="h3"
         title="Change settings"
-        description={`What you set here applies to ${stationName}`}
+        description={
+          readOnly
+            ? `Station settings on ${stationName} are read only.`
+            : `Station defaults apply to ${stationName}.`
+        }
         region
       >
         <h4>
@@ -320,8 +356,8 @@ export function PermissionsSettings({
           title="Guard rails and safety"
         >
           <p>
-            <strong>Session grants.</strong> These come from an approval and end
-            with the chat session.
+            <strong>Session grants.</strong> Granted in an approval and expire
+            when the chat session ends.
           </p>
           <StationConfigSection
             {...settingProps}
