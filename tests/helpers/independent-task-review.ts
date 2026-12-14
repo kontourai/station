@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -128,7 +128,7 @@ export async function exerciseReview(
       exchange.push(request, grant);
       return grant;
     };
-    const cwd = join(fixture.root, 'review-only');
+    const cwd = join(realpathSync(fixture.root), 'review-only');
     mkdirSync(cwd);
     const selection = { agent: fixture.museAgentSlug, cwd, funding } as const;
     const baseline = (await fixture.museExecLaunches()).length;
