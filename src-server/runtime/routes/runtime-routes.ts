@@ -9638,8 +9638,14 @@ export function configureRuntimeRoutes(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
         delegationResults,
-        watchPullRequest: (source, projectId, ref, owner) =>
-          pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
+        watchPullRequest: (source, projectId, ref, owner, options) =>
+          pullRequestFeedback?.subscribeStatus(
+            source,
+            projectId,
+            ref,
+            owner,
+            options,
+          ),
         waiter: sessionTurnWaiter,
         orchestrationService: context.orchestrationService,
         eventStore: context.orchestrationEventStore,
@@ -13095,6 +13101,11 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
+  const pullRequestWorkspaceEnabled = () =>
+    context.featurePreviews.pullRequestWorkspace.select({
+      enabled: () => true,
+      disabled: () => false,
+    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -13145,6 +13156,22 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
+        workspaceEnabled: pullRequestWorkspaceEnabled,
+        linkOpened: async (request, thread, identity, actor) => {
+          const conversationId = conversationIdForResolution(thread) ?? thread;
+          await conversationPullRequestLinks.link(
+            conversationId,
+            identity,
+            actor,
+            () =>
+              isRequestPrincipalCurrent(request) &&
+              ownerIdentityForRequest(request) === actor &&
+              pullRequestWorkspaceEnabled() &&
+              (conversationIdForResolution(thread) ?? thread) ===
+                conversationId &&
+              canReadConversation(request, conversationId),
+          );
+        },
         guideWriterIdentityForRequest: (routeContext) => {
           const authority = stationControlRequestAuthority(
             routeContext.req.raw,

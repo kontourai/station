@@ -23,12 +23,13 @@ import type {
   PullRequestReviewThread,
 } from '@kontourai/station-contracts/pull-request-feedback';
 
-export const GITHUB_FEEDBACK_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+const HEAD_QUERY = `query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number
       title
+      author { login }
       updatedAt
       mergedAt
       closedAt
@@ -47,12 +48,14 @@ export const GITHUB_FEEDBACK_QUERY = `query($owner: String!, $name: String!, $nu
       mergeable
       reviewDecision
       commits(last: 1) {
+        totalCount
         nodes {
           commit {
             oid
             statusCheckRollup {
               state
-              contexts(first: 100) {
+              contexts(first: 100, after: $cursor) {
+                pageInfo { hasNextPage endCursor }
                 totalCount
                 nodes {
                   __typename
@@ -63,7 +66,7 @@ export const GITHUB_FEEDBACK_QUERY = `query($owner: String!, $name: String!, $nu
                     detailsUrl
                     title
                     isRequired(pullRequestNumber: $number)
-                    checkSuite { workflowRun { workflow { name } } }
+                    checkSuite { workflowRun { databaseId workflow { name } } }
                   }
                   ... on StatusContext {
                     context
@@ -78,7 +81,8 @@ export const GITHUB_FEEDBACK_QUERY = `query($owner: String!, $name: String!, $nu
           }
         }
       }
-      reviewThreads(first: 50) {
+`;
+const DISCUSSION_FIELDS = `      reviewThreads(first: 50) {
         totalCount
         nodes {
           id
@@ -99,6 +103,9 @@ export const GITHUB_FEEDBACK_QUERY = `query($owner: String!, $name: String!, $nu
     }
   }
 }`;
+
+export const GITHUB_FEEDBACK_QUERY = HEAD_QUERY + DISCUSSION_FIELDS;
+const CHECKS_QUERY = `${HEAD_QUERY} } } }`;
 
 const GITHUB_FEEDBACK_LANDING_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -176,16 +183,23 @@ function normalizeCheck(node: any): PullRequestFeedbackCheck | undefined {
     const job = text(node.name);
     if (!job) return undefined;
     const workflow = text(node.checkSuite?.workflowRun?.workflow?.name);
+    const run = node.checkSuite?.workflowRun?.databaseId;
+    const actionsRunId =
+      typeof run === 'string' && /^[1-9]\d{0,19}$/.test(run) ? run : id(run);
     // The title only: the query leaves out summaries, which can run to
     // 64 KB each, times a hundred checks.
     const excerpt = capped(text(node.title)?.trim(), EXCERPT_CHARS);
     return {
+      ...(actionsRunId ? { actionsRunId } : {}),
       name: capped(
         workflow && !workflow.includes('/') ? `${workflow} / ${job}` : job,
         NAME_CHARS,
       ),
       conclusion: text(node.conclusion)?.toUpperCase() ?? null,
       completed: node.status === 'COMPLETED',
+      ...(node.status === 'WAITING' || node.conclusion === 'ACTION_REQUIRED'
+        ? { approvalRequired: true }
+        : {}),
       required: node.isRequired === true,
       ...(text(node.detailsUrl) ? { url: node.detailsUrl } : {}),
       ...(excerpt ? { excerpt } : {}),
@@ -357,13 +371,19 @@ export function normalizeGitHubFeedbackObservation(
     typeof pr.baseRefName !== 'string'
   )
     throw new Error('GitHub returned an incomplete pull request.');
-  const rollup = pr.commits?.nodes?.[0]?.commit?.statusCheckRollup;
+  const commit = pr.commits?.nodes?.[0]?.commit;
+  if (commit?.oid && commit.oid !== pr.headRefOid)
+    throw new Error('Checks belong to an earlier commit.');
+  const rollup = commit?.statusCheckRollup;
   const contextNodes: unknown[] = Array.isArray(rollup?.contexts?.nodes)
     ? rollup.contexts.nodes
     : [];
   const threadNodes: unknown[] = Array.isArray(pr.reviewThreads?.nodes)
     ? pr.reviewThreads.nodes
     : [];
+  const checks = contextNodes
+    .map(normalizeCheck)
+    .filter((check): check is PullRequestFeedbackCheck => !!check);
   const threads = threadNodes
     .map(normalizeThread)
     .filter((thread): thread is PullRequestReviewThread => !!thread);
@@ -421,15 +441,20 @@ export function normalizeGitHubFeedbackObservation(
     baseSha: pr.baseRefOid,
     headRefName: pr.headRefName,
     baseRefName: pr.baseRefName,
+    ...(login(pr.author) ? { authorLogin: login(pr.author) } : {}),
+    ...(Number.isSafeInteger(pr.commits?.totalCount)
+      ? { commitCount: pr.commits.totalCount }
+      : {}),
     ...(headOwner ? { headOwner } : {}),
     mergeable,
     ...(text(pr.reviewDecision) ? { reviewDecision: pr.reviewDecision } : {}),
-    checks: contextNodes
-      .map(normalizeCheck)
-      .filter((check): check is PullRequestFeedbackCheck => !!check),
+    checks,
     checksTruncated:
-      typeof rollup?.contexts?.totalCount === 'number' &&
-      rollup.contexts.totalCount > contextNodes.length,
+      !commit?.oid ||
+      (rollup != null && !Array.isArray(rollup.contexts?.nodes)) ||
+      checks.length !== contextNodes.length ||
+      (typeof rollup?.contexts?.totalCount === 'number' &&
+        rollup.contexts.totalCount > contextNodes.length),
     threads,
     threadsTotal:
       typeof pr.reviewThreads?.totalCount === 'number'
@@ -482,15 +507,63 @@ export function classifyGitHubFeedbackFailure(error: unknown): {
   return { cause: 'error', reason: 'The GitHub read failed.' };
 }
 
+// Follow only the check connection. A push or a changed rollup size during
+// paging invalidates the batch, including any green first page.
+async function readCheckPages(
+  gh: (args: string[]) => Promise<{ stdout: string }>,
+  identity: PullRequestLinkIdentity,
+  first: string,
+) {
+  const parsed = JSON.parse(first);
+  const pr = parsed?.data?.repository?.pullRequest;
+  const contexts = pr?.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts;
+  if (!Array.isArray(contexts?.nodes)) return parsed;
+  let info = contexts.pageInfo;
+  const cursors = new Set<string>();
+  while (
+    info?.hasNextPage &&
+    contexts.nodes.length < 1000 &&
+    cursors.size < 9
+  ) {
+    const cursor = info.endCursor;
+    if (typeof cursor !== 'string' || !cursor || cursors.has(cursor))
+      throw Error('Invalid check page.');
+    cursors.add(cursor);
+    const response = await gh([
+      ...githubFeedbackArgs(identity, CHECKS_QUERY),
+      '-f',
+      `cursor=${cursor}`,
+    ]);
+    const next = JSON.parse(response.stdout)?.data?.repository?.pullRequest;
+    const commit = next?.commits?.nodes?.[0]?.commit;
+    const page = commit?.statusCheckRollup?.contexts;
+    if (
+      next?.headRefOid !== pr.headRefOid ||
+      commit?.oid !== pr.headRefOid ||
+      page?.totalCount !== contexts.totalCount ||
+      !Array.isArray(page?.nodes) ||
+      !page.nodes.length
+    )
+      throw Error('Check rollup changed during paging.');
+    contexts.nodes.push(...page.nodes);
+    info = page.pageInfo;
+  }
+  return parsed;
+}
+
 /** Run the read through `gh` and normalize it. Never throws. */
 export async function readGitHubFeedbackObservation(
   gh: (args: string[]) => Promise<{ stdout: string }>,
   identity: PullRequestLinkIdentity,
   now: () => Date = () => new Date(),
+  fields: 'feedback' | 'checks' = 'feedback',
 ): Promise<PullRequestFeedbackObservationResult> {
   let args: string[];
   try {
-    args = githubFeedbackArgs(identity);
+    args = githubFeedbackArgs(
+      identity,
+      fields === 'checks' ? CHECKS_QUERY : GITHUB_FEEDBACK_QUERY,
+    );
   } catch (error) {
     return {
       state: 'unavailable',
@@ -506,7 +579,7 @@ export async function readGitHubFeedbackObservation(
   }
   try {
     const observation = normalizeGitHubFeedbackObservation(
-      JSON.parse(stdout),
+      await readCheckPages(gh, identity, stdout),
       identity,
       now().toISOString(),
     );
@@ -539,7 +612,9 @@ export async function readGitHubFeedbackObservation(
       }
     }
     return { state: 'observed', observation };
-  } catch {
+  } catch (error) {
+    const problem = classifyGitHubFeedbackFailure(error);
+    if (problem.cause !== 'error') return { state: 'unavailable', ...problem };
     return {
       state: 'unavailable',
       cause: 'error',

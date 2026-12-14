@@ -22,7 +22,11 @@ import {
   pullRequestFeedbackSends,
 } from '@kontourai/station-contracts/pull-request-feedback';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
-import type { ProjectPullRequestWatchSettings } from '@kontourai/station-contracts/pull-request-watch';
+import {
+  type ProjectPullRequestWatchSettings,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+} from '@kontourai/station-contracts/pull-request-watch';
 import type { IndependentReviewRequest } from '@kontourai/station-contracts/review-evidence';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { isSessionLifecycleStateStopped } from '@kontourai/station-contracts/session-lifecycle';
@@ -162,7 +166,7 @@ export interface PullRequestFeedbackRuntimeDeps {
   hosted: boolean;
   coordination?: Pick<
     DelegationResultDelivery,
-    'watchPullRequest' | 'watchedPullRequests' | 'observePullRequest'
+    'startPullRequestWatch' | 'watchedPullRequests' | 'observePullRequest'
   >;
   featurePreviews: FeaturePreviewRegistry;
   eventStore: EventStore | undefined;
@@ -259,7 +263,8 @@ export interface PullRequestFeedbackRuntime {
       Parameters<DelegationResultDelivery['watchPullRequest']>[0],
       'taskId' | 'childConversationId'
     >,
-  ): { id: string; status: 'armed' | 'already-armed' | 'capacity' } | undefined;
+    options?: PullRequestWaitOptions,
+  ): Promise<PullRequestWaitResult | undefined>;
   mayReadStatusWatch(sourceConversationId: string, prKey: string): boolean;
   linkedSnapshotsEnabled(): boolean;
   /**
@@ -1003,7 +1008,13 @@ export function composePullRequestFeedbackRuntime(
       linkedNow(sourceConversationId).some(
         (link) => pullRequestFeedbackKey(link) === prKey,
       ),
-    subscribeStatus(sourceConversationId, projectId, ref, owner) {
+    async subscribeStatus(
+      sourceConversationId,
+      projectId,
+      ref,
+      owner,
+      options,
+    ) {
       if (!enabled() || !deps.coordination) return undefined;
       const matching = new Map(
         linkedNow(sourceConversationId)
@@ -1014,9 +1025,20 @@ export function composePullRequestFeedbackRuntime(
       const entry = matching.entries().next().value;
       if (!entry) return undefined;
       const [prKey, { host, provider, repository }] = entry;
+      if (
+        !deps
+          .providers()
+          .some(
+            (candidate) =>
+              candidate.id === provider &&
+              candidate.canServeHost(host) &&
+              candidate.getFeedbackObservation,
+          )
+      )
+        return undefined;
       holder.forWrite();
       const id = `pr-watch:${JSON.stringify([owner.parentConversationId, prKey])}`;
-      const status = deps.coordination.watchPullRequest(
+      return deps.coordination.startPullRequestWatch(
         {
           ...owner,
           childConversationId: id,
@@ -1024,9 +1046,9 @@ export function composePullRequestFeedbackRuntime(
         },
         prKey,
         { host, provider, repository, ref },
-        { sourceConversationId, projectId },
+        { sourceConversationId, projectId, ...options },
+        () => poller.baseline({ host, provider, repository, ref }),
       );
-      return { id, status };
     },
     routeArgs: [
       ownership,
