@@ -284,7 +284,7 @@ function AgentPanel({
     taskCreatedAt: shared.task.createdAt,
   };
   const [draft, setDraft] = useState('');
-  const [model, setModel] = useState<string>();
+  const [closedThreads, setClosedThreads] = useState<readonly string[]>([]);
   const editor = useAnswerReviewDraft();
   const root = useRef<HTMLElement>(null);
   const [selection, setSelection] = useState<string>();
@@ -309,12 +309,11 @@ function AgentPanel({
       ]),
       agentId: agent.agentId,
       modelId,
+      expectedDefinitionFingerprint: agent.definitionFingerprint,
     })),
   );
-  const selectedModel =
-    model === undefined
-      ? models[0]
-      : models.find((option) => option.key === model);
+  const [model, setModel] = useState(() => models[0]?.key);
+  const selectedModel = models.find((option) => option.key === model);
   const brief = offer.context!;
   const publications = useQuery({
     ...localQuery,
@@ -347,6 +346,8 @@ function AgentPanel({
     ({ reference }) => keyOf(reference) === selection,
   );
   const selected = source?.reference;
+  const threadClosed =
+    !!selected && closedThreads.includes(selected.conversationId);
   const versions = answers.filter(
     ({ reference }) =>
       reference.conversationId === selected?.conversationId &&
@@ -371,6 +372,7 @@ function AgentPanel({
   const refining =
     refine &&
     refine === selection &&
+    !threadClosed &&
     selected &&
     answer.isSuccess &&
     originalModel &&
@@ -436,7 +438,10 @@ function AgentPanel({
         // A local preflight failure cannot resolve a previous lost reply.
         if (
           action === 'send' &&
-          (response.reason === 'context' || response.reason === 'capacity')
+          (response.reason === 'context' ||
+            response.reason === 'capacity' ||
+            response.reason === 'thread' ||
+            response.reason === 'definition')
         ) {
           if (pending?.intent.operationId === intent.operationId) {
             const [answer] = intent.context.results;
@@ -456,11 +461,18 @@ function AgentPanel({
             }
           }
           setPending(undefined);
-          setNotice(
-            response.reason === 'context'
-              ? 'Review the latest Brief and answers before sending again.'
-              : 'Request limit reached. Try a shorter question or ask the host.',
-          );
+          if (response.reason === 'thread' && intent.target.kind === 'thread') {
+            const { conversationId } = intent.target.thread;
+            setClosedThreads((previous) => [...previous, conversationId]);
+          } else if (response.reason === 'definition') {
+            setModel('');
+          } else {
+            setNotice(
+              response.reason === 'context'
+                ? 'Review the latest Brief and answers before sending again.'
+                : 'Request limit reached. Try a shorter question or ask the host.',
+            );
+          }
           recheck();
           return false;
         }
@@ -500,7 +512,9 @@ function AgentPanel({
       !chosen ||
       !prompt ||
       locked ||
-      (request ? !answerRef || !answer.isSuccess : refine && !refining)
+      (request
+        ? !answerRef || !answer.isSuccess || threadClosed
+        : refine && !refining)
     )
       return false;
     const intent: SharedAgentRequest = {
@@ -510,6 +524,7 @@ function AgentPanel({
       taskCreatedAt: task.taskCreatedAt,
       agentId: chosen.agentId,
       modelId: chosen.modelId,
+      expectedDefinitionFingerprint: chosen.expectedDefinitionFingerprint,
       prompt,
       ...(request ? { review: request.review } : {}),
       context: {
@@ -539,7 +554,7 @@ function AgentPanel({
       <section className="guest-agent" hidden={!open} aria-label="Task agent">
         <div className="guest-agent__row">
           <StatusChip>Text only · This Station</StatusChip>
-          {models.length === 1 ? (
+          {models.length === 1 && selectedModel ? (
             <span>
               {models[0].agentId} · {models[0].modelId}
             </span>
@@ -548,7 +563,10 @@ function AgentPanel({
               aria-label="Agent and model"
               disabled={locked || !!refine}
               value={selectedModel?.key ?? ''}
-              onChange={(event) => setModel(event.target.value)}
+              onChange={(event) => {
+                setModel(event.target.value);
+                setNotice('');
+              }}
             >
               {!selectedModel && (
                 <option value="">Choose an agent and model</option>
@@ -616,6 +634,7 @@ function AgentPanel({
                     ...originalModel,
                     brief,
                     locked,
+                    threadClosed,
                     send,
                     recovery:
                       returnedFeedback && returnedFeedback.answer === selection
@@ -639,7 +658,9 @@ function AgentPanel({
                     : { number: index + 1, open: () => selectAnswer(key) };
                 }}
               >
-                {originalModel ? (
+                {threadClosed ? (
+                  <p role="status">This answer can no longer be refined.</p>
+                ) : originalModel ? (
                   <Button
                     variant="ghost"
                     tone="link"
@@ -666,7 +687,11 @@ function AgentPanel({
           ))}
         {refine && !refining && (
           <div className="guest-agent__row guest-agent__actions">
-            <p role="status">Return to the attached answer or detach it.</p>
+            <p role="status">
+              {threadClosed && refine === selection
+                ? 'Detach to ask a new question.'
+                : 'Return to the attached answer or detach it.'}
+            </p>
             <Button onClick={() => setRefine(undefined)}>Detach</Button>
           </div>
         )}

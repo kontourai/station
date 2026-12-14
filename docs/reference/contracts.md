@@ -3431,9 +3431,12 @@ release availability.
 
 `task-room-work` also declares separately negotiated shared work, context, and
 result versions. Shared requests bind an expected actor, Task incarnation,
-operation, Agent, exact model, brief revision and digest, selected published
-results, prompt, and new or existing thread. The expected actor is an equality
-precondition; it is not authority. Result content digests cover the published
+operation, Agent, exact model, Brief revision and digest, selected published
+results, prompt, and new or existing thread. Available hosts advertise
+`definitionBinding: required`. A new request must include the selected Agent’s
+`expectedDefinitionFingerprint` (`sha256:` and 64 lowercase hex digits).
+Earlier v1 records without that field retain their original digest for
+recovery. The expected actor and fingerprint are equality preconditions. Result content digests cover the published
 UTF-8 Markdown, including any published truncation notice. A reference does not
 grant the private full answer. Unknown request fields are rejected. The closed
 `SharedWithdrawalCommand` carries the work version, expected actor, Project and

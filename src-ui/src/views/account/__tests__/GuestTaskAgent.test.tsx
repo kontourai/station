@@ -112,6 +112,7 @@ function mount({
   review,
   revision = false,
   refuseRetry = false,
+  refusal = 'context',
 }: {
   role?: string;
   granted?: boolean;
@@ -123,6 +124,7 @@ function mount({
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
   refuseRetry?: boolean;
+  refusal?: 'context' | 'thread' | 'definition';
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -132,6 +134,7 @@ function mount({
   let session = principalId;
   let accepted: SharedWorkRecord | undefined;
   let currentBrief = brief;
+  let definitionFingerprint = `sha256:${'a'.repeat(64)}`;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -184,10 +187,11 @@ function mount({
             resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
             mode: 'model-only',
             nextTurn: 'durable',
+            definitionBinding: 'required',
             agents: [
               {
                 agentId,
-                definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+                definitionFingerprint,
                 modelIds: availableModels,
               },
             ],
@@ -247,11 +251,12 @@ function mount({
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
         if (refuseRetry && commands.length === (loseAck ? 2 : 1)) {
-          if (command.review) currentBrief = makeBrief('v2', 'Friday at 12');
+          if (command.review && refusal === 'context')
+            currentBrief = makeBrief('v2', 'Friday at 12');
           return ok({
             version: TASK_ROOM_SHARED_WORK_VERSION,
             kind: 'not-sent',
-            reason: 'context',
+            reason: refusal,
             ...task,
             expectedActorId: principalId,
             operationId: command.operationId,
@@ -325,6 +330,9 @@ function mount({
     auth,
     violations,
     client,
+    editAgent: () => {
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
+    },
     reopen: () => {
       rendered.rerender(<div />);
       rendered.rerender(view(principalId));
@@ -403,6 +411,66 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
 });
+
+test('an Agent edit while composing requires a new choice before dispatch, even for the only model', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Keep my draft' } });
+  result.editAgent();
+  fireEvent.click(await button('Send to agent'));
+  const picker = await screen.findByRole('combobox', {
+    name: 'Agent and model',
+  });
+  expect(picker).toHaveProperty('value', '');
+  expect(field()).toHaveProperty('value', 'Keep my draft');
+  expect(await button('Send to agent')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+  const option = screen.getByRole<HTMLOptionElement>('option', {
+    name: 'editor · local-model',
+  });
+  fireEvent.change(picker, { target: { value: option.value } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      prompt: 'Keep my draft',
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+    },
+  ]);
+});
+
+test.each([false, true])(
+  'an incompatible answer keeps its draft until explicit detachment (lost reply %s)',
+  async (loseAck) => {
+    const result = mount({ loseAck, refuseRetry: true, refusal: 'thread' });
+    fireEvent.click(await button('Ask agent'));
+    fireEvent.click(await button('Answer 1 · Teammate'));
+    fireEvent.click(await button('Refine'));
+    fireEvent.change(field(), { target: { value: 'Keep this' } });
+    fireEvent.click(await button('Send to agent'));
+    if (loseAck) fireEvent.click(await button('Retry'));
+    const detach = await button('Detach');
+    expect(field()).toHaveProperty('value', 'Keep this');
+    expect(await button('Send to agent')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(detach);
+    expect(
+      screen.getByRole('region', { name: 'Published answer' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
+    expect(result.commands).toHaveLength(loseAck ? 2 : 1);
+    fireEvent.click(await button('Send to agent'));
+    await button('Withdraw');
+    expect(result.commands.at(-1)).toMatchObject({
+      prompt: 'Keep this',
+      target: { kind: 'new-thread' },
+      context: { results: [] },
+    });
+    expect(result.commands.at(-1)?.operationId).not.toBe(
+      result.commands[0]?.operationId,
+    );
+  },
+);
 
 test('a refinement follows the original model even when another model is first', async () => {
   const result = mount({ availableModels: ['another', modelId] });
@@ -941,6 +1009,51 @@ test.each([false, true])(
     expect(field()).toHaveProperty('value', 'Unrelated question');
   },
 );
+
+test('an incompatible thread keeps the review instructions separate from the question', async () => {
+  const result = mount({
+    refuseRetry: true,
+    refusal: 'thread',
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Separate question' } });
+  await chooseReply();
+  fireEvent.click(await button('Send feedback'));
+  const dialog = screen.getByRole('dialog');
+  await within(dialog).findByText('This answer can no longer be refined.');
+  expect(
+    within(dialog).getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  expect(
+    within(dialog).queryByRole('button', { name: 'Send feedback' }),
+  ).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(field()).toHaveProperty('value', 'Separate question');
+});
+
+test('an Agent edit invalidates the feedback preview without losing selected comments or instructions', async () => {
+  const result = mount({
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  await chooseReply();
+  result.editAgent();
+  fireEvent.click(await button('Send feedback'));
+  fireEvent.click(await button('Preview'));
+  expect(result.commands).toEqual([]);
+  expect(
+    screen.getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  fireEvent.click(await button('Send feedback'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    },
+  ]);
+});
 
 test('preview names the selected revision and omits the original answer', async () => {
   const result = mount({

@@ -28,7 +28,7 @@ the same publication ID on every call.
 | Step | What Station checks or records |
 | --- | --- |
 | Open | A direct local account session, its approved participating browser, current Project membership with execute permission, the published Task and its creation time. Native continuation grants and personal credentials cannot stand in for that session. |
-| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The selection binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
+| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The guest keeps the selected definition fingerprint. Acceptance binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
 | Ask | The requester, operation ID, exact Brief and selected answer references. A new thread gets opaque IDs that cannot open a personal Run. Only the original account session and Device can look up or withdraw their request. |
 | Refine | The next person opens the published answer under their own authority. The [request service](../../src-server/services/projects/task-room-shared-service.ts) checks the thread and reads the exact publication. Earlier private prompts stay out of shared history. |
 | Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
@@ -111,7 +111,9 @@ The first reservation promotes the same file to `station.task-room-work-store/v5
 It preserves personal records and holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
-checks the submitted request digest, binds the Task and thread, and saves the
+looks up the submitted request digest first. For new work it compares the
+selected definition fingerprint with the live Agent, checks that the thread
+still matches the original Agent and provider generations, and saves the
 selected Brief and ordered published answers. The private intent retains
 each selected comment's thread, ordinal and body under the input digest.
 Neither the inbox entry nor the request status record includes that list.

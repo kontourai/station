@@ -215,6 +215,7 @@ export function sharedTaskRequester(
         resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
         mode: 'model-only',
         nextTurn: 'durable',
+        definitionBinding: 'required',
         agents,
         context,
       };
@@ -369,7 +370,10 @@ export function sharedTaskRequester(
       // acknowledgement. It checks for earlier acceptance under the same lock.
       if (
         accepted.kind === 'refused' &&
-        (accepted.reason === 'context' || accepted.reason === 'capacity') &&
+        (accepted.reason === 'context' ||
+          accepted.reason === 'capacity' ||
+          accepted.reason === 'thread' ||
+          accepted.reason === 'definition') &&
         current()
       )
         return {

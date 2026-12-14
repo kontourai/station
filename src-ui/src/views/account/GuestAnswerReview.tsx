@@ -355,22 +355,23 @@ export function GuestAnswerReview({
                   <MessageGlyph /> Add comment
                 </Button>
               )}
-              {agent && threads.some((thread) => thread.state === 'open') && (
-                <Button
-                  variant="secondary"
-                  disabled={busy || agent.locked}
-                  onClick={() => setChoosing(true)}
-                >
-                  <SparkleGlyph /> Select feedback
-                </Button>
-              )}
+              {agent &&
+                !agent.threadClosed &&
+                threads.some((thread) => thread.state === 'open') && (
+                  <Button
+                    variant="secondary"
+                    disabled={busy || agent.locked}
+                    onClick={() => setChoosing(true)}
+                  >
+                    <SparkleGlyph /> Select feedback
+                  </Button>
+                )}
             </div>
           )}
         </section>
       )}
       {agent && open && (choosing || (agent.recovery && threads)) && (
         <GuestReviewSelection
-          key={agent.key}
           agent={agent}
           principalId={principalId}
           threads={threads ?? []}

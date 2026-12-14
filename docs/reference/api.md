@@ -2023,16 +2023,18 @@ also return 404. A failed response cannot establish a command's outcome.
 
 | Method | Path | Result or input |
 | --- | --- | --- |
-| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
-| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs with definition fingerprints, exact local model IDs, `definitionBinding: required` and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` with `expectedDefinitionFingerprint` copied from the selected Agent. Keep the exact request for reconciliation. |
 | GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
 | DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
 | GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
 
-A POST can return `not-sent` for a new request when the selected context
-no longer matches (`context`) or the request exceeds the journal limits
-(`capacity`). Check the actor, Project, Task, creation time, operation ID
+A POST can return `not-sent` for a new request when the reviewed Agent
+definition is missing or stale (`definition`), the original thread can no
+longer accept refinements (`thread`), the selected context changed (`context`)
+or the request exceeds the journal limits (`capacity`).
+Check the actor, Project, Task, creation time, operation ID
 and input digest before treating that reply as proof of non-acceptance.
 An exact retry of an accepted request uses its original snapshot even if
 the Brief has since changed.

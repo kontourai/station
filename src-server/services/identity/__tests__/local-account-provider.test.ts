@@ -29,6 +29,7 @@ import * as models from '../../../runtime/frameworks/framework-model-factory.js'
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
+import { agentDefinitionFingerprint } from '../../agents/agent-definition-fingerprint.js';
 import { AgentService } from '../../agents/agent-service.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../orchestration/event-store.js';
@@ -1327,6 +1328,10 @@ async function memberAgentFixture() {
         expectedActorId: guest.id,
         agentId,
         modelId,
+        expectedDefinitionFingerprint: agentDefinitionFingerprint(
+          spec,
+          agentId,
+        ),
         operationId,
         taskCreatedAt: task.taskCreatedAt,
         target: { kind: 'thread', thread: target },
@@ -1465,7 +1470,7 @@ test('a member can replay a shared reservation only with the original Device gra
 
   expect(await reserve('incompatible')).toEqual({
     kind: 'refused',
-    reason: 'conflict',
+    reason: 'thread',
   });
   const freshThread = (id: string) => ({
     ...task,
@@ -1481,6 +1486,10 @@ test('a member can replay a shared reservation only with the original Device gra
     ordinal: 3,
   });
   await loader.updateAgent(agentId, { prompt: 'Different instructions' });
+  expect(await reserve('stale-choice', thirdThread)).toEqual({
+    kind: 'refused',
+    reason: 'definition',
+  });
   await loader.saveAgent(agentId, spec);
   expect(await reserve('new-grant', secondThread)).toEqual({
     kind: 'unconfirmed',
@@ -2004,6 +2013,10 @@ test('the requester can reopen a lost acknowledgement and withdraw only the exac
     taskCreatedAt: f.task.taskCreatedAt,
     agentId: f.agentId,
     modelId: f.modelId,
+    expectedDefinitionFingerprint: agentDefinitionFingerprint(
+      f.spec,
+      f.agentId,
+    ),
     expectedActorId: f.guest.id,
     target: { kind: 'new-thread' },
     context: {
@@ -2218,6 +2231,10 @@ function initialRequest(f: AgentFixture) {
     operationId: 'same-key',
     agentId: f.agentId,
     modelId: f.modelId,
+    expectedDefinitionFingerprint: agentDefinitionFingerprint(
+      f.spec,
+      f.agentId,
+    ),
     expectedActorId: f.guest.id,
     target: { kind: 'new-thread' },
     context: {
@@ -2525,6 +2542,30 @@ test('two approved accounts refine a published answer without adopting the other
   expect(await pending).toBeUndefined();
   expect(b.list()).toBeUndefined();
   expect(await a.result(original)).toMatchObject({ markdown: 'Friday at 10.' });
+  await f.loader.updateAgent(f.agentId, { prompt: 'Ask about the venue.' });
+  const updated = await a.capabilities();
+  if (updated?.kind !== 'available')
+    throw Error('Expected a replacement Agent');
+  const expectedDefinitionFingerprint =
+    updated.agents[0]!.definitionFingerprint;
+  expect(expectedDefinitionFingerprint).not.toBe(
+    input.expectedDefinitionFingerprint,
+  );
+  const followUpAfterEdit = {
+    ...input,
+    expectedDefinitionFingerprint,
+    operationId: 'after-edit',
+    target: { kind: 'thread', thread: first.record.thread },
+    context: { ...input.context, results: [original] },
+  } as const;
+  expect(await a.submit(followUpAfterEdit)).toMatchObject({
+    kind: 'not-sent',
+    reason: 'thread',
+    operationId: 'after-edit',
+  });
+  expect(await a.result(original)).toMatchObject({ markdown: 'Friday at 10.' });
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(store.listOpen()).toEqual([]);
 });
 
 // Leave scheduling under test control so the first host can stop after

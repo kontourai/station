@@ -1416,6 +1416,7 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(offered).toMatchObject({
     kind: 'available',
     mode: 'model-only',
+    definitionBinding: 'required',
     agents: [{ agentId, modelIds: [modelId] }],
     context: { title: f.task.title },
   });
@@ -1429,6 +1430,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     agentId,
     modelId,
     expectedActorId: alice.principal.id,
+    expectedDefinitionFingerprint: offered.agents[0]!.definitionFingerprint,
     prompt: 'First private scheduling request',
     target: { kind: 'new-thread' },
     context: {
@@ -1461,7 +1463,13 @@ test('two paired contributors publish and refine an approved agent answer throug
   };
   // This prompt fits the wire limit but exceeds the compact journal limit.
   const oversized = { ...input, prompt: '\u0001'.repeat(12000) };
+  const { expectedDefinitionFingerprint: _choice, ...legacy } = input;
   for (const [reason, intent] of [
+    [
+      'definition',
+      { ...input, expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}` },
+    ],
+    ['definition', legacy],
     ['context', stale],
     ['capacity', oversized],
   ] as const)
@@ -1488,6 +1496,18 @@ test('two paired contributors publish and refine an approved agent answer throug
     replayed: false,
     record: { requesterId: alice.principal.id },
   });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({
+          ...input,
+          expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+        }),
+      )
+    ).status,
+  ).toBe(404);
   expect(await read(bob, requests)).toMatchObject({ records: [] });
   const published = async (
     reader: typeof alice,

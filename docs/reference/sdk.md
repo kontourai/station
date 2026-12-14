@@ -1248,9 +1248,11 @@ redirects and a separate request scope. Other callers must supply a matching
 `requestScope`. Neither path falls back to personal delegation.
 
 1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
-   cannot offer the requested Agent, model and context.
-2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
-   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   cannot offer the requested Agent, model and context. Older hosts without
+   `definitionBinding: required` appear unavailable.
+2. Copy the selected Agent’s `definitionFingerprint` into
+   `expectedDefinitionFingerprint`. Call `submitSharedTaskRoomAgentRequest`
+   with that selection, the Brief and answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
    or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
    operation, actor, Task, Project and input digest. It can only stop waiting work.
 3. Use `fetchSharedTaskRoomResults` to discover published references and
@@ -1277,8 +1279,9 @@ changes to discard stale reads.
 
 A matching acknowledgement binds the operation to the SHA-256 digest of
 its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
-Check the same operation before retrying. A closed, matching refusal under
-current authority can report `not-sent`. A refused withdrawal leaves the
+Check the same operation before retrying. A local `unavailable` result after
+an Agent edit prevents a new POST but cannot settle an earlier lost reply.
+A closed, matching refusal under current authority can report `not-sent`. A refused withdrawal leaves the
 original request outstanding. A durable `refused` record was accepted into
 the journal. Only a published result proves that an answer is available.
 

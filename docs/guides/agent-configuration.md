@@ -53,6 +53,11 @@ instructions. Keep secrets out of them.
    Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
 
+If the host edits the Agent while you type, choose the Agent and model
+again. If an older answer can no longer be refined, **Detach** keeps your
+draft and removes that answer. Send when you’re ready to ask a new question.
+Selected comments stay with their original answer.
+
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
 your connection ID and the exact model tag.
