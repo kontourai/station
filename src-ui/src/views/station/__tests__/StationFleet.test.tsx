@@ -26,6 +26,7 @@ import { consumePendingConnectionsModal } from '../../../lib/connectionModalEven
 import { StationNav } from '../StationNav';
 import { StationPage } from '../StationPage';
 
+const checkedAt = Date.now();
 const remoteVps = {
   environmentId: 'off',
   apiBase: 'http://127.0.0.1:17661',
@@ -304,7 +305,8 @@ beforeEach(() => {
           scope: 'orchestration:read',
           readiness: {
             status: state.offlinePeer,
-            checkedAt: state.offlinePeer === 'online' ? 5678 : 1234,
+            checkedAt:
+              state.offlinePeer === 'online' ? checkedAt : checkedAt - 60_000,
           },
         },
         {
@@ -640,7 +642,7 @@ test('a fresh direct check updates the shared inventory while task access stays 
       success: true,
       data: {
         ...remoteVps,
-        readiness: { status: 'online', checkedAt: 5678 },
+        readiness: { status: 'online', checkedAt },
       },
     });
   });
