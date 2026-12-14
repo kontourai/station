@@ -26,6 +26,7 @@ import {
 } from './station-sections';
 import { useDevicesWithAccess, useStationCounts } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
+import '../page-layout.css';
 
 /** The few devices the overview lists before pointing at the full table. */
 const OVERVIEW_DEVICE_LIMIT = 3;
