@@ -67,8 +67,11 @@ export async function checkGuestReading(
           await page.setViewportSize(size);
           const history = messages(page);
           await history.press('End');
-          // Home during Chromium's animated End can leave the reader at the
-          // bottom. Check the actual edge across paints, including after resize.
+          // The plain source also contains the reminder. Wait for its rendered
+          // list item after End so a late Markdown reflow cannot mask a gap.
+          await expect(
+            history.getByText('Finance · Send the reminder', { exact: true }),
+          ).toBeVisible();
           await expect
             .poll(() =>
               history.evaluate(async (node) => {

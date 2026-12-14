@@ -33,10 +33,35 @@ export function GuestTaskHistory({
   // Publication checks temporarily remove the rows. Remember only this
   // visit’s scroll offset until the same publication is admitted again.
   const lastTop = useRef(0);
+  const followEnd = useRef(false);
   const available = through !== undefined;
   useLayoutEffect(() => {
     if (available && region.current) region.current.scrollTop = lastTop.current;
   }, [available]);
+
+  // Markdown can replace its plain-text projection after End. Keep the
+  // requested edge only for these rows, never for a later page or reply.
+  useLayoutEffect(() => {
+    followEnd.current = false;
+    const element = region.current;
+    const content = element?.firstElementChild;
+    if (
+      !chat ||
+      through === undefined ||
+      latest === undefined ||
+      !element ||
+      !content ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
+    const observer = new ResizeObserver(() => {
+      if (!followEnd.current) return;
+      element.scrollTop = element.scrollHeight;
+      lastTop.current = element.scrollTop;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [chat, through, latest]);
 
   const [readThrough, setReadThrough] = useState<number>();
   // A checkpoint can include private records. Only a newly admitted human
@@ -61,6 +86,7 @@ export function GuestTaskHistory({
   function jump() {
     const element = region.current;
     if (!element) return;
+    followEnd.current = true;
     element.scrollTop = element.scrollHeight;
     lastTop.current = element.scrollTop;
     element.focus({ preventScroll: true });
@@ -105,9 +131,24 @@ export function GuestTaskHistory({
             className="guest-history__messages"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard readers use Page Up, Page Down and End in this scroll region.
             tabIndex={0}
+            onKeyDown={(event) => {
+              if (
+                event.target !== event.currentTarget ||
+                event.key !== 'End' ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              jump();
+            }}
             onScroll={(event) => {
               if (through === undefined) return;
               const element = event.currentTarget;
+              if (element.scrollTop < lastTop.current)
+                followEnd.current = false;
               lastTop.current = element.scrollTop;
               if (atEnd(element)) setReadThrough(through);
             }}
