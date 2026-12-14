@@ -490,6 +490,10 @@ export const REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION =
  * detection step once open pull requests have merged main.
  */
 export const FAST_CHECKS_PART_RESULTS_RUN = `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'
+if echo "$NEEDS" | jq -e '.["ui-bundle-delta"].outputs.regression == "true" and .["pr-admission"].outputs["paint-approved"] != "true"' > /dev/null; then
+  echo "::error::Cold Home grew before first paint. See the UI entry bundle delta log. Defer startup work or get owner approval for this head."
+  exit 1
+fi
 LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
 case "$LEGACY" in
   false)
@@ -574,6 +578,7 @@ const FAST_CHECKS_AGGREGATE_NEEDS = [
   'classify',
   'pr-admission',
   ...FAST_CHECKS_PART_JOBS,
+  'ui-bundle-delta',
 ];
 
 function needsList(job) {
@@ -694,6 +699,11 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     (step) => step?.run === FAST_CHECKS_AGGREGATE_RUN,
   );
   if (
+    jobs['ui-bundle-delta']?.outputs?.regression !==
+      `\${{ steps.delta.outputs.regression }}` ||
+    jobs['ui-bundle-delta']?.steps?.find((step) => step.id === 'delta')?.run !==
+      'node scripts/ui-bundle-delta-report.mjs' ||
+    partResults?.env?.NEEDS !== `\${{ toJSON(needs) }}` ||
     partResults?.run !== FAST_CHECKS_PART_RESULTS_RUN ||
     partResults.if !== undefined ||
     aggregate.length !== 1 ||
@@ -846,7 +856,8 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     shardRuns[0].if !== undefined ||
     steps(shard).filter((step) => step?.run === FAST_CHECKS_SLICE_RUN)
       .length !== 1 ||
-    receiptUpload?.if !== 'always()' ||
+    shardRuns[0].id !== 'run-shard' ||
+    receiptUpload?.if !== "always() && steps.run-shard.outcome != 'skipped'" ||
     receiptUpload?.with?.['if-no-files-found'] !== 'error'
   )
     findings.push(

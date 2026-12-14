@@ -15,6 +15,10 @@
 > [Conversation state](conversation-state.md#34-the-lease-is-the-fence-the-epoch-is-only-the-label)
 > owns the consistency model. Offline home restore remains a separate operation.
 
+The separate [personal Project room mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+uses a standby as the single authority for grants. It can activate Project
+discussion channels. The Task and execution requirements below remain separate.
+
 ## Required outcome
 
 After a planned transfer, the source cannot publish accepted room writes or
@@ -106,8 +110,9 @@ Tests exercise real pairing records and the HTTP authentication middleware,
 separate participants, controller registry reopen, revoked credentials, revocation
 during a read, forged query fields, hosted refusal and sanitized errors. This is
 an enrollment observation prerequisite. The optional personal decision preparation below binds these participants to
-channel records. Actual source closure, restored-target verification and execution
-admission remain unfinished; no activation endpoint is exposed.
+channel records. The separately approved Task room replica path implements
+source closure and target verification. Execution admission and target
+activation remain separate requirements.
 
 ## Personal controller decision preparation
 
@@ -288,10 +293,9 @@ responses to 8 KiB; redirects are refused and each complete RPC, including body
 reads, has a 15-second deadline. This is authenticated endpoint/credential/store
 identity, not hardware attestation or proof of unique physical hosts.
 
-The network source port only observes closure: an unsealed source returns
-`pending` with `source-not-closed`, without writing a closure record. A source
-owner must perform the separate closing operation. The network driver never
-commands source closure. Once that seal exists, it records the exact source
+On `/advance`, the network source port only observes closure. An unsealed
+source returns `pending` with `source-not-closed`, without writing a closure
+record. Once a separate action creates a seal, it records the exact source
 checkpoint, reads the enrolled target's actual copied seal, compares canonical
 digests, records readiness and conditionally commits the metadata decision.
 Target-ready retries verify the target again. The shared canonical digest owner
@@ -312,18 +316,49 @@ can leave a sealed source and an unadvanced controller record; no error unseals 
 The public result is `HomeTransferDecisionAdvanceObservation`: pending uses HTTP
 202 and a committed decision uses HTTP 200. The projected decision omits private
 controller namespaces and checkpoint content. Both execution flags remain false.
-There is no raw closure/readiness submission, remote source-close command, target
-activation, lease renewal or Agent launch endpoint in this profile.
+There is no raw closure/readiness submission, target activation, lease renewal
+or Agent launch endpoint in this profile.
 
-Tests use real pairing registries, persisted TaskGraph scope, EventStore room
-owners, controller SQLite and separate Hono endpoints. The source begins unsealed
-and cannot advance. An explicit fixture-owner action seals it; both stores close
-before a real database copy. After reopen, the network reader verifies the target
-and commits the decision while leaving both seals intact and source writes
-refused. A tampered target nonce conflicts without changing ownership; retrying
-the same operation with valid observations succeeds and is idempotent. These are
-three isolated runtime contexts in one test process, not independent-host,
-provider-continuation or target-activation qualification.
+## Approved Task room replication
+
+The [operator procedure](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+requires Station Fleet at all three personal Stations. The prepared source
+participant sends `{}` to `POST /api/home-authority/transfers/:operationId/replicate`.
+The [participant routes](../../src-server/routes/environments/home-transfer-room-routes.ts)
+distinguish local operator approval from the paired controller's authority.
+An approval binds the Task, channel, operation, both home references, role and
+locally issued controller device ID. Replacement, revocation, expiry and process
+restart invalidate it. The runtime resolves a fresh room grant, checks that the
+Task still belongs to the same scope and rechecks approval at commit and delivery.
+
+The controller preflights `replica-check` at the target, requests `replica-export`
+at the source, and relays the archive in memory to `replica-import`. Each peer
+reply binds a fresh nonce, the enrolled environment and device, Task and full
+transfer intent. These calls use HTTPS or loopback, refuse redirects and retain
+the 15-second per-call limit. The archive is bounded to 2 MiB before JSON
+transport encoding. SHA-256 detects transport corruption. The paired controller
+is trusted with the content and the transfer. A digest does not authenticate it.
+
+The [archive owner](../../src-server/services/orchestration/project-task-room-replica.ts)
+selects one room's head, format fences, retained records, permanent proposal
+receipts and working-document snapshots. Source validation, archive sizing and
+initial closure share one write transaction. Import checks the target again
+inside its own write transaction, validates the retained chain and receipts,
+recomputes the document digest and re-exports the exact bytes before committing
+the copied seal. An identical retry is safe. The coordinator re-reads the target
+seal before committing ownership metadata. A lost response or transport error
+can leave a sealed source while the decision remains pending.
+
+These are read-only replicas. Attachment contents, immutable evidence, Task
+memory, working-edit receipt journals, live state and execution bindings stay at
+their original owners. Existing links remain references. Activation requires
+independent authority and verification of the other state those writers consume.
+
+The [paired HTTP test](../../src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts)
+uses separate TaskGraph and EventStore homes plus controller SQLite in one
+process. It checks opt-in, a corrupt archive, a forged observation nonce, a real
+message and working document after reopen, and committed replay without the
+source. It does not qualify physically independent hosts or provider execution.
 
 ## Fence the operation, not only admission
 
@@ -368,10 +403,13 @@ receipts remain available. There is no unseal operation.
 
 Task memory (#4003: the Task summary and keyed records in the event store's
 migration-020 tables, with Learning's dismissal and promotion rows from
-migrations 021 and 022) is written through the room's request authority but is
-not room history. It does not consult the source seal, and the seal's document
-digest does not cover it. Fencing it, or carrying it as transferred content,
-remains part of target activation.
+migrations 021 and 022) stays readable at the source. The
+[Task memory store](../../src-server/services/orchestration/task-memory-store.ts)
+checks the source seal inside the same immediate transaction as a summary,
+record, automation question, dismissal or promotion claim. A closed Task
+returns `stale` even if the request cleared admission before closure. The
+document digest excludes this memory. The seal alone gives no assurance
+that a target holds it. Question notification bookkeeping remains local.
 
 `ProjectTaskRoomHistory.readSourceSeal` lets the target inspect a copied
 closing seal using a read grant. It validates the retained history and exact
@@ -393,10 +431,10 @@ signature or ownership grant. Legacy seals without a captured document digest
 stay sealed but cannot claim this verification; the target must not manufacture
 the missing source evidence from its own copy.
 
-This barrier does not yet have a public runtime/HTTP caller. The supplied home
-references are intent bindings, not independently verified host identities.
-Target activation, the external authority adapter and cross-host acceptance
-remain to be composed before exposing a move command.
+The replica export path invokes the barrier with local approval. The supplied
+home references bind the intent. The controller independently checks the
+paired endpoints. Target activation, write admission at every sink and cross-host
+acceptance remain prerequisites for a writable move.
 An immutable server-owned session/room binding now joins the existing
 `orchestration_turn_boundaries` records to the source seal in the same SQLite
 transaction. Pending bound execution prevents closure, including indeterminate

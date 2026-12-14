@@ -294,7 +294,11 @@
 
     "src-ui/src/components/LocalManagementLaunch.tsx",
 
-    "src-ui/src/lib/local-management-destination.ts"
+    "src-ui/src/lib/local-management-destination.ts",
+
+    "src-server/services/server-update/server-update-coordinator.ts",
+
+    "src-server/routes/system/__tests__/archive-update-routes.test.ts"
   ],
 
   "checks": [

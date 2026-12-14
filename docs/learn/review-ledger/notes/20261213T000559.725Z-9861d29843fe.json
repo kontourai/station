@@ -1,0 +1,17 @@
+{
+  "revision": "25133a44eb89428e9ff76d2a8f1b713b6ca649e5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the reply controls, SDK catalog and Skill foreground path. A session mode pick still waits for confirmation. It now uses the same option update as effort and Fast mode, keeping new picks and ignoring the previous report during reset. The selection, dispatch and approval contracts remain as documented.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply controls, SDK catalog and Skill foreground path. A session mode pick still waits for confirmation. It now uses the same option update as effort and Fast mode, keeping new picks and ignoring the previous report during reset. The selection, dispatch and approval contracts remain as documented.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the reply controls, SDK catalog and Skill foreground path. A session mode pick still waits for confirmation. It now uses the same option update as effort and Fast mode, keeping new picks and ignoring the previous report during reset. The selection, dispatch and approval contracts remain as documented.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the reply controls, SDK catalog and Skill foreground path. A session mode pick still waits for confirmation. It now uses the same option update as effort and Fast mode, keeping new picks and ignoring the previous report during reset. The selection, dispatch and approval contracts remain as documented.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the reply controls, SDK catalog and Skill foreground path. A session mode pick still waits for confirmation. It now uses the same option update as effort and Fast mode, keeping new picks and ignoring the previous report during reset. The selection, dispatch and approval contracts remain as documented.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the composer model reset and session mode action through the mounted hook. High effort stays with a normal mode pick. It disappears after reset while the confirmed mode stays unchanged. Restoring the pre-fix handler reproduced the stale effort. This checks local state only.","inputs":["src-ui/src/__tests__/useChatInput.engineModelGate.test.tsx"]}
+  ]
+}

@@ -48,10 +48,25 @@
   overflow-wrap: anywhere;
 }
 
-.room-coordinator-card__meta,
+.room-coordinator-card__meta {
+  display: block;
+  margin-top: var(--k-space-1);
+}
+
 .room-coordinator-card__note {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.room-coordinator-card__prompt {
+  margin-top: var(--k-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.room-coordinator-card__note summary {
+  cursor: pointer;
+  min-height: var(--touch-target-min, auto);
 }
 
 .room-coordinator-card__side {

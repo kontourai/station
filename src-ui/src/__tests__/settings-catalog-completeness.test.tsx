@@ -7,6 +7,7 @@ import {
   DEVICE_SETTINGS_REGISTRY,
 } from '@kontourai/station-contracts/device-settings';
 import { DEVICE_SETUP_SETTINGS_PATH } from '@kontourai/station-contracts/device-toolchain';
+import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
 import type {
   TelemetryChoiceCapabilities,
   TelemetryTierChoices,
@@ -73,6 +74,8 @@ vi.mock('@kontourai/station-connect', () => ({
     activeConnection: {
       id: 'local-station',
       name: 'Local',
+      endpoints: [],
+      url: activeOverviewUrl,
       ownerId: null,
       accessMethods: [],
       selectedAccessMethodId: null,
@@ -96,6 +99,7 @@ let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
 let permissionsPreviewEnabled = false;
 let settingsObservation: AuthorityObservation | null = null;
+let activeOverviewUrl = 'http://station.test';
 let savedOverviewStations: SavedConnection[] = [];
 const switchOverviewStation = vi.fn(async (_id: string) => {});
 const systemStatusRead = vi.hoisted(() => vi.fn());
@@ -136,7 +140,21 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
     }),
     usePairedDevicesQuery: () => ({ data: [] }),
-    fetchPairedDevices: async () => [{ kind: 'device', revokedAt: null }],
+    fetchPairedDevices: async (): Promise<PairedDevice[]> => [
+      {
+        id: 'shared-device',
+        name: 'Paired phone',
+        scope: 'orchestration:read',
+        kind: 'device',
+        createdAt: 0,
+        activityTracking: 'tracked-since-issued',
+        lastSeenFrom: null,
+        usageCount: 0,
+        lastActiveDay: null,
+        revokedAt: null,
+        revocation: { state: 'not-revoked' },
+      },
+    ],
     useAgentsQuery: () => ({ data: [] }),
     useIntegrationsQuery: () => ({ data: [] }),
     useACPConnectionsQuery: () => ({ data: [] }),
@@ -757,6 +775,7 @@ describe('settings catalog completeness', () => {
       principal: { kind: 'human', id: 'human:local:operator' },
       grant: { kind: 'operator' },
     };
+    activeOverviewUrl = 'http://station.test';
     savedOverviewStations = [];
     switchOverviewStation.mockClear();
     telemetryDisclosureRevision = 'settings-revision';
@@ -855,6 +874,31 @@ describe('settings catalog completeness', () => {
     };
   }
 
+  test.each([
+    ['https://desk.example:4443/path', 'desk.example'],
+    ['invalid address', undefined],
+  ] as const)(
+    'shows the Station row without URL.parse for %s',
+    async (url, host) => {
+      overviewPreviewEnabled = true;
+      activeOverviewUrl = url;
+      window.history.replaceState({}, '', '/settings');
+      class WebViewURL extends URL {}
+      Object.defineProperty(WebViewURL, 'parse', { value: undefined });
+      vi.stubGlobal('URL', WebViewURL);
+      try {
+        const overview = await renderSettings();
+        const row = (await screen.findByText('Connected')).closest('tr');
+        if (!row) throw new Error('Station row missing');
+        const endpoint = row.querySelector('.settings-overview__endpoint');
+        expect(endpoint?.textContent).toBe(host);
+        overview.unmount();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   test('the Settings landing groups cards by scope and opens their owning pages', async () => {
     overviewPreviewEnabled = true;
     settingsObservation = {
@@ -885,13 +929,25 @@ describe('settings catalog completeness', () => {
     expect(scopes).toEqual([accountGroup, deviceGroup, stationGroup]);
     expect(station.getByText('Owner')).toBeTruthy();
     expect(station.getByText('Connected')).toBeTruthy();
-    const activeRow = station.getByText('Connected').closest('.page-row');
+    const activeRow = station.getByText('Connected').closest('tr');
     if (!(activeRow instanceof HTMLElement))
       throw new Error('Station row missing');
     const facts = within(activeRow);
-    expect(facts.getByText('Default mode').parentElement?.textContent).toBe(
-      'Default modeAsk first',
-    );
+    expect(facts.getByRole('cell', { name: 'Ask first' })).toBeTruthy();
+    expect(
+      facts.getByRole('link', { name: /^Open / }).getAttribute('href'),
+    ).toBe('/station');
+    expect(
+      account.getByRole('link', { name: 'Open account' }).getAttribute('href'),
+    ).toBe('/settings?view=account-preferences');
+    expect(
+      device
+        .getByRole('link', { name: 'Open layout and panes' })
+        .getAttribute('href'),
+    ).toBe('/settings?view=chat');
+    expect(
+      screen.getByRole('link', { name: 'Open Customize' }).getAttribute('href'),
+    ).toBe('/customize');
     expect(facts.getByText('Devices with access')).toBeTruthy();
     expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
     expect(
@@ -1131,10 +1187,14 @@ describe('settings catalog completeness', () => {
       expect(screen.getByText('Reachable')).toBeTruthy();
       const facts = screen
         .getByRole('button', { name: 'Open Shared Station' })
-        .closest('.page-row');
+        .closest('tr');
       expect(facts?.textContent).toContain('Default modeAuto');
-      expect(facts?.textContent).toContain('Devices with access1');
+      expect(facts?.textContent).toContain('shared.example.test');
+      expect(facts?.textContent).toContain('Devices with accessPaired phone');
       expect(facts?.textContent).toContain('Tokens, 7 days123');
+      expect(
+        screen.getByRole('img', { name: '2026-12-10: 123 tokens' }),
+      ).toBeTruthy();
       fireEvent.click(
         screen.getByRole('button', { name: 'Open Shared Station' }),
       );
@@ -4683,8 +4743,12 @@ describe('settings catalog completeness', () => {
     });
   });
 
-  test('falls back to the labeled Backup and Reset rows, never hidden or destructive controls', async () => {
-    for (const target of ['backup-restore', 'reset-defaults'] as const) {
+  test('System links focus the labeled row without selecting an account, restore or reset action', async () => {
+    for (const target of [
+      'local-accounts',
+      'backup-restore',
+      'reset-defaults',
+    ] as const) {
       window.history.replaceState(
         {},
         '',

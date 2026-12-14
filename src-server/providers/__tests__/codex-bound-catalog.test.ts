@@ -6,7 +6,11 @@
  * other resume keeps the header-token server. These drive the real adapter
  * and the real bound tool server and read what crosses the app-server pipe.
  */
+import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
+import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
+import { adapterToolRuleSupport } from '@kontourai/station-contracts/tool-rule-support';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
+import { createStagedPreToolPolicyEvaluator } from '../../runtime/agents/pre-tool-policy.js';
 import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { createCodexBoundToolServer } from '../../runtime/mcp/station-control-in-process.js';
 import {
@@ -14,6 +18,7 @@ import {
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { isAutoApprovedExternalTool } from '../../runtime/tools/tool-approval.js';
 import { collectOpenRequests } from '../../services/orchestration/open-requests.js';
 import { restrictedNetworkStationControlTools } from '../../tools/station-control-policy.js';
 import { CodexAdapter } from '../adapters/codex-adapter.js';
@@ -27,7 +32,7 @@ import {
   withTimeout,
 } from './codex-adapter-wire-harness.js';
 
-const control = () => ({
+const control = (): ResolvedAgentToolServer => ({
   id: 'station-control',
   displayName: 'Station Control',
   transport: 'stdio',
@@ -43,7 +48,12 @@ afterEach(() => {
 function harness(
   previewOn: boolean | (() => boolean),
   result: unknown = { content: [{ type: 'text', text: '{"ok":true}' }] },
-  options: { decision?: 'allow' | 'defer' } = {},
+  options: {
+    decision?: 'allow' | 'defer';
+    resolvePolicy?: NonNullable<
+      ConstructorParameters<typeof CodexAdapter>[0]
+    >['resolveBoundToolPolicy'];
+  } = {},
 ) {
   const child = new FakeCodexProcess();
   const mint = vi.fn((sessionId: string) =>
@@ -59,7 +69,7 @@ function harness(
     boundToolsEnabled:
       typeof previewOn === 'function' ? previewOn : () => previewOn,
     boundToolsEpoch: () => 1,
-    resolveBoundToolPolicy: async () => policy,
+    resolveBoundToolPolicy: options.resolvePolicy ?? (async () => policy),
     resolveSourceHome: () => '/tmp',
     createBoundTools: async (input) => {
       created.push(input);
@@ -189,6 +199,86 @@ test('preview off: the header-token server is delivered as before', async () => 
   expect(session.resumeCursor).not.toHaveProperty('boundCatalog');
   await h.adapter.stopSession('catalog-off');
 });
+
+test.each([false, true])(
+  'Codex bound browser and device calls enforce tool rules with preview enabled=%s',
+  async (previewOn) => {
+    const delivery = ENGINE_CAPABILITY_MATRICES.codex.toolPolicy;
+    expect(delivery).toMatchObject({
+      state: 'unsupported',
+      boundToolPreview: { id: 'codex-bound-browser-device-tools' },
+    });
+    const rules = [
+      'mcp/station-browser/browser_status',
+      'station-control_device_*',
+    ];
+    const grant = vi.fn((name: string) =>
+      isAutoApprovedExternalTool(name, rules, [control()], 'authentic'),
+    );
+    let blocked = false;
+    const h = harness(previewOn, undefined, {
+      resolvePolicy: async () =>
+        createStagedPreToolPolicyEvaluator({
+          spec: { name: 'Codex rules', prompt: 'Test bound tool policies.' },
+          toolNameMapping: new Map(),
+          projectToolPolicy: () => {
+            if (blocked)
+              throw new Error('Project tool policy refused the call');
+          },
+          isGranted: ({ toolName }) => grant(toolName),
+          logger: { warn: vi.fn(), info: vi.fn() },
+        }),
+    });
+    const threadId = `codex-bound-rule-${previewOn}`;
+    try {
+      const { request } = await start(h, threadId, 'native-rules');
+      const turn = h.adapter.sendTurn({ threadId, input: 'go' });
+      await h.answer('turn/start', { turn: { id: 'turn-rules' } });
+      await withTimeout(turn, 'turn');
+      const call = async (id: number, tool: string) => {
+        await emit(h.child, {
+          id,
+          method: 'item/tool/call',
+          params: {
+            threadId: 'native-rules',
+            turnId: 'turn-rules',
+            callId: `call-${id}`,
+            tool,
+            arguments: {},
+          },
+        });
+        return waitFor(() => repliesTo(h.child, id)[0], tool);
+      };
+      for (const [index, tool, server] of [
+        [0, 'browser_status', 'station-browser'],
+        [1, 'device_list', 'station-control'],
+      ] as const) {
+        const rule = rules[index];
+        expect(adapterToolRuleSupport('codex', rule, previewOn)).toBe(
+          previewOn ? 'permission-hook' : 'unsupported',
+        );
+        const advertised = request.params.dynamicTools?.some(
+          (entry: { name: string }) => entry.name === tool,
+        );
+        expect(advertised ?? false).toBe(previewOn);
+        expect((await call(100 + index, tool)).result?.success ?? false).toBe(
+          previewOn,
+        );
+        if (previewOn)
+          expect(grant).toHaveBeenCalledWith(`mcp__${server}__${tool}`);
+        blocked = true;
+        expect((await call(110 + index, tool)).error).toBeDefined();
+        blocked = false;
+      }
+      expect(h.calls).toEqual(
+        previewOn ? ['browser_status', 'device_list'] : [],
+      );
+      expect(grant).toHaveBeenCalledTimes(previewOn ? 2 : 0);
+    } finally {
+      await h.adapter.stopSession(threadId);
+    }
+  },
+);
 
 test('resume of a thread that started with the catalog keeps it bound and mints no header token', async () => {
   const h = harness(true);

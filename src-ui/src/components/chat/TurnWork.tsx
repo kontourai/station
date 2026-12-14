@@ -18,6 +18,7 @@ import {
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, SkeletonList } from '../state';
+import { Tag } from '../Tag';
 import { ApprovalSheetContext } from './ApprovalSheetContext';
 import type { ChatTurnPatchTarget } from './ChatTurnPatchContext';
 import type { TranscriptTurnLandmark } from './transcriptTurnLandmarks';
@@ -50,6 +51,77 @@ export function TurnWork({
   children: ReactNode;
 }) {
   const [view, setView] = useState<View>('Turns');
+  const turns = workTurns(landmarks, work.rows);
+  const replies = turns.filter((t) => t.reply);
+  return (
+    <div className="turn-work">
+      <WorkActions
+        work={work}
+        turns={turns}
+        jump={jump}
+        close={close}
+        showPartial={view !== 'Turns'}
+      >
+        <fieldset aria-label="Browse by" className="turn-work__views">
+          {(['Turns', 'Replies', 'Files'] as const).map((name) => (
+            <Button
+              key={name}
+              variant="ghost"
+              aria-pressed={view === name}
+              active={view === name}
+              onClick={() => setView(name)}
+            >
+              {name === 'Files' ? (
+                <DocumentGlyph />
+              ) : name === 'Replies' ? (
+                <MessageGlyph />
+              ) : (
+                <TimeGlyph />
+              )}
+              {name}
+            </Button>
+          ))}
+        </fieldset>
+      </WorkActions>
+      {view === 'Turns' ? (
+        children
+      ) : !work.ready ? (
+        <SkeletonList count={2} label="Updating history" />
+      ) : view === 'Files' ? (
+        <TurnFiles
+          turns={turns}
+          conversationId={conversationId}
+          revision={work.revision}
+          jump={jump}
+        />
+      ) : replies.length ? (
+        replies
+          .reverse()
+          .map((item) => (
+            <TurnReply key={item.mark.rowId} item={item} jump={jump} />
+          ))
+      ) : (
+        <Empty label="Replies will appear here" variant="compact" />
+      )}
+    </div>
+  );
+}
+
+export function WorkActions({
+  work,
+  turns,
+  jump,
+  close,
+  showPartial,
+  children,
+}: {
+  work: TurnWorkState;
+  turns: WorkItem[];
+  jump: Jump;
+  close: () => void;
+  showPartial: boolean;
+  children?: ReactNode;
+}) {
   const [failed, setFailed] = useState(false);
   const loadEarlier = async () => {
     setFailed(false);
@@ -60,12 +132,10 @@ export function TurnWork({
     }
   };
   const sheet = useContext(ApprovalSheetContext);
-  const turns = workTurns(landmarks, work.rows);
   const first = work.ready ? newDestination(work, turns) : undefined;
   const decision = work.requests.find((request) => request.approvalId);
-  const replies = turns.filter((t) => t.reply);
   return (
-    <div className="turn-work">
+    <>
       {first && first !== 'missing' && (
         <Button variant="primary" onClick={() => jump(first.index, first.row)}>
           First new message <ArrowRightGlyph />
@@ -94,28 +164,9 @@ export function TurnWork({
           <ArrowRightGlyph />
         </Button>
       )}
-      <fieldset aria-label="Browse by" className="turn-work__views">
-        {(['Turns', 'Replies', 'Files'] as const).map((name) => (
-          <Button
-            key={name}
-            variant="ghost"
-            aria-pressed={view === name}
-            active={view === name}
-            onClick={() => setView(name)}
-          >
-            {name === 'Files' ? (
-              <DocumentGlyph />
-            ) : name === 'Replies' ? (
-              <MessageGlyph />
-            ) : (
-              <TimeGlyph />
-            )}
-            {name}
-          </Button>
-        ))}
-      </fieldset>
+      {children}
       {work.ready &&
-        (first === 'missing' || (view !== 'Turns' && work.partial)) &&
+        (first === 'missing' || (showPartial && work.partial)) &&
         (failed && work.loadEarlier ? (
           <ErrorState
             variant="compact"
@@ -142,31 +193,11 @@ export function TurnWork({
             )}
           </div>
         ))}
-      {view === 'Turns' ? (
-        children
-      ) : !work.ready ? (
-        <SkeletonList count={2} label="Updating history" />
-      ) : view === 'Files' ? (
-        <TurnFiles
-          turns={turns}
-          conversationId={conversationId}
-          revision={work.revision}
-          jump={jump}
-        />
-      ) : replies.length ? (
-        replies
-          .reverse()
-          .map((item) => (
-            <TurnReply key={item.mark.rowId} item={item} jump={jump} />
-          ))
-      ) : (
-        <Empty label="Replies will appear here" variant="compact" />
-      )}
-    </div>
+    </>
   );
 }
 
-function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
+export function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
   return (
     <div className="turn-work__pair">
       <Button variant="ghost" onClick={() => jump(item.index)}>
@@ -186,12 +217,14 @@ function TurnReply({ item, jump }: { item: WorkItem; jump: Jump }) {
   );
 }
 
-function TurnFiles({
+export function TurnFiles({
+  partial,
   turns,
   conversationId,
   revision,
   jump,
 }: {
+  partial?: boolean;
   turns: WorkItem[];
   conversationId: string;
   revision: number;
@@ -276,6 +309,18 @@ function TurnFiles({
   const failed = queries.filter((q) => q.isError);
   return (
     <>
+      {partial !== undefined && (
+        <h3>
+          Changed files
+          {histories.length > 0 && (
+            <>
+              {' '}
+              · {histories.length}
+              {partial || missing.length ? '+' : ''}
+            </>
+          )}
+        </h3>
+      )}
       {failed.length > 0 && (
         <ErrorState
           title="Some checkpoints are unavailable"
@@ -300,7 +345,20 @@ function TurnFiles({
             onClick={() => select(file === history ? undefined : history.id)}
           >
             {file === history ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
-            <span>{[...history.names].join(' → ')}</span>
+            {partial !== undefined && (
+              <Tag>
+                <abbr title={history.status}>
+                  {
+                    { added: 'A', modified: 'M', renamed: 'R', deleted: 'D' }[
+                      history.status
+                    ]
+                  }
+                </abbr>
+              </Tag>
+            )}
+            <span className="turn-work__path">
+              {[...history.names].join(' → ')}
+            </span>
             <span>
               {history.items.size} {history.items.size === 1 ? 'turn' : 'turns'}
             </span>

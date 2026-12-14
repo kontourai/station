@@ -1,0 +1,15 @@
+{
+  "revision": "981558a5efc9c827edfb6811c6845b0f380b73e9",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Rechecked the overlay class extraction following the pre-push class guard finding. The centered and sheet branches still emit their existing class strings, and the documented geometry, focus, actions and layering contracts are unchanged.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Rechecked the overlay class extraction following the pre-push class guard finding. The centered and sheet branches still emit their existing class strings, and the documented geometry, focus, actions and layering contracts are unchanged.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Rechecked the overlay class extraction following the pre-push class guard finding. The centered and sheet branches still emit their existing class strings, and the documented geometry, focus, actions and layering contracts are unchanged.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Rechecked the overlay class extraction following the pre-push class guard finding. The centered and sheet branches still emit their existing class strings, and the documented geometry, focus, actions and layering contracts are unchanged.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Rechecked the overlay class extraction following the pre-push class guard finding. The centered and sheet branches still emit their existing class strings, and the documented geometry, focus, actions and layering contracts are unchanged.","inputs":["src-ui/src/components/Dialog.tsx"]}
+  ]
+}

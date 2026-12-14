@@ -12,7 +12,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -28,7 +27,10 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import {
+  CHAT_DRAFT_MAX_CHARS,
+  chatDraftsStore,
+} from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
@@ -56,6 +58,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
+import { StationUiError } from '../utils/StationUiError';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
@@ -85,10 +88,7 @@ type ComposerChatSlice = Pick<
   | 'attachmentStages'
   | 'model'
   | 'requestedModel'
-  | 'requestedModelSource'
-  | 'requestedProviderOptions'
   | 'agentConnectionId'
-  | 'currentModeId'
   | 'providerOptions'
   | 'executionMode'
   | 'provider'
@@ -112,10 +112,7 @@ function selectComposerSlice(
     attachmentStages: state.attachmentStages,
     model: state.model,
     requestedModel: state.requestedModel,
-    requestedModelSource: state.requestedModelSource,
-    requestedProviderOptions: state.requestedProviderOptions,
     agentConnectionId: state.agentConnectionId,
-    currentModeId: state.currentModeId,
     providerOptions: state.providerOptions,
     executionMode: state.executionMode,
     provider: state.provider,
@@ -237,9 +234,6 @@ export function useChatInput({
     onInputCleared,
   } = useAutocompleteState();
 
-  // History navigation index
-  const [, setHistoryIndex] = useState<Map<string, number>>(new Map());
-
   const {
     updateChat,
     clearInput,
@@ -280,6 +274,13 @@ export function useChatInput({
     [setDraft],
   );
 
+  const resolvedBindingStatus = useMemo(
+    () =>
+      bindingStatus ??
+      resolveBindingStatus({ agent: currentAgent, chatState: activeChatState }),
+    [bindingStatus, currentAgent, activeChatState],
+  );
+
   // Slash commands
   const { commands: slashCommands } = useSlashCommands(
     agentSlug,
@@ -300,18 +301,7 @@ export function useChatInput({
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
-        bindingStatus:
-          bindingStatus ??
-          resolveBindingStatus({
-            agent: currentAgent,
-            chatState: activeChatState,
-            globalModels: availableModels.map((model) => ({
-              id: model.id,
-              name: model.name,
-              originalId: model.originalId ?? model.id,
-              capabilities: model.capabilities,
-            })),
-          }),
+        bindingStatus: resolvedBindingStatus,
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
@@ -340,9 +330,7 @@ export function useChatInput({
       closeAll,
       onInputCleared,
       availableModels,
-      bindingStatus,
-      currentAgent,
-      activeChatState,
+      resolvedBindingStatus,
     ],
   );
 
@@ -415,18 +403,6 @@ export function useChatInput({
     resolvedTurnModel.kind === 'override'
       ? resolvedTurnModel.modelId
       : activeChatState?.model;
-  const resolvedBindingStatus =
-    bindingStatus ??
-    resolveBindingStatus({
-      agent: currentAgent,
-      chatState: activeChatState,
-      globalModels: availableModels.map((model) => ({
-        id: model.id,
-        name: model.name,
-        originalId: model.originalId ?? model.id,
-        capabilities: model.capabilities,
-      })),
-    });
   const support = resolvedBindingStatus.capabilityState;
   const runtimeHasSessionOptions = availableModels.some((model) => {
     const capabilities = model.capabilities;
@@ -532,7 +508,6 @@ export function useChatInput({
       pendingDraftRef.current = { sessionId, text: cleanValue };
       if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
       draftTimerRef.current = setTimeout(flushDraft, 500);
-      setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
     },
     [sessionId, updateChat, flushDraft],
   );
@@ -710,10 +685,7 @@ export function useChatInput({
         }
       }
 
-      if (text.trim()) {
-        addToInputHistory(sessionId, text.trim());
-        setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
-      }
+      if (text.trim()) addToInputHistory(sessionId, text.trim());
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
@@ -911,13 +883,31 @@ export function useChatInput({
   }, [sessionId, clearDraft, clearInput, onInputCleared]);
 
   const handleAddAttachments = useCallback(
-    (files: FileAttachment[]) => {
+    (files: FileAttachment[], draftText?: string) => {
       if (!sessionId) return;
-      const existing =
-        activeChatsStore.getSnapshot()[sessionId]?.attachments ?? [];
-      updateChat(sessionId, { attachments: [...existing, ...files] });
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current)
+        throw new StationUiError('The target chat closed before file intake.');
+      const input =
+        draftText === undefined
+          ? undefined
+          : [current.input, sanitizeChatInput(draftText)]
+              .filter(Boolean)
+              .join('\n\n');
+      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+        throw new StationUiError(
+          'The capture description does not fit in this draft.',
+        );
+      updateChat(sessionId, {
+        attachments: [...(current.attachments ?? []), ...files],
+        ...(input === undefined ? {} : { input }),
+      });
+      if (input !== undefined) {
+        pendingDraftRef.current = { sessionId, text: input };
+        flushDraft();
+      }
     },
-    [sessionId, updateChat],
+    [sessionId, updateChat, flushDraft],
   );
 
   // Only when nothing at all can be attached: the paperclip then explains
@@ -979,8 +969,18 @@ export function useChatInput({
 
   stageFilesRef.current = stageFiles;
 
-  const intakeOwner = useRef({ apiBase, sessionId, isChatVisible });
-  intakeOwner.current = { apiBase, sessionId, isChatVisible };
+  const intakeOwner = useRef({
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  });
+  intakeOwner.current = {
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  };
   const intake = useRef(selectFilesWithResult);
   intake.current = selectFilesWithResult;
   const intakePhase = activeChatState
@@ -997,33 +997,14 @@ export function useChatInput({
     let closed = false;
     let unregister: (() => void) | undefined;
     void import('../lib/conversation-file-intake').then(
-      ({ registerConversationFileReceiver }) => {
+      ({ registerChatFileReceiver }) => {
         if (closed) return;
-        unregister = registerConversationFileReceiver({
+        unregister = registerChatFileReceiver(
           apiBase,
           sessionId,
-          receive: async (files, operation) => {
-            const target = activeChatsStore.getSnapshot()[sessionId];
-            if (
-              !target ||
-              conversationOpenPhase(target) !== 'writable' ||
-              !operation.requestScope.isCurrent()
-            )
-              throw new Error('This chat cannot currently accept attachments.');
-            return intake.current(files, {
-              ...operation,
-              isCurrent: () =>
-                operation.requestScope.isCurrent() &&
-                intakeOwner.current.apiBase === apiBase &&
-                intakeOwner.current.sessionId === sessionId &&
-                intakeOwner.current.isChatVisible &&
-                Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
-                conversationOpenPhase(
-                  activeChatsStore.getSnapshot()[sessionId]!,
-                ) === 'writable',
-            });
-          },
-        });
+          intakeOwner,
+          (files, operation) => intake.current(files, operation),
+        );
       },
     );
     return () => {
@@ -1142,13 +1123,15 @@ export function useChatInput({
     (key: string, value: string | number | boolean | null | undefined) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const providerOptions = updateModelRuntimeOption(
-        current?.requestedProviderOptions ?? current?.providerOptions ?? {},
-        key,
-        value,
-      );
+      // Until the engine confirms a model reset, only new picks apply.
+      // After confirmation, start from the new model's reported options.
+      const options =
+        current?.requestedProviderOptions ??
+        (current?.requestedModel === null
+          ? {}
+          : (current?.providerOptions ?? {}));
       updateChat(sessionId, {
-        requestedProviderOptions: providerOptions,
+        requestedProviderOptions: updateModelRuntimeOption(options, key, value),
       });
     },
     [sessionId, updateChat],
@@ -1234,15 +1217,9 @@ export function useChatInput({
       const current = activeChatsStore.getSnapshot()[sessionId];
       const requested = current?.requestedProviderOptions;
       if ((requested?.mode ?? current?.currentModeId) === modeId) return;
-      updateChat(sessionId, {
-        requestedProviderOptions: updateModelRuntimeOption(
-          requested ?? current?.providerOptions ?? {},
-          'mode',
-          modeId,
-        ),
-      });
+      handleModelRuntimeOptionChange('mode', modeId);
     },
-    [sessionId, updateChat],
+    [sessionId, handleModelRuntimeOptionChange],
   );
 
   const handleModelReset = useCallback(() => {

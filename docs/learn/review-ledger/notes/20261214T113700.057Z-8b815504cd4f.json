@@ -1,0 +1,11 @@
+{
+  "revision": "5a1e8c0f9d17b0fe6082bc8870cfd30b9454a19b",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Traced Capture through Annotate and the selected chat's attachment receiver. With Draft references enabled the optional note travels in the JSON description. Image-only chats get the same data after existing text. The receiver rejects an oversized draft without adding images. Reviewed the file and image paths, including the requested change in the intake fixture.","inputs":["docs/guides/browser-workspace.md","src-ui/src/__tests__/useChatInput.browserIntake.test.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Browser pane focus, shortcut registration and Capture controls after the merge. Mod+Shift+S still invokes Screenshot independently of the Browser experience preview. Annotate and Record use Browser artifacts, while Draft references only adds the optional note field.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Browser session section in workspace surfaces against the annotation serializer, artifact intake and chat receiver. The receiver test now includes requestedChange in the data it compares after image-only staging. The existing assertions still check draft preservation, file-capable delivery, oversize refusal, cancellation and retry.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/useChatInput.browserIntake.test.tsx"]}
+  ]
+}

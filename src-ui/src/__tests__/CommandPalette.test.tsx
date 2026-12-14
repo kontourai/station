@@ -13,7 +13,14 @@ import {
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { commandFrecencyStorage } from '../components/command-frecency-storage';
@@ -727,23 +734,33 @@ describe('CommandPalette', () => {
     );
   });
 
-  test('loads a catalog-backed Settings target on search and keeps its canonical deep link', async () => {
-    await renderCommandPalette();
-    open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'terminal shell' },
-    });
-
-    const command = await screen.findByRole('option', {
-      name: /Settings: Terminal shell/i,
-    });
-    fireEvent.click(command);
-
-    expect(navigateMock).toHaveBeenCalledWith('/settings', {
-      view: 'host-runtime',
-      highlight: 'terminal-shell',
-    });
-  });
+  test.each([
+    ['terminal shell', 'Terminal shell', 'host-runtime', 'terminal-shell'],
+    [
+      'username and password',
+      'Accounts and sign-in',
+      'system',
+      'local-accounts',
+    ],
+  ])(
+    'opens the matching Settings control for %s',
+    async (query, title, view, highlight) => {
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: query },
+      });
+      fireEvent.click(
+        await screen.findByRole('option', {
+          name: (name) => name.startsWith(`Settings: ${title}`),
+        }),
+      );
+      expect(navigateMock).toHaveBeenCalledWith('/settings', {
+        view,
+        highlight,
+      });
+    },
+  );
 
   test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
@@ -1146,6 +1163,17 @@ describe('CommandPalette', () => {
     }
   });
 
+  test('a skill called new opens its saved detail from search', async () => {
+    skillsMock = [{ name: 'new' }];
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'new' },
+    });
+    fireEvent.click(screen.getByText('new', { exact: true }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/new%2Foverview');
+  });
+
   test('Enter runs the highlighted command then closes', async () => {
     await renderCommandPalette();
     open();
@@ -1154,6 +1182,31 @@ describe('CommandPalette', () => {
     fireEvent.change(input, { target: { value: 'schedule' } });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     expect(navigateMock).toHaveBeenCalledWith('/automations');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('Home search offers its destination and Enter requests the Home page', async () => {
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'Home' },
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('status', { name: 'Loading additional commands' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByText('Additional commands are unavailable.'),
+    ).toBeNull();
+    expect(screen.getByRole('option', { name: /^Home/ })).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
+
+    expect(showSurfacePageMock).toHaveBeenCalledTimes(1);
+    expect(showSurfacePageMock).toHaveBeenCalledWith('home');
+    expect(showSurfaceMock).not.toHaveBeenCalled();
+    expect(navigateMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

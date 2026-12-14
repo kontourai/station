@@ -1,0 +1,19 @@
+{
+  "revision": "d63d27afed44ee3af36c9fc59091876924f37a2b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the ProjectRoom route into publishedAnswer and proposeAnswer. The same published Agent request now travels as requestKey. Requester checks, storage ownership and the separate Start operation remain unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared the API edit with the terminal design. Only the reviewed room proposal body changed. Terminal input, session lookup, PTY and transport contracts stay unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked coordinator HTTP and SDK documentation together. The new preview maps a published requestId to requestKey for a single proposal. The SDK input and integration setup, permissions and capability discovery stay unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the strict proposals POST requires requestKey, rejects missing or malformed values, and uses that ID for both the published-answer lookup and the coordinator record. The composed HTTP and MCP registry check now passes without an exception.","inputs":["docs/reference/api.md","src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked ProjectRoomAnswerProposalInput and the route translation. The typed input still pairs requestId with the published messageId and reviewed title and prompt. Only the new HTTP endpoint names that request ID requestKey.","inputs":["docs/reference/contracts.md","src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the ProjectRoomLive caller through the SDK and the coordinator route tests. The SDK maps the original published requestId to requestKey and validates the returned proposal against the captured fields. Start remains separate.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/project-room-coordinator.ts","src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the public SDK reference against the client. The requestKey mapping stays within its existing client module, with the input type and exports unchanged. The mounted UI test checks the serialized body.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

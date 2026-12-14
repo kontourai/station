@@ -10,17 +10,21 @@ import type { ChatLiveUsage } from '../../contexts/active-chats-state';
 import { useStats } from '../../contexts/StatsContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
-import { Empty, ErrorState, SkeletonList } from '../state';
+import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
 import {
   ChatUsageAccount,
   type ChatUsageAccountBinding,
 } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
-import { ChatUsageInventory } from './ChatUsageInventory';
 import { ContextCacheInspector } from './ContextCacheInspector';
 import { ConversationUsage } from './ConversationUsage';
 import { formatReportedCost, getContextWindowColor } from './utils';
 import './ContextPercentage.css';
+
+const loadUsageInventory = () =>
+  import('./ChatUsageInventory').then((module) => ({
+    default: module.ChatUsageInventory,
+  }));
 
 const loadRelayUsage = () =>
   import('./ChatRelayUsage').then((module) => ({
@@ -259,7 +263,14 @@ export function ChatDetailsUsage() {
         <Empty variant="compact" label="Usage hasn’t been reported" />
       ) : null}
       {(sparse || !reportsStats) && scope && threadId && (
-        <ChatUsageInventory scope={scope} sessionId={threadId} />
+        <LazyBoundary
+          load={loadUsageInventory}
+          componentProps={{ scope, sessionId: threadId }}
+          surface={{ id: 'chat-usage-inventory', label: 'tool call outcomes' }}
+          pending={
+            <Skeleton variant="line" aria-label="Reading tool call outcomes" />
+          }
+        />
       )}
       {usage.source.showContextCache && scope && (
         <ContextCacheInspector

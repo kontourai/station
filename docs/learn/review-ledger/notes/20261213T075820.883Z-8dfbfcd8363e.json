@@ -1,0 +1,67 @@
+{
+  "revision": "66fff16a6d2c28d2e92af63fd3ee08b2de6bd182",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Updated the hosted aggregate description for confirmed Cold Home growth. The statics lane still owns Veritas readiness and documentation evidence.","inputs":[".veritas/README.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"AGENTS.md","note":"Checked the root budget, draft and overlap guidance, first failure attribution, startup headroom and unchanged governance block against the CI and landing contracts.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Verified the root import still loads the entire edited agent brief, including the protected governance block.","inputs":["CLAUDE.md","AGENTS.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The contributor guide edits concern submission and first paint. They move no runtime module or development package boundary in the map.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the verification route and exact-source promotion description. Early admission and queue publication leave the lane registry and full qualification intact.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The referenced Linux service workload budgets are unchanged by the development guide edits on PR batching and first paint.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Updated bundle attribution to distinguish advisory entry gzip from the hosted first-paint admission decision. Local hooks and broad hosted verification retain their owners.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml","AGENTS.md","docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the CI routing changes against delegation attempt ownership. The added queue checks and trusted publisher do not change claim acquisition, release or evidence.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Updated the source status writer and queue base checkout description. The actionlint contract binds the entire credentialed job, with candidate execution still read-only.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Updated the landing and first-paint guidance for related edits, measured headroom, live label and current-head review checks and queue remeasurement.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/ui-first-paint.test.ts","scripts/lib/ui-first-paint-approval.mjs","scripts/ui-bundle-delta-report.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the affected workflow and actionlint rules. Neither changes the personal controller setup, endpoint or transfer verification process.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The Nightly wait occurs after final attestation and before ledger token creation. Mobile build, delivery and iOS acquisition recovery are unchanged.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked release records and marker ordering. The limited wait before writing changes neither native receipts nor what qualifies a release as verified.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Verified that the existing cohort admission, receipt verification and fallback rules remain. The optional delay precedes the ledger token and does not change release selection.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked hosted placement and concurrency. Source status shares a hosted queue runner and makes no private runner allocation or label change.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The guide still points to the canonical testing route. Earlier queue stops do not alter product-law evidence or its authoring process.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The timing step affects only a Nightly ledger writer. Ring selection, stable and RC publication, store promotion and action pins remain unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly-native-cohort.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Documented the single bounded Nightly delay and its fallback. Checked that required contexts, queue evidence and durable recording remain intact.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/actionlint-gate.mjs",".github/workflows/nightly-native-cohort.yml","scripts/nightly-ledger-window.mjs","scripts/__tests__/nightly-ledger-window.test.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The existing CI, actionlint and contributor routing still point to the same repository locations. No package or top-level ownership moved.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Verified that the Nightly change occurs downstream of delivery. Store entry, attestations and platform signing procedures are unchanged.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The ledger timing lookup neither reads nor publishes store listing assets and leaves the listing and store submission flow intact.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly-native-cohort.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Updated guard placement, skipped shard receipt handling, queue status publication, response budget and complete targeted Gallery attribution. Checked against the workflow steps and focused tests.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/gallery-pr-check.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/source-verification-policy.test.ts","scripts/actionlint-gate.mjs","scripts/ci-workflow-governance.mjs","scripts/gallery-main-attribution.mjs","scripts/check-queue-failure.mjs","scripts/__tests__/gallery-pr-composition.test.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed queue permissions and base publication. No changes reach work board authorization, storage, or product-facing access policy.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The PR probe reuses the two separately installed builds. The package layout, workspace installation contract and build outputs remain unchanged.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"The workspace performance smoke remains in statics on viable candidates with the same command, checks and limits. Only confirmed earlier queue failures stop work.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Compared the smoke command, feedback scope and receipt requirements. Viable candidates still run the same browser suite and the fast-checks aggregate still requires its success.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"packages/shared/README.md","note":"The cited development section on Linux workload budgets is unchanged. No shared package API, service supervision or build instructions moved.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide changes do not alter local focused execution, heavy slots or code-health review. Confirmed the existing script guidance still applies.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked development verification and testing references. The CI changes do not modify server fixtures, isolated services or orchestration ownership.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The test-effectiveness route remains intact. First-paint admission changes CI reporting without changing UI fixture or mounted test requirements.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The updated Gallery selection checks verify the exact requested records. Test isolation, fixture fidelity and screenshot capture contracts remain unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

@@ -6,6 +6,10 @@ import {
   getPathForView,
   resolveViewFromPath,
 } from '../app-shell/routing';
+import {
+  skillDetailPath,
+  skillNameForSelection,
+} from '../app-shell/skill-routes';
 import type { NavigationView } from '../types';
 
 const LEGACY_PATH_CASES = [
@@ -1028,3 +1032,15 @@ describe('retired Activity route (#928)', () => {
     });
   });
 });
+
+test.each(['new', 'release review', 'new%2Foverview'])(
+  'a saved skill named %s round-trips without opening the create form',
+  (name) => {
+    const path = skillDetailPath(name);
+    expect(path).not.toBe('/skills/new');
+    const view = resolveViewFromPath(path);
+    if (view.type !== 'guidance') throw new Error('Expected Skills');
+    expect(skillNameForSelection(view.selectedId ?? null)).toBe(name);
+    expect(getPathForView(view)).toBe(path);
+  },
+);

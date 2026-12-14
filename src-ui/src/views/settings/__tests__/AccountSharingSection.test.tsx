@@ -1,4 +1,8 @@
 /** @vitest-environment jsdom */
+import {
+  DEPLOYMENT_AUTHENTICATION_BASE_PATH,
+  DEPLOYMENT_AUTHENTICATION_VERSION,
+} from '@kontourai/station-contracts/deployment-authentication';
 import type { AccountSharingSettingView } from '@kontourai/station-contracts/local-accounts';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -63,8 +67,7 @@ function mount(accounts = false) {
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <AccountSharingSection />
-      {accounts && <LocalAccountsSection />}
+      {accounts ? <LocalAccountsSection /> : <AccountSharingSection />}
     </QueryClientProvider>,
   );
 }
@@ -112,9 +115,7 @@ test('prefers a reachable HTTPS address and labels loopback as local only', asyn
     ).checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -139,9 +140,7 @@ test('retains a remembered loopback address with its reachability warning', asyn
       .checked,
   ).toBe(true);
   expect(
-    screen.getByText(
-      "This address works only on this computer; people on other devices can't reach it.",
-    ),
+    screen.getByText('Only people on this computer can use this address.'),
   ).toBeTruthy();
 });
 
@@ -189,12 +188,8 @@ test('refreshes an already active choice until its pending commit clears, then s
   vi.stubGlobal('fetch', fetch);
   mount();
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByText('On')).toBeTruthy();
-  expect(
-    screen.getByText(
-      'The change is active; Station still reports it as pending.',
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText('Saving')).toBeTruthy();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
   expect(screen.queryByText(/Restart Station/)).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 
@@ -208,41 +203,62 @@ test('refreshes an already active choice until its pending commit clears, then s
   };
   await act(() => vi.advanceTimersByTimeAsync(1_500));
   expect(fetch).toHaveBeenCalledTimes(2);
-  expect(
-    screen.queryByText(
-      'The change is active; Station still reports it as pending.',
-    ),
-  ).toBeNull();
+  expect(screen.queryByText('Saving')).toBeNull();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', false);
   expect(screen.getByText('On')).toBeTruthy();
   await act(() => vi.advanceTimersByTimeAsync(45_000));
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 
-test('bounds pending-commit refresh while retaining an unresolved pending hint', async () => {
-  vi.useFakeTimers();
-  const fetch = vi.fn(async () =>
-    reply({
-      ...on,
-      pending: {
-        choice: { enabled: true, publicOrigin: OFFERED },
-        ready: true,
-      },
-    }),
-  );
-  vi.stubGlobal('fetch', fetch);
-  mount();
-  await act(() => vi.advanceTimersByTimeAsync(1));
-  await act(() => vi.advanceTimersByTimeAsync(30_000));
-  const reads = fetch.mock.calls.length;
-  expect(reads).toBeGreaterThan(1);
-  expect(
-    screen.getByText(
-      'The change is active; Station still reports it as pending.',
+test('a stalled save stops polling and lets the operator confirm persistence without another write', async () => {
+  const choice = { enabled: true as const, publicOrigin: OFFERED };
+  const active = {
+    ...off.active,
+    projectSharing: true,
+    localAccounts: true,
+    publicOrigin: OFFERED,
+  };
+  let saved = false;
+  const read = vi.fn(async () =>
+    reply(
+      saved
+        ? { ...off, active, stored: choice }
+        : { ...off, active, pending: { choice, ready: true } },
     ),
-  ).toBeTruthy();
-  await act(() => vi.advanceTimersByTimeAsync(45_000));
-  expect(fetch).toHaveBeenCalledTimes(reads);
+  );
+  vi.stubGlobal('fetch', read);
+  vi.useFakeTimers();
+  try {
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText('Saving')).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(screen.getByText(/could not confirm it will survive/)).toBeTruthy();
+    expect(read.mock.calls.length).toBeGreaterThan(1);
+    const check = screen.getByRole('button', { name: 'Check again' });
+    const count = read.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(read).toHaveBeenCalledTimes(count);
+    saved = true;
+    fireEvent.click(check);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(count + 1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
+
+function signInMethods() {
+  return reply({
+    version: DEPLOYMENT_AUTHENTICATION_VERSION,
+    issuer: 'station:test',
+    displayName: 'Station account',
+    sessionCookies: ['station-account'],
+    login: { kind: 'username-password', signInPath: '/sign-in/username' },
+    endpoints: [],
+  });
+}
 
 test.each([
   ['enable', off, on],
@@ -253,23 +269,25 @@ test.each([
     let current = initial;
     let accountsEnabled = initial.active.localAccounts;
     const fetch = vi.fn(async (url: string) =>
-      url.endsWith('/api/operator/accounts')
-        ? reply(
-            accountsEnabled
-              ? { kind: 'local', accounts: [] }
-              : { kind: 'none' },
-          )
-        : reply(current),
+      url.endsWith(DEPLOYMENT_AUTHENTICATION_BASE_PATH)
+        ? signInMethods()
+        : url.endsWith('/api/operator/accounts')
+          ? reply(
+              accountsEnabled
+                ? { kind: 'local', accounts: [] }
+                : { kind: 'none' },
+            )
+          : reply(current),
     );
     vi.stubGlobal('fetch', fetch);
     mount(true);
-    const initialText = initial.active.localAccounts
-      ? /No accounts yet/
-      : /Local accounts are not enabled/;
-    const changedText = changed.active.localAccounts
-      ? /No accounts yet/
-      : /Local accounts are not enabled/;
-    expect(await screen.findByText(initialText)).toBeTruthy();
+    const invitation = /Invite someone from Project settings/;
+    await screen.findByRole('switch');
+    const expectAccounts = (enabled: boolean) => {
+      expect(!!screen.queryByText(invitation)).toBe(enabled);
+      expect(!!screen.queryByText('Username and password')).toBe(enabled);
+    };
+    await waitFor(() => expectAccounts(initial.active.localAccounts));
     const client = clients[clients.length - 1];
     const sharingKey = [
       'operator-account-sharing',
@@ -308,14 +326,13 @@ test.each([
       client.invalidateQueries({ queryKey: sharingKey, exact: true }),
     );
     expect(accountReads()).toBe(1);
-    expect(screen.getByText(initialText)).toBeTruthy();
+    expectAccounts(initial.active.localAccounts);
 
     current = changed;
     await act(() =>
       client.invalidateQueries({ queryKey: sharingKey, exact: true }),
     );
-    expect(await screen.findByText(changedText)).toBeTruthy();
-    expect(screen.queryByText(initialText)).toBeNull();
+    await waitFor(() => expectAccounts(changed.active.localAccounts));
     expect(accountReads()).toBe(2);
     await act(() =>
       client.invalidateQueries({ queryKey: sharingKey, exact: true }),
@@ -383,9 +400,7 @@ test.each([
       outcome === undefined ? 'link' : 'button',
       {
         name:
-          outcome === undefined
-            ? 'Open the separate confirmation page'
-            : 'Review in the app dialog',
+          outcome === undefined ? 'Open review' : 'Review in the app dialog',
       },
     );
     if (outcome === undefined)
@@ -395,6 +410,15 @@ test.each([
     expect(
       screen.queryByText(/Waiting for Station to finish applying this change/),
     ).toBeNull();
+    if (outcome === undefined)
+      expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.closest('.account-sharing__actions')).toBeTruthy();
+    expect(screen.getByText('Awaiting review')).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
     fireEvent.click(link);
     await waitFor(() =>
       expect(review.show).toHaveBeenCalledWith(
@@ -427,7 +451,7 @@ test.each([
     } else {
       expect(
         screen.getByRole('link', {
-          name: 'Open the separate confirmation page',
+          name: 'Open review',
         }),
       ).toBeTruthy();
     }
@@ -475,6 +499,8 @@ test('reconciles a lost native decision reply with late success without resubmis
       writes++;
       return confirmationReply();
     }
+    if (url.endsWith(DEPLOYMENT_AUTHENTICATION_BASE_PATH))
+      return signInMethods();
     if (url.endsWith('/api/operator/accounts'))
       return reply(
         current.active.localAccounts
@@ -491,33 +517,23 @@ test('reconciles a lost native decision reply with late success without resubmis
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(24_000));
-  expect(screen.getByText(/Local accounts are not enabled/)).toBeTruthy();
+  expect(screen.queryByText(/Invite someone from Project settings/)).toBeNull();
   current = {
     ...on,
     pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready: true },
   };
   await act(() => vi.advanceTimersByTimeAsync(1_500));
-  expect(screen.getByText('On')).toBeTruthy();
-  expect(
-    screen.getByText(
-      'The change is active; Station still reports it as pending.',
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText('Saving')).toBeTruthy();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
   expect(screen.queryByText(/Restart Station/)).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByText(/No accounts yet/)).toBeTruthy();
+  expect(screen.getByText(/Invite someone from Project settings/)).toBeTruthy();
   current = on;
   await act(() => vi.advanceTimersByTimeAsync(1_500));
-  expect(
-    screen.queryByText(
-      'The change is active; Station still reports it as pending.',
-    ),
-  ).toBeNull();
+  expect(screen.queryByText('Saving')).toBeNull();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', false);
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
-    'disabled',
-    true,
-  );
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
   const reads = fetch.mock.calls.length;
   await act(() => vi.advanceTimersByTimeAsync(90_000));
   expect(fetch).toHaveBeenCalledTimes(reads);
@@ -646,10 +662,7 @@ test('a retry rechecks server state and does not resubmit a change applied after
   await act(() => vi.advanceTimersByTimeAsync(1));
   expect(screen.getByText('On')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
-    'disabled',
-    true,
-  );
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
   expect(writes).toBe(1);
 });
 
@@ -712,7 +725,7 @@ test.each([false, true])(
     if (opened)
       fireEvent.click(
         screen.getByRole('link', {
-          name: 'Open the separate confirmation page',
+          name: 'Open review',
         }),
       );
     await act(() => vi.advanceTimersByTimeAsync(3_000));
@@ -727,7 +740,7 @@ test.each([false, true])(
     ).toBeTruthy();
     expect(
       screen.queryByRole('link', {
-        name: 'Open the separate confirmation page',
+        name: 'Open review',
       }),
     ).toBeNull();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(

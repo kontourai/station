@@ -2,12 +2,15 @@ import { isAuthorityObservation } from '@kontourai/station-contracts/authority-o
 import { CHAT_ATTACHMENT_MAX_BYTES } from '@kontourai/station-contracts/chat-attachment';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parsePublicStationHandshake,
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_IMPORT_DELETED_CODE,
   type ConversationImportRequestV1,
@@ -38,12 +41,38 @@ import {
   fetchRemoteStationBytes,
   RELAYED_RESPONSE_HEADER,
   type RemoteStationForwarder,
+  type RemoteStationTarget,
   streamRemoteStation,
 } from '../../services/remote-stations/remote-station-forwarder.js';
 import {
   classifyPeerChatOperation,
   transformPeerChatBody,
 } from './peer-chat-policy.js';
+
+// Verify the public handshake before presenting a peer credential on any chat path.
+async function readPeerHandshake(
+  target: RemoteStationTarget,
+  signal: AbortSignal,
+  current: () => boolean,
+) {
+  const response = await fetchRemoteStationBytes(
+    `${target.apiBase}${PUBLIC_STATION_HANDSHAKE_PATH}`,
+    { signal },
+    target.requestOptions.timeoutMs,
+    current,
+    64 * 1024,
+  );
+  const identity = response.ok
+    ? parsePublicStationHandshake(await response.json().catch(() => null))
+    : undefined;
+  return {
+    status: response.status,
+    identity:
+      identity?.environmentId === target.environmentId && current()
+        ? identity
+        : undefined,
+  };
+}
 
 export function createPeerChatRoutes(deps: {
   peers: Pick<PeerCredentialStore, 'get'>;
@@ -63,6 +92,7 @@ export function createPeerChatRoutes(deps: {
           agentSlug: string;
           title: string;
           messages: readonly ConversationMessage[];
+          isCurrent: () => boolean;
         }
       | undefined
     >;
@@ -139,6 +169,15 @@ export function createPeerChatRoutes(deps: {
     };
     // Reading this Station's own chat fails here, definitely and before any
     // contact with the paired Station: never as "could not reach" it.
+    const busy = () =>
+      c.json(
+        {
+          success: false,
+          code: CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
+          error: 'Wait for this chat to finish, then retry.',
+        },
+        409,
+      );
     let source: Awaited<ReturnType<typeof handoff.readSource>>;
     try {
       source = await handoff.readSource(c, body.conversationId);
@@ -147,6 +186,7 @@ export function createPeerChatRoutes(deps: {
         error && typeof error === 'object' && 'code' in error
           ? (error as { code?: unknown }).code
           : undefined;
+      if (code === CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE) return busy();
       return c.json(
         {
           success: false,
@@ -191,22 +231,12 @@ export function createPeerChatRoutes(deps: {
           { success: false, error: 'Reconnect to the paired Station.' },
           409,
         );
-      const handshake = await fetchRemoteStationBytes(
-        `${target.apiBase}/.well-known/station/v1`,
-        { headers: target.requestOptions.headers, signal: request.signal },
-        target.requestOptions.timeoutMs,
+      const { identity } = await readPeerHandshake(
+        target,
+        request.signal,
         current,
-        64 * 1024,
       );
-      const identity: unknown = await handshake.json().catch(() => null);
-      if (
-        !handshake.ok ||
-        !identity ||
-        typeof identity !== 'object' ||
-        !('environmentId' in identity) ||
-        identity.environmentId !== id ||
-        !current()
-      )
+      if (!identity)
         return c.json(
           {
             success: false,
@@ -215,13 +245,18 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
-      const flags =
-        'capabilities' in identity &&
-        identity.capabilities &&
-        typeof identity.capabilities === 'object'
-          ? (identity.capabilities as Record<string, unknown>)
-          : {};
-      if (flags.conversationStationHandoff !== true)
+      if (
+        identity.compatibility.minClientProtocol >
+        STATION_COMPAT_PROTOCOL_VERSION
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Update this Station to continue chats there.',
+          },
+          409,
+        );
+      if (identity.capabilities?.conversationStationHandoff !== true)
         return c.json(
           {
             success: false,
@@ -260,6 +295,7 @@ export function createPeerChatRoutes(deps: {
           { success: false, error: 'Station access changed.' },
           409,
         );
+      if (!source.isCurrent()) return busy();
       forwarded = true;
       const response = await fetchRemoteStationBytes(
         `${target.apiBase}/agents/${encodeURIComponent(body.targetAgent)}/conversation-imports`,
@@ -476,27 +512,13 @@ export function createPeerChatRoutes(deps: {
           },
           424,
         );
-      const handshake = await fetchRemoteStationBytes(
-        `${target.apiBase}/.well-known/station/v1`,
-        {
-          headers: target.requestOptions.headers,
-          signal: request.signal,
-        },
-        target.requestOptions.timeoutMs,
+      const { identity, status } = await readPeerHandshake(
+        target,
+        request.signal,
         current,
-        64 * 1024,
       );
-      if (handshake.status === 401 || handshake.status === 403)
-        return refuseTarget(handshake.status);
-      const identity: unknown = await handshake.json();
-      if (
-        !handshake.ok ||
-        !identity ||
-        typeof identity !== 'object' ||
-        !('environmentId' in identity) ||
-        identity.environmentId !== id ||
-        !current()
-      )
+      if (status === 401 || status === 403) return refuseTarget(status);
+      if (!identity)
         return c.json(
           {
             success: false,
@@ -505,15 +527,8 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
-      const flags =
-        'capabilities' in identity &&
-        identity.capabilities &&
-        typeof identity.capabilities === 'object'
-          ? identity.capabilities
-          : {};
       const localConversation =
-        'delegationLocalConversationV1' in flags &&
-        flags.delegationLocalConversationV1 === true;
+        identity.capabilities?.delegationLocalConversationV1 === true;
       if (descriptor) {
         const authorityReply = await fetchRemoteStationBytes(
           `${target.apiBase}/api/auth/authority`,
