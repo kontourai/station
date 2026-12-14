@@ -37,6 +37,12 @@ export const UI_PROXY_BACKEND_PREFIXES: string[] = [
   '/observability',
 ];
 
+// Identity providers return through a browser navigation. Serving the app
+// here would skip the callback that verifies the code and sets the session.
+export const UI_PROXY_BACKEND_NAVIGATION_PREFIXES = [
+  '/api/account-auth/callback',
+];
+
 /** Outside OAuth discovery must not pass through the attested UI proxy. */
 export const UI_PROXY_EXCLUDED_PREFIXES = [
   '/oauth',

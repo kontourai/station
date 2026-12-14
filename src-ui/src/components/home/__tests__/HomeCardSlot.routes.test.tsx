@@ -13,6 +13,9 @@ import {
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+const mobile = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: mobile }));
+
 const build = vi.hoisted(() => ({ endpoint: '' }));
 vi.mock(
   '../../../../../src-server/domain/telemetry-build-constants.js',
@@ -336,6 +339,7 @@ const available = (codexPrompts: boolean) => {
 };
 
 beforeEach(() => {
+  mobile.mockReturnValue(true);
   bridge.request.mockClear();
   imports.preview.mockClear();
   resetHomeCardDismissals();
@@ -394,21 +398,26 @@ test('only one card shows, and closing each one reveals the next, once', async (
   }
 });
 
-test('without Codex prompts the apps tip follows usage sharing', async () => {
-  available(false);
-  const host = await hostFixture();
-  const { view } = mount(host);
-  try {
-    await screen.findByTestId('usage-sharing-card');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss usage sharing' }),
-    );
-    await screen.findByTestId('apps-tip');
-    expect(shown()).toEqual(['apps-tip']);
-  } finally {
-    await finish(host, view);
-  }
-});
+test.each([true, false])(
+  'only phones need the apps tip after usage sharing (mobile %s)',
+  async (isMobile) => {
+    mobile.mockReturnValue(isMobile);
+    available(false);
+    const host = await hostFixture();
+    const { view } = mount(host);
+    try {
+      await screen.findByTestId('usage-sharing-card');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+      );
+      await waitFor(() =>
+        expect(shown()).toEqual(isMobile ? ['apps-tip'] : []),
+      );
+    } finally {
+      await finish(host, view);
+    }
+  },
+);
 
 test('a refused Codex prompts check, as for anyone but the operator, offers nothing', async () => {
   imports.result = { data: undefined, isLoading: false };

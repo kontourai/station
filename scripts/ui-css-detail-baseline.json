@@ -265,7 +265,7 @@
     "src-ui/src/views/SettingsView.css": {
       "letter-spacing": 2,
       "uppercase": 1,
-      "literal-spacing": 51
+      "literal-spacing": 49
     },
     "src-ui/src/views/SortableTable.css": {
       "uppercase": 1,

@@ -180,7 +180,7 @@ export function SystemSection({
         </label>
         <ManagedSettingBadge provenance={provenance?.logLevel} />
         <ManagedFieldset provenance={provenance?.logLevel}>
-          <select
+          <Select
             id="logLevel"
             value={config.logLevel || 'info'}
             onChange={(event) =>
@@ -195,7 +195,7 @@ export function SystemSection({
             <option value="info">Info</option>
             <option value="debug">Debug</option>
             <option value="trace">Trace</option>
-          </select>
+          </Select>
         </ManagedFieldset>
         <span className="settings__field-hint">
           Choose how much detail Station logs.

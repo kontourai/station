@@ -1,0 +1,39 @@
+{
+  "revision": "dfc042cd171d09aed2e90e11f11333748fb8432f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified that useInboxPanelController still owns desktop and mobile inbox actions. Its snooze dispatch now shares the Home change hook and preserves the controller boundary.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced personal snooze and wake through the inbox controller, Home and plugin lanes, the work-state route and the request observer. Documented preview gating, authority, offline replay and foreground refresh.","inputs":["docs/design/chat-composer.md","src-server/routes/chat/conversation-work-state.ts","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/chat-dock/useConversationWorkState.ts","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/utils/activity-snooze-store.ts","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the Ops Cockpit projection path through usePluginWorkLanes. It still consumes the shared workStatus partition and exposes read-only lanes under the active authority.","inputs":["docs/design/extensibility-audit.md","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Verified that the existing scoped search and work row actions still route through the shared inbox groups. Personal snoozes change shelf membership without changing placement.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the inbox controller retains selection currency and that the personal snooze path excludes peer rows and partitions pending work by verified authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API reference delta against the terminal socket transport citation. Only the personal conversation work-state response and update contract changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings row explains personal chat snoozes under an existing preview. It adds no permission or provider work and preserves the feature preview guidance.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed that the existing Open and Settled inbox setting retains its name, preview identifier, default and lifecycle. Settings now names synced snoozes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and SDK integration links against the new conditional personal work-state change. Existing boolean settlement callers and client transport scope still work.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified that moving the shared hidden-session migration into the live work-state controller leaves the existing Undo action stack, focus and keyboard handling intact.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared phone and desktop row actions and shelf partition. Snooze still opens existing duration choices, pinning wakes the chat and the mobile swipe gestures retain their owners.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Matched the personal work-state response and conditional PUT to the Hono route, validation and identity checks. Reviewed 409 handling, wake events and independent settlement writes against focused tests.","inputs":["docs/reference/api.md","src-server/routes/chat/__tests__/conversation-work-state.test.ts","src-server/routes/chat/conversation-work-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both work-lane projection and the SDK client. Verified additive snooze reads, the typed conditional change and the retained boolean settlement call with scoped requests.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/conversations.ts","src-server/routes/chat/__tests__/conversation-work-state.test.ts","src-server/routes/chat/conversation-work-state.ts","src-ui/src/views/home/usePluginWorkLanes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the two live inboxes, offline reconnection, early wake and preview-off local fallback with the shared Home and inbox dispatch. Confirmed a snoozed chat leaves Continue and remains reachable in Snoozed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxScopeFilter.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/utils/activity-snooze-store.ts","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the Open and Settled inbox setting controls personal chat snoozes alongside settlement. Disabling the preview uses local snoozes and preserves host state.","inputs":["docs/user/settings.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified that the documented SDK client entry still carries the public contract. The plugin host uses shared lane projections without adding any plugin dependency on Station internals.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Confirmed the shared desktop and phone controller continues to own inbox actions. Both shells dispatch snooze and wake through that controller without separate requests per row.","inputs":["src-ui/AGENTS.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]}
+  ]
+}

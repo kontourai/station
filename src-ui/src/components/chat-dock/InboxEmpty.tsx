@@ -1,4 +1,31 @@
 import { Empty, FilteredEmpty } from '../state';
+import type { useInboxPanelController } from './useInboxPanelController';
+
+export function InboxSearchEmpty({
+  query,
+  scope,
+  setQuery,
+}: Pick<
+  ReturnType<typeof useInboxPanelController>,
+  'query' | 'scope' | 'setQuery'
+>) {
+  const project = scope.projectChoices.get(scope.effectiveValue);
+  return (
+    <FilteredEmpty
+      query={query}
+      title={
+        project
+          ? `No chats match “${query.trim()}” in ${project.label}`
+          : `No chats match “${query.trim()}”`
+      }
+      clearLabel={project ? 'Search all projects' : 'Clear search'}
+      onClear={() => {
+        if (project) scope.onChange('all');
+        else setQuery('');
+      }}
+    />
+  );
+}
 
 /**
  * What an empty dock list says, on the desktop dock and the phone sheet alike:

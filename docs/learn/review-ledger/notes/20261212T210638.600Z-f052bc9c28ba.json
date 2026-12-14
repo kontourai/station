@@ -1,0 +1,29 @@
+{
+  "revision": "71794b7bb9f59ecdd376e9a2ec52a0033550fc9d",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The new testing section adds a command for one isolated extended spec. Confirmed fixture, host slot, evidence, runtime and suite selection rules still match. The recipe uses the existing Station lifecycle and a local model fixture.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the one-answer journey against the manifest. It belongs to extended browser coverage, without changing the primary product suite, PR smoke selection, or physical device evidence.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the one-answer journey against the manifest. It belongs to extended browser coverage, without changing the primary product suite, PR smoke selection, or physical device evidence.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the one-answer journey against the manifest. It belongs to extended browser coverage, without changing the primary product suite, PR smoke selection, or physical device evidence.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the extended spec command, isolated home, real share routes, anonymous reader and separate short-lived API grant against the implemented spec. Scope remains single host.","inputs":["docs/guides/testing.md","tests/answer-share-live.spec.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed Share answer, copying the same URL after denial, loopback warning, reader provenance, status chips and the two-step revoke. Only the open sharing control keeps the minted token. The Settings list never receives it. The browser uses the UI origin and expiry from the share.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/settings/AnswerSharesSection.tsx","src-ui/src/views/share/SharedAnswerView.tsx","src-ui/src/components/chat/ShareAnswerButton.css","src-ui/src/views/settings/AnswerSharesSection.css"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Reviewed Share answer, copying the same URL after denial, loopback warning, reader provenance, status chips and the two-step revoke. Only the open sharing control keeps the minted token. The Settings list never receives it. The browser uses the UI origin and expiry from the share.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/ShareAnswerButton.tsx","src-ui/src/views/settings/AnswerSharesSection.tsx","src-ui/src/components/chat/ShareAnswerButton.css","src-ui/src/views/settings/AnswerSharesSection.css"]}
+  ]
+}
