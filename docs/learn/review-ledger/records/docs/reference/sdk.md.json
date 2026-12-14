@@ -938,7 +938,11 @@
 
     "packages/sdk/src/client/execution-response.ts",
 
-    "src-ui/src/views/project-page/RoomStandbySetup.tsx"
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
   ],
 
   "checks": [

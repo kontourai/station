@@ -61,6 +61,7 @@ import {
   RoomAgentActivity,
   type RoomAgentPhase,
 } from '../../components/room/RoomAgentActivity';
+import { RoomAgentProfile } from '../../components/room/RoomAgentProfile';
 import {
   RoomAttachmentList,
   type RoomAttachmentSource,
@@ -100,6 +101,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   RoomCoordinatorBar,
@@ -621,6 +623,7 @@ function ProjectRoomSession({
   const composer = useRef<HTMLTextAreaElement>(null);
   const section = useRef<HTMLElement>(null);
   const compact = useIsMobile();
+  const profiles = useSurfaceVisibilityFlags().has('task-collaboration');
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
   const [standbyReserved, setStandbyReserved] = useState(false);
   const channels = useProjectRoomChannels(requestScope, slug, projectId);
@@ -1624,6 +1627,15 @@ function ProjectRoomSession({
       ).values(),
     ];
     const name = message.actor.displayName;
+    const request =
+      profiles && message.actor.kind === 'agent' && !message.deletedAt
+        ? room.agents.find(
+            (item) =>
+              item.state === 'published' &&
+              item.publishedMessageId === message.messageId &&
+              item.agentId === message.actor.id,
+          )
+        : undefined;
     const reactions = reactionViews(message);
     const showReactions = (anchor: HTMLElement) =>
       openPopover(setReactionsFor, message.messageId, anchor);
@@ -1646,6 +1658,17 @@ function ProjectRoomSession({
         id: message.actor.id,
         label: name,
         agent: message.actor.kind === 'agent',
+        avatar: request && (
+          <RoomAgentProfile
+            name={name}
+            scope={requestScope}
+            projectSlug={slug}
+            agentId={request.agentId}
+            requestedBy={
+              memberNames.get(request.actor.id) ?? request.actor.displayName
+            }
+          />
+        ),
       },
       at: message.createdAt,
       reply: !inThread && !!message.replyTo,

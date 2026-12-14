@@ -1,6 +1,9 @@
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import { expect, test } from 'vitest';
-import { derivePullRequestDependencyStacks } from '../pull-request-dependency-stacks';
+import {
+  createStackSelector,
+  derivePullRequestDependencyStacks,
+} from '../pull-request-dependency-stacks';
 
 const request = (
   ref: string,
@@ -68,4 +71,22 @@ test('reports cycles without dropping either exact layer', () => {
   expect(stacks).toMatchObject([
     { state: 'cyclic', layers: [{ position: 0 }, { position: 1 }] },
   ]);
+});
+
+test('reuses topology across check refreshes and invalidates when a branch or repository changes', () => {
+  const select = createStackSelector();
+  const root = request('1', 'first', 'main');
+  const child = request('2', 'second', 'first');
+  const initial = select([root, child], 'first read');
+  expect(initial).toHaveLength(1);
+  expect(select([root, { ...child, title: 'Updated' }], 'second read')).toBe(
+    initial,
+  );
+  expect(
+    select([root, { ...child, targetBranch: 'main' }], 'third read'),
+  ).toHaveLength(2);
+  expect(select([root, child], 'fourth read')).toHaveLength(1);
+  expect(
+    select([root, { ...child, host: 'other.test' }], 'fifth read'),
+  ).toHaveLength(2);
 });
