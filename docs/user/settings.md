@@ -259,7 +259,7 @@ the person behind this work when the room supplies a name. For a matched
 Task answer, **View work** opens that run through the chat dock. Availability
 describes setup. It does not tell you whether an Agent is busy or who pays.
 
-In a writable Task conversation, [invite a team](../guides/starter-work.md#invite-a-team)
+In a writable Task conversation, [invite a team](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#invite-a-team)
 to propose work to the room. Opening a profile shares nothing. Posting an
 invitation shares only the message you review.
 
