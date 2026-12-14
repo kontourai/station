@@ -843,7 +843,8 @@ function BrowserSessionPane({
     'none' | 'sessions' | 'console' | 'network'
   >('none');
   const [addressFocused, setAddressFocused] = useState(false);
-  const artifactsEnabled = useSurfaceVisibilityFlags().has('browser-artifacts');
+  const flags = useSurfaceVisibilityFlags();
+  const artifactsEnabled = flags.has('browser-artifacts');
   const paneRef = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const shortcutStore = useOptionalKeyboardShortcuts();
@@ -2147,6 +2148,7 @@ function BrowserSessionPane({
         record &&
         generation !== undefined ? (
           <BrowserAnnotationFlow
+            feedbackEnabled={artifactsEnabled && flags.has('draft-references')}
             key={`${browserSessionId}:${generation}:${record.url}:${record.viewport.width}:${record.viewport.height}:${record.zoomFactor ?? 1}`}
             stageRef={stageRef}
             record={record}

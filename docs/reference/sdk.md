@@ -2138,9 +2138,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`
@@ -7065,6 +7065,21 @@ See the [SDK reader](../../packages/sdk/src/client/quote-source.ts),
 Station API base, a `PullRequestReviewTarget` (provider, host, repository owner
 and name, native ref, and resolving Project context), and the host-captured
 `requestScope`. Repository identity never comes from a display URL.
+
+Pass `checks`, `conversation` or `files` as the fourth argument to
+`getPullRequestReview` for a section read. An omitted section requests
+the complete snapshot. Older servers may return that snapshot even for a
+section request. Combine sections only for the same authority, target,
+head and base. The workspace may expose a GitHub Actions `jobId` to the
+operator. `getPullRequestCheckDetails(base, target, { jobId, headSha, page },
+options)` reads one log page and checks the job, revision and page in
+the response. Page zero is the tail. Increase the page while `earlier`
+is true. Keep these reads out of persistent caches.
+
+With the workspace preview enabled and a resolving thread,
+`useOpenPullRequestMutation` can return `linkStatus` of `linked` or
+`unlinked` alongside the provider result. A failed chat link after
+successful creation calls for linking the existing PR.
 
 Review reads validate the returned exact target and revision. Approvals and
 review-origin merges carry the inspected head SHA to the provider. The provider

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { loadPublicDocs } from '../build-github-pages.mjs';
 import {
   renderWhatsNewMarkdown,
   selectWhatsNewSlices,
@@ -203,7 +204,7 @@ describe("what's new page check", () => {
     expect(result.output).toMatch(/What's new page matches the deploy ledger/);
   });
 
-  test('rejects a page that has drifted, then accepts a regeneration', () => {
+  test('the CLI and Pages admission reject drift and accept regeneration', async () => {
     const directory = makeTempDir('station-whats-new-');
     const ledger = join(directory, 'docs/reference/deploy-ledger.json');
     mkdirSync(dirname(ledger), { recursive: true });
@@ -211,6 +212,21 @@ describe("what's new page check", () => {
     const page = join(directory, 'docs/user/whats-new.md');
     mkdirSync(dirname(page), { recursive: true });
     writeFileSync(page, "# What's new\n\nHand edited.\n");
+    const manifestPath = join(directory, 'public-docs.json');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        documents: [{ source: 'user/whats-new.md', section: 'Start Here' }],
+      }),
+    );
+    const admit = () =>
+      loadPublicDocs({
+        root: join(directory, 'docs'),
+        manifestPath,
+        isTracked: () => true,
+      });
+    await expect(admit()).rejects.toThrow("What's new page is stale");
     const stale = runPage(['--check', directory], directory);
     expect(stale.status, stale.output).toBe(1);
     expect(stale.output).toMatch(/What's new page is stale/);
@@ -219,5 +235,8 @@ describe("what's new page check", () => {
     const fresh = runPage(['--check', directory], directory);
     expect(fresh.status, fresh.output).toBe(0);
     expect(readFileSync(page, 'utf8')).toContain('Nightly desktop');
+    await expect(admit()).resolves.toHaveLength(1);
+    writeFileSync(ledger, '[]\n');
+    await expect(admit()).rejects.toThrow("What's new page is stale");
   });
 });

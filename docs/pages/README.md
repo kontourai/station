@@ -27,6 +27,11 @@ Run:
 npm run docs:pages:build
 ```
 
+When admitting [What’s new](../user/whats-new.md), the builder compares
+the page with a fresh render of the deploy ledger. If the two differ, follow
+the [regeneration instructions](../guides/documentation.md#edit-for-clear-language)
+before publishing.
+
 The build copies the hand-authored assets, renders only manifest-listed
 Markdown, and checks every emitted HTML file for broken or escaping relative
 links. It writes disposable output to `dist-pages/`; do not edit that directory
@@ -96,8 +101,9 @@ renders no page for it and this builder never publishes it. The manifest's
   parentheses.
 - `docs/user/workspace-checkpoints.md` and `docs/user/houston.md`: the
   unadmitted user guides.
-- For each new internal review under `docs/reviews/` or `docs/ui/reviews/`,
-  add its exact Markdown path to `exclude` in `corpus.json`. The Docs kit
-  reachability check flags any review left unclassified.
+- For internal reviews under `docs/reviews/` or `docs/ui/reviews/`, add each
+  Markdown file’s exact path to `exclude` in [the Corpus manifest](../../corpus.json).
+  Include the README for each new screenshot review. The Docs kit reachability
+  check flags unclassified reviews.
 
 Admitting or withdrawing a document changes both files.

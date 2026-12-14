@@ -79,22 +79,18 @@ export function DeviceName({
         <span className="station-device-name__meta">
           {connectedLabel}
           {canRename ? (
-            <>
-              {' '}
-              ·{' '}
-              <Button
-                variant="ghost"
-                tone="link"
-                aria-label={`Rename ${device.name}`}
-                disabled={busy}
-                onClick={() => {
-                  setDraft(device.name);
-                  onStartRename();
-                }}
-              >
-                Rename
-              </Button>
-            </>
+            <Button
+              variant="ghost"
+              tone="link"
+              aria-label={`Rename ${device.name}`}
+              disabled={busy}
+              onClick={() => {
+                setDraft(device.name);
+                onStartRename();
+              }}
+            >
+              Rename
+            </Button>
           ) : null}
         </span>
       </div>
@@ -127,21 +123,15 @@ export function DeviceName({
           disabled={busy}
           onChange={(event) => setDraft(event.target.value)}
         />
+        <Button type="button" disabled={busy} onClick={onCancelRename}>
+          Cancel
+        </Button>
         <Button
           type="submit"
-          size="sm"
           variant="primary"
           disabled={busy || trimmed === ''}
         >
           Save
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy}
-          onClick={onCancelRename}
-        >
-          Cancel
         </Button>
       </div>
       {error ? (

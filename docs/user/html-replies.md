@@ -39,6 +39,37 @@ that does not resolve inside the Project gets the same answer whether or not
 anything exists there. These file previews follow
 the current file bytes and are not retained published pages.
 
+## Draft references
+
+Turn on **Draft references** under **Settings → Advanced → Feature previews**.
+In an editable chat with **Visual reply actions** enabled, choose **More visual
+reply actions → Add page to draft** to reference a published page. Describe
+what you want to explore, change or build before sending.
+
+In a Task conversation, choose **Ask an agent**, select an Agent and open
+**Task references** beside the message. The menu also holds **Discard draft**.
+
+- **Task context** lets you choose goals, checklist items and Task memory
+  entries. Add them to the current draft or, with **Chat workspace choice**
+  enabled, choose **New worktree draft** to request a new worktree. Station keeps
+  an existing draft intact. Review the Agent and workspace before starting.
+- **Link requirement** appears for items under **Done when** or **Checklist**
+  in the brief. Choose a requirement and optionally a kept output.
+  **Save review reference** records the plan revision and output identity in
+  Task memory. It leaves the checklist and Task status unchanged.
+- **Compare pages** shows up to two visual replies kept in the Task. Viewing
+  requires access to the original pages. Choose one to reference in your draft
+  or save the selection as a Task memory decision.
+
+References identify outputs without copying their files. Add your own request
+before sending. For feedback on a running page, [annotate it in the Browser](https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md)
+and add what should change.
+
+For a guided workflow, choose **Use a visual skill** in New chat when one is
+installed. The optional [Product workshop plugin](https://github.com/kontourai/station/tree/main/examples/product-workshop)
+offers interviews, interactive prototypes, planning and verification. It works
+independently of Draft references. Clickable prototypes require publishing tools.
+
 ## Images saved on the host
 
 With the **Chat images from the host** Feature Preview on by default (**Settings →

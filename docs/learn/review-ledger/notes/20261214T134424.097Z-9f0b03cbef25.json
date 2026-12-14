@@ -1,0 +1,7 @@
+{
+  "revision": "56fb31a91f9d0fe89c97b841c76edcc4b8108c93",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Rechecked the merged compact Share and Shared controls and the Task collaboration preview. In Chromium, opening and cancelling Review audience left the Task private. Explicit keyboard confirmation published only that Task and sent the displayed audience. Review audience and Share Task were trailing at 390 and 1440 pixels in both themes. Both invited-admin and two-guest journeys passed on 1e073eddea with controlled accounts.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]}
+  ]
+}

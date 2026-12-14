@@ -81,6 +81,19 @@ function compose(c: StationInstructionCapabilities) {
   return r;
 }
 
+test.each(['claude', 'codex', 'acp', 'muse', 'other'] as const)(
+  '%s uses the same wait and parent handoff when the tools are available',
+  (harness) => {
+    const parent = compose(caps({ harness })).text;
+    expect(parent).toContain('watch_pull_request_status');
+    expect(parent).toContain('end your turn');
+    expect(parent).toContain('Do not poll');
+    const child = compose(caps({ harness, delegated: true })).text;
+    expect(child).toContain('The parent owns the wait');
+    expect(child).not.toContain('Do not poll or sleep');
+  },
+);
+
 describe('registry', () => {
   test('every tool-shaped name in the full text is a registered tool or pinned vocabulary', () => {
     const { text } = compose(caps());
