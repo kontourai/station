@@ -61,7 +61,7 @@ svg.chart text.end{fill:var(--ink2);font-weight:600}svg.chart text.note{fill:var
 .legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:.6rem 0 0;color:var(--ink2);font-size:.8rem}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
 .legend i.key-line{height:2px;width:14px;vertical-align:3px;background:currentColor}
-details.table{margin-top:.6rem;font-size:.8rem;color:var(--ink2)}
+details.table{overflow-x:auto;margin-top:.6rem;font-size:.8rem;color:var(--ink2)}
 details.table summary{cursor:pointer;color:var(--muted)}
 details.table table{border-collapse:collapse;margin-top:.4rem;width:100%}
 details.table td,details.table th{text-align:left;padding:.2rem .4rem;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
