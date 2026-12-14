@@ -354,8 +354,8 @@ export class SchedulerService {
     return this.builtin.startWebhookEvent(target, admission);
   }
 
-  containsClaimedBuiltinJob(runId: string, jobNamePrefix: string): boolean {
-    return this.builtin.containsClaimedJob(runId, jobNamePrefix);
+  claimedConversationRun(runId: string) {
+    return this.builtin.claimedConversationRun(runId);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

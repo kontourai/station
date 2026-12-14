@@ -1,0 +1,9 @@
+{
+  "revision": "0647668f82299f5fbe92ca964f26aece25f6e10c",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The Settings Overview account action now uses sentence case. The Feature previews section link, scope and authorization described by both guides remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Settings Overview account action now uses sentence case. The Feature previews section link, scope and authorization described by both guides remain accurate.","inputs":["docs/user/settings.md"]}
+  ]
+}

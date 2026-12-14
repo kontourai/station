@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
@@ -6,7 +6,11 @@ import type {
   KnowledgeIndexEntry,
 } from '@kontourai/station-contracts/knowledge-index';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  createMarkdownFolderDescriptor,
+  markdownFolderIdentity,
+} from '../../knowledge-store/adapters/markdown-folder.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { knowledgeEmbeddingIdentity } from '../embedding-identity.js';
 import { RebuildInProgressError } from '../inflight-guard.js';
@@ -326,6 +330,29 @@ describe('SqliteVecIndexProvider', () => {
     } finally {
       rmSync(storeRoot, { recursive: true, force: true });
     }
+  });
+
+  test('a direct rebuild never sends live folder contents to an embedder', async () => {
+    const folder = join(dir, 'notes');
+    const home = join(dir, 'station');
+    mkdirSync(folder);
+    mkdirSync(home);
+    writeFileSync(join(folder, 'Note.md'), 'Private note');
+    const store = new KnowledgeStoreProvider(new FakeRootPersistence());
+    store.registerAdapter(createMarkdownFolderDescriptor(home, () => true));
+    const root = await store.createRoot({
+      scope: { kind: 'personal' },
+      adapterId: 'markdown-folder',
+      displayName: 'Notes',
+      storeRoot: folder,
+      folderIdentity: await markdownFolderIdentity(folder),
+    });
+    const embedder = new StubEmbedder(4);
+    const embed = vi.spyOn(embedder, 'embed');
+    await expect(
+      provider.rebuildRoot(root.id, { store, embedder }),
+    ).rejects.toThrow(/live text search/);
+    expect(embed).not.toHaveBeenCalled();
   });
 
   test('rebuildRoot keeps the existing root partition when the embedder resolves with a malformed batch', async () => {

@@ -3115,6 +3115,14 @@ root whose metadata is invalid for that adapter before an adapter is returned,
 including when an instance is cached. It is an internal validation hook, not a
 grant or a public plugin admission policy.
 
+For a read-only Markdown folder, `KnowledgeRootValidation.folderIdentity`
+identifies the directory that passed validation. The caller echoes this
+value as `expectedFolderIdentity` on registration. The stored
+`KnowledgeStoreRoot.folderIdentity` participates in the root identity key.
+`KnowledgeStoreAdapter.supportsIndexing: false` excludes the adapter from
+the derived vector index and graph sync. `readRecordBatch` can report an
+incomplete scan even when it returns matches.
+
 `KnowledgeStoreRoot.projectId` is an optional durable Project binding. Older
 registrations omit it; member access never infers it from `scope.projectSlug`.
 The pure `isProjectKnowledgeRoot(root, projectId)` helper owns matching for
