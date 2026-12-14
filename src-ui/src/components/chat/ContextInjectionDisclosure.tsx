@@ -31,7 +31,7 @@ function contextBlocks(record: TurnProvenanceContextInjection): ContextBlock[] {
     const { entries, approxTokens } = record.projectMemory;
     blocks.push({
       kind: 'Project memory',
-      detail: `${entries} ${entries === 1 ? 'note' : 'notes'}, as background`,
+      detail: `${entries} ${entries === 1 ? 'note title' : 'note titles'}, as background`,
       approxTokens,
     });
   }

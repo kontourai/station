@@ -8,6 +8,7 @@ import {
   type KeyboardShortcut,
   useOptionalKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
+import { useSessionEnd } from '../../float-over-chat/EndSession';
 import { nextTabIndex } from '../../utils/tab-navigation';
 import {
   type BrowserPaneApi,
@@ -87,6 +88,7 @@ export function BrowserTabs({
     },
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
+  const end = useSessionEnd();
   const close = useMutation({
     mutationFn: (id: string) => api.close(id),
     onSuccess: (result, id) => {
@@ -115,7 +117,7 @@ export function BrowserTabs({
     },
     closeTab: () => {
       if (readOnly || !experienceEnabled) return false;
-      if (!close.isPending) close.mutate(selected);
+      if (!close.isPending) end.ask('browser', () => close.mutate(selected));
     },
     reopenTab: () => {
       if (
@@ -167,6 +169,7 @@ export function BrowserTabs({
   }, [shortcutStore, browserFocused, experienceEnabled]);
   return (
     <>
+      {end.dialog}
       <section className="browser-tabs" aria-label="Browser tabs">
         <div className="browser-tabs__list" role="tablist" aria-label="Pages">
           {ids.map((id, index) => {
@@ -249,7 +252,7 @@ export function BrowserTabs({
                   className="browser-tabs__close"
                   aria-label={`Close ${label}`}
                   disabled={readOnly || close.isPending}
-                  onClick={() => close.mutate(id)}
+                  onClick={() => end.ask('browser', () => close.mutate(id))}
                 >
                   <CloseGlyph />
                 </IconButton>

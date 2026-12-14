@@ -518,6 +518,10 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     const start = performance.now();
 
     const readRecords = async (adapter: KnowledgeStoreAdapter) => {
+      // Non-HTTP callers also rebuild roots. Check inside the registration
+      // lease, before reading files for a potentially remote embedder.
+      if (adapter.supportsIndexing === false)
+        throw new Error('This source only supports live text search.');
       const records: KitRecord[] = [];
       for (const type of ALL_KIT_RECORD_TYPES) {
         records.push(

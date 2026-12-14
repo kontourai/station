@@ -33,6 +33,28 @@ interface GrantRow {
   highRiskGitWrites?: boolean;
 }
 
+function delegationGrantKey(authority: GrantAuthority | undefined) {
+  return ['delegation-grants', authority?.apiBase, authority?.authorityKey];
+}
+
+export function useDelegationStatus(canRead: boolean) {
+  const authority = useGrantAuthority();
+  const grants = useQuery({
+    queryKey: delegationGrantKey(authority ?? undefined),
+    enabled: Boolean(canRead && authority),
+    queryFn: ({ signal }) =>
+      authority
+        ? readGrantPayload<GrantRow[]>(authority, signal)
+        : Promise.reject(new Error('Delegation settings unavailable.')),
+    retry: false,
+  });
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
+  const count = grants.data.data.length;
+  return count === 1 ? '1 active grant' : `${count} active grants`;
+}
+
 export function DelegationGrantSettings() {
   const authority = useGrantAuthority();
   return authority ? <GrantControls authority={authority} /> : null;
@@ -43,7 +65,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
   const [expiry, setExpiry] = useState('parent-session');
   const [network, setNetwork] = useState('default');
   const client = useQueryClient();
-  const key = ['delegation-grants', authority.apiBase, authority.authorityKey];
+  const key = delegationGrantKey(authority);
   const endpoint = `${authority.apiBase}${DELEGATION_GRANTS_PATH}`;
   const grants = useQuery({
     queryKey: key,

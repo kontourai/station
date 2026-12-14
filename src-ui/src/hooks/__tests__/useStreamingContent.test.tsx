@@ -58,59 +58,99 @@ describe('useStreamingContent', () => {
     expect(hook.result.current.hasContent).toBe(true);
   });
 
-  test('routes per-token orchestration tail parts through the 80ms text flush', () => {
-    const hook = renderHook(() => useStreamingContent('session'));
-
-    act(() => {
-      store.publish({
-        session: {
-          streamingMessage: {
-            role: 'assistant',
-            content: 'a',
-            contentParts: [{ type: 'text', content: 'a' }],
-          },
+  function publishTail(content: string) {
+    store.publish({
+      session: {
+        streamingMessage: {
+          role: 'assistant',
+          content,
+          contentParts: [{ type: 'text', content }],
         },
-      });
-      store.publish({
-        session: {
-          streamingMessage: {
-            role: 'assistant',
-            content: 'ab',
-            contentParts: [{ type: 'text', content: 'ab' }],
-          },
-        },
-      });
+      },
     });
+  }
 
+  test('flushes the latest tail within 50 ms and batches sustained output at 80 ms', () => {
+    const hook = renderHook(() => useStreamingContent('session'));
+    act(() => {
+      publishTail('a');
+      vi.advanceTimersByTime(40);
+      publishTail('ab');
+      vi.advanceTimersByTime(9);
+    });
     expect(hook.result.current).toEqual({
       hasContent: true,
       contentParts: [],
       streamingText: '',
       contentRevision: 1,
     });
-    act(() => vi.advanceTimersByTime(79));
-    expect(hook.result.current.streamingText).toBe('');
     act(() => vi.advanceTimersByTime(1));
     expect(hook.result.current.streamingText).toBe('ab');
+
+    act(() => {
+      publishTail('abc');
+      vi.advanceTimersByTime(79);
+    });
+    expect(hook.result.current.streamingText).toBe('ab');
+    act(() => vi.advanceTimersByTime(1));
+    expect(hook.result.current.streamingText).toBe('abc');
+
+    // The last window held one delta, so the next update is fast again.
+    act(() => {
+      publishTail('abcd');
+      vi.advanceTimersByTime(50);
+    });
+    expect(hook.result.current.streamingText).toBe('abcd');
+    expect(hook.result.current.contentRevision).toBe(4);
+  });
+
+  test('an unchanged tail cannot start a batch or slow the next isolated delta', () => {
+    const hook = renderHook(() => useStreamingContent('session'));
+    act(() => {
+      publishTail('a');
+      vi.advanceTimersByTime(50);
+      publishTail('a');
+      vi.advanceTimersByTime(40);
+      publishTail('ab');
+      vi.advanceTimersByTime(10);
+    });
+    expect(hook.result.current.streamingText).toBe('a');
+    act(() => vi.advanceTimersByTime(40));
+    expect(hook.result.current.streamingText).toBe('ab');
+    act(() => {
+      publishTail('abc');
+      vi.advanceTimersByTime(50);
+    });
+    expect(hook.result.current.streamingText).toBe('abc');
+  });
+
+  test('an idle gap after a busy window restores the short delay', () => {
+    const hook = renderHook(() => useStreamingContent('session'));
+    act(() => {
+      publishTail('a');
+      publishTail('ab');
+      vi.advanceTimersByTime(500);
+    });
+    expect(hook.result.current.streamingText).toBe('ab');
+    act(() => {
+      publishTail('abc');
+      vi.advanceTimersByTime(50);
+    });
+    expect(hook.result.current.streamingText).toBe('abc');
   });
 
   test('a hidden page renders no streamed text until it is shown', () => {
-    let hidden = true;
+    let hidden = false;
     const hiddenProperty = vi
       .spyOn(document, 'hidden', 'get')
       .mockImplementation(() => hidden);
     try {
       const hook = renderHook(() => useStreamingContent('session'));
       act(() => {
-        store.publish({
-          session: {
-            streamingMessage: {
-              role: 'assistant',
-              content: 'while away',
-              contentParts: [{ type: 'text', content: 'while away' }],
-            },
-          },
-        });
+        publishTail('pending');
+        hidden = true;
+        document.dispatchEvent(new Event('visibilitychange'));
+        publishTail('while away');
         vi.advanceTimersByTime(500);
       });
       expect(hook.result.current.streamingText).toBe('');
@@ -134,12 +174,18 @@ describe('useStreamingContent', () => {
       },
     });
     store.publish({ first: streaming('from first'), second: streaming('s') });
-    // Mounting mid-stream arms the first chat's 80ms flush.
     const hook = renderHook(({ sessionId }) => useStreamingContent(sessionId), {
       initialProps: { sessionId: 'first' },
     });
     expect(hook.result.current.streamingText).toBe('from first');
 
+    act(() => {
+      store.publish({
+        first: streaming('stale pending text'),
+        second: streaming('s'),
+      });
+      vi.advanceTimersByTime(30);
+    });
     hook.rerender({ sessionId: 'second' });
     expect(hook.result.current.streamingText).toBe('s');
 
@@ -148,8 +194,10 @@ describe('useStreamingContent', () => {
         first: streaming('from first'),
         second: streaming('second grows'),
       });
-      vi.advanceTimersByTime(80);
+      vi.advanceTimersByTime(20);
     });
+    expect(hook.result.current.streamingText).toBe('s');
+    act(() => vi.advanceTimersByTime(30));
     expect(hook.result.current.streamingText).toBe('second grows');
   });
 
@@ -165,7 +213,7 @@ describe('useStreamingContent', () => {
           },
         },
       });
-      vi.advanceTimersByTime(80);
+      vi.runOnlyPendingTimers();
     });
     expect(hook.result.current.streamingText).toBe('done');
 
@@ -205,7 +253,7 @@ describe('useStreamingContent', () => {
           },
         },
       });
-      vi.advanceTimersByTime(80);
+      vi.runOnlyPendingTimers();
     });
 
     expect(hook.result.current.contentParts).toEqual([
@@ -231,7 +279,7 @@ describe('useStreamingContent', () => {
     });
     expect(hook.result.current.contentRevision).toBe(1);
 
-    act(() => vi.advanceTimersByTime(80));
+    act(() => vi.runOnlyPendingTimers());
     expect(hook.result.current.contentRevision).toBe(2);
 
     act(() => {

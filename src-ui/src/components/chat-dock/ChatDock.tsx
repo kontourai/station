@@ -4713,6 +4713,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       dock: 'open',
       maximize: isMobile ? 'true' : null,
     });
+  const canOpenWork =
+    !!requestAuthority &&
+    chatWorkspace &&
+    inChatsRoute &&
+    !!sessionInventoryControls &&
+    !!activeSession?.conversationId &&
+    !activeSession.replay &&
+    activeOrchestrationSessionRead === 'present';
   const chatActions = buildChatActions({
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
@@ -4779,24 +4787,36 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           stationTools: addStationTools
             ? { pending: stationToolsPending, onSelect: addStationTools }
             : undefined,
-          inventory: sessionInventoryControls
+          inventory: canOpenWork
             ? {
-                ready: sessionInventoryReady,
-                open: sessionInventoryOpen,
+                work: true,
+                ready: true,
+                open: inspectorTab === 'work',
                 onSelect: (trigger: HTMLElement) => {
-                  if (
-                    !toggleSessionInventoryOccurrence({
-                      full: true,
-                      hostId: sessionInventoryHostId,
-                      projectId: inventoryProjectId,
-                      executionRead: activeOrchestrationSessionRead,
-                      trigger,
-                    })
-                  )
-                    showToast('Chat inventory is not ready for this chat yet.');
+                  setSessionContextReturnFocus(trigger);
+                  selectInspectorTab('work');
                 },
               }
-            : undefined,
+            : sessionInventoryControls
+              ? {
+                  ready: sessionInventoryReady,
+                  open: sessionInventoryOpen,
+                  onSelect: (trigger: HTMLElement) => {
+                    if (
+                      !toggleSessionInventoryOccurrence({
+                        full: true,
+                        hostId: sessionInventoryHostId,
+                        projectId: inventoryProjectId,
+                        executionRead: activeOrchestrationSessionRead,
+                        trigger,
+                      })
+                    )
+                      showToast(
+                        'Chat inventory is not ready for this chat yet.',
+                      );
+                  },
+                }
+              : undefined,
           copy: copyActions,
           origin: activeOrchestrationSession?.inputOrigin
             ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
@@ -5045,6 +5065,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           onOpen: () => openPreviewChanges(),
         }
       : undefined;
+  const runningWork =
+    activeSessionId && backgroundTasksRunningCount > 0 ? (
+      <LazyBoundary
+        load={loadRunningWork}
+        componentProps={{
+          station: conversationConnection,
+          runningFor: activeSessionId,
+        }}
+        surface={{ id: 'running-work', label: 'running work' }}
+        pending={<SkeletonBlock label="Loading running work" />}
+      />
+    ) : undefined;
   const previewDetails =
     chatWorkspace && activeSession
       ? {
@@ -6156,6 +6188,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         onInitialChildConsumed={consumeInitialChild}
       >
         <SessionReaderBindingProvider
+          work={
+            canOpenWork && inspectorTab === 'work'
+              ? {
+                  conversationId: activeSession.conversationId!,
+                  sessionId: sessionInventoryControls.executionId,
+                  taskId: activeOrchestrationSession?.inputOrigin?.taskId,
+                  projectId: inventoryProjectId,
+                  inline: inspectorBesideChat,
+                  requestScope: requestAuthority,
+                  running: runningWork,
+                  close: () => selectInspectorTab(null),
+                }
+              : undefined
+          }
           binding={{
             apiBase,
             sessionId: importedSessionId ?? undefined,
@@ -7418,6 +7464,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               tab: inspectorTab,
                               chatWorkspace,
                               data: inspectorData,
+                              canOpenWork,
                               patch:
                                 turnPatch?.chatId === activeSessionId
                                   ? turnPatch.target
@@ -7455,22 +7502,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 ),
                                 details: {
                                   ...previewDetails,
-                                  runningWork:
-                                    activeSessionId &&
-                                    backgroundTasksRunningCount > 0 ? (
-                                      <LazyBoundary
-                                        load={loadRunningWork}
-                                        surface={{
-                                          id: 'running-work',
-                                          label: 'running work',
-                                        }}
-                                        pending={null}
-                                        componentProps={{
-                                          station: conversationConnection,
-                                          runningFor: activeSessionId,
-                                        }}
-                                      />
-                                    ) : undefined,
+                                  runningWork,
                                 },
                               },
                             }}

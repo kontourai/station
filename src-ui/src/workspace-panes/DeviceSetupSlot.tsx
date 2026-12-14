@@ -3,8 +3,8 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { mobileDeviceInventoryQueryKey } from '@kontourai/station-sdk/mobile-devices-query';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { Button } from '../components/Button';
 import { Empty, SkeletonBlock } from '../components/state';
-import { DeviceSetupEntry } from './device/DeviceSetupEntry';
 import { useDeviceToolchainStatus } from './device/deviceToolchainApi';
 import { DEVICE_HOST_FAILURE_COPY } from './deviceOutcome';
 
@@ -16,9 +16,11 @@ import { DEVICE_HOST_FAILURE_COPY } from './deviceOutcome';
  * list instead.
  */
 export function DeviceSetupSlot({
+  onSetup,
   failure,
   requestScope,
 }: {
+  onSetup: () => void;
   failure: Extract<MobileDeviceHostFailure, 'not-configured'>;
   requestScope: ApiRequestScope;
 }) {
@@ -36,9 +38,10 @@ export function DeviceSetupSlot({
   useEffect(() => {
     if (!helperComing) return;
     const timer = setInterval(() => {
-      void queryClient.invalidateQueries({
-        queryKey: mobileDeviceInventoryQueryKey(requestScope),
-      });
+      void queryClient.invalidateQueries(
+        { queryKey: mobileDeviceInventoryQueryKey(requestScope) },
+        { cancelRefetch: false },
+      );
     }, 1_000);
     return () => clearInterval(timer);
   }, [helperComing, queryClient, requestScope]);
@@ -54,7 +57,11 @@ export function DeviceSetupSlot({
         variant="prominent"
         label={copy.title}
         description={copy.description}
-        action={<DeviceSetupEntry requestScope={requestScope} />}
+        action={
+          <Button variant="primary" onClick={onSetup}>
+            Set up devices
+          </Button>
+        }
       />
     </div>
   );

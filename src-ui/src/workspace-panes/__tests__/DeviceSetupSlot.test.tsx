@@ -61,7 +61,11 @@ afterEach(() => {
 test('a helper starting after setup is named, not offered as setup again', async () => {
   answer = status(true, { state: 'starting', version: '0.19.1' });
   renderInQueryClient(
-    <DeviceSetupSlot failure="not-configured" requestScope={SCOPE} />,
+    <DeviceSetupSlot
+      onSetup={vi.fn()}
+      failure="not-configured"
+      requestScope={SCOPE}
+    />,
   );
   await screen.findByLabelText('Starting the device helper');
   expect(screen.queryByRole('button', { name: 'Set up devices' })).toBeNull();
@@ -70,7 +74,11 @@ test('a helper starting after setup is named, not offered as setup again', async
 test('without the helper enabled, setup is offered', async () => {
   answer = status(false, { state: 'stopped' });
   renderInQueryClient(
-    <DeviceSetupSlot failure="not-configured" requestScope={SCOPE} />,
+    <DeviceSetupSlot
+      onSetup={vi.fn()}
+      failure="not-configured"
+      requestScope={SCOPE}
+    />,
   );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Set up devices' })).toBeTruthy(),

@@ -368,10 +368,13 @@ receipts remain available. There is no unseal operation.
 
 Task memory (#4003: the Task summary and keyed records in the event store's
 migration-020 tables, with Learning's dismissal and promotion rows from
-migrations 021 and 022) is written through the room's request authority but is
-not room history. It does not consult the source seal, and the seal's document
-digest does not cover it. Fencing it, or carrying it as transferred content,
-remains part of target activation.
+migrations 021 and 022) stays readable at the source. The
+[Task memory store](../../src-server/services/orchestration/task-memory-store.ts)
+checks the source seal inside the same immediate transaction as a summary,
+record, automation question, dismissal or promotion claim. A closed Task
+returns `stale` even if the request cleared admission before closure. The
+document digest excludes this memory. The seal alone gives no assurance
+that a target holds it. Question notification bookkeeping remains local.
 
 `ProjectTaskRoomHistory.readSourceSeal` lets the target inspect a copied
 closing seal using a read grant. It validates the retained history and exact
