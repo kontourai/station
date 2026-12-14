@@ -33,6 +33,7 @@ function sameContentParts(
   );
 }
 
+const EMPTY_PARTS: ChatContentPart[] = [];
 const textLengths = new WeakMap<ChatContentPart[], number>();
 
 function textLength(parts: ChatContentPart[]) {
@@ -62,7 +63,8 @@ function readStreamingContent(message: StreamingMessage | undefined) {
   const text = tail?.type === 'text' && tail.content;
   return {
     hasContent: Boolean(text || parts.length),
-    contentParts: text && !split ? parts.slice(0, -1) : parts,
+    // A text tail with no split is the only part in the message.
+    contentParts: text && !split ? EMPTY_PARTS : parts,
     streamingText: text || '',
   };
 }
