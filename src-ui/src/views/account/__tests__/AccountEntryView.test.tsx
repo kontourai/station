@@ -21,7 +21,7 @@ import {
   within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
-import { StrictMode } from 'react';
+import { type ComponentProps, StrictMode } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -343,12 +343,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function mount(
-  initialFlow: {
-    invitation?: string;
-    destination?: { projectId: string; shareId: string };
-    resetToken?: string;
-    authenticationError?: boolean;
-  } = { invitation },
+  initialFlow: ComponentProps<typeof AccountEntryView>['initialFlow'] = {
+    invitation,
+  },
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
