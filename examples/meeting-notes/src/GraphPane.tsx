@@ -47,6 +47,7 @@ import type {
   KnowledgeGraphNode,
 } from '@kontourai/station-sdk/client';
 import { useCallback, useMemo, useState } from 'react';
+import { MeetingQuestions } from './MeetingQuestions';
 import { RootPicker } from './RootPicker';
 import { Empty, ErrorState, Skeleton } from './state';
 
@@ -219,6 +220,13 @@ function SharedRecallBrowser({
       className="mn-graph-body"
       detailClassName="mn-graph-detail"
       useRecordQuery={useKnowledgeRecordQuery}
+      renderRecordActions={({ rootId: root, recordId }) => (
+        <MeetingQuestions
+          key={JSON.stringify([authorityKey, recordId])}
+          rootId={root}
+          recordId={recordId}
+        />
+      )}
       renderGraph={({ graph: renderedGraph, selectedId, onSelect }) => (
         <GraphSvg
           nodes={renderedGraph.nodes}

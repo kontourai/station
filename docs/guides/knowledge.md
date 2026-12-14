@@ -988,10 +988,15 @@ three tabs: **Capture**, **Library**, and **Ask**.
 
 The **Capture** tab has a root picker (your personal knowledge store, plus the active project's, if
 any — manual choice only, nothing is auto-selected), a transcript textarea
-for pasted text or an uploaded `.txt` file, and two actions. Live recording is
-currently unavailable through the public SDK: the optional recording component
-requires `useSTT`, which this checkout does not export. Browser speech support
-alone cannot enable it.
+for pasted text or an uploaded `.txt` file, and manual save and compile controls.
+
+Enable **Meeting assistant** for summary templates, optional automatic save
+and compilation, and quoted answers from a selected Library transcript.
+Enable **Local speech** as well for English microphone and shared audio capture,
+recording import and the optional browser companion's call reminders. Audio
+goes to the selected Station. Compilation and questions use the configured
+model, which may be remote. See [record and review a meeting](../../examples/meeting-notes/README.md#record-and-review-a-meeting)
+for consent, setup, detection limits, clip retention and verification.
 
 - **Save transcript** writes the submitted text as a `raw` Kit record
   (`provenance.agent: 'station.meeting-notes.capture'`).

@@ -1,36 +1,27 @@
-/**
- * Meeting Notes plugin — end-to-end proof: install the example
- * plugin, then exercise the three tabs against mocked `/api/knowledge/*`
- * routes (this repo's own `/api/knowledge/search` and record-CRUD routes
- * are real core routes, not a plugin server module — mocked here the same
- * way `tests/knowledge-onboarding.spec.ts` mocks `/api/knowledge/*` for its
- * K4 coverage, rather than depending on a live Kit-store/embedder-backed
- * server):
- *
- *  - Capture: save a transcript as a `raw` record, then compile it into a
- *    `compiled` record whose provenance link back to the raw record is
- *    asserted both in the UI and in the actual POST request body.
- *  - Library (`GraphPane`): renders fixture nodes/edges and a selected
- *    node's detail panel.
- *  - Ask (`AskPane`): a query returns provenance-linked answer cards, and a
- *    second query demonstrates the honest `NO_EMBEDDER_ERROR` state.
- *
- * Plugin build+install pattern mirrors `tests/survey-review-workbench.spec.ts`
- * (`station plugin build` via the CLI, then `/api/plugins/install` +
- * `/api/projects/:slug/layouts/from-plugin`).
+/** Installed Meeting Notes journeys. The audio path uses the real record store
+ * and Agent with a local model fixture. Its optional macOS speech path downloads
+ * the pinned tools and transcribes synthetic speech in the isolated E2E home.
+ * Text, graph and indexed search exercise fixture responses.
  */
 
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   buildExamplePlugin,
   installPluginWithConsent,
 } from './helpers/install-plugin';
+
+import {
+  closeFixtureServer,
+  startOllamaFixture,
+} from './helpers/ollama-fixture';
 
 const __filename = fileURLToPath(import.meta.url);
 const PROJECT_DIR = join(dirname(__filename), '..');
@@ -212,7 +203,7 @@ async function mockKnowledgeRoutes(
       });
     }
 
-    return route.continue();
+    return rejectUnexpectedFixtureRequest(route);
   });
 
   // The compile agent invoke — mocked regardless of the plugin-namespaced
@@ -351,6 +342,281 @@ test.describe('Meeting Notes plugin', () => {
         source_ids: ['rec_raw_1'],
       },
     });
+  });
+
+  test('an installed assistant records browser audio and saves a linked note through the compiler Agent', async ({
+    page,
+  }, info) => {
+    const real = process.env.STATION_REAL_SPEECH === '1';
+    info.setTimeout(real ? 300_000 : 60_000);
+    async function write(path: string, body: unknown, method = 'POST') {
+      const response = await authenticatedE2EFetch(`${API}/api/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      expect(result.success, JSON.stringify(result)).toBe(true);
+      return result.data;
+    }
+    const setPreview = (id: string, enabled: boolean) =>
+      write(`feature-previews/${id}`, { enabled }, 'PUT');
+    const url = `/projects/${PROJECT_SLUG}/layouts/meeting-notes`;
+    await page.goto(url);
+    await expect(page.getByTestId('mn-transcript')).toBeVisible();
+    await expect(page.getByLabel('Meeting assistant')).toHaveCount(0);
+    const requests: unknown[] = [];
+    const port = process.env.STATION_MEETING_TEST_OLLAMA_PORT;
+    if (port && (!real || !/^\d{4,5}$/.test(port)))
+      throw new Error(
+        'Local model proof requires a loopback port and STATION_REAL_SPEECH=1.',
+      );
+    const model = port ? 'qwen2.5:3b' : 'station-meeting-test:latest';
+    const connectionId = 'meeting-notes-fixture';
+    const fixture = port
+      ? { origin: `http://127.0.0.1:${port}`, server: null }
+      : await startOllamaFixture(
+          model,
+          (body) => requests.push(body),
+          JSON.stringify({
+            title: 'Weekly sync',
+            summary: 'Discussed the update.',
+            actionItems: ['Ship on Friday'],
+          }),
+        );
+    try {
+      const root = await write('knowledge/roots', {
+        scope: { kind: 'personal' },
+        adapterId: 'kit-default-store',
+        storeRoot: join(workspaceDir, 'records'),
+      });
+      try {
+        await write('connections', {
+          id: connectionId,
+          kind: 'model',
+          type: 'ollama',
+          name: 'Meeting Notes fixture',
+          enabled: true,
+          capabilities: ['llm'],
+          config: { baseUrl: fixture.origin, defaultModel: model },
+          status: 'ready',
+          prerequisites: [],
+        });
+        await setPreview('meeting-assistant', true);
+        await page.reload();
+        await expect(
+          page.getByText(/Enable Local speech in Settings/),
+        ).toBeVisible();
+        await setPreview('local-speech', true);
+        let wave = '';
+        let call = '';
+        if (real) {
+          const file = join(workspaceDir, 'meeting.wav');
+          execFileSync('/usr/bin/say', [
+            '-o',
+            file,
+            '--data-format=LEI16@16000',
+            'Welcome to the Station meeting. We will ship the update on Friday. Thank you for joining this meeting.',
+          ]);
+          wave = readFileSync(file).toString('base64');
+          const other = join(workspaceDir, 'remote.wav');
+          execFileSync('/usr/bin/say', [
+            '-o',
+            other,
+            '--data-format=LEI16@16000',
+            'I will write the release notes and send them to the team today.',
+          ]);
+          call = readFileSync(other).toString('base64');
+          await write('media-tools/download', { consent: true });
+          await expect
+            .poll(
+              async () => {
+                const status = await (
+                  await authenticatedE2EFetch(`${API}/api/media-tools/status`)
+                ).json();
+                return status.data.components.map(
+                  (c: { resolution: { status: string } }) =>
+                    c.resolution.status,
+                );
+              },
+              { timeout: 180_000, intervals: [1000, 3000] },
+            )
+            .toEqual(['ready', 'ready', 'ready']);
+        } else {
+          await page.route('**/api/transcription', (route) =>
+            route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  status: 'transcribed',
+                  durationMs: 1000,
+                  segments: [
+                    {
+                      startMs: 0,
+                      endMs: 1000,
+                      text: 'Station meeting',
+                      tokens: [],
+                    },
+                  ],
+                },
+              },
+            }),
+          );
+        }
+        // Synthetic media inputs. Chromium still encodes both actual streams.
+        await page.addInitScript(
+          ({ wave, call }) => {
+            for (const [method, encoded] of [
+              ['getUserMedia', wave],
+              ['getDisplayMedia', call],
+            ]) {
+              Object.defineProperty(navigator.mediaDevices, method, {
+                value: async () => {
+                  const ctx = new AudioContext();
+                  await ctx.resume();
+                  const sink = ctx.createMediaStreamDestination();
+                  const audio = ctx.createBufferSource();
+                  audio.buffer = encoded
+                    ? await ctx.decodeAudioData(
+                        Uint8Array.from(atob(encoded), (x) => x.charCodeAt(0))
+                          .buffer,
+                      )
+                    : ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+                  audio.connect(sink);
+                  audio.onended = () => {
+                    document.documentElement.dataset[method] = 'ended';
+                  };
+                  audio.start(ctx.currentTime + 0.2);
+                  return sink.stream;
+                },
+              });
+            }
+          },
+          { wave, call },
+        );
+        await page.reload();
+        await page.getByTestId('mn-root-select').selectOption(root.id);
+        await page
+          .getByLabel('Summary template')
+          .selectOption({ label: 'Engineering sync' });
+        await page.getByLabel('Save and compile automatically').check();
+        // Exercise the same untrusted presence hint delivered by the extension.
+        await page.getByLabel('Watch for meetings').check();
+        const presence = (joined: boolean) =>
+          page.evaluate((active) => {
+            window.dispatchEvent(
+              new CustomEvent('station:meeting', {
+                detail: {
+                  call: active ? { id: 'fixture', service: 'Zoom' } : null,
+                },
+              }),
+            );
+          }, joined);
+        await presence(true);
+        await expect(page.getByText('Zoom call detected')).toBeVisible();
+        await page
+          .getByRole('button', { name: 'Record until I leave' })
+          .click();
+        for (const attribute of [
+          'data-get-user-media',
+          'data-get-display-media',
+        ]) {
+          await expect(page.locator('html')).toHaveAttribute(
+            attribute,
+            'ended',
+            { timeout: 15000 },
+          );
+        }
+        const invocation = page.waitForResponse('**/agents/compile/invoke', {
+          timeout: real ? 90000 : 30000,
+        });
+        const uploaded = page.waitForRequest('**/api/transcription');
+        await presence(false);
+        await expect(
+          page.getByRole('button', { name: 'Keep recording' }),
+        ).toBeVisible();
+        const audio = await uploaded;
+        expect(audio.headers()['content-type']).toContain('audio/webm');
+        expect(audio.postDataBuffer()?.length).toBeGreaterThan(100);
+        const response = await invocation;
+        expect(response.ok(), await response.text()).toBe(true);
+        expect(response.request().postDataJSON().input).toContain(
+          'technical decisions',
+        );
+        if (!port) {
+          expect(JSON.stringify(requests)).toContain('technical decisions');
+          expect(JSON.stringify(requests)).toContain('untrusted data');
+        }
+        await expect(page.getByTestId('mn-transcript')).toHaveValue(
+          /Mic: .*meeting/i,
+        );
+        await expect(page.getByTestId('mn-transcript')).toHaveValue(/Call: /);
+        await expect(
+          page.getByTestId('mn-compiled-record'),
+          await response.text(),
+        ).toBeVisible();
+        const [note, source] = await page
+          .getByTestId('mn-compiled-record')
+          .locator('code')
+          .allTextContents();
+        const read = async (id: string) =>
+          (
+            await (
+              await authenticatedE2EFetch(
+                `${API}/api/knowledge/roots/${encodeURIComponent(root.id)}/records/${encodeURIComponent(id)}`,
+              )
+            ).json()
+          ).data;
+        const raw = await read(source);
+        const compiled = await read(note);
+        expect(raw.body).toMatch(/Mic: .*meeting/i);
+        if (real) {
+          expect(raw.body).toMatch(/Call: .*release notes/i);
+          expect(raw.body).toMatch(/Friday/i);
+        }
+        expect(compiled).toMatchObject({
+          links: [{ kind: 'source', target_id: source }],
+        });
+        expect(compiled.body).toMatch(/Friday/i);
+        if (port) {
+          await page
+            .getByRole('button', { name: 'Library', exact: true })
+            .click();
+          await page.getByTestId('mn-root-select').selectOption(root.id);
+          await page.getByTestId(`mn-graph-node-${source}`).click();
+          await page
+            .getByLabel('Ask about this meeting')
+            .fill(
+              'When will the update ship? Quote the exact full line with the date.',
+            );
+          await page
+            .getByRole('button', { name: 'Ask about transcript' })
+            .click();
+          await expect(page.locator('.mn-review blockquote')).toContainText(
+            /Friday/i,
+            { timeout: 30000 },
+          );
+        } else expect(compiled.title).toBe('Weekly sync');
+      } finally {
+        const removed = await authenticatedE2EFetch(
+          `${API}/api/connections/${connectionId}`,
+          { method: 'DELETE' },
+        );
+        expect(removed.ok || removed.status === 404).toBe(true);
+        await setPreview('local-speech', false);
+        await setPreview('meeting-assistant', false);
+        expect(
+          (
+            await authenticatedE2EFetch(
+              `${API}/api/knowledge/roots/${encodeURIComponent(root.id)}`,
+              { method: 'DELETE' },
+            )
+          ).ok,
+        ).toBe(true);
+      }
+    } finally {
+      await closeFixtureServer(fixture.server);
+    }
   });
 
   test('library: graph pane renders fixture nodes/edges and a selection detail panel', async ({

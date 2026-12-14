@@ -1,43 +1,24 @@
-/**
- * Capture tab: pasted/uploaded text becomes a raw record; compilation invokes
- * an Agent and separately writes a linked compiled record.
- * The current public SDK has no useSTT export, so the optional live control is
- * hidden. Meeting Transcription's voiceRegistry integration is a separate path.
- */
-
+import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
-import * as StationSDK from '@kontourai/station-sdk';
-import { useApiBase } from '@kontourai/station-sdk';
+import { useApiBase, useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { createKnowledgeRecord } from '@kontourai/station-sdk/client';
 import { useMutation } from '@tanstack/react-query';
-import { type ChangeEvent, useCallback, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   buildCompiledRecordInput,
   buildRawRecordInput,
+  type CompileResult,
   invokeCompileAgent,
 } from './compile';
+import { MeetingAssistant } from './MeetingAssistant';
 import { RootPicker } from './RootPicker';
 import { ErrorState } from './state';
-
-interface UseSTTResult {
-  supported: boolean;
-  state: 'idle' | 'listening' | 'error';
-  transcript: string;
-  startListening: (opts?: {
-    continuous?: boolean;
-    interimResults?: boolean;
-  }) => void;
-  stopListening: () => void;
-}
-
-// Computed once at module load — never changes at runtime, so gating
-// `LiveCaptureSection`'s conditional render on this constant never risks
-// violating rules of hooks (the hook call inside it is always unconditional
-// relative to that subtree's own lifetime).
-const useSTTHook = (StationSDK as Record<string, unknown>).useSTT as
-  | (() => UseSTTResult)
-  | undefined;
-const LIVE_CAPTURE_SUPPORTED = typeof useSTTHook === 'function';
 
 interface Notice {
   kind: 'info' | 'error' | 'success';
@@ -48,98 +29,71 @@ interface CaptureRequest {
   rootId: string;
   transcript: string;
   revision: number;
+  registrationId?: string;
+  template?: string;
+  compile?: boolean;
 }
 
 interface CompileRequest extends CaptureRequest {
   rawRecordId: string;
 }
 
-/**
- * Live-capture affordance — only mounted when `LIVE_CAPTURE_SUPPORTED`.
- * Mirrors `MeetingTranscriptionModal`'s Start/Pause/Resume/Clear shape, but
- * hands the recorded transcript to the parent's textarea via `onCapture`
- * instead of sending it straight to chat.
- */
-function LiveCaptureSection({
-  onCapture,
-}: {
-  onCapture: (transcript: string) => void;
-}) {
-  const stt = useSTTHook!();
-  const [running, setRunning] = useState(false);
-
-  const start = useCallback(() => {
-    setRunning(true);
-    stt.startListening({ continuous: true, interimResults: true });
-  }, [stt]);
-
-  const stop = useCallback(() => {
-    stt.stopListening();
-    setRunning(false);
-  }, [stt]);
-
-  const isListening = stt.state === 'listening';
-
-  return (
-    <div className="mn-live-capture" data-testid="mn-live-capture">
-      <div className="mn-live-capture__controls">
-        {running ? (
-          <button
-            type="button"
-            className="button button--secondary button--small"
-            onClick={stop}
-          >
-            Pause
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button button--secondary button--small"
-            onClick={start}
-            disabled={!stt.supported}
-          >
-            {isListening ? 'Resume' : 'Record'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="button button--primary button--small"
-          data-testid="mn-live-capture-use"
-          disabled={!stt.transcript}
-          onClick={() => onCapture(stt.transcript)}
-        >
-          Use this transcript
-        </button>
-      </div>
-      {!stt.supported && (
-        <p className="mn-hint">Speech recognition not supported here.</p>
-      )}
-      {stt.transcript && (
-        <p className="mn-live-capture__preview">{stt.transcript}</p>
-      )}
-    </div>
-  );
-}
-
 export function CaptureModal(_props: LayoutComponentProps) {
   const { apiBase } = useApiBase();
+  if (!apiBase) {
+    return (
+      <ErrorState
+        title="Station API is not available"
+        description="This pane needs a live Station connection to save records."
+      />
+    );
+  }
+
+  return <CaptureDraft key={apiBase} apiBase={apiBase} />;
+}
+
+function CaptureDraft({ apiBase }: { apiBase: string }) {
+  const previews = useFeaturePreviewsQuery(apiBase, {
+    refetchInterval: 30_000,
+  });
+  const enabled = (id: string) =>
+    !previews.isError &&
+    previews.data?.some((item) => item.id === id && item.enabled);
+  const assistant = enabled('meeting-assistant');
+  const [template, setTemplate] = useState('');
+  const [custom, setCustom] = useState('');
+  const instructions = assistant
+    ? template === 'custom'
+      ? custom.trim()
+      : template
+    : '';
+  const needsInstructions = assistant && template === 'custom' && !instructions;
+
   const [rootId, setRootId] = useState<string | null>(null);
+  const [registrationId, setRegistrationId] = useState<string>();
   const [transcript, setTranscript] = useState('');
   const [rawRecordId, setRawRecordId] = useState<string | null>(null);
   const [compiledRecord, setCompiledRecord] = useState<{
     id: string;
     rawRecordId: string;
+    result: CompileResult;
   } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const draftRevision = useRef(0);
+  useEffect(
+    () => () => {
+      draftRevision.current += 1;
+    },
+    [],
+  );
 
   const saveMutation = useMutation({
+    retry: false,
     mutationFn: async (request: CaptureRequest) => {
-      const record = await createKnowledgeRecord(
-        apiBase,
-        request.rootId,
-        buildRawRecordInput(request.transcript),
-      );
+      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+        ...buildRawRecordInput(request.transcript),
+        expectedRegistrationId: request.registrationId,
+      });
       return record.id;
     },
     onSuccess: (id, request) => {
@@ -150,6 +104,8 @@ export function CaptureModal(_props: LayoutComponentProps) {
         kind: 'success',
         text: `Saved raw transcript record ${id}.`,
       });
+      if (request.compile && assistant)
+        compileMutation.mutate({ ...request, rawRecordId: id });
     },
     onError: (error: unknown, request) => {
       if (request.revision !== draftRevision.current) return;
@@ -161,18 +117,21 @@ export function CaptureModal(_props: LayoutComponentProps) {
   });
 
   const compileMutation = useMutation({
+    retry: false,
     mutationFn: async (request: CompileRequest) => {
-      const result = await invokeCompileAgent(request.transcript);
-      const record = await createKnowledgeRecord(
-        apiBase,
-        request.rootId,
-        buildCompiledRecordInput(request.rawRecordId, result),
+      const result = await invokeCompileAgent(
+        request.transcript,
+        request.template,
       );
-      return record.id;
+      const record = await createKnowledgeRecord(apiBase, request.rootId, {
+        ...buildCompiledRecordInput(request.rawRecordId, result),
+        expectedRegistrationId: request.registrationId,
+      });
+      return { id: record.id, result };
     },
-    onSuccess: (id, request) => {
+    onSuccess: ({ id, result }, request) => {
       if (request.revision !== draftRevision.current) return;
-      setCompiledRecord({ id, rawRecordId: request.rawRecordId });
+      setCompiledRecord({ id, result, rawRecordId: request.rawRecordId });
       setNotice({
         kind: 'success',
         text: `Compiled note ${id}, linked to raw transcript ${request.rawRecordId}.`,
@@ -187,13 +146,17 @@ export function CaptureModal(_props: LayoutComponentProps) {
     },
   });
 
-  const handleRootChange = useCallback((newRootId: string) => {
-    draftRevision.current += 1;
-    setRootId(newRootId);
-    setRawRecordId(null);
-    setCompiledRecord(null);
-    setNotice(null);
-  }, []);
+  const handleRootChange = useCallback(
+    (newRootId: string, root: KnowledgeStoreRoot) => {
+      setRegistrationId(root.registrationId);
+      draftRevision.current += 1;
+      setRootId(newRootId);
+      setRawRecordId(null);
+      setCompiledRecord(null);
+      setNotice(null);
+    },
+    [],
+  );
 
   const replaceTranscript = useCallback((text: string) => {
     draftRevision.current += 1;
@@ -227,28 +190,51 @@ export function CaptureModal(_props: LayoutComponentProps) {
     }
   };
 
-  if (!apiBase) {
-    return (
-      <ErrorState
-        title="Station API is not available"
-        description="This pane needs a live Station connection to save records."
-      />
-    );
-  }
-
   return (
     <div className="mn-shell" data-testid="mn-capture-pane">
       <div className="mn-toolbar">
         <RootPicker value={rootId} onChange={handleRootChange} />
       </div>
 
-      {LIVE_CAPTURE_SUPPORTED && (
-        <LiveCaptureSection
-          onCapture={(text) => {
-            replaceTranscript(transcript ? `${transcript}\n\n${text}` : text);
-          }}
-        />
-      )}
+      {assistant &&
+        (enabled('local-speech') ? (
+          <MeetingAssistant
+            apiBase={apiBase}
+            prepareAutomaticSave={
+              rootId &&
+              registrationId &&
+              !transcript &&
+              !needsInstructions &&
+              !saveMutation.isPending &&
+              !compileMutation.isPending
+                ? () => {
+                    const revision = draftRevision.current;
+                    return (text: string) => {
+                      if (draftRevision.current !== revision) return false;
+                      replaceTranscript(text);
+                      saveMutation.mutate({
+                        rootId,
+                        registrationId,
+                        transcript: text,
+                        revision: draftRevision.current,
+                        compile: true,
+                        template: instructions,
+                      });
+                      return true;
+                    };
+                  }
+                : undefined
+            }
+            onAppend={(text) =>
+              replaceTranscript(transcript ? `${transcript}\n\n${text}` : text)
+            }
+          />
+        ) : (
+          <p>
+            Enable Local speech in Settings → Advanced → Feature previews to
+            record or import audio.
+          </p>
+        ))}
 
       <label className="mn-field" htmlFor="mn-transcript">
         <span className="mn-field__label">Transcript</span>
@@ -271,7 +257,70 @@ export function CaptureModal(_props: LayoutComponentProps) {
         onChange={uploadTranscript}
       />
 
+      {assistant && (
+        <>
+          <label className="mn-field">
+            Summary template
+            <select
+              className="mn-select"
+              value={template}
+              onChange={(e) => setTemplate(e.target.value)}
+            >
+              <option value="">General meeting</option>
+              <option value="Summarize customer needs, objections, commitments and next steps.">
+                Sales call
+              </option>
+              <option value="Summarize technical decisions, blockers, trade-offs and owners.">
+                Engineering sync
+              </option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          {template === 'custom' && (
+            <label className="mn-field">
+              Summary instructions
+              <input
+                className="mn-select"
+                maxLength={1200}
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+              />
+            </label>
+          )}
+          <small>
+            Compile sends the transcript to the configured model. Each run saves
+            a new linked note.
+          </small>
+        </>
+      )}
       <div className="mn-actions">
+        {assistant && !rawRecordId && (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={
+              !rootId ||
+              !transcript.trim() ||
+              saveMutation.isPending ||
+              compileMutation.isPending ||
+              needsInstructions
+            }
+            onClick={() => {
+              if (rootId)
+                saveMutation.mutate({
+                  registrationId,
+                  rootId,
+                  transcript: transcript.trim(),
+                  revision: draftRevision.current,
+                  compile: true,
+                  template: instructions,
+                });
+            }}
+          >
+            Save and compile
+          </button>
+        )}
+
         <button
           type="button"
           className="button button--secondary"
@@ -280,6 +329,7 @@ export function CaptureModal(_props: LayoutComponentProps) {
           onClick={() => {
             if (rootId)
               saveMutation.mutate({
+                registrationId,
                 rootId,
                 transcript: transcript.trim(),
                 revision: draftRevision.current,
@@ -292,12 +342,16 @@ export function CaptureModal(_props: LayoutComponentProps) {
           type="button"
           className="button button--primary"
           data-testid="mn-compile"
-          disabled={!rawRecordId || compileMutation.isPending}
+          disabled={
+            !rawRecordId || compileMutation.isPending || needsInstructions
+          }
           onClick={() => {
             if (rootId && rawRecordId)
               compileMutation.mutate({
+                registrationId,
                 rootId,
                 rawRecordId,
+                template: instructions,
                 transcript: transcript.trim(),
                 revision: draftRevision.current,
               });
@@ -321,6 +375,23 @@ export function CaptureModal(_props: LayoutComponentProps) {
         <p className="mn-record-link" data-testid="mn-raw-record">
           Raw transcript record: <code>{rawRecordId}</code>
         </p>
+      )}
+      {assistant && compiledRecord && (
+        <article className="mn-review">
+          <strong>{compiledRecord.result.title}</strong>
+          <p>{compiledRecord.result.summary}</p>
+          <small>
+            Generated note. Check decisions, owners and dates against the
+            transcript.
+          </small>
+          {compiledRecord.result.actionItems.length > 0 && (
+            <ul>
+              {compiledRecord.result.actionItems.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </article>
       )}
       {compiledRecord && (
         <p className="mn-record-link" data-testid="mn-compiled-record">

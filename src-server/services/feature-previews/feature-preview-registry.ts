@@ -110,6 +110,12 @@ export class FeaturePreviewRegistry {
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
     });
     this.rememberConsumer({
+      id: 'meeting-assistant',
+      label: 'Meeting assistant',
+      description:
+        'Offer call reminders, recording and audio import in the Meeting Notes plugin. Local speech processes English audio on this Station. Compiling can send text to your configured model.',
+    });
+    this.rememberConsumer({
       id: 'global-find',
       label: 'Global find',
       description:

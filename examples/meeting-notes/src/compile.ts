@@ -116,8 +116,11 @@ export function buildCompiledRecordInput(
  */
 export async function invokeCompileAgent(
   transcript: string,
+  template?: string,
 ): Promise<CompileResult> {
-  const prompt = buildExtractionPrompt(transcript);
+  const prompt = template
+    ? `${template}\n\n${buildExtractionPrompt(transcript)}`
+    : buildExtractionPrompt(transcript);
   const result = await invokeAgent('compile', prompt, {
     schema: COMPILE_RESULT_SCHEMA,
   });

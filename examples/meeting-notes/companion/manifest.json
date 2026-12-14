@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Station Meeting Notes",
+  "description": "Connect the open Station Capture pane to call presence signals. No recording or network requests.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "host_permissions": [
+    "https://meet.google.com/*",
+    "https://*.zoom.us/*",
+    "https://teams.microsoft.com/*",
+    "https://teams.live.com/*",
+    "https://teams.cloud.microsoft/*",
+    "https://app.slack.com/*",
+    "https://*.webex.com/*",
+    "https://discord.com/*"
+  ],
+  "action": { "default_title": "Connect this Meeting Notes tab" },
+  "background": { "service_worker": "background.js", "type": "module" }
+}

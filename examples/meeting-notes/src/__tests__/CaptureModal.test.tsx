@@ -13,6 +13,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CaptureModal } from '../CaptureModal';
 
 const invokeAgentMock = vi.fn();
+const recognize = vi.fn();
+let enabled = false;
+let previewError = false;
 
 vi.mock('@kontourai/station-sdk', () => ({
   isRelevantKnowledgeRoot: (
@@ -27,6 +30,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: [
       {
         id: 'root:personal',
+        registrationId: 'selected-registration',
         scope: { kind: 'personal' },
         adapterId: 'kit-default-store',
         storeRoot: '/tmp/personal',
@@ -44,10 +48,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     ],
   }),
   invokeAgent: (...args: unknown[]) => invokeAgentMock(...args),
-  // Explicitly absent, matching the real, verified SDK gap this plugin
-  // defends against (see CaptureModal.tsx's module doc) — vitest's mock
-  // proxy requires every accessed key to be present (even as undefined).
-  useSTT: undefined,
+  useFeaturePreviewsQuery: () => ({
+    isError: previewError,
+    data: ['local-speech', 'meeting-assistant'].map((id) => ({ id, enabled })),
+  }),
 }));
 
 const createKnowledgeRecordMock = vi.fn();
@@ -55,6 +59,7 @@ vi.mock('@kontourai/station-sdk/client', () => ({
   createKnowledgeRecord: (...args: unknown[]) =>
     createKnowledgeRecordMock(...args),
   getKnowledgeRecord: vi.fn(),
+  transcribeAudio: (...args: unknown[]) => recognize(...args),
 }));
 
 function renderCaptureModal() {
@@ -71,6 +76,80 @@ function renderCaptureModal() {
 describe('CaptureModal', () => {
   afterEach(() => {
     vi.resetAllMocks();
+    enabled = false;
+    previewError = false;
+  });
+
+  test('preview removal or failed refresh cancels pending imports while preserving manual capture', async () => {
+    const client = new QueryClient();
+    const renderDraft = () => (
+      <QueryClientProvider client={client}>
+        <CaptureModal />
+      </QueryClientProvider>
+    );
+    const view = render(renderDraft());
+    expect(screen.queryByLabelText(/Transcribe a recording/)).toBeNull();
+    for (const failure of [true, false]) {
+      previewError = false;
+      enabled = true;
+      view.rerender(renderDraft());
+      let complete!: (value: unknown) => void;
+      recognize.mockReturnValueOnce(
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+      );
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText(/Transcribe a recording/), {
+          target: { files: [new File(['audio'], 'draft.wav')] },
+        });
+      });
+      const signal = recognize.mock.lastCall?.[2].signal;
+      expect(signal.aborted).toBe(false);
+      previewError = failure;
+      enabled = failure;
+      view.rerender(renderDraft());
+      expect(signal.aborted).toBe(true);
+      await act(async () =>
+        complete({
+          status: 'transcribed',
+          segments: [{ text: 'Late', startMs: 0 }],
+        }),
+      );
+      expect(screen.queryByLabelText(/Transcribe a recording/)).toBeNull();
+      expect(screen.getByLabelText('Transcript')).toBeTruthy();
+      expect(createKnowledgeRecordMock).not.toHaveBeenCalled();
+    }
+  });
+
+  test('changing roots during save prevents the chained compile and keeps the submitted registration', async () => {
+    enabled = true;
+    let saved!: (value: unknown) => void;
+    createKnowledgeRecordMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        saved = resolve;
+      }),
+    );
+    renderCaptureModal();
+    fireEvent.change(screen.getByLabelText('Knowledge root'), {
+      target: { value: 'root:personal' },
+    });
+    fireEvent.change(screen.getByLabelText('Transcript'), {
+      target: { value: 'First transcript' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and compile' }));
+    await waitFor(() =>
+      expect(createKnowledgeRecordMock).toHaveBeenCalledOnce(),
+    );
+    expect(
+      createKnowledgeRecordMock.mock.calls[0][2].expectedRegistrationId,
+    ).toBe('selected-registration');
+    fireEvent.change(screen.getByLabelText('Knowledge root'), {
+      target: { value: 'root:other' },
+    });
+    await act(async () => saved({ id: 'original' }));
+    expect(invokeAgentMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('mn-raw-record')).toBeNull();
   });
 
   test('Save transcript is disabled until a root and transcript are present', () => {

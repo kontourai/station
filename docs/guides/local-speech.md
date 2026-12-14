@@ -106,6 +106,11 @@ pending dictation. The server preview switch itself does not cancel recognition 
 A toggle made in another client is observed on the existing query’s next
 refresh; the route still rechecks persisted preview state on every request.
 
+The optional [Meeting Notes plugin](../../examples/meeting-notes/README.md#record-and-review-a-meeting)
+uses the same authenticated transcription endpoint for recording and import
+when both Meeting assistant and Local speech are enabled. Its separate
+microphone and shared audio clips count toward the same recognition queue.
+
 ## Transcription
 
 [Transcriber](../../src-server/services/transcription/transcriber.ts) accepts an

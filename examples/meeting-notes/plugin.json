@@ -5,7 +5,7 @@
   "description": "Capture a meeting transcript, compile it into a note with a provenance link back to the raw transcript, and recall it via a wikilink graph and retrieval-grounded Q&A (Knowledge K5).",
   "entrypoint": "src/index.tsx",
   "capabilities": ["navigation", "knowledge"],
-  "permissions": ["navigation.dock"],
+  "permissions": ["navigation.dock", "agents.invoke"],
   "agents": [
     {
       "slug": "compile",
