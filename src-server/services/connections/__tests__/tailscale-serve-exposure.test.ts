@@ -591,16 +591,14 @@ describe('createStationEndpointProbe', () => {
           return;
         }
         if (request.url === '/api/account-auth') {
-          response
-            .writeHead(200, { 'content-type': 'application/json' })
-            .end(
-              JSON.stringify({
-                data: {
-                  issuer: accountIssuer,
-                  login: { kind: 'username-password' },
-                },
-              }),
-            );
+          response.writeHead(200, { 'content-type': 'application/json' }).end(
+            JSON.stringify({
+              data: {
+                issuer: accountIssuer,
+                login: { kind: 'username-password' },
+              },
+            }),
+          );
           return;
         }
         if (request.url !== '/.well-known/station/v1') {
