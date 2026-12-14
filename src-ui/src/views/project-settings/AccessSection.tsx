@@ -1,4 +1,5 @@
 import './project-access.css';
+import { useAttentionQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   StationHttpError,
@@ -19,7 +20,7 @@ import {
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { useStationRoutesPreview } from '../../components/connections/useStationRoutes';
-import { MonitorGlyph } from '../../components/icons/Glyph';
+import { MonitorGlyph, ShieldGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import {
@@ -34,6 +35,7 @@ import {
   guestOrigin,
   sharingAddressIssue,
 } from '../../lib/accountSharingOrigin';
+import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { AccessPanelView } from './AccessPanelView';
 import {
   ENABLE_SHARING_FORBIDDEN,
@@ -110,19 +112,22 @@ export function SharingAddressAction({ origin }: { origin?: string }) {
 function StationSharingActions({
   refresh,
   showSetup = true,
+  reviewing = false,
 }: {
   refresh?: ReactNode;
   showSetup?: boolean;
+  reviewing?: boolean;
 }) {
   const { navigate } = useNavigationActions();
   return (
     <ResponsiveSurfaceActions className="project-access__setup-actions">
       {showSetup && <SharingSetupButton />}
-      {refresh ?? (
-        <Button onClick={() => navigate('/notifications')}>
-          Browser requests
-        </Button>
-      )}
+      {refresh ??
+        (!reviewing && (
+          <Button onClick={() => navigate('/notifications')}>
+            Browser requests
+          </Button>
+        ))}
     </ResponsiveSurfaceActions>
   );
 }
@@ -161,6 +166,32 @@ function AccessPanel({
 }) {
   const { query, mutation, change } = useProjectAccess(slug, authority);
   const busy = mutation.isPending || query.isFetching;
+  const { navigate } = useNavigationActions();
+  // Share the sidebar query. Device approvals belong to the whole Station,
+  // so never present them as requests for this Project or this invitation.
+  const canReview = !!(
+    query.isSuccess &&
+    !invitationShareId &&
+    !onSharingEnabled &&
+    !writeDisabledReason &&
+    authority?.isCurrent()
+  );
+  const attention = useAttentionQuery(authority, {
+    enabled: canReview,
+    refetchOnMount: 'always',
+  });
+  const requests =
+    canReview && attention.isSuccess
+      ? (attention.data.items?.flatMap((item) =>
+          item.kind === 'device-pairing' &&
+          item.requiresAccountBinding &&
+          item.viewerCanDecide &&
+          item.requestKind !== 'delegation' &&
+          (item.viewerCanApprove !== false || item.viewerCanDeny !== false)
+            ? [item.source.requestId]
+            : [],
+        ) ?? [])
+      : [];
   const [enableError, setEnableError] = useState<string>();
   const [review, setReview] = useState<ProjectSharingStepUp>();
   const refused =
@@ -439,7 +470,43 @@ function AccessPanel({
       apply={apply}
       invitationShareId={invitationShareId}
       writeDisabledReason={writeDisabledReason}
-      stationActions={<StationSharingActions showSetup={!!origin} />}
+      reviewRequests={
+        requests.length > 0 && (
+          <PageRow
+            className="page-row--control-inline project-access__requests"
+            icon={<ShieldGlyph />}
+            label={
+              requests.length === 1
+                ? '1 browser request'
+                : `${requests.length} browser requests`
+            }
+            description="Across this Station"
+            control={
+              <Button
+                onClick={() => {
+                  if (!authority.isCurrent()) return;
+                  if (requests.length === 1)
+                    openConnectionsModal({
+                      mode: 'pair-host',
+                      focusRequestId: requests[0],
+                    });
+                  else navigate('/notifications');
+                }}
+              >
+                Review
+              </Button>
+            }
+          />
+        )
+      }
+      stationActions={
+        (origin || !requests.length) && (
+          <StationSharingActions
+            showSetup={!!origin}
+            reviewing={requests.length > 0}
+          />
+        )
+      }
       addressAction={<SharingAddressAction origin={view.invitationOrigin} />}
     />
   );

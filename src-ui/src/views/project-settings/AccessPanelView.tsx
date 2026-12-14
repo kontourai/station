@@ -10,6 +10,7 @@ import type {
 } from '@kontourai/station-sdk/project-access';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import {
   LinkGlyph,
   PeopleGlyph,
@@ -50,6 +51,7 @@ interface AccessPanelProps {
   embedded?: boolean;
   actions?: ReactNode;
   stationActions?: ReactNode;
+  reviewRequests?: ReactNode;
   addressAction?: ReactNode;
   invitationShareId?: string;
 }
@@ -77,11 +79,13 @@ function AccessPanelContent({
   embedded,
   actions,
   stationActions,
+  reviewRequests,
   addressAction,
   invitationShareId,
 }: AccessPanelProps) {
   const configured = guestOrigin(view.invitationOrigin);
   const returnToInvite = useRef(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [link, setLink] = useState<{
     url: string;
@@ -302,6 +306,49 @@ function AccessPanelContent({
     );
   if (invitationShareId) return invitationForm();
 
+  const pending = view.invitations
+    .filter((item) => item.status === 'pending')
+    .sort((a, b) => Date.parse(a.expiresAt) - Date.parse(b.expiresAt));
+  const history = view.invitations.filter((item) => item.status !== 'pending');
+  const invitationRow = (invitation: (typeof view.invitations)[number]) => (
+    <div className="project-access__member" key={invitation.id}>
+      <div>
+        <strong>
+          <bdi>{invitation.recipientEmail ?? 'Single-use link'}</bdi>
+        </strong>
+        <p>
+          {ROLE_NAMES[invitation.role]} ·{' '}
+          {invitation.status === 'pending' ? (
+            <>Expires {formatDateTime(invitation.expiresAt)}</>
+          ) : (
+            <>
+              <StatusChip>{invitation.status}</StatusChip> · Created{' '}
+              {formatDateTime(invitation.createdAt)}
+            </>
+          )}
+        </p>
+      </div>
+      {invitation.status === 'pending' && (
+        <Button
+          aria-label="Cancel invitation"
+          disabled={busy || readOnly || !canGrant(invitation.role)}
+          title={readOnly ? writeDisabledReason : undefined}
+          onClick={() =>
+            void submit(
+              stamp({
+                kind: 'revoke-invitation',
+                scope: view.scope,
+                invitationId: invitation.id,
+              }),
+            )
+          }
+        >
+          Cancel
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <PageSection
       id="section-access"
@@ -316,6 +363,7 @@ function AccessPanelContent({
           {writeDisabledReason}
         </p>
       )}
+      {reviewRequests}
       {configured && (
         <ol
           className="page-section__steps project-access__journey"
@@ -323,19 +371,28 @@ function AccessPanelContent({
         >
           <li>
             <LinkGlyph />
-            <span>Send a private link</span>
+            <span>Send privately</span>
           </li>
           <li>
             <PeopleGlyph />
-            <span>Guest signs in and accepts</span>
+            <span>Guest accepts</span>
           </li>
           <li>
             <ShieldGlyph />
-            <span>Operator approves the browser</span>
+            <span>Browser approval</span>
           </li>
         </ol>
       )}
       {invitationForm()}
+      {stationActions && (
+        <div className="project-access__approval">{stationActions}</div>
+      )}
+      {pending.length > 0 && (
+        <div>
+          <h3 className="page-section__title">Pending invitations</h3>
+          {pending.map(invitationRow)}
+        </div>
+      )}
       <h3>Project members</h3>
       <PersonList
         items={view.members}
@@ -343,47 +400,17 @@ function AccessPanelContent({
         renderItem={memberRow}
         busy={busy}
       />
-      <div className="project-access__approval">
-        <p className="project-access__hint">
-          Each browser needs separate approval.
-        </p>
-        {stationActions}
-      </div>
-      <h3>Invitations</h3>
-      {view.invitations.length === 0 ? (
-        <p>No invitations yet.</p>
-      ) : (
-        view.invitations.map((invitation) => (
-          <div className="project-access__member" key={invitation.id}>
-            <div>
-              <strong>
-                {invitation.recipientEmail ?? 'Single-use invitation link'}
-              </strong>
-              <p>
-                {ROLE_NAMES[invitation.role]} ·{' '}
-                <StatusChip>{invitation.status}</StatusChip> · Expires{' '}
-                {formatDateTime(invitation.expiresAt)}
-              </p>
-            </div>
-            {invitation.status === 'pending' && (
-              <Button
-                disabled={busy || readOnly || !canGrant(invitation.role)}
-                title={readOnly ? writeDisabledReason : undefined}
-                onClick={() =>
-                  void submit(
-                    stamp({
-                      kind: 'revoke-invitation',
-                      scope: view.scope,
-                      invitationId: invitation.id,
-                    }),
-                  )
-                }
-              >
-                Cancel invitation
-              </Button>
-            )}
-          </div>
-        ))
+      {history.length > 0 && (
+        <div>
+          <DisclosureToggle
+            className="project-access__history"
+            expanded={historyOpen}
+            onToggle={() => setHistoryOpen(!historyOpen)}
+          >
+            Invitation history · {history.length}
+          </DisclosureToggle>
+          {historyOpen && history.map(invitationRow)}
+        </div>
       )}
       <ConfirmModal
         isOpen={!!confirmation}

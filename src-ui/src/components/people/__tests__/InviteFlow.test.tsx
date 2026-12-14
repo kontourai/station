@@ -35,7 +35,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({ ...host }),
+  useHostRequestAuthorityScope: () => ({ ...host, isCurrent: () => true }),
 }));
 
 const owner = humanPrincipal('deployment', 'owner', 'Owner');

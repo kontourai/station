@@ -571,6 +571,7 @@ test('invitation setup and its created link remain usable at both widths and the
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
       if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'dynamic-route-publications',enabled:true}]});
+      if(path==='/api/attention') return Response.json({success:true,data:{items:window.offerRoute?[{kind:'device-pairing',viewerCanDecide:true,requiresAccountBinding:true,source:{requestId:'one'}}]:[]}});
       if(path==='/api/system/routes') return Response.json({environmentId:'station-one',routes:[{kind:'tailscale-https',url:'https://design.team.example'}],invitation:window.offerRoute ? {defaultOrigin:view.invitationOrigin,passwordOrigins:['https://design.team.example']} : undefined});
       if(path==='/api/pairing/endpoint-check') return Response.json({...JSON.parse(init.body),result:'same-station'});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
@@ -583,6 +584,10 @@ test('invitation setup and its created link remain usable at both widths and the
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+    window.addEventListener('guest-request-decided',()=>{
+      window.offerRoute=false;
+      void client.invalidateQueries();
+    });
     window.addEventListener('guest-route-ready',()=>{
       window.offerRoute=true;
       void client.invalidateQueries();
@@ -633,7 +638,7 @@ test('invitation setup and its created link remain usable at both widths and the
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
     const create = page.getByRole('button', { name: 'Create link' });
-    const checkSteps = async (width: number) => {
+    const checkSteps = async () => {
       const steps = page
         .getByRole('list', { name: 'Invitation steps' })
         .getByRole('listitem');
@@ -641,7 +646,7 @@ test('invitation setup and its created link remain usable at both widths and the
         items.map((item) => Math.round(item.getBoundingClientRect().top)),
       );
       expect(rows).toHaveLength(3);
-      expect(new Set(rows).size).toBe(width < 800 ? 3 : 1);
+      expect(new Set(rows).size).toBe(1);
       const title = await page
         .getByRole('heading', { name: 'People and access' })
         .boundingBox();
@@ -708,9 +713,14 @@ test('invitation setup and its created link remain usable at both widths and the
         window.dispatchEvent(new Event('guest-origin-ready')),
       );
       await create.waitFor();
-      expect(await page.getByText('No invitations yet.').isVisible()).toBe(
-        true,
-      );
+      expect(
+        await page
+          .getByRole('heading', { name: 'Pending invitations' })
+          .count(),
+      ).toBe(0);
+      expect(
+        await page.getByRole('button', { name: /Invitation history/ }).count(),
+      ).toBe(0);
       for (const theme of ['dark', 'light']) {
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),
@@ -718,7 +728,7 @@ test('invitation setup and its created link remain usable at both widths and the
         );
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
-          await checkSteps(width);
+          await checkSteps();
           const fieldSize = await page
             .getByLabel('Project role')
             .evaluate((field) =>
@@ -747,7 +757,7 @@ test('invitation setup and its created link remain usable at both widths and the
       }
       // A medium-width pane must not strand the third step on its own.
       await page.setViewportSize({ width: 640, height: 900 });
-      await checkSteps(640);
+      await checkSteps();
       await create.press('Enter');
       await page
         .getByRole('region', { name: 'Share this invitation' })
@@ -776,7 +786,7 @@ test('invitation setup and its created link remain usable at both widths and the
       );
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        await checkSteps(width);
+        await checkSteps();
         expect(await page.getByText('This computer only').count()).toBe(0);
         expect(
           (await page
@@ -848,6 +858,8 @@ test('invitation setup and its created link remain usable at both widths and the
     await page.evaluate(() =>
       window.dispatchEvent(new Event('guest-route-ready')),
     );
+    const review = page.getByRole('button', { name: 'Review', exact: true });
+    await review.waitFor();
     const route = page.getByRole('combobox', { name: 'Guest sign-in address' });
     await route.selectOption('https://design.team.example');
     await page.getByText('Password only').waitFor();
@@ -858,6 +870,17 @@ test('invitation setup and its created link remain usable at both widths and the
           (t) => document.documentElement.setAttribute('data-theme', t),
           theme,
         );
+        const reviewBox = await review.boundingBox();
+        expect(reviewBox!.height).toBeGreaterThanOrEqual(44);
+        const request = await page.getByText('1 browser request').boundingBox();
+        expect(reviewBox!.y).toBeLessThan((await route.boundingBox())!.y);
+        expect(reviewBox!.y).toBeLessThanOrEqual(request!.y);
+        expect(reviewBox!.x).toBeGreaterThan(request!.x + request!.width);
+        await page.screenshot({
+          path: `${out}/review-${width}-${theme}.png`,
+          fullPage: true,
+          animations: 'disabled',
+        });
         const field = await route.evaluate((el) => ({
           height: el.getBoundingClientRect().height,
           size: parseFloat(getComputedStyle(el).fontSize),
@@ -880,6 +903,9 @@ test('invitation setup and its created link remain usable at both widths and the
     expect(
       await page.getByRole('textbox', { name: 'Invitation link' }).inputValue(),
     ).toMatch(/^https:\/\/design\.team\.example\/account\/join#/);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('guest-request-decided')),
+    );
     await page
       .getByRole('button', { name: 'Browser requests', exact: true })
       .click();

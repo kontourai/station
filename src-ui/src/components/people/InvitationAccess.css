@@ -14,3 +14,8 @@
   flex: none;
   margin-block-start: var(--k-space-1);
 }
+
+.invitation-access span:first-child {
+  color: var(--k-text);
+  font-weight: var(--st-w-medium);
+}

@@ -254,8 +254,8 @@ export function InviteFlow({
             >
               <p>
                 This invitation can be accepted once. It expires after seven
-                days and can be cancelled here. On mobile, the recipient can
-                paste the link into Station.
+                days. The guest signs in and accepts, then the Station operator
+                approves their browser.
               </p>
             </Popover>
           </div>
@@ -353,8 +353,8 @@ export function InvitationLinkReveal({
       )}
       <p>
         {onAnother
-          ? 'Copy this private link before starting another invitation.'
-          : 'Send privately. Your guest signs in, accepts and requests browser access.'}
+          ? 'Copy before inviting another person.'
+          : 'Send privately. The operator approves each browser.'}
       </p>
       <details>
         <summary>

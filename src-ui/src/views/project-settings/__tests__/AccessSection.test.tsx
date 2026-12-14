@@ -20,6 +20,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { AccessSection } from '../AccessSection';
 
 const host = vi.hoisted(() => ({
@@ -48,7 +49,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({ ...host }),
+  useHostRequestAuthorityScope: () => ({ ...host, isCurrent: () => true }),
 }));
 vi.mock('../../../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: () => ({ DiscardModal: () => null }),
@@ -1002,4 +1003,110 @@ test('switching to a password route preserves an email restriction and requires 
   expect(email).toHaveProperty('value', 'guest@example.test');
   expect(state.invites).toEqual([]);
   expect(create).toHaveProperty('disabled', false);
+});
+
+test('only actionable account-bound browser requests interrupt the invitation flow', async () => {
+  const request = {
+    kind: 'device-pairing',
+    viewerCanDecide: true,
+    requiresAccountBinding: true,
+    source: { requestId: 'guest' },
+  };
+  const items = [
+    request,
+    { ...request, viewerCanDecide: false },
+    { ...request, viewerCanApprove: false, viewerCanDeny: false },
+    { ...request, requiresAccountBinding: false },
+    { ...request, requestKind: 'delegation' },
+  ];
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    new URL(String(url)).pathname === '/api/attention'
+      ? reply({ items })
+      : reply(view()),
+  );
+  mount();
+  const review = await screen.findByRole('button', { name: 'Review' });
+  expect(screen.getByText('1 browser request')).toBeTruthy();
+  expect(screen.getByText('Across this Station')).toBeTruthy();
+  expect(
+    review.compareDocumentPosition(screen.getByLabelText('Project role')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(review);
+  expect(consumePendingConnectionsModal()).toEqual({
+    mode: 'pair-host',
+    focusRequestId: 'guest',
+  });
+  const refresh = () =>
+    act(async () => {
+      await clients[0].invalidateQueries({ queryKey: ['attention'] });
+    });
+  items.push({ ...request, source: { requestId: 'second' } });
+  await refresh();
+  await screen.findByText('2 browser requests');
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  expect(navigation.navigate).toHaveBeenCalledWith('/notifications');
+  items.length = 0;
+  await refresh();
+  await screen.findByRole('button', { name: 'Browser requests' });
+  expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+});
+
+test('pending links sort by expiry ahead of members and finished links stay in history', async () => {
+  const invitation = {
+    recipientEmail: 'later@example.com',
+    role: 'viewer',
+    actions: ['view'],
+    invitedBy: owner,
+    createdAt: '2026-09-12T12:00:00.000Z',
+    expiresAt: '2027-02-12T12:00:00.000Z',
+    status: 'pending',
+    id: 'later',
+  };
+  vi.mocked(fetch).mockImplementation(async () =>
+    reply({
+      ...view(),
+      invitations: [
+        {
+          ...invitation,
+          status: 'accepted',
+          recipientEmail: 'finished@example.com',
+          id: 'used',
+        },
+        invitation,
+        {
+          ...invitation,
+          expiresAt: '2027-01-12T12:00:00.000Z',
+          recipientEmail: 'first@example.com',
+          id: 'soon',
+        },
+      ],
+    }),
+  );
+  mount();
+  const first = await screen.findByText('first@example.com');
+  expect(
+    first.compareDocumentPosition(screen.getByText('later@example.com')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    first.compareDocumentPosition(screen.getByText('Project members')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText('finished@example.com')).toBeNull();
+  const history = screen.getByRole('button', {
+    name: /Invitation history · 1/,
+  });
+  fireEvent.click(history);
+  expect(screen.getByText('finished@example.com')).toBeTruthy();
+  expect(screen.getByText('accepted')).toBeTruthy();
+  expect(screen.getAllByText(/Expires/)).toHaveLength(2);
+  expect(
+    screen.getAllByRole('button', { name: 'Cancel invitation' }),
+  ).toHaveLength(2);
+  fireEvent.click(history);
+  expect(screen.queryByText('finished@example.com')).toBeNull();
 });

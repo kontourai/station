@@ -455,17 +455,25 @@ test.describe
         await expect(
           guest.getByRole('button', { name: 'Copy link', exact: true }),
         ).toBeVisible();
-        // Two rows list before the cancel: the accepted admin invitation
-        // plus the pending one just created. Only the pending row offers a
-        // cancel; afterwards the cancelled row stays listed as revoked,
-        // like on the operator surface — history, not a live link.
-        await expect(guest.getByText('Single-use invitation link')).toHaveCount(
-          2,
-        );
+        // Only the active link competes for attention. After cancellation,
+        // both invitations must still be inspectable in history.
+        await expect(
+          guest.getByText('Single-use link', { exact: true }),
+        ).toHaveCount(1);
+        await expect(
+          guest.getByRole('button', { name: 'Invitation history · 1' }),
+        ).toHaveAttribute('aria-expanded', 'false');
         await guest.getByRole('button', { name: 'Cancel invitation' }).click();
         await expect(
           guest.getByRole('button', { name: 'Cancel invitation' }),
         ).toHaveCount(0);
+        const history = guest.getByRole('button', {
+          name: 'Invitation history · 2',
+        });
+        await history.click();
+        await expect(
+          guest.getByText('accepted', { exact: true }),
+        ).toBeVisible();
         await expect(guest.getByText('revoked', { exact: true })).toBeVisible();
         await expect(
           guest.getByRole('button', { name: 'Copy link' }),
@@ -473,6 +481,8 @@ test.describe
         await expect(
           guest.getByRole('button', { name: 'Create link' }),
         ).toBeEnabled();
+
+        await history.click();
 
         // Narrow light capture with the touch-target floor asserted.
         await guest.setViewportSize({ width: 390, height: 844 });
