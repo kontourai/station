@@ -1,159 +1,21 @@
-/**
- * The addresses a Station reports it can be reached on, for a paired device to
- * learn as additional routes to the same saved Station
- * (docs/design/station-routes.md). Only the Station the device is already
- * authenticated with is asked, and every learned route is still checked
- * against the handshake's `environmentId` before it is used.
- */
-export const STATION_ROUTES_PATH = '/api/system/routes' as const;
+// Home learns routes before the composer paints. Keep the discovery parser
+// independent of pairing, publication controls and guest link checks.
+import {
+  isTrustedConsentOrigin,
+  MAX_STATION_ROUTES,
+  routeOrigin,
+} from './station-route-discovery.js';
 
-/** How the Station is reached on an advertised address. */
-export type StationRouteKind = 'lan' | 'tailscale' | 'tailscale-https';
-
-export interface StationRoute {
-  kind: StationRouteKind;
-  /** An `http:` or `https:` origin, with no path. */
-  url: string;
-}
-
-export interface StationRoutesResponse {
-  environmentId: string;
-  routes: StationRoute[];
-  publication?: StationRoutePublication;
-}
-
-export interface StationRoutePublication {
-  consentOrigin: string | null;
-  source: 'configured' | 'tailscale' | 'unavailable';
-  appOrigins: string[];
-  status: 'ready' | 'unavailable' | 'ambiguous' | 'disabled';
-}
-
-const ROUTE_KINDS: ReadonlySet<string> = new Set<StationRouteKind>([
-  'lan',
-  'tailscale',
-  'tailscale-https',
-]);
-
-/** Upper bound on routes a client accepts from one answer. */
-export const MAX_STATION_ROUTES = 16;
-
-/** Exact origin equality excludes credentials, paths, query and fragment. */
-function routeOrigin(value: unknown): URL | null {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') &&
-      url.origin === value
-      ? url
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-export function isTrustedConsentOrigin(value: string): boolean {
-  const url = routeOrigin(value);
-  if (!url) return false;
-  const labels = url.hostname.split('.');
-  return (
-    url.protocol === 'https:' &&
-    url.port !== '0' &&
-    url.hostname.length <= 253 &&
-    labels.every((label) =>
-      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
-    ) &&
-    !/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)
-  );
-}
-
-function parsePublication(value: unknown): StationRoutePublication | null {
-  if (!value || typeof value !== 'object') return null;
-  const { consentOrigin, source, appOrigins, status } = value as Record<
-    string,
-    unknown
-  >;
-  if (
-    consentOrigin !== null &&
-    (typeof consentOrigin !== 'string' ||
-      !isTrustedConsentOrigin(consentOrigin))
-  ) {
-    return null;
-  }
-  if (
-    source !== 'configured' &&
-    source !== 'tailscale' &&
-    source !== 'unavailable'
-  ) {
-    return null;
-  }
-  if (
-    status !== 'ready' &&
-    status !== 'unavailable' &&
-    status !== 'ambiguous' &&
-    status !== 'disabled'
-  ) {
-    return null;
-  }
-  if (
-    !Array.isArray(appOrigins) ||
-    appOrigins.length > MAX_STATION_ROUTES ||
-    (status === 'ready' && consentOrigin === null) ||
-    (source === 'unavailable' && consentOrigin !== null)
-  ) {
-    return null;
-  }
-  const origins = new Set<string>();
-  for (const candidate of appOrigins) {
-    const url = routeOrigin(candidate);
-    if (!url) return null;
-    origins.add(url.origin);
-  }
-  return {
-    consentOrigin,
-    source,
-    appOrigins: [...origins],
-    status,
-  };
-}
-
-/**
- * Validates a `GET /api/system/routes` answer. Invalid entries are dropped
- * rather than failing the whole answer, so one bad address never hides the
- * rest; a missing `environmentId` fails it, because the client cannot tell
- * which Station the routes belong to.
- */
-export function parseStationRoutesResponse(
-  value: unknown,
-): StationRoutesResponse | null {
-  if (!value || typeof value !== 'object') return null;
-  const { environmentId, routes, publication } = value as Record<
-    string,
-    unknown
-  >;
-  if (typeof environmentId !== 'string' || !environmentId) return null;
-  if (!Array.isArray(routes)) return null;
-  const seen = new Set<string>();
-  const parsed: StationRoute[] = [];
-  for (const entry of routes) {
-    if (!entry || typeof entry !== 'object') continue;
-    const { kind, url } = entry as Record<string, unknown>;
-    const origin = routeOrigin(url)?.origin;
-    if (typeof kind !== 'string' || !ROUTE_KINDS.has(kind) || !origin) {
-      continue;
-    }
-    if (seen.has(origin)) continue;
-    seen.add(origin);
-    parsed.push({ kind: kind as StationRouteKind, url: origin });
-    if (parsed.length === MAX_STATION_ROUTES) break;
-  }
-  const parsedPublication = parsePublication(publication);
-  return {
-    environmentId,
-    routes: parsed,
-    ...(parsedPublication ? { publication: parsedPublication } : {}),
-  };
-}
+export {
+  isTrustedConsentOrigin,
+  MAX_STATION_ROUTES,
+  parseStationRoutesResponse,
+  STATION_ROUTES_PATH,
+  type StationRoute,
+  type StationRouteKind,
+  type StationRoutePublication,
+  type StationRoutesResponse,
+} from './station-route-discovery.js';
 
 /**
  * Whether a phone can reach this Station, and the one thing that would fix it
@@ -408,13 +270,11 @@ export function isSharingOrigin(value: string | undefined): value is string {
 
 /** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
 function isSelfIPv4(value: string): boolean {
-  const octets = value.split('.');
-  if (
-    octets.length !== 4 ||
-    !octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255)
-  )
-    return false;
-  return Number(octets[0]) === 127 || octets.every((o) => Number(o) === 0);
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+  if (!match) return false;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  return octets[0] === 127 || octets.every((octet) => octet === 0);
 }
 
 /**
@@ -428,19 +288,21 @@ function isSelfIPv4(value: string): boolean {
  * forms such as `127.1`, `2130706433` and `[0:0::1]`.
  */
 export function isLoopbackOrUnspecifiedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.$/, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || isSelfIPv4(host))
-    return true;
-  const ipv6 =
-    host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
-  if (ipv6 === '::' || ipv6 === '::1') return true;
-  if (!ipv6.startsWith('::ffff:')) return false;
-  const mapped = ipv6.slice(7);
-  // WHATWG writes the two mapped IPv4 words in hex. 7f00–7fff covers 127/8.
-  return (
-    isSelfIPv4(mapped) ||
-    /^(?:7f[0-9a-f]{2}:[0-9a-f]{1,4}|0{1,4}:0{1,4})$/.test(mapped)
-  );
+  let host = hostname.toLowerCase();
+  if (host.endsWith('.')) host = host.slice(0, -1);
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (isSelfIPv4(host)) return true;
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  if (host === '::' || host === '::1') return true;
+  const mapped = /^::ffff:(.+)$/.exec(host)?.[1];
+  if (!mapped) return false;
+  if (isSelfIPv4(mapped)) return true;
+  // The URL parser writes a mapped address as two hex groups.
+  const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+  if (!groups) return false;
+  const high = Number.parseInt(groups[1], 16);
+  const low = Number.parseInt(groups[2], 16);
+  return high >> 8 === 127 || (high === 0 && low === 0);
 }
 
 /** {@link isLoopbackOrUnspecifiedHost} for a whole address; `false` for a non-URL. */
