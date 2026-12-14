@@ -1,0 +1,27 @@
+{
+  "revision": "18248ff1e9d096f5ffabde8a73135747c6ce98a9",
+
+  "notes": [
+    {"path":"README.md","note":"Compared the optional sharing guidance with the Device edit. Joining and browser approval remain distinct. A Commenter still needs a participating browser to reply, and cancelling an edit leaves the existing grant unchanged.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Traced the Device editor’s new local cancellation through the card and table. The Device scope write still carries the saved scope as its expectation, and removal still requires a separate named confirmation. The existing principal and group checks are unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Matched the editor labels, warning, saved choice and Cancel behavior to StationDevices and its phone and desktop tests. The Standard preset carries terminal permission while the account-bound gate still excludes terminal access. Editing the base scope retains other grants except when the operator explicitly chooses participation.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the account-bound browser explanation to the adapter boundary. The difference between a Device permission and guest access changes no provider contract, session validation, Project role or server behavior.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the visible Save button with its accessible name and the operator confirmation flow. Cancel in the local editor discards an unsaved choice. Passkey review after submission and its own cancellation remain separate.","inputs":["docs/guides/operator-passkeys.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the updated StationDevices inventory entry to the right-aligned Cancel and Save pair, separated Remove action and mobile stacking. The live test checks the card and table at the two viewport sizes. The inventory describes coverage, not a live run result.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Inspected the access editor spacing and radio accent against the theme and density guidance. The same controls retain their 44px minimum in the phone card. No theme setting or motion rule changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the access inventory entry and the unchanged scope payload, confirmation and error paths. The UI cancellation sends no mutation and requires no backend API or service pattern change.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the inventory entry against the use of shared Button and ConfirmModal, named controls, focus on the current choice and focus return after local cancellation. No new navigation or dialog owner is needed.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the live selectors to the closed and expanded access editor in both layouts. The scenario now checks the saved grant, separate removal, aligned Cancel and Save controls and cancellation followed by reopening. The combined live journey is a separate qualification.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the linked setup limits against the guest permission wording. Device pairing for personal use remains independent from an invitation, and the Standard choice does not let a guest account open a terminal.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

@@ -141,7 +141,7 @@ consent origin, use `station environment access …` on the host.
 For a change made through the operator passkey session, follow these steps.
 
 1. Sign in as operator. Choose **Change access** and select permissions.
-   Choose **Save access** in Devices or **Apply** in the connection panel.
+   Choose **Save** in Devices or **Apply** in the connection panel.
    Revoking a device or removing its revoked record uses the same flow.
 2. The panel opens a separate consent-origin review. If the browser blocks the
    new window, choose **Review access change** in the panel. Review the Device
@@ -180,8 +180,8 @@ the Project-sharing enable route, with one passkey confirmation per Project
    even with an operator session. Sign in as operator as above.
 2. Open the Project's **Settings → People and access**. If you are not signed
    in, the section offers **Sign in as operator**. Once you are, it offers
-   **Enable Project sharing**.
-3. Choose **Enable Project sharing**. A separate consent-origin review opens.
+   **Enable sharing**.
+3. Choose **Enable sharing**. A separate consent-origin review opens.
    It names the Project and the **Owner**: the identity this browser acts as.
    Behind Tailscale Serve with WhoIs that is your tailnet identity, so your
    other tailnet devices manage the Project too. A browser with no person

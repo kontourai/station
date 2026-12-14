@@ -16,8 +16,8 @@
   overflow-wrap: anywhere;
   padding: 0;
   border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  background: var(--bg-secondary);
+  border-radius: var(--st-radius-card);
+  background: var(--st-surface);
 }
 /* Joined shared-Project state (project detail plus People and access)
    needs desktop room the compact sign-in form does not: widen the card
@@ -27,14 +27,38 @@
   --icon-button-size: 44px;
   width: min(100%, 56rem);
 }
-.account-entry form,
+.account-entry__card:not(.account-entry__card--wide) .page__header,
+.account-entry__card--wide:has(
+    .account-entry__identity,
+    .account-entry__guest-heading
+  )
+  .page__header {
+  margin-block-end: var(--k-space-4);
+}
+.account-entry__credentials,
 .account-entry label:not(.cb) {
   display: grid;
   gap: 0.5rem;
 }
-.account-entry form {
-  gap: 1rem;
-  margin-block: 1.5rem;
+.account-entry__credentials {
+  gap: var(--k-space-3);
+  margin: 0;
+}
+.account-entry__invitation,
+.account-entry__identity {
+  margin-block-end: var(--k-space-4);
+}
+.account-entry__identity {
+  display: grid;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.account-entry__identity p {
+  margin: 0;
+}
+.account-entry__identity strong {
+  color: var(--k-text);
 }
 /* The shared Checkbox owns its own internals: the visually hidden input
    must stay 1px, and its label stays inline-flex, even inside account
@@ -45,9 +69,9 @@
   padding: 0.65rem 0.75rem;
   font: inherit;
   border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  color: var(--text-primary);
-  background: var(--bg-primary);
+  border-radius: var(--st-radius-control);
+  color: var(--k-text);
+  background: var(--st-sunken);
 }
 .account-entry__invitation {
   display: grid;
@@ -60,7 +84,7 @@
   margin: 0;
 }
 .account-entry__expiry,
-.account-entry__links details {
+.account-entry__help {
   color: var(--st-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -72,16 +96,24 @@
   min-height: 44px;
   height: auto;
   white-space: normal;
-  padding: var(--k-space-1) var(--k-space-2);
+  padding: var(--k-space-1);
 }
-.account-entry__links summary {
+.account-entry__help {
+  margin-inline-end: auto;
+}
+.account-entry__help[open] {
+  flex-basis: 100%;
+}
+.account-entry__help p {
+  margin: 0;
+}
+.account-entry__help summary {
+  min-inline-size: 44px;
   cursor: pointer;
   line-height: 44px;
 }
-.account-entry__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.account-entry__expiry svg {
+  vertical-align: middle;
 }
 .account-entry [role="alert"] {
   color: var(--status-error);
@@ -90,9 +122,10 @@
   overflow-wrap: anywhere;
 }
 .account-entry__device-onboarding {
-  margin-block: 1rem;
-  padding-block-start: 1rem;
-  border-block-start: 1px solid var(--border-primary);
+  margin-block-end: var(--k-space-4);
+}
+.account-entry__device-onboarding .pairing-wait > button {
+  justify-self: end;
 }
 .account-entry__guest-access,
 .account-entry__guest-home,
@@ -121,20 +154,32 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+.account-entry__actions > .button,
+.account-entry__passkeys .button,
+.account-entry__guest-access > .button,
 .account-entry__guest-heading > .button,
 .account-entry__guest-home--task .account-entry__shared-task-detail > .button {
   min-block-size: 44px;
 }
-.account-entry .account-entry__sign-out {
-  align-self: flex-start;
-  min-block-size: 44px;
+.account-entry__guest-access > .button {
+  justify-self: end;
+}
+.account-entry__approval {
+  display: flex;
+  gap: var(--k-space-3);
+  align-items: center;
+}
+.account-entry__approval svg {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--st-title);
 }
 .account-entry__guest-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
 }
 .account-entry__project-detail--open {
   border: 0;
@@ -144,11 +189,6 @@
 .account-entry__project-detail--open > .account-entry__shared-tasks {
   padding: 0;
   border: 0;
-}
-.account-entry__project-detail--open > details > summary {
-  min-height: 44px;
-  line-height: 44px;
-  cursor: pointer;
 }
 .account-entry__guest-home > h2,
 .account-entry__project-detail h3 {
@@ -179,7 +219,9 @@
   margin: 0;
   list-style: none;
 }
-.account-entry__project-list,
+.account-entry__project-list .page-row__label > svg {
+  flex: none;
+}
 .account-entry__shared-task-list {
   margin-block-start: var(--k-space-3);
 }
@@ -257,10 +299,11 @@
 .account-entry__choice--return :is(.page-row__label, .page-row__chevron) {
   color: var(--st-on-accent);
 }
-.account-entry__guest-home + .button,
-.account-entry__guest-access + .button,
-.account-entry__device-onboarding + .button {
-  margin-block-start: 1rem;
+.account-entry__guest-home + .account-entry__actions,
+.account-entry__guest-access + .account-entry__actions,
+.account-entry__credentials + .account-entry__actions:not(:empty),
+.account-entry__account > .account-entry__actions {
+  margin-block-start: var(--k-space-3);
 }
 .account-entry__access-admin,
 .account-entry__access-view-only {
@@ -278,12 +321,23 @@
   margin-block: 0 0.35rem;
 }
 .account-entry__capability {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  border-radius: var(--st-radius-control);
+  background: var(--st-sunken);
+  font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }
+.account-entry__device-onboarding .pairing-account__actions,
 .account-entry__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-2);
 }
 .account-entry .page-section {
   display: grid;
@@ -341,6 +395,8 @@
 }
 .account-entry .project-access__actions {
   display: flex;
+  margin-inline-start: auto;
+  justify-content: flex-end;
   align-items: end;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -373,9 +429,9 @@
 }
 .account-entry__passkeys {
   display: grid;
-  gap: 0.75rem;
-  margin-block: 1rem;
-  padding-block-start: 1rem;
+  gap: var(--k-space-3);
+  margin-block: var(--k-space-4);
+  padding-block-start: var(--k-space-4);
   border-block-start: 1px solid var(--k-line);
 }
 .account-entry__passkeys > *,
@@ -397,27 +453,40 @@
   padding: 0;
   list-style: none;
 }
-.account-entry__passkey-list > li > div {
-  display: grid;
-  gap: 0.25rem;
+.account-entry__passkey-list > li {
+  padding: var(--k-space-2) var(--k-space-3);
+  background: var(--st-sunken);
+  border-radius: var(--st-radius-control);
 }
-.account-entry__alternative {
+.account-entry__passkey-list > li > div {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
   display: grid;
-  margin-block: -0.5rem 1rem;
+  gap: var(--k-space-1);
+}
+.account-entry__passkey-list small {
+  color: var(--k-text-muted);
+}
+.account-entry__passkey-list .button,
+.account-entry__passkeys-heading .button {
+  margin-inline-start: auto;
 }
 
 .account-entry__guest-home--task .account-entry__shared-task-detail > .button {
   justify-self: start;
 }
-.account-entry__task-account {
-  margin-block-start: var(--k-space-5);
+.account-entry__guest-home + .account-entry__account {
+  margin-block-start: var(--k-space-4);
+}
+.account-entry__account {
   border-block-start: 1px solid var(--k-line);
 }
-.account-entry__task-account > summary {
+.account-entry__account > summary {
   min-block-size: 44px;
   padding-block: var(--k-space-3);
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  color: var(--k-text);
   overflow-wrap: anywhere;
   cursor: pointer;
 }

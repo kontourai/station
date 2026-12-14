@@ -806,6 +806,50 @@ describe('Devices with access', () => {
     });
 
     it.each([false, true])(
+      'Cancel discards the guest grant edit and returns focus without a write (mobile %s)',
+      (mobile) => {
+        state.isMobile = mobile;
+        state.devices = [
+          device({
+            scope: READ_ONLY,
+            principalBinding: { kind: 'account', displayName: 'Sam' },
+          }),
+        ];
+        renderDevices();
+        const trigger = { name: 'Change access for Windows · Chrome' };
+        fireEvent.click(screen.getByRole('button', trigger));
+        expect(screen.queryByRole('button', trigger)).toBeNull();
+        const read = screen.getByRole('radio', {
+          name: /^Read-only.*without replying/,
+        });
+        expect(document.activeElement).toBe(read);
+        fireEvent.click(
+          screen.getByRole('radio', {
+            name: /Participate in shared Projects.*every shared Project/,
+          }),
+        );
+        const save = screen.getByRole('button', { name: 'Save access' });
+        expect(save.textContent).toBe('Save');
+        expect(save).toHaveProperty('disabled', false);
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Cancel access change' }),
+        );
+        expect(screen.queryByRole('group', { name: /Access for/ })).toBeNull();
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', trigger),
+        );
+        fireEvent.click(screen.getByRole('button', trigger));
+        expect(
+          screen.getByRole('radio', { name: /^Read-only/ }),
+        ).toHaveProperty('checked', true);
+        expect(
+          screen.getByRole('button', { name: 'Save access' }),
+        ).toHaveProperty('disabled', true);
+        expect(state.fetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])(
       'shows the saved participation grant in the list and editor (mobile %s)',
       (mobile) => {
         state.isMobile = mobile;
@@ -830,7 +874,9 @@ describe('Devices with access', () => {
         ).toHaveProperty('checked', true);
         expect(screen.queryByRole('radio', { name: /^Delegation/ })).toBeNull();
         expect(
-          screen.getByRole('radio', { name: /^Standard.*separate checks/ }),
+          screen.getByRole('radio', {
+            name: /^Standard.*Guest accounts still can’t open a terminal/,
+          }),
         ).toHaveProperty('checked', false);
         expect(
           screen.getByRole('button', { name: 'Save access' }),
