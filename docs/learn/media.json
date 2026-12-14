@@ -653,12 +653,12 @@
     {
       "path": "docs/learn/media/project-invitation-before-390-light.png",
       "kind": "image",
-      "digest": "a6d86511b53472b8e8eb81ed16eacb86862fee0857753431ab36839a4bbc4bee",
+      "digest": "3759260b6673519f7af8bea7447db73a677fed80cbadfafee24df62308c70432",
       "alt": "Choose the Viewer role and create a private invitation in People and access.",
       "caption": "Choose a role and check where guests sign in. Phone layout in light mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project in Chromium at 390px, light theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at 86a49dcb44ccc2cb8615abc00951d6c410bf296c. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
-      "capturedRevision": "86a49dcb44ccc2cb8615abc00951d6c410bf296c",
+      "evidence": "Synthetic Project in Chromium at 390px, light theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at e279b3db77b7eff4b0bba470b32a894e07c41cb1. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "e279b3db77b7eff4b0bba470b32a894e07c41cb1",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -666,12 +666,12 @@
     {
       "path": "docs/learn/media/project-invitation-before-1440-dark.png",
       "kind": "image",
-      "digest": "def5510387de3ae9aaaf28b8c24fcece81631d626f8141c1dc4bc95f610c6041",
+      "digest": "57e3584a0b7f6f9574ad3fa9c1dd5ef7fd466b4325adf1c7ce154289b6d61a00",
       "alt": "Choose the Viewer role and create a private invitation in People and access.",
       "caption": "Choose a role and check where guests sign in. Desktop layout in dark mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at 86a49dcb44ccc2cb8615abc00951d6c410bf296c. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
-      "capturedRevision": "86a49dcb44ccc2cb8615abc00951d6c410bf296c",
+      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, before creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at e279b3db77b7eff4b0bba470b32a894e07c41cb1. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "e279b3db77b7eff4b0bba470b32a894e07c41cb1",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -679,12 +679,12 @@
     {
       "path": "docs/learn/media/project-invitation-after-390-light.png",
       "kind": "image",
-      "digest": "7d46f39263f63c2a6d93bf4015d5ebe92f66fbc62771300c1634c87ae348a28a",
+      "digest": "a9b595366cadb979e06145bb442290c2986258e2659c2ab5f6fd4b88c2f1677f",
       "alt": "Copy link has keyboard focus beside Invite another. The new invitation appears as pending.",
       "caption": "Copy the private link before inviting another person. Phone layout in light mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project in Chromium at 390px, light theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at 86a49dcb44ccc2cb8615abc00951d6c410bf296c. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
-      "capturedRevision": "86a49dcb44ccc2cb8615abc00951d6c410bf296c",
+      "evidence": "Synthetic Project in Chromium at 390px, light theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at e279b3db77b7eff4b0bba470b32a894e07c41cb1. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "e279b3db77b7eff4b0bba470b32a894e07c41cb1",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
@@ -692,12 +692,12 @@
     {
       "path": "docs/learn/media/project-invitation-after-1440-dark.png",
       "kind": "image",
-      "digest": "41702642886f959e51e3b7c95ed3ae0939868db7fd011205f79917bcb18ad81a",
+      "digest": "ef5fb6581d3fc28eb6938e1654f743fa76b34dc0eb7e5c3c5c4d57705f44033c",
       "alt": "Copy link has keyboard focus beside Invite another. The new invitation appears as pending.",
       "caption": "Copy the private link before inviting another person. Desktop layout in dark mode.",
       "scenario": "Project invitation management",
-      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at 86a49dcb44ccc2cb8615abc00951d6c410bf296c. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
-      "capturedRevision": "86a49dcb44ccc2cb8615abc00951d6c410bf296c",
+      "evidence": "Synthetic Project in Chromium at 1440px, dark theme, after creating a Viewer invitation over an HTTPS LAN address. The mounted AccessSection and SDK use fixture responses at e279b3db77b7eff4b0bba470b32a894e07c41cb1. The test loads Station fonts and checks alignment, keyboard focus, target sizes, loopback suppression and reset. It does not establish reachability or human onboarding.",
+      "capturedRevision": "e279b3db77b7eff4b0bba470b32a894e07c41cb1",
       "documents": [
         "docs/guides/deployment-authentication.md"
       ]
