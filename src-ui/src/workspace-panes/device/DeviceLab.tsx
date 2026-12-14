@@ -310,7 +310,7 @@ function LabPanel({
             send={send}
           />
         )}
-        {page === 'Usage' && <Usage slots={slots} />}
+        {page === 'Usage' && slots.length > 0 && <Usage slots={slots} />}
         {(page === 'Reservations' || page === 'Accounts') &&
           slots.map((slot) => {
             const mine =
@@ -417,7 +417,7 @@ function LabPanel({
               </section>
             );
           })}
-        {page === 'Reservations' && !slots.length && (
+        {(page === 'Reservations' || page === 'Usage') && !slots.length && (
           <Empty
             variant="prominent"
             icon={<PhoneGlyph />}
@@ -468,7 +468,6 @@ function Usage({ slots }: { slots: Slot[] }) {
         <strong>Minutes requested today</strong>
         <small>Resets at midnight UTC. Provider charges may differ.</small>
       </div>
-      {!slots.length && <small>No connected accounts or pools.</small>}
       {slots.map(
         ({ id, label, platform, provider, usage, remainingMinutes }) => {
           if (!usage)
