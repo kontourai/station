@@ -80,7 +80,7 @@ for (const width of [390, 1440])
   for (const theme of ['dark', 'light']) {
     test(`Work map at ${width} in ${theme} follows a feature into its room and saves a reminder`, async ({
       page,
-    }, info) => {
+    }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       const at = '2026-12-11T14:00:00.000Z';
       const task = {
@@ -261,8 +261,8 @@ for (const width of [390, 1440])
       await expect(list.getByText('Checks failed')).toBeVisible();
       await expect(list.getByText('0 of 1 subtasks done')).toBeVisible();
       expect(requests).toEqual(['GET']);
-      await info.attach('list', {
-        body: await page.screenshot({ path: info.outputPath('list.png') }),
+      await testInfo.attach('list', {
+        body: await page.screenshot({ path: testInfo.outputPath('list.png') }),
         contentType: 'image/png',
       });
       await list
@@ -307,8 +307,10 @@ for (const width of [390, 1440])
         .getByRole('button', { name: 'Back to list' })
         .boundingBox();
       expect(back?.height).toBeLessThan(80);
-      await info.attach('detail', {
-        body: await page.screenshot({ path: info.outputPath('detail.png') }),
+      await testInfo.attach('detail', {
+        body: await page.screenshot({
+          path: testInfo.outputPath('detail.png'),
+        }),
         contentType: 'image/png',
       });
       await detail.getByRole('button', { name: 'Plan & memory' }).click();

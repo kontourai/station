@@ -111,7 +111,22 @@ interface State {
   generation: number;
 }
 const limit = 8 * 1024 * 1024;
-export class WorkEditError extends Error {}
+const editNotices = {
+  historyFull: 'Work history is full.',
+  accessChanged: 'Access changed.',
+  chatChanged: 'Chat changed. Reopen the source.',
+  sourceChanged: 'Source changed. Reopen the item.',
+  settingsChanged: 'Settings changed. Refresh and try again.',
+  duplicate: 'This follow-up already exists.',
+  stale: 'This follow-up changed. Refresh before editing.',
+} as const;
+export class WorkEditError extends Error {
+  readonly publicMessage: string;
+  constructor(code: keyof typeof editNotices) {
+    super(code);
+    this.publicMessage = editNotices[code];
+  }
+}
 export class WorkFollowUp {
   private file: JsonFileStore<State>;
   private running = false;
@@ -157,7 +172,7 @@ export class WorkFollowUp {
       const state = this.state();
       const result = change(state);
       if (Buffer.byteLength(JSON.stringify(state, null, 2)) >= limit)
-        throw new WorkEditError('Work history is full.');
+        throw new WorkEditError('historyFull');
       this.file.write(state);
       return result;
     } finally {
@@ -165,7 +180,7 @@ export class WorkFollowUp {
     }
   }
   read(request: Request): WorkSnapshot {
-    if (!this.allowed(request)) throw new WorkEditError('Access changed.');
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
     const state = this.state();
     const { items, feedbackEnabled } = projectWork(
       this.deps.inputs(request),
@@ -189,19 +204,19 @@ export class WorkFollowUp {
       (!sessions.has(source.sessionId) ||
         (source.turnId && !this.deps.hasTurn(source.sessionId, source.turnId)))
     )
-      throw new WorkEditError('Chat changed. Reopen the source.');
+      throw new WorkEditError('chatChanged');
     if (
       (source.task || source.pull) &&
       !items.some((i) => sameSource(source, i))
     )
-      throw new WorkEditError('Source changed. Reopen the item.');
+      throw new WorkEditError('sourceChanged');
   }
   async save(request: Request, edit: WorkEdit) {
     return this.lock((state) => {
-      if (!this.allowed(request)) throw new WorkEditError('Access changed.');
+      if (!this.allowed(request)) throw new WorkEditError('accessChanged');
       if (edit.kind === 'settings') {
         if (edit.revision !== state.settings.revision)
-          throw new WorkEditError('Settings changed. Refresh and try again.');
+          throw new WorkEditError('settingsChanged');
         state.settings = {
           revision: edit.revision + 1,
           digestHour: edit.digestHour,
@@ -224,7 +239,7 @@ export class WorkFollowUp {
             })
           )
             return;
-          throw new WorkEditError('This follow-up already exists.');
+          throw new WorkEditError('duplicate');
         }
         this.verify(request, edit.source);
         state.records.push({
@@ -234,9 +249,7 @@ export class WorkFollowUp {
         });
       } else {
         if (!existing || existing.history.length !== edit.revision)
-          throw new WorkEditError(
-            'This follow-up changed. Refresh before editing.',
-          );
+          throw new WorkEditError('stale');
         existing.history.push({ ...edit.fields, complete: edit.complete, at });
       }
     });

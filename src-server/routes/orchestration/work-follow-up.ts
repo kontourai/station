@@ -38,7 +38,7 @@ export function createWorkFollowUpRoutes(work: WorkFollowUp) {
   });
   app.onError((error, c) =>
     error instanceof WorkEditError
-      ? c.json({ success: false, error: error.message }, 409)
+      ? c.json({ success: false, error: error.publicMessage }, 409)
       : c.json(
           {
             success: false,

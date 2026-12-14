@@ -14,7 +14,7 @@ async function data(response: Response) {
 }
 const temp = trackTempDirs();
 const at = '2026-11-01T00:00:00.000Z';
-function fixture() {
+function fixture(canRead?: () => boolean) {
   const home = temp('map-');
   const flags = { enabled: true, owner: true, read: true };
   const open = () =>
@@ -26,7 +26,7 @@ function fixture() {
         hasTurn: (_, t) => t === 'turn',
         inputs: () => ({
           projects: [{ id: '1', slug: 'app' }],
-          canReadTask: () => flags.read,
+          canReadTask: canRead ?? (() => flags.read),
           waits: [],
           links: [],
           graph: {
@@ -127,6 +127,28 @@ test('restart preserves one create, conflicts reject stale edits and lost source
   expect(detached.items[0].commitments[0].source).toEqual({});
   expect(JSON.stringify(detached)).not.toContain('Feature');
 });
+test('only recognized conflicts have a specific public message', async () => {
+  const { post } = fixture();
+  const response = await post({
+    ...create,
+    source: { sessionId: 'unreadable', turnId: 'turn' },
+  });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    success: false,
+    error: 'Chat changed. Reopen the source.',
+  });
+  const { open } = fixture(() => {
+    throw new Error('private storage detail');
+  });
+  const failure = await open().request('/');
+  expect(failure.status).toBe(503);
+  expect(await failure.json()).toEqual({
+    success: false,
+    error: 'Work map unavailable. Check Station storage and retry.',
+  });
+});
+
 test('delta keys evict revoked work even with no changed rows', async () => {
   const { open, flags } = fixture();
   const app = open();
