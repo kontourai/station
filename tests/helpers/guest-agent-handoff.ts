@@ -565,18 +565,42 @@ export async function exerciseGuestAgentHandoff(input: {
     enabled: false,
   });
   await choice(false);
+  const brief = 'The rollout is now scheduled for Friday at 11 am.';
+  const documentPath = `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(taskId)}/document`;
   for (const page of [guest, viewer]) {
-    await page.reload();
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (reply) => {
+          const url = new URL(reply.url());
+          return (
+            reply.request().method() === 'GET' &&
+            url.pathname === documentPath &&
+            url.searchParams.get('share') === shareId
+          );
+        },
+        { timeout: 15_000 },
+      ),
+      page.reload(),
+    ]);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: {
+        kind: 'snapshot',
+        project: { slug },
+        task: { id: taskId },
+        text: brief,
+      },
+    });
     await expect(
       page
-        .getByRole('tabpanel')
-        .getByText('The rollout is now scheduled for Friday at 11 am.', {
-          exact: true,
-        }),
+        .getByRole('tabpanel', { name: 'Brief' })
+        .getByText(brief, { exact: true }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Past answers' }),
     ).toHaveCount(0);
   }
+  expect(throttled).toEqual([]);
 }
