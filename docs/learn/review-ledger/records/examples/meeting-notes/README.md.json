@@ -44,7 +44,37 @@
 
     "src-server/routes/knowledge/knowledge-record-routes.ts",
 
-    "src-server/routes/knowledge/neo4j-graph-routes.ts"
+    "src-server/routes/knowledge/neo4j-graph-routes.ts",
+
+    "examples/meeting-notes/src/MeetingAssistant.tsx",
+
+    "examples/meeting-notes/src/MeetingQuestions.tsx",
+
+    "examples/meeting-notes/src/detection.ts",
+
+    "examples/meeting-notes/src/recording.ts",
+
+    "examples/meeting-notes/src/ReviewAudio.tsx",
+
+    "examples/meeting-notes/companion/background.js",
+
+    "examples/meeting-notes/companion/meeting.js",
+
+    "examples/meeting-notes/companion/native.py",
+
+    "examples/meeting-notes/companion/station.js",
+
+    "examples/meeting-notes/companion/install.py",
+
+    "examples/meeting-notes/companion/manifest.json",
+
+    "examples/meeting-notes/companion/verify.mjs",
+
+    "examples/meeting-notes/agents/compile/agent.json",
+
+    "packages/sdk/src/client/media-tools.ts",
+
+    "tests/meeting-notes.spec.ts"
   ],
 
   "checks": [

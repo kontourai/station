@@ -1,0 +1,27 @@
+{
+  "revision": "58b8b5aeaf93284ce1961e16826d36b496790cd8",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Meeting capture still writes Kit records first. The Knowledge guide keeps the explicit index rebuild and the historical authority decision intact.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the submitted root, transcript and source ID against CaptureDraft. The registration guard and draft revision checks do not lock the stored transcript during model work.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Verified Meeting Notes still passes graph selection and canonical details to KnowledgeRecallBrowser. The new transcript question form uses its record actions slot. The installed graph and linked source journey passed with fixture records.","inputs":["docs/design/knowledge-recall-ui.md","examples/meeting-notes/src/GraphPane.tsx","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"The additional Meeting Notes caller shares the authenticated Local speech route and queue. Walkthrough admission, processing and retry rules are unchanged.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the settings table addition. The existing tool folding and isolated repair options and their access requirements remain independent.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the UI-only registration and off default against the constructor pattern, lifecycle file and Settings row. Local speech retains its own route gate. The preview catalog check passed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced microphone and file capture to transcribeAudio, explicit and optional automatic writes to createKnowledgeRecord and the linked compile result. Index rebuild remains explicit. Reviewed how quoted answers differ from Ask excerpts.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"The Meeting Notes caller sends self-contained audio per source through the existing transcription endpoint. Reviewed the shared queue and limits. The pinned real speech test passed with PCM WAV and a 610-second sample on macOS.","inputs":["docs/guides/local-speech.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the UX-09 knowledge and speech scope and off/on verification guidance. The preview adds an installable Meeting Notes workflow without changing the campaign categorization.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Meeting assistant label, off default, recording cost and Local speech dependency against the registry, lifecycle and Capture pane. The catalog check passed.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Reviewed browser and optional desktop presence, consent, capture, preview removal, clip handling, manual review, automatic compilation and exact-quote checks. Chromium fixture pages exercised six services. Separate installed journeys used real speech and a local model fixture. Physical calls, Windows and speaker identity remain unqualified.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/plugin.json","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/GraphPane.tsx","examples/meeting-notes/src/compile.ts","examples/meeting-notes/src/MeetingAssistant.tsx","examples/meeting-notes/src/MeetingQuestions.tsx","examples/meeting-notes/src/detection.ts","examples/meeting-notes/src/recording.ts","examples/meeting-notes/src/ReviewAudio.tsx","examples/meeting-notes/companion/background.js","examples/meeting-notes/companion/meeting.js","examples/meeting-notes/companion/native.py","examples/meeting-notes/companion/station.js","examples/meeting-notes/companion/install.py","examples/meeting-notes/companion/manifest.json","examples/meeting-notes/companion/verify.mjs","examples/meeting-notes/agents/compile/agent.json","packages/sdk/src/client/media-tools.ts","tests/meeting-notes.spec.ts"]}
+  ]
+}
