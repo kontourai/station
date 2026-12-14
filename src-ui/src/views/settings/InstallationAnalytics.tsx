@@ -121,7 +121,7 @@ function Controls({
             {data.history.length === 0 ? (
               <Empty
                 variant="compact"
-                label="Reports appear here after Kontour confirms receipt"
+                label="Reports appear here once Kontour confirms them"
               />
             ) : (
               <ul>
