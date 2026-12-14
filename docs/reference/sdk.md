@@ -8068,8 +8068,13 @@ update functions name. Rule functions take `AutomationDispatchRuleInput`
 (`dispatch-task` only); sources are disabled `github-poll` sources
 (`AutomationPollSourceInput`).
 
-Reads need a management caller; every change is refused unless the operator
-makes it in person (never an agent session). Everything except the disable and
+Use the local Project ID for an assigned
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team).
+The optional `teamRuns` map on the rule list gives current names and limits
+by rule ID. All calls need management access. For a stepped rule with
+`action.responsibility`, only the assigned reviewer can answer from a
+current direct deployment session. The operator must make every other
+change in person. Everything except the disable and
 delete functions needs **GitHub automation observations** in Feature previews.
 A `StationHttpError` preserves the server's code: `feature_preview_disabled`
 with its Settings link, `automation_not_found` for a missing rule, source or

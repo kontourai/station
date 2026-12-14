@@ -548,12 +548,13 @@ The [operator routes](../../../src-server/routes/operations/automations.ts) serv
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
 Behind the `automation-steps` preview a native Task action may run in ordered
-steps: the intent waits in the ledger between steps, and only the operator's
-recorded answer, naming that wait, admits the next one, in the same Session
-and under the approval posture the run started with
-([steps](../../design/automations.md#steps)). The operator check for every
-Automation mutation is
-[`automationOperatorProof`](../../../src-server/routes/operations/automation-operator-proof.ts).
+steps. The intent waits in the ledger between steps. Only a recorded answer
+naming that wait can admit another step in the same Session
+([steps](../../design/automations.md#steps)). The
+[route proofs](../../../src-server/routes/operations/automation-operator-proof.ts)
+require the assigned reviewer's direct session for team answers and the
+operator in person for other answers, configuration changes and retries.
+The action runtime checks both Project membership revisions on team runs.
 
 [Ledger tests](../../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),
