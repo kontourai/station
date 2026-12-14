@@ -480,7 +480,9 @@ function ToolCallRow({
               id: 'tool-approval-controls',
               label: 'approval controls',
             }}
-            pending={<span role="status">Loading approval controls…</span>}
+            pending={
+              <SkeletonBlock count={1} label="Loading approval controls" />
+            }
             componentProps={{
               request: {
                 requestId: toolCall.approvalId ?? '',
