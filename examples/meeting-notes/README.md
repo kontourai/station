@@ -130,9 +130,10 @@ stops capture and cancels queued uploads. A running server operation may finish.
    requests an alert at the start of a 15-minute event. Calendar settings
    control delivery. A download alone schedules nothing.
 7. In **Library**, select the raw meeting transcript and ask a question.
-   [Meeting questions](src/MeetingQuestions.tsx) withholds an answer unless
-   the model returns a quote found in that transcript. Verify the answer
-   against the quote. Compilation and questions send text to the configured
+   [Meeting questions](src/MeetingQuestions.tsx) numbers the nonempty lines
+   and asks for a supporting line number. The plugin displays the original
+   transcript line and withholds answers without a valid citation. Check
+   that the selected line actually supports the answer. Compilation and questions send text to the configured
    model, which may be remote and charge for usage. No follow-up runs on its own.
 
 ## Optional call detection

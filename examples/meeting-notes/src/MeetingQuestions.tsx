@@ -5,14 +5,23 @@ import { responseFields } from './compile';
 import { useMeetingPreferences } from './preferences';
 
 async function ask(transcript: string, question: string) {
+  // A model may paraphrase even when asked to quote verbatim. Resolve a
+  // reference against this exact snapshot and display only original text.
+  const lines = transcript.split(/\r?\n/).filter((line) => line.trim());
   const result = await invokeAgent(
     'compile',
-    JSON.stringify({ question, transcript }),
+    JSON.stringify({
+      question,
+      transcript: lines.map((text, index) => ({ sourceLine: index + 1, text })),
+    }),
     {
       schema: {
         type: 'object',
-        properties: { answer: { type: 'string' }, quote: { type: 'string' } },
-        required: ['answer', 'quote'],
+        properties: {
+          answer: { type: 'string' },
+          sourceLine: { type: 'integer', minimum: 0, maximum: lines.length },
+        },
+        required: ['answer', 'sourceLine'],
         additionalProperties: false,
       },
     },
@@ -23,13 +32,13 @@ async function ask(transcript: string, question: string) {
     typeof response !== 'object' ||
     !('answer' in response) ||
     typeof response.answer !== 'string' ||
-    !('quote' in response) ||
-    typeof response.quote !== 'string' ||
-    !response.answer.trim()
+    !('sourceLine' in response) ||
+    typeof response.sourceLine !== 'number' ||
+    !Number.isInteger(response.sourceLine)
   )
     throw new Error('The model returned an unreadable answer.');
-  const quote = response.quote.trim();
-  if (!quote || !transcript.includes(quote))
+  const quote = lines[response.sourceLine - 1];
+  if (!quote || !response.answer.trim())
     throw new Error(
       'No matching quote found in the transcript. Try a more specific question.',
     );
@@ -77,6 +86,10 @@ function QuestionForm({ transcript }: { transcript: string }) {
         <div role="status">
           {query.data.answer}
           <blockquote>{query.data.quote}</blockquote>
+          <small>
+            Check the answer against this transcript line. The model chooses the
+            line.
+          </small>
         </div>
       )}
     </form>
