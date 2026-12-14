@@ -1,0 +1,15 @@
+{
+  "revision": "1efcffadcb2e6f884781c795cd8e783e414e41d6",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The follow-up controls send a separately reviewed title to Tasks. Neither that request nor the local calendar export changes the Kit record or retrieval index authority.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked CaptureDraft and the new action item child. The saved IDs and draft revision still gate the displayed note, and follow-ups neither re-read nor alter the transcript.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The installed test still checks canonical Library selection and the question uses the current record and a literal quote. Follow-up controls are limited to Capture.","inputs":["docs/design/knowledge-recall-ui.md","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Confirmed the submitted root, raw and compiled writes and links against the mutation callers. Action item review follows the compiled write and does not rebuild the semantic index.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the Project title-only write through useCreateTaskMutation, local calendar download and user-selected start, and the validated local model wrapper. The earlier installed Qwen response placed values in properties. Shape validation and the literal quote check remain required. Calendar imports and notification delivery depend on the operator application.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/agents/compile/agent.json","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/MeetingQuestions.tsx","examples/meeting-notes/src/compile.ts","tests/meeting-notes.spec.ts","examples/meeting-notes/src/MeetingActions.tsx","examples/meeting-notes/src/__tests__/CaptureModal.test.tsx","examples/meeting-notes/src/__tests__/compile.test.ts","examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx"]}
+  ]
+}

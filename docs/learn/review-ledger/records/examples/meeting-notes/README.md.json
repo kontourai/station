@@ -74,7 +74,15 @@
 
     "packages/sdk/src/client/media-tools.ts",
 
-    "tests/meeting-notes.spec.ts"
+    "tests/meeting-notes.spec.ts",
+
+    "examples/meeting-notes/src/MeetingActions.tsx",
+
+    "examples/meeting-notes/src/__tests__/CaptureModal.test.tsx",
+
+    "examples/meeting-notes/src/__tests__/compile.test.ts",
+
+    "examples/meeting-notes/src/__tests__/MeetingQuestions.test.tsx"
   ],
 
   "checks": [
