@@ -6,7 +6,7 @@
 //
 //   node scripts/type-laundering-gate.mjs                    # gate (exit 1 on new findings or baseline drift)
 //   node scripts/type-laundering-gate.mjs --inventory        # JSON dump of current findings
-//   node scripts/type-laundering-gate.mjs --update           # regenerate baseline from current findings
+//   node scripts/type-laundering-gate.mjs --update           # drop resolved entries from the baseline
 //
 // The scan is line-based and deliberately simple: it sees textual casts, not
 // every way to launder a type. It is a ratchet, not a type system.
@@ -54,6 +54,7 @@ function isSkippableLine(trimmed) {
 }
 
 export function scanSource(text) {
+  if (!RULES.some(({ pattern }) => pattern.test(text))) return [];
   const findings = [];
   const lines = text.split(/\r?\n/);
   for (const [index, line] of lines.entries()) {
@@ -122,27 +123,37 @@ function readJsonFile(path) {
  * still listing an entry that main has since removed would read as adding it
  * (#3101). The tip is the fallback only when no merge base resolves.
  */
-function readUpstreamBaseline() {
-  const ref = mergeBaseWith(UPSTREAM_BASELINE_REF) ?? UPSTREAM_BASELINE_REF;
-  try {
-    const stdout = execFileSyncBounded(
-      'git',
-      ['show', `${ref}:${BASELINE_PATH}`],
-      {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      },
-    );
-    return JSON.parse(stdout);
-  } catch {
-    // Baseline not on upstream: this change introduces it, so every entry is
-    // part of the introduction and none is an addition.
-    return null;
-  }
+function readUpstreamBaseline(root) {
+  const git = (args) =>
+    execFileSyncBounded('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  const ref =
+    mergeBaseWith(UPSTREAM_BASELINE_REF, git) ?? UPSTREAM_BASELINE_REF;
+  return JSON.parse(git(['show', `${ref}:${BASELINE_PATH}`])).entries;
 }
 
-export function evaluate({ root }) {
+// Identical lines in different scopes share a fingerprint. Each occurrence
+// needs its own allowance, both in the checkout and at the merge base.
+function unmatched(entries, allowances) {
+  const key = (entry) => `${entry.file}::${entry.fingerprint}`;
+  const counts = new Map();
+  for (const entry of allowances) {
+    const id = key(entry);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return entries.filter((entry) => {
+    const id = key(entry);
+    const remaining = counts.get(id);
+    if (!remaining) return true;
+    counts.set(id, remaining - 1);
+    return false;
+  });
+}
+
+export function evaluate({ root, update = false }) {
   const errors = [];
   const warnings = [];
   const baselinePath = join(root, BASELINE_PATH);
@@ -150,43 +161,42 @@ export function evaluate({ root }) {
   const baseline = existsSync(baselinePath)
     ? readJsonFile(baselinePath)
     : { version: 1, entries: [] };
-  const baselineKeys = new Set(
-    baseline.entries.map((entry) => `${entry.file}::${entry.fingerprint}`),
-  );
-  const upstream = readUpstreamBaseline();
-  const upstreamKeys = new Set(
-    (upstream?.entries ?? []).map(
-      (entry) => `${entry.file}::${entry.fingerprint}`,
-    ),
-  );
 
-  for (const finding of current) {
-    if (baselineKeys.has(`${finding.file}::${finding.fingerprint}`)) continue;
+  for (const finding of unmatched(current, baseline.entries)) {
     errors.push(
-      `type-laundering: ${finding.rule} at ${finding.file}:${finding.line} is not in the baseline; fix the cast or justify a baseline entry in a reviewed change`,
+      `type-laundering: ${finding.rule} at ${finding.file}:${finding.line} is not in the baseline; fix the cast`,
     );
   }
-  for (const entry of baseline.entries) {
-    if (
-      upstream !== null &&
-      !upstreamKeys.has(`${entry.file}::${entry.fingerprint}`)
-    ) {
-      errors.push(
-        `baseline entry cannot be added: ${entry.file} (${entry.rule}); a baseline entry may only shrink`,
-      );
-    }
-    const stillPresent = current.some(
-      (finding) =>
-        finding.file === entry.file &&
-        finding.fingerprint === entry.fingerprint,
-    );
-    if (!stillPresent) {
+  const stale = new Set(unmatched(baseline.entries, current));
+  if (update) {
+    baseline.entries = baseline.entries.filter((entry) => !stale.has(entry));
+  } else {
+    for (const entry of stale) {
       errors.push(
         `stale baseline entry for ${entry.file} (${entry.rule}); remove it from ${BASELINE_PATH}`,
       );
     }
   }
-  if (baseline.entries.length === 0 && upstream === null) {
+  if (baseline.entries.length) {
+    let upstream;
+    try {
+      upstream = readUpstreamBaseline(root);
+    } catch (error) {
+      errors.push(
+        `cannot verify baseline against ${UPSTREAM_BASELINE_REF}: ${error.message}`,
+      );
+      return { errors, warnings, findings: current };
+    }
+    for (const entry of unmatched(baseline.entries, upstream)) {
+      errors.push(
+        `baseline entry cannot be added: ${entry.file} (${entry.rule}); a baseline entry may only shrink`,
+      );
+    }
+  }
+  if (update && !errors.length && stale.size) {
+    writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
+  }
+  if (baseline.entries.length === 0) {
     warnings.push('baseline is empty; this gate currently finds every cast');
   }
   return { errors, warnings, findings: current };
@@ -195,34 +205,7 @@ export function evaluate({ root }) {
 function main(argv) {
   const root = process.cwd();
   const flags = new Set(argv);
-  const baselinePath = join(root, BASELINE_PATH);
-  if (flags.has('--update')) {
-    const findings = findFindings(root);
-    const entries = findings.map((finding) => ({
-      file: finding.file,
-      rule: finding.rule,
-      fingerprint: finding.fingerprint,
-      reason: 'legacy-cast',
-    }));
-    writeFileSync(
-      baselinePath,
-      `${JSON.stringify(
-        {
-          version: 1,
-          description:
-            'Existing laundered casts. Entries may be removed, never added after this introduction. PASS does not qualify these sites.',
-          entries,
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    console.log(
-      `[type-laundering] baseline written with ${entries.length} entries`,
-    );
-    return;
-  }
-  const result = evaluate({ root });
+  const result = evaluate({ root, update: flags.has('--update') });
   if (flags.has('--inventory')) {
     console.log(JSON.stringify(result, null, 2));
   }

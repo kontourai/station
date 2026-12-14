@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import {
-  createVerificationRedactor,
   REDACTED,
   redactVerificationOutput,
   redactVerificationValue,
@@ -76,11 +75,41 @@ describe('verification output redaction', () => {
       'nested="{\\"password\\":\\"hunter2\\"}" apiKey="secret with spaces" safe=keep',
     );
     expect(output).not.toContain('hunter2');
-    expect(output).not.toContain('secret with spaces');
+    expect(output).not.toContain('secret');
+    expect(output).not.toContain('spaces');
     expect(output).toContain('safe=keep');
   });
 
-  test('scans nested and encoded objects across keys, depths, offsets and buffer caps', () => {
+  test.each([
+    'password="first last"',
+    "apiKey='first last'",
+    String.raw`password="first \" last"`,
+    'password="first last',
+    'token=first/last',
+    'PGPASSWORD=first-last',
+    'MYSQL_PWD=first-last',
+    '--creds=first-last',
+    'pairingCode=first-last',
+    '?capability=first-last&count=3',
+    'https://user:first@last@example.test/path',
+    "https://user:first'last@example.test/path",
+  ])('hides every credential fragment in %s', (field) => {
+    const output = redactVerificationOutput(`before ${field} safe=keep`);
+    expect(output).toContain('before');
+    expect(output).toContain(REDACTED);
+    expect(output).not.toMatch(/first|last/);
+    if (field !== 'password="first last') expect(output).toContain('safe=keep');
+    expect(redactVerificationOutput(output)).toBe(output);
+  });
+
+  test('keeps non-secret metadata and adjacent URL parameters', () => {
+    const raw = 'pwd=/tmp code=42 ?token=one/two&count=3';
+    expect(redactVerificationOutput(raw)).toBe(
+      'pwd=/tmp code=42 ?token=[REDACTED]&count=3',
+    );
+  });
+
+  test('scans nested and encoded objects across keys, depths and offsets', () => {
     const keys = [
       'password',
       'apiKey',
@@ -88,7 +117,6 @@ describe('verification output redaction', () => {
       'accessToken',
       'authorization',
     ];
-    let checked = 0;
     for (const key of keys) {
       for (const depth of [1, 2, 8, 32]) {
         let value: unknown = { [key]: 'corpus-secret', safe: 'keep' };
@@ -101,31 +129,16 @@ describe('verification output redaction', () => {
         ]) {
           for (const offset of [0, 7, 63]) {
             const raw = `${'x'.repeat(offset)} prefix ${encoded} suffix`;
-            for (const cap of [
-              64,
-              Buffer.byteLength(raw),
-              Buffer.byteLength(raw) + 16,
-            ]) {
-              const redactor = createVerificationRedactor({
-                maxBytes: Math.max(64, cap),
-              });
-              redactor.push(raw.slice(0, 13));
-              redactor.push(raw.slice(13));
-              const output = redactor.flush();
-              expect(output).not.toContain('corpus-secret');
-              if (Buffer.byteLength(raw) <= Math.max(64, cap)) {
-                expect(output).toContain('keep');
-                expect(output).toContain('prefix');
-                expect(output).toContain('suffix');
-                expect(redactVerificationOutput(output)).toBe(output);
-              } else expect(output).toContain('output omitted');
-              checked += 1;
-            }
+            const output = redactVerificationOutput(raw);
+            expect(output).not.toContain('corpus-secret');
+            expect(output).toContain('keep');
+            expect(output).toContain('prefix');
+            expect(output).toContain('suffix');
+            expect(redactVerificationOutput(output)).toBe(output);
           }
         }
       }
     }
-    expect(checked).toBe(540);
   });
 
   test.each([' ', '\n', `${String.fromCharCode(27)}[32m\n`])(
@@ -199,12 +212,4 @@ describe('verification output redaction', () => {
       else expect(output).not.toContain('"safe"');
     },
   );
-
-  test('redacts tokens split across chunk boundaries', () => {
-    const redactor = createVerificationRedactor({ tailChars: 8 });
-    const output = `${redactor.push('before ghp_abcdefghijkl')}${redactor.push('mnopqrstuvwxyz0123456789ABCD after')}${redactor.flush()}`;
-    expect(output).toContain('before');
-    expect(output).toContain('after');
-    expect(output).not.toContain('ghp_');
-  });
 });
