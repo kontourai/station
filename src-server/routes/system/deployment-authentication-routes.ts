@@ -14,6 +14,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v3';
 import {
+  attestedBrowserVisibleHost,
   attestedProxyPeerAddress,
   getDirectSocketAddress,
   getRuntimeNativeDeviceProofPrincipal,
@@ -23,11 +24,12 @@ import {
 import { readVerifiedNativeVirtualApplicationRequest } from '../../services/connections/virtual-application.js';
 import { localAccountSignOutOrigin } from '../../services/identity/account-signout-origins.js';
 import type { LoadedDeploymentAuthentication } from '../../services/identity/deployment-authentication-loader.js';
+import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
 
 /** Narrow account endpoint owner. Loading this surface grants no personal-device API scope. */
 export function createDeploymentAuthenticationRoutes(
-  authentication?: LoadedDeploymentAuthentication,
+  authentication?: LoadedDeploymentAuthentication | LoadedLocalAccounts,
   acceptInvitation?: (
     request: Request,
     token: string,
@@ -162,7 +164,39 @@ export function createDeploymentAuthenticationRoutes(
     }
     await next();
   });
-  app.get('/', (c) => c.json({ data: authentication!.service.describe() }));
+  app.get('/', (c) => {
+    const provider = authentication!;
+    const data = provider.service.describe();
+    if (!('accountDirectory' in provider)) return c.json({ data });
+    // Same-origin GETs usually have no Origin header. The Station UI proxy
+    // attests the browser-facing authority. These hints only narrow the menu,
+    // never admit a request or alter a provider's ceremony checks.
+    const origin = c.req.header('Origin');
+    const host =
+      attestedBrowserVisibleHost({
+        environment: c.env,
+        header: (name) => c.req.header(name),
+      }) ?? new URL(c.req.url).host;
+    const alternate = provider.allowedBrowserOrigins?.some(
+      (candidate) =>
+        candidate !== provider.publicOrigin &&
+        candidate.startsWith('https://') &&
+        (origin ? origin === candidate : host === new URL(candidate).host),
+    );
+    if (!alternate) return c.json({ data });
+    return c.json({
+      data: {
+        ...data,
+        externalLogins: [],
+        endpoints: data.endpoints.filter(
+          ({ operation, path }) =>
+            !operation.startsWith('passkey-') &&
+            !path.startsWith('/oidc/') &&
+            operation !== 'callback',
+        ),
+      },
+    });
+  });
   app.get('/session', async (c) => {
     const result = await authentication!.service.authenticate(c.req.raw);
     if (result.kind !== 'authenticated')

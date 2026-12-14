@@ -43,7 +43,8 @@ test.describe
           STATION_LOCAL_ACCOUNTS: '1',
           STATION_PROJECT_SHARING: '1',
           STATION_AUTHENTICATION_ORIGIN: https.origin,
-          ALLOWED_ORIGINS: [live.ui, https.origin].join(','),
+          STATION_AUTHENTICATION_BROWSER_ORIGINS: https.alternate,
+          ALLOWED_ORIGINS: [live.ui, https.origin, https.alternate].join(','),
           STATION_LOG_LEVEL: 'error',
           OTEL_SDK_DISABLED: 'true',
           AWS_EC2_METADATA_DISABLED: 'true',
@@ -106,6 +107,17 @@ test.describe
         'Content-Type': 'application/json',
         Origin: live.ui,
       };
+      const routes = await fetch(
+        `${live.api}/api/system/routes?purpose=invitation`,
+        {
+          headers: operatorHeaders,
+        },
+      );
+      expect(routes.status).toBe(200);
+      expect((await routes.json()).invitation).toEqual({
+        defaultOrigin: https.origin,
+        passwordOrigins: [https.alternate],
+      });
       const enabled = await changeProjectAccess(
         live.api,
         shared.slug,
@@ -143,7 +155,7 @@ test.describe
       });
       try {
         await guest.goto(
-          `${https.origin}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
+          `${https.alternate}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
         );
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.admin');
@@ -152,6 +164,7 @@ test.describe
           .getByRole('button', { name: 'Create account and sign in' })
           .click();
         await guest.getByRole('button', { name: 'Accept invitation' }).click();
+        expect(new URL(guest.url()).origin).toBe(https.alternate);
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
         const deadline = Date.now() + 15_000;
@@ -192,6 +205,16 @@ test.describe
         await expect(
           guest.getByRole('button', { name: 'All shared Projects' }),
         ).toBeVisible({ timeout: 15_000 });
+
+        const guestRoutes = await guest.evaluate(async () => {
+          const response = await fetch('/api/system/routes?purpose=invitation');
+          return { status: response.status, data: await response.json() };
+        });
+        expect(guestRoutes.status).toBe(403);
+        expect(guestRoutes.data).toMatchObject({
+          error: { code: 'account_bound_device_route_forbidden' },
+        });
+        expect(JSON.stringify(guestRoutes.data)).not.toContain(https.alternate);
 
         const listDevices = async () => {
           const response = await fetch(`${live.api}/api/pairing/devices`, {

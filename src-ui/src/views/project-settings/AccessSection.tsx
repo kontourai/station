@@ -18,9 +18,14 @@ import {
   isAccountIdentityConflict,
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
+import { useStationRoutesPreview } from '../../components/connections/useStationRoutes';
 import { MonitorGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
+import {
+  InvitationRouteOptions,
+  type InvitationRoutes,
+} from '../../components/people/InvitationRoutes';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -59,12 +64,14 @@ export function AccessSection({
   onSharingEnabled?: () => void;
 }) {
   const authority = useHostRequestAuthorityScope();
+  const stationRoutes = useStationRoutesPreview();
   return (
     <AccessPanel
       key={`${slug}:${authority?.apiBase}:${authority?.authorityKey}`}
       slug={slug}
       projectId={projectId}
       authority={authority}
+      stationRoutes={stationRoutes}
       allowEnableSharing={allowEnableSharing}
       invitationShareId={invitationShareId}
       onSharingEnabled={onSharingEnabled}
@@ -137,6 +144,7 @@ function AccessPanel({
   slug,
   projectId,
   authority,
+  stationRoutes,
   allowEnableSharing,
   writeDisabledReason,
   invitationShareId,
@@ -144,6 +152,7 @@ function AccessPanel({
 }: {
   slug: string;
   projectId: string;
+  stationRoutes: boolean;
   authority?: ApiRequestScope;
   allowEnableSharing: boolean;
   writeDisabledReason?: string;
@@ -420,21 +429,29 @@ function AccessPanel({
         Review Task
       </Button>
     );
-  return (
+  const view = query.data;
+  const origin = guestOrigin(view.invitationOrigin);
+  const panel = (routes?: InvitationRoutes) => (
     <AccessPanelView
-      view={query.data}
+      view={view}
+      routes={routes}
       busy={busy}
       apply={apply}
       invitationShareId={invitationShareId}
       writeDisabledReason={writeDisabledReason}
-      stationActions={
-        <StationSharingActions
-          showSetup={!!guestOrigin(query.data.invitationOrigin)}
-        />
-      }
-      addressAction={
-        <SharingAddressAction origin={query.data.invitationOrigin} />
-      }
+      stationActions={<StationSharingActions showSetup={!!origin} />}
+      addressAction={<SharingAddressAction origin={view.invitationOrigin} />}
     />
+  );
+  if (!stationRoutes || !authority || !origin || writeDisabledReason)
+    return panel();
+  return (
+    <InvitationRouteOptions
+      authority={authority}
+      stationId={view.scope.stationId}
+      defaultOrigin={origin}
+    >
+      {panel}
+    </InvitationRouteOptions>
   );
 }

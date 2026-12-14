@@ -560,6 +560,9 @@ test('invitation setup and its created link remain usable at both widths and the
     import {AccessSection} from './src-ui/src/views/project-settings/AccessSection';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+    import {ConnectionsProvider} from '@kontourai/station-connect';
+    import {_setApiBase} from '@kontourai/station-sdk';
+    _setApiBase('http://station.test');
     const owner=humanPrincipal('deployment','owner','Station owner');
     const at=new Date().toISOString();
     const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:new Date(Date.now()+7*86400_000).toISOString(),createdAt:at};
@@ -567,21 +570,28 @@ test('invitation setup and its created link remain usable at both widths and the
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
+      if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'dynamic-route-publications',enabled:true}]});
+      if(path==='/api/system/routes') return Response.json({environmentId:'station-one',routes:[{kind:'tailscale-https',url:'https://design.team.example'}],invitation:window.offerRoute ? {defaultOrigin:view.invitationOrigin,passwordOrigins:['https://design.team.example']} : undefined});
+      if(path==='/api/pairing/endpoint-check') return Response.json({endpoint:JSON.parse(init.body).endpoint,result:'same-station'});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);
-        const created={...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt};
+        const created={...invitation,id:"invite-"+(view.invitations.length+1),recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt};
         view.invitations.push(created);
         return Response.json({success:true,data:{token:'k'.repeat(43),invitation:created}});
       }
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+    window.addEventListener('guest-route-ready',()=>{
+      window.offerRoute=true;
+      void client.invalidateQueries();
+    });
     window.addEventListener('guest-origin-ready',()=>{
       view.invitationOrigin='https://192.168.1.20:8443';
       void client.invalidateQueries();
     });
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><ConnectionsProvider seedDefault={false}><AccessSection slug="example" projectId="one"/></ConnectionsProvider></main></NavigationProvider></QueryClientProvider>);
   `;
   const authorityFixture: Plugin = {
     name: 'invitation-authority-fixture',
@@ -835,6 +845,41 @@ test('invitation setup and its created link remain usable at both widths and the
     expect(
       await page.getByRole('textbox', { name: 'Invitation link' }).count(),
     ).toBe(0);
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event('guest-route-ready')),
+    );
+    const route = page.getByRole('combobox', { name: 'Guest sign-in address' });
+    await route.selectOption('https://design.team.example');
+    await page.getByText('Password only').waitFor();
+    for (const theme of ['dark', 'light']) {
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(
+          (t) => document.documentElement.setAttribute('data-theme', t),
+          theme,
+        );
+        const field = await route.evaluate((el) => ({
+          height: el.getBoundingClientRect().height,
+          size: parseFloat(getComputedStyle(el).fontSize),
+          overflow: document.documentElement.scrollWidth > innerWidth,
+        }));
+        expect(field.height).toBeGreaterThanOrEqual(44);
+        if (width === 390) expect(field.size).toBeGreaterThanOrEqual(16);
+        expect(field.overflow).toBe(false);
+        await page.locator('.invite-flow').screenshot({
+          path: `${out}/routes-${width}-${theme}.png`,
+          animations: 'disabled',
+        });
+      }
+    }
+    await create.click();
+    await page
+      .locator('summary')
+      .filter({ hasText: 'Invitation link' })
+      .click();
+    expect(
+      await page.getByRole('textbox', { name: 'Invitation link' }).inputValue(),
+    ).toMatch(/^https:\/\/design\.team\.example\/account\/join#/);
     await page
       .getByRole('button', { name: 'Browser requests', exact: true })
       .click();

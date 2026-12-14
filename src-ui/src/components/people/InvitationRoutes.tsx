@@ -1,0 +1,118 @@
+import { useConnections } from '@kontourai/station-connect';
+import {
+  isSharingOrigin,
+  parseStationEndpointCheck,
+  parseStationRoutesResponse,
+  STATION_ENDPOINT_CHECK_PATH,
+  STATION_ROUTES_PATH,
+} from '@kontourai/station-contracts/station-routes';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  getJson,
+} from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
+
+export interface InvitationRoutes {
+  origins: string[];
+  confirm: (origin: string) => Promise<boolean>;
+}
+
+/** Only mounted by the operator's invitation form with Station routes enabled. */
+export function InvitationRouteOptions({
+  authority,
+  stationId,
+  defaultOrigin,
+  children,
+}: {
+  authority: ApiRequestScope;
+  stationId: string;
+  defaultOrigin: string;
+  children: (options: InvitationRoutes) => ReactNode;
+}) {
+  const { activeConnection } = useConnections();
+  const saved =
+    activeConnection?.environmentId === stationId
+      ? activeConnection.endpoints.map((endpoint) => endpoint.url)
+      : [];
+  const routes = useQuery({
+    queryKey: [
+      'invitation-routes',
+      authority.apiBase,
+      authority.authorityKey,
+      stationId,
+      defaultOrigin,
+      activeConnection?.id,
+      saved,
+    ],
+    queryFn: async ({ signal }) => {
+      const response = await getJson(
+        `${authority.apiBase}${STATION_ROUTES_PATH}?purpose=invitation`,
+        { signal, requestScope: authority, maxResponseBytes: 64 * 1024 },
+      );
+      if (!response.ok) return [];
+      const data = await response.json();
+      const report = parseStationRoutesResponse(data);
+      if (
+        report?.environmentId !== stationId ||
+        data.invitation?.defaultOrigin !== defaultOrigin ||
+        !Array.isArray(data.invitation.passwordOrigins)
+      )
+        return [];
+      const known = new Set([
+        ...saved,
+        ...report.routes.map((route) => route.url),
+      ]);
+      return [...new Set<string>(data.invitation.passwordOrigins)].filter(
+        (origin) =>
+          origin !== defaultOrigin &&
+          known.has(origin) &&
+          isSharingOrigin(origin),
+      );
+    },
+    // Cancellation must never count as a fresh read of the allowlist.
+    structuralSharing: false,
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+  });
+
+  const current = useRef<string[]>([]);
+  useLayoutEffect(() => {
+    current.current = routes.isSuccess ? routes.data : [];
+    return () => {
+      current.current = [];
+    };
+  }, [routes.data, routes.isSuccess]);
+
+  async function confirm(origin: string) {
+    // Never send a token or Station credential to the candidate. The host checks
+    // its public handshake. An absent check cannot approve an alternate route.
+    if (routes.isFetching || !routes.data?.includes(origin)) return false;
+    const fresh = await routes.refetch({ throwOnError: true });
+    if (
+      !fresh.isSuccess ||
+      fresh.data === routes.data ||
+      !fresh.data.includes(origin)
+    )
+      return false;
+    const response = await authenticatedFetch(
+      `${authority.apiBase}${STATION_ENDPOINT_CHECK_PATH}`,
+      {
+        method: 'POST',
+        requestScope: authority,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: origin }),
+      },
+    );
+    if (!response.ok) return false;
+    const checked = parseStationEndpointCheck(await response.json());
+    return (
+      current.current.includes(origin) &&
+      checked?.endpoint === origin &&
+      checked.result === 'same-station'
+    );
+  }
+  return children({ origins: routes.isSuccess ? routes.data : [], confirm });
+}

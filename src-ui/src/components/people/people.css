@@ -221,6 +221,35 @@
   min-height: 44px;
 }
 
+.invite-flow__route,
+.invite-flow__route select {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.invite-flow__settings bdi,
+.invite-flow__destination bdi {
+  overflow-wrap: anywhere;
+}
+
+.invite-flow__destination svg {
+  vertical-align: middle;
+}
+
+.invite-flow__caption,
+.invite-flow__destination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-2);
+  justify-content: space-between;
+}
+
+.invite-flow__method {
+  white-space: nowrap;
+  color: var(--k-text-muted);
+}
+
 .invite-flow__address {
   display: flex;
   align-items: center;

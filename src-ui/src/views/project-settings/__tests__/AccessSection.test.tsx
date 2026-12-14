@@ -26,6 +26,22 @@ const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
   authorityKey: 'device-one',
 }));
+const preview = vi.hoisted(() => ({ stationRoutes: false }));
+vi.mock('../../../components/connections/useStationRoutes', () => ({
+  useStationRoutesPreview: () => preview.stationRoutes,
+}));
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({
+    activeConnection: {
+      environmentId: 'station-one',
+      endpoints: [
+        { url: 'https://lan.example' },
+        { url: 'https://saved-only.example' },
+      ],
+    },
+  }),
+}));
 const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigationActions: () => navigation,
@@ -99,6 +115,7 @@ function view(): ProjectAccessAdministrationView {
 }
 const clients: QueryClient[] = [];
 beforeEach(() => {
+  preview.stationRoutes = false;
   navigation.navigate.mockClear();
   host.authorityKey = 'device-one';
   setClientCredentialResolver(() => ({
@@ -766,4 +783,214 @@ test('a Task invitation requires the original publication and shows only current
     'checked',
     true,
   );
+});
+
+function inviteViaRoutes() {
+  preview.stationRoutes = true;
+  const state = {
+    environmentId: 'station-one',
+    origins: [
+      'https://lan.example',
+      'https://tail.example',
+      'https://not-saved.example',
+      'https://127.0.0.1',
+    ],
+    outcome: 'same-station',
+    includePolicy: true,
+    checks: [] as string[],
+    invites: [] as Record<string, unknown>[],
+  };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const target = new URL(String(url));
+    if (target.origin !== host.apiBase)
+      throw new Error('Unexpected cross-origin request');
+    if (target.pathname.endsWith('/access')) return reply(view());
+    if (target.pathname.endsWith('/shared-work')) return reply([publication()]);
+    if (
+      target.pathname === '/api/system/routes' &&
+      target.search === '?purpose=invitation'
+    ) {
+      return Response.json({
+        environmentId: state.environmentId,
+        routes: [
+          { kind: 'tailscale-https', url: 'https://tail.example' },
+          { kind: 'lan', url: 'https://127.0.0.1' },
+        ],
+        invitation: state.includePolicy && {
+          defaultOrigin: host.apiBase,
+          passwordOrigins: state.origins,
+        },
+      });
+    }
+    if (target.pathname === '/api/pairing/endpoint-check') {
+      const { endpoint } = JSON.parse(String(init?.body));
+      state.checks.push(endpoint);
+      if (state.outcome === 'missing')
+        return new Response(null, { status: 404 });
+      if (state.outcome === 'wrong-endpoint')
+        return Response.json({
+          endpoint: host.apiBase,
+          result: 'same-station',
+        });
+      return Response.json({ endpoint, result: state.outcome });
+    }
+    if (target.pathname.endsWith('/invitations')) {
+      const body = JSON.parse(String(init?.body));
+      state.invites.push(body);
+      return reply({
+        invitation: {
+          id: 'one',
+          recipientEmail: null,
+          role: body.role,
+          actions: PROJECT_MEMBER_ROLES[body.role as 'viewer' | 'commenter'],
+          invitedBy: owner,
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+          expiresAt: body.expiresAt,
+        },
+        token: 'x'.repeat(43),
+      });
+    }
+    throw new Error('Unexpected request');
+  });
+  return state;
+}
+
+test.each([undefined, share])(
+  'a checked route changes only the invitation URL (%s)',
+  async (id) => {
+    const state = inviteViaRoutes();
+    mount(id);
+    if (id) fireEvent.click(await screen.findByText('Link settings'));
+    const picker = await screen.findByRole('combobox', {
+      name: 'Guest sign-in address',
+    });
+    expect(picker).toHaveProperty('value', host.apiBase);
+    expect(
+      [...picker.querySelectorAll('option')].map((option) => option.value),
+    ).toEqual([host.apiBase, 'https://lan.example', 'https://tail.example']);
+    fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+    expect(screen.getByText('Password only')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    const link = (await screen.findByLabelText(
+      'Invitation link',
+    )) as HTMLInputElement;
+    expect(link.value).toBe(
+      'https://lan.example/account/join#invitation=' +
+        'x'.repeat(43) +
+        (id ? '&share=' + id : ''),
+    );
+    expect(state.checks).toEqual(['https://lan.example']);
+    expect(state.invites).toHaveLength(1);
+    expect(state.invites[0]).not.toHaveProperty('route');
+    expect(state.invites[0].role).toBe(id ? 'commenter' : 'viewer');
+    if (!id) {
+      fireEvent.click(screen.getByRole('button', { name: 'Invite another' }));
+      expect(
+        await screen.findByRole('combobox', { name: 'Guest sign-in address' }),
+      ).toHaveProperty('value', host.apiBase);
+    }
+  },
+);
+
+test.each([
+  'different-station',
+  'unreachable',
+  'missing',
+  'withdrawn',
+  'wrong-endpoint',
+  'other-host',
+])('a %s alternate route cannot create an invitation', async (outcome) => {
+  const state = inviteViaRoutes();
+  mount();
+  const picker = await screen.findByRole('combobox', {
+    name: 'Guest sign-in address',
+  });
+  fireEvent.change(picker, { target: { value: 'https://tail.example' } });
+  if (outcome === 'withdrawn') state.origins = [];
+  else if (outcome === 'other-host') state.environmentId = 'other';
+  else state.outcome = outcome;
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  await screen.findByText(/Couldn’t verify this route|Choose another route/);
+  expect(state.checks).toHaveLength(
+    outcome === 'withdrawn' || outcome === 'other-host' ? 0 : 1,
+  );
+  expect(state.invites).toEqual([]);
+  expect(screen.queryByLabelText('Invitation link')).toBeNull();
+});
+
+test('older Stations keep the default invitation without an endpoint check', async () => {
+  const state = inviteViaRoutes();
+  state.includePolicy = false;
+  mount();
+  const create = await screen.findByRole('button', { name: 'Create link' });
+  await waitFor(() => expect(clients[0].isFetching()).toBe(0));
+  expect(
+    screen.queryByRole('combobox', { name: 'Guest sign-in address' }),
+  ).toBeNull();
+  fireEvent.click(create);
+  expect(
+    ((await screen.findByLabelText('Invitation link')) as HTMLInputElement)
+      .value,
+  ).toMatch(/^https:\/\/station\.example\.test\/account\/join#/);
+  expect(state.checks).toEqual([]);
+  expect(state.invites).toHaveLength(1);
+});
+
+test('leaving during the route handshake cancels the invite', async () => {
+  const state = inviteViaRoutes();
+  const pending = Promise.withResolvers<Response>();
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((url, init) =>
+    String(url).endsWith('/endpoint-check')
+      ? pending.promise
+      : original(url, init),
+  );
+  const section = mount();
+  const picker = await screen.findByRole('combobox', {
+    name: 'Guest sign-in address',
+  });
+  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith('/endpoint-check')),
+    ).toBe(true),
+  );
+  section.unmount();
+  await act(async () => {
+    pending.resolve(
+      Response.json({
+        endpoint: 'https://lan.example',
+        result: 'same-station',
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.invites).toEqual([]);
+});
+
+test('switching to a password route preserves an email restriction and requires the default address', async () => {
+  const state = inviteViaRoutes();
+  mount();
+  const picker = await screen.findByRole('combobox', {
+    name: 'Guest sign-in address',
+  });
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Require a verified email address' }),
+  );
+  const email = screen.getByRole('textbox', { name: 'Email address' });
+  fireEvent.change(email, { target: { value: 'guest@example.test' } });
+  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  expect(
+    screen.getByText('Use the default address for verified email.'),
+  ).toBeTruthy();
+  const create = screen.getByRole('button', { name: 'Create link' });
+  expect(create).toHaveProperty('disabled', true);
+  expect(state.invites).toEqual([]);
+  fireEvent.change(picker, { target: { value: host.apiBase } });
+  expect(email).toHaveProperty('value', 'guest@example.test');
+  expect(create).toHaveProperty('disabled', false);
 });

@@ -20,6 +20,7 @@ export async function guestHttps(live: { home: string; uiPort: number }) {
       'Forward a dedicated guest HTTPS proxy port and set STATION_GUEST_HTTPS_PROXY_PORT (32768–65535).',
     );
   const host = 'station.test';
+  const alternate = 'alternate.station.test';
   const key = join(live.home, 'guest-test-key.pem');
   const cert = join(live.home, 'guest-test-cert.pem');
   const ingress = (() => {
@@ -66,7 +67,8 @@ export async function guestHttps(live: { home: string; uiPort: number }) {
     socket.on('close', () => sockets.delete(socket));
   });
   proxy.on('connect', (req, socket, head) => {
-    if (req.url !== `${host}:443`) return socket.destroy();
+    if (req.url !== `${host}:443` && req.url !== `${alternate}:443`)
+      return socket.destroy();
     socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
     if (head.length) socket.unshift(head);
     ingress.emit('connection', socket);
@@ -78,6 +80,7 @@ export async function guestHttps(live: { home: string; uiPort: number }) {
     throw new Error('Missing guest proxy port');
   return {
     origin: `https://${host}`,
+    alternate: `https://${alternate}`,
     context: {
       proxy: { server: `http://127.0.0.1:${address.port}` },
       ignoreHTTPSErrors: true,

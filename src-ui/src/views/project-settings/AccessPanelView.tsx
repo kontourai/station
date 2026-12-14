@@ -17,6 +17,7 @@ import {
 } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import type { InvitationRoutes } from '../../components/people/InvitationRoutes';
 import { InvitationScope } from '../../components/people/InvitationScope';
 import {
   InvitationLinkReveal,
@@ -45,6 +46,7 @@ interface AccessPanelProps {
   writeDisabledReason?: string;
   /** Captured with the rendered action or confirmation; never replaced by a refresh. */
   expectedActor?: string;
+  routes?: InvitationRoutes;
   embedded?: boolean;
   actions?: ReactNode;
   stationActions?: ReactNode;
@@ -71,6 +73,7 @@ function AccessPanelContent({
   apply,
   writeDisabledReason,
   expectedActor,
+  routes,
   embedded,
   actions,
   stationActions,
@@ -109,16 +112,19 @@ function AccessPanelContent({
   const readOnly = writeDisabledReason !== undefined;
 
   /** Sends `command`; resolves whether it created an invitation. */
-  async function submit(command: ProjectAccessCommand): Promise<boolean> {
+  async function submit(
+    command: ProjectAccessCommand,
+    origin = configured,
+  ): Promise<boolean> {
     setError(undefined);
     setNotice(undefined);
     setLink(undefined);
     try {
       const outcome = await apply(command);
       if (outcome.kind === 'invited') {
-        if (configured)
+        if (origin)
           setLink({
-            url: invitationLink(configured, outcome.token, invitationShareId),
+            url: invitationLink(origin, outcome.token, invitationShareId),
             expiresAt: outcome.invitation.expiresAt,
             role: ROLE_NAMES[outcome.invitation.role],
           });
@@ -239,6 +245,7 @@ function AccessPanelContent({
           fromTask={!!invitationShareId}
           addressAction={addressAction}
           invitationOrigin={configured}
+          routes={routes}
           busy={busy}
           writeDisabledReason={
             review?.blocked
@@ -246,7 +253,7 @@ function AccessPanelContent({
               : writeDisabledReason
           }
           canGrant={canGrant}
-          create={async ({ email, role }) => {
+          create={async ({ email, role, route }) => {
             if (review && !(await review.confirm())) return false;
             return submit(
               stamp({
@@ -258,6 +265,7 @@ function AccessPanelContent({
                   Date.now() + 7 * 86400_000 - 60_000,
                 ).toISOString(),
               }),
+              route,
             );
           }}
         />
@@ -265,6 +273,7 @@ function AccessPanelContent({
       {link && (
         <InvitationLinkReveal
           link={link.url}
+          alternate={new URL(link.url).origin !== configured}
           roleName={link.role}
           expiresAt={link.expiresAt}
           onAnother={
