@@ -204,7 +204,6 @@ function renderContentArea(
       onNewChat={onNewChat}
       isHistoryOpen={isHistoryOpen}
       activeSession={activeSession}
-      noAgentReady={noAgentReady}
     />,
   );
 }
@@ -214,13 +213,11 @@ function ContentArea({
   onNewChat,
   isHistoryOpen,
   activeSession,
-  noAgentReady = false,
 }: {
   onCloseHistory?: () => void;
   onNewChat: () => void;
   isHistoryOpen: boolean;
   activeSession: ChatSession | null;
-  noAgentReady?: boolean;
 }) {
   return (
     <ChatDockContentArea
