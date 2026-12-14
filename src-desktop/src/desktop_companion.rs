@@ -107,7 +107,14 @@ fn service_birth<R: tauri::Runtime>(
     app: &AppHandle<R>,
     home: &Path,
 ) -> Result<Option<String>, String> {
-    let resource = crate::desktop_runtime_resource_dir(app).map_err(|error| error.to_string())?;
+    #[cfg(test)]
+    let resource = app
+        .try_state::<tests::RegistryResources>()
+        .map(|root| root.0.clone())
+        .map_or_else(|| crate::desktop_runtime_resource_dir(app), Ok);
+    #[cfg(not(test))]
+    let resource = crate::desktop_runtime_resource_dir(app);
+    let resource = resource.map_err(|error| error.to_string())?;
     let entries = crate::read_registry_bridge(&resource, home)
         .map_err(|_| "Cannot read service ownership")?;
     let services = entries
@@ -322,6 +329,8 @@ pub(crate) fn pause<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String>
 mod tests {
     use super::*;
 
+    pub(super) struct RegistryResources(pub(super) PathBuf);
+
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn desktop_starts_without_an_app_menu() {
@@ -353,7 +362,25 @@ mod tests {
         .unwrap();
         let companion = DesktopCompanion::default();
         *companion.registration.lock().unwrap() = Some((home.path().into(), registration));
+        // A cargo test binary has no macOS bundle. Record the actual bridge
+        // request so a missing executable or resource cannot pass this test.
+        let resources = tempfile::tempdir().unwrap();
+        std::fs::create_dir(resources.path().join("dist-server")).unwrap();
+        std::fs::write(
+            crate::registry_bridge_script_path(resources.path()),
+            r#"
+              const fs = require('node:fs');
+              const path = require('node:path');
+              const { home } = JSON.parse(fs.readFileSync(0, 'utf8'));
+              if (process.argv[2] !== 'read') throw Error('unexpected operation');
+              const contents = fs.readFileSync(path.join(home, 'instances.json'));
+              fs.writeFileSync(path.join(home, 'bridge-read'), contents);
+              process.stdout.write(JSON.stringify({ok:false,error:{code:'REGISTRY_UNTRUSTED'}}));
+            "#,
+        )
+        .unwrap();
         let app = tauri::test::mock_builder()
+            .manage(RegistryResources(resources.path().to_owned()))
             .manage(companion)
             .invoke_handler(tauri::generate_handler![station_desktop_quit])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
@@ -380,6 +407,10 @@ mod tests {
             },
         );
         assert_eq!(response.unwrap_err(), "Cannot read service ownership");
+        assert_eq!(
+            std::fs::read_to_string(home.path().join("bridge-read")).unwrap(),
+            "invalid registry"
+        );
         let saved: Registration =
             serde_json::from_slice(&std::fs::read(registration_path).unwrap()).unwrap();
         assert!(saved.enabled);
