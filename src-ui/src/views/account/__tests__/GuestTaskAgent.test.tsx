@@ -942,7 +942,12 @@ test('explicit preview sends only checked events to the original agent and keeps
   expect(dialog.textContent).not.toContain('Old reason');
   fireEvent.keyDown(prompt, { key: 'Enter' });
   expect(result.commands).toEqual([]);
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close comment selection' });
+  expect(close()).toBeTruthy();
   fireEvent.click(await button('Send feedback'));
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(close()).toBeNull();
   fireEvent.click(await button('Withdraw'));
   await screen.findByText('Request withdrawn');
   expect(result.commands).toHaveLength(1);

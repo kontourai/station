@@ -134,10 +134,9 @@ export function GuestReviewSelection({
       <Dialog
         eyebrow={`${agent.agentId} · ${agent.modelId}`}
         title={preview ? 'Review request' : 'Select feedback'}
-        closeLabel="Close comment selection"
+        closeLabel={pending ? undefined : 'Close comment selection'}
         onClose={cancel}
         dismissible={!pending}
-        hideClose={pending}
         footer={
           agent.threadClosed ? (
             <Button onClick={cancel}>Close</Button>
