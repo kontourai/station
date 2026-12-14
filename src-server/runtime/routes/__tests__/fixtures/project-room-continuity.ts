@@ -58,7 +58,7 @@ function pair(
   security: EnvironmentSecurityService,
   endpoint: string,
   name: string,
-) {
+): { credential: string; device: { id: string } } {
   const offer = security.devicePairing.createOffer({
     endpoint,
     scope: 'home:transfer',
