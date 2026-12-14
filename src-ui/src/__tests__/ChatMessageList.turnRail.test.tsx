@@ -47,6 +47,10 @@ vi.mock('../components/chat/SessionSummaryCard', () => ({
  */
 const virtualizerProps: Array<{
   rows: readonly { id: string }[];
+  rowIndex: {
+    keys: readonly string[];
+    firstAssistantRows: ReadonlySet<number>;
+  };
   revealRowId?: string;
   followTail?: boolean;
 }> = [];
@@ -334,6 +338,91 @@ describe('turn navigation availability', () => {
 });
 
 describe('jumping to a turn in a virtualized transcript', () => {
+  test('a hidden background strip leaves offscreen tool ids unread until work arrives', () => {
+    const chat = session(30);
+    const toolId = vi.fn(() => 'call-0');
+    const messages = chat.messages.map((message, index) =>
+      index === 1
+        ? {
+            ...message,
+            contentParts: [
+              {
+                type: 'tool-invocation' as const,
+                toolName: 'Bash',
+                get toolCallId() {
+                  return toolId();
+                },
+              },
+            ],
+          }
+        : message,
+    );
+    const view = renderList({ ...chat, messages });
+    expect(virtualizerProps.at(-1)?.rows).toHaveLength(60);
+    expect(toolId).not.toHaveBeenCalled();
+    const working = {
+      ...chat,
+      messages,
+      backgroundTasks: [
+        { taskId: 'call-0', backgrounded: true, description: 'Already shown' },
+        { taskId: 'other', backgrounded: true, description: 'New job' },
+      ],
+    };
+    view.rerender(working);
+    expect(screen.getByText('New job')).toBeTruthy();
+    expect(screen.queryByText('Already shown')).toBeNull();
+    expect(toolId).toHaveBeenCalled();
+  });
+
+  test('a tail edit leaves earlier prompts unread and updates the last turn preview', () => {
+    const chat = session(30);
+    const readPrompt = vi.fn(() => 'First question');
+    const messages = chat.messages.map((message, index) =>
+      index === 0
+        ? {
+            ...message,
+            get content() {
+              return readPrompt();
+            },
+          }
+        : message,
+    );
+    const view = renderList({ ...chat, messages });
+    expect(tick(0).getAttribute('aria-label')).toContain('First question');
+    const keys = virtualizerProps.at(-1)!.rowIndex.keys;
+    expect(keys[58]).toBe(rowId(29));
+    readPrompt.mockClear();
+    view.rerender({
+      ...chat,
+      messages: [
+        ...messages.slice(0, -1),
+        { ...messages.at(-1)!, content: 'Updated reply' },
+      ],
+    });
+    expect(readPrompt).not.toHaveBeenCalled();
+    expect(virtualizerProps.at(-1)!.rowIndex.keys).toBe(keys);
+    act(() => tick(29).focus());
+    expect(screen.getByRole('tooltip').textContent).toContain('Updated reply');
+  });
+
+  test('the first assistant row follows a corrected turn even when row ids stay fixed', () => {
+    const chat = session(30);
+    const view = renderList(chat);
+    expect(virtualizerProps.at(-1)!.rowIndex.firstAssistantRows.has(59)).toBe(
+      true,
+    );
+    view.rerender({
+      ...chat,
+      messages: [
+        ...chat.messages.slice(0, -1),
+        { ...chat.messages.at(-1)!, turnId: 't-28' },
+      ],
+    });
+    const updated = virtualizerProps.at(-1)!.rowIndex;
+    expect(updated.firstAssistantRows.has(57)).toBe(true);
+    expect(updated.firstAssistantRows.has(59)).toBe(false);
+  });
+
   test("every turn has a tick though no row is mounted, and a tick reveals that turn's prompt row", () => {
     renderList(session(30));
     expect(virtualizerProps.at(-1)?.rows).toHaveLength(60);
