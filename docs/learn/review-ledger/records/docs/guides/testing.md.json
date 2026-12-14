@@ -334,7 +334,11 @@
 
     "scripts/check-queue-failure.mjs",
 
-    "scripts/__tests__/gallery-pr-composition.test.ts"
+    "scripts/__tests__/gallery-pr-composition.test.ts",
+
+    "tests/helpers/five-stream-typing.ts",
+
+    "tests/helpers/composer-echo.ts"
   ],
 
   "checks": [
