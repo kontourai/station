@@ -658,6 +658,13 @@ would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
 
+Before minting the ledger token, the Nightly cohort gives the oldest active
+main merge group one 90-second window to land if its current attempt passed
+`fast-checks`, first paint and the diff and shows no failure or cancellation.
+This costs at most 90 seconds of runner time plus an eight-second lookup.
+An unavailable queue or an unfinished check skips the wait. A group can still
+rebuild if it misses the window. The ledger writer always proceeds.
+
 If the combined commit fails for any reason, the record job falls back to the
 earlier behaviour. It records the Android and then the desktop row in their own
 commits, using exactly the earlier invocation, and leaves the npm row to

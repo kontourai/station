@@ -49,7 +49,7 @@
  * the key is content-addressed, so a partial result is never served for
  * different code — but the cost is not one wasted entry: `cache` below is
  * module-global and holds 300 entries for the whole page, so a blind-spot
- * block re-tokenized on every ~80ms flush of a long stream writes hundreds of
+ * block re-tokenized on every flush of a long stream writes hundreds of
  * distinct keys and evicts the cached HTML of settled messages elsewhere in
  * the transcript. A page-wide cache flush, not a wasted entry.
  */

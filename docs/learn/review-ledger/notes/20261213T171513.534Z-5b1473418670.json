@@ -1,0 +1,9 @@
+{
+  "revision": "3361891c1906f06b80eb16fba5af7019c5996ea0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Device Apps drawer explains the existing developer loop prerequisite and opens the advanced feature previews section. This stays within the mapped Device workspace and changes no host routing or installation authority.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The Apps drawer continues to gate installation on the enabled device-developer-loop preview. The prompt now states that requirement without assuming the preview query has finished. The guide already directs the user to enable Device developer loop before opening Apps.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx"]}
+  ]
+}

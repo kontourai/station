@@ -1,0 +1,17 @@
+{
+  "revision": "3ad3ff6c75fbd20eb7f31dbf9dd83e7a31e1e07f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Confirmed that flexible spacing and the existing mobile breakpoint fit the first-message prompt and tabs from 320 to 1440 pixels in both themes. The desktop Plan capture and documented room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

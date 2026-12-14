@@ -22,7 +22,15 @@ import {
   within,
 } from '@testing-library/react';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
 import { KnowledgeStoreProvider } from '../../../src-server/knowledge-store/knowledge-store-provider';
 import { createTaskLearningRoutes } from '../../../src-server/routes/orchestration/task-learning';
@@ -141,6 +149,7 @@ afterEach(() => {
 const createStore = () =>
   knowledge.createRoot({
     scope: { kind: 'project', projectSlug: 'widgets' },
+    projectId: TASK.projectId,
     adapterId: 'kit-default-store',
     storeRoot: directory,
     displayName: 'Widgets knowledge',
@@ -184,9 +193,9 @@ describe('TaskLearningPanel', () => {
     expect(
       within(decision!).getByText('Use SQLite for the queue.'),
     ).toBeTruthy();
-    fireEvent.click(
-      within(decision!).getByRole('button', { name: 'Promote…' }),
-    );
+    const promote = within(decision!).getByRole('button', { name: 'Promote…' });
+    expect(promote).toHaveProperty('disabled', false);
+    fireEvent.click(promote);
     const title = within(decision!).getByLabelText('Title') as HTMLInputElement;
     expect(title.value).toBe('Decision: storage engine');
     fireEvent.change(
@@ -253,7 +262,8 @@ describe('TaskLearningPanel', () => {
     const candidates = await screen.findAllByTestId('task-learning-candidate');
     const pending = candidates.find((item) =>
       item.textContent?.includes('storage-engine'),
-    )!;
+    );
+    assert(pending, 'The pending decision should still be actionable');
     expect(within(pending).getByRole('status').textContent).toBe(
       'A promotion into Widgets knowledge is recorded, but its record is not in that store yet. Finish the promotion to write it there.',
     );

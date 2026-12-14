@@ -914,7 +914,7 @@ describe('OnboardingGate', () => {
     expect(screen.getByText('Connection manager: list')).toBeTruthy();
   });
 
-  test('extension management belongs only to the current saved Station row', () => {
+  test('extension management belongs only to the current saved Station row', async () => {
     currentStatus = chatReadyStatus();
     platformProfile = {
       ...platformProfile,
@@ -948,8 +948,13 @@ describe('OnboardingGate', () => {
       throw new Error('Station details callback missing');
     expect(renderHostConnectionDetails(other)).toBeNull();
     render(renderHostConnectionDetails(current));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review and enable' }),
+    );
     expect(
-      screen.getByRole('button', { name: 'Review and enable' }),
+      screen.getByRole('dialog', {
+        name: 'Allow extensions from Tailnet Station?',
+      }),
     ).toBeTruthy();
   });
 

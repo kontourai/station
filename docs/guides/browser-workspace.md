@@ -111,14 +111,19 @@ and limits. This preview does not automatically retain a per-turn screen
 replay. See the [implementation plan](../plans/browser-activity-inline.md)
 for the shared owners and promotion evidence.
 
+## Capture and inspect a page
+
+Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
+**Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
+If annotation or recording is not enabled, its setup action opens Feature
+previews; enable **Browser artifacts**, then return to the same session.
+
 ## The ⋯ menu
 
-Everything except tabs, navigation, the address bar and the driver chip is in
-**⋯**:
+The **⋯** menu holds the less frequent controls:
 
 | Group | Items |
 | --- | --- |
-| Capture | **Screenshot** (Mod+Shift+S), **Annotate**, **Record** |
 | View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
 | Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…**, **Close view** |
@@ -144,6 +149,10 @@ view without zooming the page. See
 - **Annotate** lets you select an element or draw boxes and marks, then
   attach an image and a JSON description to the chat. Attaching shares what
   is on the page.
+- Chats that accept images but not files receive the same capture context as
+  labeled data in the draft, alongside the images. Your existing draft stays;
+  review the data before sending. If the combined draft exceeds the saved-draft
+  limit, nothing is attached; save the image or use a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and
@@ -161,7 +170,7 @@ cover storage and limits.
 
 ## Record a Task walkthrough
 
-Choose **⋯ → Record**, then **Stop recording**. If the chat is a Task's lead
+Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
 `browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.

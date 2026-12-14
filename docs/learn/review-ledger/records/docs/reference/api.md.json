@@ -692,6 +692,10 @@
 
     "packages/contracts/src/project-worktree-sizes.ts",
 
+    "src-server/routes/projects/shared-task-change-stream.ts",
+
+    "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts",
+
     "src-server/services/infra/station-storage.ts",
 
     "src-server/services/integrations/integration-status-service.ts",

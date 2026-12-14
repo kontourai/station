@@ -1060,6 +1060,9 @@ describe('TurnProvenanceCard', () => {
             },
             projectRules: { approxTokens: 15 },
             guidelines: { reinforce: 2, avoid: 1, approxTokens: 40 },
+            projectBrief: { approxTokens: 22 },
+            projectMemory: { entries: 2, approxTokens: 28 },
+            memoryBrief: { entries: 1, approxTokens: 12 },
             workflowSteering: { approxTokens: 17 },
             conversationFeedback: { flaggedMessages: 1, approxTokens: 23 },
             ambient: { approxTokens: 9 },
@@ -1068,7 +1071,7 @@ describe('TurnProvenanceCard', () => {
       );
 
       const summary = screen.getByRole('button', {
-        name: /Added context · 6 items/,
+        name: /Added context · 9 items/,
       });
       expect(summary.tagName).toBe('BUTTON');
       expect(summary.getAttribute('aria-expanded')).toBe('false');
@@ -1083,7 +1086,10 @@ describe('TurnProvenanceCard', () => {
 
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       expect(document.getElementById(detailsId!)).toBeTruthy();
-      expect(screen.getAllByRole('term')).toHaveLength(6);
+      expect(screen.getAllByRole('term')).toHaveLength(9);
+      expect(screen.getByText('Project brief')).toBeTruthy();
+      expect(screen.getByText('2 note titles, as background')).toBeTruthy();
+      expect(screen.getByText('1 reviewed memory, as background')).toBeTruthy();
       expect(screen.getByText('Project knowledge')).toBeTruthy();
       expect(screen.getByText('Project rules')).toBeTruthy();
       expect(screen.getByText('Behavior guidelines')).toBeTruthy();

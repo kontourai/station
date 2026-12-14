@@ -919,6 +919,37 @@ grant; mutation routes enforce their own policy. Account-bound readers may query
 it and receive false for these operator capabilities. Missing or failed reads
 keep management controls unavailable until a successful refresh.
 
+### Scoped recall
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
+either `localRegistrationId` for direct file search or `indexedRegistrationId`
+for the agent index. Supply the root’s current registration ID. A changed
+or inaccessible selection returns 409 before the query is embedded. Setting
+both options returns 400. Pinned indexed search requires an embedding
+connection (503 if unavailable). It reports `index.mode` as `indexed` and
+sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
+provider, the preview also uses local search for unpinned queries. A local
+response includes `index.mode` set to `local`, `skippedRoots` and
+`scanLimitReached` in the index report. An empty selection searches no roots.
+
+For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
+`POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
+`expectedFolderIdentity` with that path to `POST /api/knowledge/roots`.
+A missing or changed identity returns 409. The server pins the opaque
+`folderIdentity` and rechecks it when serving file content. Keep this field in
+the observed registration for disconnect. Folder records are read-only.
+Use `localRegistrationId` for pinned search. An indexed folder query or a
+folder-specific rebuild returns 400. Rebuilding all roots skips folders.
+Unpinned mixed queries combine live text matches with indexed results.
+`index.incompleteRoots` identifies partially readable sources. A search
+limited to an unavailable folder returns 503. See [live folder limits](../guides/knowledge.md#search-a-live-folder-or-obsidian-vault).
+
+`POST /api/knowledge/roots/:rootId/records` accepts `expectedRegistrationId`.
+A mismatch or a registry unable to pin that registration returns 409 before
+creation. Older hosts may ignore the field. Check preview availability
+before relying on this behavior.
+
 ## Private memory preview
 
 With the default-off `private-memory` Feature Preview enabled on a personal
@@ -1350,6 +1381,22 @@ member presentation, not authorization. These are personal runtime routes;
 local route and fixture-render evidence does not establish hosted or real
 two-person/device acceptance.
 
+### Shared Task updates
+
+`GET /api/projects/:slug/shared-work/:taskId/history?share=<publication-id>`
+with `Accept: text/event-stream` watches a single publication. Station checks
+current Project access and the exact published Task before releasing each
+frame. The stream sends `changed` for human discussion and `document-changed`
+for a saved Brief, including one of each when the stream opens. Both carry
+only `{}`. Use the same publication ID to read `history` or `document` again.
+An edit plan, a duplicate submission or a cursor movement triggers no Brief
+update. Refresh manually on older hosts.
+
+After withdrawing a publication, the host closes its open streams without
+waiting for a heartbeat. No final content or reason is sent. On disconnect,
+read again against that publication before treating it as current. Network
+loss can also end a stream.
+
 ## Task room attachments
 
 Personal Task rooms expose these authenticated routes:
@@ -1470,8 +1517,14 @@ routes, so an agent's request is refused (`403`,
   `POST /api/knowledge/roots/:rootId/records` refuses (`400`) a
   `provenance.agent` of `station-task-learning`, which is reserved.
 
-A promoted record is searchable once its store is reindexed
-(`POST /api/knowledge/index/rebuild`); promotion does not index it.
+A destination must match both the Project slug and its durable ID. Reattach
+an unbound legacy store before promoting into it. Station checks the selected
+registration again before writing on file-backed hosts.
+
+Promotion does not rebuild the embedding index. Run
+`POST /api/knowledge/index/rebuild` to include the record in semantic search.
+[Scoped recall](../guides/knowledge.md#scoped-recall-preview) can find the
+saved record directly in a supported store before a rebuild.
 
 ## Legacy Project conversation list
 
@@ -1782,6 +1835,18 @@ answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
   waiting, and the newest 20 cards, each with its message id and rows.
   Card refusals give a recovery step. Detailed Task diagnostics stay in the
   private coordinator journal.
+- `POST …/room/coordinator/proposals` (execute) takes the room guards and
+  `{ requestKey, messageId, title, prompt }` when the view advertises
+  `answerProposals: true`. Set `requestKey` to the original Agent request’s
+  `requestId` and reuse it on retry. The host checks that the request
+  published this message and uses the same key for automatic and reviewed
+  cards. Only the person who asked can propose from their
+  published answer. Station derives the Agent from that answer. The trimmed
+  title is one line of 1–120 characters and the trimmed prompt is 1–4,000.
+  This returns the updated view. The card always waits for Start. Retrying
+  the same input returns the existing card while it remains in the view.
+  A conflicting or older card outside the view returns 409. No private
+  transcript or attachments are copied.
 - `POST …/room/coordinator/proposals/:proposalId/start` (execute), body the
   room guards plus optional `rowIds` (absent is **Start all**), moves the
   card's proposed rows to waiting as the caller, starts as many as the
@@ -10505,9 +10570,12 @@ exercise the composed runtime and plan editing.
 
 On a personal host, the **Device lab** preview offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
-remaining minutes, queue positions and reservations. The operator can omit
-the Project to manage providers. Project access requires a current admin or
-owner. No regular share is required. The disabled route answers 404 with
+remaining minutes, queue positions and reservations. Each slot can include
+`usage.dailyMinutes` and `usage.projects` with today's requested minutes by
+current Project slug. A Project query includes only that Project's row.
+The operator can omit the Project to see all rows and manage providers.
+Project access requires a current admin or owner. No regular share is
+required. The disabled route answers 404 with
 `feature_preview_disabled`.
 
 `POST` to the same path requires `terminal:operate` and a person. The
@@ -10590,7 +10658,8 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
-| POST | `/api/projects/:slug/learning/proposals` | Propose wording from an exact canonical Task-standing or rated-response source. |
+| POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
+| POST | `/api/projects/:slug/learning/proposals` | Propose reviewed wording with the same source selection and its required `expectedSourceRef`. |
 | POST | `/api/projects/:slug/learning/:id/evidence` | Inspect only exact evidence references already admitted by the current owner record. |
 | POST | `/api/projects/:slug/learning/:id/intents` | Evaluate, decide, activate, observe effect, retire or supersede at an expected owner revision. |
 | GET | `/api/analytics/reviewed-tariffs` | Read the private reviewed tariff configuration and revision. |
@@ -10605,6 +10674,10 @@ none of them and withdraws the flag.
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner
 access. Intent JSON cannot supply actor, Project scope or decision capability.
+Pass the full `ref` from source preparation as `expectedSourceRef` on proposals.
+This preview now rejects older Task proposals that omit it (400). A mismatched
+reference returns 409 `stale`. A source that can no longer be resolved in this
+Project returns 403 `restricted`. Review the current source before resubmitting.
 Source withdrawal and changed authority withhold protected content at release.
 Knowledge Kit retains the lifecycle, while tariff configuration retains approved
 source bytes rather than a Station-maintained price table. See

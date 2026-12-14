@@ -1,0 +1,9 @@
+{
+  "revision": "039c1866159ad58acbef52e024d551cbbab3b7fd",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the ES2020 own-property check against the contract and SDK envelope reader. All 16 failure kinds still classify, inherited names are excluded and retry time validation is unchanged. The contract, SDK, lifecycle, attention and UI helper tests passed. No live provider claim.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the ES2020 own-property check against the contract and SDK envelope reader. All 16 failure kinds still classify, inherited names are excluded and retry time validation is unchanged. The contract, SDK, lifecycle, attention and UI helper tests passed. No live provider claim.","inputs":["packages/contracts/src/provider-failure.ts"]}
+  ]
+}
