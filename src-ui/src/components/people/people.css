@@ -165,6 +165,13 @@
 }
 
 /* The Project invitation form (`InviteFlow`). */
+.invite-flow,
+.invitation-link {
+  --k-font-ui: var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: var(--st-body);
+}
+
 .invite-flow {
   display: grid;
   min-inline-size: 0;
@@ -194,8 +201,11 @@
   gap: var(--k-space-2);
 }
 
-.invite-flow__heading h3 {
+.invite-flow__heading h3,
+.invitation-link h3 {
   margin: 0;
+  font-size: var(--st-heading);
+  font-weight: 650;
 }
 .invite-flow__help {
   min-width: 44px;
@@ -259,10 +269,6 @@
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
-}
-
-.invitation-link h3 {
-  margin: 0;
 }
 
 .invitation-link strong {
@@ -387,4 +393,12 @@
 .invitation-scope li small {
   color: var(--k-text-muted);
   white-space: nowrap;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .invite-flow input:not([type="checkbox"], [type="radio"]),
+  .invite-flow select,
+  .invitation-link input {
+    font-size: max(var(--st-field-floor), var(--st-body));
+  }
 }

@@ -1,5 +1,4 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
-import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { Popover } from '@kontourai/ui/react';
 import {
   type ReactNode,
@@ -9,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -47,7 +47,7 @@ export function invitationLink(
 }
 
 export function InviteFlow({
-  invitationOrigin,
+  invitationOrigin: configuredOrigin,
   fromTask = false,
   headingRef,
   addressAction,
@@ -74,7 +74,8 @@ export function InviteFlow({
   );
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
-  if (!isSharingOrigin(invitationOrigin))
+  const invitationOrigin = guestOrigin(configuredOrigin);
+  if (!invitationOrigin)
     return (
       addressAction ?? (
         <p role="status">

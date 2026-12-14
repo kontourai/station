@@ -89,6 +89,10 @@
 
 /* ── PageSection ── */
 .page-section {
+  /* Use the same interface stack for Station text and kit controls. */
+  --k-font-ui: var(--font-sans);
+  font-family: var(--font-sans);
+  font-size: var(--st-body);
   scroll-margin-top: 88px;
   overflow: hidden;
   border: 1px solid var(--border-primary);
@@ -152,7 +156,8 @@
   text-transform: uppercase;
 }
 
-.page-section__title {
+.page-section__title,
+:where(.page-section__body) > h3 {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--st-heading);
@@ -184,7 +189,7 @@
 }
 
 .page-section__body {
-  padding: 1.25rem;
+  padding: var(--k-space-5);
 }
 
 /* Inspectors already provide a frame and gutters. Keep the shared header

@@ -6,7 +6,6 @@ import type {
   ProjectTaskShareExpectation,
   ProjectTaskShareReview,
 } from '@kontourai/station-contracts/project-shared-task';
-import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import {
   StationHttpError,
   StationRequestAuthorityError,
@@ -34,6 +33,7 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -402,7 +402,7 @@ function MemberLink({
     scope.portableProjectId !== project.portableProjectId
   )
     return invite;
-  if (!isSharingOrigin(invitationOrigin))
+  if (!guestOrigin(invitationOrigin))
     return <SharingAddressAction origin={invitationOrigin} />;
   const url = new URL('/account', invitationOrigin);
   url.hash = new URLSearchParams({

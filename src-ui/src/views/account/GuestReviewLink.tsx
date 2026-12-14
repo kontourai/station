@@ -1,8 +1,8 @@
-import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import { Input } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { IconButton } from '../../components/IconButton';
 import { CheckGlyph, LinkGlyph } from '../../components/icons/Glyph';
+import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 
 export function GuestReviewLink({
@@ -18,7 +18,7 @@ export function GuestReviewLink({
     'copied' | 'unavailable' | { manual: string }
   >();
   const [pending, setPending] = useState(false);
-  if (!isSharingOrigin(window.location.origin)) return null;
+  if (!guestOrigin(window.location.origin)) return null;
   async function copyLink() {
     if (pending) return;
     setPending(true);

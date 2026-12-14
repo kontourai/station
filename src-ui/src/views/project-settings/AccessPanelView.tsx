@@ -4,7 +4,6 @@ import type {
   ProjectAccessAdministrationView,
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
-import { isSharingOrigin } from '@kontourai/station-contracts/station-routes';
 import type {
   ProjectAccessCommand,
   ProjectAccessCommandResult,
@@ -34,6 +33,7 @@ import {
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { StatusChip } from '../../components/StatusChip';
+import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 
@@ -73,7 +73,7 @@ function AccessPanelContent({
   addressAction,
   invitationShareId,
 }: AccessPanelProps) {
-  const configured = isSharingOrigin(view.invitationOrigin);
+  const configured = guestOrigin(view.invitationOrigin);
   const returnToInvite = useRef(false);
   const [notice, setNotice] = useState<string>();
   const [link, setLink] = useState<{
@@ -112,13 +112,9 @@ function AccessPanelContent({
     try {
       const outcome = await apply(command);
       if (outcome.kind === 'invited') {
-        if (isSharingOrigin(view.invitationOrigin))
+        if (configured)
           setLink({
-            url: invitationLink(
-              view.invitationOrigin,
-              outcome.token,
-              invitationShareId,
-            ),
+            url: invitationLink(configured, outcome.token, invitationShareId),
             expiresAt: outcome.invitation.expiresAt,
             role: ROLE_NAMES[outcome.invitation.role],
           });
@@ -238,9 +234,7 @@ function AccessPanelContent({
           }}
           fromTask={!!invitationShareId}
           addressAction={addressAction}
-          {...(view.invitationOrigin
-            ? { invitationOrigin: view.invitationOrigin }
-            : {})}
+          invitationOrigin={configured}
           busy={busy}
           writeDisabledReason={
             review?.blocked

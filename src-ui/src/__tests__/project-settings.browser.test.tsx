@@ -4,7 +4,10 @@ import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { fixtures } from './project-settings-fixtures';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  scrollBrowserFixture,
+  serveInterfaceFonts,
+} from './scroll-browser-fixture';
 
 const fixture = `
 import React from 'react';
@@ -600,6 +603,8 @@ test('invitation setup and its created link remain usable at both widths and the
   const { browser, page, errors } = await scrollBrowserFixture(
     invitationFixture,
     [authorityFixture],
+    {},
+    serveInterfaceFonts,
   );
   try {
     const baseStyles = await page.addStyleTag({
@@ -609,6 +614,11 @@ test('invitation setup and its created link remain usable at both widths and the
         ) + resolveCssImports(resolve(import.meta.dirname, '../index.css')),
     });
     await baseStyles.evaluate((element) => document.head.prepend(element));
+    expect(
+      await page.evaluate(
+        async () => (await document.fonts.load('400 16px "DM Sans"')).length,
+      ),
+    ).toBeGreaterThan(0);
     const out = resolve('.kontourai/invitation-journey-audit');
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
@@ -627,6 +637,16 @@ test('invitation setup and its created link remain usable at both widths and the
         .boundingBox();
       const first = await steps.first().boundingBox();
       expect(Math.abs(title!.x - first!.x)).toBeLessThanOrEqual(1);
+      const typography = await page
+        .getByRole('heading')
+        .evaluateAll((headings) =>
+          headings.map((node) => {
+            const style = getComputedStyle(node);
+            return [style.fontFamily, style.fontSize, style.fontWeight];
+          }),
+        );
+      expect(typography.length).toBeGreaterThan(2);
+      for (const heading of typography) expect(heading).toEqual(typography[0]);
     };
     try {
       const setup = page.getByRole('button', { name: 'Sign-in address' });
@@ -689,6 +709,12 @@ test('invitation setup and its created link remain usable at both widths and the
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await checkSteps(width);
+          const fieldSize = await page
+            .getByLabel('Project role')
+            .evaluate((field) =>
+              Number.parseFloat(getComputedStyle(field).fontSize),
+            );
+          if (width === 390) expect(fieldSize).toBeGreaterThanOrEqual(16);
           const box = await create.boundingBox();
           expect(box!.height).toBeGreaterThanOrEqual(44);
           const gap = await create.evaluate(

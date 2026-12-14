@@ -34,6 +34,12 @@
   padding-left: 0;
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .project-access__actions select {
+    font-size: max(var(--st-field-floor), var(--st-body));
+  }
+}
+
 .project-access__member {
   display: flex;
   justify-content: space-between;
@@ -105,14 +111,9 @@
 }
 
 .project-access > .page-section__body {
-  padding-inline: var(--k-space-5);
   container: project-access / inline-size;
   display: grid;
   gap: var(--k-space-4);
-}
-
-.project-access .page-section__body > h3 {
-  margin: 0;
 }
 
 .project-access__setup-actions {
