@@ -48,6 +48,7 @@ export function createProjectRoomContinuity(deps: {
   preview: FeaturePreviewSelector;
   now?: () => number;
   fetcher?: typeof fetch;
+  beforePrepare?: (current: () => void) => Promise<void>;
 }) {
   const { home, path, security, rooms, preview, now = Date.now } = deps;
   const config = readMirrorDeployment(home, path);
@@ -138,6 +139,7 @@ export function createProjectRoomContinuity(deps: {
       receive,
       status,
       follow: undefined,
+      progress: undefined,
       async tick() {},
       async write<T>(_scope: Scope, _check: () => void, operation: () => T) {
         return operation();
@@ -267,6 +269,12 @@ export function createProjectRoomContinuity(deps: {
     running = true;
     try {
       await admitted(async (scope) => {
+        if (sender && deps.beforePrepare && !journal.read()) {
+          rooms.exportReplica(scope, transfer, current);
+          await deps.beforePrepare(current);
+          current();
+          journal.requireState(undefined);
+        }
         if (sender) await sender.tick(scope, current);
         else await standby?.tick(scope, current);
       });
@@ -312,6 +320,14 @@ export function createProjectRoomContinuity(deps: {
   return {
     receive,
     status,
+    progress() {
+      const state = journal.read();
+      return {
+        phase: state?.phase,
+        version: state?.version ?? 0,
+        failed: lastAttemptFailed,
+      };
+    },
     follow(scope: Scope) {
       if (
         !enabled() ||

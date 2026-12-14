@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { getRequestListener } from '@hono/node-server';
@@ -42,6 +42,10 @@ function configureAuthenticatedApp(security: EnvironmentSecurityService): Hono {
         security.verifyOperatorCredential(candidate)
           ? 'operator-credential'
           : 'device-credential',
+      resolveCredentialLocality: (credential) =>
+        security.credentialLocality(credential),
+      resolveCredentialMintKind: (credential) =>
+        security.credentialMintKind(credential),
       resolveCredentialDeviceId: (candidate) =>
         security.identifyDevice(candidate)?.id,
       allowedOrigins: [],
@@ -80,7 +84,8 @@ function pair(
   });
 }
 async function station(slug: string) {
-  const home = temp('station-mirror-');
+  const home = join(temp('station-mirror-'), 'home');
+  mkdirSync(home, { mode: 0o700 });
   const storage = new FileStorageAdapter(home);
   const manifests = new ProjectManifestStore(home, storage);
   const project = await new ProjectService(storage, manifests).createProject({
@@ -115,13 +120,17 @@ async function listen(app: Hono) {
     throw new Error('missing test listener');
   return `http://127.0.0.1:${address.port}`;
 }
-export async function pairedRoomHosts(witnessed = false) {
+export async function roomSetupHosts() {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const a = await station('source'),
     b = await station('target');
   const manifest = (s: typeof a) =>
     join(s.home, 'projects', s.project.slug, 'manifest.json');
   copyFileSync(manifest(a), manifest(b));
+  return { a, b, configureAuthenticatedApp, listen, pair, dispose };
+}
+export async function pairedRoomHosts(witnessed = false) {
+  const { a, b } = await roomSetupHosts();
   const transfer = {
     sourceStationId: a.id,
     targetStationId: b.id,

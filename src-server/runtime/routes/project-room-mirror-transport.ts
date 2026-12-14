@@ -23,7 +23,7 @@ import { assertPrivateDirectory } from '../../utils/private-sqlite.js';
 export const MIRROR_ENDPOINT = '/api/home-authority/project-rooms/mirror';
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
 const id = z.string().min(1).max(256);
-const origin = z
+export const mirrorOrigin = z
   .string()
   .url()
   .refine((value) => {
@@ -40,21 +40,22 @@ const witness = z
     stationId: id,
     sourceDeviceId: id,
     targetDeviceId: id,
-    origin,
+    origin: mirrorOrigin,
   })
   .strict();
 const declaration = z
   .object({
     transfer: roomTransfer,
     slug: z.string().min(1).max(256),
+    setupPeerFingerprint: secret.optional(),
     targetSlug: z.string().min(1).max(256).optional(),
     deviceId: z.string().min(1).max(256),
-    targetOrigin: origin,
+    targetOrigin: mirrorOrigin,
     secret,
     witness: witness.extend({ secret }).optional(),
   })
   .strict();
-type Deployment = z.infer<typeof declaration>;
+export type Deployment = z.infer<typeof declaration>;
 const deployment = z.union([
   declaration,
   z.object({ transfer: roomTransfer, witness }).strict(),
@@ -191,49 +192,9 @@ function createChannel<T>({
     !!b &&
     /^[a-f0-9]{64}$/.test(b) &&
     timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  function peer() {
-    const saved = peers.get(stationId);
-    if (
-      !saved ||
-      saved.apiBase !== targetOrigin ||
-      !pairingScopeIncludes(saved.scope, PAIRING_SCOPE_HOME_TRANSFER)
-    )
-      unavailable();
-    return saved;
-  }
+  const { peer, verify } = mirrorPeer(stationId, targetOrigin, peers, fetcher);
   async function send(command: T, current: () => void) {
-    current();
-    const saved = peer();
-    const signal = AbortSignal.timeout(8000);
-    const path = targetOrigin + PUBLIC_STATION_HANDSHAKE_PATH;
-    const responseIdentity = await fetcher(path, {
-      method: 'GET',
-      redirect: 'error',
-      signal,
-      credentials: 'omit',
-    });
-    if (
-      !responseIdentity.ok ||
-      responseIdentity.redirected ||
-      (responseIdentity.url && responseIdentity.url !== path)
-    ) {
-      void responseIdentity.body?.cancel().catch(() => {});
-      unavailable();
-    }
-    const identityBody = await readBoundedRequestBody(
-      responseIdentity,
-      64 * 1024,
-    );
-    if (identityBody.status !== 'ok') unavailable();
-    const identity = parsePublicStationHandshake(JSON.parse(identityBody.body));
-    if (
-      identity?.environmentId !== stationId ||
-      identity.compatibility.minClientProtocol >
-        STATION_COMPAT_PROTOCOL_VERSION ||
-      homeTransferPeerFingerprint(peer()) !== homeTransferPeerFingerprint(saved)
-    )
-      unavailable();
-    current();
+    const { saved, signal } = await verify(current);
     const body = JSON.stringify({ nonce: randomUUID(), transfer, command });
     const proof = mac('request', body);
     const route = targetOrigin + MIRROR_ENDPOINT;
@@ -273,4 +234,59 @@ function createChannel<T>({
     };
   }
   return { send, decode, binding: mac('binding', JSON.stringify(transfer)) };
+}
+
+export function mirrorPeer(
+  stationId: string,
+  targetOrigin: string,
+  peers: Pick<PeerCredentialStore, 'get'>,
+  fetcher: typeof fetch,
+) {
+  mirrorOrigin.parse(targetOrigin);
+  function peer() {
+    const saved = peers.get(stationId);
+    if (
+      !saved ||
+      saved.apiBase !== targetOrigin ||
+      !pairingScopeIncludes(saved.scope, PAIRING_SCOPE_HOME_TRANSFER)
+    )
+      unavailable();
+    return saved;
+  }
+  async function verify(current: () => void) {
+    current();
+    const saved = peer();
+    const signal = AbortSignal.timeout(8000);
+    const path = targetOrigin + PUBLIC_STATION_HANDSHAKE_PATH;
+    const responseIdentity = await fetcher(path, {
+      method: 'GET',
+      redirect: 'error',
+      signal,
+      credentials: 'omit',
+    });
+    if (
+      !responseIdentity.ok ||
+      responseIdentity.redirected ||
+      (responseIdentity.url && responseIdentity.url !== path)
+    ) {
+      void responseIdentity.body?.cancel().catch(() => {});
+      unavailable();
+    }
+    const identityBody = await readBoundedRequestBody(
+      responseIdentity,
+      64 * 1024,
+    );
+    if (identityBody.status !== 'ok') unavailable();
+    const identity = parsePublicStationHandshake(JSON.parse(identityBody.body));
+    if (
+      identity?.environmentId !== stationId ||
+      identity.compatibility.minClientProtocol >
+        STATION_COMPAT_PROTOCOL_VERSION ||
+      homeTransferPeerFingerprint(peer()) !== homeTransferPeerFingerprint(saved)
+    )
+      unavailable();
+    current();
+    return { saved, signal };
+  }
+  return { peer, verify };
 }

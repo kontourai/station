@@ -353,6 +353,7 @@ import {
   createProjectRoomContinuityRoutes,
 } from './project-room-continuity.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
+import { createRoomStandbySetup } from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
@@ -11493,24 +11494,35 @@ export function configureRuntimeRoutes(
   const roomStore = createProjectRoomRuntime(roomHome);
   let roomClosed = false;
   const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
-  const roomMirror =
-    mirrorPath &&
+  const personalRoom =
     !sharedProjectRooms &&
     !hostedTenantRegistry &&
-    !isHostedTenantExecutionRequired()
-      ? createProjectRoomContinuity({
-          path: mirrorPath,
-          home: roomHome,
-          rooms: roomStore.store,
-          storage: context.storageAdapter,
-          manifests: contributionResolution.manifests as ProjectManifestStore,
-          peers: peerCredentialStore,
-          security: context.environmentSecurityService,
-          preview: context.featurePreviews.stationFleet,
+    !isHostedTenantExecutionRequired();
+  const mirrorDependencies = {
+    home: roomHome,
+    rooms: roomStore.store,
+    storage: context.storageAdapter,
+    manifests: contributionResolution.manifests as ProjectManifestStore,
+    peers: peerCredentialStore,
+    security: context.environmentSecurityService,
+    preview: context.featurePreviews.stationFleet,
+  };
+  const manualMirror =
+    personalRoom && mirrorPath
+      ? createProjectRoomContinuity({ ...mirrorDependencies, path: mirrorPath })
+      : undefined;
+  const managedMirror =
+    personalRoom && !mirrorPath && process.platform !== 'win32'
+      ? createRoomStandbySetup({
+          ...mirrorDependencies,
+          generation: () =>
+            context.featurePreviews.generation('station-fleet-dashboard'),
         })
       : undefined;
-  if (roomMirror)
-    context.app.route('/', createProjectRoomContinuityRoutes(roomMirror));
+  if (manualMirror)
+    context.app.route('/', createProjectRoomContinuityRoutes(manualMirror));
+  if (managedMirror) context.app.route('/', managedMirror.app);
+  const roomMirror = manualMirror ?? managedMirror;
   const roomAccess = createProjectRoomAccess({
     mirrorWrite: roomMirror?.write,
     stationId: context.environmentSecurityService.devicePairing.environmentId(),

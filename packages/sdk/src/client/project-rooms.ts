@@ -744,3 +744,70 @@ export async function updateProjectRoomChannel(
     );
   return value;
 }
+
+const candidate = z.strictObject({ id, name: id });
+const deadline = z.number().int().positive().safe();
+const setup = z.union([
+  z.strictObject({
+    phase: z.literal('choose'),
+    peers: z.array(candidate),
+    devices: z.array(candidate),
+  }),
+  z.strictObject({
+    phase: z.literal('allowing'),
+    name: id,
+    expiresAt: deadline,
+  }),
+  z.strictObject({
+    phase: z.literal('review'),
+    name: id,
+    ticket: uuid,
+    expiresAt: deadline,
+  }),
+  z.strictObject({
+    phase: z.enum(['waiting', 'ready', 'active', 'interrupted']),
+    role: z.enum(['source', 'standby']),
+    name: id,
+    version: seq,
+  }),
+]);
+export type RoomStandbySetupView = z.infer<typeof setup>;
+export type RoomStandbySetupAction =
+  | { kind: 'allow'; deviceId: string }
+  | { kind: 'cancel' }
+  | { kind: 'check'; peerId: string }
+  | { kind: 'start'; ticket: string };
+
+function setupUrl(scope: ApiRequestScope, slug: string, projectId: string) {
+  return `${scope.apiBase}/api/home-authority/project-rooms/setup/${encodeURIComponent(parse(id, slug))}/${encodeURIComponent(parse(id, projectId))}`;
+}
+
+/** Only an operator on a supporting personal Station can configure a standby. */
+export async function readRoomStandbySetup(
+  scope: ApiRequestScope,
+  slug: string,
+  projectId: string,
+  signal?: AbortSignal,
+) {
+  const response = await getJson(setupUrl(scope, slug, projectId), {
+    ...options(scope, signal),
+    redirect: 'error',
+  });
+  if (response.status === 403 || response.status === 404) return null;
+  return parse(setup, await envelope(response));
+}
+
+export async function changeRoomStandbySetup(
+  scope: ApiRequestScope,
+  slug: string,
+  projectId: string,
+  action: RoomStandbySetupAction,
+) {
+  const response = await mutateJson(
+    setupUrl(scope, slug, projectId),
+    'POST',
+    { ...options(scope), redirect: 'error' },
+    action,
+  );
+  return parse(setup, await envelope(response));
+}
