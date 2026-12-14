@@ -58,7 +58,9 @@
 
     "src-ui/src/views/account/GuestPendingRequests.tsx",
 
-    "src-ui/src/views/account/GuestAgentAnswers.tsx"
+    "src-ui/src/views/account/GuestAgentAnswers.tsx",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 
   "checks": [

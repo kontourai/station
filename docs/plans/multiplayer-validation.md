@@ -260,8 +260,8 @@ The requester reopened the accepted text and receipt from the original
 shared Task. Demotion removed the admin’s visible decision and blocked
 reads and replay. Withdrawal cleared both pages.
 
-The retained screenshots put 131 seconds between the first audience
-preview and the first draft ready to send. Less than one second separated
+The retained screenshots put 131 seconds between the initial Task sharing
+dialog and the first draft ready to send. Less than one second separated
 the requester’s view of answer one and the admin’s revision draft. The
 requester saw the accepted revision 52 seconds after viewing answer one.
 These intervals include automation and screenshots. Two requests produced
