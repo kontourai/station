@@ -1,0 +1,9 @@
+{
+  "revision": "47f4fad18cc6899934cb5db855d1338fcefbdf18",
+
+  "notes": [
+    {"path":"docs/plans/README.md","note":"Checked the generated link and title for the Memory and sources rollout against the tracked plan. The link describes work in progress.","inputs":["docs/plans/README.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked file selection and size validation after switching to the shared error component. File contents stay in the draft until the person saves a copy.","inputs":["src-ui/src/components/PersonalRecordEditor.tsx"]}
+  ]
+}

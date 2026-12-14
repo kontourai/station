@@ -25,6 +25,12 @@
   border-inline-start: 1px solid var(--k-line);
 }
 
+.standing-agent-inspector h2 {
+  margin: 0;
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+}
+
 .standing-agent-setup,
 .standing-agent-conversation {
   flex: 3 1 24rem;

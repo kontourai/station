@@ -46,14 +46,18 @@ function fixture() {
     })),
     share: vi.fn(async () => admission),
     unshare: vi.fn(async () => ({ unshared: true })),
+    watchWithdrawal: vi.fn(() => () => {}),
     admitRead: vi.fn(async () => admission),
     revalidate: vi.fn(async () => {}),
     revalidateSummary: vi.fn(async () => {}),
   };
   const stopWatching = vi.fn();
   const room = {
-    watchSharedMessages: vi.fn(
-      (_taskId: string, _notify: (closed: boolean) => void) => stopWatching,
+    watchSharedTask: vi.fn(
+      (
+        _taskId: string,
+        _notify: (change: 'history' | 'document' | 'closed') => void,
+      ) => stopWatching,
     ),
     sharedHistory: vi.fn(async (_input?: { current(): Promise<boolean> }) => ({
       kind: 'available',
@@ -116,7 +120,7 @@ describe('project shared Task routes', () => {
     },
   );
 
-  test('shared history notifications carry no content and revoke before the next delivery', async () => {
+  test('shared history and Brief changes carry no content and recheck access before delivery', async () => {
     const h = fixture();
     const abort = new AbortController();
     try {
@@ -131,13 +135,17 @@ describe('project shared Task routes', () => {
       const nextFrame = async () =>
         new TextDecoder().decode((await reader.read()).value);
       expect(await nextFrame()).toBe('event: changed\ndata: {}\n\n');
-      const notify = h.room.watchSharedMessages.mock.calls[0]![1];
-      notify(false);
+      expect(await nextFrame()).toBe('event: document-changed\ndata: {}\n\n');
+      const [task, notify] = h.room.watchSharedTask.mock.calls[0]!;
+      expect(task).toBe(admission.taskId);
+      notify('document');
+      expect(await nextFrame()).toBe('event: document-changed\ndata: {}\n\n');
+      notify('history');
       expect(await nextFrame()).toBe('event: changed\ndata: {}\n\n');
       h.service.revalidate.mockRejectedValue(
         new ProjectSharedTaskRefusal('not-found'),
       );
-      notify(false);
+      notify('document');
       await expect(nextFrame()).rejects.toThrow();
     } finally {
       abort.abort();
@@ -511,6 +519,42 @@ async function exactResponse(response: Response) {
   };
 }
 describe('member publication read over the real service', () => {
+  test('withdrawal closes every idle reader of only that publication before the next heartbeat', async () => {
+    const h = memberFixture();
+    const abort = new AbortController();
+    try {
+      const publication = await h.service.share(scope, 'task-1', h.owner);
+      const other = await h.service.share(scope, 'private-task', h.owner);
+      const open = async () => {
+        const response = await h.memberApp.request(
+          `/api/projects/example/shared-work/task-1/history?share=${publication.shareId}`,
+          { headers: { Accept: 'text/event-stream' }, signal: abort.signal },
+        );
+        expect(response.status).toBe(200);
+        const reader = response.body!.getReader();
+        expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+          'event: changed\ndata: {}\n\n',
+        );
+        return reader;
+      };
+      const readers = await Promise.all([open(), open()]);
+      await h.service.unshare(scope, 'private-task', other.shareId, h.owner);
+      for (const reader of readers)
+        expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+          'event: document-changed\ndata: {}\n\n',
+        );
+      const untilClose = readers.map((reader) => reader.read());
+      await h.service.unshare(scope, 'task-1', publication.shareId, h.owner);
+      await expect(Promise.all(untilClose)).resolves.toEqual([
+        { done: true, value: undefined },
+        { done: true, value: undefined },
+      ]);
+    } finally {
+      abort.abort();
+      h.db.close();
+    }
+  }, 5000);
+
   test('a member reads the shared summary, and history and document then open', async () => {
     const h = memberFixture();
     const shared = await h.ownerApp.request(

@@ -1,0 +1,7 @@
+{
+  "revision": "0e2f599d5403c865fa54318f1a58d9a27a07d7c4",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Reviewed Task member admission, the saved Agent and provider checks, and the existing direct turn refusal. The focused runtime and service suites exercised membership, publication replacement, Agent policy, provider configuration and ordinary route refusals. Authentication standing in the private check is supplied by a test fixture. No shared dispatch, durable witness, native provider or human use is established.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/task-member-admission.ts","src-server/services/projects/task-room-shared-agent.ts","src-server/services/projects/__tests__/task-room-shared-agent.test.ts"]}
+  ]
+}

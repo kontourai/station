@@ -1,0 +1,13 @@
+{
+  "revision": "6ba442f8b8c06483d643e3dc9f4c487f9656499e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The local setup text clarifies optional Project access. Checked the operator-first device caller and per-host share keys. Module boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The setup message describes existing human access. Verified automatic control remains off and that no replay or control claim was added to setup.","inputs":["docs/design/verified-action-replay.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the desktop guide’s device setup link. It still describes helper prerequisites, which are independent of the new optional sharing explanation.","inputs":["docs/guides/desktop-build.md","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the guide’s operator and Project admin/owner roles against device-shares and the live control lease. The mounted first-run test reaches the picker with only helper consent. No new permissions or reservation behavior.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx"]}
+  ]
+}

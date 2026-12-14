@@ -509,6 +509,157 @@ test.describe
       }
     });
 
+    test('reviews the saved Task brief and pauses an agent request after an edit in another tab', async ({
+      page,
+    }, testInfo) => {
+      await pairBrowser(page, {
+        root: process.cwd(),
+        instance: live.instance,
+        serverPort: live.serverPort,
+        uiOrigin: live.ui,
+      });
+      const slug = 'brief-review';
+      const repository = join(fixtureRoot, slug);
+      await createRepository(repository, slug);
+      await createProject(page, slug, repository);
+      const taskId = await createTaskFromProject(
+        page,
+        live,
+        slug,
+        'Check the launch window',
+        repository,
+        slug,
+      );
+      const taskUrl = page.url();
+      await page.getByRole('tab', { name: 'Plan', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Edit brief', exact: true })
+        .click();
+      const saveBrief = async (text: string) => {
+        const saved = page.waitForResponse(
+          `**/api/tasks/${encodeURIComponent(taskId)}/room/batches`,
+        );
+        await page
+          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .fill(text);
+        const response = await saved;
+        expect(response.status()).toBe(200);
+        expect(await response.json()).toMatchObject({
+          data: { kind: 'committed', text },
+        });
+      };
+      const target = process.env.STATION_ROOM_MEMBER_SHOTS_DIR;
+      if (target) mkdirSync(target, { recursive: true });
+      const appearance = await page.context().newPage();
+      await appearance.goto(`${live.ui}/appearance`);
+      for (const theme of ['light', 'dark'] as const) {
+        const mode = appearance.getByRole('radiogroup', {
+          name: 'Mode',
+          exact: true,
+        });
+        const savedTheme = appearance.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === theme,
+        );
+        await mode
+          .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+          .click();
+        expect(await (await savedTheme).json()).toMatchObject({
+          success: true,
+          data: { values: { theme } },
+        });
+        const first = 'Release on Friday at 10 am.';
+        const updated = 'Release on Monday at 9 am after support signs off.';
+        await saveBrief(first);
+        const draft = await page.context().newPage();
+        // Only discovery is simulated. No engine is needed or permitted here.
+        await draft.route('**/api/orchestration/delegations/options', (route) =>
+          route.fulfill({
+            json: {
+              success: true,
+              data: {
+                targets: [{ id: 'planner', name: 'Planner', ready: true }],
+              },
+            },
+          }),
+        );
+        let attempts = 0;
+        await draft.route('**/api/orchestration/delegations', async (route) => {
+          if (route.request().method() !== 'POST') return route.continue();
+          attempts++;
+          await route.abort();
+        });
+        await draft.goto(taskUrl);
+        await draft
+          .getByRole('tab', { name: 'Conversation', exact: true })
+          .click();
+        await expect(draft.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        await draft.getByRole('button', { name: 'Ask an agent' }).click();
+        await draft
+          .getByRole('option', { name: /Planner Agent @planner/ })
+          .click();
+        const message = draft.getByRole('textbox', {
+          name: 'Message the Task',
+        });
+        await message.fill('Check staffing for this time.');
+        const preview = draft.getByRole('button', { name: 'Preview brief' });
+        await preview.press('Enter');
+        const dialog = draft.getByRole('dialog', {
+          name: 'Task brief',
+          exact: true,
+        });
+        await expect(dialog.getByText(first, { exact: true })).toBeVisible();
+        await dialog.getByText('Version details').press('Enter');
+        await expect(dialog.getByText('Document revision')).toBeVisible();
+        await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+        await saveBrief(updated);
+        await draft.getByRole('button', { name: 'Ask Planner' }).click();
+        const changed = draft.getByRole('dialog', { name: 'Brief changed' });
+        await expect(changed.getByText(updated, { exact: true })).toBeVisible();
+        const accept = changed.getByRole('button', {
+          name: 'Use updated brief',
+        });
+        await expect(changed).toBeFocused();
+        await draft.keyboard.press('Shift+Tab');
+        await expect(accept).toBeFocused();
+        for (const width of [390, 1440]) {
+          await draft.setViewportSize({ width, height: 900 });
+          // Wait for the responsive layer to commit before checking focus.
+          await expect
+            .poll(() =>
+              changed.evaluate((node) => !!node.closest('[data-sheet]')),
+            )
+            .toBe(width === 390);
+          await expect(accept).toBeFocused();
+          await expect(accept).toBeInViewport();
+          await expect(
+            changed.getByText(updated, { exact: true }),
+          ).toBeInViewport();
+          expect(
+            await changed.evaluate((el) => el.scrollWidth - el.clientWidth),
+          ).toBeLessThanOrEqual(1);
+          const filename = `brief-changed-${theme}-${width}.png`;
+          await draft.screenshot({
+            path: testInfo.outputPath(filename),
+            animations: 'disabled',
+          });
+          if (target)
+            copyFileSync(testInfo.outputPath(filename), join(target, filename));
+        }
+        await draft.keyboard.press('Enter');
+        await expect(changed).toBeHidden();
+        await expect(message).toHaveValue('Check staffing for this time.');
+        expect(attempts).toBe(0);
+        await draft.close();
+      }
+      await appearance.close();
+    });
+
     test('implicitly joins, autosaves, converges, revokes, and restores with retained live-command fixtures', async ({
       browser,
       page: owner,

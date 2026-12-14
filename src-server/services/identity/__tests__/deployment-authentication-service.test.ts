@@ -1,3 +1,4 @@
+import { APPLICATION_SESSION_HEADER } from '@kontourai/station-contracts/application-session';
 import {
   DEPLOYMENT_AUTHENTICATION_VERSION,
   type DeploymentAuthenticationProvider,
@@ -461,4 +462,127 @@ test('cached external authentication without a synchronous witness cannot author
   expect(service.current(request)?.kind).toBe('authenticated');
   expect(service.captureCurrentSession(request)()).toBe(false);
   await service.close();
+});
+
+function directAuthentication() {
+  const adapter = provider();
+  adapter.isVerifiedSessionCurrent = vi.fn(() => true);
+  const verify = vi.fn(
+    async (): Promise<DeploymentAuthenticationResult> => ({
+      kind: 'authenticated',
+      session: session(),
+    }),
+  );
+  adapter.sessionReferences = { verify, revoke: vi.fn() };
+  const service = new DeploymentAuthenticationService(adapter, () => now);
+  return { service, adapter, verify };
+}
+
+test('only a directly authenticated request and its unchanged bounded-body transfer can capture the original account', async () => {
+  const { service } = directAuthentication();
+  const original = request();
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
+  const authenticated = await service.authenticate(original);
+  if (authenticated.kind !== 'authenticated')
+    throw new Error('Missing verified account');
+  const standing = service.captureSharedTaskSession(original);
+  if (!standing) throw new Error('Missing direct session');
+  expect(standing.reference).toEqual({
+    kind: 'provider-session',
+    principalId: authenticated.principal.id,
+    issuer: authenticated.issuer,
+    sessionId: session().sessionId,
+    authenticatedAt: session().authenticatedAt,
+    expiresAt: session().expiresAt,
+  });
+  const transferred = new Request(original);
+  expect(service.captureSharedTaskSession(transferred)).toBeUndefined();
+  service.transferRequest(original, transferred);
+  expect(service.captureSharedTaskSession(transferred)?.reference).toEqual(
+    standing.reference,
+  );
+  const changed = request('fixture_account=replaced');
+  service.transferRequest(original, changed);
+  changed.headers.set('Cookie', 'fixture_account=valid');
+  expect(service.captureSharedTaskSession(changed)).toBeUndefined();
+  original.headers.set('Cookie', 'fixture_account=replaced');
+  expect(standing.current()).toBe(false);
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
+  service.transferRequest(original, transferred);
+  expect(service.captureSharedTaskSession(transferred)).toBeUndefined();
+});
+
+test('removing a verified continuation cannot reclassify a matching cookie as direct', async () => {
+  const { service } = directAuthentication();
+  const direct = await new DeploymentAuthenticationService(
+    provider(),
+    () => now,
+  ).authenticate(request());
+  if (direct.kind !== 'authenticated')
+    throw new Error('Missing verified account');
+  service.installContinuationResolver({
+    authenticate: async () => direct,
+    captureCurrentSession: () => () => true,
+    transferRequest: vi.fn(),
+    revoke: vi.fn(),
+  });
+  const original = request();
+  original.headers.set(APPLICATION_SESSION_HEADER, 'proof-admitted');
+  expect((await service.authenticate(original)).kind).toBe('authenticated');
+  expect(service.captureCurrentSession(original)()).toBe(true);
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
+  original.headers.delete(APPLICATION_SESSION_HEADER);
+  const replacement = new Request(original);
+  service.transferRequest(original, replacement);
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
+  expect(service.captureSharedTaskSession(replacement)).toBeUndefined();
+});
+
+test('session recovery compares the exact original issuer, subject, session and times and rejects malformed records', async () => {
+  const { service, verify, adapter } = directAuthentication();
+  const original = request();
+  await service.authenticate(original);
+  const standing = service.captureSharedTaskSession(original);
+  if (!standing) throw new Error('Missing direct session');
+  const reference = standing.reference;
+  const signal = new AbortController().signal;
+  const recover = (value: unknown = reference) =>
+    service.recoverSharedTaskSession(value, signal);
+  for (const invalid of [
+    null,
+    { ...reference, kind: 'application-continuation' },
+    { ...reference, sessionId: '' },
+    { ...reference, issuer: 'https://other.example.test' },
+    { ...reference, expiresAt: new Date(now).toISOString() },
+    { ...reference, extra: 'unexpected' },
+  ])
+    expect(await recover(invalid)).toBeUndefined();
+  expect(verify).not.toHaveBeenCalled();
+  for (const changed of [
+    { subject: 'new-person' },
+    { sessionId: 'new-session' },
+    { authenticatedAt: '2026-09-12T11:30:00.000Z' },
+    { expiresAt: '2026-09-12T14:00:00.000Z' },
+  ]) {
+    verify.mockResolvedValueOnce({
+      kind: 'authenticated',
+      session: { ...session(), ...changed },
+    });
+    expect(await recover()).toBeUndefined();
+  }
+  const recovered = await recover();
+  expect(recovered?.current()).toBe(true);
+  adapter.isVerifiedSessionCurrent = () => false;
+  expect(recovered?.current()).toBe(false);
+  expect(await recover()).toBeUndefined();
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
+});
+
+test('a direct login cannot establish recoverable standing without both live checks', async () => {
+  const { service, adapter } = directAuthentication();
+  const original = request();
+  await service.authenticate(original);
+  expect(service.captureSharedTaskSession(original)?.current()).toBe(true);
+  delete adapter.sessionReferences;
+  expect(service.captureSharedTaskSession(original)).toBeUndefined();
 });

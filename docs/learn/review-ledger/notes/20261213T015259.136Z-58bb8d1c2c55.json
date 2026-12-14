@@ -1,0 +1,7 @@
+{
+  "revision": "8a9124f2465b52467c642816afc951c7754fdd43",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Traced Task Overview through the operator-scoped read, runner claim projection, revision parser and attempt rendering. Checked that the result stays with its runner, Run IDs expand separately and only complete resource, commit and timestamp evidence shows a past match. The preview performs no dispatch.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx","src-ui/src/views/task-workspace/TaskRemoteDelegationSection.css","src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.test.tsx"]}
+  ]
+}

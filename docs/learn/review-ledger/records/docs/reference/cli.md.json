@@ -304,7 +304,11 @@
 
     "src-ui/src/lib/local-management-destination.ts",
 
-    "packages/cli/src/commands/conversation-mcp-targets.ts"
+    "packages/cli/src/commands/conversation-mcp-targets.ts",
+
+    "src-server/services/server-update/server-update-coordinator.ts",
+
+    "src-server/routes/system/__tests__/archive-update-routes.test.ts"
   ],
 
   "checks": [
