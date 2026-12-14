@@ -106,7 +106,7 @@ test('restoring a displaced shortcut default asks before replacing its current o
       </KeyboardShortcutsProvider>,
     );
     const settings = screen.getByRole('button', {
-      name: 'Shortcut for Toggle settings',
+      name: /^Shortcut for Toggle settings — /,
     });
     fireEvent.click(settings);
     fireEvent.keyDown(settings, {
@@ -126,7 +126,7 @@ test('restoring a displaced shortcut default asks before replacing its current o
     });
 
     const paletteRow = screen
-      .getByRole('button', { name: 'Shortcut for Open command palette' })
+      .getByRole('button', { name: /^Shortcut for Open command palette — / })
       .closest('article');
     expect(paletteRow).not.toBeNull();
     const restore = within(paletteRow!).getByRole('button', {

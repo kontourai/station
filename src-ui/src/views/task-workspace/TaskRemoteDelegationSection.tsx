@@ -1,10 +1,13 @@
+import { parseVerifiedWorkspaceRevision } from '@kontourai/station-contracts/execution-preparation';
 import type {
   TaskRecord,
   TaskRemoteDelegation,
 } from '@kontourai/station-contracts/task-graph';
 import { useTaskRemoteDelegationsQuery } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
+import './TaskRemoteDelegationSection.css';
 import { StatusChip } from '../../components/StatusChip';
+import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -13,22 +16,85 @@ type RequestScope = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
 
-function stateLabel(evidence: TaskRemoteDelegation['evidence']) {
-  if (evidence.state === 'refused') return 'Start refused';
-  if (evidence.state === 'unknown') return 'Start unconfirmed';
+function AttemptStatus({ evidence }: Pick<TaskRemoteDelegation, 'evidence'>) {
+  if (evidence.state === 'refused')
+    return <StatusChip tone="negative">Start refused</StatusChip>;
+  if (evidence.state === 'unknown')
+    return <StatusChip tone="caution">Start unconfirmed</StatusChip>;
   switch (evidence.result?.outcome) {
     case 'completed':
-      return 'Completed';
+      return <StatusChip tone="positive">Completed</StatusChip>;
     case 'aborted':
-      return 'Stopped';
+      return <StatusChip tone="neutral">Stopped</StatusChip>;
     case 'error':
-      return 'Failed';
+      return <StatusChip tone="negative">Failed</StatusChip>;
     case 'exited':
     case 'interrupted':
-      return 'Interrupted';
+      return <StatusChip tone="caution">Interrupted</StatusChip>;
     default:
-      return 'Start confirmed';
+      return <StatusChip tone="neutral">Start confirmed</StatusChip>;
   }
+}
+
+function DelegationAttempt({
+  attemptId,
+  environmentId,
+  runnerName,
+  evidence,
+}: TaskRemoteDelegation) {
+  const accepted = evidence.state === 'accepted' ? evidence : undefined;
+  const revision = parseVerifiedWorkspaceRevision(accepted?.workspaceRevision);
+  return (
+    <details className="task-workspace__record-details">
+      <summary>
+        <span className="remote-delegation__status">
+          <AttemptStatus evidence={evidence} />
+        </span>
+        {runnerName ?? 'Paired Station'}
+      </summary>
+      <div className="content-stack">
+        {evidence.state === 'unknown' && (
+          <p>The runner may have started. Wait for confirmation.</p>
+        )}
+        {accepted?.result && <blockquote>{accepted.result.text}</blockquote>}
+        <StatusSummary
+          title={revision?.resourceId ?? 'Workspace revision'}
+          badge={
+            revision
+              ? { label: 'Matched', tone: 'positive' }
+              : { label: 'Unverified', tone: 'neutral' }
+          }
+          current={revision?.value}
+          checkedAt={revision ? Date.parse(revision.checkedAt) : undefined}
+        />
+        <details>
+          <summary>Run IDs</summary>
+          <dl className="task-workspace__details">
+            <div className="task-workspace__detail">
+              <dt>Station</dt>
+              <dd>{environmentId}</dd>
+            </div>
+            <div className="task-workspace__detail">
+              <dt>Attempt</dt>
+              <dd>{attemptId}</dd>
+            </div>
+            {accepted && (
+              <>
+                <div className="task-workspace__detail">
+                  <dt>Runner Task</dt>
+                  <dd>{accepted.taskId}</dd>
+                </div>
+                <div className="task-workspace__detail">
+                  <dt>Run</dt>
+                  <dd>{accepted.turnId}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+        </details>
+      </div>
+    </details>
+  );
 }
 
 export function TaskRemoteDelegationSection({ task }: { task: TaskRecord }) {
@@ -83,58 +149,9 @@ function RemoteDelegations({
       aria-label="Remote delegations"
     >
       <h3>Remote delegations</h3>
-      {view.data.attempts.map(
-        ({ attemptId, environmentId, runnerName, evidence }) => (
-          <details key={attemptId} className="task-workspace__record-details">
-            <summary>
-              {runnerName ?? 'Paired Station'}{' '}
-              <StatusChip tone="neutral">{stateLabel(evidence)}</StatusChip>
-            </summary>
-            <dl>
-              <dt>Station ID</dt>
-              <dd>
-                <code>{environmentId}</code>
-              </dd>
-              <dt>Attempt</dt>
-              <dd>
-                <code>{attemptId}</code>
-              </dd>
-              <dt>Workspace revision</dt>
-              <dd>
-                {evidence.state === 'accepted' && evidence.workspaceRevision ? (
-                  <>
-                    <code>{evidence.workspaceRevision.value}</code>
-                    <div>Matched when checked</div>
-                  </>
-                ) : (
-                  'Unverified'
-                )}
-              </dd>
-              {evidence.state === 'accepted' && (
-                <>
-                  <dt>Runner Task</dt>
-                  <dd>
-                    <code>{evidence.taskId}</code>
-                  </dd>
-                  <dt>Run</dt>
-                  <dd>
-                    <code>{evidence.turnId}</code>
-                  </dd>
-                </>
-              )}
-            </dl>
-            {evidence.state === 'unknown' && (
-              <p>
-                The runner may have started. Wait for confirmation before
-                starting again.
-              </p>
-            )}
-            {evidence.state === 'accepted' && evidence.result && (
-              <blockquote>{evidence.result.text}</blockquote>
-            )}
-          </details>
-        ),
-      )}
+      {view.data.attempts.map((attempt) => (
+        <DelegationAttempt key={attempt.attemptId} {...attempt} />
+      ))}
       {view.data.more && <p>Showing the most recent attempts.</p>}
     </section>
   );

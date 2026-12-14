@@ -1,0 +1,7 @@
+{
+  "revision": "6bdebaad5dc75657e34da7c4aca7a402eee0f5ae",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced the attached Claude source, resumed cursor, SQLite history window and shared message projection. Explicit origin permits a status label from the bounded preview of a truncated notice. Empty provider turns are displaced at the next person prompt and late durations for displaced ancestry do not produce reply rows. Scope is this Claude compatibility delta.","inputs":["docs/guides/monitoring.md","src-server/providers/sessions/claude-transcript-session-source.ts","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

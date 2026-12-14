@@ -512,6 +512,24 @@ describe('device toolchain routes: authorization (D5)', () => {
     expect(h.service.startHub).not.toHaveBeenCalled();
   });
 
+  test('only the operator can request fresh platform probes', async () => {
+    const h = harness();
+    expect(
+      (await h.request('GET', '/toolchain?recheck=1', 'operator')).status,
+    ).toBe(200);
+    expect(h.service.status).toHaveBeenCalledWith({ recheck: true });
+    expect(
+      (
+        await h.request(
+          'GET',
+          '/toolchain?projectSlug=alpha&recheck=1',
+          'admin-alpha',
+        )
+      ).status,
+    ).toBe(403);
+    expect(h.service.status).toHaveBeenCalledTimes(1);
+  });
+
   test('status: operator, or an admin of the named Project; never a contributor', async () => {
     const h = harness();
     expect((await h.request('GET', '/toolchain', 'operator')).status).toBe(200);

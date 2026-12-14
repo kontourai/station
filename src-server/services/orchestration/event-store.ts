@@ -121,7 +121,10 @@ import type {
   UsageTerminalFact,
 } from '@kontourai/station-contracts/usage-export';
 import { isAuthoredInputContent } from '@kontourai/station-shared/authored-input';
-import { claudeTaskNotification } from '@kontourai/station-shared/extension-transcript-markers';
+import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
+  claudeTaskNotification,
+} from '@kontourai/station-shared/extension-transcript-markers';
 import { htmlReplyReference } from '@kontourai/station-shared/html-reply-document';
 import { isSuccessfulMcpResult } from '@kontourai/station-shared/mcp-app-result';
 import {
@@ -1204,6 +1207,12 @@ const KNOWN_TURN_DISPATCH_ORIGINS_SQL = TURN_DISPATCH_ORIGINS.map(
   (origin) => `'${origin}'`,
 ).join(', ');
 const OWN_TURN_START_SQL = `method = 'turn.started' AND (CASE WHEN json_valid(payload) THEN json_extract(payload, '$.inputKind') END) IS NOT 'steer'`;
+const CLAUDE_NOTICE_START_PAIR_SQL = `
+  start.provider = 'claude' AND start.method = 'turn.started'
+  AND start.turn_id IS NOT NULL AND marker.method = 'extension.notification'
+  AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.metadata.trigger') END) = 'provider'
+  AND (CASE WHEN json_valid(start.payload) THEN json_extract(start.payload, '$.inputKind') END) IS NOT 'steer'
+  AND (CASE WHEN json_valid(marker.payload) THEN json_extract(marker.payload, '$.namespace') END) = '${CLAUDE_TRANSCRIPT_NAMESPACE}'`;
 
 /**
  * A turn start with a typed prompt: non-blank inline text, or a prompt
@@ -8377,8 +8386,13 @@ export class EventStore {
       )
         return false;
       const origin = event.metadata?.origin;
-      if (origin && typeof origin === 'object' && 'kind' in origin)
-        return origin.kind === 'task-notification';
+      if (origin !== undefined)
+        return (
+          origin !== null &&
+          typeof origin === 'object' &&
+          'kind' in origin &&
+          origin.kind === 'task-notification'
+        );
       // These imports did not store the source writer version. Compare the
       // host's insertion time with the first #6120 implementation commit.
       return Boolean(
@@ -8407,12 +8421,16 @@ export class EventStore {
     );
     for (const { payload: event, threadId } of candidates) {
       if (event.method !== 'turn.started') continue;
-      const prompt = isRuntimeEventContentRef(event.prompt)
-        ? noticeHeaders.get(threadId)?.get(event.prompt.ref)
-        : event.prompt;
       const origin = event.metadata?.origin;
-      const hasOrigin =
-        origin && typeof origin === 'object' && 'kind' in origin;
+      const hasOrigin = origin !== undefined;
+      const prompt = isRuntimeEventContentRef(event.prompt)
+        ? hasOrigin &&
+          event.prompt.kind === 'string' &&
+          event.metadata?.sourceTextTruncated === true &&
+          event.metadata?.source === CLAUDE_TRANSCRIPT_NAMESPACE
+          ? event.prompt.preview
+          : noticeHeaders.get(threadId)?.get(event.prompt.ref)
+        : event.prompt;
       if (!hasOrigin && !hasLegacyClaudeNoticeShape(prompt)) continue;
       const notice = claudeTaskNotification(
         prompt,
@@ -8893,11 +8911,15 @@ export class EventStore {
     const rows = this.db
       .prepare(
         `WITH starts AS (
-          SELECT e.thread_id,
-            COALESCE(MIN(CASE WHEN e.method = 'session.started' THEN e.sequence END), MIN(e.sequence)) AS sequence,
-            MIN(e.created_at) AS first_activity
+          SELECT e.thread_id, e.sequence, e.created_at AS first_activity
           FROM orchestration_events e INDEXED BY idx_events_worktree_start_scope_v1
           WHERE ${WORKTREE_START_PREDICATE} ${projectScope}
+            AND NOT EXISTS (
+              SELECT 1 FROM orchestration_events first INDEXED BY idx_events_worktree_start_thread_v1
+              WHERE first.thread_id = e.thread_id AND ${WORKTREE_START_PREDICATE}
+                AND ((first.method = e.method AND first.sequence < e.sequence)
+                  OR (first.method = 'session.started' AND e.method = 'session.configured'))
+            )
             AND NOT EXISTS (
               SELECT 1 FROM orchestration_conversation_sessions lineage
               WHERE lineage.session_id = e.thread_id AND lineage.ordinal > 0
@@ -8906,7 +8928,6 @@ export class EventStore {
               SELECT 1 FROM worktree_output_settlements settlement
               WHERE settlement.session_id = e.thread_id AND settlement.state = 'settled'
             )
-          GROUP BY e.thread_id
         ), recent AS (
           SELECT starts.*,
             COALESCE(history.updated_at, session.updated_at, starts.first_activity) AS activity
@@ -14237,7 +14258,27 @@ export class EventStore {
         0,
         Math.min(50, Math.max(1, options.turnLimit)),
       );
-      const rangeStart = cursor?.rangeStart ?? selected.at(-1)?.global_sequence;
+      let rangeStart = cursor?.rangeStart ?? selected.at(-1)?.global_sequence;
+      if (
+        cursor?.rangeStart === undefined &&
+        rangeStart !== undefined &&
+        ids.some((id) => id.startsWith('external:claude:'))
+      ) {
+        // An imported Claude notice immediately precedes its provider turn.
+        // Include it when that turn is the oldest one selected for the window.
+        const marker = this.db
+          .prepare(
+            `SELECT marker.global_sequence
+           FROM orchestration_events start
+           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+             AND marker.sequence = start.sequence - 1
+           WHERE start.global_sequence = ?
+             AND start.thread_id GLOB 'external:claude:*'
+             AND ${CLAUDE_NOTICE_START_PAIR_SQL}`,
+          )
+          .get(rangeStart) as { global_sequence: number } | undefined;
+        rangeStart = marker?.global_sequence ?? rangeStart;
+      }
       const olderTurnsRemain =
         cursor?.rangeStart !== undefined
           ? cursor.olderTurnsRemain === true
@@ -14430,21 +14471,46 @@ export class EventStore {
                 ) as Array<{ turn_id: string }>
             ).map((row) => row.turn_id)
           : selected.map((start) => start.turn_id);
+      const turnIds = selectedTurnIds.map(() => '?').join(', ');
+      const replayClaudeNotices = threadId.startsWith('external:claude:');
+      // An adjacent imported notice belongs to the provider start for page
+      // selection, even when the event still carries the previous turn id.
       const rows =
         !oldest || selectedTurnIds.length === 0
           ? []
           : (this.db
               .prepare(
-                `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
-                 FROM orchestration_events
-                 WHERE thread_id = ? AND turn_id IN (${selectedTurnIds.map(() => '?').join(', ')})
-                   AND sequence ${cursor?.eventSequence !== undefined ? '>' : '>='} ?
+                `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
+                 FROM orchestration_events marker
+                 WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds})
+                   AND marker.sequence > ?
+                   ${
+                     replayClaudeNotices
+                       ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
+                     SELECT 1 FROM orchestration_events start
+                     WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
+                       AND ${CLAUDE_NOTICE_START_PAIR_SQL}
+                   ))
+                 UNION ALL
+                 SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
+                 FROM orchestration_events start
+                 JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+                   AND marker.sequence = start.sequence - 1
+                 WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
+                   AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
+                       : ''
+                   }
                  ORDER BY sequence ASC LIMIT ?`,
               )
               .all(
                 threadId,
                 ...selectedTurnIds,
-                cursor?.eventSequence !== undefined ? cursor.eventSequence : 0,
+                cursor?.eventSequence ?? 0,
+                ...(replayClaudeNotices
+                  ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
+                  : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
               ) as any[]);
       const rawHasMore = rows.length > SESSION_EVENT_WINDOW_MAX_EVENTS;

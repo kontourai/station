@@ -16,6 +16,7 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import {
   afterAll,
   afterEach,
@@ -52,11 +53,21 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
+import { NewChatAction } from '../components/NewChatAction';
+import {
+  ChatSidebarSlotsProvider,
+  useChatSidebarSlots,
+} from '../components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebarRow } from '../components/project-sidebar/ProjectSidebarRow';
 import { useProjectListReorder } from '../components/project-sidebar/useProjectListReorder';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
-const css = ['../index.css', '../components/project-sidebar/ProjectSidebar.css']
+const css = [
+  '../index.css',
+  '../components/project-sidebar/ProjectSidebar.css',
+  '../components/NewChatAction.css',
+  '../components/chat-dock/ChatWorkspaceLists.css',
+]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 assertNoImportsSurvive(css);
@@ -72,7 +83,21 @@ const PROJECTS: ProjectMetadata[] = ['alpha', 'beta'].map((slug) => ({
   hasKnowledge: false,
 }));
 
-function Rows() {
+function ChatActions() {
+  return useChatSidebarSlots().map(({ name, element }) =>
+    createPortal(
+      name.startsWith('start:') ? (
+        <NewChatAction iconOnly size="sm" className="chat-sidebar-group__new" />
+      ) : (
+        <div className="chat-sidebar-group">A chat</div>
+      ),
+      element,
+      name,
+    ),
+  );
+}
+
+function Rows({ chats }: { chats: boolean }) {
   const { rowReorderProps } = useProjectListReorder(
     PROJECTS.map((project) => project.slug),
     () => {},
@@ -86,6 +111,7 @@ function Rows() {
           isActive={index === 0}
           activeLayout={null}
           collapsed={false}
+          showProjectChats={chats}
           reorder={rowReorderProps(index)}
         />
       ))}
@@ -93,8 +119,13 @@ function Rows() {
   );
 }
 
-function rowsMarkup(): string {
-  const { container, unmount } = render(<Rows />);
+function rowsMarkup(chats = false): string {
+  const { container, unmount } = render(
+    <ChatSidebarSlotsProvider>
+      <Rows chats={chats} />
+      {chats && <ChatActions />}
+    </ChatSidebarSlotsProvider>,
+  );
   const html = container.innerHTML;
   unmount();
   return html;
@@ -114,7 +145,7 @@ describe.skipIf(!chromiumAvailable)(
     });
     afterEach(cleanup);
 
-    async function measure(hasTouch: boolean, theme = 'dark') {
+    async function measure(hasTouch: boolean, theme = 'dark', chats = false) {
       // Desktop-sized, so the narrow/short mobile drawer rules stay out of it
       // and only the pointer type differs between the two runs.
       const context = await browser.newContext({
@@ -124,13 +155,16 @@ describe.skipIf(!chromiumAvailable)(
       try {
         const page = await context.newPage();
         await page.setContent(
-          `<html data-theme="${theme}"><style>${css}</style><div class="sidebar" style="width:250px">${rowsMarkup()}</div>`,
+          `<html data-theme="${theme}"><style>${css}</style><div class="sidebar" style="width:250px">${rowsMarkup(chats)}</div>`,
         );
         return await page.evaluate(() => {
           const box = (element: Element) => {
             const { top, bottom, left, right, height, width } =
               element.getBoundingClientRect();
-            return { top, bottom, left, right, height, width };
+            const centerHit = element.contains(
+              document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
+            );
+            return { top, bottom, left, right, height, width, centerHit };
           };
           const rows = Array.from(
             document.querySelectorAll('.sidebar__project-row-main'),
@@ -139,24 +173,19 @@ describe.skipIf(!chromiumAvailable)(
             const name = rowMain.querySelector('.sidebar__project-name');
             if (!handle || !name) throw new Error('the row did not render');
             const handleBox = box(handle);
+            const newChat = rowMain.querySelector('.chat-sidebar-group__new');
             const disclosure = rowMain.querySelector(
               '.sidebar__project-disclosure',
             );
             return {
               disclosure: disclosure ? box(disclosure) : null,
+              newChat: newChat ? box(newChat) : null,
               row: box(rowMain),
               button: box(rowMain.querySelector('.sidebar__project-btn')!),
               handle: handleBox,
               name: box(name),
               opacity: getComputedStyle(handle).opacity,
               touchAction: getComputedStyle(handle).touchAction,
-              centerHitsHandle:
-                document
-                  .elementFromPoint(
-                    (handleBox.left + handleBox.right) / 2,
-                    (handleBox.top + handleBox.bottom) / 2,
-                  )
-                  ?.closest('.sidebar__reorder-handle') === handle,
             };
           });
           return {
@@ -174,14 +203,7 @@ describe.skipIf(!chromiumAvailable)(
       expect(coarse).toBe(true);
       expect(rows).toHaveLength(2);
 
-      for (const {
-        row,
-        handle,
-        name,
-        opacity,
-        touchAction,
-        centerHitsHandle,
-      } of rows) {
+      for (const { row, handle, name, opacity, touchAction } of rows) {
         expect(opacity).toBe('1');
         // The handle owns its gesture: without this a finger drag scrolls the
         // sidebar and the browser cancels the pointer, so touch reorder breaks.
@@ -191,7 +213,7 @@ describe.skipIf(!chromiumAvailable)(
         expect(handle.top).toBeGreaterThanOrEqual(row.top - 0.5);
         expect(handle.bottom).toBeLessThanOrEqual(row.bottom + 0.5);
         expect(name.right).toBeLessThanOrEqual(handle.left);
-        expect(centerHitsHandle).toBe(true);
+        expect(handle.centerHit).toBe(true);
       }
       // Adjacent handles tile instead of overlapping.
       expect(rows[0].handle.bottom).toBeLessThanOrEqual(rows[1].handle.top);
@@ -221,6 +243,22 @@ describe.skipIf(!chromiumAvailable)(
               expect(target.height).toBeGreaterThanOrEqual(44);
             }
           }
+        }
+      }
+    }, 120_000);
+
+    test('Chat workspace keeps New chat clear of the Project, disclosure and reorder targets at rest', async () => {
+      for (const hasTouch of [false, true]) {
+        const { rows } = await measure(hasTouch, 'light', true);
+        expect(rows).toHaveLength(2);
+        for (const { button, disclosure, handle, newChat } of rows) {
+          expect(disclosure?.width).toBeGreaterThan(0);
+          expect(newChat?.width).toBeGreaterThanOrEqual(hasTouch ? 44 : 28);
+          expect(button.right).toBeLessThanOrEqual(disclosure!.left);
+          expect(disclosure!.right).toBeLessThanOrEqual(handle.left);
+          expect(handle.right).toBeLessThanOrEqual(newChat!.left);
+          expect(disclosure?.centerHit).toBe(true);
+          expect(newChat?.centerHit).toBe(true);
         }
       }
     }, 120_000);

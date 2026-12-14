@@ -64,7 +64,11 @@
 
     "packages/monument/src/session-boundary.ts",
 
-    "src-server/services/orchestration/session-turn-boundary-binding.ts"
+    "src-server/services/orchestration/session-turn-boundary-binding.ts",
+
+    "src-server/services/orchestration/task-memory-store.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-room-history.test.ts"
   ],
 
   "checks": [

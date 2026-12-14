@@ -143,9 +143,10 @@ also uses 404 for an ID that is not offered, with `persisted: false` (no other
 answer of that route carries the marker). The discriminant distinguishes an
 off offered preview from an unknown route or a not-offered update.
 
-This is the convention for **new preview-only routes**; the current fleet
-consumer does not expose such a route. Construct the response from authored
-metadata rather than forwarding a caught exception's message:
+The [Station Fleet connection check](../../src-server/routes/environments/peer-readiness-routes.ts)
+uses this convention for a preview-only route. The separate inference fleet
+probe augments an existing operation. Build the response from authored metadata
+and leave caught exceptions private.
 
 ```ts
 type PreviewDisabled = {

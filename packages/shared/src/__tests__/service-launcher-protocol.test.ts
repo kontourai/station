@@ -6,12 +6,13 @@ import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.j
 
 // `existsSync` is wrapped so a test can model a request that another writer
 // publishes after the up-front check has passed; `writeFileSync` so one can
-// model a full disk.
+// model a full disk and `rmSync` a failure to clean up after publication.
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return {
     ...actual,
     existsSync: vi.fn(actual.existsSync),
+    rmSync: vi.fn(actual.rmSync),
     writeFileSync: vi.fn(actual.writeFileSync),
   };
 });
@@ -48,6 +49,28 @@ describe('writeServiceUpdateRequest', () => {
     expect(readFileSync(paths.request, 'utf8')).toBe(theirs);
     // And it leaves no temporary file behind.
     expect(fs.readdirSync(paths.runtime)).toEqual(['update-request.json']);
+  });
+
+  test('a published apply stays queued if deleting its temporary file fails', () => {
+    const installRoot = makeTempDir('station-launcher-protocol-');
+    const cleanup = vi.mocked(fs.rmSync).mockImplementationOnce(() => {
+      throw new Error('Could not remove temporary file');
+    });
+    try {
+      const request = writeServiceUpdateRequest(installRoot, '1.1.0', {
+        mode: 'apply',
+      });
+      expect(cleanup).toHaveBeenCalledWith(expect.stringMatching(/\.tmp$/), {
+        force: true,
+      });
+      expect(readServiceUpdateProgress(installRoot)).toEqual({
+        state: 'queued',
+        requestId: request.id,
+        intent: 'apply',
+      });
+    } finally {
+      cleanup.mockRestore();
+    }
   });
 
   test('refuses a target that is not an exact version', () => {

@@ -1060,3 +1060,38 @@ test("a snapshot reader shows the list's entries only while the list is mounted"
     expect(screen.getByTestId('snapshot').textContent).toBe('held'),
   );
 });
+
+test('creating and discarding a pending inbox read does not redraw its parent dock', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  let renders = 0;
+  function Dock() {
+    renders++;
+    const entries = useConversationInboxSnapshot('conversation');
+    return <output data-testid="held-count">{entries.length}</output>;
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <Dock />
+    </QueryClientProvider>,
+  );
+  const before = renders;
+  const queryKey = inboxQueryKey(authority.current, 'conversation');
+  const cache = client.getQueryCache();
+  // A lazy list can start rendering, suspend, then lose its unobserved
+  // query before it commits. A redraw of the parent restarts that cycle.
+  act(() => {
+    cache.build(client, { queryKey, gcTime: 0 });
+  });
+  expect(client.getQueryState(queryKey)?.status).toBe('pending');
+  act(() => client.removeQueries({ queryKey, exact: true }));
+  expect(client.getQueryState(queryKey)).toBeUndefined();
+  expect(renders).toBe(before);
+
+  act(() => {
+    client.setQueryData(queryKey, [entry('queued', 'held')]);
+  });
+  expect(screen.getByTestId('held-count').textContent).toBe('1');
+  act(() => client.removeQueries({ queryKey, exact: true }));
+  expect(screen.getByTestId('held-count').textContent).toBe('0');
+});

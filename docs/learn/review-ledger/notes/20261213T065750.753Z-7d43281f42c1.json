@@ -1,0 +1,17 @@
+{
+  "revision": "56bbae581360a5c6e334c4ded438ac330cf93249",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the plugin installation and recovery pointers. The optional Buzz example exercises host composition in tests only and adds no installable transport or SDK export.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Traced the offline Buzz example through PluginOperationalContributions and ChatAppCore. Authority stays with the host. The test proves why provider acceptance remains a separate requirement.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Ran the 14 offline Buzz cases with real preview, digest grant, registry, binding and SQLite receipts. Ran the documented d19c28c reply probe with a memory outbox. Checked the Task URL and read route. Operator interaction, membership proof, cross-app transport and live delivery remain unverified.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","src-server/services/chat-apps/__tests__/buzz-outbound.test.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked version 1 send arguments, channel fallback and digest renewal against the registry, ChatAppCore and runtime composition. Confirmed the new Buzz example runs in a temporary home and confers no plugin send or execution authority.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The added offline example in the integration guide uses a host test adapter. It changes no sibling product contract, integration dependency or published package.","inputs":["docs/strategy/kontour-integration-surface.md","docs/guides/integrating-station.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the plugin guide addition against the getting-started instructions for installed apps, skills and new chat. The offline Buzz test adds no installed plugin, user action or automatic invocation to those journeys.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

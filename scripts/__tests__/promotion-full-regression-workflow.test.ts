@@ -255,6 +255,7 @@ describe('promotion full-regression workflow', () => {
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(main.on?.push?.['paths-ignore']).toEqual([...DEPLOY_LEDGER_PATHS]);

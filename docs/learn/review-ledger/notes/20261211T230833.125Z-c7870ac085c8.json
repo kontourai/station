@@ -1,0 +1,11 @@
+{
+  "revision": "a173150e9503fb73363da178324c85e66a219fba",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed narrow draft composer wrapping and the trailing Start action. The workspace selector, Agent & model, and Attach stay inside the toolbar with Start or Sign in and start. Focused Chromium control recipes passed, including the long action label that overflowed before the change.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed narrow draft composer wrapping and the trailing Start action. The workspace selector, Agent & model, and Attach stay inside the toolbar with Start or Sign in and start. Focused Chromium control recipes passed, including the long action label that overflowed before the change.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed narrow draft composer wrapping and the trailing Start action. The workspace selector, Agent & model, and Attach stay inside the toolbar with Start or Sign in and start. Focused Chromium control recipes passed, including the long action label that overflowed before the change.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

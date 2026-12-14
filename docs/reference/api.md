@@ -143,11 +143,13 @@ and optional `unrecordedLimited`.
   the recorded repository. A permissions error verifying a registered
   folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
-  kept. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+  kept. The 1,024-chat limit uses the Project recorded when the worktree first
+  started. Task-owned, isolated delegated writer, and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
-  checkouts, checkouts containing a chat's recorded working folder, and
+  checkouts, checkouts containing a chat's recorded working folder or the
+  working folder configured on an unstarted Task, and
   checkouts containing the Station home or process working folder. It also
   excludes names used for reviews or provisioned worktrees. Both command
   paths must use only letters, combining marks, decimal digits, spaces,
@@ -183,6 +185,8 @@ is still outstanding. A person-triggered `?retry=1` rechecks partial,
 unreadable and busy results and can restart an idle measurement.
 `complete` is false while a reported folder is queued. The list read has
 five seconds and returns the same 503 as the list route when it fails.
+The size request can reuse a recent Git listing for the same worktrees.
+It checks chat access and the checkout paths again before queuing measurements.
 The request does not wait for the size reader.
 
 ### Session worktree settlement
@@ -333,11 +337,23 @@ Preview adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
 transport admission and require a current person/owner-device identity.
 The GET returns `{success:true,data:{settled:{[conversationId]:timestamp}}}`
-with private, no-store caching. The PUT accepts exactly `{settled:boolean}`,
+with private, no-store caching. The PUT accepts `{settled:boolean}`,
 rechecks conversation read admission and current authority before persisting,
 and returns `{success:true}`. Invalid input returns 400; missing person or stale
 authority returns 403; an unreadable conversation returns 404. A disabled
 preview returns 404 with `code:feature_preview_disabled` and a Settings link.
+
+The GET also includes `snoozeSnapshot` and `snoozes:{[conversationId]:{until,revision}}`.
+Each entry records a wake time in epoch milliseconds, or `null` after a wake.
+To snooze or wake instead of settling, PUT
+`{snoozeUntil:number|null,expectedRevision:number,snapshot:number}` under the same admission
+checks. Send the last `snoozeSnapshot` as `snapshot` and the chat's revision,
+or zero for a missing record. A snapshot from before a request or failure on
+that chat, or from before a Station restart, is stale.
+The time must be in the future and within 30 days. A stale revision returns
+409. Read again and keep the Station's choice. A request, failure or stop
+wakes the chat for everyone who snoozed it. Deleting the chat removes its
+snooze records.
 
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
@@ -576,6 +592,12 @@ repository, a read that is refused or fails, a busy repository, and a read
 that reaches its deadline. Shared workspace mode and shared member reads
 omit the field. The composer blocks Start on `no-commits` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
+
+When **Chat workspace choice** is enabled, an eligible local Project read
+also returns `workspaceChoice` with the effective `defaultMode`, the managed
+`locked` flag and a `worktreeBase` for either default mode. In this view
+`not-git` identifies a folder without a repository and `unchecked` means
+Station could not verify the repository. Shared member reads omit this view.
 
 The person's personal per-engine approval default is queued for a chat's
 first send as before (with its account namespace, so offline replay and
@@ -1119,10 +1141,13 @@ rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host; its success does not establish repository permissions. Discord
+on the host. Its success does not establish repository permissions. GitHub
+reports `unsupported` for automatic issue status updates and closure on
+Task changes, regardless of sign-in. Discord
 reports gateway state, and webhooks report configuration and active start
-grants; neither proves delivery. Slack is not implemented, and Linear and Jira
-are waiting on tracker support. Probe diagnostics do not expose credentials.
+grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
+`unsupported` for reads, writes, status changes and closing issues until Station
+can connect a person's account to the Project. Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`
@@ -1622,7 +1647,11 @@ reacted. The stored message row is never rewritten.
   so open clients re-read history.
 
 Schema version 2 adds these records' tables to an existing version-1 file
-without changing any stored row.
+without changing any stored row. Version 3 tracks a single writer per channel.
+A process unable to take ownership refuses new room writes with HTTP 503
+and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
+and retry the same message intent. The next writer continues the existing
+sequence. Clients supply no writer identity.
 
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
@@ -1680,8 +1709,8 @@ or ends the stream. Frames are named by kind and carry `key`, the channel id:
   `fromActivity` to `activity`, as history projects it. A client whose counter
   is not `fromActivity` re-reads the room instead.
 - `resync { lastSeq, activity }`: the server cannot describe the change
-  exactly (more than 25 messages at once, or a writer in another process); the
-  client re-reads history.
+  exactly, including a writer change, missing edit IDs or a batch that exceeds
+  the message or byte limit. The client re-reads history.
 - `typing { actors }`, `presence { participants }`: who is typing and who is
   here. A typing signal lapses after six seconds unless renewed, and both are
   cleared the moment the `client` stream that registered them closes. Presence
@@ -8072,9 +8101,11 @@ The server's own update routes (#3851):
   sessions it cannot read exist, not what they are.
 - `PUT /api/system/core-update/apply-when-idle` (body `{"version": "<staged
   version>"}`) asks the server to apply the staged version once no agent turn
-  runs (every session's active turn counts, ephemeral ones included);
-  `DELETE` on the same route cancels it, and answers 409 once the restart
-  was already requested.
+  runs. Preparing sessions, pending sends, recovery dispatches and reported
+  background work can keep it waiting even with zero active turns. Station
+  closes admission to new starts and turns before asking the launcher to
+  restart. `DELETE` on the same route cancels a waiting request and answers
+  409 once the restart was requested.
 - `GET /core-update` and `GET /core-update/service-update` report the `staged`
   progress state, and a download under way, only when called with
   `?staged=1`.
@@ -9899,6 +9930,16 @@ exchange proof or outbound bearer. See [the SDK route and lifecycle contract](sd
 and [the trust boundary](../security/remote-access-threat-model.md#server-owned-station-peer-enrollment).
 Receiver approval above does not establish Project membership or execution consent.
 
+With the Station Fleet preview enabled, an `access:manage` caller can use
+`GET /api/environments/peers/readiness?environmentId=<id>&updatedAt=<timestamp>`
+with the two values from a saved peer. The sending Station checks the public
+handshake at that saved address without sending credentials. The response
+contains `{success:true,data:{environmentId,apiBase,updatedAt,readiness}}`.
+The check can join one in progress. A busy sender returns 429 with
+`Retry-After`. A changed connection returns 409. Losing access returns 403.
+A disabled preview returns 404 with `feature_preview_disabled`. Reachability
+does not grant execution permission.
+
 ## Operator session reads
 
 A paired browser can sign in at `<consent origin>/operator/sign-in` with an
@@ -10452,6 +10493,24 @@ Owners: [review routes](../../src-server/routes/orchestration/task-review.ts),
 [contracts](../../packages/contracts/src/task-review.ts). The
 [runtime route tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts)
 exercise the composed runtime and plan editing.
+
+### Device lab
+
+On a personal host, the **Device lab** preview offers
+`GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
+remaining minutes, queue positions and reservations. The operator can omit
+the Project to manage providers. Project access requires a current admin or
+owner. No regular share is required. The disabled route answers 404 with
+`feature_preview_disabled`.
+
+`POST` to the same path requires `terminal:operate` and a person. The
+[route](../../src-server/routes/device-lab.ts) validates a bounded JSON
+command. Only the operator can change provider policy, grant operator
+accounts or reconcile a blocked remote reservation. Returns, screen actions
+and AWS launches identify both the slot and reservation. A remote start
+requires `confirmCharge: true`. A screen read or tap returns PNG data.
+The AWS launch response contains a sensitive interactive URL.
+See [provider requirements](browser-and-devices.md#device-lab-preview).
 
 ### Private operational outcomes
 

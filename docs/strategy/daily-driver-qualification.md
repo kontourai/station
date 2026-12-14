@@ -1,12 +1,11 @@
 # Daily-driver qualification
 
-> **Unwired machinery.** No CI lane, hook or release gate runs these commands.
-> They are kept for the open epic
-> [#419](https://github.com/kontourai/station/issues/419) (one durable
-> conversation across turns, models, Agents and engines). Its acceptance asks
-> for automated qualification that fails when a build accepts turn 1 and then
-> refuses turn 2. A deterministic report from these commands never claims
-> promotion: see [What it proves](#what-it-proves).
+Run [Daily-driver baseline](../../.github/workflows/daily-driver.yml) manually
+in Actions to check one revision. The workflow saves the three qualification
+reports and the first-run measurement for 30 days. It runs independently of
+release promotion. Missing observations or failed scenarios need investigation.
+The browser scenarios exercise the second turn required by
+[#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
 
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of
@@ -45,6 +44,18 @@ Timing budgets are versioned as `daily-driver-v1`
 
 The report carries the sampled aggregates, never a figure for a measure it
 did not sample.
+
+## First reply on a fresh Station
+
+Run `npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts`.
+The phone-width test prints `[first-run-journey]` with the source revision,
+working-tree state and `firstReplyMs`. The interval starts just before the
+first Home navigation. It includes creating a Project from a folder, setting
+up a local provider and sending the request. It ends when the expected
+streamed reply becomes visible. The test checks the request, model and
+conversation before emitting the sample. Keep only successful runs on clean
+revisions. Installation time, human reading time and real provider latency
+remain unmeasured.
 
 ## Browser action timings
 

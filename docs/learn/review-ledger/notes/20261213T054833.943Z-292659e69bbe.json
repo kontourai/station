@@ -1,0 +1,127 @@
+{
+  "revision": "3e85957d0ec09260766ec3f1c68c039028b1dafc",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Compared the Project worktree read and Task graph binding with the server composition diagram. The change keeps Project and Session checks in the same services and shares only repository read data.","inputs":["docs/architecture.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the changed server composition and EventStore query against the Work and projects and Orchestration owners. The new index supports the kept-worktree inventory only. The Task graph still owns the configured folder and the Project worktree reader uses it for exclusions.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the source delta against the documented tool, integration or MCP App composition. The changed server methods select and verify kept Project worktrees. Tool delivery, grants and preview rendering use the existing owners.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the additive partial worktree-start index and its single inventory consumer against the event-ledger ownership and migration scope. No event payload or durable authority record is rewritten.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the kept worktree implementation section against the first-start query, Task binding, Git registration and server routes. The focused request tests reached the 1,024-chat boundary and counted the Git scan across the list and size requests. Discard and settlement details were outside this source delta.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/services/projects/verified-worktrees.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the source delta against the documented tool, integration or MCP App composition. The changed server methods select and verify kept Project worktrees. Tool delivery, grants and preview rendering use the existing owners.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited source diff against this page’s recorded scope. The EventStore delta is an additive index and revised ownership query for kept worktrees. The page’s existing claims and evidence limits still apply.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal transport API link and runtime composition against the changed kept-worktree routes. The terminal launch, operator scope and socket transport paths were outside the changed hunks.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the account-bound Device rule against both kept-worktree endpoints and the route authorization fixture. Access remains per Project and Session, and the owner-only checkout list and Discard action stay unavailable on those Devices.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration map after the API reference update. Its links still route to the same contracts and the new kept-worktree list details use the existing API entry.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Compared the cited runtime composition with the browser or Device claims. The changed routes concern kept worktree listing and sizes. Browser host mounting, profile and consent checks are outside the changed block.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the cited source diff against this page’s recorded scope. The EventStore delta is an additive index and revised ownership query for kept worktrees. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Compared the changed Project inventory methods with the documented Project membership, room or board boundary. The Task graph is read for linked-checkout exclusions. The room, membership and evidence read and write routes retain their existing composition.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the kept worktree list and sizes endpoint through request authority, first-start selection and both checkout checks. Documented the Project cap, unstarted Task exclusion and bounded reuse. The focused runtime fixtures reached both HTTP endpoints over SQLite and real Git.","inputs":["docs/reference/api.md","src-server/routes/projects/project-worktree-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited source diff against this page’s recorded scope. The EventStore delta is an additive index and revised ownership query for kept worktrees. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the source delta against the documented tool, integration or MCP App composition. The changed server methods select and verify kept Project worktrees. Tool delivery, grants and preview rendering use the existing owners.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both worktree endpoint responses against their contracts. The change selects the original Project before limiting rows and can reuse a Git scan, with the same read, size and settlement shapes.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared both SDK worktree clients with the route delta. The two distinct endpoints still return the documented shapes with the same caller checks and partial size results. The shared Git listing is server-side.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the runtime route delta with the documented operator and Device access paths. The change supplies Task binding data to the kept-worktree read. The existing route admission and operator setup paths keep their documented behavior.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Project settings journey and the rule that hides Git checkouts assigned to unstarted Tasks. The real-store route fixture kept an unrelated checkout visible and returned no suggestion for the Task folder.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the kept-worktree-sizes preview route and the background walk limits. Updated the table to one minute and one million entries per folder. This review covers the server bounds and preview state, with no native-platform evidence.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the cited source diff against this page’s recorded scope. The runtime delta supplies unstarted Task directories to the kept-worktree inventory only. The page’s existing claims and evidence limits still apply.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the source delta against the documented tool, integration or MCP App composition. The changed server methods select and verify kept Project worktrees. Tool delivery, grants and preview rendering use the existing owners.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the source delta against the documented tool, integration or MCP App composition. The changed server methods select and verify kept Project worktrees. Tool delivery, grants and preview rendering use the existing owners.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the cited source diff against this page’s recorded scope. The EventStore delta is an additive index and revised ownership query for kept worktrees. The page’s existing claims and evidence limits still apply.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the cited source diff against this page’s recorded scope. The EventStore delta is an additive index and revised ownership query for kept worktrees. The page’s existing claims and evidence limits still apply.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the captured operator passkey state and its documentation against the runtime route delta. The changed block mounts Project worktree reads only. The image remains historical Chromium fixture evidence from its recorded capture revision.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the captured operator passkey state and its documentation against the runtime route delta. The changed block mounts Project worktree reads only. The image remains historical Chromium fixture evidence from its recorded capture revision.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the captured operator passkey state and its documentation against the runtime route delta. The changed block mounts Project worktree reads only. The image remains historical Chromium fixture evidence from its recorded capture revision.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the captured operator passkey state and its documentation against the runtime route delta. The changed block mounts Project worktree reads only. The image remains historical Chromium fixture evidence from its recorded capture revision.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

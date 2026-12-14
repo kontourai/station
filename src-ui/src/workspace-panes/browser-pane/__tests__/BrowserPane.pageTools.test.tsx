@@ -689,7 +689,24 @@ describe('the toolbar', () => {
     expect(pane?.hasAttribute('data-narrow')).toBe(false);
   });
 
-  test('Close session lives in the ⋯ menu, last and on its own, and closes the session', async () => {
+  test('Close view returns to the picker with the shared session still available', async () => {
+    const fake = renderPane({
+      [SUMMARY]: ok(sessionView()),
+      'GET /api/browser/sessions?projectSlug=alpha': ok([sessionView()]),
+    });
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Close view');
+    await screen.findByRole('heading', { name: 'Open a page' });
+    expect(screen.queryByTestId('live-canvas')).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Open https://shop.example.com/cart',
+      }),
+    );
+    await screen.findByTestId('live-canvas');
+    expect(fake.calls.some((call) => call.method === 'DELETE')).toBe(false);
+  });
+  test('End for everyone lives in the ⋯ menu, last and on its own, and closes the session', async () => {
     controlHolder.state = control();
     let closed = false;
     const fake = renderPane({
@@ -708,7 +725,9 @@ describe('the toolbar', () => {
     });
     await screen.findByTestId('live-canvas');
     // Not a toolbar button.
-    expect(screen.queryByRole('button', { name: 'Close session' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'End for everyone' }),
+    ).toBeNull();
     fireEvent.click(
       await screen.findByRole('button', { name: /^More browser actions/ }),
     );
@@ -738,7 +757,8 @@ describe('the toolbar', () => {
       'Stop loading',
       'Sessions',
       'Browser settings…',
-      'Close session',
+      'Close view',
+      'End for everyone',
     ]);
     const close = items.at(-1)!;
     const closeGroup = close.closest('[role="group"]')!;
@@ -747,6 +767,8 @@ describe('the toolbar', () => {
       close,
     ]);
     fireEvent.click(close);
+    expect(closed).toBe(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await waitFor(() =>
       expect(
         fake.calls.some(
