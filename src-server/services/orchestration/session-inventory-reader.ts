@@ -1,17 +1,22 @@
 import { Worker } from 'node:worker_threads';
 import type { InventorySnapshot } from './session-inventory.js';
+import type { ProjectionSnapshot } from './session-projection-reader.js';
 
+type Request = 'read' | readonly string[];
+type Response = InventorySnapshot | ProjectionSnapshot;
 type Pending = {
-  resolve: (result: InventorySnapshot) => void;
+  resolve: (result: Response) => void;
   reject: (error: unknown) => void;
-  timeout: NodeJS.Timeout;
 };
+type Job = { request: Request; consumers: Set<Pending> };
 
-// One physical scan at a time. Concurrent callers can share the raw snapshot
-// because each checks its revision and applies its own authority after receipt.
+// One physical read at a time. Only identical requests share a transaction.
+// Each caller validates the result and reapplies live authority before use.
 export class SessionInventoryReader {
   private worker?: Worker;
-  private pending = new Set<Pending>();
+  private readonly jobs = new Map<string, Job>();
+  private active?: Job;
+  private pending = 0;
   private closed = false;
   private retiring?: Promise<number>;
   private readonly path: string;
@@ -20,11 +25,28 @@ export class SessionInventoryReader {
     this.path = path;
   }
 
-  private retire(worker: Worker, error: Error) {
+  private retire(worker: Worker, error: unknown) {
     if (this.worker !== worker) return;
     this.worker = undefined;
+    this.active = undefined;
     this.retiring = worker.terminate();
-    for (const request of this.pending) request.reject(error);
+    for (const job of this.jobs.values())
+      for (const request of job.consumers) request.reject(error);
+  }
+
+  private pump(worker: Worker) {
+    if (this.active || this.worker !== worker) return;
+    this.active = this.jobs.values().next().value;
+    if (!this.active) {
+      worker.unref();
+      return;
+    }
+    worker.ref();
+    try {
+      worker.postMessage(this.active.request);
+    } catch (error) {
+      this.retire(worker, error);
+    }
   }
 
   private start() {
@@ -42,37 +64,64 @@ export class SessionInventoryReader {
       },
     );
     this.worker = worker;
-    worker.on('message', (snapshot: InventorySnapshot) => {
-      if (this.worker !== worker) return;
-      worker.unref();
-      for (const request of this.pending) request.resolve(snapshot);
+    worker.on('message', (snapshot: Response) => {
+      if (this.worker !== worker || !this.active) return;
+      const job = this.active;
+      this.active = undefined;
+      for (const request of job.consumers) request.resolve(snapshot);
+      this.pump(worker);
     });
     worker.once('error', (error) => this.retire(worker, error));
-    worker.once('exit', () => {
-      if (this.worker !== worker) return;
-      this.worker = undefined;
-      for (const request of this.pending)
-        request.reject(new Error('Session inventory worker exited'));
-    });
+    worker.once('exit', () =>
+      this.retire(worker, new Error('Session inventory worker exited')),
+    );
     return worker;
   }
 
   async read(signal?: AbortSignal): Promise<InventorySnapshot> {
+    const result = await this.enqueue('read', signal);
+    if (!('rows' in result))
+      throw new Error('Invalid session inventory response');
+    return result;
+  }
+
+  async project(
+    ids: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<ProjectionSnapshot> {
+    const result = await this.enqueue([...ids], signal);
+    if (!('threads' in result))
+      throw new Error('Invalid session projection response');
+    return result;
+  }
+
+  private async enqueue(
+    input: Request,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     if (this.retiring) await this.retiring;
     signal?.throwIfAborted();
     if (this.closed) throw new Error('Session inventory reader closed');
-    if (this.pending.size >= 64)
+    if (this.pending >= 64)
       throw new Error('Too many pending session inventory reads');
     const worker = this.worker ?? this.start();
+    const key = JSON.stringify(input);
+    const job = this.jobs.get(key) ?? {
+      request: input,
+      consumers: new Set<Pending>(),
+    };
+    this.jobs.set(key, job);
     return new Promise((resolve, reject) => {
       const cleanup = () => {
-        clearTimeout(request.timeout);
+        clearTimeout(timeout);
         signal?.removeEventListener('abort', cancel);
-        this.pending.delete(request);
+        job.consumers.delete(request);
+        this.pending--;
+        if (!job.consumers.size) this.jobs.delete(key);
       };
       const cancel = () => {
         request.reject(signal?.reason);
-        if (!this.pending.size)
+        if (!this.pending)
           this.retire(worker, new Error('Session inventory cancelled'));
       };
       const request: Pending = {
@@ -84,17 +133,17 @@ export class SessionInventoryReader {
           cleanup();
           reject(error);
         },
-        timeout: setTimeout(
-          () => this.retire(worker, new Error('Session inventory timed out')),
-          10_000,
-        ),
       };
-      this.pending.add(request);
+      const timeout = setTimeout(() => {
+        const error = new Error('Session inventory timed out');
+        if (this.active === job || this.active?.consumers.size === 0)
+          this.retire(worker, error);
+        else request.reject(error);
+      }, 10_000);
+      this.pending++;
+      job.consumers.add(request);
       signal?.addEventListener('abort', cancel, { once: true });
-      if (this.pending.size === 1) {
-        worker.ref();
-        worker.postMessage('read');
-      }
+      this.pump(worker);
     });
   }
 

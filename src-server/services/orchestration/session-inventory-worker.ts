@@ -11,11 +11,16 @@ import {
   SESSION_INVENTORY_SQL,
 } from './session-inventory.js';
 
+import {
+  type ProjectionSnapshot,
+  WorkerProjectionReader,
+} from './session-projection-reader.js';
+
 const path: string = workerData.databasePath;
 const port = parentPort;
 if (!port) throw new Error('Session inventory requires a worker port');
 
-port.on('message', () => {
+port.on('message', (input: 'read' | readonly string[]) => {
   // Release the read snapshot before IPC. An idle worker must never keep
   // SQLite files open across restore, shutdown or a WAL checkpoint.
   const db = watchForSqliteCorruption(
@@ -25,11 +30,16 @@ port.on('message', () => {
         recordCorruptionObserved(corruptionMarkerFromError(path, error)),
     },
   );
-  let snapshot: InventorySnapshot;
+  let snapshot: InventorySnapshot | ProjectionSnapshot;
   try {
     db.exec('BEGIN');
-    const revision = inventoryRevision(db);
-    snapshot = { revision, rows: db.prepare(SESSION_INVENTORY_SQL).all() };
+    snapshot =
+      input === 'read'
+        ? {
+            revision: inventoryRevision(db),
+            rows: db.prepare(SESSION_INVENTORY_SQL).all(),
+          }
+        : new WorkerProjectionReader(db).read(input);
   } finally {
     db.close();
   }

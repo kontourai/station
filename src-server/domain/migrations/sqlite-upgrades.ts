@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
-import type { SqliteDatabase } from '../../services/orchestration/sqlite-database.js';
+import type { DatabaseSync, StatementSync } from 'node:sqlite';
 
 type UpgradeConnection = Pick<DatabaseSync, 'exec' | 'isTransaction'> & {
-  prepare(
-    sql: string,
-  ): ReturnType<SqliteDatabase['prepare']> & { readonly sourceSQL: string };
+  prepare(sql: string): Pick<StatementSync, 'all' | 'sourceSQL'> & {
+    run(...args: (string | number)[]): unknown;
+  };
 };
 
 export interface SqliteUpgrade {
@@ -53,6 +52,7 @@ export function upgradeSqlite(
   db: UpgradeConnection,
   upgrades: readonly SqliteUpgrade[],
   bootstrap: () => void,
+  validate?: () => void,
 ): void {
   const plan = compile(upgrades);
   if (db.isTransaction)
@@ -103,6 +103,7 @@ export function upgradeSqlite(
         );
       }
     }
+    validate?.();
     db.exec('COMMIT');
   } catch (error) {
     if (db.isTransaction) db.exec('ROLLBACK');

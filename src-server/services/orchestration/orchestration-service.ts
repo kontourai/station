@@ -526,6 +526,10 @@ import {
 } from './dispatch-cwd-admission.js';
 import { withEngineStartPreparation } from './engine-start-preparation.js';
 import type { EventBus } from './event-bus.js';
+import type { ProjectionSnapshot } from './session-projection-reader.js';
+
+type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
+
 import {
   type ApprovalContentBinding,
   approvalContentBinding,
@@ -6332,7 +6336,7 @@ export class OrchestrationService {
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return await this.withListedSessions((sessions) => {
+      return await this.withListedSessions((sessions, projection) => {
         // Keep worker wait time out of the synchronous fold measurement.
         const buildStartedAt = performance.now();
         try {
@@ -6341,9 +6345,10 @@ export class OrchestrationService {
             options,
             sample,
             sessions,
+            projection,
           );
         } finally {
-          buildMs = performance.now() - buildStartedAt;
+          buildMs += performance.now() - buildStartedAt;
         }
       }, options.signal);
     } finally {
@@ -6381,7 +6386,8 @@ export class OrchestrationService {
       threadsConsidered: number;
     },
     persistedSessions: ProviderSession[],
-  ): OrchestrationSessionSummary[] {
+    projection?: ProjectionSnapshot,
+  ): OrchestrationSessionSummary[] | PendingProjection {
     this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -6424,20 +6430,20 @@ export class OrchestrationService {
     // Activity view's mount and stalled proportionally to the thread count
     // before this change.
     const eventStore = this.options.eventStore;
+    const batch = eventStore?.listingProjections(
+      readableThreadIds,
+      projection,
+      options.signal,
+    );
+    if (batch?.waitForProjection) return batch;
     this.hydrateHistoricalChildWork(readableThreadIds);
     const ownedWorkByThread =
       eventStore?.ownedSessionActivities(readableThreadIds);
+    sample.projection = batch?.projection;
+    sample.count = batch?.count;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(
-        readableThreadIds,
-        (outcome) => {
-          sample.projection = outcome;
-        },
-      ) ?? new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds, (outcome) => {
-        sample.count = outcome;
-      }) ?? new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     const openRequestIdsByThread =
       eventStore?.listOpenRequestIdsByThreads(readableThreadIds);
     // #1536 B4: batched beside the two reads above, never per row — a
@@ -6566,15 +6572,16 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    return this.withListedSessions((sessions) =>
-      this.buildAgentRuns(authority, sessions),
+    return this.withListedSessions((sessions, projection) =>
+      this.buildAgentRuns(authority, sessions, projection),
     );
   }
 
   private buildAgentRuns(
     authority: SessionReadScope,
     persistedSessions: ProviderSession[],
-  ): AgentRunSummary[] {
+    projection?: ProjectionSnapshot,
+  ): AgentRunSummary[] | PendingProjection {
     this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
@@ -6590,16 +6597,12 @@ export class OrchestrationService {
     const readableThreadIds = [...threadIds].filter((threadId) =>
       this.sessionAuthz.canReadSession(threadId, authority),
     );
-    // archive#4466: batched the same way `listSessionReadModel` is — one
-    // `listSessionProjectionEventsForThreads`/`countEventsByThreads` pair for
-    // the whole readable set instead of a per-thread pair inside this `.map`.
     const eventStore = this.options.eventStore;
+    const batch = eventStore?.listingProjections(readableThreadIds, projection);
+    if (batch?.waitForProjection) return batch;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(readableThreadIds) ??
-      new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds) ??
-      new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: same complete state-bearing projection as the
@@ -21555,19 +21558,37 @@ export class OrchestrationService {
     return metadata ? stripReservedOrchestrationMetadata(metadata) : undefined;
   }
 
-  private async withListedSessions<T>(
-    build: (sessions: ProviderSession[]) => T,
+  private async withListedSessions<T extends unknown[]>(
+    build: (
+      sessions: ProviderSession[],
+      projection?: ProjectionSnapshot,
+    ) => T | PendingProjection,
     signal?: AbortSignal,
   ): Promise<T> {
     const store = this.options.eventStore;
-    if (!store) return build([]);
-    // Deleting an alias can change other rows via a commit observer. Read the
-    // resulting inventory again before composing any response.
-    const result = await store.withSessionInventory((sessions) => {
-      const current = this.evictCollidingAttachedAliases(sessions);
-      return current ? { value: build(current) } : undefined;
-    }, signal);
-    return result ? result.value : store.withSessionInventory(build, signal);
+    if (!store) {
+      const result = build([]);
+      if (Array.isArray(result)) return result;
+      throw new Error('Cannot read projections without an event store');
+    }
+    const deadline = performance.now() + 10_000;
+    const listing = {};
+    let projection: ProjectionSnapshot | undefined;
+    do {
+      // Recheck aliases and authorization after every asynchronous boundary.
+      // Never use the previous thread selection to construct the response.
+      const result = await store.withSessionInventory(
+        (sessions) => {
+          const current = this.evictCollidingAttachedAliases(sessions);
+          return current ? build(current, projection) : undefined;
+        },
+        signal,
+        listing,
+      );
+      if (Array.isArray(result)) return result;
+      if (result) projection = await result.waitForProjection;
+    } while (performance.now() < deadline);
+    throw new Error('Session projections changed throughout the read');
   }
 
   private evictCollidingAttachedAliases(

@@ -163,12 +163,23 @@ second connection. Each caller checks the revision on the writer before
 using a result. A stale result triggers another read. The service still
 applies its own live permissions and filters.
 
-Up to 64 consumers can share a scan. Aborting one request leaves the others
-active. The last cancellation, a ten-second scan timeout or closing the
-store stops the worker. A failed read propagates to the caller. The next
-read can start a new worker. These guarantees cover the inventory scan.
-Event projections, other synchronous reads and writes still run on the
-serving thread.
+The service selects readable threads before sending projection work to
+the worker. The [shared projection reader](../../../src-server/services/orchestration/session-projection-reader.ts)
+folds the requested facts and counts events in one read transaction.
+After each asynchronous read, the service checks Session visibility and
+permissions again. The owning connection checks the latest event sequence
+for each selected thread. Only changed threads need another projection.
+The request can reuse raw inventory rows while their revision still matches.
+
+The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
+admits 64 consumers and combines identical requests. Aborting one request
+leaves the others active. The last cancellation, a ten-second active read
+timeout or closing the store stops the worker. A failed read propagates to
+the caller. The next read can start a new worker.
+
+In-memory databases and operations inside an existing transaction use
+the owning connection. Indexed freshness checks, attachment hydration,
+lineage and other summary reads, and writes still run on the serving thread.
 
 ### Upgrading the orchestration database
 
@@ -189,6 +200,8 @@ schema. Pending changes and their records commit together. A failure rolls
 them back so reopening retries the same steps. A gap, changed digest or
 unknown newer version stops startup. Use a compatible Station build or
 restore a verified backup. Deleting history can replay data changes.
+Both open paths check the inventory revision row and trigger definitions
+before commit. A missing or changed trigger also stops startup.
 
 The registry runs before the remaining legacy column checks and resumable
 projection backfills. Depend only on the base schema and earlier registry

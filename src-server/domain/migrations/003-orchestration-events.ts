@@ -1543,10 +1543,40 @@ export function runOrchestrationEventMigration(projectHomeDir: string): void {
 export function upgradeOrchestrationSchema(
   db: Parameters<typeof upgradeSqlite>[0],
 ): void {
-  upgradeSqlite(db, ORCHESTRATION_UPGRADES, () => {
-    db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
-    db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
-  });
+  upgradeSqlite(
+    db,
+    ORCHESTRATION_UPGRADES,
+    () => {
+      db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
+      db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
+    },
+    () => {
+      // A ledger records what ran, not whether a subsequent repair or table
+      // rebuild silently removed the triggers used to authorize snapshots.
+      const triggers = new Set(
+        db
+          .prepare(
+            "SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name='provider_session_state'",
+          )
+          .all()
+          .map((row) => row.sql),
+      );
+      for (const sql of ORCHESTRATION_UPGRADES[1].statements) {
+        if (
+          sql.startsWith('CREATE TRIGGER') &&
+          !triggers.has(sql.replaceAll('\r\n', '\n').trim())
+        )
+          throw new Error('Invalid session inventory revision triggers');
+      }
+      const rows = db
+        .prepare(
+          'SELECT 1 FROM station_session_inventory WHERE singleton=1 AND length(generation)=32 AND revision >= 0',
+        )
+        .all();
+      if (rows.length !== 1)
+        throw new Error('Invalid session inventory revision');
+    },
+  );
 }
 
 /** Keep dispatch completion ownership distinct from provider terminal evidence. */

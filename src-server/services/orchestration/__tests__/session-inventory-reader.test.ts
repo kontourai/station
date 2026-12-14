@@ -90,6 +90,85 @@ describe('session inventory worker', () => {
     }
   });
 
+  test('rechecks a listing after a concurrent append, rereads only the changed thread and preserves the other result', async () => {
+    const store = new EventStore(pathForTest());
+    const ids = ['busy', 'quiet'];
+    const append = (threadId: string, turnId: string) =>
+      store.appendEvent({
+        eventId: threadId + turnId,
+        provider: 'codex',
+        threadId,
+        turnId,
+        createdAt: session.createdAt,
+        method: 'turn.started',
+        prompt: 'hello',
+      });
+    const project = vi.spyOn(SessionInventoryReader.prototype, 'project');
+    try {
+      for (const id of ids) append(id, 'first');
+      const cold = store.listingProjections(ids);
+      expect(cold.waitForProjection).toBeDefined();
+      const prior = await cold.waitForProjection;
+      append('busy', 'second');
+      const updated = store.listingProjections(ids, prior);
+      expect(updated.waitForProjection).toBeDefined();
+      const next = store.listingProjections(
+        ids,
+        await updated.waitForProjection,
+      );
+      expect(next.counts).toEqual(
+        new Map([
+          ['busy', 2],
+          ['quiet', 1],
+        ]),
+      );
+      expect(next.events?.get('busy')?.at(-1)?.turnId).toBe('second');
+      expect(project.mock.calls.map(([ids]) => ids)).toEqual([ids, ['busy']]);
+      expect(store.listingProjections(ids).projection).toEqual({
+        refreshed: 0,
+        reused: 2,
+      });
+    } finally {
+      project.mockRestore();
+      store.close();
+    }
+  });
+
+  test('reuses raw rows only during one listing and invalidates them for a peer visibility change', async () => {
+    const path = pathForTest();
+    const store = new EventStore(path);
+    const peer = new DatabaseSync(path);
+    const read = vi.spyOn(SessionInventoryReader.prototype, 'read');
+    try {
+      store.upsertSession(session);
+      const request = {};
+      const load = () =>
+        store.withSessionInventory(
+          (sessions) => sessions[0]?.ephemeral,
+          undefined,
+          request,
+        );
+      await load();
+      await load();
+      expect(read).toHaveBeenCalledTimes(1);
+      peer.exec(
+        "UPDATE provider_session_state SET ephemeral=1 WHERE thread_id='thread'",
+      );
+      expect(await load()).toBe(true);
+      expect(read).toHaveBeenCalledTimes(2);
+      await store.withSessionInventory(
+        (sessions) => sessions.length,
+        undefined,
+        {},
+      );
+      expect(read).toHaveBeenCalledTimes(3);
+    } finally {
+      read.mockRestore();
+      peer.close();
+      store.close();
+    }
+  });
+
   test('shares a scan across concurrent consumers, isolates their cancellation and bounds the queue', async () => {
     const path = pathForTest();
     const store = new EventStore(path);

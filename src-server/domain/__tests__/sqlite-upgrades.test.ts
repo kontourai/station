@@ -151,6 +151,33 @@ describe('SQLite upgrades', () => {
     }
   });
 
+  test.each([
+    'DROP TRIGGER station_inventory_update',
+    'DROP TRIGGER station_inventory_delete; CREATE TRIGGER station_inventory_delete AFTER DELETE ON provider_session_state BEGIN SELECT 1; END',
+    'DELETE FROM station_session_inventory',
+  ])('refuses a damaged inventory clock on reopen (%s)', (damage) => {
+    const home = temp('upgrade-damage-');
+    runOrchestrationEventMigration(home);
+    const path = join(home, 'data', 'orchestration.sqlite');
+    const db = new DatabaseSync(path);
+    try {
+      db.exec(damage);
+      expect(() => runOrchestrationEventMigration(home)).toThrow(
+        'Invalid session inventory',
+      );
+      expect(() => new EventStore(path)).toThrow('Invalid session inventory');
+      expect(
+        db
+          .prepare(
+            'SELECT version FROM station_schema_upgrades ORDER BY version',
+          )
+          .all(),
+      ).toEqual([{ version: 1 }, { version: 2 }]);
+    } finally {
+      db.close();
+    }
+  });
+
   test.each(['runtime', 'startup'])(
     'upgrades an existing home through %s first, preserves rows and refuses incompatible history at both openers',
     (opener) => {
