@@ -9,6 +9,7 @@ import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { guestHttps } from './helpers/guest-https';
 import {
   allocateLiveStation,
   prepareLiveStationBuild,
@@ -23,6 +24,7 @@ test.describe
   .serial('invited-admin People and access journey (#488)', () => {
     test.setTimeout(240_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
+    let https: Awaited<ReturnType<typeof guestHttps>>;
     let operatorCredential = '';
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
@@ -33,14 +35,15 @@ test.describe
         'guest-admin-proof',
       );
       await prepareLiveStationBuild(live, localLabEnvironment());
+      https = await guestHttps(live);
       await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
           STATION_LOCAL_ACCOUNTS: '1',
           STATION_PROJECT_SHARING: '1',
-          STATION_AUTHENTICATION_ORIGIN: live.ui,
-          ALLOWED_ORIGINS: live.ui,
+          STATION_AUTHENTICATION_ORIGIN: https.origin,
+          ALLOWED_ORIGINS: [live.ui, https.origin].join(','),
           STATION_LOG_LEVEL: 'error',
           OTEL_SDK_DISABLED: 'true',
           AWS_EC2_METADATA_DISABLED: 'true',
@@ -57,6 +60,8 @@ test.describe
         if (live) await stopStation(live);
       } catch (error) {
         stopError = error;
+      } finally {
+        await https?.close();
       }
       if (
         live?.home &&
@@ -126,7 +131,10 @@ test.describe
       if (invitation.kind !== 'invited')
         throw new Error('Admin invitation was not created');
 
-      const guestContext = await browser.newContext({ colorScheme: 'dark' });
+      const guestContext = await browser.newContext({
+        ...https.context,
+        colorScheme: 'dark',
+      });
       const guest = await guestContext.newPage();
       const guestAuthorization: string[] = [];
       guest.on('request', (request) => {
@@ -135,7 +143,7 @@ test.describe
       });
       try {
         await guest.goto(
-          `${live.ui}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
+          `${https.origin}/account/join#invitation=${encodeURIComponent(invitation.token)}`,
         );
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('guest.admin');

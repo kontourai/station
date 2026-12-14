@@ -27,9 +27,16 @@ The test saves each theme through Appearance and reopens Devices at 390 and
 Select **Read-only** and choose **Cancel**. Focus must return to **Change
 access** and reopening must show the saved participation grant.
 At both widths, keep **Copy link** and **Invite** together on the right.
-For a loopback address, show **This computer only** and the settings action
-before copying or creating a link. Check that the final action in each
-row aligns with the right inset and keeps a 44-pixel touch target on phones.
+Both links must use the configured guest HTTPS origin even when the operator
+uses loopback. The [test ingress](../../tests/helpers/guest-https.ts) supplies
+a private test certificate and forwards only to the isolated UI. This tests
+the browser flow without establishing public DNS or certificate trust.
+
+With a loopback or wildcard sign-in address, verify **This computer only**
+and **Sign-in address** replace link creation and copying. The raw address
+must stay hidden. In the [browser fixture](../../src-ui/src/__tests__/project-settings.browser.test.tsx),
+switch to an HTTPS LAN address and verify the invitation uses it. Check the
+right inset and 44-pixel touch target in both states.
 The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.
 

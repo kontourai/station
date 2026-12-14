@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
+import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -44,40 +44,6 @@ export function invitationLink(
   return invite.href;
 }
 
-function InvitationAddress({
-  invitationOrigin,
-  addressAction,
-}: {
-  invitationOrigin?: string;
-  addressAction?: ReactNode;
-}) {
-  return (
-    <div className="invite-flow__address">
-      {invitationOrigin ? (
-        <>
-          <span>Recipients sign in at</span>
-          <code>{invitationOrigin}</code>
-          {isLoopbackOrigin(invitationOrigin) ? (
-            (addressAction ?? (
-              <p>
-                This address only works on this computer. Change it for remote
-                guests.
-              </p>
-            ))
-          ) : (
-            <p>
-              Guests must be able to reach this address. Creating a link does
-              not make this Station public.
-            </p>
-          )}
-        </>
-      ) : (
-        <p>Configure account sign-in on this Station before creating a link.</p>
-      )}
-    </div>
-  );
-}
-
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
@@ -106,16 +72,25 @@ export function InviteFlow({
   );
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
-  const unavailable = busy || readOnly || !invitationOrigin;
+  if (!isSharingOrigin(invitationOrigin))
+    return (
+      addressAction ?? (
+        <p role="status">
+          Ask the Station operator to set an HTTPS sign-in address.
+        </p>
+      )
+    );
+  const unavailable = busy || readOnly;
   const assignable = canGrant(role);
   const canInvite = !unavailable && assignable;
 
   const linkSettings = (
     <>
-      <InvitationAddress
-        invitationOrigin={invitationOrigin}
-        addressAction={addressAction}
-      />
+      <div className="invite-flow__address">
+        <span>Recipients sign in at</span>
+        <code>{invitationOrigin}</code>
+        <p>Check that guests can reach this address.</p>
+      </div>
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
@@ -204,14 +179,7 @@ export function InviteFlow({
           </p>
         )}
         {fromTask ? (
-          <details
-            className="invite-flow__settings"
-            open={
-              !invitationOrigin ||
-              isLoopbackOrigin(invitationOrigin) ||
-              undefined
-            }
-          >
+          <details className="invite-flow__settings">
             <summary>
               <LockGlyph />
               {restrictEmail ? 'Email required' : 'Link settings'}
@@ -261,7 +229,6 @@ export function InvitationLinkReveal({
         <strong>{roleName}</strong> · Single-use
         {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}
       </p>
-      {isLoopbackOrigin(link) && <strong>This computer only</strong>}
       <p>
         {onAnother
           ? 'Copy this private link before starting another invitation.'

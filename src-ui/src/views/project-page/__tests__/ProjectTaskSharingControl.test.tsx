@@ -22,6 +22,9 @@ vi.mock('@kontourai/station-sdk/project-access', async (actual) => ({
   useProjectSharingEnablement: enablement,
 }));
 vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
 const authority = {
   apiBase: 'http://station.test',
@@ -313,6 +316,47 @@ describe('ProjectTaskSharingControl', () => {
         await screen.findByRole('button', { name: 'Invite' }),
       ).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+      expect(copy).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    'https://localhost.',
+    'https://[::1]',
+    'https://127.2.3.4',
+    'https://0.0.0.0',
+  ])(
+    'replaces both sharing actions for %s without affecting withdrawal',
+    async (invitationOrigin) => {
+      getPublication.mockResolvedValue({
+        kind: 'shared',
+        publication: {
+          project,
+          task: { ...task, title: 'Task' },
+          shareId: '11111111-1111-4111-8111-111111111111',
+        },
+      });
+      access.mockReturnValue({
+        query: { isSuccess: true, data: { scope: project, invitationOrigin } },
+      });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Shared' }));
+      await screen.findByRole('button', { name: 'Sign-in address' });
+      expect(
+        screen.queryByRole('button', { name: /Copy link|^Invite$/ }),
+      ).toBeNull();
+      expect(screen.queryByText(invitationOrigin)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Revoke sharing' }),
+      ).toBeTruthy();
       expect(copy).not.toHaveBeenCalled();
     },
   );

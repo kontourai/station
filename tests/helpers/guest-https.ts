@@ -1,0 +1,85 @@
+import { once } from 'node:events';
+import { readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { connect, type Socket } from 'node:net';
+import { join } from 'node:path';
+import { createServer as tlsServer } from 'node:tls';
+import { execFileSyncBounded } from '../../scripts/lib/bounded-capture.mjs';
+
+// Give the two guest journeys a real HTTPS origin without publishing a listener
+// on the LAN or depending on external DNS. Only this fixture's UI is reachable.
+// CONNECT terminates here. All HTTP, streaming and upgrade traffic then goes
+// through the normal Station UI ingress, with its original Host and Origin.
+export async function guestHttps(live: { home: string; uiPort: number }) {
+  const host = 'station.test';
+  const key = join(live.home, 'guest-test-key.pem');
+  const cert = join(live.home, 'guest-test-cert.pem');
+  const ingress = (() => {
+    try {
+      execFileSyncBounded(
+        'openssl',
+        [
+          'req',
+          '-x509',
+          '-newkey',
+          'rsa:2048',
+          '-nodes',
+          '-keyout',
+          key,
+          '-out',
+          cert,
+          '-subj',
+          `/CN=${host}`,
+          '-days',
+          '1',
+        ],
+        { windowsHide: true, stdio: 'pipe' },
+      );
+      return tlsServer(
+        { key: readFileSync(key), cert: readFileSync(cert) },
+        (client) => {
+          const ui = connect(live.uiPort, '127.0.0.1');
+          client.on('error', () => ui.destroy());
+          ui.on('error', () => client.destroy());
+          client.on('close', () => ui.destroy());
+          ui.on('close', () => client.destroy());
+          client.pipe(ui).pipe(client);
+        },
+      );
+    } finally {
+      rmSync(key, { force: true });
+      rmSync(cert, { force: true });
+    }
+  })();
+  const sockets = new Set<Socket>();
+  const proxy = createServer((_, res) => res.writeHead(403).end());
+  proxy.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  proxy.on('connect', (req, socket, head) => {
+    if (req.url !== `${host}:443`) return socket.destroy();
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+    if (head.length) socket.unshift(head);
+    ingress.emit('connection', socket);
+  });
+  proxy.listen(0, '127.0.0.1');
+  await once(proxy, 'listening');
+  const address = proxy.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Missing guest proxy port');
+  return {
+    origin: `https://${host}`,
+    port: address.port,
+    context: {
+      proxy: { server: `http://127.0.0.1:${address.port}` },
+      ignoreHTTPSErrors: true,
+    },
+    async close() {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((resolve, reject) =>
+        proxy.close((error) => (error ? reject(error) : resolve())),
+      );
+    },
+  };
+}

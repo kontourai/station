@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestProjectAccessView } from '../GuestProjectAccessView';
+import { GuestReviewLink } from '../GuestReviewLink';
 
 const apiBase = 'https://station.example.test';
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
@@ -183,6 +184,35 @@ vi.mock('../../../hooks/useUnsavedGuard', () => ({
 }));
 
 afterEach(() => vi.unstubAllGlobals());
+
+test('a local guest can manage access without exposing a link or operator controls', async () => {
+  const stub: Stub = {
+    posts: [],
+    access: () => envelope(adminView({ invitationOrigin: 'https://[::1]' })),
+    observe: () => observation(['orchestration:read', 'orchestration:operate']),
+    mutate: () => {
+      throw new Error('Unexpected write');
+    },
+  };
+  stubFetch(stub);
+  mount();
+  await screen.findByText(/Ask the Station operator to set an HTTPS/);
+  expect(screen.getByText('Project members')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', {
+      name: /Sign-in address|Create link|Copy link/,
+    }),
+  ).toBeNull();
+  expect(stub.posts).toEqual([]);
+});
+
+test('no thread link is offered from a loopback browser', () => {
+  expect(window.location.hostname).toBe('localhost');
+  render(<GuestReviewLink number={1} getLink={vi.fn()} />);
+  expect(
+    screen.queryByRole('button', { name: 'Copy link to thread 1' }),
+  ).toBeNull();
+});
 
 test('an approved admin creates a manual invitation link stamped with the captured actor', async () => {
   const stub: Stub = {

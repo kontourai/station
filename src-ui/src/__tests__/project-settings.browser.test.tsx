@@ -574,6 +574,10 @@ test('invitation setup and its created link remain usable at both widths and the
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+    window.addEventListener('guest-origin-ready',()=>{
+      view.invitationOrigin='https://192.168.1.20:8443';
+      void client.invalidateQueries();
+    });
     createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
   `;
   const authorityFixture: Plugin = {
@@ -620,6 +624,54 @@ test('invitation setup and its created link remain usable at both widths and the
       expect(new Set(rows).size).toBe(width === 390 ? 3 : 1);
     };
     try {
+      const setup = page.getByRole('button', { name: 'Sign-in address' });
+      await setup.waitFor();
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await setup.focus();
+          expect(await page.getByText('This computer only').isVisible()).toBe(
+            true,
+          );
+          expect(await page.getByText(/127\.0\.0\.1/).count()).toBe(0);
+          expect(await create.count()).toBe(0);
+          expect(
+            await page.getByRole('button', { name: 'Copy link' }).count(),
+          ).toBe(0);
+          const stats = await setup.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            const parent = button.parentElement!;
+            return {
+              height: box.height,
+              gap:
+                parent.getBoundingClientRect().right -
+                box.right -
+                Number.parseFloat(getComputedStyle(parent).paddingRight),
+              hit: button.contains(
+                document.elementFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                ),
+              ),
+            };
+          });
+          expect(stats.hit).toBe(true);
+          expect(stats.height).toBeGreaterThanOrEqual(44);
+          expect(Math.abs(stats.gap)).toBeLessThanOrEqual(1);
+          await page.screenshot({
+            path: `${out}/setup-${width}-${theme}.png`,
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('guest-origin-ready')),
+      );
       await create.waitFor();
       expect(await page.getByText('No invitations yet.').isVisible()).toBe(
         true,
@@ -681,9 +733,7 @@ test('invitation setup and its created link remain usable at both widths and the
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await checkSteps(width);
-        expect(await page.getByText('This computer only').isVisible()).toBe(
-          true,
-        );
+        expect(await page.getByText('This computer only').count()).toBe(0);
         expect(
           (await page
             .getByRole('button', { name: 'Invite another' })
@@ -740,7 +790,7 @@ test('invitation setup and its created link remain usable at both widths and the
       .click();
     expect(
       await page.getByRole('textbox', { name: 'Invitation link' }).inputValue(),
-    ).toMatch(/account\/join#invitation=/);
+    ).toMatch(/^https:\/\/192\.168\.1\.20:8443\/account\/join#invitation=/);
     await page.getByRole('button', { name: 'Invite another' }).press('Enter');
     expect(
       await page

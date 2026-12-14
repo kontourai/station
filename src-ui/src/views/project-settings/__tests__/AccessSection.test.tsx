@@ -620,6 +620,10 @@ test('local invitations link to the sign-in address without reading or changing 
   });
   mount(share);
   await screen.findByText('This computer only');
+  expect(screen.queryByText(/localhost/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect(paths.some((path) => path.endsWith('/shared-work'))).toBe(false);
   const action = await screen.findByRole('button', {
     name: 'Sign-in address',
   });

@@ -124,14 +124,14 @@ force, so turning the preview off never signs invited people out.
 - **Sign-in address.** You choose the public origin from addresses this Station
   knows serves the UI: its UI listener, Tailscale Serve mappings to that
   listener, and allowed origins witnessed at the UI proxy. The API listener is
-  not offered. An address is selectable only when it is HTTPS (or HTTP
-  loopback) and the API's one browser-origin policy admits it: a configured
+  not offered. The sharing picker requires HTTPS and excludes loopback and
+  wildcard listener addresses. The API must admit the browser origin, either a configured
   origin, or this Station's own Tailscale Serve origin (its MagicDNS name,
   every handler proxying to Station, Funnel off), which needs no
   `ALLOWED_ORIGINS` entry. For any other proxy address, add it to
   `ALLOWED_ORIGINS` and open Settings through that UI ingress. This is
   configuration and ingress evidence, not proof another device can reach it.
-  The localhost choice works only on this computer.
+  An existing local-only configuration can still be turned off or changed.
 - **Applying.** Confirmation stages the change in
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
@@ -775,10 +775,16 @@ Choose **Sharing setup** to open the same **Accounts and sign-in** section.
 Opening either shortcut leaves settings unchanged. **Show setup** enables the
 setup preview. Applying the change requires separate operator confirmation.
 
-The invitation form shows the configured sign-in address. Loopback addresses
-are marked as usable only on the same computer; choose an address the recipient
-can reach before sending a link elsewhere. An address or a generated link is
-not proof of network reachability, TLS setup or public hosting.
+The invitation form uses the configured HTTPS address. LAN and VPN addresses
+work when the recipient can reach them and trusts the certificate. With only
+a loopback or wildcard address, Station replaces link creation and member
+copying with address setup. Guest admins see a request to contact the operator.
+Members can still manage existing access where their role allows it. Discussion
+links are available only in a browser using a shareable HTTPS address.
+
+The [address check](../../src-ui/src/lib/accountSharingOrigin.ts) uses the same
+host rules as device pairing. It does not probe the network, publish Station or
+change the server API for local development.
 
 Choose the Project role and create the invitation. **Share this invitation**
 shows its actual expiry and **Copy link**, with the link available behind

@@ -23,6 +23,7 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { AccessPanelView } from './AccessPanelView';
 import {
   ENABLE_SHARING_FORBIDDEN,
@@ -71,8 +72,8 @@ function SharingSetupButton({ address = false }: { address?: boolean }) {
   const { navigate } = useNavigationActions();
   return (
     <Button
-      variant="ghost"
-      tone="link"
+      variant={address ? 'primary' : 'ghost'}
+      tone={address ? undefined : 'link'}
       onClick={() =>
         navigate('/settings', { view: 'system', highlight: 'local-accounts' })
       }
@@ -82,23 +83,29 @@ function SharingSetupButton({ address = false }: { address?: boolean }) {
   );
 }
 
-export function SharingAddressAction() {
+export function SharingAddressAction({ local = true }: { local?: boolean }) {
   return (
     <div className="project-access__local">
       <div>
-        <strong>This computer only</strong>
-        <p>Guests on other devices need a reachable HTTPS address.</p>
+        <strong>{local ? 'This computer only' : 'Set up sharing'}</strong>
+        <p>Choose an HTTPS address guests can reach.</p>
       </div>
       <SharingSetupButton address />
     </div>
   );
 }
 
-function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
+function StationSharingActions({
+  refresh,
+  showSetup = true,
+}: {
+  refresh?: ReactNode;
+  showSetup?: boolean;
+}) {
   const { navigate } = useNavigationActions();
   return (
     <ResponsiveSurfaceActions className="project-access__setup-actions">
-      <SharingSetupButton />
+      {showSetup && <SharingSetupButton />}
       {refresh ?? (
         <Button onClick={() => navigate('/notifications')}>
           Browser requests
@@ -415,8 +422,14 @@ function AccessPanel({
       apply={apply}
       invitationShareId={invitationShareId}
       writeDisabledReason={writeDisabledReason}
-      stationActions={<StationSharingActions />}
-      addressAction={invitationShareId ? <SharingAddressAction /> : undefined}
+      stationActions={
+        <StationSharingActions
+          showSetup={isSharingOrigin(query.data.invitationOrigin)}
+        />
+      }
+      addressAction={
+        <SharingAddressAction local={!!query.data.invitationOrigin} />
+      }
     />
   );
 }

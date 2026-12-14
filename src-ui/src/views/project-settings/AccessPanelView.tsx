@@ -33,20 +33,12 @@ import {
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { StatusChip } from '../../components/StatusChip';
+import { isSharingOrigin } from '../../lib/accountSharingOrigin';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 
 /** Shares the authorized administration view; enablement stays with the caller. */
-export function AccessPanelView({
-  view,
-  busy,
-  apply,
-  writeDisabledReason,
-  expectedActor,
-  stationActions,
-  addressAction,
-  invitationShareId,
-}: {
+interface AccessPanelProps {
   view: ProjectAccessAdministrationView;
   busy: boolean;
   apply: (command: ProjectAccessCommand) => Promise<ProjectAccessCommandResult>;
@@ -56,7 +48,32 @@ export function AccessPanelView({
   stationActions?: ReactNode;
   addressAction?: ReactNode;
   invitationShareId?: string;
-}) {
+}
+
+export function AccessPanelView(props: AccessPanelProps) {
+  // Retire drafts, confirmations and revealed links when the destination changes.
+  const { view, invitationShareId } = props;
+  const key = JSON.stringify([
+    view.actingPrincipal.id,
+    view.scope.stationId,
+    view.scope.localProjectId,
+    invitationShareId,
+    view.invitationOrigin,
+  ]);
+  return <AccessPanelContent key={key} {...props} />;
+}
+
+function AccessPanelContent({
+  view,
+  busy,
+  apply,
+  writeDisabledReason,
+  expectedActor,
+  stationActions,
+  addressAction,
+  invitationShareId,
+}: AccessPanelProps) {
+  const configured = isSharingOrigin(view.invitationOrigin);
   const returnToInvite = useRef(false);
   const [notice, setNotice] = useState<string>();
   const [link, setLink] = useState<{
@@ -95,7 +112,7 @@ export function AccessPanelView({
     try {
       const outcome = await apply(command);
       if (outcome.kind === 'invited') {
-        if (view.invitationOrigin)
+        if (isSharingOrigin(view.invitationOrigin))
           setLink({
             url: invitationLink(
               view.invitationOrigin,
@@ -270,7 +287,7 @@ export function AccessPanelView({
       )}
     </>
   );
-  if (invitationShareId && !link)
+  if (invitationShareId && configured && !link)
     return (
       <InvitationScope view={view} shareId={invitationShareId}>
         {invitationForm}
@@ -289,20 +306,22 @@ export function AccessPanelView({
           {writeDisabledReason}
         </p>
       )}
-      <ol className="project-access__journey" aria-label="Invitation steps">
-        <li>
-          <LinkGlyph />
-          <span>Send a private link.</span>
-        </li>
-        <li>
-          <PeopleGlyph />
-          <span>Guest signs in and accepts.</span>
-        </li>
-        <li>
-          <ShieldGlyph />
-          <span>Operator approves the browser.</span>
-        </li>
-      </ol>
+      {configured && (
+        <ol className="project-access__journey" aria-label="Invitation steps">
+          <li>
+            <LinkGlyph />
+            <span>Send a private link.</span>
+          </li>
+          <li>
+            <PeopleGlyph />
+            <span>Guest signs in and accepts.</span>
+          </li>
+          <li>
+            <ShieldGlyph />
+            <span>Operator approves the browser.</span>
+          </li>
+        </ol>
+      )}
       {stationActions}
       {invitationForm()}
       <h3>Project members</h3>
