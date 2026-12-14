@@ -60,6 +60,54 @@ describe('ProjectRoomStore durable boundaries', () => {
     expect(a.store.history(scope, 0, 1).nextAfter).toBe(1);
     expect(a.store.history(scope, 1).checkpoint.lastSeq).toBe(2);
   });
+  it('upgrades every v2 channel once and preserves intents through refusal and first claim', () => {
+    const channel = a.store.createChannel(scope, { name: 'existing' }, current);
+    const first = { intentId: randomUUID(), text: 'persisted' };
+    const message = a.store.append(
+      scope,
+      actor,
+      first,
+      current,
+      channel.channelId,
+    );
+    a.close();
+    b.close();
+    const db = openPrivateSqlite(
+      join(home, 'security', 'project-rooms.sqlite'),
+      'Project rooms',
+    );
+    try {
+      db.exec('DROP TABLE project_room_writers; PRAGMA user_version=2');
+      const store = new ProjectRoomStore(db);
+      const before = store.checkpoint(channel.channelId);
+      expect(before).toMatchObject({ epoch: 0, revision: 0, lastSeq: 1 });
+      expect(store.checkpoint(store.history(scope).roomId).epoch).toBe(0);
+      expect(
+        store.append(scope, actor, first, current, channel.channelId),
+      ).toEqual(message);
+      const next = { intentId: randomUUID(), text: 'next' };
+      expect(() =>
+        store.append(
+          scope,
+          actor,
+          next,
+          () => {
+            throw new Error('revoked');
+          },
+          channel.channelId,
+        ),
+      ).toThrow('revoked');
+      expect(store.checkpoint(channel.channelId)).toEqual(before);
+      expect(
+        store.append(scope, actor, next, current, channel.channelId).seq,
+      ).toBe(2);
+      expect(
+        new ProjectRoomStore(db).checkpoint(channel.channelId),
+      ).toMatchObject({ epoch: 1, revision: 1, lastSeq: 2 });
+    } finally {
+      db.close();
+    }
+  });
   it('isolates recreated Projects and does not treat slug as authority', () => {
     const old = a.store.append(
       scope,
@@ -490,7 +538,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
     expect(userVersion(home)).toBe(0);
     let runtime = createProjectRoomRuntime(home);
     try {
-      expect(userVersion(home)).toBe(2);
+      expect(userVersion(home)).toBe(3);
       expect(runtime.store.listChannels(scope)).toEqual([
         { channelId: legacy.roomId, name: 'general', isDefault: true },
       ]);
@@ -528,7 +576,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
   it('adopts a room an older Station created after the upgrade, and refuses a newer schema', () => {
     const home = makeTempDir('project-room-downgrade-');
     createProjectRoomRuntime(home).close();
-    expect(userVersion(home)).toBe(2);
+    expect(userVersion(home)).toBe(3);
     // A downgraded Station writes only `project_rooms`.
     const legacy = writeSingleRoomFixture(home);
     const runtime = createProjectRoomRuntime(home);
@@ -543,7 +591,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
       join(home, 'security', 'project-rooms.sqlite'),
       'Project rooms',
     );
-    db.exec('PRAGMA user_version=3');
+    db.exec('PRAGMA user_version=4');
     db.close();
     expect(() => createProjectRoomRuntime(home)).toThrow(
       'Project rooms database version is not supported',
@@ -672,7 +720,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
           return (sql: string) => {
             if (!interleaved && sql === 'BEGIN IMMEDIATE') {
               interleaved = true;
-              other.exec('PRAGMA user_version=3');
+              other.exec('PRAGMA user_version=4');
             }
             return target.exec(sql);
           };
@@ -687,7 +735,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
       expect(interleaved).toBe(true);
       expect(
         Number(other.prepare('PRAGMA user_version').get()?.user_version),
-      ).toBe(3);
+      ).toBe(4);
       expect(tables(other)).not.toContain('project_room_channels');
     } finally {
       db.close();
@@ -697,7 +745,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
   it('refuses a newer schema before creating any table', () => {
     const home = makeTempDir('project-room-newer-');
     const db = openPrivateSqlite(roomsPath(home), 'Project rooms');
-    db.exec('PRAGMA user_version=3');
+    db.exec('PRAGMA user_version=4');
     db.close();
     expect(() => createProjectRoomRuntime(home)).toThrow(
       'Project rooms database version is not supported',

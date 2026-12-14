@@ -412,6 +412,12 @@ describe('listing, capture and closing', () => {
     const read = async (actor: string) =>
       (await readJson(await call('GET', '/hosts/local/sessions', actor))).data
         .sessions;
+    for (const actor of ['operator', `shared:${IOS}`]) {
+      const result = await readJson(
+        await call('GET', '/hosts/local/sessions', actor),
+      );
+      expect(result.data.canManageDevices).toBe(actor === 'operator');
+    }
     expect(await read('operator')).toHaveLength(2);
     expect(await read(`shared:${IOS}`)).toMatchObject([{ deviceId: IOS }]);
     expect(await read('viewer')).toHaveLength(0);
@@ -769,8 +775,10 @@ describe('a session nobody watches ends by itself (Close only detaches)', () => 
     await registry.get(watched.surfaceId)!.hub.settled();
     await wait(60);
     expect(sessions.get(watched.sessionId)).toBeDefined();
+    expect(sessions.inUse(watched.sessionId)).toBe(true);
     viewer.close();
     await registry.get(watched.surfaceId)?.hub.settled();
+    expect(sessions.inUse(watched.sessionId)).toBe(false);
     await wait(60);
     expect(sessions.get(watched.sessionId)).toBeUndefined();
     expect(registry.get(watched.surfaceId)).toBeUndefined();

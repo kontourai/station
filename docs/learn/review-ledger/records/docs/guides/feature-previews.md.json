@@ -38,7 +38,9 @@
 
     "src-server/services/automation/repair-controller.ts",
 
-    "src-server/routes/system/__tests__/feature-previews.routes.test.ts"
+    "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
+
+    "src-server/routes/environments/peer-readiness-routes.ts"
   ],
 
   "checks": [

@@ -1,6 +1,7 @@
 import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-device';
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { closeMobileDeviceSession } from '@kontourai/station-sdk/mobile-device';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -71,6 +72,7 @@ import {
 } from '../workspace-panes/device/deviceScreen';
 import { AgentDeviceReveal } from './AgentDeviceReveal';
 import { BrowserSessionSurface } from './BrowserSessionSurface';
+import { useSessionEnd } from './EndSession';
 import {
   type FloatFetch,
   FloatReadError,
@@ -207,7 +209,7 @@ async function readDeviceHostSessions(
   hostId: string,
   projectSlug: string | null,
   signal: AbortSignal,
-): Promise<MobileDeviceSession[]> {
+): Promise<{ rows: MobileDeviceSession[]; canEnd: boolean }> {
   const query = projectSlug
     ? `?projectSlug=${encodeURIComponent(projectSlug)}`
     : '';
@@ -215,7 +217,7 @@ async function readDeviceHostSessions(
     fetcher,
     `${apiBase}/api/mobile-devices/hosts/${encodeURIComponent(hostId)}/sessions${query}`,
     signal,
-  )) as { sessions?: unknown } | null;
+  )) as { sessions?: unknown; canManageDevices?: boolean } | null;
   const rows = data?.sessions;
   if (
     !Array.isArray(rows) ||
@@ -228,7 +230,10 @@ async function readDeviceHostSessions(
     )
   )
     throw new FloatReadError(200);
-  return rows as MobileDeviceSession[];
+  return {
+    rows: rows as MobileDeviceSession[],
+    canEnd: data?.canManageDevices === true,
+  };
 }
 
 /** The device a source names, as the Device pane selects one. */
@@ -337,13 +342,14 @@ export function FloatOverChatHost({
       'float-over-chat',
       apiBase,
       'device-sessions',
+      hostScope?.authorityKey,
       deviceProject,
       deviceHostId,
       deviceGeneration,
     ],
     queryFn: async ({ signal }) => {
       try {
-        const rows = await readDeviceHostSessions(
+        const answer = await readDeviceHostSessions(
           transport,
           apiBase,
           deviceHostId as string,
@@ -351,7 +357,7 @@ export function FloatOverChatHost({
           signal,
         );
         deviceFailures.current = 0;
-        return { rows, receivedAt: performance.now() };
+        return { ...answer, receivedAt: performance.now() };
       } catch (error) {
         deviceFailures.current += 1;
         throw error;
@@ -535,6 +541,7 @@ export function FloatOverChatHost({
             hostScope?.authorityKey,
             conversationKey,
           ])}
+          canDrive={access.data?.canDrive !== false}
           candidate={mobileSession}
           sessions={mobileSessions}
           apiBase={apiBase}
@@ -570,6 +577,9 @@ export function FloatOverChatHost({
           conversationKey={conversationKey}
           source={source}
           session={live ? row : null}
+          canEnd={
+            deviceSessions.data?.canEnd === true && !deviceSessions.isError
+          }
           receivedAt={deviceSessions.data?.receivedAt}
           apiBase={apiBase}
           transport={transport}
@@ -608,12 +618,14 @@ interface FloatLayoutMeasure {
 }
 
 function MobileBrowserHandoff({
+  canDrive,
   candidate,
   sessions,
   apiBase,
   authorityKey,
   transport,
 }: {
+  canDrive: boolean;
   candidate: BrowserSessionView;
   sessions: readonly BrowserSessionView[];
   apiBase: string;
@@ -631,6 +643,17 @@ function MobileBrowserHandoff({
     setSelectedId(null);
     setPaneError(null);
   };
+  const end = useSessionEnd();
+  const terminate = useMutation({
+    mutationFn: (id: string) => browserPaneApi(apiBase, transport).close(id),
+    onSuccess: (_, id) => {
+      if (selectedId === id) close();
+    },
+    onError: () =>
+      setPaneError(
+        'Could not end the browser session. Check access and try again.',
+      ),
+  });
   const openInPane = () => {
     if (!openBrowser || !selected) return;
     const outcome = openBrowser({
@@ -669,6 +692,19 @@ function MobileBrowserHandoff({
         >
           <div className="float-over-chat__browser-dialog-header">
             <strong>{selected ? hostOf(selected.url) : 'Browser'}</strong>
+            {canDrive && selected && (
+              <Button
+                disabled={terminate.isPending}
+                onClick={() =>
+                  end.ask('browser', () =>
+                    terminate.mutate(selected.browserSessionId),
+                  )
+                }
+              >
+                End session
+              </Button>
+            )}
+            {end.dialog}
             <Button onClick={close}>Close browser</Button>
           </div>
           {selected && openBrowser && (
@@ -837,6 +873,7 @@ type OpenPanelOutcome =
  * in a panel, and its live view.
  */
 function SourceFloat({
+  endSession,
   anchor,
   conversationKey,
   sourceKey,
@@ -853,8 +890,8 @@ function SourceFloat({
   anchor: HTMLElement;
   conversationKey: string;
   sourceKey: string;
-  /** "browser" or "device": the player's accessible names use it. */
-  noun: string;
+  endSession?: (() => Promise<unknown>) | undefined;
+  noun: 'browser' | 'device';
   /** The page's host, or the device's name. */
   title: string;
   /** The narrow notice's sentence, given whether an agent is driving. */
@@ -889,6 +926,31 @@ function SourceFloat({
     else setNotice(describeOpenInRegionRefusal(outcome.reason));
   }, [open, conversationKey, sourceKey, noun]);
 
+  const end = useSessionEnd();
+  const stop = useMutation({
+    mutationFn: async (terminate: () => Promise<unknown>) => {
+      const source = getFloatingSource(conversationKey);
+      if (!source || floatSourceKey(source) !== sourceKey) return;
+      await terminate();
+      if (getFloatingSource(conversationKey) === source)
+        dismissFloat(conversationKey, sourceKey);
+    },
+    onError: () =>
+      setNotice('Could not end the session. Check access and try again.'),
+  });
+
+  const endAction = endSession ? (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="float-over-chat__action"
+      aria-label={`End ${noun} session for everyone`}
+      disabled={stop.isPending}
+      onClick={() => end.ask(noun, () => stop.mutate(endSession))}
+    >
+      End
+    </Button>
+  ) : null;
   if (!layout) return null;
   // The overlay covers exactly the chat body, from whatever ancestor
   // positions it; it passes every pointer through except to its children.
@@ -901,7 +963,9 @@ function SourceFloat({
   if (layout.container.width < FLOAT_NARROW_WIDTH)
     return (
       <div className="float-over-chat" style={overlay}>
+        {end.dialog}
         <NarrowFloatNotice
+          endAction={endAction}
           maxHeight={Math.max(
             0,
             layout.container.height -
@@ -929,7 +993,9 @@ function SourceFloat({
       // platform without the Fullscreen API still shows it over the shell.
       data-immersive={control?.immersive ? '' : undefined}
     >
+      {end.dialog}
       <FloatPlayer
+        endAction={endAction}
         layout={layout}
         sourceKey={sourceKey}
         sourceSize={sourceSize}
@@ -1018,6 +1084,11 @@ function BrowserFloat({
       conversationKey={conversationKey}
       sourceKey={floatSourceKey(source)}
       noun="browser"
+      endSession={
+        canDrive
+          ? () => browserPaneApi(apiBase, transport).close(browserSessionId)
+          : undefined
+      }
       title={host}
       narrowText={(agentDriving) =>
         `${agentDriving ? 'An agent is driving a browser' : 'A browser is open'} at ${host}. The chat is too narrow to float it here.`
@@ -1065,6 +1136,7 @@ function devicePlayerSize(platform: 'ios' | 'android'): FloatSize {
 }
 
 function DeviceFloat({
+  canEnd,
   anchor,
   conversationKey,
   source,
@@ -1076,6 +1148,7 @@ function DeviceFloat({
   anchor: HTMLElement;
   conversationKey: string;
   source: DeviceFloatSource;
+  canEnd: boolean;
   /** The listed session; null while its host is being asked again. */
   session: MobileDeviceSession | null;
   receivedAt: number | undefined;
@@ -1116,6 +1189,18 @@ function DeviceFloat({
       conversationKey={conversationKey}
       sourceKey={floatSourceKey(source)}
       noun="device"
+      endSession={
+        canEnd && session && scope
+          ? () =>
+              closeMobileDeviceSession(
+                apiBase,
+                session.sessionId,
+                { requestScope: scope },
+                projectSlug,
+                hostId,
+              )
+          : undefined
+      }
       title={name}
       narrowText={(agentDriving) =>
         `${agentDriving ? `An agent is driving ${name}` : `${name} is open`}. The chat is too narrow to float it here.`
@@ -1241,6 +1326,7 @@ function NarrowFloatNotice({
   notice,
   canOpen,
   onOpen,
+  endAction,
   onClose,
 }: {
   /** The rows above the composer stack: the notice stays off it too. */
@@ -1253,6 +1339,7 @@ function NarrowFloatNotice({
   notice: string | null;
   canOpen: boolean;
   onOpen: () => void;
+  endAction: ReactNode;
   onClose: () => void;
 }) {
   const agentDriving = useRecentDriver(null, agentInput) === 'agent';
@@ -1278,6 +1365,7 @@ function NarrowFloatNotice({
         >
           {openLabel}
         </Button>
+        {endAction}
         <Button size="sm" className="float-over-chat__action" onClick={onClose}>
           Close
         </Button>
@@ -1313,6 +1401,7 @@ function FloatPlayer({
   notice,
   canOpen,
   onOpen,
+  endAction,
   onClose,
   fitViewport,
   children,
@@ -1328,6 +1417,7 @@ function FloatPlayer({
   notice: string | null;
   canOpen: boolean;
   onOpen: () => void;
+  endAction: ReactNode;
   onClose: () => void;
   fitViewport?: (() => void) | null;
   children: ReactNode;
@@ -1795,6 +1885,7 @@ function FloatPlayer({
                   >
                     <MinimizeGlyph />
                   </Button>
+                  {endAction}
                   <Button
                     size="sm"
                     variant="ghost"
