@@ -45,6 +45,8 @@ interface AccessPanelProps {
   writeDisabledReason?: string;
   /** Captured with the rendered action or confirmation; never replaced by a refresh. */
   expectedActor?: string;
+  embedded?: boolean;
+  actions?: ReactNode;
   stationActions?: ReactNode;
   addressAction?: ReactNode;
   invitationShareId?: string;
@@ -69,6 +71,8 @@ function AccessPanelContent({
   apply,
   writeDisabledReason,
   expectedActor,
+  embedded,
+  actions,
   stationActions,
   addressAction,
   invitationShareId,
@@ -292,8 +296,11 @@ function AccessPanelContent({
   return (
     <PageSection
       id="section-access"
-      className="project-access"
+      className={
+        embedded ? 'project-access page-section--embedded' : 'project-access'
+      }
       title="People and access"
+      actions={actions}
     >
       {readOnly && (
         <p role="note" className="project-access__read-only">
@@ -301,7 +308,10 @@ function AccessPanelContent({
         </p>
       )}
       {configured && (
-        <ol className="project-access__journey" aria-label="Invitation steps">
+        <ol
+          className="page-section__steps project-access__journey"
+          aria-label="Invitation steps"
+        >
           <li>
             <LinkGlyph />
             <span>Send a private link</span>

@@ -227,7 +227,15 @@ test.describe
           retainCapture(name);
         };
         const readLayout = () =>
-          guest.evaluate(() => {
+          guest.evaluate(async () => {
+            const fonts = await document.fonts.load('400 16px "DM Sans"');
+            await document.fonts.ready;
+            const panel = document.querySelector(
+              '.account-entry__access-admin',
+            )!;
+            const left = panel.getBoundingClientRect().left;
+            const headings = [...panel.querySelectorAll('h2, h3')];
+            const fields = [...panel.querySelectorAll('select')];
             const surface = document.querySelector('.account-entry');
             const targets = [
               ...document.querySelectorAll('.account-entry button'),
@@ -252,6 +260,27 @@ test.describe
                     .join('.')}`,
               );
             return {
+              loadedFonts: fonts.length,
+              families: [
+                ...new Set(
+                  [
+                    ...headings,
+                    ...fields,
+                    ...panel.querySelectorAll('button'),
+                  ].map((node) => getComputedStyle(node).fontFamily),
+                ),
+              ],
+              headingSizes: [
+                ...new Set(
+                  headings.map((node) => getComputedStyle(node).fontSize),
+                ),
+              ],
+              insets: [...headings, panel.querySelector('.invite-flow')!].map(
+                (node) => Math.abs(node.getBoundingClientRect().left - left),
+              ),
+              fieldSizes: fields.map((node) =>
+                Number.parseFloat(getComputedStyle(node).fontSize),
+              ),
               horizontalOverflow:
                 document.documentElement.scrollWidth > window.innerWidth + 1,
               wide,
@@ -381,6 +410,16 @@ test.describe
           'light capture must not overflow horizontally',
         ).toBe(false);
         expect(lightLayout.smallestTarget).toBeGreaterThanOrEqual(44);
+        for (const layout of [darkLayout, lightLayout]) {
+          expect(layout.loadedFonts).toBeGreaterThan(0);
+          expect(layout.families).toHaveLength(1);
+          expect(layout.families[0]).toContain('DM Sans');
+          expect(layout.headingSizes).toHaveLength(1);
+          expect(layout.insets.length).toBeGreaterThanOrEqual(4);
+          expect(Math.max(...layout.insets)).toBeLessThanOrEqual(1);
+          expect(layout.fieldSizes.length).toBeGreaterThanOrEqual(2);
+        }
+        expect(Math.min(...lightLayout.fieldSizes)).toBeGreaterThanOrEqual(16);
         const lightCardWidth = await guest.evaluate(
           () =>
             document

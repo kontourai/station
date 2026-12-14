@@ -39,6 +39,10 @@
 /* ── Mobile responsive ── */
 @media (max-width: 768px), (pointer: coarse),
   (max-height: 540px) and (pointer: coarse) {
+  :root {
+    --st-field-size: max(var(--st-field-floor), var(--st-body));
+  }
+
   .page-frame__body {
     --touch-target-min: var(--st-touch);
   }
@@ -89,9 +93,7 @@
 
 /* ── PageSection ── */
 .page-section {
-  /* Use the same interface stack for Station text and kit controls. */
-  --k-font-ui: var(--font-sans);
-  font-family: var(--font-sans);
+  font-family: var(--k-font-ui);
   font-size: var(--st-body);
   scroll-margin-top: 88px;
   overflow: hidden;
@@ -213,6 +215,20 @@
 }
 .page-section--embedded .page-row__content > .editor-textarea {
   margin-block-start: var(--k-space-2);
+}
+
+/* A short sequence reads in one row or one column, without a lone last step.
+   The section body supplies the inline-size container. */
+.page-section__steps {
+  display: grid;
+  gap: var(--k-space-3);
+}
+
+@container (min-width: 42rem) {
+  .page-section__steps {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
 }
 
 .page-section-group {

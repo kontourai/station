@@ -182,6 +182,7 @@ with its feature. A new rule should have real consumers and one style owner.
   least 44px tall and check the narrow pane inside a desktop window too.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
+  Avoid browser-default heading margins and nested cards inside a settings card.
   Use `.page-section__title` when a form or disclosure needs its own heading.
   Section titles and body copy follow the interface font, text size and density.
   Keep phone fields at the `--st-field-floor` minimum.

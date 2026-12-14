@@ -167,8 +167,7 @@
 /* The Project invitation form (`InviteFlow`). */
 .invite-flow,
 .invitation-link {
-  --k-font-ui: var(--font-sans);
-  font-family: var(--font-sans);
+  font-family: var(--k-font-ui);
   font-size: var(--st-body);
 }
 
@@ -193,6 +192,7 @@
   color: var(--k-text);
   padding: var(--k-space-2);
   font: inherit;
+  font-size: var(--st-field-size, var(--st-body));
 }
 
 .invite-flow__heading {
@@ -279,6 +279,7 @@
   background: var(--k-bg);
   color: var(--k-text);
   font: inherit;
+  font-size: var(--st-field-size, var(--st-body));
 }
 
 .invitation-roles {
@@ -387,12 +388,4 @@
 .invitation-scope li small {
   color: var(--k-text-muted);
   white-space: nowrap;
-}
-
-@media (max-width: 768px), (pointer: coarse) {
-  .invite-flow input:not([type="checkbox"], [type="radio"]),
-  .invite-flow select,
-  .invitation-link input {
-    font-size: max(var(--st-field-floor), var(--st-body));
-  }
 }
