@@ -1,0 +1,7 @@
+{
+  "revision": "6d66d2d3b00bd5ec08f1c341477df81ded0856c2",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The Session API clarification concerns read-only attached Claude history pagination. The historical ADR's managed-chat rollout and superseded flag remain accurate.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "5e09150d247c3d92f6155618468146e61fc582fb",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the single path move from AutopilotGrantSettings to AutopilotPostureControl against responsive discovery and the arming and Stop tests. The same ResponsiveDialogSurface popover, anchored overlay, focus return, list classes and phone sheet remain. The change leaves shell, theme, API and enforcement guidance intact. Browser evidence in the inventory is historical.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the single path move from AutopilotGrantSettings to AutopilotPostureControl against responsive discovery and the arming and Stop tests. The same ResponsiveDialogSurface popover, anchored overlay, focus return, list classes and phone sheet remain. The change leaves shell, theme, API and enforcement guidance intact. Browser evidence in the inventory is historical.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the single path move from AutopilotGrantSettings to AutopilotPostureControl against responsive discovery and the arming and Stop tests. The same ResponsiveDialogSurface popover, anchored overlay, focus return, list classes and phone sheet remain. The change leaves shell, theme, API and enforcement guidance intact. Browser evidence in the inventory is historical.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the single path move from AutopilotGrantSettings to AutopilotPostureControl against responsive discovery and the arming and Stop tests. The same ResponsiveDialogSurface popover, anchored overlay, focus return, list classes and phone sheet remain. The change leaves shell, theme, API and enforcement guidance intact. Browser evidence in the inventory is historical.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

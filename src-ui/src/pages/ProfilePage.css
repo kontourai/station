@@ -107,6 +107,8 @@
 }
 
 .profile-card__copy-btn {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
   background: none;
   border: none;
   cursor: pointer;

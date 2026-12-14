@@ -702,6 +702,14 @@
 
     "src-server/services/orchestration/project-task-room-runtime.ts",
 
+    "src-server/services/integrations/integration-status-service.ts",
+
+    "src-server/routes/integrations/__tests__/integration-status-routes.test.ts",
+
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
+    "src-server/services/server-update/server-update-coordinator.ts",
+
     "packages/contracts/src/project-shared-task.ts",
 
     "src-server/routes/projects/shared-task-presence.ts",

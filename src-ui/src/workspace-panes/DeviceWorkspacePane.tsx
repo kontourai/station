@@ -50,6 +50,12 @@ import {
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
+  activateShortcutScope,
+  useOptionalKeyboardShortcuts,
+} from '../contexts/KeyboardShortcutsContext';
+import { navigationStore } from '../contexts/navigation-store';
+import { useSessionEnd } from '../float-over-chat/EndSession';
+import {
   type DeviceFloatSource,
   deviceFloatSourceKey,
 } from '../float-over-chat/floatSource';
@@ -79,6 +85,9 @@ import {
   DeviceImmersiveActions,
   NEXT_ORIENTATION,
 } from './device/DeviceImmersiveActions';
+import { DeviceLabEntry } from './device/DeviceLabEntry';
+import { useDeviceSetupDialog } from './device/DeviceSetupEntry';
+import { DeviceThumbnail } from './device/DeviceThumbnail';
 import type { DeviceToolsView } from './device/DeviceToolsDrawer';
 import {
   type DevicePaneSelection,
@@ -214,8 +223,6 @@ export function DeviceWorkspacePane() {
   );
 }
 
-const PLATFORM_LABEL = { ios: 'iOS', android: 'Android' } as const;
-
 const osLabel = deviceOsLabel;
 
 /**
@@ -282,6 +289,22 @@ function DeviceWorkspacePaneSurface({
 }: {
   requestScope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
+  const { openSetup, dialog } = useDeviceSetupDialog(requestScope);
+  return (
+    <>
+      <DevicePaneContent requestScope={requestScope} onSetup={openSetup} />
+      {dialog}
+    </>
+  );
+}
+
+function DevicePaneContent({
+  requestScope,
+  onSetup,
+}: {
+  requestScope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  onSetup: () => void;
+}) {
   // D12: device shares are per Project. Every device request names the
   // Project this pane is in, so a Project admin reaches the devices the
   // operator shared with it; the operator needs none and loses nothing.
@@ -345,6 +368,15 @@ function DeviceWorkspacePaneSurface({
   const [pending, setPending] = useState<Pending | null>(null);
   const [failure, setFailure] = useState<DeviceOutcomeCopy | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
+  const latestOpen = useRef<symbol | null>(null);
+  const hostRef = useRef(hostId);
+  hostRef.current = hostId;
+  useEffect(
+    () => () => {
+      latestOpen.current = null;
+    },
+    [],
+  );
 
   // Rejoin the remembered device's session when this pane mounts and one is
   // open (D6: a session outlives the pane that opened it).
@@ -384,6 +416,8 @@ function DeviceWorkspacePaneSurface({
             scope.authorityKey !== requestScope.authorityKey)
         )
           return;
+        latestOpen.current = null;
+        setPending(null);
         setFailure(null);
         setEnded(null);
         setBooting(null);
@@ -460,15 +494,28 @@ function DeviceWorkspacePaneSurface({
 
   /** Open (or join) the session on a RUNNING device. */
   async function openRunning(device: MobileDeviceSummary) {
+    if (device.hostId !== hostRef.current || projectSlug !== projectRef.current)
+      return;
+    const attempt = Symbol('device-open');
+    latestOpen.current = attempt;
+    const isCurrent = () =>
+      latestOpen.current === attempt &&
+      hostRef.current === device.hostId &&
+      projectRef.current === projectSlug;
     try {
       setPending({ device, phase: 'opening' });
       const session = await open.mutateAsync(targetOf(device));
+      if (!isCurrent()) return;
       writeDevicePaneState(devicePaneStorage(), requestScope, session);
       setActive({ session, since: Date.now() });
     } catch (error) {
-      setFailure(describeDeviceActionFailure(error, device.name));
+      if (isCurrent())
+        setFailure(describeDeviceActionFailure(error, device.name));
     } finally {
-      setPending(null);
+      if (latestOpen.current === attempt) {
+        latestOpen.current = null;
+        setPending(null);
+      }
     }
   }
 
@@ -590,6 +637,7 @@ function DeviceWorkspacePaneSurface({
   // (the operator, D12). A server that does not say is treated as yes; the
   // routes refuse a caller who may not either way.
   const canManage = inventory.data?.canManageDevices !== false;
+  const end = useSessionEnd();
 
   const failureCard = failure ? (
     <ErrorState
@@ -603,6 +651,7 @@ function DeviceWorkspacePaneSurface({
     return (
       <div className="device-pane device-pane--live">
         {failureCard}
+        {end.dialog}
         <DeviceStage
           hostLabel={hostLabel(active.session.hostId, hosts.data)}
           projectSlug={projectSlug}
@@ -612,8 +661,12 @@ function DeviceWorkspacePaneSurface({
           // Close only detaches THIS viewer: the session stays listed for
           // others and ends by itself once nobody watches it.
           onClose={() => setActive(null)}
-          onEndForEveryone={() => void endForEveryone(active.session)}
-          onPowerOff={() => void powerOffDevice(active.session)}
+          onEndForEveryone={() =>
+            end.ask('device', () => void endForEveryone(active.session))
+          }
+          onPowerOff={() =>
+            end.ask('power', () => void powerOffDevice(active.session))
+          }
           onReconnect={() => void reconnect(active.session)}
           poweringOff={powerOff.isPending}
           reconnecting={open.isPending}
@@ -630,6 +683,8 @@ function DeviceWorkspacePaneSurface({
         hosts={hosts.data ?? []}
         onPick={(next) => {
           if (next === hostId) return;
+          latestOpen.current = null;
+          setPending(null);
           setFailure(null);
           setEnded(null);
           setBooting(null);
@@ -638,6 +693,18 @@ function DeviceWorkspacePaneSurface({
       />
     ) : null;
 
+  const lab =
+    hostId === 'local' ? (
+      <DeviceLabEntry
+        scope={requestScope}
+        projectSlug={projectSlug}
+        refresh={() => {
+          void inventory.refetch();
+          void sessions.refetch();
+          void hosts.refetch();
+        }}
+      />
+    ) : null;
   if (inventory.isLoading)
     return (
       <div className="device-pane">
@@ -650,6 +717,7 @@ function DeviceWorkspacePaneSurface({
     return (
       <div className="device-pane">
         {hostPicker}
+        {lab}
         <ErrorState
           variant="compact"
           title="The device list could not be read"
@@ -663,6 +731,12 @@ function DeviceWorkspacePaneSurface({
       </div>
     );
 
+  const manageDevices =
+    hostId === 'local' && inventory.data?.canManageDevices === true ? (
+      <Button size="sm" onClick={onSetup}>
+        Manage devices
+      </Button>
+    ) : null;
   const state = inventory.data?.state;
   const hostFailure = inventory.data?.failure;
   if (state === 'unavailable' && hostFailure) {
@@ -670,6 +744,7 @@ function DeviceWorkspacePaneSurface({
       return (
         <div className="device-pane">
           {hostPicker}
+          {lab}
           <Empty
             variant="compact"
             label="Devices are not set up on this host"
@@ -681,21 +756,30 @@ function DeviceWorkspacePaneSurface({
       return (
         <div className="device-pane">
           {hostPicker}
-          <DeviceSetupSlot failure={hostFailure} requestScope={requestScope} />
+          {lab}
+          <DeviceSetupSlot
+            onSetup={onSetup}
+            failure={hostFailure}
+            requestScope={requestScope}
+          />
         </div>
       );
     const copy = DEVICE_HOST_FAILURE_COPY[hostFailure];
     return (
       <div className="device-pane">
         {hostPicker}
+        {lab}
         <ErrorState
           variant="compact"
           title={copy.title}
           description={copy.description}
           action={
-            <Button size="sm" onClick={() => void inventory.refetch()}>
-              Refresh devices
-            </Button>
+            <div className="device-pane__picker-actions">
+              {manageDevices}
+              <Button size="sm" onClick={() => void inventory.refetch()}>
+                Refresh devices
+              </Button>
+            </div>
           }
         />
       </div>
@@ -726,6 +810,8 @@ function DeviceWorkspacePaneSurface({
             : 'Devices'}
         </h2>
         <div className="device-pane__picker-actions">
+          {manageDevices}
+          {lab}
           <Button
             size="sm"
             onClick={() => {
@@ -752,6 +838,7 @@ function DeviceWorkspacePaneSurface({
           openDeviceIds={openDeviceIds}
           pending={pending}
           platform={platform}
+          partial={state === 'partial'}
         />
       ))}
     </div>
@@ -793,12 +880,14 @@ function DeviceHostPicker({
 }
 
 function DeviceGroup({
+  partial,
   platform,
   devices,
   openDeviceIds,
   pending,
   onOpen,
 }: {
+  partial: boolean;
   platform: MobileDevicePlatform;
   devices: MobileDeviceSummary[];
   openDeviceIds: ReadonlySet<string>;
@@ -820,8 +909,12 @@ function DeviceGroup({
       {ordered.length === 0 ? (
         <Empty
           variant="compact"
-          label={EMPTY_GROUP[platform].label}
-          description={EMPTY_GROUP[platform].hint}
+          label={partial ? 'Discovery incomplete' : EMPTY_GROUP[platform].label}
+          description={
+            partial
+              ? 'Refresh devices to check this platform again.'
+              : EMPTY_GROUP[platform].hint
+          }
         />
       ) : (
         <ul className="device-pane__rows">
@@ -833,12 +926,10 @@ function DeviceGroup({
               pending.device.deviceId === device.deviceId;
             return (
               <li className="device-pane__row" key={id}>
-                <span className="device-pane__row-name">{device.name}</span>
-                <span className="device-pane__row-meta">
-                  {PLATFORM_LABEL[device.platform]} · {device.runtime} ·{' '}
-                  {device.booted ? 'Running' : 'Stopped'}
+                <DeviceThumbnail device={device}>
+                  {osLabel(device)} · {device.booted ? 'Running' : 'Stopped'}
                   {inSession ? ' · Open in a session' : ''}
-                </span>
+                </DeviceThumbnail>
                 {/* D12: every listed device is one this caller may start
                     (the operator, or an admin it is shared with). */}
                 <div className="device-pane__row-actions">
@@ -966,6 +1057,10 @@ function DeviceStage({
     previews.data?.some(
       (preview) => preview.id === 'walkthroughs' && preview.enabled,
     ) === true;
+  const experienceEnabled =
+    previews.data?.some(
+      (preview) => preview.id === 'browser-experience' && preview.enabled,
+    ) === true;
   const [pickingTask, setPickingTask] = useState(false);
   const [recording, setRecording] = useState<{
     taskId: string;
@@ -1030,7 +1125,6 @@ function DeviceStage({
     deviceId: session.deviceId,
   };
   const saveScreenshot = async () => {
-    setCaptureError(false);
     try {
       const shot = await capture.mutateAsync(target);
       if (!mounted.current || currentCaptureTarget.current !== captureTarget)
@@ -1051,6 +1145,7 @@ function DeviceStage({
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
+      setCaptureError(false);
     } catch {
       if (mounted.current && currentCaptureTarget.current === captureTarget)
         setCaptureError(true);
@@ -1077,15 +1172,7 @@ function DeviceStage({
   // one the person is viewing it from), and says so in the chat if it
   // cannot show it there.
   const floatOverChat = () => {
-    const source = {
-      kind: 'device',
-      hostId: session.hostId,
-      platform,
-      deviceId: session.deviceId,
-      surfaceId: session.surfaceId,
-      projectSlug,
-      name: session.name,
-    } as const;
+    const source = deviceFloatSource(session, projectSlug);
     // No chat to take it (a phone shows one pane at a time): it floats in
     // the next chat the person opens, and this pane lets go then.
     if (!requestFloat(source, onClose)) requestFloatInNextChat(source, onClose);
@@ -1142,6 +1229,8 @@ function DeviceStage({
           onScreenshot={() => void saveScreenshot()}
           screenshotPending={capture.isPending}
           canRecord={canRecord}
+          experienceEnabled={experienceEnabled}
+          hasProject={!!projectSlug}
           recordingActive={recordingActive}
           recordingPending={
             stopRecording.isPending ||
@@ -1160,12 +1249,7 @@ function DeviceStage({
           onOpenTools={setToolsView}
           menuButtonRef={menuButtonRef}
           toolsView={toolsView}
-          onClose={() => {
-            if (deviceLoopEnabled) {
-              requestFloat(deviceFloatSource(session, projectSlug));
-            }
-            onClose();
-          }}
+          onClose={onClose}
           onEndForEveryone={onEndForEveryone}
           onPowerOff={onPowerOff}
           onReconnect={onReconnect}
@@ -1291,7 +1375,23 @@ function DeviceStage({
           />
         ) : null}
         {captureError ? (
-          <ErrorState variant="compact" title="Screenshot could not be saved" />
+          <ErrorState
+            variant="compact"
+            title="Screenshot could not be saved"
+            action={
+              <Button
+                size="sm"
+                aria-label="Try again"
+                aria-busy={capture.isPending}
+                aria-disabled={capture.isPending}
+                onClick={() => {
+                  if (!capture.isPending) void saveScreenshot();
+                }}
+              >
+                {capture.isPending ? 'Trying again…' : 'Try again'}
+              </Button>
+            }
+          />
         ) : null}
       </div>
       {toolsView ? (
@@ -1362,6 +1462,8 @@ function DeviceToolbar({
   onScreenshot,
   screenshotPending,
   canRecord,
+  experienceEnabled,
+  hasProject,
   recordingActive,
   recordingPending,
   onRecord,
@@ -1390,6 +1492,8 @@ function DeviceToolbar({
   onScreenshot: () => void;
   screenshotPending: boolean;
   canRecord: boolean;
+  experienceEnabled: boolean;
+  hasProject: boolean;
   recordingActive: boolean;
   recordingPending: boolean;
   onRecord: () => void;
@@ -1436,6 +1540,30 @@ function DeviceToolbar({
     );
   };
   const ended = surface.status === 'unavailable' || surface.status === 'denied';
+  const shortcutStore = useOptionalKeyboardShortcuts();
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    const update = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('.command-palette-overlay, .pane-menu')) return;
+      const pane = menuButtonRef.current?.closest('.device-pane__workspace');
+      setFocused(pane?.contains(target) === true);
+    };
+    document.addEventListener('focusin', update);
+    document.addEventListener('pointerdown', update);
+    return () => {
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('pointerdown', update);
+    };
+  }, [menuButtonRef]);
+  const holding = surface.lease?.holder;
+  const myControl =
+    holding?.kind === 'human' &&
+    holding.principal === surface.self?.principal &&
+    holding.device === surface.self?.device;
+  const rotate = () =>
+    sendInput([{ kind: 'rotate', orientation: NEXT_ORIENTATION[orientation] }]);
   const tools = (
     view: DeviceToolsView,
     label: string,
@@ -1448,8 +1576,7 @@ function DeviceToolbar({
     hint: toolsView === view ? 'Open' : undefined,
     onSelect: () => onOpenTools(view),
   });
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1469,7 +1596,23 @@ function DeviceToolbar({
             onSelect: recordingActive ? onStopRecording : onRecord,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: hasProject ? 'Feature previews' : 'Open a Project',
+            disabled: !hasProject,
+            onSelect: () =>
+              navigationStore.navigate('/settings', {
+                view: 'advanced',
+                highlight: 'feature-previews',
+              }),
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     { kind: 'heading', id: 'tools', label: 'Tools' },
     ...(deviceLoopEnabled ? [tools('logs', 'Logs', <TerminalGlyph />)] : []),
     tools('apps', 'Apps', <DashboardGlyph />),
@@ -1528,6 +1671,92 @@ function DeviceToolbar({
         ]
       : []),
   ];
+  const commands = [
+    ...captureItems,
+    ...menuItems,
+    {
+      kind: 'action' as const,
+      id: 'home',
+      label: 'Home',
+      disabled: !inputReady,
+      onSelect: () => press('home'),
+    },
+    ...(session.platform === 'android'
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'back',
+            label: 'Back',
+            disabled: !inputReady,
+            onSelect: () => press('back'),
+          },
+        ]
+      : []),
+    {
+      kind: 'action' as const,
+      id: 'rotate',
+      label: 'Rotate',
+      disabled: !inputReady,
+      onSelect: rotate,
+    },
+    {
+      kind: 'action' as const,
+      id: 'takeControl',
+      label: 'Take control',
+      disabled: !inputReady || myControl,
+      onSelect: () => void surface.claimControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'handBack',
+      label: 'Hand control back to agent',
+      disabled: !inputReady || !myControl,
+      onSelect: () => void surface.releaseControl(),
+    },
+    {
+      kind: 'action' as const,
+      id: 'reconnect',
+      label: 'Reconnect',
+      disabled: !ended || reconnecting || surface.status === 'denied',
+      onSelect: onReconnect,
+    },
+  ].filter(
+    (item): item is Extract<PaneMenuItem, { kind: 'action' | 'danger' }> =>
+      item.kind === 'action' || item.kind === 'danger',
+  );
+  const commandActions = useRef(commands);
+  commandActions.current = commands;
+  const commandSignature = JSON.stringify(
+    commands.map(({ id, label, disabled }) => [id, label, disabled]),
+  );
+  // Metadata controls registration; each handler reads the current menu action.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: commandSignature tracks observable registry metadata.
+  useEffect(() => {
+    if (!shortcutStore || !focused) return;
+    const deactivate = activateShortcutScope('scope:station/device');
+    const releases = commandActions.current
+      .filter(({ id }) => id === 'screenshot' || experienceEnabled)
+      .map(({ id, label, disabled }) =>
+        shortcutStore.register({
+          id: `device.${id}`,
+          key: id === 'screenshot' ? 's' : '',
+          modifiers: id === 'screenshot' ? ['cmd', 'shift'] : [],
+          description: `Device: ${label}`,
+          when: 'scope:station/device',
+          disabled,
+          handler: () => {
+            const current = commandActions.current.find(
+              (command) => command.id === id,
+            );
+            if (current && !current.disabled) current.onSelect();
+          },
+        }),
+      );
+    return () => {
+      for (const release of releases) release();
+      deactivate();
+    };
+  }, [shortcutStore, focused, experienceEnabled, commandSignature]);
   return (
     <>
       <div className="device-pane__toolbar">
@@ -1551,23 +1780,20 @@ function DeviceToolbar({
                 () => press('back'),
                 !inputReady,
               )
-            : iconButton(
-                'Rotate',
-                <RotateGlyph />,
-                () =>
-                  sendInput([
-                    {
-                      kind: 'rotate',
-                      orientation: NEXT_ORIENTATION[orientation],
-                    },
-                  ]),
-                !inputReady,
-              )}
+            : iconButton('Rotate', <RotateGlyph />, rotate, !inputReady)}
+          <PaneOverflowMenu
+            label="Capture device"
+            triggerLabel="Capture"
+            items={captureItems}
+            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+          >
+            <CameraGlyph />
+          </PaneOverflowMenu>
           <PaneOverflowMenu
             label={`More ${session.name} actions`}
             items={menuItems}
             triggerRef={menuButtonRef}
-            triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
+            triggerProps={{ tabIndex: -1 }}
           >
             <MoreGlyph />
           </PaneOverflowMenu>

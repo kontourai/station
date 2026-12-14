@@ -2030,7 +2030,7 @@ test('the requester can reopen a lost acknowledgement and withdraw only the exac
   ).toBeUndefined();
   expect(bridge).not.toHaveBeenCalled();
   const accepted = await sender.submit(input);
-  if (!accepted) throw Error('Expected a waiting request');
+  if (accepted?.kind !== 'accepted') throw Error('Expected a waiting request');
   expect(accepted).toMatchObject({
     kind: 'accepted',
     replayed: false,
@@ -2275,7 +2275,7 @@ test('two approved accounts refine a published answer without adopting the other
   });
   const input = initialRequest(f);
   const first = await a.submit(input);
-  if (!first) throw Error('Missing first request');
+  if (first?.kind !== 'accepted') throw Error('Missing first request');
   expect(b.list()?.records).toEqual([]);
   expect(
     await b.withdraw(input.operationId, {
@@ -2324,7 +2324,10 @@ test('two approved accounts refine a published answer without adopting the other
     target: { kind: 'thread', thread: first.record.thread },
     context: { ...input.context, results: [original] },
   });
-  expect(retry?.record.requesterId).toBe(other.id);
+  expect(retry).toMatchObject({
+    kind: 'accepted',
+    record: { requesterId: other.id },
+  });
   await drive();
   expect(send).toHaveBeenCalledTimes(2);
   const secondBody = String(send.mock.calls[1]![1]?.body);
@@ -2363,7 +2366,8 @@ test('two approved accounts refine a published answer without adopting the other
       review: [{ threadId, ordinal: 1, body }],
     }) as const;
   const waiting = await b.submit(ask('withdraw-feedback'));
-  if (!waiting) throw Error('Missing selected feedback request');
+  if (waiting?.kind !== 'accepted')
+    throw Error('Missing selected feedback request');
   expect(JSON.stringify(store.listOpen())).not.toContain(body);
   expect(
     await b.withdraw('withdraw-feedback', {
@@ -2377,7 +2381,10 @@ test('two approved accounts refine a published answer without adopting the other
   await drive();
   expect(send).toHaveBeenCalledTimes(2);
   const stale = await b.submit(ask('resolved-in-queue'));
-  expect(stale?.record.state).toBe('waiting');
+  expect(stale).toMatchObject({
+    kind: 'accepted',
+    record: { state: 'waiting' },
+  });
   await reviews.appendSharedAnswer(access, threadId, {
     kind: 'resolved',
     operationId: 'resolve',
@@ -2404,7 +2411,10 @@ test('two approved accounts refine a published answer without adopting the other
     pause: ReturnType<typeof barrier>,
   ) => {
     const requested = ask(operationId);
-    expect((await b.submit(requested))?.replayed).toBe(false);
+    expect(await b.submit(requested)).toMatchObject({
+      kind: 'accepted',
+      replayed: false,
+    });
     const recovered = restoreInbox();
     expect(recovered.bridge()).toBe(true);
     const [queued] = store.listOpen();
@@ -2428,9 +2438,10 @@ test('two approved accounts refine a published answer without adopting the other
     }
     expect(await running).toBe('advanced');
     expect(pendingExecution()).toBe(false);
-    expect((await open(second.request)?.submit(requested))?.replayed).toBe(
-      true,
-    );
+    expect(await open(second.request)?.submit(requested)).toMatchObject({
+      kind: 'accepted',
+      replayed: true,
+    });
     expect(restoreInbox().bridge()).toBe(true);
     expect(store.listOpen()).toEqual([]);
   };
@@ -2489,7 +2500,10 @@ test('two approved accounts refine a published answer without adopting the other
     target: { kind: 'thread', thread: first.record.thread },
     context: { ...input.context, results: [addressed] },
   });
-  expect(followUp?.record.state).toBe('waiting');
+  expect(followUp).toMatchObject({
+    kind: 'accepted',
+    record: { state: 'waiting' },
+  });
   const [next] = store.listOpen();
   if (!next) throw Error('Missing follow-up on the same thread');
   expect(await restoreInbox().drive(next)).toBe('advanced');
@@ -2592,7 +2606,7 @@ test('a pending feedback selection survives host shutdown and a lost acknowledge
   const author = first.open(f.request);
   const input = initialRequest(f);
   const accepted = await author.submit(input);
-  if (!accepted) throw Error('Missing original request');
+  if (accepted?.kind !== 'accepted') throw Error('Missing original request');
   await first.drive();
   const original = author.publications()?.[0]?.reference;
   if (!original) throw Error('Missing original answer');

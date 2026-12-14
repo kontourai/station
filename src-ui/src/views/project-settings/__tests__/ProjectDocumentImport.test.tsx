@@ -102,6 +102,41 @@ function saved() {
   };
 }
 
+test('staged documents need a fresh choice after the same store ID is reconnected', async () => {
+  const view = render(<ProjectDocumentImport {...props} />);
+  const choose = () =>
+    fireEvent.change(screen.getByLabelText('Destination store'), {
+      target: { value: root.id },
+    });
+  choose();
+  fireEvent.change(screen.getByLabelText('Documents'), {
+    target: { files: [file('A policy')] },
+  });
+  await screen.findByText(/SHA-256:/);
+  const button = screen.getByRole('button', {
+    name: 'Import 1 document',
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  view.rerender(<ProjectDocumentImport {...props} sourcesAvailable={false} />);
+  expect(button.disabled).toBe(true);
+  const replacement = {
+    ...root,
+    registrationId: '33333333-3333-4333-8333-333333333333',
+  };
+  view.rerender(<ProjectDocumentImport {...props} roots={[replacement]} />);
+  expect(screen.getByText(/destination changed/i)).toBeTruthy();
+  expect(button.disabled).toBe(true);
+  expect(state.upload).not.toHaveBeenCalled();
+  choose();
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(state.upload).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRoot: replacement }),
+    ),
+  );
+});
+
 test('preview precedes upload and lost acknowledgement retains only a recovery pointer without automatic resend', async () => {
   state.upload.mockImplementation(async () => {
     expect(Object.values(localStorage).join('')).toContain('requestId');
@@ -117,7 +152,7 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   });
   await screen.findByText(/SHA-256:/);
   expect(state.upload).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Import 1 documents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 document' }));
   await screen.findByText('Try again in a moment.');
   expect(screen.queryByText('Connection lost')).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
@@ -225,7 +260,7 @@ test('stale tabs retain separate import pointers and setting aside cannot delete
       target: { files: [file('Tab source')] },
     });
     await tab.findByText(/SHA-256:/);
-    fireEvent.click(tab.getByRole('button', { name: 'Import 1 documents' }));
+    fireEvent.click(tab.getByRole('button', { name: 'Import 1 document' }));
     await tab.findByText('Try again in a moment.');
     expect(tab.queryByText('Lost response')).toBeNull();
   }

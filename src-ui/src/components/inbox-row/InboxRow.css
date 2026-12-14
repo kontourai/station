@@ -367,37 +367,13 @@
 .inbox-row__status[data-tone="active"] .inbox-row__word,
 .inbox-row__status[data-tone="active"] .inbox-row__status-glyph,
 .inbox-row__slim-status[data-tone="active"] {
-  color: var(--success-text);
+  color: var(--k-active);
 }
 
 .inbox-row__status[data-tone="broken"] .inbox-row__word,
 .inbox-row__status[data-tone="broken"] .inbox-row__status-glyph,
 .inbox-row__slim-status[data-tone="broken"] {
   color: var(--status-error);
-}
-
-/* A waiting-on-you icon pulses. Running is a
- * static icon, a word and a ticking number, and so is a `caution` row. The global reduced-motion reset
- * in tokens.css limits this to one near-instant iteration. */
-.inbox-row__status[data-tone="attention"] .inbox-row__status-glyph {
-  animation: inbox-row-attention-pulse var(--motion-status-pulse)
-    var(--ease-standard) infinite;
-}
-
-.main-content[inert][aria-hidden="true"]
-  .inbox-row__status[data-tone="attention"]
-  .inbox-row__status-glyph {
-  animation: none;
-}
-
-@keyframes inbox-row-attention-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
 }
 
 /* Chip line. Absent from the DOM when there is no chip. */

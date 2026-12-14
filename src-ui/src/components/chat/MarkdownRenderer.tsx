@@ -269,7 +269,7 @@ function MarkdownRendererComponent({
   try {
     blocks = splitBlocks(children);
   } catch (error) {
-    // Deterministic splitter failures recur every ~80ms flush; warn once so
+    // Deterministic splitter failures recur on every flush. Warn once so
     // the fallback is observable without flooding the console.
     if (!warnedSplitterFallback) {
       warnedSplitterFallback = true;

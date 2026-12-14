@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCLI, resolveConfig } from 'vitest/node';
 import type { JsonAssertionResult } from 'vitest/reporters';
 import packageJson from '../../package.json';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import config from '../../vitest.config';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import {
@@ -30,6 +32,8 @@ function runFocusedCli(args: string[]) {
 }
 
 describe('Vitest worktree exclusion', () => {
+  const makeTempDir = trackTempDirs();
+
   it('keeps repository-local Station worktrees out of test discovery', () => {
     const testConfig = config.test as { exclude?: string[] };
 
@@ -67,6 +71,66 @@ describe('Vitest worktree exclusion', () => {
     // is the sentinel assertion above; avoid coupling it to unrelated corpus
     // growth or the host operating system.
     expect(listedTests.length).toBeGreaterThan(0);
+  }, 35_000);
+
+  it('excludes only the retained browser artifact during file discovery', () => {
+    const repoRoot = path.resolve(import.meta.dirname, '../..');
+    const root = makeTempDir('vitest-evidence-discovery-');
+    const retainedArtifact =
+      '.kontourai/veritas/evidence/browser-device-complete/correction-original-BrowserDeviceCapture.browser.test.tsx';
+    const neighboringControl =
+      '.kontourai/veritas/evidence/browser-device-complete/legitimate-discovery-control.test.ts';
+    for (const file of [
+      ELIGIBLE_FOCUSED_TEST,
+      retainedArtifact,
+      neighboringControl,
+    ])
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    copyFileSync(
+      path.join(repoRoot, ELIGIBLE_FOCUSED_TEST),
+      path.join(root, ELIGIBLE_FOCUSED_TEST),
+    );
+    copyFileSync(
+      path.join(repoRoot, ELIGIBLE_FOCUSED_TEST),
+      path.join(root, neighboringControl),
+    );
+    writeFileSync(
+      path.join(root, retainedArtifact),
+      'throw new Error("discovery-only fixture executed");\n',
+    );
+    for (const file of ['vitest.setup.ts', 'vitest.global-setup.ts'])
+      copyFileSync(path.join(repoRoot, file), path.join(root, file));
+
+    const result = spawnSyncBounded(
+      process.execPath,
+      [
+        path.join(repoRoot, 'node_modules', 'vitest', 'vitest.mjs'),
+        'list',
+        '--filesOnly',
+        '--json',
+        '--root',
+        root,
+        '--config',
+        path.join(repoRoot, 'vitest.config.ts'),
+      ],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+      },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.signal).toBeNull();
+    expect(result.status, result.stderr).toBe(0);
+    const files: Array<{ file: string }> = JSON.parse(String(result.stdout));
+    const listed = files.map(({ file }) =>
+      path.relative(root, file).split(path.sep).join('/'),
+    );
+    expect(listed).not.toContain(retainedArtifact);
+    expect(listed.sort()).toEqual(
+      [ELIGIBLE_FOCUSED_TEST, neighboringControl].sort(),
+    );
   }, 35_000);
 
   it('bounds workers in every canonical unit-test lane', () => {

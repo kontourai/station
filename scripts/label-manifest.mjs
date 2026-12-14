@@ -31,6 +31,7 @@ export const EXPECTED_LABEL_NAMES = Object.freeze([
   'flaky',
   'full-checks',
   'github_actions',
+  'go',
   'good first issue',
   'help wanted',
   'invalid',
@@ -50,6 +51,7 @@ export const EXPECTED_LABEL_NAMES = Object.freeze([
   'stage:source',
   'stage:stable',
   'station-autoland',
+  'ui-refresh',
   'wontfix',
 ]);
 export const RETIRED_LABELS = Object.freeze([

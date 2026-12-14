@@ -1,0 +1,11 @@
+{
+  "revision": "780b9720c38fc72541a04a4e54de94b71340d327",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared preview Inbox row and its desktop and mobile callers. The move of Row details into the Chats controls and the two-line row title leave reader navigation and composer behavior as described.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced Row details from the desktop toolbar and phone overflow menu through the existing device setting to the row indicators. The row title uses a two-line clamp and the lower-left label uses environment provenance or the chat's Station binding when available. Source review.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/ChatRowDetails.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the desktop toolbar and shared preview rows against the Chat workspace preview walkthrough. Opening a chat and returning to the list use the same entry points. The responsive UI guide covers the row layout and display options.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

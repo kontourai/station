@@ -469,13 +469,13 @@ async function world(
     directory: join(home, 'automation'),
   });
   // As the poller does: the source's actionable rules, read for the delivery.
-  const intake = (event = normalized.event) =>
+  const intake = (event = normalized.event, transportId = event.semanticKey) =>
     recordAutomationEvent({
       ledger,
       rules: store.actionableRules(source.id),
       source: store.read().sources[0],
       event,
-      transportId: event.semanticKey,
+      transportId,
       now: Date.now(),
     });
   if (!options.newIssue) intake();
@@ -4934,6 +4934,115 @@ function stepRoutes(
     });
   return { post };
 }
+
+test.each(['tick', 'answer'] as const)(
+  'a lower token budget retires the one triage question on %s after redelivery and restart',
+  async (firstCheck) => {
+    const w = await steppedWorld();
+    expect(w.intake().duplicateLayer).toBe('transport');
+    const started = await running(w);
+    await useTokens(w, started.intentId, 15_000);
+    await endTurn(w, started.intentId);
+    await w.runtime.tick();
+    const intent = w.ledger.readIntent(started.intentId)!;
+    expect(intent.state).toBe('waiting');
+    expect(w.adapter.sends).toHaveLength(1);
+    await w.crashAndRestart();
+    expect(w.intake().duplicateLayer).toBe('transport');
+    expect(w.intake(w.firstEvent, 'another-delivery').duplicateLayer).toBe(
+      'semantic',
+    );
+    await w.runtime.tick();
+    expect(w.ledger.listActionIntents()).toHaveLength(1);
+    expect(w.graph.listTasks().map(({ id }) => id)).toEqual([intent.taskId]);
+    expect(stepQuestions(w, intent).map(({ state }) => state)).toEqual([
+      'open',
+    ]);
+    await editRule(w, (rule) => {
+      const action = rule.action as NativeAction;
+      return {
+        action: { ...action, budget: { ...action.budget, maxTokens: 15_000 } },
+      };
+    });
+    if (firstCheck === 'tick') {
+      await w.runtime.tick();
+      expect(w.ledger.readIntent(intent.intentId)?.state).toBe('failed');
+    }
+    const response = await stepRoutes(w).post(
+      `/automations/runs/${intent.intentId}/answer`,
+      { waitId: intent.wait!.id, choiceId: 'yes' },
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'not-waiting' });
+    expect(w.ledger.readIntent(intent.intentId)?.stepAnswers).toBeUndefined();
+    w.rebootController();
+    await w.runtime.tick();
+    expect(settled(w, intent)).toMatchObject({
+      state: 'failed',
+      reason: 'step_budget_exhausted',
+      delivery: 'failed',
+    });
+    expect(stepQuestions(w, intent).map(({ state }) => state)).toEqual([
+      'open',
+      'retired',
+    ]);
+    const task = w.graph.readTaskView(intent.taskId!)!;
+    expect(task.status).toBe('review');
+    expect(
+      readAutomationTaskProjection(w.ledger, task)?.steps?.question,
+    ).toBeUndefined();
+    expect(
+      w.eventStore
+        .listEvents(intent.sessionId!)
+        .map(({ payload }) => payload)
+        .filter(
+          (event) =>
+            event.method === 'session.state-changed' &&
+            event.sessionState === 'blocked',
+        ),
+    ).toEqual([
+      expect.objectContaining({
+        reason: expect.stringMatching(/budget was used up/),
+      }),
+    ]);
+    expect(w.adapter.sends).toHaveLength(0);
+  },
+);
+
+test.each(['yes', 'no'])(
+  'a wall budget cut preserves an already recorded choice (%s) across restart',
+  async (choiceId) => {
+    const forward = clockForward();
+    const w = await steppedWorld({ maxWallRuntimeMs: 60 * MINUTE });
+    const started = await running(w);
+    forward(10 * MINUTE);
+    await endTurn(w, started.intentId);
+    await w.runtime.tick();
+    const intent = w.ledger.readIntent(started.intentId)!;
+    expect(intent.state).toBe('waiting');
+    expect(ledgerAnswer(w, intent, choiceId).kind).toBe('answered');
+    await editRule(w, (rule) => {
+      const action = rule.action as NativeAction;
+      return {
+        action: {
+          ...action,
+          budget: { ...action.budget, maxWallRuntimeMs: 5 * MINUTE },
+        },
+      };
+    });
+    w.rebootController();
+    const interrupts = vi.spyOn(w.service, 'interruptTurn');
+    await w.runtime.tick();
+    expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+      state: choiceId === 'yes' ? 'failed' : 'completed',
+      reason: choiceId === 'yes' ? 'step_budget_exhausted' : 'step_stop_chosen',
+      stepAnswers: [{ choiceId, waitId: intent.wait!.id }],
+    });
+    expect(stepQuestions(w, intent).at(-1)?.state).toBe('answered');
+    expect(interrupts).not.toHaveBeenCalled();
+    expect(w.adapter.sends).toHaveLength(1);
+  },
+);
 
 test('the answer route records the operator’s choice and continues the run; a repeat is refused', async () => {
   const w = await steppedWorld();

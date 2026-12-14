@@ -1618,6 +1618,32 @@
 
     "packages/agent-runtime/src/__tests__/turn-retention.process.test.ts",
 
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "src-ui/src/hooks/useComposerAttachments.ts",
+
+    "src-ui/src/contexts/chat-drafts-store.ts",
+
+    "src-ui/src/lib/conversation-file-intake.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/useBrowserArtifactIntake.ts",
+
+    "src-ui/src/__tests__/useChatInput.browserIntake.test.tsx",
+
+    "src-ui/src/live-surface/LiveSurfaceCanvas.css",
+
+    "src-ui/src/workspace-panes/PaneOverflowMenu.tsx",
+
+    "src-ui/src/workspace-panes/PaneOverflowMenu.css",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx",
+
+    "src-ui/src/views/settings/BrowserLocalTargetsPanel.tsx",
+
+    "src-ui/src/workspace-panes/device/DeviceToolsDrawer.tsx",
+
+    "src-ui/src/workspace-panes/deviceOutcome.ts",
+
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx",
 
     "src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx",
@@ -1789,8 +1815,6 @@
     "src-ui/src/hooks/orchestration/engineStartWaits.ts",
 
     "src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts",
-
-    "src-ui/src/hooks/useChatInput.ts",
 
     "src-server/services/orchestration/__tests__/engine-start-capacity-recovery.test.ts",
 

@@ -102,7 +102,7 @@ export function GuestPendingRequests({
     <>
       {requests.isError && (
         <Button variant="ghost" onClick={() => void requests.refetch()}>
-          Retry
+          Retry requests
         </Button>
       )}
       {rows.map((row, index) => (

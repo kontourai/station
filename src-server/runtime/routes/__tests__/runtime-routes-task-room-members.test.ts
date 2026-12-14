@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import {
   cpSync,
   mkdirSync,
@@ -7,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { canonicalJson } from '@kontourai/relay';
 import {
   AGENT_AUDIENCE_VERSION,
   AGENT_SHARED_TURNS_VERSION,
@@ -1450,6 +1452,32 @@ test('two paired contributors publish and refine an approved agent answer throug
       .status,
   ).toBe(404);
   expect(sent).toEqual([]);
+  const stale = {
+    ...input,
+    context: {
+      ...input.context,
+      brief: { documentRevision, digest: '0'.repeat(64) },
+    },
+  };
+  // This prompt fits the wire limit but exceeds the compact journal limit.
+  const oversized = { ...input, prompt: '\u0001'.repeat(12000) };
+  for (const [reason, intent] of [
+    ['context', stale],
+    ['capacity', oversized],
+  ] as const)
+    expect(await read(alice, requests, post(intent))).toEqual({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'not-sent',
+      reason,
+      expectedActorId: alice.principal.id,
+      projectId: f.project.id,
+      taskId: f.task.id,
+      taskCreatedAt: f.task.createdAt,
+      operationId: intent.operationId,
+      inputDigest: hash('sha256', canonicalJson(intent)),
+    });
+  expect(await read(alice, requests)).toMatchObject({ records: [] });
+  expect(sent).toEqual([]);
   const accepted = await read<{ record: SharedWorkRecord }>(
     alice,
     requests,
@@ -1489,6 +1517,13 @@ test('two paired contributors publish and refine an approved agent answer throug
     return ref;
   };
   const first = await published(bob, alice, 1);
+  // A different payload for a reserved operation cannot attest non-acceptance.
+  expect((await f.request(alice, requests, post(stale))).status).toBe(404);
+  expect(await read(alice, requests, post(input))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { inputDigest: accepted.record.inputDigest },
+  });
   expect(await read(bob, result(first))).toEqual({
     reference: first,
     markdown: 'Friday at 10.',

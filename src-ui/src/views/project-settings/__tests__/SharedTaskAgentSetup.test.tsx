@@ -194,7 +194,8 @@ test('Project Agents requires an explicit local provider and model and creates o
       },
     ],
   });
-  await open();
+  const dialog = await open();
+  expect(dialog.textContent).toContain('Contributors in Scout');
   expect(await screen.findByLabelText('Ollama connection')).toHaveProperty(
     'value',
     '',

@@ -3036,7 +3036,7 @@ describe('persistent runner policy', () => {
       file: '.github/workflows/ci.yml',
       jobId: 'fast-checks',
       message:
-        'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.',
+        'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
     });
   });
 
@@ -4609,6 +4609,12 @@ describe('merge-queue regression workflow policy', () => {
   }
 
   test.each([
+    [
+      'an aggregate publishing with candidate code',
+      (steps: Array<Record<string, unknown>>) => {
+        steps[1].with = { ref: 'HEAD' };
+      },
+    ],
     [
       'an aggregate that runs an action',
       (steps: Array<Record<string, unknown>>) =>

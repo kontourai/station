@@ -22,12 +22,14 @@ import {
   serviceUpdatePaths,
 } from '@kontourai/station-shared/service-launcher-protocol';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  createGateTestRegistry,
+  GateTestAdapter,
+} from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-
-vi.mock('../../../telemetry/metrics.js', () => ({
-  systemOps: { add: vi.fn() },
-}));
+import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 
 const { createSystemUpdateRoutes } = await import('../system-update-routes.js');
 const {
@@ -1188,11 +1190,22 @@ function manualTimers(clock: { now: number }) {
   };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { resolve, promise };
+}
+
 function coordinatorFor(
   install: Install,
   options: {
     policy?: string;
     env?: NodeJS.ProcessEnv;
+    reserveIdleRestart?: () => Promise<
+      { turns: number } | { release: () => void }
+    >;
     running?: () =>
       | Array<{ sessionId: string }>
       | Promise<Array<{ sessionId: string }>>;
@@ -1233,7 +1246,14 @@ function coordinatorFor(
       await options.onPolicyRead?.();
       return policy;
     },
-    listRunningTurns: async () => (await options.running?.()) ?? [],
+    reserveIdleRestart:
+      options.reserveIdleRestart ??
+      (async () => {
+        const running = await options.running?.();
+        return running?.length
+          ? { turns: running.length }
+          : { release: vi.fn() };
+      }),
     subscribe: (listener) => {
       busListener = listener;
       return () => {
@@ -1638,7 +1658,7 @@ describe('the server update coordinator (#3851)', () => {
       provenance: () => resolveInstallProvenance(install.moduleDir),
       options: { env: {} },
       readDownloadPolicy: async () => 'immediately',
-      listRunningTurns: async () => [],
+      reserveIdleRestart: async () => ({ release: vi.fn() }),
       publish: vi.fn(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
@@ -1651,6 +1671,139 @@ describe('the server update coordinator (#3851)', () => {
 });
 
 describe('the update state, apply-when-idle and running-turns routes (#3851)', () => {
+  test('idle update waits for delegated startup, holds admission across handoff and reopens on refusal', async () => {
+    const install = makeInstall();
+    stageOnDisk(install, NEWER, STAGE_REQUEST);
+    const adapter = new GateTestAdapter();
+    const engine = adapter.startSession.bind(adapter);
+    const pending = deferred<void>();
+    const starts = vi
+      .spyOn(adapter, 'startSession')
+      .mockImplementationOnce(async (input) => {
+        await pending.promise;
+        return engine(input);
+      });
+    const service = new OrchestrationService({
+      adapterRegistry: createGateTestRegistry(adapter),
+      eventBus: new EventBus(),
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const start = (threadId: string) =>
+      service.startSessionInternal(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        { userId: 'owner' },
+        {
+          resourceAdmissionIntent: 'delegated_background',
+          ephemeralSessionVisibility: true,
+        },
+      );
+    const { coordinator, request, advance, timers, clock } = coordinatorFor(
+      install,
+      {
+        reserveIdleRestart: async () => service.reserveIdleRestart(),
+      },
+    );
+    const app = createApp(install, {
+      extraDeps: { serverUpdate: coordinator },
+    });
+    coordinator.start();
+    coordinator.markReady();
+    const launching = start('delegated');
+    try {
+      await vi.waitFor(() => expect(starts).toHaveBeenCalledOnce());
+      const scheduled = await app.request('/core-update/apply-when-idle', {
+        method: 'PUT',
+        body: JSON.stringify({ version: NEWER }),
+        headers: { 'content-type': 'application/json' },
+      });
+      expect(scheduled.status).toBe(200);
+      await vi.waitFor(() =>
+        expect(
+          timers.live().some((timer) => timer.due === clock.now + 2000),
+        ).toBe(true),
+      );
+      expect(request()).toBeNull();
+      pending.resolve();
+      expect((await launching).status).toBe('accepted');
+      // No runtime events are emitted by this adapter when the start settles.
+      await advance(2000);
+      expect(request()).toMatchObject({ mode: 'apply', targetVersion: NEWER });
+      await advance(1000);
+      expect(await start('during-update')).toMatchObject({
+        status: 'rejected',
+        failure: { kind: 'busy', retryable: true },
+      });
+      expect(starts).toHaveBeenCalledOnce();
+      const apply = settleRequest(install, {
+        status: 'rejected',
+        requestId: STAGE_REQUEST,
+        reason: 'earlier request',
+      });
+      await advance(1000);
+      const cancel = await app.request('/core-update/apply-when-idle', {
+        method: 'DELETE',
+      });
+      expect(cancel.status).toBe(409);
+      expect(await start('after-stale-result')).toMatchObject({
+        status: 'rejected',
+        failure: { kind: 'busy', retryable: true },
+      });
+      expect(starts).toHaveBeenCalledOnce();
+      writeFileSync(
+        serviceUpdatePaths(install.installRoot).result,
+        JSON.stringify({
+          requestId: apply?.id,
+          at: '2026-10-19T10:30:00.000Z',
+          status: 'rejected',
+          reason: 'launcher refused',
+        }),
+      );
+      await advance(1000);
+      expect((await start('after-refusal')).status).toBe('accepted');
+      expect(starts).toHaveBeenCalledTimes(2);
+    } finally {
+      pending.resolve();
+      coordinator.stop();
+      await launching;
+      await service.shutdown();
+    }
+  });
+
+  test.each(['missing staged version', 'throwing preflight'])(
+    '%s before handoff releases the idle reservation',
+    async (failure) => {
+      const install = makeInstall();
+      stageOnDisk(install, NEWER, STAGE_REQUEST);
+      const release = vi.fn();
+      const managedUpdates = {};
+      const { coordinator, request } = coordinatorFor(install, {
+        managedUpdates,
+        reserveIdleRestart: async () => {
+          if (failure === 'missing staged version')
+            rmSync(serviceUpdatePaths(install.installRoot).result);
+          else
+            Object.defineProperty(managedUpdates, 'feedUrl', {
+              get() {
+                throw new Error('Policy unavailable during preflight');
+              },
+            });
+          return { release };
+        },
+      });
+      coordinator.start();
+      coordinator.markReady();
+      try {
+        expect(await coordinator.setApplyWhenIdle(NEWER)).toMatchObject({
+          ok: true,
+        });
+        await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+        expect(request()).toBeNull();
+      } finally {
+        coordinator.stop();
+      }
+    },
+  );
+
   test('serve the coordinator’s state, set and cancel the intent, and list running turns', async () => {
     const install = makeInstall();
     stageOnDisk(install, NEWER, STAGE_REQUEST);
@@ -1742,15 +1895,15 @@ describe('the coordinator after review (#3851 F2-F8, F12)', () => {
   test('F2: a cancel while the idle check waits on the running turns restarts nothing', async () => {
     const install = makeInstall();
     stageOnDisk(install, NEWER, STAGE_REQUEST);
-    let answer: (turns: Array<{ sessionId: string }>) => void = () => undefined;
+    const answer = deferred<{ release: () => void }>();
+    const release = vi.fn();
     let asked = false;
     const { coordinator, request } = coordinatorFor(install, {
       policy: 'never',
-      running: () =>
-        new Promise((resolve) => {
-          asked = true;
-          answer = resolve;
-        }),
+      reserveIdleRestart: () => {
+        asked = true;
+        return answer.promise;
+      },
     });
     coordinator.start();
     coordinator.markReady();
@@ -1759,8 +1912,8 @@ describe('the coordinator after review (#3851 F2-F8, F12)', () => {
     await vi.waitFor(() => expect(asked).toBe(true));
     // The evaluation is waiting; the person cancels.
     expect(await coordinator.cancelApplyWhenIdle()).toMatchObject({ ok: true });
-    answer([]);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    answer.resolve({ release });
+    await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
     expect(request()).toBeNull();
     coordinator.stop();
   });
@@ -2580,7 +2733,7 @@ describe('the coordinator hears settings saves on its own subscription (#3851)',
         arch: 'x64',
       },
       readDownloadPolicy: async () => policy,
-      listRunningTurns: async () => [],
+      reserveIdleRestart: async () => ({ release: vi.fn() }),
       subscribe: (listener) => {
         busListener = listener;
         return () => undefined;

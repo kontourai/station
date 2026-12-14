@@ -151,7 +151,12 @@ test('the composer and Permissions page show the same four mode descriptions', a
     ],
   ]) {
     expect(
-      within(options).getByRole('radio', { name: `${label} ${description}` }),
+      within(options).getByRole('radio', {
+        name:
+          label === 'Full access'
+            ? `${label} Caution ${description} Stays until you change it.`
+            : `${label} ${description}`,
+      }),
     ).toBeTruthy();
     expect(within(page).getByText(description)).toBeTruthy();
   }
@@ -168,6 +173,9 @@ test('Preview only changes the example and resolves a Project exception ahead of
   for (const [label, explanation] of [
     ["Where a chat's mode comes from", 'Read left to right'],
     ['Station default', 'Used when nothing above sets a mode'],
+    ['Saved approval guardian', 'Checks supported approval requests'],
+    ['Autopilot', 'Grants full access for a set time'],
+    ['Delegation', 'Grants specify what delegated work can do'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });
     fireEvent.click(button);
@@ -204,7 +212,7 @@ test('Preview only changes the example and resolves a Project exception ahead of
     target: { value: 'demo' },
   });
   expect(summary.getByRole('status').textContent).toContain(
-    'would start in Auto, because the Demo project sets it.',
+    'would start in Auto, because the Demo Project sets it.',
   );
   expect(
     change.getByRole('combobox', { name: 'Default approval mode' }),
@@ -223,7 +231,7 @@ test('the summary jumps to its fact and the composer opens Settings in app', asy
   fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'Permissions and safety settings',
+      name: 'Settings › Permissions and safety',
     }),
   );
   expect(window.location.pathname + window.location.search).toBe(
@@ -284,6 +292,10 @@ test('agent rule coverage follows the bound adapter, including custom connection
 test('a Member with previews off sees no empty grant headings', async () => {
   fixture.preview = false;
   await setup({ readOnly: true });
+  const safety = within(screen.getByLabelText('Safety status'));
+  expect(safety.getByText('Approval guardian')).toBeTruthy();
+  expect(safety.getByText('Off')).toBeTruthy();
+  expect(safety.getAllByText('Owner only')).toHaveLength(2);
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );

@@ -16,17 +16,16 @@ const anchoredRoleBindings = new Set([
   'src-ui/src/components/project-sidebar/SidebarPopover',
 ]);
 
-const preShellDialogCeilings = {
-  // Connect supplies the pre-shell pairing modal. Its package is consumed by
-  // the Station shell and cannot import the shell's dialog frame.
-  'packages/connect/src/react/ConnectionManagerModalContent.tsx': 1,
-};
+// The packages mount the shared DOM lifecycle through these two panel refs.
+const packagePanels = new Map([
+  ['packages/sdk/src/components/PackageDialog.tsx', ['PackageDialog', 'panel']],
+  [
+    'packages/connect/src/react/ConnectionManagerModalContent.tsx',
+    ['ConnectionManagerModalContent', 'dialogRef'],
+  ],
+]);
 
 const packageExemptions = new Set([
-  // SDK auth renewal renders in plugin hosts that cannot import the Station shell.
-  'packages/sdk/src/components/AuthStatusBadge.tsx',
-  // The published SDK picker owns focus for hosts without Station shell imports.
-  'packages/sdk/src/components/AutoSelectModal.tsx',
   // The example's event editor runs as a plugin and uses its local modal stack.
   'examples/enterprise-layout/src/CreateEventModal.tsx',
   // The plugin's three opportunity editors share the example's local modal stack.
@@ -60,44 +59,114 @@ function ownerBindings(file, ast) {
   return bindings;
 }
 
-function* expressionBranches(expression) {
-  if (!expression) return;
+function* expressionBranches(expression, resolve, seen = new Set()) {
+  if (!expression || seen.has(expression)) return;
+  seen.add(expression);
   if (
     ts.isParenthesizedExpression(expression) ||
     ts.isAsExpression(expression) ||
     ts.isSatisfiesExpression(expression) ||
     ts.isTypeAssertionExpression(expression)
   ) {
-    yield* expressionBranches(expression.expression);
+    yield* expressionBranches(expression.expression, resolve, seen);
   } else if (ts.isConditionalExpression(expression)) {
-    yield* expressionBranches(expression.whenTrue);
-    yield* expressionBranches(expression.whenFalse);
+    yield* expressionBranches(expression.whenTrue, resolve, seen);
+    yield* expressionBranches(expression.whenFalse, resolve, seen);
+  } else if (ts.isIdentifier(expression)) {
+    yield* expressionBranches(resolve(expression), resolve, seen);
   } else {
     yield expression;
   }
 }
 
-function* spreadRoleValues(expression) {
-  for (const branch of expressionBranches(expression)) {
+function* spreadRoleValues(expression, resolve, seen = new Set()) {
+  for (const branch of expressionBranches(expression, resolve, seen)) {
     if (!ts.isObjectLiteralExpression(branch)) continue;
     for (const property of branch.properties) {
       if (ts.isSpreadAssignment(property)) {
-        yield* spreadRoleValues(property.expression);
+        yield* spreadRoleValues(property.expression, resolve, seen);
       } else if (
-        ts.isPropertyAssignment(property) &&
+        (ts.isPropertyAssignment(property) ||
+          ts.isShorthandPropertyAssignment(property)) &&
         (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
         property.name.text === 'role'
       ) {
-        yield* expressionBranches(property.initializer);
+        yield* expressionBranches(
+          ts.isShorthandPropertyAssignment(property)
+            ? property.name
+            : property.initializer,
+          resolve,
+        );
       }
     }
   }
+}
+
+export function packageDialogRole(node, file) {
+  const owner = packagePanels.get(file);
+  if (!owner || node.tagName.getText() !== 'div') return;
+  const [component, panelRef] = owner;
+  let scope = node.parent;
+  while (scope && !ts.isFunctionLike(scope)) scope = scope.parent;
+  if (
+    !scope ||
+    !ts.isFunctionDeclaration(scope) ||
+    scope.name?.text !== component
+  )
+    return;
+
+  const attributes = node.attributes.properties;
+  const attribute = (name) =>
+    attributes.find(
+      (entry) => ts.isJsxAttribute(entry) && entry.name.getText() === name,
+    );
+  const role = attribute('role');
+  if (
+    role?.initializer?.getText() === '"dialog"' &&
+    attribute('ref')?.initializer?.getText() === `{${panelRef}}` &&
+    attribute('aria-modal')?.initializer?.getText() === '"true"' &&
+    attribute('aria-labelledby')?.initializer?.getText() === '{titleId}'
+  )
+    return role;
 }
 
 function literalDialogRoles(file, source) {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const owners = ownerBindings(file, ast);
   const findings = [];
+  let checker;
+  let usedPackagePanel = false;
+
+  function resolve(identifier) {
+    // Resolve local aliases with lexical scope. This program reads only the
+    // current file, and needs neither project imports nor the standard lib.
+    checker ??= ts
+      .createProgram(
+        [file],
+        { noLib: true, noResolve: true },
+        {
+          getSourceFile: (path) => (path === file ? ast : undefined),
+          getDefaultLibFileName: () => '',
+          writeFile: () => {},
+          getCurrentDirectory: () => process.cwd(),
+          getDirectories: () => [],
+          fileExists: (path) => path === file,
+          readFile: () => source,
+          getCanonicalFileName: (path) => path,
+          useCaseSensitiveFileNames: () => true,
+          getNewLine: () => '\n',
+        },
+      )
+      .getTypeChecker();
+    const symbol = ts.isShorthandPropertyAssignment(identifier.parent)
+      ? checker.getShorthandAssignmentValueSymbol(identifier.parent)
+      : checker.getSymbolAtLocation(identifier);
+    const declaration = symbol?.valueDeclaration;
+    if (declaration && ts.isVariableDeclaration(declaration)) {
+      return declaration.initializer;
+    }
+  }
+
   function visit(node) {
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
@@ -106,13 +175,14 @@ function literalDialogRoles(file, source) {
       for (const attribute of node.attributes.properties) {
         let values;
         if (ts.isJsxSpreadAttribute(attribute)) {
-          values = spreadRoleValues(attribute.expression);
+          values = spreadRoleValues(attribute.expression, resolve);
         } else if (attribute.name.getText(ast) === 'role') {
           const initializer = attribute.initializer;
           values = expressionBranches(
             initializer && ts.isJsxExpression(initializer)
               ? initializer.expression
               : initializer,
+            resolve,
           );
         } else {
           continue;
@@ -122,6 +192,13 @@ function literalDialogRoles(file, source) {
             ts.isStringLiteralLike(value) &&
             (value.text === 'dialog' || value.text === 'alertdialog')
           ) {
+            if (
+              !usedPackagePanel &&
+              attribute === packageDialogRole(node, file)
+            ) {
+              usedPackagePanel = true;
+              break;
+            }
             const line =
               ast.getLineAndCharacterOfPosition(value.getStart(ast)).line + 1;
             findings.push({ role: value.text, line });
@@ -168,15 +245,11 @@ export function checkLiteralDialogs() {
     if (!source.includes('role')) continue;
     const findings = literalDialogRoles(file, source);
     total += findings.length;
-    const ceiling = Object.hasOwn(preShellDialogCeilings, file)
-      ? preShellDialogCeilings[file]
-      : Object.hasOwn(baseline, file)
-        ? baseline[file]
-        : 0;
+    const ceiling = Object.hasOwn(baseline, file) ? baseline[file] : 0;
     if (findings.length <= ceiling) continue;
     passed = false;
     console.error(
-      `FAIL: ${file} renders ${findings.length} literal dialog role(s), above its ceiling ${ceiling}. Use Dialog or ResponsiveDialogSurface.`,
+      `FAIL: ${file} renders ${findings.length} literal dialog role(s), above its ceiling ${ceiling}. Use the shared dialog owner for your surface.`,
     );
     for (const { line, role } of findings)
       console.error(`  ${file}:${line}: role="${role}"`);

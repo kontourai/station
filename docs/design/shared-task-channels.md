@@ -32,6 +32,41 @@ contracts; a task board does not replace those surfaces.
 6. Review results and evidence. An engine stopping, a Task status of done, a saved
    artifact, and customer acceptance are separate observations.
 
+## When the person who started the work leaves
+
+The [handoff journey](https://github.com/kontourai/station/issues/6396)
+tests the design with a second person. The first person can work alone,
+choose one finding, preview the audience and bring it into a Project. Keep
+the private draft, transcript and other references separate. A reader
+should see the exact contribution, the next decision and who can make it.
+
+In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
+preview, a person can already save a proposed Task under a recent answer
+and start it separately. Sharing and deployment sign-in must be off.
+The rest of this journey is a target.
+
+1. Show [people and Agents](https://github.com/kontourai/station/issues/6397)
+   in one conversation. Open a profile to inspect responsibility, current
+   availability, access and funding before inviting a specialist or a team.
+   Inviting them and starting work are separate decisions.
+2. Give each outcome one Task room. Link the initiating thread and any
+   branches or pull requests. Keep intermediate activity on an updating
+   card. Send decisions, consequential exceptions and reviewable results
+   to the responsible person's [Inbox](https://github.com/kontourai/station/issues/6399).
+3. Have the second person request a revision, inspect the changes and
+   evidence, and accept an exact version. Return a permitted link to the
+   original conversation. Let someone publish a
+   [reviewed lesson](https://github.com/kontourai/station/issues/6398)
+   and find it from another Task with its sources.
+4. Repeat with an [independent Station](https://github.com/kontourai/station/issues/6400).
+   Each participant chooses their own runner. An optional messaging
+   plugin should use the same invitation, review and publication rules.
+
+Measure time to the second person's first useful action, context they had
+to reconstruct, interruptions and duplicate effects. Check what remains
+visible after revocation and after a restart. Keep the solo path free of
+team setup.
+
 ## Room navigation
 
 On a phone, a shared Project overview shows the channels the member can read

@@ -220,6 +220,7 @@ describe('client/delegations fetchers (#977 Wave 2)', () => {
       currentSessionId: legacyCreate.sessionId,
     });
     expect(created).not.toHaveProperty('resumable');
+    expect(created.turnId).toBeUndefined();
 
     const inventory = await listDelegatedTasks('http://station.test');
     expect(inventory.tasks[0]).toMatchObject({

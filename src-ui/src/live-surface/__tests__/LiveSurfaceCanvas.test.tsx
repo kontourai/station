@@ -306,6 +306,51 @@ describe('LiveSurfaceCanvas', () => {
     await stream.push({ ...frame, header: { ...frame.header, rotation: 90 } });
     expect(onFrameSize).toHaveBeenLastCalledWith({ width: 800, height: 1280 });
   });
+  test.each([true, false])(
+    'non-spatial agent activity is transient and preview enabled=%s',
+    async (enabled) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const h = harness();
+      const view = render(
+        <LiveSurfaceCanvas
+          apiBase={API}
+          surfaceId={SURFACE}
+          label="Device"
+          transport={h.transport as never}
+          agentActionsEnabled={enabled}
+          now={() => 1000}
+        />,
+      );
+      try {
+        await flush();
+        const stream = h.streams.at(-1)!;
+        const record = stateRecord(lease(0));
+        if (record.kind !== 'state') throw new Error('Expected state');
+        record.state.agentActivity = {
+          now: 1000,
+          events: [{ seq: 1, at: 1000, generation: 0, kind: 'text' }],
+        };
+        await stream.push(record);
+        if (enabled) {
+          expect(screen.getByText('Agent sent text').getAttribute('role')).toBe(
+            'status',
+          );
+          act(() => vi.advanceTimersByTime(2500));
+        }
+        expect(screen.queryByText('Agent sent text')).toBeNull();
+        record.state.agentActivity = {
+          now: 5000,
+          events: [{ seq: 2, at: 0, generation: 0, kind: 'text' }],
+        };
+        await stream.push(record);
+        expect(screen.queryByText('Agent sent text')).toBeNull();
+      } finally {
+        view.unmount();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   test('agent geometry is placed against the shown viewport, including letterboxing', async () => {
     const h = harness();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
@@ -509,20 +554,38 @@ describe('LiveSurfaceCanvas', () => {
     // 1000x400 box: the 1280x800 frame draws at 640x400 with 180 px bars.
     layoutCanvas({ left: 0, top: 0, width: 1000, height: 400 });
     const canvas = screen.getByTestId('live-surface-canvas');
+    const keyboard = screen.getByLabelText(
+      'Keyboard input for Browser: example.com',
+    );
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+    });
     fireEvent.pointerDown(canvas, {
       clientX: 500,
       clientY: 200,
       button: 0,
       pointerId: 1,
+      ctrlKey: true,
     });
     fireEvent.pointerUp(canvas, {
       clientX: 500,
       clientY: 200,
       button: 0,
       pointerId: 1,
+      ctrlKey: true,
     });
+    fireEvent.keyUp(keyboard, { key: 'Control', code: 'ControlLeft' });
     await flush();
     expect(h.inputs.flatMap((batch) => batch.events)).toEqual([
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Control',
+        code: 'ControlLeft',
+        modifiers: { ctrl: true },
+      },
       {
         kind: 'pointer',
         type: 'down',
@@ -530,6 +593,7 @@ describe('LiveSurfaceCanvas', () => {
         y: 200,
         clickCount: 1,
         button: 'left',
+        modifiers: { ctrl: true },
       },
       {
         kind: 'pointer',
@@ -538,7 +602,9 @@ describe('LiveSurfaceCanvas', () => {
         y: 200,
         clickCount: 1,
         button: 'left',
+        modifiers: { ctrl: true },
       },
+      { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
     ]);
     expect(h.inputs[0]?.epoch).toBe(0);
     // A press in the letterbox bar hits nothing.
@@ -547,9 +613,10 @@ describe('LiveSurfaceCanvas', () => {
       clientY: 200,
       button: 0,
       pointerId: 1,
+      ctrlKey: true,
     });
     await flush();
-    expect(h.inputs.flatMap((batch) => batch.events)).toHaveLength(2);
+    expect(h.inputs.flatMap((batch) => batch.events)).toHaveLength(4);
   });
 
   test('the controller indicator compares the holder with the identity the server gave this client (S9)', async () => {
@@ -703,18 +770,100 @@ describe('LiveSurfaceCanvas', () => {
     expect(document.activeElement).toBe(keyboard);
     fireEvent.keyDown(keyboard, { key: 'Enter', code: 'Enter' });
     fireEvent.keyUp(keyboard, { key: 'Enter', code: 'Enter' });
-    // A printable key is delivered as text by the input event, not as a key.
     fireEvent.keyDown(keyboard, { key: 'h', code: 'KeyH' });
     fireEvent.input(keyboard, { target: { value: 'h' } });
     fireEvent.keyUp(keyboard, { key: 'h', code: 'KeyH' });
-    // Ctrl+A is a shortcut, so it goes as a key with its modifier.
+
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+    });
     fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA', ctrlKey: true });
-    // IME: nothing is sent mid-composition; the committed text is.
+    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA', ctrlKey: true });
+    const controlRelease = new KeyboardEvent('keyup', {
+      key: 'Control',
+      code: 'ControlLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    controlRelease.preventDefault();
+    fireEvent(keyboard, controlRelease);
+
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+    });
+    fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA', ctrlKey: true });
+    fireEvent.keyUp(keyboard, { key: 'Control', code: 'ControlLeft' });
+    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA' });
+
+    fireEvent.keyDown(keyboard, {
+      key: 'Shift',
+      code: 'ShiftLeft',
+      shiftKey: true,
+    });
+    fireEvent.keyDown(keyboard, {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      shiftKey: true,
+    });
+    fireEvent.keyUp(keyboard, {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      shiftKey: true,
+    });
+    fireEvent.keyUp(keyboard, { key: 'Shift', code: 'ShiftLeft' });
+    fireEvent.keyDown(keyboard, { key: 'Alt', code: 'AltLeft', altKey: true });
+    fireEvent.keyDown(keyboard, {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      altKey: true,
+    });
+    fireEvent.keyUp(keyboard, {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      altKey: true,
+    });
+    fireEvent.keyUp(keyboard, { key: 'Alt', code: 'AltLeft' });
+    fireEvent.keyDown(keyboard, {
+      key: 'Meta',
+      code: 'MetaLeft',
+      metaKey: true,
+    });
+    fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA', metaKey: true });
+    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA', metaKey: true });
+    fireEvent.keyUp(keyboard, { key: 'Meta', code: 'MetaLeft' });
+
+    fireEvent.keyDown(keyboard, {
+      key: 'Shift',
+      code: 'ShiftLeft',
+      shiftKey: true,
+    });
+    fireEvent.keyDown(keyboard, { key: 'H', code: 'KeyH', shiftKey: true });
+    fireEvent.input(keyboard, { target: { value: 'H' } });
+    fireEvent.keyUp(keyboard, { key: 'H', code: 'KeyH', shiftKey: true });
+    fireEvent.keyUp(keyboard, { key: 'Shift', code: 'ShiftLeft' });
+
+    fireEvent.keyDown(keyboard, {
+      key: 'Shift',
+      code: 'ShiftLeft',
+      shiftKey: true,
+    });
     fireEvent.compositionStart(keyboard);
+    fireEvent.keyDown(keyboard, { key: 'Process', code: 'KeyN' });
     fireEvent.input(keyboard, { target: { value: 'にほ' } });
     fireEvent.compositionEnd(keyboard, { data: '日本' });
-    // Tab is left to the host page so focus can leave the surface.
-    fireEvent.keyDown(keyboard, { key: 'Tab', code: 'Tab' });
+    fireEvent.keyUp(keyboard, { key: 'Shift', code: 'ShiftLeft' });
+    // Host focus traversal consumes its unsent Shift prefix too.
+    fireEvent.keyDown(keyboard, {
+      key: 'Shift',
+      code: 'ShiftLeft',
+      shiftKey: true,
+    });
+    fireEvent.keyDown(keyboard, { key: 'Tab', code: 'Tab', shiftKey: true });
+    fireEvent.keyUp(keyboard, { key: 'Shift', code: 'ShiftLeft' });
     await flush();
     expect(h.inputs.flatMap((batch) => batch.events)).toEqual([
       { kind: 'key', type: 'down', key: 'Enter', code: 'Enter' },
@@ -723,11 +872,125 @@ describe('LiveSurfaceCanvas', () => {
       {
         kind: 'key',
         type: 'down',
+        key: 'Control',
+        code: 'ControlLeft',
+        modifiers: { ctrl: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
         key: 'a',
         code: 'KeyA',
         modifiers: { ctrl: true },
       },
+      {
+        kind: 'key',
+        type: 'up',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { ctrl: true },
+      },
+      { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Control',
+        code: 'ControlLeft',
+        modifiers: { ctrl: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { ctrl: true },
+      },
+      { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
+      { kind: 'key', type: 'up', key: 'a', code: 'KeyA' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Shift',
+        code: 'ShiftLeft',
+        modifiers: { shift: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'ArrowLeft',
+        code: 'ArrowLeft',
+        modifiers: { shift: true },
+      },
+      {
+        kind: 'key',
+        type: 'up',
+        key: 'ArrowLeft',
+        code: 'ArrowLeft',
+        modifiers: { shift: true },
+      },
+      { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Alt',
+        code: 'AltLeft',
+        modifiers: { alt: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'ArrowLeft',
+        code: 'ArrowLeft',
+        modifiers: { alt: true },
+      },
+      {
+        kind: 'key',
+        type: 'up',
+        key: 'ArrowLeft',
+        code: 'ArrowLeft',
+        modifiers: { alt: true },
+      },
+      { kind: 'key', type: 'up', key: 'Alt', code: 'AltLeft' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Meta',
+        code: 'MetaLeft',
+        modifiers: { meta: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { meta: true },
+      },
+      {
+        kind: 'key',
+        type: 'up',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { meta: true },
+      },
+      { kind: 'key', type: 'up', key: 'Meta', code: 'MetaLeft' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Shift',
+        code: 'ShiftLeft',
+        modifiers: { shift: true },
+      },
+      { kind: 'text', text: 'H' },
+      { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Shift',
+        code: 'ShiftLeft',
+        modifiers: { shift: true },
+      },
       { kind: 'text', text: '日本' },
+      { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
     ]);
   });
 
@@ -893,6 +1156,164 @@ describe('LiveSurfaceCanvas', () => {
         batch.events.map((event) => (event as { type: string }).type),
       ),
     ).toEqual([['down'], ['down'], ['up']]);
+    cleanup();
+    for (const refusal of ['stale-epoch', 'stale-fence'] as const) {
+      let refuseNext = false;
+      const sameHolder = harness({
+        inputReply: (body) => {
+          if (refuseNext) {
+            refuseNext = false;
+            return {
+              success: false,
+              data: {
+                ok: false,
+                code: refusal,
+                accepted: 0,
+                lease: {
+                  ...lease(body.epoch + 1, MY_HOLD),
+                  fence: body.epoch + 1,
+                },
+              },
+            };
+          }
+          return {
+            success: true,
+            data: {
+              ok: true,
+              accepted: body.events.length,
+              lease: {
+                ...lease(body.epoch + 1, MY_HOLD),
+                fence: body.epoch + 1,
+              },
+            },
+          };
+        },
+      });
+      try {
+        await renderLive(sameHolder);
+        const target = screen.getByLabelText(
+          'Keyboard input for Browser: example.com',
+        );
+        fireEvent.keyDown(target, {
+          key: 'Control',
+          code: 'ControlLeft',
+          ctrlKey: true,
+        });
+        fireEvent.keyDown(target, { key: 'a', code: 'KeyA', ctrlKey: true });
+        fireEvent.keyUp(target, { key: 'a', code: 'KeyA', ctrlKey: true });
+        await flush();
+        expect(screen.getByText('You are in control.')).toBeTruthy();
+        refuseNext = true;
+        fireEvent.keyDown(target, {
+          key: 'Enter',
+          code: 'Enter',
+          ctrlKey: true,
+        });
+        await flush();
+        expect(
+          screen.getByText(
+            'Control changed before your input arrived, so it was not sent.',
+          ),
+        ).toBeTruthy();
+        expect(screen.getByText('You are in control.')).toBeTruthy();
+        expect(sameHolder.inputs.map((batch) => batch.epoch)).toEqual([0, 1]);
+
+        fireEvent.keyDown(target, {
+          key: 'Control',
+          code: 'ControlLeft',
+          ctrlKey: true,
+          repeat: true,
+        });
+        await flush();
+        expect(sameHolder.inputs).toHaveLength(2);
+        fireEvent.keyDown(target, {
+          key: 'ArrowLeft',
+          code: 'ArrowLeft',
+          ctrlKey: true,
+        });
+        await flush();
+        expect(sameHolder.inputs.map((batch) => batch.epoch)).toEqual([
+          0, 1, 2,
+        ]);
+        fireEvent.keyUp(target, { key: 'Control', code: 'ControlLeft' });
+        fireEvent.keyUp(target, { key: 'ArrowLeft', code: 'ArrowLeft' });
+        fireEvent.keyUp(target, { key: 'Enter', code: 'Enter' });
+        await flush();
+        expect(sameHolder.inputs).toEqual([
+          {
+            sourceId: '00000000-0000-4000-8000-000000000001',
+            epoch: 0,
+            events: [
+              {
+                kind: 'key',
+                type: 'down',
+                key: 'Control',
+                code: 'ControlLeft',
+                modifiers: { ctrl: true },
+              },
+              {
+                kind: 'key',
+                type: 'down',
+                key: 'a',
+                code: 'KeyA',
+                modifiers: { ctrl: true },
+              },
+              {
+                kind: 'key',
+                type: 'up',
+                key: 'a',
+                code: 'KeyA',
+                modifiers: { ctrl: true },
+              },
+            ],
+          },
+          {
+            sourceId: '00000000-0000-4000-8000-000000000001',
+            epoch: 1,
+            events: [
+              {
+                kind: 'key',
+                type: 'down',
+                key: 'Enter',
+                code: 'Enter',
+                modifiers: { ctrl: true },
+              },
+            ],
+          },
+          {
+            sourceId: '00000000-0000-4000-8000-000000000001',
+            epoch: 2,
+            events: [
+              {
+                kind: 'key',
+                type: 'down',
+                key: 'Control',
+                code: 'ControlLeft',
+                modifiers: { ctrl: true },
+              },
+              {
+                kind: 'key',
+                type: 'down',
+                key: 'ArrowLeft',
+                code: 'ArrowLeft',
+                modifiers: { ctrl: true },
+              },
+            ],
+          },
+          {
+            sourceId: '00000000-0000-4000-8000-000000000001',
+            epoch: 3,
+            events: [
+              { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
+              { kind: 'key', type: 'up', key: 'ArrowLeft', code: 'ArrowLeft' },
+            ],
+          },
+        ]);
+        expect(screen.getByText('You are in control.')).toBeTruthy();
+      } finally {
+        cleanup();
+      }
+    }
   });
 
   test('a wedged surface says the page is not responding, and clears when it recovers (W1a)', async () => {
@@ -1141,6 +1562,76 @@ describe('LiveSurfaceCanvas', () => {
       },
       { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
     ]);
+    expect(h.inputs.flatMap((batch) => batch.events)).toEqual([
+      {
+        kind: 'pointer',
+        type: 'down',
+        x: 10,
+        y: 20,
+        button: 'left',
+        clickCount: 1,
+      },
+      { kind: 'key', type: 'down', key: 'Shift', code: 'ShiftLeft' },
+      {
+        kind: 'pointer',
+        type: 'up',
+        x: 10,
+        y: 20,
+        button: 'left',
+        clickCount: 1,
+      },
+      { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
+    ]);
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+    });
+    fireEvent.keyDown(keyboard, { key: 'a', code: 'KeyA', ctrlKey: true });
+    fireEvent.keyUp(keyboard, { key: 'a', code: 'KeyA', ctrlKey: true });
+    await flush();
+    expect(h.inputs).toHaveLength(3);
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+      repeat: true,
+    });
+    await flush();
+    expect(h.inputs).toHaveLength(3);
+    fireEvent.blur(keyboard);
+    await flush();
+    expect(h.inputs.flatMap((batch) => batch.events).slice(4)).toEqual([
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Control',
+        code: 'ControlLeft',
+        modifiers: { ctrl: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { ctrl: true },
+      },
+      {
+        kind: 'key',
+        type: 'up',
+        key: 'a',
+        code: 'KeyA',
+        modifiers: { ctrl: true },
+      },
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Control',
+        code: 'ControlLeft',
+        modifiers: { ctrl: true },
+      },
+      { kind: 'key', type: 'up', key: 'Control', code: 'ControlLeft' },
+    ]);
   });
 
   test('hiding the page releases held input; a client that lost control sends nothing', async () => {
@@ -1148,6 +1639,9 @@ describe('LiveSurfaceCanvas', () => {
     await renderLive(h);
     layoutCanvas({ left: 0, top: 0, width: 640, height: 400 });
     const canvas = screen.getByTestId('live-surface-canvas');
+    const keyboard = screen.getByLabelText(
+      'Keyboard input for Browser: example.com',
+    );
     fireEvent.pointerDown(canvas, {
       clientX: 10,
       clientY: 20,
@@ -1155,6 +1649,11 @@ describe('LiveSurfaceCanvas', () => {
       pointerId: 1,
     });
     await flush();
+    fireEvent.keyDown(keyboard, {
+      key: 'Shift',
+      code: 'ShiftLeft',
+      shiftKey: true,
+    });
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')
       .mockReturnValue('hidden');
@@ -1162,11 +1661,25 @@ describe('LiveSurfaceCanvas', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await flush();
-    expect(h.inputs.flatMap((batch) => batch.events)).toHaveLength(2);
-    expect(h.inputs[1]?.events[0]).toMatchObject({
-      type: 'up',
-      button: 'left',
-    });
+    expect(h.inputs.flatMap((batch) => batch.events)).toHaveLength(4);
+    expect(h.inputs[1]?.events).toEqual([
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Shift',
+        code: 'ShiftLeft',
+        modifiers: { shift: true },
+      },
+      {
+        kind: 'pointer',
+        type: 'up',
+        x: 10,
+        y: 20,
+        button: 'left',
+        clickCount: 1,
+      },
+      { kind: 'key', type: 'up', key: 'Shift', code: 'ShiftLeft' },
+    ]);
     visibility.mockRestore();
     // Visible again: the stream resumes on a new connection.
     await act(async () => {
@@ -1185,6 +1698,11 @@ describe('LiveSurfaceCanvas', () => {
       pointerId: 2,
     });
     await flush();
+    fireEvent.keyDown(keyboard, {
+      key: 'Control',
+      code: 'ControlLeft',
+      ctrlKey: true,
+    });
     await resumed.push(
       stateRecord(
         lease(9, {
@@ -1195,6 +1713,7 @@ describe('LiveSurfaceCanvas', () => {
       ),
     );
     const before = h.inputs.length;
+    fireEvent.keyUp(keyboard, { key: 'Control', code: 'ControlLeft' });
     await act(async () => {
       window.dispatchEvent(new Event('pagehide'));
     });
@@ -1747,6 +2266,37 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
         batch.events.map((event) => (event as { type: string }).type),
       ),
     ).toEqual(['move', 'wheel']);
+    const keyboard = screen.getByLabelText(
+      'Keyboard input for Browser: example.com',
+    );
+    fireEvent.keyDown(keyboard, { key: 'Alt', code: 'AltLeft', altKey: true });
+    fireEvent.wheel(screen.getByTestId('live-surface-canvas'), {
+      clientX: 0,
+      clientY: 0,
+      deltaY: 120,
+      altKey: true,
+    });
+    fireEvent.keyUp(keyboard, { key: 'Alt', code: 'AltLeft' });
+    await flush();
+    expect(h.inputs.flatMap((batch) => batch.events).slice(2)).toEqual([
+      {
+        kind: 'key',
+        type: 'down',
+        key: 'Alt',
+        code: 'AltLeft',
+        modifiers: { alt: true },
+      },
+      {
+        kind: 'pointer',
+        type: 'wheel',
+        x: 0,
+        y: 0,
+        deltaX: 0,
+        deltaY: 120,
+        modifiers: { alt: true },
+      },
+      { kind: 'key', type: 'up', key: 'Alt', code: 'AltLeft' },
+    ]);
   });
 
   test("releaseControl (the host's hand-back) posts a release at the held epoch and adopts the lease the server answers", async () => {

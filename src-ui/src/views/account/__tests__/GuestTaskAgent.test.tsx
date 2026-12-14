@@ -110,6 +110,7 @@ function mount({
   loseAck = false,
   review,
   revision = false,
+  refuseRetry = false,
 }: {
   role?: string;
   granted?: boolean;
@@ -120,6 +121,7 @@ function mount({
   loseAck?: boolean;
   review?: (path: string, input?: Record<string, unknown>) => Response;
   revision?: boolean;
+  refuseRetry?: boolean;
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -242,6 +244,16 @@ function mount({
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
+        if (refuseRetry && commands.length === 2)
+          return ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'not-sent',
+            reason: 'context',
+            ...task,
+            expectedActorId: principalId,
+            operationId: command.operationId,
+            inputDigest: await taskRoomModelOptionsDigest(command),
+          });
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
           brief,
@@ -447,6 +459,31 @@ test('checks an unknown request before reusing exactly the same intent', async (
   });
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
+});
+
+test('restores the draft when the exact retry confirms the Brief changed before acceptance', async () => {
+  const result = mount({ loseAck: true, refuseRetry: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Retry'));
+  expect(
+    await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+  ).toHaveProperty('value', 'Summarize');
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  fireEvent.change(field(), { target: { value: 'What changed?' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands[2]?.operationId).not.toBe(
+    result.commands[0]?.operationId,
+  );
+  expect(result.commands[2]).toMatchObject({
+    prompt: 'What changed?',
+    context: { results: [reference] },
+    target: { kind: 'thread', thread },
+  });
 });
 
 test.each([

@@ -49,6 +49,7 @@ import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { useChatInput } from '../hooks/useChatInput';
+import { resolveBindingStatus } from '../utils/execution';
 
 const apiBase = 'http://slash.station';
 const CHAT = 'slash-draft-chat';
@@ -130,6 +131,43 @@ describe('slash commands and the saved draft', () => {
       chatDraftsStore.clear(id);
       activeChatsStore.removeChat(id);
     }
+  });
+
+  test('/model uses the current binding and falls back when it is removed', async () => {
+    const models = [{ id: 'local', name: 'Local', originalId: 'local' }];
+    const binding = resolveBindingStatus({ agent: { modelOptions: models } });
+    const { result, rerender } = renderHook(
+      (bound: boolean) =>
+        useChatInput({
+          apiBase,
+          sessionId: CHAT,
+          agentSlug: 'assistant',
+          availableModels: models,
+          bindingStatus: bound ? binding : undefined,
+        }),
+      { wrapper, initialProps: true },
+    );
+    const pickModel = async () => {
+      await act(async () => {
+        await result.current.handleCommandSelect({
+          cmd: '/model',
+          description: 'Choose a model',
+        });
+      });
+    };
+
+    await pickModel();
+    expect(result.current.modelQuery).toBe('');
+    expect(composerText()).toBe('/model ');
+
+    rerender(false);
+    await pickModel();
+    expect(result.current.modelQuery).toBeNull();
+    expect(notices()).toContainEqual(
+      expect.stringContaining(
+        'Model selection is unavailable for this binding',
+      ),
+    );
   });
 
   test('a command that ran leaves no saved text, so reopening the chat shows none', async () => {

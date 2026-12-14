@@ -101,6 +101,8 @@ export interface LiveSurfaceProducer {
     onFrame: (header: LiveSurfaceFrameHeader, body: Uint8Array) => void,
   ): Promise<void>;
   ack(seq: number): void;
+  /** The shown-pixel coordinate space used by input, without starting a stream. */
+  inputViewport?(): { width: number; height: number } | null;
   /**
    * Optional: ask an inter-frame (`h264`) producer for a fresh decoding
    * point. The hub calls it when an H.264 viewer joins a running stream or

@@ -1,0 +1,11 @@
+{
+  "revision": "c4c8b16df15f50a323b46dbf856450be8eaa912d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the deletion race fixture with both stored and recovered tenant context. The mark-sent case recovers the tenant binding before the persisted projection omits it, then checks that deletion cleans the original tenant scope.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the deletion race fixture with both stored and recovered tenant context. The mark-sent case recovers the tenant binding before the persisted projection omits it, then checks that deletion cleans the original tenant scope.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the deletion race fixture with both stored and recovered tenant context. The mark-sent case recovers the tenant binding before the persisted projection omits it, then checks that deletion cleans the original tenant scope.","inputs":["src-server/services/orchestration/__tests__/ownership-cascade.test.ts"]}
+  ]
+}

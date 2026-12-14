@@ -188,6 +188,12 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     },
     [onProgrammaticScroll],
   );
+  // TanStack invalidates all measurements when getItemKey changes. A
+  // draft edit leaves the row model intact, a prepend or switch replaces it.
+  const getItemKey = useCallback(
+    (index: number) => rows[index]?.id ?? index,
+    [rows],
+  );
   const virtualizerOptions = {
     scrollToFn: scrollTo,
     count: rows.length,
@@ -197,7 +203,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     // layout effects); the `scrollReady` re-render below attaches it then.
     getScrollElement: () => scrollElement.current,
     estimateSize: (index: number) => estimatedRowHeight(rows[index]),
-    getItemKey: (index: number) => rows[index]?.id ?? index,
+    getItemKey,
     overscan: 8,
     initialRect: {
       width: scrollElement.current?.clientWidth || 1,

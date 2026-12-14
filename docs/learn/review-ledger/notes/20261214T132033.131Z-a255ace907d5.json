@@ -1,0 +1,29 @@
+{
+  "revision": "ebb72dcad0b7294aee02f7e6e245d7a4e95e1d71",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the request journal boundary. Per-Project admission and releasing unused space on withdrawal stay within the existing Project service, file lock and record limits. No new module or route owner.","inputs":["docs/architecture/module-map.md","src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked both account and mounted route tests against requester admission and delivery. Only a current actor can receive the digest-bound context or capacity refusal. These responses grant no model, answer or history access. Both contributor tests require acceptance before reading a record.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/identity/__tests__/local-account-provider.test.ts","src-server/services/projects/task-room-shared-service.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the two-contributor route test. A declined selection adds no turn, and an exact replay retains its existing digest. The ordinary member history projection and its publication gates are unchanged.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed reservation, placement, refusal, withdrawal, restore, pending actions and the guest composer. Documented the actual per-Project and aggregate byte and row limits, retained replay identity, explicit send and default Enter behavior. The personal request and conversation paths keep their existing authority.","inputs":["docs/design/task-room-agent-requests.md","src-server/services/projects/__tests__/task-room-shared-placement.test.ts","src-server/services/projects/__tests__/task-room-shared-reservation.test.ts","src-server/services/projects/task-room-shared-placement.ts","src-server/services/projects/task-room-shared-service.ts","src-server/services/projects/task-room-work-module.ts","src-ui/src/components/room/RoomComposer.tsx","src-ui/src/views/account/GuestPendingRequests.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API delta. Only shared Task request acknowledgements changed. No terminal session, ticket, supervisor command or approval contract changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared Project settings with the preview guide. The setup names the Project and its Contributors, creates a dedicated Agent and leaves personal defaults intact. Updated the Create agent and Refine labels.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference change against the deployment and integration boundaries. A digest-bound refusal is local preview protocol behavior. It adds no hosted account, transport or execution support.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the Agent setup instructions against the identity removal record. Adjusting two action labels introduces no alternate identifier or persisted configuration field.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked fresh refusal versus ambiguous delivery against the locked operation lookup and shared request service. Documented both refusal reasons, the complete identity and digest check, and the original snapshot on accepted retries. The personal path and terminal API did not change.","inputs":["docs/reference/api.md","src-server/services/orchestration/project-task-room-runtime.ts","src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the opt-in handoff with setup, draft recovery, pending requests and the common composer. The journey now checks the send control at both widths and chooses Refine. Its API-assisted account roles and provider configuration cannot establish human onboarding.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestPendingRequests.tsx","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx","tests/helpers/guest-agent-handoff.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the chat room keyboard description. Ordinary messages still send on hardware Enter and insert a newline on touch Return. Only the guest preview’s agent request explicitly disables Enter to send.","inputs":["docs/user/getting-started.md","src-ui/src/components/room/RoomComposer.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Shared Task agents preview entry and setup link against Project settings. The shorter create action keeps the same opt-in, model restrictions and Contributor audience.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]}
+  ]
+}

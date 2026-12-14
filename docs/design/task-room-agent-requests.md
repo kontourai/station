@@ -20,6 +20,8 @@ The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
 binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
 check for this publication. An absent or disabled host leaves **Reply** alone.
+In **Ask agent**, Enter adds a line. Only the send button submits an
+agent request. **Refine** attaches the selected answer to the draft.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
 the same publication ID on every call.
 
@@ -116,8 +118,14 @@ leaves the outcome unconfirmed.
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
 All rows and padding count toward the existing 4 MiB and 256-request limits.
-An otherwise empty journal has space for at most 20 waiting reservations.
-Placement and settlement replace their reserved space with actual bytes.
+New shared requests can use up to half the bytes and rows left by personal
+work. One Project can use at most 1 MiB and 64 rows for shared work. With
+an empty journal, at most five requests per Project and ten across Projects
+can wait at a time. Personal work can use all remaining space.
+
+Placement and settlement replace reserved space with actual bytes. Withdrawal
+or refusal before placement releases unused inference space. The journal
+retains the original request and outcome for replay even at capacity.
 There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
 use real files and controlled authority and publication sources. They do not
 establish live access, inbox placement, shared history settlement or inference.
@@ -286,6 +294,10 @@ in authorized history. A recorded answer refreshes connected readers on the
 same pass. Without confirmation the published Agent stays blocked with
 **Open full run**. The room uses the Agent’s blocked state for that action.
 A subscriber refresh failure does not change the publication outcome.
+If a later reconciliation cannot read a completed turn from the work chat,
+the same receipt check keeps a delivered answer from showing as blocked.
+Station can still publish subsequent replies in that thread. Without a receipt,
+the unreadable turn stays blocked until reconciliation can confirm it.
 
 Conversation hides brief revision links and presence events; Details retains the raw
 history. Owner history rebuilds display names and run identities from durable

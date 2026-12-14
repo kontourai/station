@@ -408,7 +408,7 @@ function AgentPanel({
     if (key === selection) return;
     editor.change({ kind: 'comment' }, () => {
       setSelection(key);
-      setRefine(undefined);
+      if (!draft.trim()) setRefine(undefined);
     });
   }
 
@@ -429,6 +429,29 @@ function AgentPanel({
         command(apiBase, task, intent, options),
       );
       if (response.kind === 'not-sent') {
+        // A local preflight failure cannot resolve a previous lost reply.
+        if (
+          action === 'send' &&
+          (response.reason === 'context' || response.reason === 'capacity')
+        ) {
+          if (pending?.intent.operationId === intent.operationId) {
+            setDraft(intent.prompt);
+            const [answer] = intent.context.results;
+            if (answer) {
+              const key = keyOf(answer);
+              setSelection(key);
+              setRefine(key);
+            }
+          }
+          setPending(undefined);
+          setNotice(
+            response.reason === 'context'
+              ? 'Review the latest Brief and answers before sending again.'
+              : 'Request limit reached. Try a shorter question or ask the host.',
+          );
+          recheck();
+          return false;
+        }
         setNotice(
           action === 'withdraw'
             ? 'Check the request. It may have started.'
@@ -596,7 +619,7 @@ function AgentPanel({
                   <Button
                     variant="ghost"
                     tone="link"
-                    disabled={locked}
+                    disabled={locked || (!!refine && !refining)}
                     onClick={() => {
                       if (!refining) setModel(originalModel.key);
                       setRefine(refining ? undefined : selection);
@@ -618,7 +641,10 @@ function AgentPanel({
             <SkeletonBlock label="Opening answer" />
           ))}
         {refine && !refining && (
-          <Button onClick={() => setRefine(undefined)}>Detach answer</Button>
+          <div className="guest-agent__row guest-agent__actions">
+            <p role="status">Return to the attached answer or detach it.</p>
+            <Button onClick={() => setRefine(undefined)}>Detach</Button>
+          </div>
         )}
         <GuestPendingRequests
           id={id}

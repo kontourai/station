@@ -314,7 +314,7 @@
 .settings__appearance-controls {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--k-space-2);
 }
 
 .settings__section-nav {
@@ -383,18 +383,6 @@
 .settings__section > .page-section__header {
   padding: 0 0 var(--k-space-2);
   border-bottom: 0;
-}
-/* #3557: a section's one header action stays on the title line, compact,
-   at every width (the shared page-section stacks actions full-width on
-   phones; a single compact action should not become a full-row button). */
-.settings__section--with-action > .page-section__header {
-  flex-direction: row;
-  align-items: center;
-}
-.settings__section--with-action
-  > .page-section__header
-  > .page-section__actions {
-  width: auto;
 }
 .settings__section-note {
   margin: 0;
@@ -480,8 +468,7 @@
 .settings__field input[type="text"],
 .settings__field input[type="number"],
 .settings__field textarea,
-.settings__field select:not(.control),
-.voice-provider-section__select {
+.settings__field select:not(.control) {
   width: 100%;
   padding: var(--k-space-2) var(--k-space-3);
   border: 1px solid var(--border-primary);
@@ -493,9 +480,7 @@
 }
 .settings__field input:focus,
 .settings__field textarea:focus,
-.settings__field select:focus,
-.voice-provider-section__select:focus {
-  outline: none;
+.settings__field select:not(.control):focus {
   border-color: var(--accent-primary);
 }
 .settings__field textarea {
@@ -742,16 +727,14 @@
   opacity: 0.85;
 }
 .settings__update-meta {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
+  font-size: var(--st-meta);
+  color: var(--k-text-muted);
+  font-family: var(--k-font-mono);
   display: flex;
-  gap: 0.5rem;
+  gap: var(--k-space-2);
   flex-wrap: wrap;
-  margin-top: 0.35rem;
-}
-.settings__update-meta span {
-  white-space: nowrap;
+  margin-top: var(--k-space-2);
+  overflow-wrap: anywhere;
 }
 .settings__update-msg {
   font-size: var(--k-text-sm);
@@ -955,6 +938,7 @@
 /* ── Notification groups ── */
 .settings__notification-sounds {
   min-width: 0;
+  max-width: 34rem;
   margin: var(--k-space-4) 0 0;
   padding: 0;
   border: 0;
@@ -967,48 +951,31 @@
   color: var(--text-primary);
 }
 .settings__notification-sounds-help {
-  margin: 0 0 0.75rem;
-  font-size: var(--k-text-sm);
-  color: var(--text-secondary);
+  margin: 0 0 var(--k-space-3);
+  font-size: var(--st-body);
+  color: var(--k-text-muted);
 }
 .settings__notification-sounds-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--k-space-3) var(--k-space-5);
 }
+.settings__notification-delivery {
+  display: grid;
+  gap: var(--k-space-3);
+  margin-bottom: var(--k-space-4);
+}
+.settings__notification-field,
 .settings__notification-sound {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6rem, 45%);
-  align-items: center;
   gap: var(--k-space-2);
-  min-height: 44px;
-  font-size: var(--k-text-md);
-  color: var(--k-text-muted);
-}
-.settings__notification-sound > span {
+  min-width: 0;
   overflow-wrap: anywhere;
+  font-size: var(--st-body);
 }
-/* `:where` keeps this at one class of specificity, so the narrow-width
-   settings floor (`.settings select`, 44px) still owns touch targets. */
-.settings__notification-sound > :where(select, input[type="time"]) {
-  width: 100%;
-  min-height: 36px;
-  padding: var(--k-space-2);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  color: var(--k-text);
-  background: var(--k-bg);
-}
-.settings__notification-sound > input[type="checkbox"] {
-  justify-self: end;
-}
-.settings__notification-sound > label {
-  grid-column: 1 / -1;
-  display: flex;
+.settings__notification-sound {
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 45%);
   align-items: center;
-  justify-self: end;
-  gap: var(--k-space-2);
-  font-size: var(--k-text-sm);
 }
 
 /* ── Form help block ── */
@@ -1031,12 +998,13 @@
 
 /* ── Mobile touch targets ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .settings__section .page-row {
+  .settings__section .page-row:not(.page-row--control-inline) {
     flex-direction: column;
     align-items: stretch;
   }
-  .settings__section .page-row__aside,
-  .settings__section .page-row__control {
+  .settings__section
+    :where(.page-row:not(.page-row--control-inline))
+    :is(.page-row__aside, .page-row__control) {
     width: auto;
     max-width: 100%;
     align-self: flex-start;
@@ -1106,8 +1074,9 @@
   .settings__range-row input[type="range"] {
     min-width: 8rem;
   }
-  .settings__account-help summary,
-  .settings__subsection > summary {
+  .settings details > summary,
+  .settings .theme-toggle {
+    min-width: 44px;
     min-height: 44px;
     align-content: center;
   }
@@ -1122,15 +1091,23 @@
     margin-bottom: var(--k-space-5);
   }
 
-  .settings__help-details summary {
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-
-  .settings__search,
+  /* Settings editors override the global phone rule with denser type. */
   .settings
-    input:not([type="checkbox"]):not([type="color"]):not([type="hidden"]),
+    .settings__section
+    :is(
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"]
+      ),
+      textarea,
+      select
+    ) {
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+  .settings input:not([type="checkbox"], [type="color"], [type="hidden"]),
+  .settings textarea,
   .settings select {
     min-height: 44px;
   }
@@ -1229,21 +1206,56 @@
     outline-offset: 3px;
   }
 }
+.local-accounts .page-row__aside:has(.page-row__control > .button) {
+  margin-inline-start: auto;
+}
+.local-accounts__methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  list-style: none;
+  padding: 0;
+  margin: var(--k-space-2) 0 0;
+}
+.local-accounts__methods li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+}
 .local-accounts__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--border-primary);
+  gap: var(--k-space-3);
 }
-.local-accounts__actions {
+.local-accounts__row,
+.local-accounts__methods,
+.account-sharing__locked {
+  overflow-wrap: anywhere;
+}
+.local-accounts__row p {
+  margin: 0;
+  color: var(--k-text-muted);
+}
+.local-accounts__actions,
+.account-sharing__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
-.local-accounts input {
+.account-sharing__review {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 44px;
+}
+.local-accounts input[readonly] {
   width: 100%;
   min-height: 44px;
   color: var(--text-primary);
@@ -1323,8 +1335,7 @@
 }
 .settings__section .editor-input,
 .settings__section .editor-select,
-.settings__section .editor-textarea,
-.settings__notification-sound :is(select, input:not([type="checkbox"])) {
+.settings__section .editor-textarea {
   min-width: 0;
   max-width: 100%;
   font-family: inherit;
@@ -1389,9 +1400,6 @@
 }
 .settings__section .page-section__description {
   font-size: var(--k-text-sm);
-}
-.settings__notification-sound input[type="checkbox"] {
-  accent-color: var(--k-action);
 }
 
 .settings__section .page-row__aside {
@@ -1493,18 +1501,6 @@
 }
 
 /* #4305: Project sharing with local accounts. */
-.account-sharing__toggle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
-}
-/* Layout comes from ResponsiveSurfaceActions; only spacing here. */
-.account-sharing__actions {
-  padding-block: var(--k-space-2);
-}
 .account-sharing__origins {
   display: grid;
   gap: var(--k-space-1);
@@ -1527,6 +1523,13 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
   cursor: pointer;
+}
+.account-sharing__origin:has(input:checked) {
+  border-color: var(--k-action);
+}
+.account-sharing__origin:focus-within {
+  outline: 2px solid var(--k-focus);
+  outline-offset: var(--k-space-1);
 }
 .account-sharing__origin input {
   margin-top: 0.2rem;

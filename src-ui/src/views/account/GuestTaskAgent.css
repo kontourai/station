@@ -1,5 +1,5 @@
 .guest-agent__mode {
-  justify-self: start;
+  justify-self: end;
   max-inline-size: 100%;
 }
 .guest-agent__mode .segmented__option {

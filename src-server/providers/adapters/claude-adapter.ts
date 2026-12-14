@@ -4598,10 +4598,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   }
 
   /**
-   * #2540: why this engine must not be parked seconds after a finished turn,
-   * beyond the open tasks {@link hasOpenEngineWork} reports. Consulted only
-   * by the finished-session park; the idle, recovery and relaunch parks never
-   * read it, so a stale answer here can cost memory but never recovery.
+   * #2540: why this engine must stay warm beyond the open tasks
+   * {@link hasOpenEngineWork} reports. Only the finished-session park and
+   * warm chat limit consult it. A stale answer can cost memory but never
+   * block recovery, relaunch or ordinary idle expiry.
    *
    * What it rests on (the `openEngineWork: 'complete'` claim):
    * - every task the engine registers is a task frame: agents, shells,

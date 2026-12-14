@@ -51,6 +51,10 @@ class SchemaValidator {
     // Compile validators
     this.validators.set('app', this.ajv.getSchema('app')!);
     this.validators.set('agent', this.ajv.getSchema('agent')!);
+    this.validators.set(
+      'agent tools',
+      this.ajv.compile({ $ref: 'agent#/properties/tools' }),
+    );
     this.validators.set('tool', this.ajv.getSchema('tool')!);
   }
 
@@ -81,6 +85,10 @@ class SchemaValidator {
         [],
       );
     this.validate('agent', data);
+  }
+
+  validateAgentTools(data: unknown): void {
+    this.validate('agent tools', data);
   }
 
   /**

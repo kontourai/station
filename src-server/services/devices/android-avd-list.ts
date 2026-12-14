@@ -34,6 +34,7 @@ const RELEASE_BY_API: Readonly<Record<number, string>> = {
   34: '14',
   35: '15',
   36: '16',
+  37: '17',
 };
 
 /** `emulator -list-avds` prints one name per line, plus INFO/WARNING noise. */

@@ -9,6 +9,7 @@ import {
   type SharedWithdrawalCommand,
   type SharedWorkCapability,
   type SharedWorkRecord,
+  type SharedWorkRefusalReply,
   TASK_ROOM_SHARED_CONTEXT_VERSION,
   TASK_ROOM_SHARED_RESULT_VERSION,
   TASK_ROOM_SHARED_WORK_VERSION,
@@ -354,6 +355,22 @@ export function sharedTaskRequester(
         readBrief: () => sources.readBrief(request, taskId),
         resultAuthority,
       });
+      // Only the journal can distinguish a fresh refusal from a lost
+      // acknowledgement. It checks for earlier acceptance under the same lock.
+      if (
+        accepted.kind === 'refused' &&
+        (accepted.reason === 'context' || accepted.reason === 'capacity') &&
+        current()
+      )
+        return {
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          kind: 'not-sent',
+          reason: accepted.reason,
+          ...task,
+          expectedActorId: actorId,
+          operationId,
+          inputDigest: digest(intent),
+        } satisfies SharedWorkRefusalReply;
       if (accepted.kind !== 'reserved') return;
       sources.bridge();
       return acknowledge(operationId, accepted.replayed);

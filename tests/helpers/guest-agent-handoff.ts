@@ -190,22 +190,46 @@ export async function exerciseGuestAgentHandoff(input: {
     await ask(page).click({ timeout: 20000 });
   }
   const send = async (page: Page, text: string, review = false) => {
-    await page
-      .getByRole('textbox', {
-        name: review ? 'Instructions for agent' : 'Ask about this Task',
-      })
-      .fill(text);
+    const field = page.getByRole('textbox', {
+      name: review ? 'Instructions for agent' : 'Ask about this Task',
+    });
+    await field.fill(text);
+    const sendButton = page.getByRole('button', {
+      name: review ? 'Send feedback' : 'Send to agent',
+      exact: true,
+    });
+    await expect(sendButton).toBeEnabled();
+    if (!review)
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await expect(field).toHaveValue(text);
+        const inputBox = await field.boundingBox();
+        const sendBox = await sendButton.boundingBox();
+        if (!inputBox || !sendBox)
+          throw Error('Missing shared request controls');
+        const rightInset =
+          inputBox.x + inputBox.width - (sendBox.x + sendBox.width);
+        expect(rightInset).toBeGreaterThanOrEqual(-1);
+        expect(rightInset).toBeLessThanOrEqual(16);
+        if (width === 390) {
+          expect(sendBox.width).toBeGreaterThanOrEqual(44);
+          expect(sendBox.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(width);
+        await capture(
+          `shared-agent-${page === guest ? 'ask' : 'refine'}-${width}.png`,
+          page,
+        );
+      }
     const submitted = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === `${room}/agent-requests/shared`,
     );
-    await page
-      .getByRole('button', {
-        name: review ? 'Send feedback' : 'Send to agent',
-        exact: true,
-      })
-      .click();
+    await sendButton.click();
     const response = await submitted;
     if (review) {
       const input = response.request().postDataJSON();

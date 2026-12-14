@@ -40,15 +40,15 @@ shared execution, attribution and recovery pass together.
 
 ## Evidence by journey
 
-Read each row independently. The evidence column covers December 11 and
-12, 2026 source review and development builds. Check the candidate build
+Read each row independently. The evidence column covers December 11–13,
+2026 source review and development builds. Check the candidate build
 again before changing release copy. **No journey here has independent
 first-time user evidence.**
 
 | Journey | Strongest evidence in this assessment | Next observation needed |
 | --- | --- | --- |
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
-| Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
+| Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
 | See who is here | [Two guest accounts on separate computers](#guest-presence-on-december-12-2026) checked hidden entry, consent, the visible alias, hiding and disabling the preview. | Ask a first-time guest who can see them. Disconnect a visible browser without closing its tab and verify expiry on the other computer. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
@@ -280,6 +280,7 @@ npm run test:fixtures:check
 npm run lab:collaboration -- --check=security
 npm run lab:collaboration -- --check=accounts
 npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
 npm run test:e2e:smoke-live -- --spec=tests/project-guest-shared-task-live.spec.ts --spec=tests/project-task-room-collaboration.spec.ts --spec=tests/project-guest-admin-live.spec.ts
 ```
 
