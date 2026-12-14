@@ -108,6 +108,42 @@ describe('ProjectRoomStore durable boundaries', () => {
       db.close();
     }
   });
+  it('indexes existing v3 room sessions without changing their audience or writer checkpoint', () => {
+    const request = a.store.reserveRequest(
+      scope,
+      actor,
+      { intentId: randomUUID(), text: 'Review', agentId: 'agent' },
+      current,
+    );
+    a.store.markStarted(scope, request.requestId, current);
+    const session = randomUUID();
+    a.store.bindSession(scope, request.requestId, session, current);
+    const before = a.store.checkpoint(request.roomId);
+    a.close();
+    b.close();
+
+    const db = openPrivateSqlite(
+      join(home, 'security', 'project-rooms.sqlite'),
+      'Project rooms',
+    );
+    try {
+      // The original v3 schema had writer rows but no session index.
+      db.exec('DROP INDEX project_room_request_session');
+      expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
+      const store = new ProjectRoomStore(db);
+      expect(store.projectForSession(session)).toBe(scope.localProjectId);
+      expect(store.checkpoint(request.roomId)).toEqual(before);
+      expect(
+        db
+          .prepare(
+            "SELECT name FROM pragma_index_list('project_room_requests') WHERE name='project_room_request_session'",
+          )
+          .get(),
+      ).toBeDefined();
+    } finally {
+      db.close();
+    }
+  });
   it('isolates recreated Projects and does not treat slug as authority', () => {
     const old = a.store.append(
       scope,
