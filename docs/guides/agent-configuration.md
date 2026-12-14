@@ -78,6 +78,15 @@ without changing an Agent's selection or approval rules. See the
 
 ### Shared Projects
 
+With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
+open the current profile for the Agent ID on a published channel request or
+the dispatched request for a Task answer's Session. Changing the default engine
+preserves that ID. The profile shows the description, default engine, approval
+default and step limit where the reader's catalog includes them. A run can use
+different settings. Project Owners and Admins are contacts for setup. The
+catalog names no individual maintainer and reports no runner activity or funding.
+A missing availability signal leaves availability unknown, even after a reply.
+
 The Station operator installs and connects sources. Project Admins and Owners
 can create and edit Project agents and attach permitted installed sources. An
 uninstalled source offers **Request**, then **Pending**. The operator handles

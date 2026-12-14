@@ -206,6 +206,12 @@
 
     "src-ui/src/views/settings/AccountSignInMethods.tsx",
 
+    "src-ui/src/components/room/RoomAgentProfile.tsx",
+
+    "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
+
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
     "config/feature-previews/native-attention-badge.json",
 
     "config/feature-previews/linux-tray-actions.json",

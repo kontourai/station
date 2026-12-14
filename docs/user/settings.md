@@ -241,6 +241,19 @@ copied and keep working as before. Turning the preview off restores the old
 behavior: no brief or memory, and the rules inject only on Station's engine
 when knowledge search is configured.
 
+### Agent profiles in rooms
+
+Turn on **Task collaboration** in **Settings → Advanced → Feature previews**.
+In a Project channel or Task conversation, select the square avatar beside an
+Agent answer. The avatar opens a profile when the room still shows the matching
+request. Older channel answers can fall outside the recent requests.
+
+The profile checks which Agents you can see each time you open it. For a
+Project Agent, it lists the owning Project and who to contact. **Requested by**
+or **Started by** identifies the person behind this work when the room supplies
+a name. **Availability unknown** means Station has no current status to show.
+Opening the profile starts no work and shares no conversation.
+
 ### Coordinator in #general
 
 With the **Coordinator in #general** preview on (`project-room-coordinator`),
@@ -444,7 +457,7 @@ removed, or kept for a stated reason
 | `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
-| `task-collaboration` | Task collaboration | Shows member names and presence in shared Task rooms. Adds **Review audience** before **Share Task**. | Review needs access to the Project member list. Project membership and an explicit Task share are still required. |
+| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and links matching Project and Task answers to [Agent profiles](#agent-profiles-in-rooms). | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `station-fleet-dashboard` | Station Fleet | Adds **Stations (Execution hosts)** on the Station page with health, resource use and activity where reported. | Open **Connection details → Check connection** to check a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
