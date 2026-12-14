@@ -58,7 +58,41 @@ const selectionSchema = z
   })
   .strict();
 
+// Only one bounded, opaque lossy frame. Reject URLs, metadata, animation
+// and extended containers before any image reaches the browser.
+function catalogCover(value: string): boolean {
+  if (value.length > 65536) return false;
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length < 30 || bytes.toString('base64') !== value) return false;
+  const frame = bytes.readUInt32LE(16);
+  return (
+    bytes.toString('latin1', 0, 4) === 'RIFF' &&
+    bytes.readUInt32LE(4) === bytes.length - 8 &&
+    bytes.toString('latin1', 8, 16) === 'WEBPVP8 ' &&
+    frame + (frame % 2) === bytes.length - 20 &&
+    (bytes[20]! & 1) === 0 &&
+    bytes.readUIntLE(23, 3) === 0x2a019d &&
+    bytes.readUInt16LE(26) === 960 &&
+    bytes.readUInt16LE(28) === 400
+  );
+}
+
+const line = (max: number) => z.string().trim().min(1).max(max);
+export const registryShowcaseSchema = z
+  .object({
+    cover: z.string().refine(catalogCover),
+    alt: line(160),
+    setup: line(240),
+    steps: z
+      .array(z.object({ title: line(60), detail: line(180) }))
+      .min(2)
+      .max(4),
+  })
+  .optional()
+  .catch(undefined);
+
 export const registryItemSchema = z.object({
+  showcase: registryShowcaseSchema,
   providesTools: z.boolean().optional(),
   id: z.string().min(1).max(1500),
   displayName: z.string().max(200).optional(),

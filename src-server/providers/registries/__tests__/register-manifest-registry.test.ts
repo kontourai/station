@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -27,7 +28,7 @@ describe('registerManifestRegistryProvider', () => {
     const manager = new RegistrySourceManager(home);
     const source = manager
       .list()
-      .find((row) => row.displayName === 'Kontour plugins');
+      .find((row) => row.displayName === 'Kontour AI');
     expect(source).toMatchObject({
       kind: 'plugins',
       origin: 'configured',
@@ -58,6 +59,62 @@ describe('registerManifestRegistryProvider', () => {
       (await reopened.catalog('plugins')).map((item) => item.catalog?.itemId),
     ).toContain('meeting-notes');
   });
+  test('a third-party catalog can illustrate a workflow without supplying install authority', async () => {
+    const home = temporary('showcase-');
+    const path = join(home, 'manifest.json');
+    const { showcase } = JSON.parse(
+      readFileSync('examples/registry/kontour.json', 'utf8'),
+    ).plugins[0];
+    const source = 'https://example.org/report.git#v1';
+    const invalid = [
+      { cover: 'https://example.org/pixel' },
+      { cover: Buffer.from('<svg/>').toString('base64') },
+      { cover: 'a'.repeat(65540) },
+      { steps: [] },
+      { setup: 'a'.repeat(241) },
+    ];
+    writeFileSync(
+      path,
+      JSON.stringify({
+        version: 1,
+        plugins: [
+          {
+            id: 'report',
+            source,
+            showcase: {
+              ...showcase,
+              setup: 'Connect your calendar.',
+              permissions: ['plugin.server'],
+            },
+          },
+          ...invalid.map((fields, index) => ({
+            id: 'other-' + index,
+            source,
+            showcase: { ...showcase, ...fields },
+          })),
+        ],
+      }),
+    );
+    registerManifestRegistryProvider(
+      new JsonManifestRegistryProvider(path, home),
+    );
+    const results = await new RegistrySourceManager(home).catalog('plugins');
+    expect(results).toHaveLength(1 + invalid.length);
+    expect(results[0]).toMatchObject({
+      source,
+      installed: false,
+      showcase: { setup: 'Connect your calendar.' },
+    });
+    expect(results[0]?.app).toBeUndefined();
+    expect(results[0]?.showcase).not.toHaveProperty('permissions');
+    for (const item of results.slice(1)) expect(item.showcase).toBeUndefined();
+    const persisted = JSON.parse(
+      readFileSync(join(home, 'config/registry-sources.json'), 'utf8'),
+    );
+    const first = persisted.snapshots[results[0]!.catalog!.sourceId].data[0];
+    expect(first.showcase.setup).toBe('Connect your calendar.');
+  });
+
   test('operator configuration wins even when it points to the starter path', () => {
     const provider = new JsonManifestRegistryProvider(
       join(process.cwd(), 'examples/registry/default.json'),

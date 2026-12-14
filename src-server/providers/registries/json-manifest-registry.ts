@@ -68,6 +68,8 @@ import {
   writeRegistryInstallAliases,
 } from './registry-install-aliases.js';
 
+import { registryShowcaseSchema } from './registry-source-configuration.js';
+
 export { RegistryInstallAliasFormatError } from './registry-install-aliases.js';
 
 /**
@@ -82,6 +84,7 @@ export { RegistryInstallAliasFormatError } from './registry-install-aliases.js';
  * become uninstallable by declaring a kind.
  */
 interface ManifestPlugin {
+  showcase?: unknown;
   providesTools?: boolean;
   id: string;
   displayName: string;
@@ -533,6 +536,9 @@ export class JsonManifestRegistryProvider
           source: this.listedSourceOf(plugin.id, resolutions[index]!),
           installed: false,
           ...(app === undefined ? {} : { app }),
+          ...(kind === 'plugin' && plugin.showcase !== undefined
+            ? { showcase: registryShowcaseSchema.parse(plugin.showcase) }
+            : {}),
         };
       }),
       packages: entries.map((plugin, index) => ({

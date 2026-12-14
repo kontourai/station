@@ -17,11 +17,14 @@
 ## RegistrySourceManager
 
 When Station uses its bundled catalog, [registration](../../../src-server/providers/registries/register-manifest-registry.ts)
-also exposes the release's optional [Kontour plugins snapshot](../../../examples/registry/kontour.json)
+also exposes the release's optional [Kontour AI snapshot](../../../examples/registry/kontour.json)
 as a separate, configurable plugin provider. It has its own source identity,
 managed-policy checks and enablement. The starter catalog retains the Agent
 and integration registrations. No external plugin code is loaded by listing the
-snapshot. See [distribution and installation](../../guides/plugins.md#kontour-plugins).
+snapshot. The [source schema](../../../src-server/providers/registries/registry-source-configuration.ts)
+also bounds optional publisher artwork and plain-text walkthroughs on live
+and cached listings. Only package evidence supplies app facts and permission
+decisions. See [distribution and installation](../../guides/plugins.md#kontour-ai).
 
 [The source manager](../../../src-server/providers/registries/registry-source-manager.ts)
 composes the existing visible Skill/plugin providers with sources a person

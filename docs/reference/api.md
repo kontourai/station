@@ -7206,6 +7206,11 @@ Skills after a successful removal.
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
 
+A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
+with a base64 WebP cover, alternative text, walkthrough steps and setup
+instructions. Discover can display it without fetching the package.
+Invalid presentation data is omitted. It conveys no trust or permissions.
+
 Each entry whose package is local carries `app`, derived from its
 `plugin.json` and the layout files it names when the catalog is listed:
 `{kind: 'none'}` for a plugin with no layout and no Workspace Pane, or
