@@ -185,11 +185,16 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
     expect((await send('enroll', 'stale')).status).toBe(409);
     await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
     expect((await send('enroll')).status).toBe(200);
-    for (const outcome of ['completed', 'aborted', 'failed'] as const)
+    for (const outcome of ['aborted', 'failed'] as const)
       await live.track('engine_turn', { engine: 'codex', outcome });
     await live.flushDaily();
     expect(deliveries).toEqual([]);
+    // Orchestration submits terminal outcomes without waiting for disk I/O.
+    live.trackEngineTurn({ engine: 'codex', outcome: 'completed' });
     vi.setSystemTime('2026-12-02T01:00:00Z');
+    await live.shutdown();
+    live = start();
+    await live.stationStarted();
     await live.flushDaily();
     expect(
       worker.rows('SELECT completed,aborted,failed FROM installation_days'),

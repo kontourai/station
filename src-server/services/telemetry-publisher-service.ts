@@ -116,7 +116,6 @@ export class TelemetryPublisherService {
         receipt: () => {
           const config = options.configuration();
           if (
-            this.stopped ||
             this.local.pendingConsent() ||
             config.authorEndpoint !==
               'https://telemetry.kontourai.io/v1/lite/station' ||
@@ -364,14 +363,6 @@ export class TelemetryPublisherService {
       ].includes(event)
     )
       return;
-    if (
-      event === 'engine_turn' &&
-      'outcome' in properties &&
-      (properties.outcome === 'completed' ||
-        properties.outcome === 'failed' ||
-        properties.outcome === 'aborted')
-    )
-      await this.installations?.observe(properties.outcome);
     // Only fields already validated against the Full inventory reach this projection.
     await this.update((ping) => {
       if (

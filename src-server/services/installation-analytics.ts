@@ -65,21 +65,24 @@ export class InstallationAnalytics {
       return;
     return { version: base, channel, platform } as const;
   }
-  private receipt() {
-    if (this.closed || !this.build()) return;
+  private receipt(settling = false) {
+    if ((this.closed && !settling) || !this.build()) return;
     return this.options.preview.select({
       enabled: this.options.receipt,
       disabled: () => undefined,
     });
   }
-  private active(state: Enrollment | null): state is Enrollment {
+  private active(
+    state: Enrollment | null,
+    settling = false,
+  ): state is Enrollment {
     return (
       !!state &&
       !state.stopped &&
       state.protocol === INSTALLATION_PROTOCOL &&
       /^[a-f0-9]{64}$/.test(state.secret) &&
       !!state.receipt &&
-      this.receipt() === state.receipt
+      this.receipt(settling) === state.receipt
     );
   }
   status(): InstallationStatus {
@@ -114,6 +117,7 @@ export class InstallationAnalytics {
     secret: string,
     population: InstallationPopulation,
     enrollment: boolean,
+    day = date(),
   ): InstallationReport {
     const build = this.build();
     if (!build) throw new Error('Unsupported build');
@@ -121,7 +125,7 @@ export class InstallationAnalytics {
       protocol: INSTALLATION_PROTOCOL,
       code: codeFor(secret),
       eventId: randomUUID(),
-      day: date(),
+      day,
       enrollment,
       population,
       ...build,
@@ -191,11 +195,14 @@ export class InstallationAnalytics {
   async observe(outcome: 'completed' | 'failed' | 'aborted') {
     const initial = this.read();
     if (!this.active(initial)) return;
+    const day = date();
     await this.write((state) => {
-      if (!this.active(state) || state.secret !== initial.secret) return state;
-      let report = state.pending.find((row) => row.day === date());
+      // Shutdown drains events already admitted, but withdrawal always wins.
+      if (!this.active(state, true) || state.secret !== initial.secret)
+        return state;
+      let report = state.pending.find((row) => row.day === day);
       if (!report) {
-        report = this.report(state.secret, state.population, false);
+        report = this.report(state.secret, state.population, false, day);
         state.pending.push(report);
         if (state.pending.length > 8) {
           state.pending.shift();

@@ -1420,7 +1420,6 @@ export class UsageTelemetryService {
     occurredAt: string,
     epoch: number,
   ): Promise<void> {
-    if (!this.hasCurrentDisclosureReceipt) await this.loadDisclosureReceipt();
     try {
       assertUsageTelemetryInventoryContract(
         event,
@@ -1432,6 +1431,17 @@ export class UsageTelemetryService {
       this.rejectInventoryDrift(error);
       return;
     }
+    // Capture consent and the UTC day before any asynchronous Full receipt read.
+    if (
+      this.publisher === 'operator' &&
+      event === 'engine_turn' &&
+      'outcome' in properties &&
+      (properties.outcome === 'completed' ||
+        properties.outcome === 'failed' ||
+        properties.outcome === 'aborted')
+    )
+      await this.installationAnalytics?.observe(properties.outcome);
+    if (!this.hasCurrentDisclosureReceipt) await this.loadDisclosureReceipt();
     // Lite projects validated activity and maps its own build version at send time.
     if (this.publisher === 'operator')
       await this.publishers.observe(event, properties);
