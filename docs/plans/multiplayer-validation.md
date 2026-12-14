@@ -56,8 +56,8 @@ first-time user evidence.**
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The [typing pilot](#selected-feedback-and-typing-on-december-12-2026) checked focus and privacy while a draft was open. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | [Two automated guest accounts](#discussion-links-and-past-answers-on-december-12-2026) refined the same answer with a real local model. The remaining Contributor could read both answers after model removal. The [December 14 recheck](#three-computer-recheck-on-december-14-2026) exposed a cold-start failure. | Have two people set up the Agent and refine the same answer unaided. Check how they handle a request with no confirmed answer. |
-| Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-and-typing-on-december-12-2026) and opened the resulting revision with keyboard and emulated touch. | Check whether people can find the earlier discussion and choose exactly which feedback an Agent should receive. |
+| Hand off to an agent | [Two automated guests](#combined-guest-journey-on-december-14-2026) refined one answer with a preloaded model and checked access after model removal. The [earlier run](#three-computer-recheck-on-december-14-2026) exposed a cold-start failure. | Have two people set up the Agent and refine the same answer unaided. Check how they handle a request with no confirmed answer. |
+| Comment on a published answer | [Two accounts sent one selected note](#selected-feedback-on-december-14-2026) and opened the revision with keyboard and emulated touch. | Check whether first-time readers can choose the right note and find the original discussion again. |
 | Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
@@ -380,6 +380,65 @@ the effect of demotion and Task withdrawal. The operator used the CLI for
 browser approval and the API for roles, preview and provider setup. These
 are automated accounts. Cold loading within the normal request deadline
 and independent human onboarding remain open.
+
+## Selected feedback on December 14, 2026
+
+At `3ded00cc9c` both automated guests followed one review comment to
+the revision it requested. Demotion removed the answer and discussion.
+The last reload failed while the first browser was still reading the Brief.
+The five-second assertion expired with the document request outstanding.
+The [handoff check](../../tests/helpers/guest-agent-handoff.ts) now allows
+15 seconds for that specific publication read after reload. It checks the
+HTTP status, Project, Task and text before verifying the visible Brief.
+
+At `f0da0b257f` the complete journey passed in 6.9 minutes without retries.
+The Mac hosted Station. Linux and Windows ran separate Chromium accounts.
+The isolated Windows Ollama process loaded `qwen3.6:27b` before the trial.
+
+1. Both guests read Answer 1. One posted a comment asking for the opening
+   words “Support confirmed”. The other replied with a different note.
+   Both saw the thread resolve and reopen.
+2. The second guest selected only the first comment. The preview included
+   the saved Brief and original answer, and excluded the reply. The Agent
+   produced Answer 2 beginning with the requested words. Both guests
+   followed the link from the original discussion to the same new turn.
+3. After demotion the Viewer could still read the Brief but lost the answer
+   and discussion. Both browsers reopened the same Brief with the previews
+   off. Withdrawing the Task then cleared both pages.
+
+The host CLI approved browsers and the operator API changed roles, provider
+and previews. Touch input was emulated. This verifies the automated path
+with synthetic content. Independent human use remains untested.
+
+## Combined guest journey on December 14, 2026
+
+At `79433f5db8`, the [full guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+passed in 6.8 minutes without retries. The Mac hosted Station. Automated
+Chromium guests ran on Linux and Windows over private port forwards.
+Loading `qwen3.6:27b` in Windows Ollama without a prompt took 177 seconds
+before the run.
+
+- The Viewer saw the other browser’s visit expire after a simulated
+  disconnect. On return the writer had to choose visibility and typing
+  again. The Viewer saw the typing indicator without receiving the draft.
+- Both Agent submissions used the definition offered to their sender. Only
+  the chosen comment went to the Agent. Both guests followed the revision
+  back to the original discussion. The copied link stopped opening that
+  discussion after the reader was demoted.
+- Turning off shared requests preserved the operator’s model and the
+  Contributor’s access to both past answers. After both previews were off,
+  each browser reopened the saved Brief. Withdrawing the Task cleared both
+  views.
+
+A separate mounted Chromium check used controlled responses to exercise
+reordered requests, keyboard withdrawal and an interrupted send at nine
+widths from 320 to 1440 pixels in both themes. Only rows marked **Answer
+unconfirmed** shared the no-resend description. A failed status check
+followed by an empty result did not enable another send.
+
+This evidence covers one Station with a preloaded model. Independent human
+onboarding, public HTTPS, cold model loading during a request and a second
+execution runner remain unverified.
 
 ## Run the local checks
 

@@ -1,0 +1,7 @@
+{
+  "revision": "801625ee2270cda08cb5b7a1e0f86cf8a78fe0f9",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the publication-specific Brief read, preview shutdown and rendered text assertions with the live three-computer journey at f0da0b257f. Both accounts opened the selected-feedback revision. The Viewer lost access on demotion. Both browsers reloaded the original Brief without Agent actions.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/guest-agent-handoff.ts"]}
+  ]
+}
