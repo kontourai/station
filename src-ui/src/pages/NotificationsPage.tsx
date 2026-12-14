@@ -30,13 +30,15 @@ import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
 import {
-  attentionKindLabel,
   countPendingAttention,
   isAcknowledgeableAttentionItem,
   pendingAttentionItems,
 } from '../utils/attention';
 import { errorText } from '../utils/errorText';
-import { notificationCategoryLabel } from '../utils/notificationLabels';
+import {
+  attentionKindLabel,
+  notificationCategoryLabel,
+} from '../utils/notificationLabels';
 import { StationUiError } from '../utils/StationUiError';
 import '../views/page-layout.css';
 import './NotificationsPage.css';

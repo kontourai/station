@@ -47,7 +47,6 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
-  attentionKindLabel,
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
@@ -57,6 +56,7 @@ import {
   navigateToAttentionTarget,
   openThenAcknowledge,
 } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import { formatNotificationTime } from '../../utils/notifications';
 import {
   isPeerHostedAttentionItem,

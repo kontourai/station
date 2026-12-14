@@ -1,5 +1,5 @@
 import type { AttentionItem } from '@kontourai/station-sdk';
-import { attentionKindLabel } from '../../utils/attention';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import {
   isPeerHostedAttentionItem,
   peerAttentionElsewhereText,

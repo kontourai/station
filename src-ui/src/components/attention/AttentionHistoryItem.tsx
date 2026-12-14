@@ -2,15 +2,12 @@ import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notif
 import type { AttentionItem } from '@kontourai/station-sdk';
 import type { MouseEvent, ReactNode } from 'react';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import {
-  attentionKindLabel,
-  explainSessionFailure,
-  isFlowGateKind,
-} from '../../utils/attention';
+import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
 } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import {
   isPeerHostedAttentionItem,
   peerAttentionElsewhereText,
