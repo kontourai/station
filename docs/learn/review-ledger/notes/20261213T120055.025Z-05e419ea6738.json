@@ -1,0 +1,9 @@
+{
+  "revision": "e468982a510b4470710b263925048865c4f17265",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked the channel decision and Connect reference against the public pairing-deep-link entry point, the incoming link hook and the scanner. The startup parser keeps the native channel and version checks, browser origin handling and canonical offer validation. Code creation, scanning and paste use the same format and field checks in the pairing screens. All 11 function bodies and public exports are unchanged. The split does not change distribution or release identity.","inputs":["packages/connect/src/core/pairingDeepLink.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the channel decision and Connect reference against the public pairing-deep-link entry point, the incoming link hook and the scanner. The startup parser keeps the native channel and version checks, browser origin handling and canonical offer validation. Code creation, scanning and paste use the same format and field checks in the pairing screens. All 11 function bodies and public exports are unchanged. The split does not change distribution or release identity.","inputs":["packages/connect/src/core/pairingDeepLink.ts"]}
+  ]
+}

@@ -82,6 +82,7 @@ export function useSectionNavigation(
   fallbackSection = allowedSections[0] ?? '',
   options: SectionNavigationOptions = {},
 ) {
+  const pathname = window.location.pathname;
   const queryKey = options.queryKey ?? 'section';
   const legacyQueryKey = options.legacyQueryKey;
   const aliasesKey = JSON.stringify(options.sectionAliases ?? {});
@@ -110,6 +111,12 @@ export function useSectionNavigation(
     (event?: Event) => {
       // Back or Forward to anywhere but the announced return ends its intent.
       if (event?.type === 'popstate') dropReturnIntentUnlessAt(window.location);
+      // Navigation dispatches popstate before the outgoing page unmounts.
+      // Only the destination can validate its own section names.
+      if (window.location.pathname !== pathname) {
+        cancelFocusRef.current?.();
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       const requested =
         params.get(queryKey) ??
@@ -161,6 +168,7 @@ export function useSectionNavigation(
       allowed,
       fallbackSection,
       legacyQueryKey,
+      pathname,
       queryKey,
       scrollOnNavigate,
     ],

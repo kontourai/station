@@ -1,6 +1,10 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { AUTOMATION_OPERATOR_SURFACE } from '@kontourai/station-contracts/automation';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
+import {
+  EXECUTION_PREPARATION_PROTOCOL,
+  isFullGitCommit,
+} from '@kontourai/station-contracts/execution-preparation';
 import { environmentId as toEnvironmentId } from '@kontourai/station-contracts/execution-target';
 import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
 import {
@@ -44,7 +48,9 @@ import type * as z3 from 'zod/v3';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { PATH_SEGMENT_PATTERN } from '../knowledge-index/path-safety.js';
 import { sshEnvironmentCreateSchema } from '../routes/schemas/schema-definitions/system.js';
+import { isHostedTenantExecutionRequired } from '../runtime/bootstrap/runtime-tenant-context.js';
 import { MAX_SERVER_LOG_QUERY_LIMIT } from '../services/infra/server-log-reader.js';
+import { assertInheritedDelegationToolPolicy } from '../services/orchestration/delegation-tool-policy.js';
 import { serverLogsRead } from '../telemetry/metrics.js';
 import { LOG_LEVEL_ORDER } from '../utils/logger.js';
 import {
@@ -59,8 +65,15 @@ import {
   respondToDelegatedTaskRequest,
 } from './station-control-delegation.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
+import {
+  stationControlRefusalBody,
+  stationControlScopeRefusal,
+} from './station-control-policy.js';
 import { registerProjectReadTools } from './station-control-project-read-tools.js';
-import { knowledgeSearchToolResult } from './station-knowledge-tools.js';
+import {
+  KNOWLEDGE_SEARCH_DESCRIPTION,
+  knowledgeSearchToolResult,
+} from './station-knowledge-tools.js';
 
 export const MONITORING_ENGINE_FILTER_VALUES = [
   'station',
@@ -73,6 +86,7 @@ import {
   api,
   controlRequestOptions,
   delegationToolResult,
+  getStationControlCaller,
   jsonToolResult,
   navigateTo,
   resolveControlApiBase,
@@ -204,31 +218,11 @@ const sshEnvironmentMcpSchema = fromJsonSchema<
  * pre-verification profile id would silently collide two different
  * concepts under one name across this same tool surface.
  *
- * Authorization posture (archive#1136 AC4 — answered explicitly, not left
- * silent): every `station-control-*-tools.ts` call, including every
- * existing *mutating* tool already in this file (`add_job`, `update_config`,
- * `delegate_task`'s downstream chat POST, `respond_to_task_request`, ...),
- * reaches Station's HTTP API as a trusted LOOPBACK caller carrying the
- * per-boot `x-station-internal-token` (`api()` / `controlRequestOptions()`
- * in `station-control-shared.ts`). `runtime-http.ts`'s
- * `configureRuntimeSecurity` classifies that token+loopback combination as
- * `'loopback'` via `classifyAttestedProxyCaller` and calls `next()`
- * *before* `requiredPairingScope`/`resolveGrantedScope` ever run — so the
- * per-device `orchestration:read` / `orchestration:operate` tiering in
- * `pairing-route-scopes.ts` (which raises `/api/environments/ssh`'s
- * mutating methods — `POST /`, `POST /:id/connect`, `POST /:id/disconnect`,
- * `DELETE /:id` — to `orchestration:operate`) never runs for
- * station-control at all, for reads or writes. That is not a bypass
- * introduced by this change: it is the pre-existing, uniform trust boundary
- * for the entire station-control MCP surface. station-control only runs as
- * a subprocess of (or spawned by) the same Station instance it talks to
- * over 127.0.0.1, holding a token no remote caller ever observes or can
- * present. "Authorization parity with the HTTP routes" for this surface
- * therefore precisely means: station-control already acts as a
- * fully-privileged local operator for every mutating route in the product,
- * not as any one paired device's granted scope — these five new tools sit
- * exactly where `add_job` and `update_config` already sit: no new tier, no
- * new bypass, no scope-laundering path that didn't already exist.
+ * Station Control calls the local API with a verified session credential.
+ * The authority guard binds that session’s owner and assurance to the
+ * request. Loopback alone grants no operator access. A saved SSH profile,
+ * an approved delegation peer and a paired Device each have separate
+ * authority. The dispatch route rechecks remote placement before forwarding.
  */
 const SSH_CONNECT_POLL_TIMEOUT_MS_DEFAULT = 4_000;
 
@@ -758,32 +752,26 @@ export function registerOperationsTools(
 
   server.tool(
     'send_message',
-    'Send a message to an Agent through the canonical Environment + Agent execution target (non-blocking, returns conversation and resolution receipt). A new conversation that names no projectSlug or projectPath on this Station starts in your own Project, when it has a working folder; an agent may start or steer Sessions only in its own Project (or, from the global space, only there).',
+    'Message an Agent and return its conversation and receipt immediately. Stay in your Project or global scope. Local chats default to your Project’s working folder.',
     {
       agent: z.string().min(1).describe('Agent ID on that Station'),
       environmentId: z
         .string()
         .min(1)
         .optional()
-        .describe(
-          'Verified Station environment ID; omit for the current Station',
-        ),
+        .describe('Omit for this Station.'),
       projectSlug: z
         .string()
         .min(1)
         .optional()
-        .describe(
-          'Project slug on that Station; omit with projectPath to start a new conversation in your own Project',
-        ),
+        .describe('Project on that Station.'),
       projectPath: z
         .string()
         .min(1)
         .optional()
-        .describe(
-          'Folder to run in: inside projectSlug when both are given, else a plain folder; omit with projectSlug to use your own Project',
-        ),
-      model: z.string().min(1).optional().describe('Optional model override'),
-      message: z.string().describe('Message content'),
+        .describe('Working folder. Must be inside projectSlug if supplied.'),
+      model: z.string().min(1).optional(),
+      message: z.string(),
       clientTurnId: z
         .string()
         .min(1)
@@ -792,11 +780,8 @@ export function registerOperationsTools(
       conversationId: z
         .string()
         .optional()
-        .describe('Existing conversation ID to continue, or omit for new'),
-      navigate: z
-        .boolean()
-        .optional()
-        .describe('Navigate the UI to show this conversation'),
+        .describe('Omit to start a conversation.'),
+      navigate: z.boolean().optional().describe('Open the conversation.'),
       _delegation: delegationContextSchema.optional(),
       _delegationAttestation: z.string().optional(),
       _userId: z.string().optional(),
@@ -993,9 +978,22 @@ export function registerOperationsTools(
 
   server.tool(
     'delegate_task',
-    'Start a task here or on verified SSH. Defaults to your Project.',
+    'Start a task here, over verified SSH or on a paired Station.',
     {
-      prompt: z.string().min(1).describe('Work to delegate'),
+      prompt: z.string().min(1),
+      preparedProject: z
+        .object({
+          portableProjectId: z.string().min(1).max(512),
+          resourceId: z.string().min(1).max(512),
+          commit: z
+            .string()
+            .refine(isFullGitCommit, 'Use the full lowercase Git commit ID.'),
+        })
+        .strict()
+        .optional()
+        .describe(
+          'Remote delegation recovery preview. Requires a paired environmentId and full Git commit.',
+        ),
       clientTurnId: z
         .string()
         .min(1)
@@ -1005,7 +1003,7 @@ export function registerOperationsTools(
         .string()
         .min(1)
         .optional()
-        .describe('Environment ID. Omit for this Station.'),
+        .describe('Omit for this Station.'),
       projectSlug: z
         .string()
         .min(1)
@@ -1015,19 +1013,15 @@ export function registerOperationsTools(
         .string()
         .min(1)
         .optional()
-        .describe('Project path. Saved SSH can infer it.'),
+        .describe('Saved SSH may infer this.'),
       agent: z.string().min(1).describe('Agent ID on that Station'),
-      model: z.string().min(1).optional().describe('Optional model override'),
+      model: z.string().min(1).optional(),
       sessionId: z
         .string()
         .min(1)
         .optional()
-        .describe('Session ID to resume. Omit to start one.'),
-      parentTaskId: z
-        .string()
-        .min(1)
-        .optional()
-        .describe('Parent task for worker or subagent topology'),
+        .describe('Omit to start a new Session.'),
+      parentTaskId: z.string().min(1).optional().describe('Parent task ID.'),
       navigate: z.boolean().optional(),
       appearanceProposal: z
         .boolean()
@@ -1066,6 +1060,92 @@ export function registerOperationsTools(
                 }
               : {}),
         };
+        if (input.preparedProject) {
+          if (
+            !input.environmentId ||
+            input.projectSlug ||
+            input.projectPath ||
+            input.sessionId ||
+            input.appearanceProposal ||
+            input.navigate
+          )
+            throw new Error(
+              'Choose a paired Station for a new prepared task. Omit projectSlug, projectPath, sessionId, appearanceProposal and navigate.',
+            );
+          const refusal = stationControlScopeRefusal(
+            await getStationControlCaller(),
+            undefined,
+          );
+          if (refusal) return stationControlRefusalBody(refusal);
+          if (isHostedTenantExecutionRequired())
+            throw new Error('Prepared tasks require a personal Station.');
+          assertInheritedDelegationToolPolicy(_delegation);
+          const { portableProjectId, resourceId, commit } =
+            input.preparedProject;
+          // Keep the verified caller on the local request. Only this Station’s
+          // route owns preview admission, attempt reservation and forwarding.
+          const reply = await api('/api/orchestration/delegations', {
+            method: 'POST',
+            redirect: 'error',
+            body: JSON.stringify({
+              prompt: input.prompt,
+              clientTurnId: input.clientTurnId,
+              parentTaskId: input.parentTaskId,
+              target: {
+                ...target,
+                workspace: {
+                  kind: 'project-portable-prepared',
+                  portableProjectId,
+                  resourceId,
+                  preparation: {
+                    protocol: EXECUTION_PREPARATION_PROTOCOL,
+                    mode: 'existing-realization',
+                    version: { scheme: 'git-commit', value: commit },
+                    guarantees: ['version-matched-when-checked'],
+                  },
+                },
+              },
+              ...(_delegation && _delegationAttestation
+                ? {
+                    delegation: _delegation,
+                    delegationAttestation: _delegationAttestation,
+                  }
+                : {}),
+            }),
+          }).catch(() => undefined);
+          if (reply?.code === 'execution_preparation_attempt_required')
+            return {
+              success: false,
+              code: reply.code,
+              error:
+                'Check the Remote delegation recovery preview and choose a paired Station. Station assigns the attempt ID.',
+            };
+          if (reply?.success === false) return reply;
+          const handle = reply?.data;
+          if (
+            reply?.success !== true ||
+            handle?.status !== 'dispatched' ||
+            typeof handle.taskId !== 'string' ||
+            !handle.taskId.trim() ||
+            typeof handle.turnId !== 'string' ||
+            !handle.turnId.trim()
+          ) {
+            // The sender may have recorded acceptance before its local reply
+            // was lost. Only it knows the attempt ID. Keep the caller's key.
+            return {
+              success: false,
+              outcome: 'indeterminate',
+              retryable: false,
+              details: {
+                clientTurnId: input.clientTurnId,
+                environmentId: input.environmentId,
+              },
+              error:
+                'Start unconfirmed. Check Remote delegations on the calling Task. Do not resend under a new key.',
+            };
+          }
+          return handle;
+        }
         const task = await delegateTask({
           prompt: input.prompt,
           clientTurnId: input.clientTurnId,
@@ -1311,21 +1391,14 @@ export function registerOperationsTools(
 
   server.tool(
     'search_knowledge',
-    'Search re-resolved Knowledge records and report index health. Stale roots or excerpts need reindexing; index:null means unreported health. Fails when no embedding connection is configured.',
+    KNOWLEDGE_SEARCH_DESCRIPTION,
     {
       query: z.string().min(1).describe('Natural-language search query'),
       rootIds: z
         .array(z.string())
         .optional()
-        .describe(
-          'Knowledge store root ids to scope the search; omit to search all registered roots',
-        ),
-      topK: z
-        .number()
-        .int()
-        .positive()
-        .optional()
-        .describe('Maximum number of results (server default when omitted)'),
+        .describe('Root IDs. Omit to search all permitted roots.'),
+      topK: z.number().int().positive().optional().describe('Maximum results'),
     },
     ({ query, rootIds, topK }) =>
       knowledgeSearchToolResult(controlApiBase(), { query, rootIds, topK }),

@@ -32,9 +32,16 @@ import {
 import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
 import { ChatStatusPill } from '../components/status/ChatStatusPill';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
+import {
+  ActiveChatsProvider,
+  useActiveChatSelector,
+} from '../contexts/ActiveChatsContext';
+import { activeChatsStore } from '../contexts/active-chats-store';
+import { handleTextDeltaEvent } from '../hooks/orchestration/streamHandlers';
 import { useAutocompleteState } from '../hooks/useAutocompleteState';
 import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
+import { useStreamingContent } from '../hooks/useStreamingContent';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import {
   modelPreferenceKey,
@@ -369,7 +376,9 @@ describe('ChatInputArea', () => {
       const models = within(picker.getByRole('group', { name: 'Models' }));
       expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
       expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(picker.getByText('1 favorite is on another engine')).toBeTruthy();
+      expect(
+        picker.getByText('1 favorite runs on another engine'),
+      ).toBeTruthy();
       fireEvent.click(picker.getByRole('button', { name: 'Recent' }));
       expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
       expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
@@ -2609,6 +2618,31 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  test('sizes a visible draft once on mount and again when the text changes', () => {
+    const mirrors = new Set<HTMLTextAreaElement>();
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (!(this instanceof HTMLTextAreaElement)) return 0;
+        mirrors.add(this);
+        return this.value.includes('\n') ? 76 : 42;
+      });
+    try {
+      const props = chatInputAreaProps();
+      const view = render(<ChatInputArea {...props} />);
+      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      expect(field.style.height).toBe('42px');
+      expect(mirrors.size).toBe(1);
+      view.rerender(<ChatInputArea {...props} input={'first\nsecond'} />);
+      expect(field.style.height).toBe('76px');
+      expect(mirrors.size).toBe(2);
+    } finally {
+      height.mockRestore();
+    }
+  });
+
   test('a mobile draft rests when the reader scrolls away and expands on focus', async () => {
     const desktop = window.matchMedia(MOBILE_MEDIA_QUERY);
     vi.mocked(window.matchMedia).mockImplementation((media) => ({
@@ -3422,4 +3456,108 @@ describe('ChatInputArea: Send while a file is uploading', () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
   });
+});
+
+function StreamedReply({ id }: { id: string }) {
+  const { streamingText } = useStreamingContent(id);
+  return <p>{streamingText}</p>;
+}
+
+function StreamingComposer({ draftId }: { draftId: string }) {
+  const input = useActiveChatSelector(draftId, (chat) => chat?.input ?? '');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps()}
+      input={input}
+      textareaRef={textareaRef}
+      turnInFlight
+      onInputChange={(value) =>
+        activeChatsStore.updateChat(draftId, { input: value })
+      }
+    />
+  );
+}
+
+test('typing while five agents stream only reads parts for the changed reply', () => {
+  const ids = Array.from({ length: 5 }, (_, i) => `stream-${i}`);
+  const draftId = ids[0]!;
+  const reads = new Map<string, number>();
+  vi.useFakeTimers();
+  try {
+    for (const id of ids) {
+      activeChatsStore.initChat(id, {
+        agentSlug: id,
+        agentName: id,
+        title: id,
+      });
+      activeChatsStore.updateChat(id, {
+        orchestrationTurnOpen: true,
+        streamingMessage: {
+          role: 'assistant',
+          content: id,
+          contentParts: [
+            {
+              get type() {
+                reads.set(id, (reads.get(id) ?? 0) + 1);
+                return 'tool-invocation' as const;
+              },
+              toolCallId: `call-${id}`,
+              toolName: 'Read',
+              state: 'completed',
+            },
+            { type: 'text', content: id },
+          ],
+        },
+      });
+    }
+    render(
+      <ActiveChatsProvider>
+        <StreamingComposer draftId={draftId} />
+        {ids.map((id) => (
+          <StreamedReply key={id} id={id} />
+        ))}
+      </ActiveChatsProvider>,
+    );
+    const field = screen.getByRole('textbox', { name: 'Message' });
+    expect(reads.size).toBe(5);
+    let draft = '';
+    let unrelatedReads = 0;
+    for (const character of 'keep typing') {
+      reads.clear();
+      draft += character;
+      fireEvent.change(field, { target: { value: draft } });
+      for (const count of reads.values()) unrelatedReads += count;
+      for (const threadId of ids) {
+        reads.clear();
+        act(() =>
+          handleTextDeltaEvent({
+            method: 'content.text-delta',
+            threadId,
+            provider: 'codex',
+            turnId: `turn-${threadId}`,
+            itemId: `text-${threadId}`,
+            createdAt: '2026-07-03T00:00:10.000Z',
+            delta: character,
+          }),
+        );
+        for (const [id, count] of reads)
+          if (id !== threadId) unrelatedReads += count;
+      }
+      act(() => {
+        vi.advanceTimersByTime(20);
+      });
+    }
+    act(() => {
+      vi.advanceTimersByTime(80);
+    });
+    expect((field as HTMLTextAreaElement).value).toBe(draft);
+    expect(activeChatsStore.getSnapshot()[draftId]?.input).toBe(draft);
+    for (const id of ids) expect(screen.getByText(id + draft)).toBeTruthy();
+    expect(unrelatedReads).toBe(0);
+  } finally {
+    cleanup();
+    for (const id of ids) activeChatsStore.removeChat(id);
+    vi.useRealTimers();
+  }
 });

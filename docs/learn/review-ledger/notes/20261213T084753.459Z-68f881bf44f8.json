@@ -1,0 +1,7 @@
+{
+  "revision": "1da9cd865893cf221642b050dd3caba193d992ad",
+
+  "notes": [
+    {"path":"docs/learn/README.md","note":"Compared the two walkthrough files with the capture manifest and ffprobe. The browser now checks 5.80 and 9.92 seconds for the respective files, and still requires playback controls, no autoplay, real playback progress, decoded video width and no media error. The guide describes those controls and makes no minimum length claim.","inputs":["scripts/__tests__/learning-atlas.browser.test.ts"]}
+  ]
+}

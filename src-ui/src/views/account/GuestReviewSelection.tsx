@@ -24,6 +24,8 @@ export type ReviewAgent = {
   modelId: string;
   brief: TaskRoomContextSnapshot;
   locked: boolean;
+  threadClosed: boolean;
+  recovery?: { request: ReviewRequest; clear(): void };
   send(request: ReviewRequest): Promise<boolean>;
 };
 
@@ -59,20 +61,24 @@ export function GuestReviewSelection({
   close(): void;
 }) {
   const promptId = useId();
-  const [items, setItems] = useState<Choice[]>([]);
-  const [preview, setPreview] = useState(false);
-  const [prompt, setPrompt] = useState('');
+  const [items, setItems] = useState<Choice[]>(() => [
+    ...(agent.recovery?.request.review ?? []),
+  ]);
+  const [previewed, setPreviewed] = useState<string>();
+  const [prompt, setPrompt] = useState(agent.recovery?.request.prompt ?? '');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
   const mounted = useRef(false);
   const { guard, DiscardModal } = useUnsavedGuard(!!prompt.trim());
   const { brief } = agent;
+  const previewKey = JSON.stringify([agent.key, brief.digest]);
+  const preview = agent.threadClosed || previewed === previewKey;
   const selection = sharedReviewSelectionText(items);
   const valid = current(items, threads);
   const reset = useCallback(() => {
     setItems([]);
-    setPreview(false);
+    setPreviewed(undefined);
     setMessage('Comments changed. Choose again.');
   }, []);
   useLayoutEffect(() => {
@@ -99,7 +105,13 @@ export function GuestReviewSelection({
     );
   }
   const canSend =
-    preview && selection && valid && prompt.trim() && !pending && !agent.locked;
+    preview &&
+    selection &&
+    valid &&
+    prompt.trim() &&
+    !pending &&
+    !agent.locked &&
+    !agent.threadClosed;
   async function send() {
     if (!canSend || sending.current) return;
     sending.current = true;
@@ -128,12 +140,14 @@ export function GuestReviewSelection({
         dismissible={!pending}
         hideClose={pending}
         footer={
-          preview ? (
+          agent.threadClosed ? (
+            <Button onClick={cancel}>Close</Button>
+          ) : preview ? (
             <>
               <Button
                 variant="ghost"
                 disabled={pending}
-                onClick={() => setPreview(false)}
+                onClick={() => setPreviewed(undefined)}
               >
                 Back
               </Button>
@@ -154,7 +168,7 @@ export function GuestReviewSelection({
               <Button
                 variant="primary"
                 disabled={!selection || !valid}
-                onClick={() => setPreview(true)}
+                onClick={() => setPreviewed(previewKey)}
               >
                 Preview
               </Button>
@@ -163,7 +177,11 @@ export function GuestReviewSelection({
         }
       >
         <div className="guest-review-selection">
-          {message && <p role="status">{message}</p>}
+          {agent.threadClosed ? (
+            <p role="status">This answer can no longer be refined.</p>
+          ) : (
+            message && <p role="status">{message}</p>
+          )}
           {preview ? (
             <>
               <details>
@@ -191,6 +209,7 @@ export function GuestReviewSelection({
                   rows={3}
                   maxLength={12000}
                   value={prompt}
+                  readOnly={agent.threadClosed}
                   disabled={pending}
                   placeholder="What should change?"
                   onChange={(event) => setPrompt(event.target.value)}

@@ -1,0 +1,17 @@
+{
+  "revision": "67d76abb09b58d0e00f998cbfd649aa2bef1ae2e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Agent-scoped picker against the composer guide. The desktop test now expects the current singular count while still checking that the other engine’s model stays out of Favorites and Recent and both saved preferences survive.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The composer journey still checks pointer and keyboard focus return in both themes. The dismissal button is Done on the phone widths and Close model picker at 1280 px. The documented fixture, delivery, and layout coverage is unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Pixel 7 journey checks initial focus on Done and uses that button from the draft and running chat. The touch target, containment, and return focus checks and the documented Home fixture remain in place.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Pixel 7 journey checks initial focus on Done and uses that button from the draft and running chat. The touch target, containment, and return focus checks and the documented Home fixture remain in place.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Both passes through the font swap journey dismiss the picker using Done at 360 and 390 px and Close model picker at 1440 px. The local Arial prerequisite and the draft, focus, and geometry assertions are unchanged.","inputs":["tests/home-font-swap.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Both passes through the font swap journey dismiss the picker using Done at 360 and 390 px and Close model picker at 1440 px. The local Arial prerequisite and the draft, focus, and geometry assertions are unchanged.","inputs":["tests/home-font-swap.spec.ts"]}
+  ]
+}

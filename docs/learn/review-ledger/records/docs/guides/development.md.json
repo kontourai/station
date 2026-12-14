@@ -192,7 +192,11 @@
 
     "scripts/ui-first-paint.mts",
 
-    "scripts/__tests__/ui-first-paint.test.ts"
+    "scripts/__tests__/ui-first-paint.test.ts",
+
+    "scripts/lib/ui-first-paint-approval.mjs",
+
+    "scripts/ui-bundle-delta-report.mjs"
   ],
 
   "checks": [

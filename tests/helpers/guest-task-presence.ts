@@ -77,9 +77,52 @@ export async function checkGuestPresence(
   await reply.fill('');
   await opener.click();
   await expect(shareTyping).not.toBeChecked();
-  await shareTyping.check();
   await own.getByRole('button', { name: 'Show me here' }).click();
   await expect(observed).toBeVisible({ timeout: 15000 });
+  await observed.click();
+  await expect(others.getByRole('list')).toContainText(alias);
+
+  // Keep the Viewer online. A locally cleared roster alone cannot prove
+  // that the host expired the visit when the departure request failed.
+  const commenter = guest.context();
+  await commenter.setOffline(true);
+  try {
+    await expect(own).toHaveCount(0);
+    const roster = (empty: boolean) =>
+      viewer.waitForResponse(
+        async (response) => {
+          if (
+            !response.ok() ||
+            response.request().method() !== 'GET' ||
+            !new URL(response.url()).pathname.endsWith('/presence')
+          )
+            return false;
+          const { data } = await response.json();
+          return empty
+            ? data.people.length === 0
+            : data.people.some(
+                (person: { label: string }) => person.label === alias,
+              );
+        },
+        { timeout: empty ? 45_000 : 15_000 },
+      );
+    const active = await roster(false);
+    const expired = await roster(true);
+    expect(expired.url()).toBe(active.url());
+    await expect(observed).toHaveCount(0);
+    await expect(others).toHaveCount(0);
+    await expect(viewer.getByRole('tab', { name: 'Brief' })).toBeVisible();
+  } finally {
+    await commenter.setOffline(false);
+  }
+  await expect(opener).toBeVisible({ timeout: 15_000 });
+  await opener.click();
+  await expect(own.getByText('Hidden', { exact: true })).toBeVisible();
+  await expect(observed).toHaveCount(0);
+  await expect(shareTyping).not.toBeChecked();
+  await shareTyping.check();
+  await own.getByRole('button', { name: 'Show me here' }).click();
+  await expect(observed).toBeVisible({ timeout: 15_000 });
   await guest.keyboard.press('Escape');
   const activity = viewer.getByRole('status', { name: 'Typing activity' });
   await expect(activity).toBeEmpty();
@@ -106,7 +149,7 @@ export async function checkGuestPresence(
     'typing',
     'visitId',
   ]);
-  await expect(activity).toHaveText(alias + ' is typing…');
+  await expect(activity).toHaveText(`${alias} is typing…`);
   await expect(viewer.getByText(privateText)).toHaveCount(0);
   await expect(reply).toBeFocused();
   await capture('viewer-typing.png', viewer);

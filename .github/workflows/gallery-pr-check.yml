@@ -24,6 +24,9 @@ name: "PR: Gallery"
 # rule that decides whether its own screens are photographed, and every
 # failure of it answers relevant=true.
 #
+# After composition, use the UI import graph only for fully mapped UI
+# changes. Targeted failures stay red (the base judge requires a full run).
+# Nightly, full-checks and unclassified changes retain the complete capture.
 # PRs capture their head MERGED INTO THE CURRENT BASE, not the bare head.
 # #4898's last capture photographed a head that predated #4931's new
 # child-chat screens and assertion, passed, landed, and turned four screens
@@ -376,12 +379,29 @@ jobs:
       - id: capture
         name: Capture screenshot bucket
         continue-on-error: true
-        run: npm run test:e2e:screenshot
+        env:
+          BASE_SHA: ${{ steps.compose.outputs.base }}
+          FULL_GALLERY: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+        run: |
+          set -euo pipefail
+          screens=''
+          if [[ "$FULL_GALLERY" != true ]]; then
+            screens=$(node scripts/gallery-pr-selection.mjs "$BASE_SHA") || screens=''
+          fi
+          if [[ "$screens" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
+            printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+            npm run test:e2e:screenshot -- --screens="$screens"
+          else
+            echo 'Capturing the full Gallery'
+            npm run test:e2e:screenshot
+          fi
 
       - id: diff
         name: Report exact pixel differences
         if: steps.capture.outcome == 'success'
-        run: npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"
+        env:
+          SCREENS: ${{ steps.capture.outputs.screens }}
+        run: npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}
 
       # Blocking, unlike the pixel report: judged against the shrink-only
       # allowlist, and still run when the pixel report failed on integrity so
@@ -390,7 +410,9 @@ jobs:
         name: Judge gallery product assertions
         if: always() && steps.capture.outcome == 'success'
         continue-on-error: true
-        run: node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY"
+        env:
+          SCREENS: ${{ steps.capture.outputs.screens }}
+        run: node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}
 
       # Only after a screen-level failure, and never after an integrity
       # failure of the comparison. The attribution script and its judge come
@@ -408,6 +430,7 @@ jobs:
           BASE_SHA: ${{ steps.compose.outputs.base }}
           CAPTURE: ${{ steps.capture.outcome }}
           NODE_BIN: ${{ steps.compose.outputs.node }}
+          SCREENS: ${{ steps.capture.outputs.screens }}
         run: |
           set -euo pipefail
           decide() {
@@ -429,7 +452,7 @@ jobs:
           plan="$RUNNER_TEMP/gallery-attribution-plan.json"
           if ! decision=$("$NODE_BIN" "$attribution" plan --gallery=gallery \
               --allowlist=tests/gallery-ui-findings.allowlist.json \
-              --base-root="$base_root" --out="$plan"); then
+              --base-root="$base_root" --out="$plan" ${SCREENS:+--screens="$SCREENS"}); then
             echo "::warning::The attribution plan failed; the failure is not attributed."
             decide pr
           fi

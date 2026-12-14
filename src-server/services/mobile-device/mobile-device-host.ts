@@ -237,6 +237,7 @@ export class LocalMobileDeviceHost {
    * has fully booted once, so a new AVD would never appear; one it leaves
    * out is offered as a stopped device that Start boots by name.
    */
+  readonly #reserved: (() => MobileDeviceSummary[]) | undefined;
   readonly #listAvds: (() => Promise<AndroidAvd[]>) | undefined;
 
   constructor(options: {
@@ -246,11 +247,14 @@ export class LocalMobileDeviceHost {
     /** Defaults to `local`. */
     hostId?: string;
     /** This host's AVDs; absent lists only what the hub lists. */
+    /** Newly created lab devices may have no boot history for the hub to list. */
+    reserved?: () => MobileDeviceSummary[];
     listAvds?: () => Promise<AndroidAvd[]>;
   }) {
     this.hostId = options.hostId ?? 'local';
     this.#hub = options.hub;
     this.#timeoutMs = options.timeoutMs ?? 12_000;
+    this.#reserved = options.reserved;
     this.#listAvds = options.listAvds;
   }
 
@@ -542,11 +546,24 @@ export class LocalMobileDeviceHost {
       }
       const result = parseDevices(payload, this.hostId);
       const unlisted = await this.#unlistedAvds(result.devices);
+      const devices = [...result.devices, ...unlisted];
+      for (const row of this.#reserved?.() ?? []) {
+        if (
+          !isMobileDeviceTarget(row, this.hostId) ||
+          devices.some(
+            (d) =>
+              d.platform === row.platform &&
+              (d.deviceId === row.deviceId || d.name === row.name),
+          )
+        )
+          continue;
+        devices.push({ ...row, booted: false });
+      }
       return {
         hostId: this.hostId,
         state: result.partial ? 'partial' : 'ready',
         observedAt: new Date().toISOString(),
-        devices: sortDevices([...result.devices, ...unlisted]),
+        devices: sortDevices(devices),
       };
     } catch (error) {
       return {

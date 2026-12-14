@@ -1,0 +1,11 @@
+{
+  "revision": "27eef4704b2d4bcd7729317023c069f4d1145405",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Measured the preview-only native selector at 28 pixels after overriding the shell's native control minimum. The preview-off learning captures have no selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Measured the preview-only native selector at 28 pixels after overriding the shell's native control minimum. The preview-off learning captures have no selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Measured the preview-only native selector at 28 pixels after overriding the shell's native control minimum. The preview-off learning captures have no selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

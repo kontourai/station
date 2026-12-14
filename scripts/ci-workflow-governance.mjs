@@ -490,6 +490,10 @@ export const REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION =
  * detection step once open pull requests have merged main.
  */
 export const FAST_CHECKS_PART_RESULTS_RUN = `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'
+if echo "$NEEDS" | jq -e '.["ui-bundle-delta"].outputs.regression == "true" and .["pr-admission"].outputs["paint-approved"] != "true"' > /dev/null; then
+  echo "::error::Cold Home grew before first paint. See the UI entry bundle delta log. Defer startup work or get owner approval for this head."
+  exit 1
+fi
 LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
 case "$LEGACY" in
   false)
@@ -543,6 +547,12 @@ export const FAST_CHECKS_AGGREGATE_STEP_IF =
 export const HEAVY_CHECKS_RUN_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ needs.pr-admission.outputs.heavy != 'false' }}";
+export const BROWSER_FEEDBACK_IF =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
+export const QUEUE_SHARD_FAIL_FAST =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ github.event_name == 'merge_group' }}";
 export const HEAVY_CHECKS_DEFERRED_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ always() && needs.pr-admission.outputs.heavy == 'false' }}";
@@ -568,6 +578,7 @@ const FAST_CHECKS_AGGREGATE_NEEDS = [
   'classify',
   'pr-admission',
   ...FAST_CHECKS_PART_JOBS,
+  'ui-bundle-delta',
 ];
 
 function needsList(job) {
@@ -688,6 +699,11 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     (step) => step?.run === FAST_CHECKS_AGGREGATE_RUN,
   );
   if (
+    jobs['ui-bundle-delta']?.outputs?.regression !==
+      `\${{ steps.delta.outputs.regression }}` ||
+    jobs['ui-bundle-delta']?.steps?.find((step) => step.id === 'delta')?.run !==
+      'node scripts/ui-bundle-delta-report.mjs' ||
+    partResults?.env?.NEEDS !== `\${{ toJSON(needs) }}` ||
     partResults?.run !== FAST_CHECKS_PART_RESULTS_RUN ||
     partResults.if !== undefined ||
     aggregate.length !== 1 ||
@@ -823,7 +839,7 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       'fast-checks-plan',
       ACTIONLINT_ARTIFACT_JOB,
     ]) ||
-    shard.strategy?.['fail-fast'] !== false ||
+    shard.strategy?.['fail-fast'] !== QUEUE_SHARD_FAIL_FAST ||
     matrix !== FAST_CHECKS_MATRIX
   )
     findings.push(
@@ -840,7 +856,8 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     shardRuns[0].if !== undefined ||
     steps(shard).filter((step) => step?.run === FAST_CHECKS_SLICE_RUN)
       .length !== 1 ||
-    receiptUpload?.if !== 'always()' ||
+    shardRuns[0].id !== 'run-shard' ||
+    receiptUpload?.if !== "always() && steps.run-shard.outcome != 'skipped'" ||
     receiptUpload?.with?.['if-no-files-found'] !== 'error'
   )
     findings.push(
@@ -854,11 +871,11 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
   if (
     smoke.length !== 1 ||
     smoke[0].run !== 'npm run test:e2e:pr-smoke' ||
-    smoke[0].if !== HEAVY_CHECKS_RUN_IF ||
+    smoke[0].if !== BROWSER_FEEDBACK_IF ||
     smoke[0]['continue-on-error']
   )
     findings.push(
-      'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.',
+      'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
     );
   const lane = steps(statics).filter((step) => step?.run === 'npm run ci:fast');
   if (

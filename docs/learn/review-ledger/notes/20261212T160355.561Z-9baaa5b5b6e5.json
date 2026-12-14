@@ -1,0 +1,7 @@
+{
+  "revision": "b7820278478e61043646d1221cd129c060f06390",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked NewChatModal, ChatSetupHelper and both model controls. The desktop dock scrolls setup above the Station row, while phones keep setup actions together. The start picker shows the model name and replies retain Run settings.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/ChatStart.css"]}
+  ]
+}

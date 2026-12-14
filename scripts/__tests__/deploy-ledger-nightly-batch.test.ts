@@ -494,6 +494,7 @@ function cliReceipt(
 const LEDGER_PATHS = [
   'docs/reference/deploy-ledger.json',
   'docs/reference/deploy-ledger.md',
+  'docs/user/whats-new.md',
 ];
 const rowIds = (entries: Entry[]) =>
   entries.map((entry) => `${entry.channel} ${entry.version}`);
@@ -953,7 +954,7 @@ describe.skipIf(process.platform === 'win32')(
           expect(commit.paths.sort()).toEqual(LEDGER_PATHS);
         for (const name of ['main-qualification.yml', 'publish-packages.yml'])
           expect(workflowText(name)).toMatch(
-            /paths-ignore:\n\s+- docs\/reference\/deploy-ledger\.json\n\s+- docs\/reference\/deploy-ledger\.md\n/,
+            /paths-ignore:\n\s+- docs\/reference\/deploy-ledger\.json\n\s+- docs\/reference\/deploy-ledger\.md\n\s+- docs\/user\/whats-new\.md\n/,
           );
         // The documentation review's generated-output contract.
         const hash = (bytes: string) =>

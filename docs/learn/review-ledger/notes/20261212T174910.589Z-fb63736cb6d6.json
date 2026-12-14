@@ -1,0 +1,11 @@
+{
+  "revision": "b82e80c9395221f7e10dd3f971e4d59f44f8cc97",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Monitoring, Settings and Board cases with the product suite. Removal now presses the whole filter and checks the restored list. Text size and Apps search check the rendered phone controls. The existing bucket, fixture history and limits on telemetry claims still apply.","inputs":["docs/guides/e2e-coverage-matrix.md","src-ui/src/views/MonitoringWidgets.css","tests/monitoring.spec.ts","tests/settings.spec.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Checked the pinned desktop and phone authoring review against the later Apps library search assertion. The review records the earlier capture and authoring path. The new phone measurement changes neither that run nor its images.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Followed Your apps through the library search and Board details form. Their field styles now allow the phone text minimum to win. Names, search behavior, create and edit steps, ownership and feature preview remain as documented.","inputs":["docs/user/personal-boards.md","src-ui/src/views/apps/AppsLibrary.css","tests/personal-board-authoring.spec.ts"]}
+  ]
+}

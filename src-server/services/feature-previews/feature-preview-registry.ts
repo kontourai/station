@@ -72,6 +72,7 @@ function stateProblems(value: unknown): string[] {
  * choice, but it can never make a removed consumer appear in the UI.
  */
 export class FeaturePreviewRegistry {
+  readonly chatWorkspace: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -117,7 +118,8 @@ export class FeaturePreviewRegistry {
     this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
-      description: 'Show member names and presence in shared Task rooms.',
+      description:
+        'Review Project members before sharing a Task and see member names and presence in shared Task rooms.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
@@ -137,11 +139,11 @@ export class FeaturePreviewRegistry {
       description:
         'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
     });
-    this.rememberConsumer({
+    this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Try a new chat header, conversation controls and resizable workspace regions.',
+        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
     this.rememberConsumer({
       id: 'pull-request-workspace',

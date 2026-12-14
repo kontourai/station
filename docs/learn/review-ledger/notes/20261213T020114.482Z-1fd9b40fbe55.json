@@ -1,0 +1,15 @@
+{
+  "revision": "b0d65e0a9d54268fe2af232da4f2167785e6f0eb",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced private root creation through MemoryRootManager.corpus and the released Corpus Store next.7 constructor. The Windows packed consumer reopened an interrupted marker and recovered transactions on two drives. File flushes still apply. The new paragraph limits recovery to a process restart while Windows keeps running. It gives no power-loss guarantee and leaves the existing directory replacement warning in place.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the new Windows recovery paragraph against the historical store and index decision. The private root remains the canonical store. Neither the index rebuild rules nor the dated evaluation changed.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the importer, package resolution and snapshot. Only Corpus Store moves from next.5 to next.7, retaining js-yaml 5.4.2. Compared npm bytes with the release hashes and matched provenance to the merged Corpus commit. No policy, script, patch, or historical advisory remediation changed.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the private-memory inventory against the lock diff, MemoryRootManager and the published Corpus Store next.7. The Windows change concerns local file publication and recovery. Station still uses the ID-only proposal call. There is no change to preview defaults, stored fields, indexing, provider delivery, or data recipients.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the private-memory inventory against the lock diff, MemoryRootManager and the published Corpus Store next.7. The Windows change concerns local file publication and recovery. Station still uses the ID-only proposal call. There is no change to preview defaults, stored fields, indexing, provider delivery, or data recipients.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

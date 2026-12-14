@@ -113,6 +113,49 @@ describe('buildOpenApiSpec', () => {
     },
   );
 
+  test('a Fleet check requires a saved connection and distinguishes reachability from permission', () => {
+    const spec = buildOpenApiSpec();
+    const check = spec.paths['/api/environments/peers/readiness'].get!;
+    expect(
+      check.parameters?.map(({ name, required }) => [name, required]),
+    ).toEqual([
+      ['environmentId', true],
+      ['updatedAt', true],
+    ]);
+    expect(check.responses).toMatchObject({
+      200: {
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/PeerReadinessResponse' },
+          },
+        },
+      },
+      403: { description: expect.stringContaining('access:manage') },
+      404: { description: expect.stringContaining('Station Fleet') },
+      409: { description: expect.stringContaining('changed') },
+      429: { description: expect.stringContaining('Retry-After') },
+    });
+    expect(spec.components.schemas.PeerReadinessResponse).toMatchObject({
+      properties: {
+        data: {
+          properties: {
+            readiness: {
+              properties: {
+                status: {
+                  enum: expect.arrayContaining([
+                    'online',
+                    'unconfirmed',
+                    'unreachable',
+                  ]),
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
   test('includes the reviewed portability route set', () => {
     const spec = buildOpenApiSpec();
 

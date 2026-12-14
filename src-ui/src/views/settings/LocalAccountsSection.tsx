@@ -13,7 +13,6 @@ import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { PageSection } from '../../components/PageSection';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -24,31 +23,19 @@ import {
 } from './AccountSharingSection';
 import { AccountSignInMethods } from './AccountSignInMethods';
 import { PreviewRow } from './FeaturePreviewsSection';
-import { settingsRow } from './settings-catalog';
 
 export function LocalAccountsSection() {
   const authority = useHostRequestAuthorityScope();
-  const row = settingsRow('local-accounts');
-  return (
-    <div id={row.id} data-catalog-id={row.id} tabIndex={-1}>
-      <PageSection
-        className="settings__section local-accounts"
-        title={row.title}
-      >
-        {authority ? (
-          <AccountControls
-            key={`${authority.apiBase}:${authority.authorityKey}`}
-            authority={authority}
-          />
-        ) : (
-          <p role="status">
-            Connect to this Station to review accounts and sign-in.
-          </p>
-        )}
-      </PageSection>
-    </div>
+  return authority ? (
+    <AccountControls
+      key={`${authority.apiBase}:${authority.authorityKey}`}
+      authority={authority}
+    />
+  ) : (
+    <p role="status">Connect to this Station to review accounts and sign-in.</p>
   );
 }
+
 function SignInSetup({ configured }: { configured: boolean }) {
   const previews = useFeaturePreviewsQuery();
   const preview = previews.data?.find(

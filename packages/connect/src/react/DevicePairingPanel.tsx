@@ -1447,7 +1447,12 @@ export function JoinDevicePairingPanel({
             // is the user explicitly abandoning the request, so only this
             // action clears the stored record.
             onApprovalCancelled?.(pending);
-            clearPendingExchange(pending.endpoint, pending.requestKind);
+            clearPendingExchange(
+              pending.endpoint,
+              pending.requestKind,
+              undefined,
+              pending.requestId,
+            );
             onCancel();
           }}
           style={secondaryBtnStyle}

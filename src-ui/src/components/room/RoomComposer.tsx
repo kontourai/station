@@ -22,6 +22,11 @@ import { composerEnterAction, useTouchKeyboard } from './composerKeys';
 import './RoomComposer.css';
 import { useKeepAboveKeyboard } from './useKeepAboveKeyboard';
 
+function fitDraft(element: HTMLTextAreaElement) {
+  element.style.height = 'auto';
+  element.style.height = `${element.scrollHeight}px`;
+}
+
 /** The attachment port a room offers when its messages can carry files. */
 export type RoomComposerAttachments = Pick<
   ReturnType<typeof useRoomAttachments>,
@@ -114,10 +119,27 @@ export function RoomComposer({
   useLayoutEffect(() => {
     void value;
     const element = field.current;
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
+    if (element) fitDraft(element);
   }, [value]);
+
+  // Wrapping also changes when a pane narrows or a hidden draft reopens.
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    let width = element.clientWidth;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      cancelAnimationFrame(frame);
+      if (width) frame = requestAnimationFrame(() => fitDraft(element));
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const port = attachments?.port;
   const attachLocked = !port || !!attachments?.locked || disabled;

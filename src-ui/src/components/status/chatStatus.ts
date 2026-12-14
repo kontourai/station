@@ -139,7 +139,7 @@ export function deriveChatStatus(
     return {
       kind: 'approval',
       tone: 'attention',
-      glyph: 'approval',
+      glyph: 'needs-you',
       label: WORK_STATUS_WORDS.needsYou,
       count: input.approvalCount > 1 ? input.approvalCount : undefined,
       details: [],
@@ -150,7 +150,7 @@ export function deriveChatStatus(
     return {
       kind: 'answer',
       tone: 'attention',
-      glyph: 'attention',
+      glyph: 'needs-you',
       label: WORK_STATUS_WORDS.needsYou,
       count: input.inputCount! > 1 ? input.inputCount : undefined,
       details: [],
@@ -195,7 +195,7 @@ export function deriveChatStatus(
     return {
       kind: 'waiting',
       tone: 'attention',
-      glyph: 'attention',
+      glyph: 'needs-you',
       label: WORK_STATUS_WORDS.needsYou,
       clockFrom,
       details: [],

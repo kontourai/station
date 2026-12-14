@@ -1075,7 +1075,17 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'appearance',
     configKeys: ['theme'],
     keywords: ['mode', 'dark', 'light', 'system', 'catppuccin'],
-    searchKeywords: ['color theme', 'flavor', 'palette', 'appearance'],
+    searchKeywords: [
+      'color theme',
+      'flavor',
+      'palette',
+      'appearance',
+      'text size',
+      'font size',
+      'density',
+      'dark mode',
+      'light mode',
+    ],
   },
   {
     id: 'haptic-feedback',
@@ -1118,6 +1128,14 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'notifications',
     configKeys: ['featureSettings'],
     keywords: ['inbox alerts'],
+    searchKeywords: [
+      'quiet hours',
+      'do not disturb',
+      'notification sounds',
+      'agent notifications',
+      'hide content',
+      'lock screen',
+    ],
   },
   {
     id: 'speech-to-text',

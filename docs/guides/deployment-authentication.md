@@ -468,6 +468,11 @@ available for others. Failed, excess and pending checks stay charged to
 the peer. Enough of those can temporarily block everyone using the same
 address. A 429 response includes `Retry-After` in seconds.
 
+Opening a shared Task checks the account for Chat, Brief and reply access.
+Checks queued together for the same Station and person share one request.
+Once that request starts, later checks need a fresh response. This lets
+the browser discard protected results if the account changed during a read.
+
 Ordinary browser POST requires an exact configured allowed browser origin. The public Station
 origin is included; additional origins must be explicitly configured through
 `STATION_AUTHENTICATION_BROWSER_ORIGINS` as well as the existing CORS policy.
@@ -738,13 +743,34 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 For feedback on a brief, open **Share** on the Task. If Project sharing
 is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
-the Task private. Check the audience and choose **Share Task**. Project
-viewers can now read the shared document and past and future messages from
-people. Choose **Invite**. Expand published Tasks to see which one the link opens.
+the Task private.
+
+Check the brief and messages for sensitive text. **Share Task** publishes
+the title, status, brief and past and future messages from people to everyone
+who can view the Project. People who join later can read them too. Private
+Sessions, tool events and attachment details stay hidden.
+
+With the **Task collaboration** preview on, choose **Review audience** first.
+Check the Task title, Project, current members, roles and any pending invitation
+count. You need access to the Project member list. Choose **Share Task** to
+confirm. Station checks the title, acting account, membership revisions and
+pending invitations again. If it cannot confirm sharing, check the current
+state and reopen the review. An older host may need an update. The review
+does not freeze the brief, history or future membership.
+
+After publishing, choose **Invite**. Expand the published Tasks
+to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
 a role to see what it permits. **Commenter** allows discussion with a
 participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
+
+Project memory and engine transcripts stay private when you share a Task.
+[Learning review](knowledge.md#reviewed-learning-lifecycle) is available only
+to the Station operator. Activating a lesson grants no access. A future Task
+brief can include the edited instructions only with access to both the Project
+and the source. Retiring the lesson stops future inclusion and leaves earlier
+deliveries in place.
 
 **Create link** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the
@@ -1179,13 +1205,14 @@ verified issuer and immutable subject; reusing an operator's provider label for
 a different issuer cannot inherit an old account. UserInfo must identify the
 same subject as the verified ID token, following [OIDC Core UserInfo validation](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse). Equal emails never link accounts automatically.
 
-Discovery runs at account-provider startup. If discovery returns a failure or
-an issuer mismatch, the optional provider becomes unavailable and its
-start/callback endpoints refuse, while local username/password login can start.
-A stalled discovery request delays the whole account provider: this path has
-no Station-owned discovery deadline. Optional OIDC therefore does not yet have
-independent startup availability. Restart after repairing issuer configuration
-or connectivity. Existing Station sessions use Station's current local
+At startup, Station checks up to four configured issuers in parallel. Each
+discovery request has a five-second timeout. If a lookup times out, fails or
+returns the wrong issuer, the sign-in page marks that choice unavailable.
+Station refuses its sign-in and callback requests. Local passwords and the
+other working providers remain available after startup. Repair the issuer or
+connection and restart Station to check again.
+
+Existing Station sessions use Station's current local
 account/session revocation state; disabling an account at the external IdP does
 not itself revoke an already established Station session. Operators can disable
 or revoke it through Station's account administration.

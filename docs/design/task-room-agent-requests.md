@@ -24,13 +24,15 @@ published answers available can open **Past answers**. That view omits
 request and editing controls. The host checks the original publication
 and current access on reads, including [discussion links](../guides/deployment-authentication.md).
 An absent or disabled host leaves **Reply** alone.
+In **Ask agent**, Enter adds a line. Only the send button submits an
+agent request. **Refine** attaches the selected answer to the draft.
 The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
 the same publication ID on every call.
 
 | Step | What Station checks or records |
 | --- | --- |
 | Open | A direct local account session, its approved participating browser, current Project membership with execute permission, the published Task and its creation time. Native continuation grants and personal credentials cannot stand in for that session. |
-| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The selection binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
+| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The guest keeps the selected definition fingerprint. Acceptance binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
 | Ask | The requester, operation ID, exact Brief and selected answer references. A new thread gets opaque IDs that cannot open a personal Run. Only the original account session and Device can look up or withdraw their request. |
 | Refine | The next person opens the published answer under their own authority. The [request service](../../src-server/services/projects/task-room-shared-service.ts) checks the thread and reads the exact publication. Earlier private prompts stay out of shared history. |
 | Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
@@ -68,12 +70,18 @@ review delivery.
 ### Send selected comments
 
 The [picker](../../src-ui/src/views/account/GuestReviewSelection.tsx) starts
-empty. It shows the original Agent and model, selected text, Brief and answer.
-A Contributor can include another person's feedback. The picker refreshes the
-threads before sending and clears stale selections. The server independently
-[checks every selection](../../src-server/services/projects/shared-answer-review-selection.ts)
-before a new reservation and again after placement. One mismatch blocks
-the whole set.
+empty for new feedback. It shows the original Agent and model, selected text,
+Brief and answer. A Contributor can include another person's feedback. The
+picker refreshes the threads before sending and clears stale selections.
+If the Brief changes, preview it again. When a retry confirms the request
+was never sent, the picker restores the instructions and still-valid selection
+on the same answer. A separate question draft stays intact.
+
+The journal checks for an accepted request before Station
+[checks the selection](../../src-server/services/projects/shared-answer-review-selection.ts)
+for a new reservation. Resolving a selected thread blocks a new send and
+preserves the receipt for an accepted request. Station checks the selection
+again after placement. One mismatch blocks the whole set.
 
 The [model request](../../src-server/services/projects/task-room-shared-inference.ts)
 includes the Brief, the selected answer once, new instructions and
@@ -107,7 +115,9 @@ The first reservation promotes the same file to `station.task-room-work-store/v5
 It preserves personal records and holds shared rows outside personal lists,
 reply admissions and publication lookups. Older readers reject v5. Under the
 file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
-checks the submitted request digest, binds the Task and thread, and saves the
+looks up the submitted request digest first. For new work it compares the
+selected definition fingerprint with the live Agent, checks that the thread
+still matches the original Agent and provider generations, and saves the
 selected Brief and ordered published answers. The private intent retains
 each selected comment's thread, ordinal and body under the input digest.
 Neither the inbox entry nor the request status record includes that list.
@@ -120,8 +130,14 @@ leaves the outcome unconfirmed.
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
 All rows and padding count toward the existing 4 MiB and 256-request limits.
-An otherwise empty journal has space for at most 20 waiting reservations.
-Placement and settlement replace their reserved space with actual bytes.
+New shared requests can use up to half the bytes and rows left by personal
+work. One Project can use at most 1 MiB and 64 rows for shared work. With
+an empty journal, at most five requests per Project and ten across Projects
+can wait at a time. Personal work can use all remaining space.
+
+Placement and settlement replace reserved space with actual bytes. Withdrawal
+or refusal before placement releases unused inference space. The journal
+retains the original request and outcome for replay even at capacity.
 There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
 use real files and controlled authority and publication sources. They do not
 establish live access, inbox placement, shared history settlement or inference.
@@ -290,6 +306,10 @@ in authorized history. A recorded answer refreshes connected readers on the
 same pass. Without confirmation the published Agent stays blocked with
 **Open full run**. The room uses the Agent’s blocked state for that action.
 A subscriber refresh failure does not change the publication outcome.
+If a later reconciliation cannot read a completed turn from the work chat,
+the same receipt check keeps a delivered answer from showing as blocked.
+Station can still publish subsequent replies in that thread. Without a receipt,
+the unreadable turn stays blocked until reconciliation can confirm it.
 
 Conversation hides brief revision links and presence events; Details retains the raw
 history. Owner history rebuilds display names and run identities from durable
@@ -573,8 +593,14 @@ Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
 and thread-reply fragments. A returning guest can withdraw a waiting
-shared request from **Ask agent** without restoring its prompt. Shared
-answers are available through the checked publication reader. Losing
+shared request from **Ask agent** without restoring its prompt. Each row
+shows the original Agent and model. A short code distinguishes requests
+but only the full operation and checked selection authorize withdrawal.
+A follow-up names a numbered answer only when its entire reference matches
+a visible publication. Once Station reports an uncertain dispatch, even
+an empty refresh keeps retry unavailable for that operation.
+
+Shared answers are available through the checked publication reader. Losing
 execute access removes them from the member view, including room history.
 Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer

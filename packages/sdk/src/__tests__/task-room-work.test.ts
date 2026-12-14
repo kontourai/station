@@ -439,6 +439,7 @@ test.each(['', 'publication', `${shareId}&share=other`])(
     const request = {
       version: TASK_ROOM_SHARED_WORK_VERSION,
       expectedActorId: 'actor',
+      expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
       taskCreatedAt: incarnation,
       operationId: 'op',
       agentId: 'agent',
@@ -520,6 +521,7 @@ test('guest requests stay on the browser origin and work without a Device resolv
       results: [],
     },
     prompt: 'Hello',
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     target: { kind: 'new-thread' as const },
   };
   const options = {
@@ -537,7 +539,7 @@ test('guest requests stay on the browser origin and work without a Device resolv
     ...task,
     operationId: 'op',
     inputDigest:
-      '9abed33a631e3318fa62e61c14fa6eb35a859f0eb980a1e3623e2c6ca459e4f2',
+      '8416356c9ea2f3f0df4072caec31023018a864c407952fd031f4dd2e451e2bf9',
   };
   const fetcher = vi
     .fn<typeof fetch>()
@@ -549,6 +551,7 @@ test('guest requests stay on the browser origin and work without a Device resolv
         resultVersion,
         mode: 'model-only',
         nextTurn: 'durable',
+        definitionBinding: 'required',
         agents: [
           {
             agentId: 'agent',
@@ -660,6 +663,7 @@ test('shared discovery refuses unsupported hosts before POST', async () => {
         results: [],
       },
       prompt: 'Hello',
+      expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
       target: { kind: 'new-thread' },
     },
     {
@@ -705,6 +709,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
       results: [],
     },
     prompt: 'Hello',
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     target: { kind: 'new-thread' as const },
   };
   const brief = {
@@ -727,7 +732,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
       agentId: 'agent',
       modelId: 'model',
       inputDigest:
-        'd9afb2994f4923e063ee3512ac137ff71bb225e7525f7ec50b3f16e304395c8d',
+        '52f634863b9df67b32b73e4effc4b5c5b16158cfb7d113bdc50805ffcb41eedf',
       context: {
         version: TASK_ROOM_SHARED_CONTEXT_VERSION,
         digest: 'b'.repeat(64),
@@ -750,6 +755,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
     resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
     mode: 'model-only',
     nextTurn: 'durable',
+    definitionBinding: 'required',
     agents: [
       {
         agentId: 'agent',
@@ -949,6 +955,7 @@ test('cancellation after shared POST remains unconfirmed', async () => {
         resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
         mode: 'model-only',
         nextTurn: 'durable',
+        definitionBinding: 'required',
         agents: [
           {
             agentId: 'agent',
@@ -978,6 +985,7 @@ test('cancellation after shared POST remains unconfirmed', async () => {
         results: [],
       },
       prompt: 'Hello',
+      expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
       target: { kind: 'new-thread' },
     },
     {
@@ -1363,6 +1371,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
       results: [],
     },
     prompt: 'Hello',
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     target: { kind: 'new-thread' as const },
   };
   const refusal = {
@@ -1373,7 +1382,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
     ...scope,
     operationId: 'op',
     inputDigest:
-      '9abed33a631e3318fa62e61c14fa6eb35a859f0eb980a1e3623e2c6ca459e4f2',
+      '8416356c9ea2f3f0df4072caec31023018a864c407952fd031f4dd2e451e2bf9',
   };
   const capability = {
     version: TASK_ROOM_SHARED_WORK_VERSION,
@@ -1382,6 +1391,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
     resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
     mode: 'model-only',
     nextTurn: 'durable',
+    definitionBinding: 'required',
     agents: [
       {
         agentId: 'agent',
@@ -1407,6 +1417,28 @@ test('shared submit and withdrawal accept only exact current refusal attestation
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => current,
   };
+  const { definitionBinding: _marker, ...legacy } = capability;
+  fetcher.mockResolvedValueOnce(response(legacy));
+  for (const choice of [
+    input,
+    { ...input, expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}` },
+  ]) {
+    await expect(
+      submitSharedTaskRoomAgentRequest(
+        'http://station.test',
+        scope,
+        choice,
+        options,
+      ),
+    ).resolves.toEqual({
+      kind: 'not-sent',
+      reason: 'unavailable',
+    });
+  }
+  expect(fetcher.mock.calls.map(([, init]) => init?.method)).toEqual([
+    'GET',
+    'GET',
+  ]);
   for (const call of [
     submitSharedTaskRoomAgentRequest,
     withdrawSharedTaskRoomRequest,
@@ -1507,6 +1539,7 @@ test('shared submit captures original authority across capability and digest', a
       resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
       mode: 'model-only',
       nextTurn: 'durable',
+      definitionBinding: 'required',
       agents: [
         {
           agentId: 'agent',
@@ -1557,6 +1590,7 @@ test('shared submit captures original authority across capability and digest', a
       results: [],
     },
     prompt: 'Hello',
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
     target: { kind: 'new-thread' as const },
   };
   try {

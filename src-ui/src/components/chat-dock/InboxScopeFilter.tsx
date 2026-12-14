@@ -4,22 +4,17 @@ import {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { INBOX_SCOPE_CURRENT_PROJECT } from '@kontourai/station-contracts/device-settings';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useProjectNames } from '../../hooks/useProjectNames';
-import {
-  readSnoozes,
-  snoozesVersion,
-  subscribeSnoozes,
-} from '../../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { useInboxDismissals } from './inbox-dismissals';
+import { useWorkSnoozes } from './useWorkSnoozes';
 
 const pullRequestFilters = [
   { value: '', label: 'All pull request states' },
@@ -67,7 +62,6 @@ export function useInboxScope(
   now: number,
   facts?: WorkFactsById,
 ) {
-  const { namespace } = useAuthorityPersistence();
   const [pullRequestFilter, setPullRequestFilter] =
     useState<PullRequestFilter>('');
   const showPullRequestFilter = items.some(
@@ -77,11 +71,7 @@ export function useInboxScope(
     ? pullRequestFilter
     : '';
   const { visible } = useInboxDismissals(items, facts);
-  const version = useSyncExternalStore(
-    subscribeSnoozes,
-    snoozesVersion,
-    snoozesVersion,
-  );
+  const snoozed = useWorkSnoozes(items, now, facts);
   const projectNames = useProjectNames();
   const { inboxScope } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
@@ -91,7 +81,6 @@ export function useInboxScope(
     () => navigationStore.getSnapshot().selectedProject,
     () => null,
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: snooze version invalidates the persisted map read
   return useMemo(() => {
     const options = new Map<string, string>([
       [
@@ -178,7 +167,6 @@ export function useInboxScope(
               linkedPullRequestMatches(link.status, effectivePullRequestFilter),
           ));
     const filtered = items.filter(matches);
-    const snoozed = readSnoozes(now, namespace);
     const attention = visible.filter(
       (item) =>
         !(snoozed[item.id] > now) &&
@@ -212,8 +200,7 @@ export function useInboxScope(
     inboxScope,
     routeProject,
     setDeviceSetting,
-    version,
-    namespace,
+    snoozed,
     effectivePullRequestFilter,
     showPullRequestFilter,
   ]);
