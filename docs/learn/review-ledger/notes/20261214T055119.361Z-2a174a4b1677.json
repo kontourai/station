@@ -1,0 +1,7 @@
+{
+  "revision": "1a3182d63c4bf9c1d61df590e4231eae40a9d625",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"#5869: traced the single-request queue trigger and its fallback to the queue panel. Waiting for the mounted card's controls does not dispatch an approval or change the documented destination or notification delivery.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}
